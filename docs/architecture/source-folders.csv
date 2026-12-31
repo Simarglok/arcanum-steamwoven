@@ -63,6 +63,7 @@ World,AreaOverlayPartRules.cs,Animation
 World,AreaPartOrder.cs,Animation
 World,AreaFireBurner.cs,Combat
 World,AreaFollowerMenuTexts.cs,Party
+World,AreaFollowerOpening.cs,Party
 World,AreaFollowerSpeech.cs,Party
 World,AreaFrameDriver.cs,Clock
 World,AreaGoalDestroy.cs,Goals
@@ -149,6 +150,7 @@ World,AreaPcOverlay.cs,Movement
 World,AreaEducator.cs,Skills
 World,AreaObjectShadows.cs,Lighting
 World,AreaNpcWeightTest.cs,Items
+World,AreaOrderVoice.cs,Party
 World,AreaPadPause.cs,Interface
 World,AreaPickPocket.cs,Skills
 World,AreaPointerPick.cs,Interface
@@ -218,6 +220,7 @@ World,AreaThrownItemScripts.cs,Combat
 World,AreaTileList.cs,Maps
 World,AreaTimedFidget.cs,Ai
 World,AreaTooHeavyLine.cs,Items
+World,AreaTownFollowers.cs,Travel
 World,AreaTownWaypoints.cs,Travel
 World,AreaTraitEquipment.cs,Magic
 World,AreaTransition.cs,ChangeOfPlace
@@ -306,6 +309,7 @@ Session,EquipBestStepRecord.cs,Equipment
 Session,EquipmentDomain.cs,Equipment
 Session,FireOnSupply.cs,Combat
 Session,FlightDomain*.cs,Combat
+Session,FollowerSpellFlags.cs,Party
 Session,GameRules.cs,Settings
 Session,GameSaveLibrary.cs,Saves
 Session,GameSessionAdvancement.cs,Character
@@ -611,6 +615,7 @@ Godot,Hd*.cs,Hd
 Godot,HeldImage.cs,Rendering
 Godot,HeroKitTables.cs,Items
 Godot,HiddenWindowDrawKeeper.cs,Diagnostics
+Godot,HoverRingPictures.cs,Rendering
 Godot,IAreaQuantityHost.cs,Interface
 Godot,InterfaceHd.cs,Hd
 Godot,InventoryItemPictures.cs,Items

@@ -51,8 +51,8 @@ public sealed record SpellTargetContext(SpellTargetArea Area, SpellTargetObject?
 /// mask, in the original's query order (0x440B40: sector rows, sectors from the left, the object that entered a sector last
 /// first; ledger TB13); the objects on a tile with such a mask (0x4407C0); whether a tile is blocked (0x4D7110 with flag 0);
 /// whether the source has a path of at most 200 steps to a tile (0x41F3C0); the indoor/outdoor kind of a location's sector
-/// (0x4D70B0, 0x5038C0); the direction 0..7 from one location to another (0x4B8D50, 5 for the same tile); a source's party
-/// and followers (0x4413E0).
+/// (0x4D70B0, 0x5038C0); the direction 0..7 from one location to another (0x4B8D50, 5 for the same tile); the team of
+/// a source (0x4413E0).
 /// </summary>
 public interface ISpellTargetWorld
 {
@@ -70,6 +70,7 @@ public interface ISpellTargetWorld
 
     int Direction(SpellLocation from, SpellLocation to);
 
+    /// <summary>The team of the source (0x4413E0): a PC and its follower tree (0x441260), any other object alone.</summary>
     IReadOnlyList<SpellTargetObject> Party(SpellTargetObject source);
 }
 

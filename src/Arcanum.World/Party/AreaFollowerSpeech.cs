@@ -1,7 +1,6 @@
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Party;
-using Arcanum.Simulation.Reaction;
 
 namespace Arcanum.World;
 
@@ -24,14 +23,14 @@ public readonly record struct AreaOrderBark(LoyaltyLines? Lines, int? RaceGroup,
 /// </summary>
 public static class AreaFollowerSpeech
 {
-    /// <summary>The speaker <paramref name="entity"/> of <paramref name="talk"/> says <paramref name="say"/>'s line, after the can-speak test: flag 0 (<paramref name="refusesFightOrFlee"/>) is the whole test, flag 1 its head and the fatigue.</summary>
-    public static AreaBark Say(AreaConversationHost talk, AreaCanSpeak canSpeak, GameSessionOwner session, string entity, bool refusesFightOrFlee, Func<AreaConversationHost, AreaSpeaker, AreaSaidLine?> say)
+    /// <summary>The speaker <paramref name="entity"/> of <paramref name="talk"/> says <paramref name="say"/>'s line to <paramref name="listener"/> (null: nobody), after the can-speak test: flag 0 (<paramref name="refusesFightOrFlee"/>) is the whole test,
+    /// flag 1 its head, the fatigue and the partner: an NPC in a talk with the hero says nothing to another.</summary>
+    public static AreaBark Say(AreaConversationHost talk, AreaCanSpeak canSpeak, GameSessionOwner session, string entity, string? listener, bool refusesFightOrFlee, Func<AreaConversationHost, AreaSpeaker, AreaSaidLine?> say)
     {
         ArgumentNullException.ThrowIfNull(talk); ArgumentNullException.ThrowIfNull(canSpeak); ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(say);
         var speaker = talk.Speakers.FirstOrDefault(candidate => AreaConversationState.EntityId(candidate.Row) == entity);
         if (speaker is null) return new(AreaBarkRefusal.NotSpeaker, null, null);
-        var free = refusesFightOrFlee ? canSpeak.DialogStart(speaker) == CanSpeakRules.Free : canSpeak.FollowerFree(session, speaker, entity);
-        return free ? new(AreaBarkRefusal.None, speaker, say(talk, speaker)) : new(AreaBarkRefusal.CannotSpeak, speaker, null);
+        return canSpeak.LineFree(session, speaker, listener, refusesFightOrFlee) ? new(AreaBarkRefusal.None, speaker, say(talk, speaker)) : new(AreaBarkRefusal.CannotSpeak, speaker, null);
     }
 
     /// <summary>The line a reached follower says after an order (the order handler's broadcast callback): the acknowledgement, the refusal or a farewell; null when the order gives none.</summary>

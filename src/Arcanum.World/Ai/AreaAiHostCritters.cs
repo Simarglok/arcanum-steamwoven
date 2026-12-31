@@ -28,6 +28,8 @@ public sealed partial class AreaAiHost
     private uint CritterFlagsOf(string id, uint stored) => unchecked((uint)_session.QueryObjectFlags(id).Critter(unchecked((int)stored)));
     public bool PcHidden => _scene.HeroSwitchedOff();
     public AiConversation Conversation(string npc) => _scene.ConversationPartner() == npc ? AiConversation.Pc : AiConversation.None;
+    /// <summary>Whether the NPC's partner (0x4C1110) is set for a line it says now: it talks to the hero and the end of that talk was not asked for yet (0x5678D0 empties the partner at once, the window here closes a little later).</summary>
+    public bool TalksToHero(string npc) => Conversation(npc) == AiConversation.Pc && !_scene.ConversationEnding(npc);
     // The dialog end callback 0x5F848C is stored once by the dialog UI's init (0x567377 → 0x4A84D0) and never cleared: it is always set (ARC-DEV-177, the S11e read GT138).
     public bool ConversationCallback => true;
     public void EndConversation(string npc) => _scene.ConversationEnded(npc);

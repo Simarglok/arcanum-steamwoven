@@ -99,6 +99,9 @@ while an NPC leads it.
   a cycle of leaders is refused (`InvalidCompanion`): the original's chain query would not end on one. The script follow (0x447220)
   and mind control join with force 1; a follower is unforced after an unwait by the follow check (`UnwaitNpcLed`) or a raise
   (`RaisedFollowers`), and a save holds and loads both ([R6902-1](../research/ledger/ARC-WORLD-6902.md)).
+- Every leave, under the hero or an NPC, runs `FollowerSpellFlags.Leave` (0x459EA0): the leaver loses Tempus Fugit, and a familiar takes
+  the mark off its caster, who may cast the spell again ([XR10](../research/ledger/spell-runs.md)). A wait, a death, a destroy and a join
+  of one that has a leader are leaves (but a forced join of the last forced follower under its own leader is no change); an unwait is not. A load mends a save that holds the mark without a familiar.
 - `LeaveParty` leaves an NPC leader too: out of its array, the Tempus Fugit flag cleared, the concealment ended; an unforced leave
   reads `PartyLeave.LeaderCharisma` and `MindControlled` (the session does not hold an NPC's charisma). No jilted mark is written.
 - A destroyed critter (a created one) leaves its NPC leader (0x45E180), and the followers it led lose their leader without a leave of
@@ -143,7 +146,7 @@ while an NPC leads it.
   leader answer; the installed scripts test a following leader named by the triggerer or the looped object and make followers under them
   (`ScrLeaderQueryCensusRealDataTests`, script numbers only). The thrown-item host and the conversation host have no cross-map test; whether the installed scripts reach them was not shown. A free Create Undead whose caster is a looped NPC (the dying scripts 30118 and 30127) reaches the cast host
   with that caster, whose join makes the risen critter its follower (ARC-MAGIC-1841).
-  Condition 11 (bad associates, 0x45F460) walks the NPC leader's follower array as it walks the hero's party; the schematic
+  Condition 11 (bad associates, 0x45F460) walks the hero's follower tree for the hero and for whoever its chain leads (0x45DDA0), and answers false for a chain that ends at an NPC ([R6898-5](../research/ledger/ARC-AI-6898.md)); the schematic
   window of a talk takes the first PC up the speaker's chain (0x45DDA0) as its viewer, so an NPC led by an NPC alone opens none.
   A script destroy (68) of an NPC that leads or follows an NPC is refused whole: it writes a map change only and never reaches the
   session's unlink.
@@ -181,7 +184,7 @@ while an NPC leads it.
 an NPC compared like a PC) and that leader's charisma, and the limit counts the target leader's own array. `JoinParty` therefore reads the link's forced bit and refuses facts that name no other leader for an NPC-led critter unless the mind-control or the Persuasion Master exit applies (`InvalidConsentFacts`; the facts' `OtherLeaderCharisma` is the caller's, the
 session holds no NPC's stats). The dialog host supplies it (ARC-WORLD-2135, #2135: `AreaConversation.PartyPort` passes `AreaAiHost.OtherLeaderCharisma`, the direct NPC leader's effective charisma through the getter 0x4B0490, to `AreaCompanionRoster.Facts`), so a dialog join of an NPC-led NPC is checked as the original does: refused as "already in group" when that charisma is the hero's or more, else it joins under the hero. The host reads none for an NPC the hero leads (the value is null, no other leader), and when the leading NPC's stats are not readable here (a leader of another map, no map host) the session still refuses the facts (`InvalidConsentFacts`, as before). The unwait and the loyalty step need no such value (the leader is the player of the check there). Merchants: the substitute container 0x45F650 needs no direct leader at all (`AreaBarterMerchant.Led`: an NPC-led merchant gets none), the follower
 barter of the window 0x5727B0 compares the direct leader with the hero (`Follower`, unchanged), and the open's identify step 0x572640 reads the chain (`PcLeads`: a merchant led through a follower is not identified though no follower barter opens, an original oddity kept). The chain (0x45DDA0) is read by the NO_ATTACK orders 0x4AA4A0 and 0x4AA580
-(the hero's whole follower tree 0x441260, `QueryFollowerTree`, and an NPC whose chain reaches a PC), the drop's trap avoidance 0x4BBFE0, the ammunition gate 0x4B65D0, the spell area test's party bits 0x4F2D20 (`AreaSpellCastMap.Party` and the target's `PcLeader`), the script stop's focus test and the reaction change's extraordinary-charisma skip 0x4C0DE0 (its leader check
+(the hero's whole follower tree 0x441260, `QueryFollowerTree`, and an NPC whose chain reaches a PC), the drop's trap avoidance 0x4BBFE0, the ammunition gate 0x4B65D0, the spell area test's party bits 0x4F2D20 (the target's `PcLeader`; the collection and the pick take the tree instead, [R6901-3](../research/ledger/ARC-MAGIC-6901.md)), the script stop's focus test and the reaction change's extraordinary-charisma skip 0x4C0DE0 (its leader check
 that follows reads the direct leader). The direct leader is the right read, as before, for the follower barter, the script and dialog leader conditions (condition 18, 0x4451B0), the attack order's party filter 0x4ADCC0, the hit reaction of a PC attacker 0x4A9650 and the pick-pocket stop (the victim's direct leader against the thief, 0x4C7160). Not changed here: the unconceal
 end 0x42AFB0 stays concealed while its DIRECT leader, any critter, has concealment, which the hero-party concealment of the session cannot express for an NPC leader (see the concealment line above).
 

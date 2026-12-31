@@ -1,5 +1,6 @@
 using Arcanum.Data.Content;
 using Arcanum.Data.Messages;
+using Arcanum.Simulation;
 using Arcanum.Simulation.Party;
 
 namespace Arcanum.World;
@@ -9,13 +10,15 @@ public enum AreaBroadcastKeywordsStatus { Ready, ModuleOutsideGameRoot, MountFai
 /// <summary>
 /// ARC-UI-2305 (ledger OL3, BM5): the order words of the typed broadcast line, read from the player's own <c>mes\broadcast.mes</c>
 /// (the keyword messages 100, 101, … up to the first missing number) and <c>Rules\BroadCastRules.mes</c> (the type names of messages
-/// 0 to 13, and for each keyword the type name of message 100 + i), as the original's init 0x4C2C10 does at game start.
+/// 0 to 13, and for each keyword the type name of message 100 + i), as the original's init 0x4C2C10 does at game start; with them the preset texts
+/// (messages 500 to 505, 0x4C3B90).
 /// </summary>
 public static class AreaBroadcastKeywords
 {
     public const string BroadcastPath = "mes/broadcast.mes", RulesPath = "rules/broadcastrules.mes";
 
     /// <summary>The words and their types from the two parsed files (synthetic or real); a message that does not decode is read as empty.</summary>
+    [OriginalFunction(0x4C3B90, OriginalFunctionScope.Partial)]
     public static BroadcastKeywords Parse(MesFile broadcast, MesFile rules)
     {
         ArgumentNullException.ThrowIfNull(broadcast); ArgumentNullException.ThrowIfNull(rules);
@@ -25,7 +28,8 @@ public static class AreaBroadcastKeywords
         for (var number = BroadcastKeywords.FirstKeyword; broadcast.Find(number) is not null; number++) words.Add(Text(broadcast, number));
         var names = Enumerable.Range(0, BroadcastKeywords.TypeCount).Select(n => Text(rules, n)).ToArray();
         var keywordTypes = Enumerable.Range(0, words.Count).Select(i => Text(rules, BroadcastKeywords.FirstKeyword + i)).ToArray();
-        return BroadcastKeywords.Build(words, names, keywordTypes);
+        var presets = Enumerable.Range(BroadcastKeywords.FirstPreset, CompanionOrderRules.Presets).Select(n => Text(broadcast, n)).ToArray();
+        return BroadcastKeywords.Build(words, names, keywordTypes, presets);
     }
 
     /// <summary>Loads both files through the module's game folder (the rule of <see cref="AreaLevelTexts.Load"/>), each from the sources of the

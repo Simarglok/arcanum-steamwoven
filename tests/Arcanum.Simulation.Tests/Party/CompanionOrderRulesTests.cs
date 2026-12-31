@@ -97,7 +97,7 @@ public sealed class CompanionOrderRulesTests
         Assert.AreEqual(Original, CompanionOrderRuleProfile.FromName("original"));
         Assert.AreEqual(Steamwoven, CompanionOrderRuleProfile.FromName("steamwoven"));
         Assert.IsNull(CompanionOrderRuleProfile.FromName("Original"));
-        Assert.IsTrue(Original.FollowOrderNeverUnwaits && Original.PresetSixAddressesNobody && Original.FarewellRangesSwapped && Original.PortraitAddressesByNamePrefix);
-        Assert.IsFalse(Steamwoven.FollowOrderNeverUnwaits || Steamwoven.PresetSixAddressesNobody || Steamwoven.FarewellRangesSwapped || Steamwoven.PortraitAddressesByNamePrefix);
+        Assert.IsTrue(Original.FollowOrderNeverUnwaits && Original.PresetSixAddressesNobody && Original.FarewellRangesSwapped && Original.PortraitAddressesByNamePrefix && Original.OrderMenuDrawStopsFollower && Original.OrderBubbleShowsMark);
+        Assert.IsFalse(Steamwoven.FollowOrderNeverUnwaits || Steamwoven.PresetSixAddressesNobody || Steamwoven.FarewellRangesSwapped || Steamwoven.PortraitAddressesByNamePrefix || Steamwoven.OrderMenuDrawStopsFollower || Steamwoven.OrderBubbleShowsMark);
     }
 }

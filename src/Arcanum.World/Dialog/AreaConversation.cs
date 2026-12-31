@@ -359,12 +359,14 @@ public sealed class AreaConversationHost
         host.SpreadOutStart = SpreadOutStart;
         host.HeroAttackAvailable = HeroAttackAvailable;
         host.NpcHostile = NpcHostile;
+        host.SpeakerCanSpeak = SpeakerCanSpeak;
         host.HealerHost = HealerHost;
         host.SpellName = SpellName;
         host.KillNpc = KillNpc;
         host.GiveHeroItem = GiveHeroItem;
         host.WorldMapAvailable = WorldMapAvailable;
         host.SpeakerCell = SpeakerCell;
+        host.PcArtCode = PcArtCode;
         return host;
     }
 
@@ -380,6 +382,12 @@ public sealed class AreaConversationHost
 
     /// <summary>ARC-SCRIPT-2787 (ledger NM1–NM5): the names a line of <paramref name="speaker"/> prints: the hero's player name and the speaker's shown name.</summary>
     internal DialogSpeakerNames NamesFor(AreaSpeaker speaker) => AreaDialogNames.For(_session, Profile.Names, AreaDialogNames.NpcName(_npcName, speaker.Row));
+
+    /// <summary>The names of a line said to <paramref name="listener"/> (0x416B00, ledger NM1, NM4): <c>@pcname@</c> is the listener's name, read without an observer, so an NPC's is its not-yet-met description
+    /// (<see cref="AreaUseScriptHost.LineName(AreaObjectRecord, CritterRecognition, bool)"/> of the shown map's use host); the hero's for the hero, no listener, an unknown object or a host without a name source.</summary>
+    internal DialogSpeakerNames NamesFor(AreaSpeaker speaker, string? listener) =>
+        ListenerRow(listener) is { } row && Scripts.QueryHost?.Invoke()?.LineName(row, CritterRecognition.NotRecognized, false) is { } name ? NamesFor(speaker) with { PcName = name } : NamesFor(speaker);
+
     /// <summary>The map's dialog NPCs in object order, then the companions carried here and the created critters listed (<see cref="AdmitVisitor"/>,
     /// <see cref="AdmitCreated"/>) and the NPCs a script started a talk with (<see cref="ScriptedTalker"/>): a speaker's index is its
     /// position, and means something only in this host (its dialog state is indexed by it).</summary>
@@ -728,7 +736,7 @@ public sealed class AreaConversationHost
     public AreaSaidLine? SayFollowerLine(AreaSpeaker speaker, LoyaltyLines lines, string? listener = AreaScriptHost.PcCode)
     {
         var facts = ListenerFacts(listener);
-        var said = SayLine(speaker, (greeting, query) => DialogFollowerComment.Say(greeting, query, lines.First, lines.Last, NamesFor(speaker), DialogTextEncoding.Windows1252,
+        var said = SayLine(speaker, (greeting, query) => DialogFollowerComment.Say(greeting, query, lines.First, lines.Last, NamesFor(speaker, listener), DialogTextEncoding.Windows1252,
             DialogConversationOptions.HardMaxTextBytes, null), facts, listener is null ? null : facts.Gender);
         if (said is not null) Scripts.Float(Scripts.Object(speaker), said.Text, listener is null ? null : Scripts.Entity(listener));
         return said;
@@ -760,7 +768,7 @@ public sealed class AreaConversationHost
     public AreaSaidLine? SayRaceLine(AreaSpeaker speaker, int group, string? listener = AreaScriptHost.PcCode)
     {
         var facts = ListenerFacts(listener);
-        var said = SayLine(speaker, (greeting, query) => DialogFollowerComment.SayRace(greeting, query, group, NamesFor(speaker), DialogTextEncoding.Windows1252, DialogConversationOptions.HardMaxTextBytes),
+        var said = SayLine(speaker, (greeting, query) => DialogFollowerComment.SayRace(greeting, query, group, NamesFor(speaker, listener), DialogTextEncoding.Windows1252, DialogConversationOptions.HardMaxTextBytes),
             facts, listener is null ? null : facts.Gender);
         if (said is not null) Scripts.Float(Scripts.Object(speaker), said.Text, listener is null ? null : Scripts.Entity(listener));
         return said;
@@ -768,10 +776,14 @@ public sealed class AreaConversationHost
 
     // ARC-AI-2114 (0x418780), ARC-AI-2555: the line's listener facts when the listener is an NPC of this map (its gender and race, from its written fields): a speaker of this host or any other object row of the map's
     // snapshot (the leader NPC of the near-death line is no dialog speaker; the original reads the listener object's own stat 26), else ARC-WORLD-5877 a companion carried here or a created critter; the PC's for an object nobody knows.
-    private DialogPcFacts ListenerFacts(string? listener) => ListenerFactsOf(listener, Profile.Pc, entity =>
-        (Speakers.FirstOrDefault(candidate => AreaConversationState.EntityId(candidate.Row) == entity)?.Row
-            ?? _snapshot.Objects.FirstOrDefault(row => AreaConversationState.EntityId(row) == entity)
-            ?? _givenInventory?.Known(_session, _map.RuntimeMap).Critter(entity)) is { } other ? AreaWrittenCritterFields.Read(_session, other) : null);
+    private DialogPcFacts ListenerFacts(string? listener) =>
+        ListenerFactsOf(listener, Profile.Pc, entity => ListenerRow(entity) is { } other ? AreaWrittenCritterFields.Read(_session, other) : null);
+
+    // The object row of an NPC listener; null for the hero, no listener and an object nobody knows.
+    private AreaObjectRecord? ListenerRow(string? listener) => listener is null || listener == AreaScriptHost.PcCode ? null
+        : Speakers.FirstOrDefault(candidate => AreaConversationState.EntityId(candidate.Row) == listener)?.Row
+            ?? _snapshot.Objects.FirstOrDefault(row => AreaConversationState.EntityId(row) == listener)
+            ?? _givenInventory?.Known(_session, _map.RuntimeMap).Critter(listener);
 
     /// <summary>ARC-AI-2114: the facts of a line's listener: the PC's for the hero, none, or an object whose fields <paramref name="fieldsOf"/> cannot give; an NPC's own (<see cref="AreaGreeting.ListenerFacts"/>) otherwise.</summary>
     public static DialogPcFacts ListenerFactsOf(string? listener, DialogPcFacts pc, Func<string, CombatFields?> fieldsOf)
@@ -933,7 +945,9 @@ public sealed class AreaConversationHost
                     : new HealerPort(this, healerAi, AreaConversationState.EntityId(speaker.Row), AreaConversationState.Npc(speaker.Index)),
 
                 // ARC-UI-1739: the p: reply reads the session's issue queue and the newspaper file's headlines, and gives the printed issue through the viewer's item maker.
-                NewspaperStand: _greetingTexts?.Written is { } written && GiveHeroItem is not null && _session.QueryHero() is not null ? new NewspaperStandPort(this, written) : null));
+                NewspaperStand: _greetingTexts?.Written is { } written && GiveHeroItem is not null && _session.QueryHero() is not null ? new NewspaperStandPort(this, written) : null,
+                // A picked reply first asks whether the speaker can still speak.
+                Speech: SpeakerCanSpeak is null ? null : new SpeechPort(this)));
         return new(AreaConversationStartStatus.Started, conversation, speaker, $"script {dialog.Script} SCR line {dialog.Line} -> DLG node {dialog.Node}", party,
             document, dialog.Script) { Greeting = greeting };
     }
@@ -954,7 +968,7 @@ public sealed class AreaConversationHost
         // The override dialog is read with the session's current data-fix rules, as the conversation's own DLG.
         var overrides = AreaGreeting.OverrideScript(speaker) is { } script && _content!.Dialog(script, _session.Rules.Data) is { Status: ScriptContentStatus.Read } read
             ? read.Document : null;
-        return new AreaGreeting(_session, speaker, Greeters.StateOf(speaker) ?? State, listener ?? Profile.Pc, _greetingTexts, overrides);
+        return new AreaGreeting(_session, speaker, Greeters.StateOf(speaker) ?? State, listener ?? Profile.Pc, _greetingTexts, overrides) { BadAssociates = Scripts.PcHasBadAssociates, PcArtCode = PcArtCode };
     }
 
     /// <summary>ARC-DEV-195: the companion port of a speaker: the party record of its entity in the session; a wait timer is scheduled for a roster speaker (its wait index and the hero's side; ARC-WORLD-2127: the NPC leader's side
@@ -1035,10 +1049,17 @@ public sealed class AreaConversationHost
     /// null: only the flag is set (no AI host).</summary>
     public Func<string, bool>? SpreadOutStart { get; set; }
 
+    /// <summary>The armour part of the art the PC is shown with now, for the greeting (<see cref="AreaHeroWearArt.ArmorPart"/>); null: the greeting does not ask.</summary>
+    public Func<int?>? PcArtCode { get; set; }
+
     /// <summary>ARC-DEV-193, ARC-AI-5477: whether the NPC with the given entity is alive and kill-on-sight toward the hero now, asked at a talk's start and at a picked reply (<see cref="AreaAiHost.HostileToHero"/>);
     /// read by the reply step after an action string (HR1–HR3). Offered with <see cref="HeroAttackAvailable"/> (the AI host exists); without it the
     /// check is not made.</summary>
     public Func<string, bool>? NpcHostile { get; set; }
+
+    /// <summary>Whether the speaker can speak to the hero now, asked at every picked reply before anything of it (0x413130): the whole can-speak test of a talk's start (<see cref="AreaCanSpeak.DialogStart"/>), which also ends the speaker's
+    /// low runs. Null: the test is not made.</summary>
+    public Func<AreaSpeaker, bool>? SpeakerCanSpeak { get; set; }
 
     /// <summary>ARC-SCRIPT-1732: the shown map's AI host (the viewer's), which answers the healer menu's facts and starts its heal and spells; null or answering null: the <c>h:</c> reply stays blocked.</summary>
     public Func<AreaAiHost?>? HealerHost { get; set; }
@@ -1105,6 +1126,13 @@ public sealed class AreaConversationHost
     {
         public bool Hostile(DialogHostileQuery query) =>
             query.PlayerCharacter == AreaConversationState.PcParticipant && host.SpeakerEntity(query.Npc) is { } entity && host.NpcHostile is { } hostile && hostile(entity);
+    }
+
+    // The can-speak test of a picked reply (0x413130): the speaker as this host lists it.
+    private sealed class SpeechPort(AreaConversationHost host) : IDialogSpeechPort
+    {
+        public bool CanSpeak(DialogSpeechQuery query) =>
+            query.PlayerCharacter != AreaConversationState.PcParticipant || host.SpeakerOf(query.Npc) is not { } speaker || host.SpeakerCanSpeak is not { } asks || asks(speaker);
     }
 
     // nk (ledger PN4): the speaker is killed with no killer (0x45D900), as a script's kill action does; the talk goes on.
@@ -1294,8 +1322,9 @@ public sealed class AreaConversationHost
         }
     }
 
-    private string? SpeakerEntity(DialogParticipantId npc) =>
-        npc.Value - 1000 is var index && index >= 0 && index < Speakers.Count ? AreaConversationState.EntityId(Speakers[(int)index].Row) : null;
+    private AreaSpeaker? SpeakerOf(DialogParticipantId npc) => npc.Value - 1000 is var index && index >= 0 && index < Speakers.Count ? Speakers[(int)index] : null;
+
+    private string? SpeakerEntity(DialogParticipantId npc) => SpeakerOf(npc) is { } speaker ? AreaConversationState.EntityId(speaker.Row) : null;
 }
 
 /// <summary>

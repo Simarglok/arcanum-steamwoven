@@ -123,6 +123,16 @@ public sealed class PadCompanionsPageTests
     }
 
     [TestMethod]
+    public void In_anothers_turn_one_companion_takes_orders_and_everyone_does_not()
+    {
+        Assert.AreEqual("not your turn", PadCompanionFacts.HeldBy(everyone: true, anotherHasTheTurn: true, keysOpen: false, rowsOpen: true));
+        Assert.IsNull(PadCompanionFacts.HeldBy(everyone: false, anotherHasTheTurn: true, keysOpen: false, rowsOpen: true));
+        Assert.AreEqual("not now", PadCompanionFacts.HeldBy(everyone: false, anotherHasTheTurn: true, keysOpen: false, rowsOpen: false));
+        Assert.IsNull(PadCompanionFacts.HeldBy(everyone: true, anotherHasTheTurn: false, keysOpen: true, rowsOpen: true));
+        Assert.AreEqual("not now", PadCompanionFacts.HeldBy(everyone: true, anotherHasTheTurn: false, keysOpen: false, rowsOpen: true));
+    }
+
+    [TestMethod]
     public void An_order_closes_the_page_and_is_told_unless_a_target_or_a_window_comes()
     {
         var (game, _, _, pad) = Open();

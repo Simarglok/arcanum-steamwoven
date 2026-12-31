@@ -233,7 +233,7 @@ public sealed class TempusFugitSpeedTests
         Assert.IsFalse(Holds(owner, Bear), "the spell ended while it waited: nothing to copy");
     }
 
-    // ARC-AI-1312 (VA15, VAG1): the kill notification's forced unwait of a waiting companion is a join too, so the leader's flag is copied again.
+    // The kill notification's forced unwait of a waiting companion is a join too and copies the leader's flag; the leave of the same death (0x45DA20 → 0x45DFC0, after the notification) then clears it (XR7).
     [TestMethod]
     public void The_death_of_a_waiting_companion_joins_it_again_and_leaves_it_without_the_leaders_flag()
     {

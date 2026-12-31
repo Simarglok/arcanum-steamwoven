@@ -326,9 +326,10 @@ public sealed class NpcEffectStateTests
     {
         using var owner = Create();
         // Bits beyond the four the hold spells use (invisible 0x2, shrunk 0x4, water walking 0x20000, charm 0x400... are examples of the field's own bits).
-        foreach (var mask in new[] { 0x2, 0x4, 0x20000, 0x40000000 })
+        foreach (var mask in new[] { 0x2, 0x4, 0x20000, 0x10000000 })
             Assert.AreEqual(GameSessionDisposition.Changed, owner.WriteObjectFlag(owner.Version, Wolf, SessionObjectFlagField.Spell, mask, true).Disposition);
-        Assert.AreEqual(0x40020006 | 0x8, owner.QueryObjectFlags(Wolf).Spell(0x8));
+        // The mark of a familiar's caster (0x40000000) is another matter: a load takes it off one who has none (FamiliarAgainTests).
+        Assert.AreEqual(0x10020006 | 0x8, owner.QueryObjectFlags(Wolf).Spell(0x8));
         using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
         Assert.AreEqual(owner.QueryObjectFlags(Wolf), restored.QueryObjectFlags(Wolf));
     }

@@ -28,7 +28,7 @@ Living means the array without the dead.
 | Concealment of a group | no (changed) | 0x45EE30 walks the tree; the dead one is hidden no more since its death (R6896-3) |
 | Alignment marks of the loyalty | no (changed) | the stat setter walks the array |
 | Orders by portrait, key and text | no (changed) | OL16 |
-| The followers' markers of the town map | no | they are drawn from the companion group, which holds no dead one |
+| The followers' markers of the town map | no | they are drawn from the follower tree ([R6898-8](ARC-AI-6898.md)), which holds no dead one |
 | Follow limit, keys of the party | no | as before, over the one array |
 | Portraits, pad HUD and pad orders, the barter window's step and its background, the NPC sheet's arrows, the click-through in combat | no | the companion group holds no dead one; the array has none now either |
 | Change of place: who travels | no | the dead one is named among those left behind (CW24); a dead follower of a follower no longer travels either (changed) |
@@ -43,5 +43,5 @@ Living means the array without the dead.
 **Two edges left as they are.** The award of a kill comes before the leave too (0x45F110): a companion the hero kills gets the level step when that very award raises the hero. Ours gives the
 followers' step after the kill, without it. And the death time of an earlier death stays after a raise, as in the original: when a dying script stops a second death of the same companion, ours has it out of the array.
 
-The walk over followers of followers for the readers of the direct array is [#6898](https://github.com/Simarglok/arcanum-steamwoven/issues/6898). The spell side asks no array: it takes every NPC whose chain of
-leaders reaches the hero, the dead too ([#6901](https://github.com/Simarglok/arcanum-steamwoven/issues/6901)).
+The seven readers that had to walk the followers of followers do so since [ARC-AI-6898](ARC-AI-6898.md). The spell side asked no array and
+took every NPC whose chain of leaders reaches the hero, the dead too: changed by [ARC-MAGIC-6901](ARC-MAGIC-6901.md).

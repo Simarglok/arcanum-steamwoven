@@ -346,9 +346,9 @@ dialog start), [BW6](../research/ledger/ui-audio.md#barter-window-art-arc-ui-064
   shown under the window (ARC-UI-3344); with the bar hidden the script runs and no item window is drawn. A ware with no map row that the session did not make runs no script. The dialog start does the same for the speaker (`DescribeDialogSpeaker`).
 - **Cycle.** A follower's window while the hero leads two or more followers (the background 825) has the buttons 757 and 758
   (`AreaBarterArtLayout.CycleHit`, `AreaInventoryGridArea.CycleRequested`); a release over the pressed one asks for the previous or next follower of
-  the hero's follower list (`AreaBarterCycle.Step`, wrapping, skipping the followers `BarterCycleSpeaker` refuses), closes the window and opens it again
-  on that follower through the pending open of the dialog's `b:` reply. Limits: the refusal test is the can-speak head, the critter flags 0x20000008, the
-  summoned spell flag and the viewer's present-speaker test (the tail of 0x4AD800 is not modelled); the pressed frame of the buttons is not drawn; a held item goes back to its place first, as in the original (ARC-UI-5614, ledger IW49); the close-and-reopen path has no automated test of its own (the smoke `barter` stage opens no follower window); a
+  the hero's follower list (`AreaBarterCycle.Step`, wrapping, skipping the followers `AreaFollowerOpening` refuses), closes the window and opens it again
+  on that follower through the pending open of the dialog's `b:` reply. Limits: the refusal test is the whole can-speak test but its conversation partner ([R6893-1](../research/ledger/ARC-UI-6893.md)), the critter flags 0x20000008, the
+  summoned spell flag and the viewer's present-speaker test; the pressed frame of the buttons is not drawn; a held item goes back to its place first, as in the original (ARC-UI-5614, ledger IW49); the close-and-reopen path has no automated test of its own (the smoke `barter` stage opens no follower window); a
   follower on another map is not a speaker here and is skipped. The follower portraits' hover (HK26) is built apart ([ARC-UI-1281](companion-orders-runtime.md#follower-portraits-hover-arc-ui-1281)).
 
 ## Not modelled (NOT READY)

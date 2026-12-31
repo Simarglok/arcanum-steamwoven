@@ -11,6 +11,7 @@ using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Party;
+using Arcanum.Simulation.Reaction;
 using Arcanum.World;
 
 namespace Arcanum.Presentation.Scenario;
@@ -108,6 +109,7 @@ public sealed class DialogStage : IDialogFlowLive, IDisposable
             HeroAttack = npc => _ai.OrderAttack(new CompanionOrderAttack(SessionCombatant.Hero, SessionCombatant.Critter(npc), Arcanum.Simulation.Ai.Loudness.Normal, Arcanum.Simulation.Ai.AttackEventFlags.None)),
             SpreadOutStart = npc => _ai.StartSpreadOut(npc),
             NpcHostile = npc => _ai.HostileToHero(npc),
+            SpeakerCanSpeak = speaker => CanSpeak.DialogStart(speaker) == CanSpeakRules.Free,
             HealerHost = () => _ai,
             SpellName = spell => $"spell {spell}",
             KillNpc = Kill,

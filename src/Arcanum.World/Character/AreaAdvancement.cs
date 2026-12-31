@@ -88,8 +88,8 @@ public static class AreaAdvancement
     }
 
     /// <summary>
-    /// Passes an award's follower step on as the source does after the hero's level step: to every follower in the array, then to the
-    /// waiting followers <see cref="ExperienceRules.WaitingFollowerGetsStep"/> admits under the session's rules (ARC-WORLD-047, ledger
+    /// Passes an award's follower step on as the source does after the hero's level step: to everyone of the hero's follower tree (the direct ones in
+    /// array order, then who follows each of them), each by the hero's old and new level, then to the waiting followers <see cref="ExperienceRules.WaitingFollowerGetsStep"/> admits under the session's rules (ARC-WORLD-047, ledger
     /// OL29, owner decision D7): the Original setting only one on the loaded map within the window's rectangle around the PC, Steamwoven
     /// every one wherever it waits. <paramref name="npc"/> gives an NPC's loaded sheet and effects (null when its map data cannot be
     /// read now); <paramref name="place"/> where a waiting one stands. A waiting follower whose sheet can be read gets its missed steps
@@ -125,8 +125,8 @@ public static class AreaAdvancement
             if (result.Disposition == GameSessionDisposition.Changed) raised.Add(result);
         }
         // ARC-COMBAT-5703: the step reads the sheet again: a rewield of the missed steps can have changed the effect list.
-        // The original's array loop has no death test (A5) and needs none: the death took the dead one out of the array.
-        foreach (var entity in party.Followers.Select(f => f.Entity))
+        // The original's loop has no death test (A5) and needs none: the death took the dead one out of the array, and who follows it out of the tree.
+        foreach (var entity in session.QueryFollowerTree(SessionEventKinds.PlayerEntity))
             if (npc(entity) is { } input && Missed(input)) Step(npc(entity) ?? input);
         foreach (var entity in party.Others.Where(o => o.Standing == CompanionStanding.Waiting).Select(o => o.Entity))
         {

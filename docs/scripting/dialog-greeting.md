@@ -102,9 +102,21 @@ Since ARC-SCRIPT-043 the same port also gives the phrases of generated Player op
 | category, met before | the speaker's effective reaction (`ReactionRules.Category`) and the session's met before |
 | `NpcDown` | the session holds a death time for the NPC |
 | `NpcSurrendered` | the NPC's danger state is surrender (0x4AF210; ARC-SCRIPT-6390) |
-| other states | not modelled: they read as "not that state" (summons, the PC's spell flags and art code have no owner yet) |
+| `BadAssociates` | the test the scripts' condition 11 asks too (0x45F460, `AreaUseScriptHost.HasBadAssociates` of the shown map, ledger CS12): anybody of the PC's follower tree with the summoned spell flag 0x4000, without the familiar's NPC flag 0x8000, the animal critter flag 0x8 and the object flags 0x102. A follower the host cannot read, and a talk without a use host of its map, count as none |
+| `PcInvisible`, `PcElementalBody`, `PcPolymorphed`, `PcShrunk` | the PC's spell flags (field 0x14) as the session has them: 0x1, 0x3C, 0x20000, 0x80000. Who cast the spell is not asked |
+| `PcArtCodeZero`, `PcArtCodeSeven` | the armour part of the art the PC is shown with (0x504030 of its current art, `AreaHeroWearArt.ArmorPart`): the worn body armour's, 0 without one and in a monster body, 7 the barbarian's armour. An armour whose facts do not read is neither |
 | origin, faction | the NPC's fields 0x123 and 0x124 (`AreaConversationHost.Scope`) |
 | override dialog | the DLG of the script at the NPC's point 31 (`ScriptContent.Dialog`, with the session's data-fix rules) |
+
+**Which talks the states end** (ARC-SCRIPT-6903; `AreaGreeting.PlayerStates`, both rule modes). The builder asks nothing about who the NPC is, so
+a merchant, a quest giver, a companion whose node says `g:` and a talk a script starts at such a node are treated alike; only the NPC's own node
+decides, by its slot text. Before the player's states come `NpcDown` (a dead spirit speaks its own line) and the surrendered NPC. Of the 246 installed `g:` nodes
+234 leave slots 1, 2 and 3 to the generated line, which ends the talk unless the NPC's social class is 2; 11 name a node for them (scripts 1061,
+1067, 1068, 1072, 1079, 1087 with two nodes, 1096, 1108, 1115 and 1305) and one switches them off (1456). Slot 4: 241, 5 (two of them as a floating
+line) and none. A talk whose node is no `g:` node asks for none of the states, and a quest that needs an NPC of the first kind waits until the creature is
+gone or the spell has ended, as in the original. The generic greeting (below) of an NPC that follows the PC has slots 1 to 8 off.
+
+A summoned creature that follows a companion counts too: the test walks the whole tree 0x441260 ([R6898-5](../research/ledger/ARC-AI-6898.md)).
 
 The voice of an override line is its record's (`AreaConversationStart.VoiceIdentity`); generated and reputation lines are
 silent.
@@ -153,6 +165,9 @@ AREA map census (`AreaMapConversationOriginalTests`, `DAT_ROOT`): the 35 convers
 - `Arcanum.Scripting.Tests/Dialog/DialogGreetingRealDataTests`: the census above.
 - `Arcanum.TerrainViewer.Tests/AreaGreetingTests`: the facts from the fields, the override script, candidates, rolls, rules,
   the text load and the voice of override and generated lines (the host's lazy load and its rebind are covered by the map census); `AreaMapConversationOriginalTests`: the map census.
+- `Arcanum.World.Tests/GreetingPlayerStates6903Tests`: each state of the player through a talk, its line, whether it ends, the order, social class 2, a node with its slots off, a familiar, an
+  animal and a companion. `DialogGreetingRealDataTests`: what the installed nodes do with slots 1 to 8. `Arcanum.Presentation.Tests/QuestScenarioGreetingStates6903RealDataTests`: a townsman of Shrouded Hills
+  and the creatures the installed summonings make. The greeter part of the smoke stage `map`: the armour part is the drawn body's, and an invisible hero gets his line.
 - `Arcanum.Session.Tests/RuleModeTests`: the dialog profile of each mode.
 
 ## Not ready
@@ -160,7 +175,6 @@ AREA map census (`AreaMapConversationOriginalTests`, `DAT_ROOT`): the 35 convers
 - The NPC markers `i:` (the hostile refusal line), `m:` (money request) and `r:` (rumor) stay `UnsupportedGeneratedText` frontiers.
 - The dialog start's hostile refusal (G_rce 1000 and end, 0x412FD0) and the floating greeting outside a conversation
   (0x4132A0, the viewer's `GenericGreeting`) are not built.
-- The states without an owner (summoned associates, the PC's spell flags, the art code) read as not that state.
 - Floating lines are shown in the conversation panel with the conversation's end, not as speech over the NPC.
 - The PC option files (`gd_pc*`, `gd_cls_pc*`), the story files (`gd_sto_*`) and the broadcast lines (0x4133B0) have no consumer.
 - The logbook's reputation tab (FR-SOCIAL-008) is a later logbook task (owner decision 2026-10-21: greetings first).

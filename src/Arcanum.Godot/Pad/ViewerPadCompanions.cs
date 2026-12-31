@@ -17,6 +17,8 @@ internal interface IViewerPadCompanionsHost
     AreaFollowerMenuTexts FollowerMenuTexts { get; }
     /// <summary>The keys F1 to F6 would give an order now.</summary>
     bool OrderInputOpen { get; }
+    /// <summary>An entry of a follower's menu would act now, in another's turn too.</summary>
+    bool FollowerRowsOpen { get; }
     /// <summary>A press on an entry of a follower's menu.</summary>
     void OrderFollower(string entity, FollowerMenuItem item);
     /// <summary>The order of a key F1 to F6 (0 to 5); one that needs a target opens the choice of it.</summary>
@@ -68,7 +70,7 @@ internal sealed class ViewerPadCompanions(ViewerScene scene, IViewerPadCompanion
         Fresh();
         if (_facts.TryGetValue(who ?? string.Empty, out var known)) return known;
         var (words, rules) = (client.FollowerMenuTexts, scene.ActiveRules.Orders);
-        var facts = new PadCompanionFacts(who is null, words) { Held = world.AnotherHasTheTurn ? "not your turn" : client.OrderInputOpen ? null : "not now", HeroDown = hero.HeroDown is { Dead: true } or { Unconscious: true } };
+        var facts = new PadCompanionFacts(who is null, words) { Held = PadCompanionFacts.HeldBy(who is null, world.AnotherHasTheTurn, client.OrderInputOpen, client.FollowerRowsOpen), HeroDown = hero.HeroDown is { Dead: true } or { Unconscious: true } };
         if (who is null)
         {
             var hears = CompanionOrderRules.AllInReach(_near).Count > 0;

@@ -696,6 +696,7 @@ public partial class ViewerToolsApp
         // The view as it opened: a whole map shows every tile; else the session's reveal decides (a town opened by a script has all bits; otherwise none).
         var (wholeLit, wholeDark) = await Sample(shot is null ? null : System.IO.Path.ChangeExtension(shot, ".town.png"));
         Require(view.TownTexturesForSelfTest() > 0 && view.TownTexturesForSelfTest() <= 400, $"tiles read as drawn: {view.TownTexturesForSelfTest()}");
+        await RequireTownFollowerMarkersAsync(session, view, plan.Info, Require, () => Sample(shot is null ? null : System.IO.Path.ChangeExtension(shot, ".town-followers.png")));
         // ARC-RENDER-3106: the tile textures keep the tile size of the plan whatever the HD setting (the grid, the party marker and the fog cell above are the original's); with the HD setting on and the pack
         // holding an entry for a tile that tile draws the redraw from the area copy of this window's device scale (the copies are made on a worker: wait for them), otherwise the original pixels.
         // ARC-DEV-3698: the pending count alone is not enough, a later draw may ask for a new scale: every tile must draw the copy of the scale claimed now.
@@ -782,6 +783,47 @@ public partial class ViewerToolsApp
         Require(!WorldMapOpen, "W closed the town map");
         await RunTownWaypointSmokeAsync(number);
         GD.Print($"ARC-UI-084 native-smoke worldmap-town PASS number={number} name={plan.Entry.Name} whole={plan.Entry.Whole} tiles={plan.Info.Columns}x{plan.Info.Rows} party={party} max={max} wholeLit={wholeLit} fogLit={fogLit} fogDark={fogDark}");
+    }
+
+    // The follower markers (WM81, 0x566130): an NPC of the town joins the hero and leads a second one; both have a marker, in the order of the follower tree, and none after they left.
+    private async Task RequireTownFollowerMarkersAsync(GameSessionOwner session, AreaWorldMapArtView view, AreaTownMapInfo info, Action<bool, string> require, Func<Task> draw)
+    {
+        if (session.QueryParty().Followers.Count > 0) { GD.Print("ARC-UI-093 native-smoke worldmap-town-followers SKIP: the hero has followers already"); return; }
+        // The AI host, which knows where a follower without a body of the companion group stands, is off in an automated run.
+        var ai = _aiForSmoke;
+        _aiForSmoke = true;
+        try
+        {
+            require(AreaAiHostNow() is not null, "the town has an AI host");
+            var host = AreaAiHostNow()!;
+            // Two living NPCs whose markers are apart from the hero's and from each other, inside the view as it opened.
+            List<(string Entity, (long X, long Y) Cell, (int X, int Y) Pixel)> picked = [(SessionEventKinds.PlayerEntity, PcCell(), view.TownParty)];
+            foreach (var npc in host.Scene.Npcs)
+            {
+                if (host.Find(npc.Entity) is not { Dead: false, Destroyed: false, Leader: null } || host.NpcCell(npc.Entity) is not { } cell || AreaTownMapLayout.FollowerPixels(info, [(cell.X, cell.Y)]) is not [var pixel]) continue;
+                if (Math.Abs(pixel.X - view.TownParty.X) > 200 || Math.Abs(pixel.Y - view.TownParty.Y) > 130 || picked.Any(p => Math.Abs(p.Pixel.X - pixel.X) + Math.Abs(p.Pixel.Y - pixel.Y) < 24)) continue;
+                picked.Add((npc.Entity, (cell.X, cell.Y), pixel));
+                if (picked.Count == 3) break;
+            }
+            require(picked.Count == 3, $"two NPCs of the town stand apart in the view: {picked.Count - 1} of {host.Scene.Npcs.Count}");
+            var (first, second) = (picked[1], picked[2]);
+            require(session.ForceJoinParty(session.Version, first.Entity).Disposition == GameSessionDisposition.Changed && session.ForceJoinLeader(session.Version, second.Entity, first.Entity).Disposition == GameSessionDisposition.Changed,
+                "one NPC follows the hero, the other follows it");
+            AreaAiHostNow();
+            // Asked before the frames of the drawing, in which the companion may start to walk to the hero.
+            var marked = TownFollowerLocations();
+            view.Redraw();
+            await draw();
+            require(marked.SequenceEqual([first.Cell, second.Cell]), $"both have a marker where they stand: {string.Join(" ", marked)}, expected {first.Cell} {second.Cell}");
+            foreach (var (entity, _, _) in new[] { second, first }) require(session.LeaveParty(session.Version, entity, new PartyLeave(Force: true)).Disposition == GameSessionDisposition.Changed, "the NPC leaves");
+            require(TownFollowerLocations().Count == 0, "nobody follows, no marker");
+            GD.Print($"ARC-UI-093 native-smoke worldmap-town-followers PASS markers={marked.Count}");
+        }
+        finally
+        {
+            _aiForSmoke = ai;
+            AreaAiHostNow();
+        }
     }
 
     private const int TownRouteGlow = 309; // the loop of Entangle, an entry that plays until its spell ends

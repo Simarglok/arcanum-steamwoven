@@ -80,6 +80,10 @@ public sealed class AreaCritterTailScriptTests
         }
         Follow(session, summon);
         Assert.IsTrue(host.HasBadAssociates(host.Pc), "a summoned follower with none of the exclusions");
+        session.WriteObjectFlag(session.Version, AreaUseScriptHost.EntityId(summon), SessionObjectFlagField.Npc, SessionSpellCaster.FamiliarNpcFlag, true);
+        Assert.IsFalse(host.HasBadAssociates(host.Pc)!.Value, "the flag the Familiar spell writes makes it none");
+        session.WriteObjectFlag(session.Version, AreaUseScriptHost.EntityId(summon), SessionObjectFlagField.Npc, SessionSpellCaster.FamiliarNpcFlag, false);
+        Assert.IsTrue(host.HasBadAssociates(host.Pc)!.Value, "and without it the creature counts again");
         Kill(session, summon);
         Assert.IsFalse(host.HasBadAssociates(host.Pc)!.Value, "its death took it out of the array");
     }
@@ -150,6 +154,24 @@ public sealed class AreaCritterTailScriptTests
         Assert.IsFalse(host.HasBadAssociates(Ref(stranger))!.Value, "an NPC without a leader (0x45DDA0 gives none)");
         Assert.IsFalse(host.HasBadAssociates(Ref(scenery))!.Value, "an object that is no critter has no leader");
         Assert.IsNull(host.HasBadAssociates(new(1, "oid:nobody")));
+    }
+
+    [TestMethod]
+    public void Bad_associates_walks_the_heros_whole_tree_and_never_an_npc_leaders_own()
+    {
+        using var session = ConversationSessionFixture.CreateWithHero(1);
+        var (companion, summon, boss, minion, pet) = (Npc(1), Npc(2, spellFlags: Summoned), Npc(3), Npc(4), Npc(5, spellFlags: Summoned));
+        var host = Host(session, companion, summon, boss, minion, pet);
+        void Lead(AreaObjectRecord follower, AreaObjectRecord leader) =>
+            Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, AreaUseScriptHost.EntityId(follower), AreaUseScriptHost.EntityId(leader)).Disposition);
+        Follow(session, companion);
+        Lead(minion, companion);
+        Assert.IsFalse(host.HasBadAssociates(host.Pc)!.Value);
+        Lead(summon, minion);
+        foreach (var asked in new[] { host.Pc, Ref(companion), Ref(minion), Ref(summon) }) Assert.IsTrue(host.HasBadAssociates(asked), asked.Code);
+        Lead(pet, boss);
+        Assert.IsFalse(host.HasBadAssociates(Ref(boss))!.Value, "no leader");
+        Assert.IsFalse(host.HasBadAssociates(Ref(pet))!.Value, "its chain of leaders ends at an NPC (0x45DDA0)");
     }
 
     [TestMethod]

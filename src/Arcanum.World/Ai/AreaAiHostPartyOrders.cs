@@ -203,10 +203,12 @@ public sealed partial class AreaAiHost
     public bool Waiting(string npc) => _session.QueryCompanion(npc).WaitBit;
 
     // The party's followers this world knows (the interface's contract): a follower left on another map, or a companion here with no record
-    // (ARC-DEV-075: only a home the resolver cannot read), is not in a flee test's party count.
+    // (ARC-DEV-075: only a home the resolver cannot read), is in neither list.
+    public IReadOnlyList<string> Followers(string id) => [.. _session.QueryFollowers(id).Where(f => Find(f) is not null)];
+
+    /// <summary>The follower tree of a critter in the original's order, <see cref="GameSessionOwner.QueryFollowerTree"/>. One this world does not know is left out as in <see cref="Followers"/>; who follows it is not.</summary>
     [OriginalFunction(0x441260, OriginalFunctionScope.Partial)]
-    public IReadOnlyList<string> Followers(string id) =>
-        (id == Pc ? _session.QueryParty().Followers.Select(f => f.Entity) : _session.QueryFollowers(id)).Where(f => Find(f) is not null).ToArray();
+    public IReadOnlyList<string> FollowerTree(string id) => [.. _session.QueryFollowerTree(id).Where(f => Find(f) is not null)];
 
     /// <summary>
     /// ARC-WORLD-1160 (E3-a; ledger RT2 and SWB4): the NPCs near the hero as the combat-mode exit gate reads them: each active NPC of the shown map (a companion body included) that is in the combat-focus state

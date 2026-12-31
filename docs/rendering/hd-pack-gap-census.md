@@ -94,7 +94,7 @@ are one key: they share one pack entry, an HD frame delivered for one is drawn f
 `MainMenuBack`, `MultiPlayerBack` and `SinglePlayerBack`, `Lns_Bart` and `Lns_Loot`, `HoverOver` and `HoverUnder`, nine schematic pictures that are one image. A join by file name reports each duplicate as a gap; the census joins by the key. On the pack of 2026-12-21 the by-name join
 would list these 18 files (36 frames) that the pack covers: `BlockedShot`, `Char_Spells_Skills`, `Char_Tech_Skills`, `Crude_Flintlock_schem`, `CVR_Ring2`, `HoverOver`, `Lns_Bart`, `MainMenuBack`, `MultiPlayerBack`,
 `S_Automaton_Gunner`, `S_Charged_Sword`, `S_Charges`, `S_Clockwork_Physician`, `S_Explosive_Decoy`, `S_Eye_Gear`, `S_Illuminated_Decoy`, `S_Medical_Arachnid`, `Saltys_Map`.
-They are removed from the lists below. The hover ring `HoverOver` (art 468) is in the pack under this rule but stays a world sprite and so Legacy under HD.
+They are removed from the lists below. The hover ring `HoverOver` (art 468) is in the pack under this rule, but the game does not draw it from there: with HD on the rings (467, 468, 555) are drawn by rule, the owner's choice of 2026-12-31 ([#6872](https://github.com/Simarglok/arcanum-steamwoven/issues/6872), [how](terrain-viewer.md#the-hover-rings-of-hd-arc-ui-6872)).
 
 ## Legacy by design
 

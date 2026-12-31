@@ -94,8 +94,8 @@ public sealed partial class GameSessionOwner : IRaisedFollowerPort
         if (linked && current.Leader == leader && current.Forced && _followers.WithDeadOf(leader).LastOrDefault() == entity)
             return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, new(_identity, _revision));
         if (!linked && _party.NpcLed.Count >= MaxNpcFollowers) return RejectParty(GameSessionFailure.BudgetExceeded);
-        var copyTempus = JoinCopiesTempusFugit(entity, leader);
-        if (copyTempus && !_writtenFlags.Flags.ContainsKey(entity) && _writtenFlags.Flags.Count >= MaxObjectFlagCritters) return RejectParty(GameSessionFailure.BudgetExceeded);
+        var copyTempus = _followerFlags.JoinCopiesTempusFugit(entity, leader);
+        if (_followerFlags.JoinOverflows(entity, leader)) return RejectParty(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectParty(GameSessionFailure.RevisionExhausted);
         var hero = _party.Get(entity);
         if (hero.Standing != CompanionStanding.Free) LeaveHero(hero);
@@ -106,7 +106,7 @@ public sealed partial class GameSessionOwner : IRaisedFollowerPort
         if (record.Jilted || record.WaitFlag) _party.Put(record with { Jilted = false, WaitFlag = false }, false);
         if (hero.WaitBit) CancelWaitTimers(entity);
         _party.PutNpcLed(new(entity, leader, true));
-        if (copyTempus) WriteTempusFugitOnJoin(entity);
+        if (copyTempus) _followerFlags.WriteTempusFugitOnJoin(entity);
         // 0x45EE30 gives the joiner (and its own followers) its leader's concealment (ARC-WORLD-2118): a companion's summon sneaks with the hero, and a leader outside the hero's chain conceals no one.
         TakeLeaderConcealment(entity, leader);
         Revise();
@@ -132,8 +132,8 @@ public sealed partial class GameSessionOwner : IRaisedFollowerPort
         CancelWaitTimers(entity);
         _party.RemoveNpcLed(entity);
         _party.PutNpcLed(new(entity, led.Leader, forced));
-        ClearTempusFugitOnLeave(entity);
-        if (JoinCopiesTempusFugit(entity, led.Leader) && (_writtenFlags.Flags.ContainsKey(entity) || _writtenFlags.Flags.Count < MaxObjectFlagCritters)) WriteTempusFugitOnJoin(entity);
+        _followerFlags.ClearTempusFugit(entity);
+        if (_followerFlags.JoinCopiesTempusFugit(entity, led.Leader) && !_followerFlags.JoinOverflows(entity, led.Leader)) _followerFlags.WriteTempusFugitOnJoin(entity);
         // ARC-COMBAT-4112 (ATB37): a join like any other, so the leader's concealment is taken with its 0x45EE30 call.
         TakeLeaderConcealment(entity, led.Leader);
     }
@@ -141,7 +141,7 @@ public sealed partial class GameSessionOwner : IRaisedFollowerPort
     private PartyMutationResult UnwaitUnderNpcLeader(string entity)
     {
         // The join's Tempus Fugit copy needs room in the written-flags bound: a full bound refuses before anything changes, as every join does (the death's forced unwait alone leaves the copy out).
-        if (JoinCopiesTempusFugit(entity, _party.NpcLed[entity].Leader) && !_writtenFlags.Flags.ContainsKey(entity) && _writtenFlags.Flags.Count >= MaxObjectFlagCritters) return RejectParty(GameSessionFailure.BudgetExceeded);
+        if (_followerFlags.JoinOverflows(entity, _party.NpcLed[entity].Leader)) return RejectParty(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectParty(GameSessionFailure.RevisionExhausted);
         RejoinNpcLeader(entity);
         Revise();
@@ -182,7 +182,7 @@ public sealed partial class GameSessionOwner : IRaisedFollowerPort
         var first = NpcLeaderConsent(entity, leader, facts, facts.MindControlAccepted);
         if (first != FollowConsent.Accepted) return RejectParty(GameSessionFailure.ConsentRefused, first);
         var second = NpcLeaderConsent(entity, leader, facts, facts.MindControlAcceptedAfterUnlink);
-        if (second == FollowConsent.Accepted && JoinCopiesTempusFugit(entity, leader) && !_writtenFlags.Flags.ContainsKey(entity) && _writtenFlags.Flags.Count >= MaxObjectFlagCritters)
+        if (second == FollowConsent.Accepted && _followerFlags.JoinOverflows(entity, leader))
             return RejectParty(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectParty(GameSessionFailure.RevisionExhausted);
         if (second == FollowConsent.Accepted) RejoinNpcLeader(entity, false);
@@ -217,7 +217,7 @@ public sealed partial class GameSessionOwner : IRaisedFollowerPort
         _party.Put(current with { Standing = CompanionStanding.Free, Forced = false, WaitFlag = false }, false);
         LeaveConcealment(current.Entity);
         ClearNoAttackOnLeave(current.Entity);
-        ClearTempusFugitOnLeave(current.Entity);
+        _followerFlags.Leave(current.Entity, SessionSpellCaster.Hero);
         if (current.WaitBit) CancelWaitTimers(current.Entity);
     }
 
@@ -232,9 +232,17 @@ public sealed partial class GameSessionOwner : IRaisedFollowerPort
             CancelWaitTimers(entity);
         }
         LeaveConcealment(entity);
+        LeaveFlagsOfLeader(entity);
         _party.RemoveNpcLed(entity);
-        ClearTempusFugitOnLeave(entity);
     }
+
+    // The flags of a leave (0x459EA0) for one that still names its leader. A death (0x45DA20 → 0x45DFC0 with force 1) comes here through LeaveOnDeath: the dead one keeps its leader.
+    private void LeaveFlagsOfLeader(string entity)
+    {
+        if (_followers.LeaderOf(entity) is { } leader) _followerFlags.Leave(entity, leader);
+    }
+
+    private void MendFamiliarsOfRestore() => _followerFlags.MendFamiliars(_inventory.Objects.Created, _followers.Of, NpcDead);
 
     // The forced leave of a follower of an NPC (LeaveParty for a critter the hero does not lead): NoChange without an NPC leader; an unforced leave is refused under an extraordinary-charisma leader
     // or a mind-controlled follower, as the hero's (the caller supplies both for an NPC leader).
@@ -271,15 +279,16 @@ public sealed partial class GameSessionOwner : IRaisedFollowerPort
     bool IRaisedFollowerPort.PcLeads(string entity) => PcLeads(entity);
     FollowConsent IRaisedFollowerPort.Asks(string entity, PartyConsentFacts hero) => Consent(hero, false, false, entity);
     FollowConsent IRaisedFollowerPort.Asks(string entity, string leader, NpcLeaderUnwaitFacts facts) => NpcLeaderConsent(entity, leader, facts, facts.MindControlAccepted, entity);
-    void IRaisedFollowerPort.JoinHeroAgain(string entity) => JoinHeroAgain(_party.Get(entity), forced: false);
-    void IRaisedFollowerPort.JoinNpcLeaderAgain(string entity) => RejoinNpcLeader(entity, forced: false);
+    // The join of a raised one leaves the leader it still names first (0x45DE90 → 0x45DFC0).
+    void IRaisedFollowerPort.JoinHeroAgain(string entity) { LeaveFlagsOfLeader(entity); JoinHeroAgain(_party.Get(entity), forced: false); }
+    void IRaisedFollowerPort.JoinNpcLeaderAgain(string entity) { LeaveFlagsOfLeader(entity); RejoinNpcLeader(entity, forced: false); }
     void IRaisedFollowerPort.LoseLeader(string entity)
     {
         var current = _party.Get(entity);
         if (current.WaitBit) CancelWaitTimers(entity);
         _party.Put(current with { Standing = CompanionStanding.Free, Forced = false, WaitFlag = false }, false);
         _party.RemoveNpcLed(entity);
-        DropConcealmentOfSubtree(entity); ClearNoAttackOnLeave(entity); ClearTempusFugitOnLeave(entity); // What the leave at its death took.
+        DropConcealmentOfSubtree(entity); ClearNoAttackOnLeave(entity); _followerFlags.ClearTempusFugit(entity); // What the leave at its death took.
         NoteLeaderCleared(entity);
     }
 }

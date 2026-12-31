@@ -805,24 +805,6 @@ public sealed partial class GameSessionOwner
     private object? _tempusFlagsScanned;
     private bool _tempusAnyHolds;
 
-    // ARC-MAGIC-1190 (XR7, TF3): the join tail of 0x45DE90 copies the leader's Tempus Fugit flag by a plain write (no run, no count): a critter that joins a leader holding it holds it from then on.
-    // ARC-WORLD-1840: the leader is any critter, the hero by default; an NPC leader's flag is read from the session's written flags (a bit only its map data stores is not seen, TF3).
-    // An entity the written flags do not cover (not a mobile object) needs no write.
-    private bool JoinCopiesTempusFugit(string follower, string leader = SessionSpellCaster.Hero) => ObjectFlagDomain.ObjectFlagEntity(follower)
-        && (_writtenFlags.Flags.GetValueOrDefault(leader).Spell(0) & TempusFugitSpell) != 0;
-
-    private void WriteTempusFugitOnJoin(string follower) =>
-        PutObjectFlags(follower, _writtenFlags.Flags.GetValueOrDefault(follower).With(SessionObjectFlagField.Spell, TempusFugitSpell, true));
-
-    // ARC-MAGIC-1190 (XR7, TF3): every leave (0x45E040 through 0x459EA0, before the entry leaves the follower array) clears the leaver's Tempus Fugit flag, whatever the leader holds. A wait is a leave too
-    // (0x4AA7A0 calls 0x45DFC0 and restores the leader after), and so is the first half of every join of a critter that has a leader. Only a flag the session wrote is cleared: a bit that only the NPC's map data stores is not seen here (TF3).
-    // The clear is a write over the data, so it leaves a cleared bit behind. The caller's revision covers it.
-    private void ClearTempusFugitOnLeave(string follower)
-    {
-        if (!_writtenFlags.Flags.TryGetValue(follower, out var old) || (old.Spell(0) & TempusFugitSpell) == 0) return;
-        PutObjectFlags(follower, old.With(SessionObjectFlagField.Spell, TempusFugitSpell, false));
-    }
-
     /// <summary>
     /// ARC-DEV-358 (MA-1; the unarmed damage block 0x4B67F1 of the original, in this order): the body spell a critter's spell flags hold: Body of Earth (+5 normal damage), else Fire (+15 fire), else
     /// Water (+15 fatigue), else Hardened Hands (+2 normal), over <paramref name="dataSpellFlags"/> (the flags the critter's map data stores, 0 when the host does not know them) with the session's
@@ -837,5 +819,5 @@ public sealed partial class GameSessionOwner
             : (spell & BodyOfWaterSpell) != 0 ? UnarmedBodySpell.BodyOfWater : (spell & HardenedHandsSpell) != 0 ? UnarmedBodySpell.HardenedHands : UnarmedBodySpell.None;
     }
 
-    private const int BodyOfEarthSpell = 0x8, BodyOfFireSpell = 0x10, BodyOfWaterSpell = 0x20, HardenedHandsSpell = unchecked((int)0x80000000), TempusFugitSpell = 0x4000000;
+    private const int BodyOfEarthSpell = 0x8, BodyOfFireSpell = 0x10, BodyOfWaterSpell = 0x20, HardenedHandsSpell = unchecked((int)0x80000000), TempusFugitSpell = FollowerSpellFlags.TempusFugit;
 }
