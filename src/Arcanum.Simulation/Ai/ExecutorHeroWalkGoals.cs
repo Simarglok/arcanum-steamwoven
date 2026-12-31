@@ -548,7 +548,9 @@ public static partial class AiExecutorRules
     // the node guard, as one with run flag 0x100 does.
     private static Transition HeldRefused(GoalFrame goal, HeroWalkState state, IAiHeroWalkWorld world)
     {
-        if (HeldStepUnderWay(world)) return new(Move.Restart, Delay: HeroRoutePollMs);
+        if (HeldStepUnderWay(world)) return new(goal.Goal == GoalType.JumpWindow ? Move.Wait : Move.Restart, goal.Node, Delay: HeroRoutePollMs);
+        // The body still has the step it was given and did not begin: it would take it when the hold ends.
+        if (goal.PathIndex > 0 && goal.PathIndex <= goal.Path.Length && world.Tile() != goal.Path[goal.PathIndex - 1]) world.StopRoute(goal.Path[goal.PathIndex - 1]);
         if (state.Talk || ByGoal61(goal, state, world)) world.NoWalkApproachRefused();
         return End(AiExecutorReason.StepHeld);
     }
@@ -614,7 +616,8 @@ public static partial class AiExecutorRules
         if (index > 0 && goal.Target is { } stop && world.AttackWalkInReach(stop)) return new(Move.Pop);
         // ARC-COMBAT-5212 (0x427640 node 6 and 0x4288A0 node 11, F1): the window node runs before the door nodes and before node 9, so a no-walk run jumps the window on its step (goal 14 over a copy of the walk's
         // frame) and ends at the step start after it. The normal walk is untouched: its window is the body's vault step.
-        if ((state.Flags & GoalRunFlags.NoWalk) != 0 && world.WindowOn(from, next))
+        // A held hero jumps no window: the step start refuses him below.
+        if ((state.Flags & GoalRunFlags.NoWalk) != 0 && !world.StepsHeld && world.WindowOn(from, next))
             return new(Move.Push, Frame: goal with { Goal = GoalType.JumpWindow, Node = 1 }, Reason: AiExecutorReason.WindowPush);
         // ARC-COMBAT-5060 (0x42E9B0 nodes 7 and 8, F1): the door nodes run before the 0x100 test of node 9, so a no-walk run (a Shift approach out of reach) opens the closed door on its next step (goal 11, delay 50) and
         // ends at the step start once the door goal pops.
@@ -702,6 +705,8 @@ public static partial class AiExecutorRules
         if (goal.Node == 1)
         {
             if (index >= goal.Path.Length) return End(AiExecutorReason.NoWalkStep);
+            // The hold ends the jump as it ends a step, in both rule modes (the owner's decision, ledger R6267): here, while the body has not begun it, and before the armed tile.
+            if (world.StepsHeld) return HeldRefused(goal, state, world);
             // Node 11 (0x4284F0): a window's closed, idle portal is opened first (goal 11, delay 50); goal 14 starts again from its first node when the door goal pops.
             if (world.Doors is not null && world.ClosedDoorOn(index == 0 ? at : goal.Path[index - 1], goal.Path[index]) is { } portal)
                 return new(Move.Push, Frame: OpenDoorFrame(portal), Delay: DoorPushDelayMs, Reason: AiExecutorReason.DoorPush);
@@ -713,6 +718,7 @@ public static partial class AiExecutorRules
         // A step the body only queued (it begins at the end of the step under way) is waited for; one it dropped ends the run, as the walk's own step node ends it.
         if (index > 0 && index <= goal.Path.Length && goal.Path[index - 1] != at)
         {
+            if (world.StepsHeld) return HeldRefused(goal, state, world);
             if (world.StepPending(at, goal.Path[index - 1])) return new(Move.Wait, goal.Node, Delay: HeroRoutePollMs);
             // The armed tile is blocked (node 2 of the walk, 0x4270B0): goal 61 pops as at a refusal (R6303-1), so the walk looks at that step again from the far side of the window; the other walks end.
             if (world.StepUnpaid && goal.Node == 2) return Unpaid(world);
@@ -720,6 +726,7 @@ public static partial class AiExecutorRules
         }
         if (goal.Node == 2 && index < goal.Path.Length)
         {
+            if (world.StepsHeld) return HeldRefused(goal, state, world);
             var ms = world.BeginStep(at, goal.Path[index], StepRunning(state, world));
             return ms <= 0 ? End(AiExecutorReason.NoWalkStep) : new(Move.Next, 3, Delay: Math.Max(ms, 1), Top: goal with { PathIndex = index + 1 });
         }

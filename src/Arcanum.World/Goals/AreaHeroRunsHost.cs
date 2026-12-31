@@ -55,7 +55,7 @@ public interface IAreaHeroRunsViewer
     void WalkGait(bool running) { }
     /// <summary>ARC-DEV-149: the hero is down (falling, unconscious, getting up, dead) and takes no step.</summary>
     bool HeroDown { get; }
-    /// <summary>ARC-DEV-302 (GT148): the hero cannot act only because a hold (paralysis, stone) is on it: a walk waits at its step start instead of ending (the other goals read <see cref="HeroDown"/>).</summary>
+    /// <summary>ARC-DEV-302 (GT148): the hero cannot act only because a hold (paralysis, stone) is on it: a walk ends once the tile under way does, not in its middle (the other goals read <see cref="HeroDown"/>).</summary>
     bool HeroHeldOnly => false;
     /// <inheritdoc cref="IAiHeroWalkWorld.StepsHeld"/>
     bool HeroStepsHeld => false;
@@ -846,8 +846,9 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     /// ARC-DEV-302 (GT146, GT147, GT153): an ObjFlag component set entangled or paralysed on the hero: its runs whose bottom goal is 3 (a walk) or whose current goal is 61 are interrupted
     /// at level 6 (0x44E4D0 with the author −1), each with its end nodes (a walk's stops the route at the cell it is walking to). The hero's table has no goal 61: its walks that are goal 61 in the original end the same way
     /// (<see cref="AiExecutorRules.HeroWalksByGoal61"/>, ledger R6267). A run (goal 4) is not ended here: its next step is refused. Answers how many runs ended.
+    /// A spell that moves the hero ends the same runs (0x424070, level 5) with no hold on him (<paramref name="held"/> false): then nobody is told that he cannot move.
     /// </summary>
-    public int InterruptForHold()
+    public int InterruptForHold(bool held = true)
     {
         var ended = 0;
         var goals = _session.QueryGoals();
@@ -859,8 +860,8 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
                 if (step.Ended is { } end) EndNodes(end, "HOLD");
             if (!change.Succeeded) continue;
             ended++;
-            if (IsHeroAttack(run) && run.Bottom.Target is { } attacked) _viewer.AttackEnds(attacked, AiExecutorReason.StepHeld);
-            else TellHeld(run);
+            if (IsHeroAttack(run) && run.Bottom.Target is { } attacked) _viewer.AttackEnds(attacked, held ? AiExecutorReason.StepHeld : AiExecutorReason.StepBlocked);
+            else if (held) TellHeld(run);
         }
         if (ended > 0) _viewer.HeroBreaksJump();
         return ended;

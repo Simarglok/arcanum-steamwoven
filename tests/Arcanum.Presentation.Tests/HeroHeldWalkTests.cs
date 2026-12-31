@@ -20,10 +20,11 @@ public sealed partial class PadTurnTests
 
         public void OrderToThing() => Assert.IsTrue(_live.Runs.Use("thing", container: true, run: false));
         public void OrderAttack() => Assert.IsTrue(_live.Runs.Attack((_goal = new(Target, Target.Build.Combat!, null)).Name, run: false));
+        public void Play(int frames) { for (var i = 0; i < frames; i++) PlayFrame(); }
         public bool HasAttack => _goal is not null;
     }
 
-    private const string Walk = "walk", Run = "run", Far = "far", Loot = "loot", Strike = "attack";
+    private const string Walk = "walk", Run = "run", Far = "far", Loot = "loot", Strike = "attack", Jump = "window";
 
     private static void Set(Fight fight, string way)
     {
@@ -62,6 +63,61 @@ public sealed partial class PadTurnTests
             fight.Order(new WalkRequest(Cells(5), Ctrl: false));
             fight.Finish();
             Assert.AreEqual(Cells(5), fight.At, $"{rules} {way}: a new click walks");
+        }
+    }
+
+    // The hold may come at any frame: before a step begins, in it, and when the next one is given already.
+    [TestMethod]
+    [DataRow(Walk, 0)]
+    [DataRow(Walk, 40)]
+    [DataRow(Run, 0)]
+    [DataRow(Far, 0)]
+    [DataRow(Loot, 0)]
+    [DataRow(Strike, 0)]
+    [DataRow(Jump, 0)]
+    [DataRow(Jump, 40)]
+    public void Whenever_the_stone_comes_he_stands_where_his_tile_ends(string way, int late)
+    {
+        foreach (var rules in Modes)
+        {
+            if (way == Far && rules == RuleMode.Original) continue; // has no far walk
+            for (var frames = 1; frames <= 60; frames++)
+            {
+                using var fight = new Fight(rules, way == Jump ? WindowAfter(1) : null, foe: way == Jump ? null : Cells(8), run: way == Run) { Late = late }.Peace();
+                if (way == Jump) fight.Order(new WalkRequest(Cells(2), Ctrl: false)); else Set(fight, way);
+                fight.Play(frames);
+                if (fight.Main is null) break;
+                var where = $"{rules} {way}, the stone after {frames} frames";
+                var (from, still) = (fight.At, fight.Grid.State.Phase == MovementPhase.Settled);
+                fight.Holds(SessionSpellCaster.StonedSpellFlag);
+                fight.Finish();
+                var stood = fight.At;
+                Assert.AreEqual((GoalType?)null, fight.Main, where);
+                Assert.IsTrue(stood.X - from.X <= (still ? 0 : 1), $"{where}: from {from} to {stood}");
+                fight.Holds(SessionSpellCaster.StonedSpellFlag, on: false);
+                fight.Play(100);
+                Assert.AreEqual((stood, (GoalType?)null, 0), (fight.At, fight.Main, fight.Swings), $"{where}: after the hold");
+            }
+        }
+    }
+
+    // The button, or the stick, that stays down asks again every quarter of a second: refused during the hold, granted after it (R6267-6).
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void A_button_held_through_the_stone_leads_him_on_only_after_it(bool marks)
+    {
+        foreach (var rules in Modes)
+        {
+            using var fight = new Fight(rules).Peace();
+            fight.Order(new WalkRequest(Cells(6), Ctrl: false, Held: marks));
+            fight.UntilStepFrom(Cells(2));
+            fight.Holds(SessionSpellCaster.StonedSpellFlag);
+            fight.Hold(Cells(6), 8, marks);
+            Assert.AreEqual((Cells(2), (GoalType?)null), (fight.At, fight.Main), $"{rules}: during the hold");
+            fight.Holds(SessionSpellCaster.StonedSpellFlag, on: false);
+            fight.Hold(Cells(6), 8, marks);
+            Assert.AreEqual(Cells(6), fight.At, $"{rules}: after the hold");
         }
     }
 

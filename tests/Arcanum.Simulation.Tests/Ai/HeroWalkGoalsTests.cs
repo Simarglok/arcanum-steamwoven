@@ -200,7 +200,20 @@ public sealed class HeroWalkGoalsTests
         var going = Run(new(14, 10));
         while (w.Pending is null) going = AiExecutorRules.StepHeroWalk(going, w).Run!;
         w.Held = true;
-        Assert.AreEqual(AiExecutorReason.StepHeld, AiExecutorRules.StepHeroWalk(going, w).Reason);
+        Assert.AreEqual((AiExecutorReason.StepHeld, 1), (AiExecutorRules.StepHeroWalk(going, w).Reason, w.RouteStops), "the given step is taken back");
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void AHeldHeroJumpsNoWindow(bool jumping)
+    {
+        var w = new World { Facing = 5, WindowTo = new(11, 10), Queue = true };
+        var going = Run(new(12, 10)) with { Flags = GoalRunFlags.NoWalk };
+        while (jumping && w.Pending is null) going = AiExecutorRules.StepHeroWalk(going, w).Run!;
+        w.Held = true;
+        var last = Drive(going, w)[^1].Step;
+        Assert.AreEqual((jumping ? AiExecutorReason.StepHeld : AiExecutorReason.NoWalkStep, jumping ? 1 : 0, new CellCoord(10, 10)), (last.Reason, w.RouteStops, w.At));
     }
 
     [TestMethod]

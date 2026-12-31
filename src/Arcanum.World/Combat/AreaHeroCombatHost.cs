@@ -301,7 +301,7 @@ public sealed class AreaHeroCombatHost
         if (resumed.Disposition == GameSessionDisposition.Rejected || session.QueryCombatRound() is not { Actor.IsHero: true }) return;
         var result = session.EndCombatTurn(session.Version, SessionCombatant.Hero, _live.World());
         _live.LogRound(result.Events);
-        _live.TurnBasedNotice(result.Disposition == GameSessionDisposition.Rejected ? $"turn end refused: {result.Failure}" : "out of reach, the hero's turn ended");
+        _live.TurnBasedNotice(result.Disposition == GameSessionDisposition.Rejected ? $"turn end refused: {result.Failure}" : (AreaSpellHolds.HeroStepsHeld(session) ? AreaItemAimHost.HeldLine : "out of reach") + ", the hero's turn ended");
         _live.Log($"refused-order end-turn disposition={result.Disposition} failure={result.Failure}");
         _live.Refresh();
     }
