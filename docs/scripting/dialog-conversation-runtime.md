@@ -752,7 +752,7 @@ reply's own response; the `JO`/`UW` node is not entered (ARC-SCRIPT-4639, ledger
 The PC facts stay caller-owned: a request holds a `DialogPcSource`, which the conversation asks again for every reply list and every generated
 phrase, so an intelligence that a drink, a spell, a worn item or the place changes counts from the next list on, also within a talk
 ([ARC-SCRIPT-6927](../research/ledger/ARC-SCRIPT-6927.md)). `AreaConversationHost` keeps no copy: its source is `AreaConversationProfile.PcOf`, the session hero's
-`GameSessionOwner.QueryHeroDialogFacts` (gender, effective intelligence, race; [starting hero](../world/starting-hero-runtime.md)), or the
+`GameSessionOwner.QueryHeroDialogFacts` (gender, effective intelligence, dumb background, race; [starting hero](../world/starting-hero-runtime.md)), or the
 profile's own facts in a session without a hero.
 
 In `area` mode the original **left click** on an NPC whose

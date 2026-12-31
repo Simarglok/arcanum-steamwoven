@@ -14,9 +14,11 @@ The background can be chosen at creation and the session sets its effect; the ma
 
 The Educator background (51) teaches the followers (ARC-SKILLS-5772, [FR-CHAR-018](FR-CHAR-018.md)).
 
+A hero with background 55, 74 or 75 speaks like an idiot in every talk, at any intelligence (ARC-SCRIPT-6943, [ledger](../../research/ledger/ARC-SCRIPT-6943.md)). Tests: `AreaDumbBackgroundTalkTests`, `HeroStateTests`; opt-in `QuestScenarioDumbBackgroundRealDataTests`.
+
 ## Left
 
-The hero with background 55, 74 or 75 does not speak as an idiot in dialogs, and background 78 gives no dark sight (BG5; no issue).
+Background 78 gives no dark sight (BG5; no issue).
 
 ## Documents
 
