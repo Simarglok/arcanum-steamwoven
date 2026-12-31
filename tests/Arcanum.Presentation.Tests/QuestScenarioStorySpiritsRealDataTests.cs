@@ -226,6 +226,7 @@ public sealed class QuestScenarioStorySpiritsRealDataTests
         using var s = Open(Main, 76074, 48126, world => { world.RaiseStory(8); world.SetQuest(1018, SessionQuestState.Accepted); world.SetQuest(1043, SessionQuestState.Accepted); }); if (s is null) return;
         KillAndCall(s, 1076);
         Assert.AreEqual("1076:372", s.Talk());
+        CollectionAssert.AreEqual(new[] { 373, 374, 375 }, s.Offered);
         Assert.AreEqual("375>376 377>378 379>380 381>387 388>389 390>391 392>393 394>395 [area 17, area 6, quest 1018 Completed, story 9] 396>end", s.Say(375, 377, 379, 381, 388, 390, 392, 394, 396));
         Assert.AreEqual("1076:372", s.CalledAgain());
         CollectionAssert.AreEqual(new[] { 373, 375 }, s.Offered, "the question of the way is asked only at that stage");
@@ -306,6 +307,14 @@ public sealed class QuestScenarioStorySpiritsRealDataTests
     }
 
     [TestMethod, TestCategory("RealData")]
+    public void Pelojian_called_before_the_runes_is_silent()
+    {
+        using var s = Open(Main, 28390, 31171); if (s is null) return;
+        s.Of(1921); s.Still(() => s.Dead); s.Call();
+        Assert.AreEqual("said 1921:52", s.Talk());
+    }
+
+    [TestMethod, TestCategory("RealData")]
     public void Of_the_two_women_of_caladon_only_the_first_asked_tells()
     {
         using var s = Open(Main, 102572, 116854, world => world.SetFlag(2537, true)); if (s is null) return;
@@ -343,7 +352,7 @@ public sealed class QuestScenarioStorySpiritsRealDataTests
     private static void NotRaised(CalledSpiritScene s)
     {
         s.Leave(); s.Release();
-        Assert.IsNotNull(s.World.Raise(s.Npc), "the raise does nothing");
+        StringAssert.Contains(s.World.Raise(s.Npc), "Message:605", "the raise is refused");
         Assert.IsTrue(s.Dead);
     }
 }

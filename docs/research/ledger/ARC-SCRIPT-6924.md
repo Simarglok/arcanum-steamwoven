@@ -1,7 +1,7 @@
 # The called spirits of the town and story NPCs (ARC-SCRIPT-6924)
 
 2027-01-01, slice 1 of [#6919](https://github.com/Simarglok/arcanum-steamwoven/issues/6919). The installed scripts and dialogs were read with the project's own readers; of the executable only the condition interpreter 0x4150D0 (R6924-3), in the
-exports, no oracle run. Each entry runs headless on installed data in `QuestScenarioStorySpiritsRealDataTests` (24 cases, about 50 s, part of `./arcanum smoke data-checks`): the NPC stands on its map at its stage of the story, the hero kills it (or the
+exports, no oracle run. Each entry runs headless on installed data in `QuestScenarioStorySpiritsRealDataTests` (25 cases, about 50 s, part of `./arcanum smoke data-checks`): the NPC stands on its map at its stage of the story, the hero kills it (or the
 map or a script has laid the body there), a click on the body talks to nobody, the hero's own Conjure Spirit is cast, the click opens the talk, and the first line, each reply on the way and what it changes are compared, then a
 second call. What changes is the difference of the session: known places, quests, rumours, the state of the story, alignment, global flags, named items. The expectations come from the script's lines, not from the list of #6919.
 
@@ -24,7 +24,7 @@ The rules are Steamwoven's; the same cases were run once under Original rules an
 | Raven | Qintarra from story 9 on, not in the party, killed | 1074:960; nothing | line 975 | as the script |
 | Wrath | Qintarra, killed by his heartbeat (flag 2144) | 1405:80; flags 2161 and 2162, rumour 2133; with flag 2166 the other branch | 1405:80 | as the script; the raise does nothing |
 | M'in Gorad | T'sen-Ang from story 14 on, killed | 1087:460; quest 1016 completed, story 15, flag 2000, rumour 2104 | 1087:460 | as the script |
-| Pelojian | his pool, dead in the map's data | comes and speaks first, 1921:1; quest 1139 completed, place 22, flag 2553; then he goes | line 51 | as the script; the raise does nothing |
+| Pelojian | his pool, dead in the map's data | called before the runes only line 52; after them he comes and speaks first, 1921:1; quest 1139 completed, place 22, flag 2553; then he goes | line 51 | as the script; the raise does nothing |
 | Two city women | Caladon, killed by their heartbeats (flag 2537) | 2419:1; flags 2214 and 2536 | both only the general line | as the script; the raise does nothing |
 | Elder Joachim | the hideout in Caladon (flag 2388), killed | 1912:50; nothing | line 59, and then the talk of the living, 1912:1 | as the script, which has a slip: R6924-2 |
 
@@ -40,3 +40,6 @@ are a scene of their own: the flag is set and everything after it runs. Of the w
 
 Limits: the lines a talk's last reply floats (`fl`) are not compared, nor are experience and reaction. The followers' versions of Thorvald and Raven belong to #6925, the raise of James and Brehgo to #6926. The first call of the dead is on the day of
 the death; a body that has decayed was not tried.
+
+Seeds and rules: on 2027-01-01 the 24 cases of that time ran once more with each of the seeds 1 to 4 of the rolls (`RestoreRandom` before `StartAi`, not committed) and once under Original rules; all passed every time, nothing differed. The case of
+Pelojian before the runes came after that and ran with the usual seed only. With the death speech flag of the scripts read at a wrong bit 23 of the 24 failed; the other one expects the general line.
