@@ -1,6 +1,7 @@
 using Arcanum.Data.Content;
 using Arcanum.Data.Scripts;
 using Arcanum.Presentation.Scenario;
+using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Movement;
@@ -68,9 +69,9 @@ public sealed class QuestScenarioNeverHeardRealDataTests
         world.EndFight(); // the beasts of the void break the hero's cast
         Assert.IsNull(world.CallSpirit(npc));
         if (rules == RuleMode.Original) { OnlyGreets(world, npc); return; }
-        for (var talk = 1; talk <= 2; talk++)
+        for (var time = 1; time <= 2; time++)
         {
-            Assert.AreEqual(new QuestHeard(QuestHeardKind.Line, raised, 16), world.Ask(npc), $"talk {talk}");
+            Assert.AreEqual(new QuestHeard(QuestHeardKind.Line, raised, 16), world.Ask(npc), $"talk {time}");
             Assert.IsNull(world.Dialog.Open, "a line over the head, no window");
         }
         Assert.AreEqual(raised, world.Use.Slot(new(world.MapNumber, npc), ScrPoint.Dialog)?.Script, "the script of his raise stays");
