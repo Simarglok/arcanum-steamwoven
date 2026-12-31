@@ -1,3 +1,4 @@
+using Arcanum.Scripting.Dialog;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Party;
@@ -10,8 +11,15 @@ public enum AreaBarkRefusal { None, NotSpeaker, CannotSpeak }
 /// <summary>What an asked bark did: the line (null: refused, or the range had no entry) and why it was refused.</summary>
 public readonly record struct AreaBark(AreaBarkRefusal Refusal, AreaSpeaker? Speaker, AreaSaidLine? Line)
 {
-    /// <summary>The original's builders write a blank line when the can-speak test fails or the pick finds nothing and the callback is called all the same, so the speaker still turns to its listener.</summary>
+    /// <summary>The original's builders write a blank line when the can-speak test fails and the callback is called all the same, so the speaker still turns to its listener. A pick that finds nothing here counts as such a line.</summary>
     public bool TurnsToListener => Refusal == AreaBarkRefusal.CannotSpeak || (Refusal == AreaBarkRefusal.None && Line?.Text is null);
+
+    /// <summary>Whether the bubble the speaker has goes with that blank line, with or without a listener: the display takes the old bubble away before it makes the empty one, which draws nothing (0x568540).</summary>
+    public bool BlanksBubble(DialogRuleProfile rules)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        return rules.RefusedBarkBlanksBubble && TurnsToListener;
+    }
 }
 
 /// <summary>An AI bark an order asks: a range of lines, or a race group (the curse's insult), and whether the can-speak test also refuses a fighting or fleeing speaker (flag 0).</summary>

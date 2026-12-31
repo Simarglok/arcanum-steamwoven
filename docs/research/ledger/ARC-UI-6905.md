@@ -1,0 +1,11 @@
+# A refused bark takes the bubble from over its speaker's head (ARC-UI-6905)
+
+2026-12-31, a second, blind reading of the decompiled C after [R6900-3](ARC-AI-6900.md), key spots checked in the disassembly; the two agree. Nothing run.
+Source: [#6905](https://github.com/Simarglok/arcanum-steamwoven/issues/6905). Prose and addresses only.
+
+| ID | Function (address) | Original 1.0.7.4 | Verdict |
+| --- | --- | --- | --- |
+| R6905-1 | speech callback 0x568430, speech display 0x568540, remove 0x4D62B0, make 0x4D5FE0, life 0x4D6160 | No step tests the text. In single player the display always removes the speaker's bubble and makes a new one, with or without a listener and for a dead speaker too (the dead test skips the turn alone). The table is keyed by the speaker, and the remove does not look at the persistent bit, so the line of an open dialog goes as any other. The empty bubble draws nothing and lives the default life. A playing voice is not stopped (speech id -1). | Doubtful behaviour (owner rule 2026-12-27): Original takes the bubble away, Steamwoven keeps it, because nothing was said and the player still has to read the line to answer (switch `RefusedBarkBlanksBubble`) |
+| R6905-2 | the builders 0x413A90, 0x413D40, 0x413DF0, 0x413EA0, 0x413F50, 0x414130, 0x4141E0, 0x414290, 0x414370, 0x414490 and their callers (0x4A9650, 0x4A9C00, 0x4AA620, 0x4AABE0, 0x4AC380, 0x4AE9E0, 0x4AEAB0, 0x4AEE50, 0x4C31A0) | Each writes the empty text and speech id -1 on a refusal, and each caller calls the callback all the same. The caller's own gate (can act, 0x45D790) comes before both: when it fails nothing is displayed and the bubble stays. | Original: the gates are the callers' (`Active`), the blank line is `AreaBark` |
+| R6905-3 | line pick 0x418780, 0x4D43A0 | A pick without an entry gives the missing-line message, not an empty text; the text is empty only when the stored entry is. | The Original setting says such a message by `GeneratedLinePickSpansGaps`; a pick that still gives no line counts as an empty text |
+| R6905-4 | make 0x4D5FE0 | The empty bubble holds one of the eight entries, so with all eight in use it can push out another speaker's line. | Not built: no entry is made for an empty text |

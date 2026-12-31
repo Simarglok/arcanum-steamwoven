@@ -88,6 +88,8 @@ public sealed class RuleModeTests
         Assert.IsFalse(GameRules.Steamwoven.Dialog.AnimalsGreetInWords);
         Assert.IsTrue(GameRules.Original.Dialog.RefusedScriptTalkIsLost);
         Assert.IsFalse(GameRules.Steamwoven.Dialog.RefusedScriptTalkIsLost);
+        Assert.IsTrue(GameRules.Original.Dialog.RefusedBarkBlanksBubble);
+        Assert.IsFalse(GameRules.Steamwoven.Dialog.RefusedBarkBlanksBubble);
         Assert.AreSame(Arcanum.Data.Written.WrittenRuleProfile.Steamwoven, GameRules.Steamwoven.Written);
         Assert.AreSame(Arcanum.Data.Written.WrittenRuleProfile.Original, GameRules.Original.Written);
         // ARC-WORLD-072: LR4/LR7, a far click does not move under Original.

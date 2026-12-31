@@ -27,7 +27,7 @@ public partial class TerrainViewerApp
     /// line when their can-speak test fails and the callback is called all the same, so the speaker still turns to its listener then (<see cref="FaceListenerOf"/>, which has its own gates); the turn is not made when the speaker is not
     /// a speaker of the map or the host has no line texts (a diagnostic run). <paramref name="refusesFightOrFlee"/>: the can-speak test with flag 0 (the order refusals and farewells), which also refuses an NPC in combat focus or fleeing.
     /// </summary>
-    private void SayLine(string entity, LoyaltyLines lines, string? listener, bool refusesFightOrFlee) =>
+    private protected void SayLine(string entity, LoyaltyLines lines, string? listener, bool refusesFightOrFlee) =>
         SayFrom(entity, $"lines={lines.First}-{lines.Last}", listener, refusesFightOrFlee, (talk, speaker) => talk.SayFollowerLine(speaker, lines, listener));
 
     /// <summary>ARC-UI-2085: the speaker's race line of <paramref name="group"/> (the curse order's insult is group 1000) to <paramref name="listener"/>, with the same tests and turn as <see cref="SayLine"/>.</summary>
@@ -42,6 +42,7 @@ public partial class TerrainViewerApp
             return;
         }
         var bark = AreaFollowerSpeech.Say(talk, CanSpeak, session, entity, listener, refusesFightOrFlee, say);
+        if (bark.BlanksBubble(session.Rules.Dialog)) BlankBubble(entity);
         if (bark.Refusal != AreaBarkRefusal.None)
         {
             var why = bark.Refusal == AreaBarkRefusal.NotSpeaker ? "not a speaker of the map" : "cannot speak";
@@ -57,6 +58,15 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-AI-1527 follower-line speaker={entity} {what} listener={listener ?? "-"} said={(text is null ? "nothing" : text)}");
         // The line pick found nothing (a range without an entry, a refused roll): the original's display still turns the speaker to its listener.
         if (bark.TurnsToListener && listener is not null) FaceListenerOf(entity, listener);
+    }
+
+    // A bark without a line under the Original rules (DialogRuleProfile.RefusedBarkBlanksBubble). The speaker's lines said before it are still queued and go first, so the blank one is the last.
+    private void BlankBubble(string entity)
+    {
+        TickScriptFloats();
+        if (_floaters is not { } layer || !layer.Bubbles.Remove(entity)) return;
+        layer.Redraw();
+        GD.Print($"follower-line speaker={entity} bubble blanked");
     }
 
     /// <summary>ARC-SCRIPT-4308: the can-speak test (0x4AD800), shared with the headless quest kit (<see cref="AreaCanSpeak"/>): the talk start, the follower lines and the barter cycle ask it here.</summary>
