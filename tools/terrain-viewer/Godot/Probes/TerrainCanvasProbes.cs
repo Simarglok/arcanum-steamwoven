@@ -28,8 +28,9 @@ internal static class TerrainCanvasProbes
     internal static IReadOnlyList<(AreaDrawCommand Command, int Picture, Color Tint)> AreaRingsByRuleForSelfTest(this TerrainCanvas self)
     {
         self.EnsureAreaView();
+        var pictures = self._ringPictures._textures ?? [];
         return [.. self._areaItems.Take(self._areaActive).Where(item => item is { Visible: true, HdScale: AreaHoverRingDrawn.Scale, Command: { Additive: true, Unlit: true, Identity: null } }
-            && self._ringPictures.PictureOf(item.FrameTexture) >= 0).Select(item => (item.Command!, self._ringPictures.PictureOf(item.FrameTexture), item.Ambient))];
+            && Array.IndexOf(pictures, item.FrameTexture) >= 0).Select(item => (item.Command!, Array.IndexOf(pictures, item.FrameTexture), item.Ambient))];
     }
 
     /// <summary>ARC-DEV-335 smoke seams: the lighting with the hero's carried light of the last submission (null: none) and the hero's placement.</summary>

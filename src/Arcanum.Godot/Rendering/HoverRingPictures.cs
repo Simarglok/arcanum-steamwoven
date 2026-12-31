@@ -12,7 +12,7 @@ namespace Arcanum.TerrainViewer;
 internal sealed class HoverRingPictures : IDisposable
 {
     private Task<(byte[][] Pictures, long Milliseconds)>? _painting;
-    private ImageTexture[]? _textures;
+    internal ImageTexture[]? _textures;
 
     /// <summary>HD is on: the pictures are painted, and become textures when they are ready.</summary>
     internal void Prepare()
@@ -39,9 +39,6 @@ internal sealed class HoverRingPictures : IDisposable
     /// <summary>What HD draws in the place of <paramref name="frame"/>, which <paramref name="ring"/> draws; null when that frame itself is drawn.</summary>
     internal (ImageTexture Texture, AreaDrawCommand Command)? For(AreaHoverRingFrame? frame, AreaDrawCommand ring) =>
         _textures is { } textures && frame?.Drawn is { } picture ? (textures[picture], AreaHoverRingDrawn.Command(ring, frame)) : null;
-
-    /// <summary>The number of the picture a texture shows; -1 for another texture.</summary>
-    internal int PictureOf(ImageTexture? texture) => Array.IndexOf(_textures ?? [], texture);
 
     public void Dispose()
     {

@@ -43,8 +43,8 @@ public partial class ViewerToolsApp
                 for (long until = 0; seen.Count < 3 && SmokeWaiting(ref until);)
                 {
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                    var now = canvas.AreaRingsByRuleForSelfTest(); var frames = canvas.AreaRing!;
-                    require(now.Count == 2 && now[0].Picture == frames.Under!.Drawn && now[1].Picture == frames.Over!.Drawn, $"ring HD: the pictures are those of the frames in combat={fight}");
+                    var now = canvas.AreaRingsByRuleForSelfTest(); var frames = canvas.AreaRing;
+                    require(now.Count == 2 && now[0].Picture == frames?.Under?.Drawn && now[1].Picture == frames?.Over?.Drawn, $"ring HD: the pictures are those of the frames in combat={fight}");
                     require(now[0].Picture >= AreaHoverRingDrawn.PlainFrames == fight, $"ring HD: picture {now[0].Picture} is of the other ring in combat={fight}");
                     seen.Add(now[0].Picture);
                 }
