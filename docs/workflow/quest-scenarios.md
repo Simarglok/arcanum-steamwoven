@@ -206,6 +206,10 @@ A companion of the main map is taken through an exit and dies there. Its body is
 One test over a table of 26 rows: every companion with words of its own after death joins, dies, is called, raised, left behind and taken back; heard lines, followers, dialog scripts, quests, flags and ending slides are compared
 ([results](../research/ledger/ARC-SCRIPT-6925.md)). A new row is one line of ids.
 
+## The Void by a kill (`QuestScenarioVoidByKillRealDataTests`, ARC-SCRIPT-6932)
+
+The hero, his spell or a companion kills Kan Hua or his counterpart, in real time and in turns, and the hero arrives in the Void ([results](../research/ledger/ARC-SCRIPT-6932.md)). `ApplyTransfer` ends the fight as the viewer does.
+
 ## Keys of a companion (`QuestScenarioFollowerKeysRealDataTests`, ARC-WORLD-5755)
 
 The one joinable companion that holds keys (dialog 1066) joins the hero in its own window of the main map: its four always locked doors and its locked chest refuse the hero alone, open with it in the party, refuse again after it left, and the chest opens at the hero's click when it is back. The hero's own key list stays empty.

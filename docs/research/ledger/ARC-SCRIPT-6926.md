@@ -78,7 +78,7 @@ only 2273 and 2421 refuse. Three townspeople of one place without flag 0x8, kill
 
 | Issue | What |
 | --- | --- |
-| [#6932](https://github.com/Simarglok/arcanum-steamwoven/issues/6932) | Killing Kan Hua (dying script 1095), or the counterpart 1171 (1252), should take the hero to the Void. The teleport of a dying script is refused; the quests and story state 20 do come. |
+| [#6932](https://github.com/Simarglok/arcanum-steamwoven/issues/6932) | Killing Kan Hua (dying script 1095), or the counterpart 1171 (1252), should take the hero to the Void. The teleport of a dying script was refused; built since ([R6932-1](ARC-SCRIPT-6932.md)). |
 | [#6930](https://github.com/Simarglok/arcanum-steamwoven/issues/6930) | A raised body of the map's data has no AI pass until a load. |
 
 ## Doubtful behaviour, by rule mode

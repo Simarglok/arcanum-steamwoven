@@ -268,7 +268,10 @@ public sealed partial class QuestWorld : IDisposable
             {
                 var (flags, seconds) = AreaChangeOfPlace.Flags(teleport.Fade);
                 _ai?.RequestScriptTeleport(teleport.Object.Code, teleport.RuntimeMap, new(teleport.X, teleport.Y), flags, seconds);
-            } };
+            },
+            // The hero's teleport of a dying, bust or item script (TT20) is queued as the map transfer, as the viewer's use-script host does.
+            HeroTeleportRefusal = teleport => AreaMapChange.HeroTeleportRefusal(_transfers, teleport),
+            RequestHeroTeleport = teleport => AreaMapChange.RequestHeroTeleport(_transfers, teleport) };
         var use = Use = new AreaUseScriptHost(session, map, Area.Snapshot.Objects, [_records], _content, world)
         {
             Known = () => Known,
