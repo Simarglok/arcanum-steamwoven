@@ -188,24 +188,25 @@ step is the size of two screen buffers of 2560 x 1440 at four bytes a pixel (28.
 
 So `ViewerSoakLimits.VideoGrowth` judges video memory over the whole run after the warm-up:
 
-- Its **floors** are compared, the least reading of the first minute with that of the last, against the same 12 MiB. A level the counter leaves
-  again within a minute, of any size, is no growth.
-- A step that stays passes only when every reading stands at one of two levels, the lowest reading or two screen buffers of this window above it,
-  each within 6 MiB (`IsScreenBufferStep`). A step of another size, a second step or a reading between the levels fails. Where two buffers are 18 MiB
-  or less (a window of about 2.4 million pixels) no step is excused.
+- **The screen's buffers are taken off** (`WithoutScreenBuffers`). A rise from one reading to the next of two screen buffers of this window, within
+  6 MiB, is taken as theirs, and so is the fall that gives them back; when the first such change is a fall, the run began with them. They are held
+  once at most: a second rise before a fall is growth, and so is every change of another size. Where two buffers are 18 MiB or less (a window of
+  about 2.4 million pixels) nothing is taken off.
+- Of what is left the **floors** are compared, the least reading of the first minute with that of the last, against the same 12 MiB. A level the
+  counter leaves again within a minute, of any size, is no growth.
 
-| Series after the warm-up (2560 x 1440) | Verdict |
+| Series after the warm-up (2560 x 1440, 21 readings, 12 s apart) | Verdict |
 | --- | --- |
-| two levels that alternate, any distance | pass |
+| two levels of any distance, the lower one seen again within each minute | pass |
 | one step of two screen buffers, up or down, in any place | pass |
-| a leak of 1 MiB or more a cycle, also under the two levels | fail |
+| a leak of 1 MiB or more a cycle from the start, also under the two levels in any order | fail |
 | a step of another size over 12 MiB that stays longer than a minute | fail |
 | any step in the last minute | pass, not judged |
 
-What it no longer sees: one thing of 22 to 34 MiB kept once in the whole run (kept again, it makes a third level and fails), growth that begins in
-the last minute, and in the default 6 minutes a slow leak below about 4 MiB a minute (it was 3). A longer run
-(`ARC_SOAK_STAGE_MINUTES`) narrows the last two. The other counters are judged as before, and `soak-moves` has only its floors: a run of it
-that loses display sync for its whole last minute could still fail.
+What it no longer sees: one thing of 22 to 34 MiB that is kept once in the whole run (kept again, it fails), beside the 12 MiB of other growth the
+allowance always let pass; growth that has not added 12 MiB by a minute before the end; and so, in the default 6 minutes, a steady leak below about
+4 MiB a minute (it was 3). A longer run (`ARC_SOAK_STAGE_MINUTES`) narrows the last two. The other counters are judged as before, and
+`soak-moves` has only its floors: a run of it that loses display sync for its whole last minute could still fail.
 
 ### Soak of window moves (ARC-DEV-3845)
 

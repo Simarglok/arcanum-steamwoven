@@ -301,35 +301,42 @@ public static class ViewerSoakLimits
     /// run of issue 6403 (28.5 MiB at 2560 x 1440).</summary>
     public const int UnsyncedScreenBuffers = 2;
 
-    /// <summary>How far a reading may stand from a level of <see cref="IsScreenBufferStep"/>: the largest rise of video memory in the run the allowances
-    /// come from, rounded up to a whole MiB.</summary>
+    /// <summary>How far a change between two readings may differ from the size of the screen's buffers and still be theirs: the largest rise of video
+    /// memory in the run the allowances come from, rounded up to a whole MiB.</summary>
     public const long LevelTolerance = 6 * Mib;
 
     /// <summary>The size of one screen buffer of a window: four bytes a pixel.</summary>
     public static long ScreenBufferBytes(int width, int height) => 4L * width * height;
 
-    /// <summary>The growth of video memory over readings after the warm-up: the last floor (<see cref="ViewerSoakReport.Floors"/>) against the first, so a
-    /// level the counter leaves again within a minute is no growth; the last reading against the first when they span no floor. A step that stays is
-    /// growth, unless <see cref="IsScreenBufferStep"/> knows it as the screen's.</summary>
+    /// <summary>The growth of video memory over readings after the warm-up, the screen's own buffers taken off (<see cref="WithoutScreenBuffers"/>): the
+    /// last floor (<see cref="ViewerSoakReport.Floors"/>) against the first, so a level the counter leaves again within a minute is no growth; the last
+    /// reading against the first when they span no floor.</summary>
     public static (long From, long To) VideoGrowth(IReadOnlyList<ViewerSoakSample> steady, long screenBufferBytes)
     {
-        ArgumentNullException.ThrowIfNull(steady);
-        var floors = ViewerSoakReport.Floors(steady, x => x.VideoBytes);
-        var (from, to) = floors.Count > 0 ? (floors[0], floors[^1]) : (steady[0].VideoBytes, steady[^1].VideoBytes);
-        return IsScreenBufferStep(steady, screenBufferBytes) ? (from, from) : (from, to);
+        var own = WithoutScreenBuffers(steady, screenBufferBytes);
+        var floors = ViewerSoakReport.Floors(own, x => x.VideoBytes);
+        return floors.Count > 0 ? (floors[0], floors[^1]) : (own[0].VideoBytes, own[^1].VideoBytes);
     }
 
-    /// <summary>Whether every reading of video memory stands at one of two levels, the lowest reading or <see cref="UnsyncedScreenBuffers"/> screen buffers
-    /// above it, each within <see cref="LevelTolerance"/>. A leak that grows from cycle to cycle has readings between the levels or above the upper one.
-    /// Not told apart: something of just that size that is kept once in the whole run.</summary>
-    public static bool IsScreenBufferStep(IReadOnlyList<ViewerSoakSample> steady, long screenBufferBytes)
+    /// <summary>The readings with <see cref="UnsyncedScreenBuffers"/> screen buffers taken off the video memory of those that hold them. The readings are
+    /// followed one by one: a rise of that size (within <see cref="LevelTolerance"/>) takes the buffers, a fall of that size gives them back, and a run
+    /// whose first such change is a fall began with them. They are held once at most, so a second rise before a fall stays growth, as does every change
+    /// of another size. Not told apart: something of just that size that is kept once in the whole run.</summary>
+    public static IReadOnlyList<ViewerSoakSample> WithoutScreenBuffers(IReadOnlyList<ViewerSoakSample> steady, long screenBufferBytes)
     {
         ArgumentNullException.ThrowIfNull(steady);
         var step = UnsyncedScreenBuffers * screenBufferBytes;
-        // Levels that touch leave no reading between them to know a leak by.
-        if (steady.Count == 0 || step <= 3 * LevelTolerance) return false;
-        var low = steady.Min(x => x.VideoBytes);
-        return steady.All(x => x.VideoBytes - low <= LevelTolerance || Math.Abs(x.VideoBytes - low - step) <= LevelTolerance);
+        // A step this small is no more than the counter's own unrest twice over.
+        if (step <= 3 * LevelTolerance) return steady;
+        int Change(int i) => steady[i].VideoBytes - steady[i - 1].VideoBytes is var change && Math.Abs(Math.Abs(change) - step) <= LevelTolerance ? Math.Sign(change) : 0;
+        var held = Enumerable.Range(1, Math.Max(steady.Count - 1, 0)).Select(Change).FirstOrDefault(change => change != 0) < 0;
+        var own = new List<ViewerSoakSample>(steady.Count);
+        for (var i = 0; i < steady.Count; i++)
+        {
+            if (i > 0 && Change(i) is not 0 and var change) held = change > 0;
+            own.Add(held ? steady[i] with { VideoBytes = steady[i].VideoBytes - step } : steady[i]);
+        }
+        return own;
     }
 
     /// <summary>ARC-DEV-3845: the verdict on floors: a counter whose last floor (<see cref="ViewerSoakReport.Floors"/>) after the warm-up stands more than

@@ -242,7 +242,7 @@ public partial class ViewerToolsApp
             if (!movesOnly)
             {
                 var steady = samples.Where(sample => sample.ElapsedSeconds >= ViewerSoakReport.WarmupSeconds).ToList();
-                GD.Print($"ARC-DEV-6403 soak video: window={pixels.X}x{pixels.Y} screenBuffer={screenBuffer} twoLevels={ViewerSoakLimits.IsScreenBufferStep(steady, screenBuffer)}");
+                GD.Print($"ARC-DEV-6403 soak video: window={pixels.X}x{pixels.Y} screenBuffer={screenBuffer} withScreenBuffers={steady.Zip(ViewerSoakLimits.WithoutScreenBuffers(steady, screenBuffer)).Count(pair => pair.First != pair.Second)} of {steady.Count}");
             }
             var exceeded = movesOnly ? ViewerSoakLimits.ExceededFloors(samples, ViewerSoakLimits.MoveAllowances) : ViewerSoakLimits.Exceeded(samples, screenBufferBytes: screenBuffer);
             Require(exceeded.Count == 0, "counters past their allowance after the warm-up: " + string.Join("; ", exceeded));

@@ -136,7 +136,8 @@ public sealed class ViewerSoakTests
         Assert.AreEqual(0, VideoVerdict(Series(i => i < 10 ? 140 : 168.5)).Count);
         Assert.AreEqual(0, VideoVerdict(Series(i => i < 10 ? 168.5 : 140)).Count);
         Assert.AreEqual(0, VideoVerdict(Series(i => i is > 6 and < 15 ? 168.5 : 140)).Count);
-        // A step in the last minute is not judged yet: nothing shows whether it stays.
+        // What the floors do not see: a step in the last minute, and growth that had not added 12 MiB by a minute before the end.
+        Assert.AreEqual(0, VideoVerdict(Series(i => 140 + 3 * Math.Max(0, i - 12))).Count);
         Assert.AreEqual(0, VideoVerdict(Series(i => i < 19 ? 140 : 200)).Count);
     }
 
@@ -147,6 +148,10 @@ public sealed class ViewerSoakTests
         foreach (var leak in new[] { 1.0, 1.42, 2, 3, 5, 14, 28.5 }) Fails($"{leak} MiB a cycle", i => 140 + leak * i);
         Fails("3 MiB a cycle under the two levels", i => 140 + 3 * i + (i % 2 == 0 ? 28.5 : 0));
         Fails("3 MiB a cycle that starts on the upper level", i => i == 0 ? 168.5 : 140 + 3 * i);
+        // The first minute stands wholly on the upper level, the rest below it: the lost level hides no leak.
+        foreach (var leak in new[] { 1.0, 2, 2.5, 3 }) Fails($"{leak} MiB a cycle from the upper level", i => 140 + leak * i + (i < 6 ? 28.5 : 0));
+        Fails("a slow leak and a step of 16 MiB, 34 MiB in all", i => 140 + Math.Min(i, 18) + (i >= 7 ? 16 : 0));
+        Fails("two buffers of the screen a cycle", i => 140 + 28.125 * i);
         // A step that stays is the screen's only when it has the size of two of its buffers, and only once.
         Fails("a step of 14 MiB", i => i < 10 ? 140 : 154);
         Fails("a step of 20 MiB", i => i < 10 ? 140 : 160);
