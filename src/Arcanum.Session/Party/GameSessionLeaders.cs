@@ -117,7 +117,7 @@ public sealed partial class GameSessionOwner : IRaisedFollowerPort
     internal bool PcLeads(string critter) => _followers.PcLeaderOf(critter) is not null;
 
     // The death of the array's leave (0x45DA20): the time is written once the dying script let it go on, and stays after a raise, so both are asked. Without a life record the map's data tells.
-    private bool DeathGoneThrough(string entity) => _life.Critters.TryGetValue(entity, out var life) ? life.DeathTimeMs is not null && KilledNpc(entity) : NpcDead(entity);
+    private bool DeathGoneThrough(string entity) => NpcDead(entity) && (!_life.Critters.TryGetValue(entity, out var life) || life.DeathTimeMs is not null);
 
     // Whether the critter waits under an NPC leader: the wait flag with an NPC leader kept (the hero's waiting NPC is a standing, a leaderless one has no leader).
     private bool WaitsUnderNpcLeader(string entity) => _party.NpcLed.ContainsKey(entity) && _party.Get(entity).WaitFlag;

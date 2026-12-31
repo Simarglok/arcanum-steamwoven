@@ -216,8 +216,8 @@ public sealed partial class GameSessionOwner
         return result.AsReadOnly();
     }
 
-    /// <summary>Whether an NPC is dead: an attached seed marks it dead, or the session killed it (its life records). An invalid entity
-    /// id throws.</summary>
+    /// <summary>Whether an NPC is dead: its life record tells once it has one (a raise writes it), before that an attached seed that marks it dead.
+    /// An invalid entity id throws.</summary>
     public bool QueryNpcDead(string npc)
     {
         ThrowIfDisposed();
@@ -279,6 +279,6 @@ public sealed partial class GameSessionOwner
         return KnownNpc(npc);
     }
 
-    private bool NpcDead(string npc) => KilledNpc(npc) ||
+    private bool NpcDead(string npc) => _life.Critters.ContainsKey(npc) ? KilledNpc(npc) :
         _inventory.Seeds.Values.Any(seed => seed.Holders.TryGetValue(npc, out var holder) && holder.Kind == SessionHolderKind.Npc && holder.Dead);
 }

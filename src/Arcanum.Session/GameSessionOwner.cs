@@ -1100,7 +1100,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     {
         ThrowIfDisposed();
         return _inventory.Seeds.TryGetValue(map, out var seed)
-            ? _inventory.View(map, seed, KilledNpc, holder => SpillCell(map, seed, holder), item => DroppedCell(map, seed, item), item => MovedCell(map, item)) : null;
+            ? _inventory.View(map, seed, _life.Dead, holder => SpillCell(map, seed, holder), item => DroppedCell(map, seed, item), item => MovedCell(map, item)) : null;
     }
 
     /// <summary>ARC-RENDER-3126: whether the map's inventory is attached, without making the view <see cref="QueryMapInventory"/> makes.</summary>
@@ -1113,7 +1113,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(holder);
         return _inventory.Seeds.TryGetValue(map, out var seed) && seed.Holders.TryGetValue(holder, out var listed)
-            ? _inventory.HolderView(seed, listed, KilledNpc, entity => SpillCell(map, seed, entity), item => DroppedCell(map, seed, item))
+            ? _inventory.HolderView(seed, listed, _life.Dead, entity => SpillCell(map, seed, entity), item => DroppedCell(map, seed, item))
             : null;
     }
 
@@ -1203,7 +1203,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
             return RejectItem(GameSessionFailure.UnknownHolder);
         // ARC-WORLD-101: a container that did not spill is looted as its window shows it (0x572370 admits it in loot mode 2).
         var container = row.Kind == SessionHolderKind.Container;
-        if (container ? SpillCell(_actor.Map, seed, holder) is not null : row.Kind != SessionHolderKind.Npc || !row.Dead && !KilledNpc(holder))
+        if (container ? SpillCell(_actor.Map, seed, holder) is not null : row.Kind != SessionHolderKind.Npc || !_life.Dead(holder, row.Dead))
             return RejectItem(GameSessionFailure.HolderNotLootable);
         // A container's use script ran at its window's admission (the host's, 0x572370); a body's is not run (not modelled).
         if (container) return TakeFromContainer(holder, item, false, 0, default, insertCheck, scripts);
@@ -1269,7 +1269,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         ThrowIfDisposed();
         if (!SessionValidation.Entity(npc)) throw new ArgumentException("Invalid entity id.", nameof(npc));
         if (!NpcHolderSeed(npc, out var map, out var seed, out var row)) return null;
-        return new(map, new(row.Entity, row.Kind, row.Dead || KilledNpc(row.Entity), Array.AsReadOnly(_inventory.Current(seed, row, entry => DroppedCell(map, seed, entry)).ToArray())));
+        return new(map, new(row.Entity, row.Kind, _life.Dead(row.Entity, row.Dead), Array.AsReadOnly(_inventory.Current(seed, row, entry => DroppedCell(map, seed, entry)).ToArray())));
     }
 
     // The refusal of NpcHolderSeed: no seed on the actor's map and no other that lists the holder is an unavailable inventory.
@@ -2388,7 +2388,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         // ARC-SCRIPT-2948 (0x45DA20 → 0x459740 → 0x463860): a summoned critter's death empties its inventory at once.
         if (npcDied) EmptySummonedAtDeath(target.Entity!, new SessionMapId(map));
         // ARC-MAGIC-1146 (0x45EC80, the callers of the cancel): a body healed back to life no longer decays, so its pending Decay Dead Bodies event goes.
-        if (outcome.Events.HasFlag(LifeEvents.Resurrected) && !target.IsHero) CancelBodyDecay(target.Entity!);
+        if (outcome.Events.HasFlag(LifeEvents.Resurrected) && !target.IsHero) { CancelBodyDecay(target.Entity!); _life.CritterRaised(); }
         // ARC-COMBAT-3984 (BP10, 0x4B58C0 → 0x4B5E90): the raise removes the pool of blood on the raised critter's tile.
         if (outcome.Events.HasFlag(LifeEvents.Resurrected)) RemoveRaisedPool(target.IsHero ? SessionEventKinds.PlayerEntity : target.Entity!, record.DeathTimeMs);
         Revise();

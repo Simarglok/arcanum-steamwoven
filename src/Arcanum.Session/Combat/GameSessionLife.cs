@@ -150,9 +150,17 @@ internal sealed class LifeDomain
     }
 
     /// <summary>Whether the critter's record has it dead by its damage.</summary>
-    internal bool Killed(string critter) => _critters.TryGetValue(critter, out var record) && record.State.HitPointDamage >= LifeLimits.DeathHitPointDamage;
+    internal bool Killed(string critter) => Dead(critter, deadInData: false);
 
-    /// <summary>Counts how often a critter died or came back to life by its record (<see cref="Killed"/>), each after it is written; other damage does not move it.</summary>
+    /// <summary>Whether the critter is dead: its record tells once it has one, and before that the map's data (<paramref name="deadInData"/>), so a raised body is alive.</summary>
+    internal bool Dead(string critter, bool deadInData) => _critters.TryGetValue(critter, out var record) ? HasDied(record) : deadInData;
+
+    private static bool HasDied(SessionLifeRecord record) => record.State.HitPointDamage >= LifeLimits.DeathHitPointDamage;
+
+    /// <summary>A critter was raised. A body the map's data holds dead has no record before that, so its first one, which has it alive, would pass for no change.</summary>
+    internal void CritterRaised() => CritterDeathWrites++;
+
+    /// <summary>Counts how often a critter died or came back to life by its record (<see cref="Killed"/>) or was raised, each after it is written; other damage does not move it.</summary>
     internal long CritterDeathWrites { get; private set; }
 
     /// <summary>The same for the hero or a critter, whichever the target is.</summary>
