@@ -249,10 +249,18 @@ class OrderTests(unittest.TestCase):
 class PairRunTests(QueueCase):
     """The whole way with small commands: smoke.execute, the workers, the real queue in a private folder."""
 
-    def step(self, name: str, seconds: float, code: int = 0, estimate: float = 20.0) -> smoke.Step:
-        program = (f"import sys, time; print('go', flush=True); f = open({str(self.root / 'events')!r}, 'a'); "
-                   f"f.write('start {name} %f\\n' % time.time()); f.flush(); time.sleep({seconds}); "
-                   f"f.write('end {name} %f\\n' % time.time()); f.close(); print('broken {name}' if {code} else 'fine'); sys.exit({code})")
+    def step(self, name: str, seconds: float, code: int = 0, estimate: float = 20.0, beside: tuple[str, ...] = ()) -> smoke.Step:
+        """A command that writes its start and its end. With `beside` it first holds until one of those steps has written its start,
+        however slowly that one starts; when none does within the hang guard it writes `alone`: the steps ran one at a time."""
+        events = str(self.root / "events")
+        program = (f"import sys, time; print('go', flush=True); f = open({events!r}, 'a', buffering=1)\n"
+                   f"f.write('start {name} %f\\n' % time.time()); limit = time.monotonic() + {HANG_GUARD_SECONDS}\n"
+                   f"met = lambda: any(line.split()[:2] == ['start', other] for line in open({events!r}) for other in {beside!r})\n"
+                   f"while {bool(beside)} and not met():\n"
+                   f"    if time.monotonic() > limit: f.write('alone {name} %f\\n' % time.time()); break\n"
+                   f"    time.sleep(0.02)\n"
+                   f"time.sleep({seconds}); f.write('end {name} %f\\n' % time.time()); f.close()\n"
+                   f"print('broken {name}' if {code} else 'fine'); sys.exit({code})")
         return smoke.Step(name, "window", (sys.executable, "-c", program), expect="^go", estimate=estimate)
 
     def events(self) -> dict[str, dict[str, float]]:
@@ -263,23 +271,30 @@ class PairRunTests(QueueCase):
                 found.setdefault(name, {})[what] = float(at)
         return found
 
+    def turns(self) -> list[dict]:
+        """The ended runs in the order in which the queue gave them their turn."""
+        lines = (run_queue.folder() / "history.jsonl").read_text().splitlines()
+        return sorted((json.loads(line) for line in lines), key=lambda entry: entry["startedAt"])
+
     def test_two_steps_overlap_never_three_and_a_failure_is_named_as_in_a_serial_run(self) -> None:
-        steps = [self.step("one", 1.0, estimate=21), self.step("two", 1.0, code=3, estimate=40), self.step("three", 1.0, estimate=30)]
+        steps = [self.step("one", 1.0, estimate=21), self.step("two", 1.0, code=3, estimate=40, beside=("three",)),
+                 self.step("three", 1.0, estimate=30, beside=("two",))]
         said: list[str] = []
         with patch.object(smoke.smoke_history, "work_tree", return_value="tree"):
             code = smoke.execute(steps, say=said.append, known=(), pair=smoke_pair.Pair(said.append))
         events = self.events()
         self.assertEqual(code, 1, said)
         self.assertEqual(sorted(events), ["one", "three", "two"])
-        self.assertLess(max(events["two"]["start"], events["three"]["start"]), min(events["two"]["end"], events["three"]["end"]))
-        self.assertGreater(events["one"]["start"], min(events["two"]["end"], events["three"]["end"]))  # the shortest is last, never a third
+        self.assertEqual([name for name in events if "alone" in events[name]], [])  # "two" and "three" each saw the other one start
+        turns = self.turns()
+        self.assertEqual([entry["label"] for entry in turns], ["smoke two", "smoke three", "smoke one"])
+        self.assertGreaterEqual(turns[2]["startedAt"], min(entry["endedAt"] for entry in turns[:2]))  # the shortest is last, never a third
         summary = said[said.index("SMOKE summary") + 1:]
         self.assertEqual([line.split()[:2] for line in summary[:3]], [["one", "PASS"], ["two", "FAIL"], ["three", "PASS"]])  # the plan's order
         self.assertRegex(summary[-1], r"^SMOKE FAIL 2 of 3 steps passed - two: ")
         self.assertTrue(any(line.startswith("[two] FAIL exit=3") for line in said), said)
         self.assertFalse(any(smoke_pair.RESULT in line for line in said))
-        history = [json.loads(line) for line in (run_queue.folder() / "history.jsonl").read_text().splitlines()]
-        self.assertTrue(any(entry.get("second") for entry in history))
+        self.assertTrue(any(entry.get("second") for entry in turns))
         self.assertEqual({entry["step"]: entry["exit"] for entry in smoke.smoke_history.recent(9)}, {"one": 0, "two": 3, "three": 0})
 
     def test_a_crashed_viewer_is_a_failure_and_not_a_stop(self) -> None:
@@ -296,13 +311,15 @@ class PairRunTests(QueueCase):
         self.assertFalse(any("not run" in line for line in said))
 
     def test_the_long_steps_run_first_beside_the_short_ones(self) -> None:
-        steps = [*(self.step(f"short{n}", 0.4) for n in range(4)), self.step("long1", 0.8, estimate=LONG), self.step("long2", 0.8, estimate=LONG)]
+        short = tuple(f"short{n}" for n in range(4))
+        steps = [*(self.step(name, 0.4) for name in short), self.step("long1", 0.8, estimate=LONG, beside=short),
+                 self.step("long2", 0.8, estimate=LONG)]
         with patch.object(smoke.smoke_history, "work_tree", return_value="tree"):
             self.assertEqual(smoke.execute(steps, say=lambda line: None, known=(), pair=smoke_pair.Pair(lambda line: None)), 0)
-        events = self.events()
-        self.assertEqual(min(events, key=lambda name: events[name]["start"]), "long1")
-        history = [json.loads(line) for line in (run_queue.folder() / "history.jsonl").read_text().splitlines()]
-        self.assertFalse(any(entry.get("second") for entry in history if "long" in entry["label"]))
+        self.assertNotIn("alone", self.events()["long1"])  # a short step started while it ran
+        turns = self.turns()
+        self.assertEqual(turns[0]["label"], "smoke long1")
+        self.assertFalse(any(entry.get("second") for entry in turns if "long" in entry["label"]))
 
     def test_a_step_that_waits_as_second_becomes_the_first_when_the_first_ends(self) -> None:
         run_queue.write_settings({"smokeSteps": 1})
