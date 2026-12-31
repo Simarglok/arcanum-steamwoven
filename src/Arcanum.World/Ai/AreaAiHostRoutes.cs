@@ -378,7 +378,7 @@ public sealed partial class AreaAiHost
 
     /// <summary>
     /// ARC-WORLD-1837 (ledger TT20, FM1): why a script's teleport of <paramref name="npc"/> to <paramref name="cell"/> of the shown map cannot be requested, or null. The NPC must be one this host runs here, a companion body included: the hero's follower is moved alone with its link kept
-    /// (ARC-SCRIPT-4278; one that leads followers of its own is refused); the shown map must hold the cell (as a route's relocation requires, <see cref="Relocate"/>).
+    /// (ARC-SCRIPT-4278; one that leads followers of its own is refused); a map shown whole must hold the cell, one shown as a window takes any cell of the map for an NPC and one its loaded sectors hold for a companion body (<see cref="TargetHeld"/>).
     /// </summary>
     public string? ScriptTeleportRefusal(string npc, CellCoord cell) => ScriptTeleportRefusal(npc, _scene.RuntimeMap, cell);
 
