@@ -371,60 +371,63 @@ export or ordinary-launch gates, nor original-runtime parity.
 
 ## Production AREA input, camera and resources
 
-The opt-in native `ARC_AREA_GRID_PROBE` publishes the strict
+The stage `AreaGrid` of the viewer's self-test (`./arcanum smoke self-test`, with a
+window or `--headless`; `ARC_AREA_GRID_PROBE=1` runs it alone) publishes the strict
 `AreaOwnerFixture(motionBodies:true)` snapshot through the production app with
 HumanFixed and structural whole-core step evidence built from that same
 snapshot (`AreaOwnerFixture.Steps`: the body at cell 5,1 blocks; the canopy at
-6,1 carries `OF_NO_BLOCK`; a second evidence set without the tile-name 300 anchor
-leaves every tile Unknown). Its literal script
-drives Godot key callbacks and complete SIMULATION frames through held renewal,
-turn at arrival, return reinput, Blocked/Unknown/Unsupported denials and three
-atomic fault controls (queue capacity, replay capacity, late callback). Fault
-disposal clears the scene, queue and GPU ownership and reports area.
-Unsupported movement stops at the admitted core edge: after (6,1)→(6,0) the step
-to (6,-1) lies in an absent fixture sector. Showing the area grants no cell.
+6,1 carries `OF_NO_BLOCK`). It was an opt-in probe that no routine run started and
+stopped passing when the goal table took over the hero's walk (ARC-DEV-146,
+ARC-DEV-147); since ARC-DEV-6389 it runs with every self-test and walks the hero as
+the player does. Its parts:
+
+- **Passability overlay** on the whole-core authority ([overlay](passability-overlay.md)).
+- **Walks**, the [click-to-move](../world/click-route-runtime.md) cases: presses through
+  the production `_UnhandledInput` seam and `SubViewport.PushInput` (a HUD click is
+  consumed by GUI) start the goal table's walk: a detour around the 5,1 blocker, a new
+  click mid-step, the same goal kept, a stick takeover, the palette stop with the started
+  step ending at its cell centre, an occupied goal, and the gait of a plain press, a Ctrl
+  press (also as macOS sends it) and Num Lock (`ARC-WORLD-007 AREA route synthetic PASS`).
+- **Moving overlap**, below.
+- **Camera**: R restores the stored preferred zoom in Follow; Fit centers the complete
+  envelope, reports `Fit limited by minimum zoom` at 0.125 and leaves the preference
+  unchanged; keyboard camera pans through the production reducer reach all four envelope
+  edges without moving the actor or its cell; an exact palette zoom persists, the world
+  wheel zooms nothing, and a fresh initialization and republication use the stored zoom.
+- **Late callback**: an input callback stamped before what the queue has seen gives up the
+  scene, its textures and the gate, and the failure names the area mode.
+
+The literal grid transcripts of the stick (held renewal, turn, return reinput, denials,
+capacity faults) are checked where the stick still moves the grid actor: the diagnostic
+world's stage `SyntheticWorldApp`, `DiagnosticGridSessionTests` and
+`DiagnosticGridActorTests`.
 
 Moving overlap witnesses come from the independent standard-library
 `tools/terrain-viewer/Godot/tools/area_motion_oracle.py`, which restates the projection, body center,
-floor/half-even actor residual, rank and order rules on its own. The fixture
+half-even actor residual, rank and order rules on its own. The fixture
 canopy at cell 6,1 has object offsets (-74,40) and ART hotspot (-20,80) so that
 its opaque left half covers the actor in cells 6 and 7: destination
 (-214,120,128,160), ranks (97,-17). The actor anchor is the diamond centre
-(projection plus residual plus `(40,20)`, ARC-RENDER-011). The actor is behind it while its floor map cell is 6 (idle, outbound
-6.25 and mirrored return 6.75) and ahead in cell 7 (idle and outbound 7.25).
-Each of the five views is read back at zoom 1, 2 and 3 with actor-only and
-canopy-only negative controls; actual rectangles are logged before asserting.
-The matrix owns its simulated focus: native window focus belongs to the
-separate WORLD main-window probe, not to whichever application holds the desktop.
+(projection plus residual plus `(40,20)`, ARC-RENDER-011). The actor's tile is his
+committed cell, which changes in the middle of a step in both directions
+(`location_normalize` 0x4B9420, ARC-DEV-203): he is behind the canopy while it is 6 (idle,
+outbound 6.25, return 6.25) and ahead while it is 7 (idle, outbound 7.25, return 6.75).
+The six placements are checked in every run; with a window each view is also read back at
+zoom 1, 2 and 3 with actor-only and canopy-only negative controls. Headless prints
+`moving overlap pixels=NOT_VERIFIED headless`. The stage owns its simulated focus: native
+window focus belongs to the separate WORLD main-window probe.
 
-Next it runs the ARC-WORLD-007 [click-to-move](../world/click-route-runtime.md)
-route matrix on the same fixture: clicks through the production `_UnhandledInput`
-seam and `SubViewport.PushInput` (a HUD click is consumed by GUI), a detour around
-the 5,1 blocker, a new click mid-step, the same goal kept, a stick takeover, a click
-just before a stick release, the
-palette stop with the started step ending at its cell centre, and an occupied goal
-(`ARC-WORLD-007 AREA route synthetic PASS`).
-
-The same probe then runs the AREA camera matrix: R restores the stored preferred
-zoom in Follow; Fit centers the complete envelope, reports `Fit limited by
-minimum zoom` at 0.125 and leaves the preference unchanged; keyboard camera pans
-through the production reducer reach all four envelope edges without moving the
-actor or its cell; a wheel step persists, and a fresh initialization and
-republication use it.
+`tools/local_dev/test_render007_dev.py` compares the stage's literals with the oracle. With
+`ARC_AREA_MOTION_ORACLE` naming the oracle's output the stage pins its digest and compares
+every rectangle, witness and winner itself; the `ARC-RENDER-007` export endpoint does that:
+it generates the motion, seam and nearest oracles first and runs the grid, seam
+and nearest probes as receipt-bound source and exported gates
+(`{source,exported}-area-{grid,seams,nearest}`), each with owned preferences.
 
 ```sh
 python3 -B tools/terrain-viewer/Godot/tools/area_motion_oracle.py --output "$OWNED/motion.json"
-ARC_AREA_GRID_PROBE=1 ARC_AREA_MOTION_ORACLE="$OWNED/motion.json" \
-  WORLD_DIAGNOSTIC_SETTINGS_TEST_PATH="$OWNED/input.json" \
-  WORLD_DIAGNOSTIC_ZOOM_TEST_PATH="$OWNED/zoom.json" \
-  godot_canonical --path tools/terrain-viewer/Godot -- --self-test
+./arcanum smoke self-test --env ARC_AREA_GRID_PROBE=1 --env ARC_AREA_MOTION_ORACLE="$OWNED/motion.json"
 ```
-
-The probe requires the oracle output, pins its digest and checks every literal
-rectangle, witness and winner against it. The `ARC-RENDER-007` export endpoint
-generates the motion, seam and nearest oracles first and runs the grid, seam
-and nearest probes as receipt-bound source and exported gates
-(`{source,exported}-area-{grid,seams,nearest}`), each with owned preferences.
 
 The endpoint reads every original role from the configured `ARCANUM_LOCAL_HOME`,
 which therefore needs the seven area roles (module, terrain resource, actor
