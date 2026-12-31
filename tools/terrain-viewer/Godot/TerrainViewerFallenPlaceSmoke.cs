@@ -73,6 +73,11 @@ public partial class ViewerToolsApp
             Require(stranger is not null, "a living creature stands three sectors to the south");
             while (host.Tile(stranger!.Entity) is { } at && at.Y >= (startY + 2) * 64 - 8) host.BeginCritterUntestedStep(stranger.Entity, new(at.X, at.Y - 1), true);
             await Moved("the start again", startX, startY);
+            // It goes on to the nearest ground the hero can reach, so that the body lies in the open.
+            var open = (AreaGridSession)_worldActor.Session!; var came = host.Tile(stranger.Entity)!.Value;
+            var ground = SmokeReachable(open).Order.Select(c => open.Chart.ToWorld(c)).Where(w => w.Y <= came.Y).OrderBy(w => Math.Max(Math.Abs(w.X - came.X), Math.Abs(w.Y - came.Y))).First();
+            while (host.Tile(stranger.Entity) is { } at && (at.X != ground.X || at.Y != ground.Y))
+                host.BeginCritterUntestedStep(stranger.Entity, new(at.X + Math.Sign(ground.X - at.X), at.Y + Math.Sign(ground.Y - at.Y)), true);
             // Every creature the AI walked off its first cell by itself, and one led two sectors to the east, past the window of the way out of the cave.
             var led = host.Scene.Npcs.Where(n => n.Origin.X >> 6 == _mapWindowCentre.Value.X && n.Origin.X < (_mapWindowCentre.Value.X + 1) * 64 - 4 && !session.QueryNpcDeadByLife(n.Entity) && NpcT0Body(n.Row.Key) is not null)
                 .OrderByDescending(n => n.Origin.X).First();
