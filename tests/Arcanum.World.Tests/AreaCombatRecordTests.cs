@@ -546,7 +546,7 @@ public sealed class AreaCombatRecordTests
         Assert.AreEqual(virgil, map.ObjectsAt(new(7, 7), SpellUiRules.PickTileTypes).Single().Id);
         Assert.AreEqual(0, map.ObjectsAt(new(10, 20), SpellUiRules.PickTileTypes).Count, "not on his home-map cell");
         var hero = new SpellTargetObject(Arcanum.Session.SessionSpellCaster.Hero, 15, new(14, 20));
-        Assert.AreEqual(virgil, map.Party(hero).Single().Id);
+        CollectionAssert.AreEqual(new[] { hero.Id, virgil }, map.Party(hero).Select(o => o.Id).ToArray());
         Assert.AreEqual(0, map.WornItems(virgil).Count);
 
         standing = null;
@@ -563,7 +563,7 @@ public sealed class AreaCombatRecordTests
         listed = false;
         Assert.IsNull(gone.IdOf(home.Key));
         Assert.IsNull(gone.Row(virgil));
-        Assert.AreEqual(0, gone.Party(hero).Count);
+        Assert.AreEqual(hero.Id, gone.Party(hero).Single().Id);
     }
 }
 

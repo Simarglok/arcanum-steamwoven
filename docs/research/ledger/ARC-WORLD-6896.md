@@ -43,5 +43,5 @@ Living means the array without the dead.
 **Two edges left as they are.** The award of a kill comes before the leave too (0x45F110): a companion the hero kills gets the level step when that very award raises the hero. Ours gives the
 followers' step after the kill, without it. And the death time of an earlier death stays after a raise, as in the original: when a dying script stops a second death of the same companion, ours has it out of the array.
 
-The seven readers that had to walk the followers of followers do so since [ARC-AI-6898](ARC-AI-6898.md). The spell side asks no array: it takes every NPC whose chain of
-leaders reaches the hero, the dead too ([#6901](https://github.com/Simarglok/arcanum-steamwoven/issues/6901)).
+The seven readers that had to walk the followers of followers do so since [ARC-AI-6898](ARC-AI-6898.md). The spell side asked no array and
+took every NPC whose chain of leaders reaches the hero, the dead too: changed by [ARC-MAGIC-6901](ARC-MAGIC-6901.md).
