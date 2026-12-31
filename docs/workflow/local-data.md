@@ -107,9 +107,10 @@ Every file of the image archive and every registered pipeline file has one row (
   finishes it.
 - **A working copy older than the split** stops at the text with `ERROR: Expecting value: line 1 column 1 (char 0)` before it
   changes a file or a row; its `tidy` and `local-sweep` then keep everything that needs the registry. Merge a fresh
-  `origin/main` into it.
+  `origin/main` into it. Do not run `split --apply` during a `local-sweep --apply` of such a copy: the sweep could then not note its
+  moves, and `image_archive.py quarantine` has to be run after it.
 - Never delete the text in `registry.jsonl`: an old tool would start an empty registry there. The new tool refuses a
-  registry of which one of the three files is missing or broken.
+  registry of which one of the three files is missing or broken, or whose `registry.jsonl` is empty.
 - The whole layout comes back by joining the two files into `registry.jsonl`, while no `registry-pending.json` is there.
 - `registry.jsonl.bak-*` are copies older tasks made by hand. No tool reads them; `split` names them, the owner decides.
 

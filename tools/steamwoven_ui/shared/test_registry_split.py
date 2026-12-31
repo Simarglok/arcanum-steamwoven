@@ -245,6 +245,37 @@ class StoppedTests(SplitCase):
         self.assertIn("later", self.lines("registry-files.left.jsonl"))
         self.assertEqual(6, len(self.rows()))
 
+    def test_a_file_of_an_earlier_split_with_a_newer_status_is_set_aside(self) -> None:
+        old = (self.root / "registry.jsonl").read_bytes()
+        ia.split(self.root, apply=True)
+        self.run_cli("mark", TASK, "composite/kept.png", "rejected", "--note", "newer")
+        (self.root / "registry.jsonl").write_bytes(old)
+        self.assertIn("registry-files.left.jsonl", self.run_cli("split", "--apply")[1])
+        self.assertIn('"newer"', (self.root / "registry-files.left.jsonl").read_text())
+
+    def test_a_file_that_was_not_written_as_it_should_be_stops_the_split(self) -> None:
+        old, real = (self.root / "registry.jsonl").read_bytes(), ia._replace_file
+        for name in (ia.FILES_NAME, ia.HISTORY_NAME):
+            for change in (lambda text: text.partition("\n")[2], lambda text: text.replace('"intermediate"', '"rejected"', 1)):
+                def replace(path: Path, body: str | bytes) -> None:
+                    real(path, change(body) if path.name == name else body)
+                with self.subTest(name=name), mock.patch.object(ia, "_replace_file", replace):
+                    code, out = self.run_cli("split", "--apply")
+                    self.assertEqual((2, True), (code, "do not hold the rows" in out))
+                    self.assertEqual(old, (self.root / "registry.jsonl").read_bytes())
+
+    def test_a_registry_that_a_tool_without_the_lock_changed_is_not_replaced(self) -> None:
+        real, path = ia._replace_file, self.root / "registry.jsonl"
+        changed = path.read_text().replace('"rejected"', '"final"')
+
+        def replace(target: Path, body: str | bytes) -> None:
+            real(target, body)
+            if target.name == ia.HISTORY_NAME:
+                path.write_text(changed)
+        with mock.patch.object(ia, "_replace_file", replace):
+            self.assertEqual(2, self.run_cli("split", "--apply")[0])
+        self.assertEqual(changed, path.read_text())
+
     def test_a_stopped_write_of_both_files_is_all_there_or_not_at_all(self) -> None:
         ia.split(self.root, apply=True)
         before = self.rows()
@@ -337,15 +368,20 @@ class OldToolTests(SplitCase):
         self.assertEqual(7, len(rows_before_the_split(self.root)))
         self.assertFalse((self.root / ia.FILES_NAME).exists() or (self.root / ia.HISTORY_NAME).exists())
 
+    def test_two_rows_of_one_file_are_refused(self) -> None:
+        ia.split(self.root, apply=True)
+        with (self.root / ia.HISTORY_NAME).open("a") as history:
+            history.write((self.root / ia.FILES_NAME).read_text().splitlines()[0] + "\n")
+        code, out = self.run_cli("index")
+        self.assertEqual((2, True), (code, "two rows of" in out))
+
     def test_a_split_registry_with_a_missing_or_broken_file_is_refused_not_empty(self) -> None:
         ia.split(self.root, apply=True)
         good = self.state()
         for name in (ia.REGISTRY_NAME, ia.FILES_NAME, ia.HISTORY_NAME):
             for broken in (False, True):
-                if broken and name == ia.REGISTRY_NAME:
-                    continue
                 with self.subTest(name=name, broken=broken):
-                    (self.root / name).write_text("{broken") if broken else (self.root / name).unlink()
+                    (self.root / name).write_text("" if name == ia.REGISTRY_NAME else "{broken") if broken else (self.root / name).unlink()
                     before = self.state()
                     self.assertEqual(2, self.run_cli("add", TASK, str(self.image("kept", 0)), "--kind", "composite")[0])
                     self.assertEqual(2, self.run_cli("index")[0])

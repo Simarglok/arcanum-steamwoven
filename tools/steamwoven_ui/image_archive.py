@@ -211,7 +211,11 @@ def _is_split(root: Path) -> bool:
     """`registry.jsonl` holds the text of a split registry. Without it the two files are no registry and nobody may start a new one."""
     try:
         with (root / REGISTRY_NAME).open("rb") as registry:
-            return registry.read(len(SPLIT_MARK)) == SPLIT_MARK.encode()
+            head = registry.read(len(SPLIT_MARK))
+        left = [] if head.strip() else [name for name in (FILES_NAME, HISTORY_NAME) if (root / name).is_file() and (root / name).stat().st_size]
+        if left:
+            raise ValueError(f"{root / REGISTRY_NAME} is empty, but {' and '.join(left)} hold rows: put the text back that says the registry is split")
+        return head == SPLIT_MARK.encode()
     except FileNotFoundError:
         left = [name for name in (FILES_NAME, HISTORY_NAME) if (root / name).exists()]
         if left:
@@ -412,7 +416,7 @@ class SplitReport(NamedTuple):
     history: list[dict]
     done: bool  # the registry was split before this run
     copy: Path | None = None  # the old registry, kept
-    aside: tuple[Path, ...] = ()  # files of an earlier split that hold rows the registry lacks
+    aside: tuple[Path, ...] = ()  # files of an earlier split with rows the registry has not or has otherwise
 
 
 def _spare(path: Path) -> Path:
@@ -438,15 +442,15 @@ def _keep_copy(root: Path, body: bytes) -> Path:
     return path
 
 
-def _set_aside(root: Path, keys: set[tuple[str, str, str]]) -> list[Path]:
-    """Rename the files of an earlier split that hold more than the registry does; those a stopped run left are written again."""
+def _set_aside(root: Path, rows: dict[tuple[str, str, str], dict]) -> list[Path]:
+    """Rename the files of an earlier split that hold a row the registry has not or has otherwise; those a stopped run left are written again."""
     aside = []
     for name in (FILES_NAME, HISTORY_NAME, PENDING_NAME):
         path = root / name
         if not os.path.lexists(path):
             continue
         try:
-            spare = name != PENDING_NAME and {Registry.key(row) for row in _parse(path.read_text(encoding="utf-8"))} <= keys
+            spare = name != PENDING_NAME and all(rows.get(Registry.key(row)) == row for row in _parse(path.read_text(encoding="utf-8")))
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             spare = False
         if not spare:
@@ -476,7 +480,7 @@ def split(root: Path, *, apply: bool = False) -> SplitReport:
         if _parse(body.decode("utf-8")) != stored.rows:
             raise ValueError("the registry changed while it was read; nothing is split")
         kept = _keep_copy(root, body)
-        aside = _set_aside(root, set(rows))
+        aside = _set_aside(root, rows)
         _write_both(root, rows)
         files, history = (_parse((root / name).read_text(encoding="utf-8")) for name in (FILES_NAME, HISTORY_NAME))
         after = {Registry.key(row): row for row in [*files, *history]}
@@ -1411,7 +1415,7 @@ def cmd_split(args) -> int:
     if report.copy:
         print(f"the old registry is kept: {report.copy}")
     for path in report.aside:
-        print(f"set aside, it holds rows the registry lacks: {path}")
+        print(f"set aside, it holds rows the registry has not or has otherwise: {path}")
     for path in sorted(root.glob(f"{REGISTRY_NAME}.bak*")):
         print(f"old copy no tool reads, the owner decides: {path.name}  {path.stat().st_size} bytes")
     state = "was split before" if report.done else "done" if args.apply else "dry run, nothing is changed (--apply splits)"
