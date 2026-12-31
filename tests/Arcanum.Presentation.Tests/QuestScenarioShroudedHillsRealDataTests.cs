@@ -209,6 +209,10 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
         }, [new("at", "1280", "within 0 of 90218,84155")]),
     ];
 
+    // Seeds whose rolls bring a set-up about: Doc keeps the dead robber as his focus for the frame of his talk (about one seed in seven), and the townsman sees Virgil's blow (rare).
+    // A change of the frames before the fight, as of the hero's walk, moves them.
+    private const uint TalkWaits = 25, TownsmanRuns = 303;
+
     /// <summary>
     /// The payment talk is asked for while Doc still has the last robber as his focus. Under the Original rules it is refused and never asked again (ledger R6729-2, R6729-4). In both rule modes a click on him opens the same
     /// talk: also after a load dropped the waiting one, and a click while it waits opens it once.
@@ -221,7 +225,7 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required."); return; }
         using var world = QuestWorld.Open(root, "Arcanum1-024-fixed", TownArea);
-        foreach (var step in Prefix()[..^1]) step.Act(world);
+        foreach (var step in Prefix(TalkWaits)[..^1]) step.Act(world);
         world.UseRules(mode);
         var from = world.Log.Events.Count;
         QuestEvent[] Talk() => [.. world.Log.Events.Skip(from).Select(e => e.Event).Where(e => e.Subject == "1280" && e.Kind is ("heartbeat-talk" or "dialog-none" or "dialog-waits" or "dialog-open"))];
@@ -304,6 +308,7 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
     [DataRow(13u, DisplayName = "Shrouded Hills seed 13")]
     [DataRow(14u, DisplayName = "Shrouded Hills seed 14")]
     [DataRow(15u, DisplayName = "Shrouded Hills seed 15")]
+    [DataRow(TownsmanRuns, DisplayName = "Shrouded Hills, a townsman runs from Virgil")]
     public void The_Shrouded_Hills_chain_runs_with_any_rolls(uint seed)
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
@@ -317,15 +322,15 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
     }
 
     /// <summary>
-    /// Issue #6772, the original's side: with seed 4 a townsman sees Virgil strike a robber and flees from him, so after the fight a guard of the townsman's origin takes Virgil for his foe. Under the Original rules, taken here
+    /// Issue #6772, the original's side: with this seed a townsman sees Virgil strike a robber and flees from him, so after the fight a guard of the townsman's origin takes Virgil for his foe. Under the Original rules, taken here
     /// once the robbers are dead, that is right; the chain above, under the Steamwoven rules, must pass with this seed.
     /// </summary>
     [TestMethod, TestCategory("RealData")]
-    public void With_seed_4_the_guards_of_the_original_turn_on_Virgil()
+    public void With_a_frightened_townsman_the_guards_of_the_original_turn_on_Virgil()
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required."); return; }
         using var world = QuestWorld.Open(root, "Arcanum1-024-fixed", TownArea);
-        foreach (var step in Prefix(4)[..^1]) step.Act(world);
+        foreach (var step in Prefix(TownsmanRuns)[..^1]) step.Act(world);
         // The fight itself runs with the Steamwoven rules: the original's draw other rolls in it, and the townsman may then not see the blow.
         Fight(world, () => world.Flag(2108));
         Assert.IsTrue(world.Flag(2108), "the robbers are dead");
@@ -333,18 +338,19 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
         Assert.IsTrue(world.Ai.Scene.Npcs.Any(n => world.ScriptOf(n.Entity) == "1823" && world.Ai.Danger(n.Entity) is { State: DangerState.Flee or DangerState.Surrender, Source: { } source } && source == virgil),
             "set-up: with this seed the townsman ran from Virgil");
         world.UseRules(RuleMode.Original);
-        bool Struck() => world.Log.Events.Any(e => e.Event is { Kind: "first-hit", Subject: "1934", Detail: "1324" });
-        Assert.IsFalse(Struck(), "set-up: no guard has struck him in the fight");
+        // The guard's fight with him, not a blow that lands: that is the luck of the rolls.
+        bool Fought() => world.Ai.Scene.Npcs.Any(n => world.ScriptOf(n.Entity) == "1934" && world.Ai.Danger(n.Entity) is { State: DangerState.CombatFocus, Focus: { } focus } && focus == virgil);
+        Assert.IsFalse(Fought(), "set-up: no guard fights him yet");
         // Asked while Virgil fights nobody (he answers in the frame a guard goes for him): a guard that only struck back would prove nothing.
         var chosen = false;
         world.WaitUntil(() =>
         {
             chosen |= world.Ai.Danger(virgil).State == DangerState.None && world.Ai.Scene.Npcs.Any(n => world.ScriptOf(n.Entity) == "1934"
                 && HostilityRules.FindTarget(world.Ai, n.Entity, world.Session.Rules.Combat) is { Step: ScanStep.AllyHelp } scan && scan.Target == virgil);
-            return Struck();
+            return Fought();
         }, 400);
         Assert.IsTrue(chosen, "a guard takes Virgil for his foe on the townsman's behalf");
-        Assert.IsTrue(Struck(), "a guard struck Virgil");
+        Assert.IsTrue(Fought(), "a guard fights Virgil");
     }
 
     [TestMethod, TestCategory("RealData")]

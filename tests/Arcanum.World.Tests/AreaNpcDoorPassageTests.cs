@@ -180,10 +180,10 @@ public sealed class AreaNpcDoorPassageTests
     {
         var locked = Portal("oid:door", 10, LockRules.LockedBit);
         using var session = Session(RuleMode.Original);
-        var (portals, doors) = WorldAssembly.Doors(session, null!, null!, () => null, () => [], (_, _) => { }, prepared: AreaPortals.Of(new(1), [locked]));
-        Assert.IsTrue(doors.DoorRefusesOpen(AreaHeroRunsHost.Hero, "oid:door"), "no grid of the hero is bound");
-        var grid = new AreaGridSession(LeavingSteps(locked.Key), SimulationTime.At(0), StepDuration.Of(1), chart: new AreaChart(0, 0, new(0, 0), "TEST"), start: new CellCoord(x, 10));
-        WorldAssembly.BindHeroPassages(grid, portals, session);
+        AreaGridSession? grid = null;
+        var (_, doors) = WorldAssembly.Doors(session, null!, null!, () => null, () => [], (_, _) => { }, prepared: AreaPortals.Of(new(1), [locked]), hero: () => grid);
+        Assert.IsTrue(doors.DoorRefusesOpen(AreaHeroRunsHost.Hero, "oid:door"), "no grid of the hero");
+        grid = new AreaGridSession(LeavingSteps(locked.Key), SimulationTime.At(0), StepDuration.Of(1), chart: new AreaChart(0, 0, new(0, 0), "TEST"), start: new CellCoord(x, 10));
         Assert.AreEqual(refuses, doors.DoorRefusesOpen(AreaHeroRunsHost.Hero, "oid:door"));
         Assert.IsTrue(doors.DoorRefusesOpen(Follower, "oid:door"), "another walker is asked of the AI host");
     }
