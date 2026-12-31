@@ -51,8 +51,8 @@ public sealed class AreaCanSpeak(Func<GameSessionOwner?> session, Func<AreaComba
         return CanSpeakRules.Test(Facts(owner, speaker, entity), skipsActivityTests: true, () => false, () => false, TalksToAnother(entity, listener)) == CanSpeakRules.Free;
     }
 
-    // The partner test (0x4C1110 of the speaker, answer 4): it talks to the hero in the open window and the line is for another or for nobody. A bubble left over after the talk is no talk. The partner is the one the AI gate holds.
-    private bool TalksToAnother(string entity, string? listener) => listener != AiSchedulerRules.Pc && ai()?.Conversation(entity) == AiConversation.Pc;
+    // The partner test (0x4C1110 of the speaker, answer 4): it talks to the hero in the open window and the line is for another or for nobody. A bubble left over after the talk is no talk, nor is a window whose end was asked for.
+    private bool TalksToAnother(string entity, string? listener) => listener != AiSchedulerRules.Pc && ai()?.TalksToHero(entity) == true;
 
     /// <summary>
     /// The whole test at flag 0 as the dialog start 0x567460 asks it: the answer for the NPC <paramref name="speaker"/> toward the hero; 0 can speak. After the head the combat focus or flight of the NPC (danger state 1 or 2,

@@ -78,6 +78,22 @@ public sealed class AreaTalkPartnerLineTests
         CollectionAssert.AreEqual(new[] { (talk.B, GuardWitnessRules.ShoutLines, (string?)Hero) }, talk.Said);
     }
 
+    // 0x4A9650 → 0x4A9AD0 → 0x5678D0: an attack on the hero ends the dialog at once, so the partner may speak before the window is closed.
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven)]
+    [DataRow(RuleMode.Original)]
+    public void The_partner_speaks_to_another_once_an_attack_on_the_hero_has_ended_the_talk(RuleMode mode)
+    {
+        using var s = new Scene(mode);
+        s.Partner = s.B;
+        Assert.AreEqual(AreaBarkRefusal.CannotSpeak, s.Say(s.B, s.A, refusesFightOrFlee: false).Refusal);
+        s.Ai.SpellAttacked(s.A, Hero);
+        Assert.AreEqual(AiConversation.Pc, s.Ai.Conversation(s.B), "the window is still open and the AI gate reads it as before");
+        s.Said.Clear();
+        Assert.IsTrue(s.Ai.SpellFlee(s.B, s.A), s.Ai.TraceOf(s.B)?.Setter);
+        CollectionAssert.AreEqual(new[] { (s.B, AreaAiHost.FleeBarkLines, (string?)s.A) }, s.Said);
+    }
+
     // One act of the AI host outside of a talk, where the line is said, and with its speaker in the hero's talk, where the same line is asked and refused.
     private static void InAndOutOfATalk(RuleMode mode, Action<Scene> act, Func<Scene, (string, LoyaltyLines, string?)> line, CellCoord? offender = null)
     {
@@ -97,6 +113,7 @@ public sealed class AreaTalkPartnerLineTests
         private const int GuardClassSlot = 85, GuardClass = 5, Portal = 1;
         private readonly AreaAiHostRebindTests.Fixture _fixture;
         private readonly AreaConversationHost _talk;
+        private string? _ending;
 
         public Scene(RuleMode mode, CellCoord? a = null)
         {
@@ -107,7 +124,7 @@ public sealed class AreaTalkPartnerLineTests
             Assert.AreNotEqual(GameSessionDisposition.Rejected, Session.SelectRules(mode));
             Ai = _fixture.Build(_fixture.Scene(0, AreaAiHostRebindTests.Sector(0, 0), [new(A, _fixture.RowA, a ?? new CellCoord(2, 2)), new(B, _fixture.RowB, new CellCoord(60, 14))]) with
             {
-                ConversationPartner = () => Partner, LineOfFire = () => new Field(), GuardCatchingThief = (_, _, _) => true,
+                ConversationPartner = () => Partner, ConversationEnded = npc => _ending = npc, ConversationEnding = npc => _ending == npc, LineOfFire = () => new Field(), GuardCatchingThief = (_, _, _) => true,
             });
             CanSpeak = new(() => Session, () => _fixture.Combat, () => Ai, speaker => Session.QueryNpcDead(AreaConversationState.EntityId(speaker.Row)));
             var plan = new AreaSourcePlan(5000, AreaAiHostRebindTests.Map, new AreaSectorCoordinate(0, 0), 0, "maps/talk-partner", [new AreaInputIdentity(new AreaInputKey(AreaSourceRole.Module), 1, new string('a', 64))], []);
