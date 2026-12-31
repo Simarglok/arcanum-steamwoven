@@ -1,5 +1,6 @@
 using Arcanum.Data.Area;
 using Arcanum.World;
+using Arcanum.TerrainViewer.Core;
 using GamepadLab.Core;
 using Godot;
 
@@ -174,7 +175,6 @@ public partial class ViewerToolsApp
             return collected.HeapSizeBytes - collected.FragmentedBytes;
         }
         static long Resident() { using var process = System.Diagnostics.Process.GetCurrentProcess(); process.Refresh(); return process.WorkingSet64; }
-        static int Handles() => System.IO.Directory.GetFileSystemEntries("/dev/fd").Length;
         var arguments = _arguments ?? throw new InvalidOperationException("AREA_RESOURCES_ARGUMENTS_REQUIRED");
         // ARC-RENDER-018: the post-GC heap of a large map still varies between frames, so both the baseline and the retained
         // size are the least of three post-GC samples a frame apart; a real retention stays reachable in every sample.
@@ -199,11 +199,7 @@ public partial class ViewerToolsApp
         }
         ForgetResidentStores();
         var baselineSamples = await ManagedSamples();
-        // ARC-DEV-3332: the two descriptors that opened lazily between the baseline and the reload (handles 99/101 or 100/102) are the
-        // runtime's own System.ComponentModel.dll facade (two descriptors for it, first load), not the Metal
-        // driver (lsof -p of the viewer). Load it before the baseline so the count starts after it.
-        _ = System.Reflection.Assembly.Load("System.ComponentModel");
-        var baseline = (Managed: baselineSamples.Min(), Resident: Resident(), Handles: Handles());
+        var baseline = (Managed: baselineSamples.Min(), Resident: Resident(), Handles: OpenDescriptors.List());
         // ARC-DEV-1426 (#1426): a full scene clear must retire the map's AI host, which holds the map's AreaLoadResult through its scene and its _aiHostArea (no world session
         // means no area frame, so no later AreaAiHostNow to do it; every load begins with a clear). Today ClearReadyMetrics does it through StopAreaTransitions ->
         // UnbindAreaInventory -> UnbindAreaCombat; this probe pins that: it turns the AI on, builds the host, clears the scene and reads the host's fields; it runs after the baseline and loads nothing, the
@@ -256,15 +252,21 @@ public partial class ViewerToolsApp
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         var afterSamples = await ManagedSamples();
-        var after = (Managed: afterSamples.Min(), Resident: Resident(), Handles: Handles());
+        var after = (Managed: afterSamples.Min(), Resident: Resident(), Handles: OpenDescriptors.List());
+        // Read after the lists: an assembly loaded in between is then known.
+        var descriptors = OpenDescriptors.Compare(baseline.Handles, after.Handles,
+            AppDomain.CurrentDomain.GetAssemblies().Where(assembly => !assembly.IsDynamic).Select(assembly => assembly.Location).Where(file => file.Length != 0));
+        GD.Print($"resources descriptors {descriptors}");
         var retiredAlive = old.Result.IsAlive || old.Frames.IsAlive;
-        GD.Print($"ARC-RENDER-007 resources reload observed generations={old.Generation}>{firstGeneration}>{secondGeneration} loadMs={old.ElapsedMilliseconds}/{reloadMilliseconds} managed={baseline.Managed}/{after.Managed} samples={string.Join(',', baselineSamples)}/{string.Join(',', afterSamples)} resident={baseline.Resident}/{after.Resident} handles={baseline.Handles}/{after.Handles} retiredAlive={retiredAlive}");
+        GD.Print($"ARC-RENDER-007 resources reload observed generations={old.Generation}>{firstGeneration}>{secondGeneration} loadMs={old.ElapsedMilliseconds}/{reloadMilliseconds} managed={baseline.Managed}/{after.Managed} samples={string.Join(',', baselineSamples)}/{string.Join(',', afterSamples)} resident={baseline.Resident}/{after.Resident} handles={baseline.Handles.Count}/{after.Handles.Count} retiredAlive={retiredAlive}");
         Require(_cache.CreatedCount - _cache.DisposedCount == _cache.Count && _cache.AreaCount <= old.CpuFrames, "RELOAD_GPU_OWNERSHIP");
         // The retired result and its frame repository must be collectable and descriptors must not grow. Resident size is
         // recorded only: freed runtime/driver pages need not return to the system.
         if (retiredAlive) PrintHoldersOfRetired(old.Result, old.Frames);
         Require(!retiredAlive, "RETIRED_GENERATION_ALIVE");
-        Require(after.Handles <= baseline.Handles, "HANDLE_GROWTH");
+        if (descriptors.Leaks)
+            GD.Print($"resources descriptors FAIL before=[{string.Join(", ", baseline.Handles)}] after=[{string.Join(", ", after.Handles)}]");
+        Require(!descriptors.Leaks, "HANDLE_GROWTH");
         // ARC-DEV-5644: the pair above also fills, once, the stores emptied before the baseline and what a first load makes (about 63 MB on elven ruins, 139 MB on the town sector),
         // so its growth is reported, not judged. What a replaced generation leaves is judged over further reloads, as bytes per reload and
         // against a constant: a bound that follows the heap's size hid 9 MB per reload in the longer runs. Measured on 2026-12-24 (elven ruins and the
@@ -297,7 +299,7 @@ public partial class ViewerToolsApp
             LoadMilliseconds = new[] { old.ElapsedMilliseconds, reloadMilliseconds },
             ManagedBytes = new[] { baseline.Managed, after.Managed }, FurtherManagedBytes = heaps[1..], GrowthPerReload = perReload,
             ResidentBytes = new[] { baseline.Resident, after.Resident },
-            Handles = new[] { baseline.Handles, after.Handles },
+            Handles = new[] { baseline.Handles.Count, after.Handles.Count },
             RetiredGenerationCollected = true, CancelledGenerationPublished = false };
         var reportPath = System.Environment.GetEnvironmentVariable("ARC_AREA_REPORT");
         if (!string.IsNullOrWhiteSpace(reportPath))
