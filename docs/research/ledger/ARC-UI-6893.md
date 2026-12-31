@@ -10,4 +10,4 @@
 | R6893-3 | window close 0x573440 and its callers | A window that is open when the fight begins stays open: the test is asked by the menu and the arrows alone, and no caller of the close belongs to the combat, danger or AI code. | The same here: nothing closes it, and its own follower always passes |
 
 Project: the follower must also be a speaker that stands in the world, as before. The pad's pages of companions and belongings have no counterpart in the original; they show the same answer and stop nobody in either mode.
-The conversation partner (answer 4 of 0x4AD800) is not asked here either: [#6900](https://github.com/Simarglok/arcanum-steamwoven/issues/6900).
+The conversation partner (answer 4 of 0x4AD800) cannot refuse here: the test is made for the hero ([R6900-2](ARC-AI-6900.md)).

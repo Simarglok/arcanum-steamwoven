@@ -39,31 +39,42 @@ public sealed class AreaCanSpeak(Func<GameSessionOwner?> session, Func<AreaComba
     /// <summary>ARC-WORLD-4665: how many life evaluations <see cref="Facts"/> made (one per call; tests).</summary>
     internal int LifeEvaluations { get; private set; }
 
-    /// <summary>The test as a follower's line asks it (flag 1, the activity tests skipped): the head and the spent fatigue only.</summary>
-    public bool FollowerFree(GameSessionOwner owner, AreaSpeaker speaker, string entity) =>
-        CanSpeakRules.Test(Facts(owner, speaker, entity), skipsActivityTests: true, () => false, () => false, otherPartner: false) == CanSpeakRules.Free;
+    /// <summary>
+    /// Whether <paramref name="speaker"/> can say a line to <paramref name="listener"/> (an entity id, <c>"pc"</c> for the hero, null for nobody). With <paramref name="refusesFightOrFlee"/> the whole test at flag 0, which ends
+    /// the speaker's low runs as <see cref="DialogStart"/> does; else the test at flag 1, the activity tests skipped: the head, the spent fatigue and the partner.
+    /// </summary>
+    public bool LineFree(GameSessionOwner owner, AreaSpeaker speaker, string? listener, bool refusesFightOrFlee)
+    {
+        ArgumentNullException.ThrowIfNull(owner); ArgumentNullException.ThrowIfNull(speaker);
+        if (refusesFightOrFlee) return Whole(speaker, listener, endsRuns: true) == CanSpeakRules.Free;
+        var entity = AreaConversationState.EntityId(speaker.Row);
+        return CanSpeakRules.Test(Facts(owner, speaker, entity), skipsActivityTests: true, () => false, () => false, TalksToAnother(entity, listener)) == CanSpeakRules.Free;
+    }
+
+    // The partner test (0x4C1110 of the speaker, answer 4): it talks to the hero in the open window and the line is for another or for nobody. A bubble left over after the talk is no talk. The partner is the one the AI gate holds.
+    private bool TalksToAnother(string entity, string? listener) => listener != AiSchedulerRules.Pc && ai()?.Conversation(entity) == AiConversation.Pc;
 
     /// <summary>
     /// The whole test at flag 0 as the dialog start 0x567460 asks it: the answer for the NPC <paramref name="speaker"/> toward the hero; 0 can speak. After the head the combat focus or flight of the NPC (danger state 1 or 2,
     /// 0x4AAB00) refuses with 2 (surrender does not), else the NPC's runs are interrupted at level 2 (0x424070, once, its end nodes as the AI host ends a run; a companion's follow goal is dropped with it) and a refused interrupt
-    /// answers 3. The interrupt stays when a later refusal comes. The other-partner test (4) cannot fire with one player character.
+    /// answers 3. The interrupt stays when a later refusal comes. The partner test (4) cannot fire: the talk is for the hero, the only partner an NPC can have.
     /// </summary>
-    public int DialogStart(AreaSpeaker speaker) => Whole(speaker, endsRuns: true);
+    public int DialogStart(AreaSpeaker speaker) => Whole(speaker, AiSchedulerRules.Pc, endsRuns: true);
 
     /// <summary>The answer <see cref="DialogStart"/> would give now, which ends no run and changes nothing: for a look that is no act.</summary>
-    public int Forecast(AreaSpeaker speaker) => Whole(speaker, endsRuns: false);
+    public int Forecast(AreaSpeaker speaker) => Whole(speaker, AiSchedulerRules.Pc, endsRuns: false);
 
-    private int Whole(AreaSpeaker speaker, bool endsRuns)
+    private int Whole(AreaSpeaker speaker, string? listener, bool endsRuns)
     {
         if (session() is not { } owner) return CanSpeakRules.Free;
         var entity = AreaConversationState.EntityId(speaker.Row);
         var host = ai();
         return CanSpeakRules.Test(Facts(owner, speaker, entity), skipsActivityTests: false,
             () => host?.ReadDanger(entity) is DangerState.CombatFocus or DangerState.Flee,
-            () => { if (!endsRuns) return host?.RefusesTalkInterrupt(entity) == true; if (host?.InterruptForTalk(entity) == false) return true; interruptGoals?.Invoke(speaker.Row.Key); return false; }, otherPartner: false);
+            () => { if (!endsRuns) return host?.RefusesTalkInterrupt(entity) == true; if (host?.InterruptForTalk(entity) == false) return true; interruptGoals?.Invoke(speaker.Row.Key); return false; }, TalksToAnother(entity, listener));
     }
 
-    /// <summary>The head of the test alone, which ends no run: whether the speaker still can speak at all (not dead, gone, stunned, asleep or unconscious). Asked at the opening of a talk whose whole test was passed before.</summary>
+    /// <summary>The head of the test alone, which ends no run: whether the speaker still can speak at all (not dead, gone, stunned, asleep or unconscious). Asked at the opening of a talk with the hero whose whole test was passed before, so there is no other partner.</summary>
     public bool StillAble(AreaSpeaker speaker) =>
         session() is not { } owner || CanSpeakRules.Test(Facts(owner, speaker, AreaConversationState.EntityId(speaker.Row)), skipsActivityTests: true, () => false, () => false, otherPartner: false) == CanSpeakRules.Free;
 

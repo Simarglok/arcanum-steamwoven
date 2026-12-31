@@ -2660,6 +2660,29 @@ public sealed class AreaAiFollowerTests
         Assert.AreEqual(0, floated.Count, "not the PC-listener path");
     }
 
+    // R6900-1 (0x414370 → 0x4AD800): the follower the hero talks with says no upset line to its NPC leader; without the talk it can.
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven, true)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Original, false)]
+    public void The_upset_line_to_an_npc_leader_is_said_out_of_a_talk_and_not_in_one(RuleMode mode, bool talks)
+    {
+        var opened = Open(companionAlignment: 5, dialogPartner: talks ? Entity(1) : null, mode: mode);
+        var (session, host, _, enemy, companion) = opened;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinLeader(session.Version, companion, enemy).Disposition);
+        var canSpeak = new AreaCanSpeak(() => session, () => opened.Combat, () => host, _ => false);
+        var free = new List<bool>();
+        host.AiBarks = (speaker, lines, listener) =>
+        {
+            if (speaker != companion || lines != new LoyaltyLines(4900, 4999)) return;
+            Assert.AreEqual(enemy, listener);
+            free.Add(canSpeak.LineFree(session, new AreaSpeaker(1, Npc(1, CompanionCell, alignment: 5), 0, 0, 0), listener, refusesFightOrFlee: false));
+        };
+        host.SpellAttacked(enemy, Pc);
+        CollectionAssert.AreEqual(new[] { !talks }, free, host.TraceOf(companion)?.Event);
+    }
+
     // ARC-AI-1677 (AC2, 0x413A90): the refusal range of each reason the hit's follow check can give. The check ignores the follower limit and refuses facts that name another leader, so
     // the reasons "already grouped", "limit reached" and "not allowed" cannot come out of a hit (below); the range table itself is held by CompanionLoyaltyRulesTests.
     public static IEnumerable<object[]> HitRefusalReasons()
