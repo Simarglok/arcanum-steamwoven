@@ -14,9 +14,9 @@ two months, so "30 d" close to the size means "all of it is new".
 
 ## Rules of this page
 
-1. **Nothing is deleted** by a session. Legacy items are *moved* into `local/trash/<same relative path>` with `mv` on
-   the same disk. Only the owner's OK deletes anything in `local/trash/`; the owner's words 2026-12-10: the trash is
-   a temporary quarantine so nothing important is lost now. The quarantine of 2026-12-10 is no longer in the checkout
+1. **Nothing is deleted** by hand. Legacy items are *moved* into `local/trash/<same relative path>` with `mv` on
+   the same disk; the owner's words 2026-12-10: the trash is a temporary quarantine so nothing important is lost now.
+   Since 2027-01-01 it [empties by age](#emptying-the-trash-by-age-arc-dev-6950), and only that command deletes in it. The quarantine of 2026-12-10 is no longer in the checkout
    ([where it is](#what-was-moved)).
 2. Nothing outside the main checkout's `local/` is moved by this task. Outside items are only listed and classed.
 3. Doubtful items are `keep` and were listed as [owner questions](#owner-questions) (answered 2026-12-10).
@@ -44,7 +44,7 @@ not as 0.
 ## Protected working data (ARC-DEV-6941)
 
 [`tools/local_dev/protected_data.json`](../../tools/local_dev/protected_data.json) is the one list of working data that no
-clean-up command removes or moves, each entry with its reason. `./arcanum tidy --task`, `tidy --kit-copies` and
+clean-up command removes or moves, each entry with its reason. `./arcanum tidy --task`, `tidy --kit-copies`, `tidy --trash` and
 `local-sweep` all read it, in the dry run too. Owner decision 2027-01-01 («да, удаляй всё из списка и заводи задачи по
 улучшениям. И будь аккуратнее чтобы не зацепить что-то важное. Перепроверяй перед удалением»), on the proposal of one such list.
 
@@ -55,7 +55,7 @@ clean-up command removes or moves, each entry with its reason. `./arcanum tidy -
   found and why. A folder that cannot be read counts as protected. The check runs again right before a removal or a move.
   A listed path that is not there is told in a `WARNING` line: moved data is protected no more.
 - **The list is missing, broken or empty:** the command refuses its whole run with exit 1, also `--scratch` and `--temp` given
-  together with `--task` or `--kit-copies`.
+  together with `--task`, `--kit-copies` or `--trash`.
 - **Its limits:** a command reads the list of its own checkout, so a workspace older than an entry (or than this list) does not know it:
   run the clean-up from a checkout at a fresh `origin/main`. Removing by hand, `image_archive.py remove` and the other tools that
   write `local/` do not read the list. A new clean-up command calls `protected_data.load()` and `reasons()` first.
@@ -66,7 +66,7 @@ clean-up command removes or moves, each entry with its reason. `./arcanum tidy -
 R6 and R8 let go from the main checkout's `local/`: one line per move with size, rule and evidence. It is a dry run
 unless `--apply`, which renames each path to `local/trash/<same path below local/>` and adds its row (from, to, size in
 bytes, rule, evidence, date) to `local/trash/MANIFEST.tsv`. It and `tidy --task`, which uses its code, are the only ones that write `local/trash/`. A rename
-works on one disk only, never copies and never replaces a path; nothing is deleted (R10). A second move of the same path gets the ending `~2`.
+works on one disk only, never copies and never replaces a path; the sweep deletes nothing. A second move of the same path gets the ending `~2`.
 R1 has no part here: `./arcanum tidy --task` removes `work/<TASK>` ([T1](#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128)) and makes the R4, R5 and R8 moves of its one task,
 and `./arcanum tidy --scratch` removes orphan Claude scratch folders (T3).
 
@@ -85,6 +85,28 @@ and `./arcanum tidy --scratch` removes orphan Claude scratch folders (T3).
   run `python3 -B tools/steamwoven_ui/image_archive.py quarantine` while `local/trash/` is still there.
 - When GitHub, git or `lsof` does not answer, nothing moves and the command exits 1. `--apply` asks `lsof` and reads the
   file dates again right before each move.
+
+## Emptying the trash by age (ARC-DEV-6950)
+
+`./arcanum tidy --trash` removes from `local/trash/` what has lain there for 14 days (R10). It is a dry run unless `--apply`. Owner decision
+2027-01-01, on the proposal «Срок для корзины: через 14 дней удаляется сама» («да, удаляй всё из списка и заводи задачи по улучшениям. И будь аккуратнее
+чтобы не зацепить что-то важное. Перепроверяй перед удалением»).
+
+**Who runs it and when:** the coordinator, by hand, once a week with the other clean-ups ([orca](orca.md)): first the dry run, then `--apply`.
+`./arcanum daily` and the workers do not run it.
+
+- **The age** is that of the file's row in `MANIFEST.tsv` (decision of the coordinator): it may go from the 14th day after the row's date. The file's own date does not count. When
+  several rows cover a place, the newest counts. Rows are never changed or removed: they are the record of the moves.
+- **What goes:** a file whose content (SHA-256) the image registry knows. An accepted picture (`final` in any row) goes only when a file in `masters/`,
+  `baked/`, `masters-rejected/`, `archive/` or the installed HD pack has the same content.
+- **What is named and stays**, however old: a file without a row; a content the registry does not know (every text, log and script); an accepted picture without
+  such a copy; [protected data](#protected-working-data-arc-dev-6941), by its name and by the place it came from; an open file; a link. The owner or the coordinator decides
+  about them ([a doubtful file](#what-a-finished-task-leaves-arc-dev-6949)).
+- **Right before each removal** the file is judged again: size, date, content, the registry, the protected list, open files, and that the copy is still there. Then its
+  line (path, size, SHA-256, reason) is written to `local/tidy-lists/trash-<time>.tsv`, and only then the file goes. Emptied folders go too.
+- **Before the first removal** the registry notes the moves that a stopped sweep left without a note, so `image_archive.py verify` goes on counting them as `quarantined`.
+- **Exit code 1**, with nothing removed: the manifest is missing (with `--apply`) or has a line that is no move, the registry cannot be read, the protected list cannot be used, or another
+  clean-up or sweep runs. Also 1 when a file that was to go did not; it is named.
 
 ## Classes
 
@@ -228,13 +250,13 @@ is a follow-up issue ([below](#scripts-and-rules-still-missing)).
 | R1 | `steamwoven-ui/work/<TASK>` after the task's PR merged | deleted by the task worker at its end, not quarantined ([T1](#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128), owner decision 2026-12-20; replaces the quarantine and the 7 day step) |
 | R2 | `work/<TASK>` of an open task | untouched |
 | R3 | `masters/`, `masters-rejected/`, `archive/*/final/` | kept forever; they are the owner record |
-| R4 | `archive/<TASK>/` other than `final/` | after merge of the task, move to the quarantine after 30 days |
+| R4 | `archive/<TASK>/` other than `final/` | 14 days after the task's issue closed it goes to the quarantine (30 days until 2027-01-01, ARC-DEV-6950) |
 | R5 | `composites/` | the archive copy is the record; `composites/<TASK>` goes with R4 |
 | R6 | finished Codex batches in `inbox/`, `outbox/`, `codex-work/` | once the task is closed, `./arcanum tidy --task` deletes what is kept elsewhere or is made again ([rules](#what-a-finished-task-leaves-arc-dev-6949)); the rest goes to the quarantine 14 days after the batch is installed or rejected |
 | R7 | `hd-pack-backups` | keep the newest 20 backups and every backup of the last 30 days; older ones need the owner's OK (rollback goes newest first); the tool refuses the backup the installed manifest still names: [`hd_pack.py backups prune`](hd-pack.md#prune-old-backups-arc-dev-4432), a dry run unless `--apply` |
 | R8 | `local/<task folder>` (`arc-*`, `res3xxx`) | a task folder belongs to its issue; 14 days after the issue closes it goes to the quarantine unless a tracked doc names it |
 | R9 | `~/.codex`, `~/.claude/projects`, Profiling, Godot `app_userdata` | outside the project: report the sizes monthly (`./arcanum local-audit --outside`); the owner decides; never touched by a script of the project |
-| R10 | `local/trash` | nothing is deleted without the owner's OK; the OK names the items or the age |
+| R10 | `local/trash` | [`./arcanum tidy --trash`](#emptying-the-trash-by-age-arc-dev-6950) deletes known drafts 14 days after their manifest row; everything else there needs the owner's OK, which names the items (until 2027-01-01: all of it) |
 
 ## What each tool already enforces
 
@@ -243,6 +265,7 @@ is a follow-up issue ([below](#scripts-and-rules-still-missing)).
 | `./arcanum clean` ([build-retention](build-retention.md)) | `artifacts/`: removes only DISPOSABLE and FAILED build payloads and outdated packages | nothing in `local/`, nothing outside `artifacts/` |
 | `./arcanum local-sweep` ([above](#moving-outdated-data-arcanum-local-sweep)) | R4, R5, R6, R8: moves into `local/trash/` with a manifest row (dry run unless `--apply`) | deletes nothing; leaves `work/` to `tidy --task` |
 | `./arcanum tidy --task` ([below](#what-a-finished-task-leaves-arc-dev-6949)) | T1 and all other places of one finished task, with a list of what it removed (dry run unless `--apply`) | no copies of the kit, no `final/`, no file whose content is nowhere else |
+| `./arcanum tidy --trash` ([above](#emptying-the-trash-by-age-arc-dev-6950)) | R10: empties `local/trash/` by the age of the manifest rows, with a list of what it removed (dry run unless `--apply`) | no file the registry does not know, no last copy of an accepted picture, no protected data |
 | `./arcanum tidy` (#4427, [orca](orca.md)) | a worktree's regenerable ignored caches (`bin/` `obj/` `.godot/` `__pycache__/` `.pytest_cache/`, the `local/original-oracle/venv` and `local/hd-font/venv` environments, the FFmpeg build `local/ffmpeg` (not the packages' copy in `~/.local/share/arcanum-steamwoven-ffmpeg`), a `.claude/settings.json` equal to the main checkout's); reports every other ignored path as `blocks Orca cleanup`, `--strict` exits 1; refuses in the main checkout (#4541) | other `local/` data, captures |
 | `hd_pack.py` ([hd-pack](hd-pack.md)) | one writer, backup before every change, `rollback`, `stage` only under `pack-out/`, `backups prune` by R7 (dry run unless `--apply`) | never prunes on its own |
 | `image_archive.py` | one registry of images, `final/` marking, `remove` of one image | no age rule, no sweep of non-final images |
@@ -425,7 +448,7 @@ Answered by the owner on 2026-12-10 (recorded in #4432):
 | 1 | `local/archive/worktree-cleanup-2026-11-21` (15 GB): keep or quarantine | quarantined |
 | 2 | `steamwoven-ui/pilot/3058`, `composites/`, the `hd-font` deliveries, packages and `generative-comparison-*`, `res2992` | quarantined, except `composites/ARC-UI-2481` and `ARC-UI-2482` (open issues then) and `res2992`, which stay |
 | 3 | `Arcanum Steamwoven Profiling` and the numbers of R7 | Profiling quarantined (as `local/trash/outside/`); R7: the newest 20 plus the last 30 days |
-| 4 | The rules R1..R10 | all accepted; nothing is deleted from `local/trash` without a separate owner OK (R10) |
+| 4 | The rules R1..R10 | all accepted; nothing is deleted from `local/trash` without a separate owner OK (R10; since 2027-01-01 [by age](#emptying-the-trash-by-age-arc-dev-6950)) |
 
 ## HD pack coordinator answer
 

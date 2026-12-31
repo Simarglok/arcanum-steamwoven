@@ -113,11 +113,11 @@ class SweepTests(SweepCase):
         self.assertEqual(1, (self.local / "trash/MANIFEST.tsv").read_text().count("from\t"))
 
     def test_periods_run_from_the_close_and_from_the_last_write(self):
-        self.issues[2000] = Issue(False, NOW - 29 * DAY, "2026-11-20")
+        self.issues[2000] = Issue(False, NOW - 13 * DAY, "2026-11-20")
         self.issues[2001] = Issue(False, NOW - 13 * DAY, "2026-11-20")
         self.put("res3000/new.bin", 13)
         self.assertEqual((set(), 4), (self.planned(), self.plan().waiting))
-        self.issues[2000] = Issue(False, NOW - 30 * DAY, "2026-11-20")
+        self.issues[2000] = Issue(False, NOW - 14 * DAY, "2026-11-20")
         self.issues[2001] = Issue(False, NOW - 14 * DAY, "2026-11-20")
         self.assertEqual(self.ALL - {"res3000"}, self.planned())
 
