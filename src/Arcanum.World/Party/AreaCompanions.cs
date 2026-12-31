@@ -477,7 +477,7 @@ public sealed class AreaCompanionGroup
     /// <summary>ARC-AI-4169: the live passage of the shown map's doors and windows as the follower (its session entity) asks it; null, or a null answer, keeps their T0 rules.</summary>
     public Func<string, IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>?>? Passages { get; set; }
 
-    /// <summary>ARC-AI-4169 (ledger DN3, goals 11, 12 and 70): asked as a follower's own walk starts a step: the host opens every closed door the step crosses for the follower; false refuses the
+    /// <summary>ARC-AI-4169 (ledger DN3, goals 11, 12 and 70): asked as a follower's own walk starts a step: the host opens the first shut door the step crosses for the follower, and by the rules the other leaf (<see cref="AreaPortalSteps.OpenForFollower"/>); false refuses the
     /// step (<see cref="DoorRefusedReason"/>). Null: no door is opened.</summary>
     public Func<string, AreaStepAssessment, bool>? StepDoors { get; set; }
 

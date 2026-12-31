@@ -10,7 +10,7 @@ public partial class ViewerToolsApp
 {
     /// <summary>A save of another map whose map does not load, chosen over a standing scene (the <c>menu</c> stage, on the smoke's own save folder; the map list sends the save's map
     /// to a name no content has): the load window, in play and in the main menu, stays with its row and says 5001; "Last Save" gives the menu back with the same message. The game that
-    /// was running goes on whole (the hero, a follower, the clock, the log) and the good save then loads from the same window. (ARC-UI-6272)</summary>
+    /// was running goes on whole (the hero, off its tile's centre, a follower, the clock, the log) and the good save then loads from the same window. (ARC-UI-6272)</summary>
     private async Task FailedLoadOverSceneForSmoke(Action<bool, string> require, Action<int> choose, AreaMainMenuTexts texts)
     {
         const string elsewhere = "slot0778";
@@ -35,7 +35,7 @@ public partial class ViewerToolsApp
             var party = session.QueryParty();
             var actor = session.QueryActor();
             return System.Text.Json.JsonSerializer.Serialize(new {
-                Map = CurrentAreaMap, actor.Cell, Facing = actor.Facing.ToString(), Live = ActorCell()?.ToString(), Clock = session.QueryClockSnapshot().GameTimestampMs, Gold = session.QueryGold(),
+                Map = CurrentAreaMap, actor.Cell, Facing = actor.Facing.ToString(), Live = ActorCell()?.ToString(), Offset = _worldActor.Rest.ToString(), Clock = session.QueryClockSnapshot().GameTimestampMs, Gold = session.QueryGold(),
                 Followers = party.Followers.Select(follower => (follower.Entity + "@" + _areaCompanions?.Companions.SingleOrDefault(c => c.Entity == follower.Entity)?.Grid.State.CommittedCell)).ToArray(),
                 Hero = session.QueryHeroLife()?.Status.HitPoints });
         }
@@ -56,6 +56,7 @@ public partial class ViewerToolsApp
             var transfers = _mapTransfers!;
             _mapTransfers = new(transfers.Map, transfers.Transitions, transfers.Destinations.ToDictionary(row => row.Key,
                 row => row.Key == lost.Runtime ? row.Value with { Name = "arc-ui-6272-no-such-map" } : row.Value));
+            StandHeroOffCentreForSmoke(SavedHeroOffset);
             var (session, game, log, sounds) = (_areaSession, Game(), _messageLog.History, _interfaceSoundsPlayed);
             _nativeSmoke = false;
             try
@@ -68,6 +69,7 @@ public partial class ViewerToolsApp
             await Frames(3);
             await Capture(name);
             require(_quickSaveStatus?.Contains("did not load", StringComparison.Ordinal) == true && _mapHandoff is null && ReferenceEquals(session, _areaSession) && Game() == game, $"{name}: the running game goes on whole: {game} -> {Game()}");
+            RequireHeroOffset(name, SavedHeroOffset);
             // The log stores a message that repeats its last one no second time.
             require(_messageLog.History.Count(entry => entry.Title == told.Title) >= 1 && log.All(entry => _messageLog.History.Contains(entry)), $"{name}: the log keeps its entries and has the failure: {log.Count} -> {_messageLog.History.Count}");
             require(_interfaceSoundsPlayed == sounds + letters + 1, $"{name}: the message sounds once, after the press sounds of {letters} typed letters: {_interfaceSoundsPlayed - sounds}; {_cueNotice}{BusyVoices()}");

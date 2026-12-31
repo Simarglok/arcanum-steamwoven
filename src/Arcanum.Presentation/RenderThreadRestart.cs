@@ -10,15 +10,17 @@ public static class RenderThreadRestart
     /// <summary>The user argument that marks the restarted process: it never restarts again and goes past a "show at every start" screen.</summary>
     public const string Flag = "--render-thread-restart";
 
-    /// <summary>ARC-DEV-4696: whether the setting is not applied here. On macOS with the Metal driver the engine's separate rendering thread
-    /// leaves Metal command buffers and drawables in native memory every frame (#4590), so the game keeps the default model; the stored
-    /// value is not rewritten. <paramref name="driver"/> is the engine's rendering driver name.</summary>
-    public static bool Ignored(bool macOS, string? driver) => macOS && driver == "metal";
-
-    /// <summary>The launcher checkbox's text; it says when the setting is not applied.</summary>
-    public static string Label(bool ignored) => ignored
-        ? "Separate rendering thread: not applied on macOS Metal (it leaks memory there); choice kept"
-        : "Separate rendering thread (experimental, may crash); restarts once";
+    /// <summary>Why the setting is not applied here (ARC-DEV-4696, ARC-RENDER-6655), in the player's words; null where it is applied. On macOS with the
+    /// Metal driver the engine's separate rendering thread leaves Metal command buffers and drawables in native memory every frame (#4590).
+    /// With OpenGL, which every Windows computer draws with, Godot 4.7 crashes on that thread: with ANGLE (<c>opengl3_angle</c>) before a window
+    /// opens, with the card's own OpenGL (<c>opengl3</c>) when new letters are drawn (docs/rendering/terrain-viewer.md). The game then keeps the
+    /// default model; the stored value is not rewritten. <paramref name="driver"/> is the engine's rendering driver name.</summary>
+    public static string? Refusal(bool macOS, string? driver) => driver switch
+    {
+        "metal" when macOS => "Separate is not applied on a Mac with Metal, where it leaks memory. The game draws the safe way and keeps the choice.",
+        "opengl3" or "opengl3_angle" or "opengl3_es" => "Separate is not applied where the game draws with OpenGL, as on Windows: it would crash. The game draws the safe way and keeps the choice.",
+        _ => null,
+    };
 
     /// <summary>Removes <see cref="Flag"/> from <paramref name="args"/>; true when it was there.</summary>
     public static bool Take(List<string> args)
@@ -27,12 +29,12 @@ public static class RenderThreadRestart
         return args.RemoveAll(argument => argument == Flag) > 0;
     }
 
-    /// <summary>Whether this start restarts into the separate rendering thread. An automated run never does, nor one whose setting is
-    /// <see cref="Ignored"/>.</summary>
+    /// <summary>Whether this start restarts into the separate rendering thread. An automated run never does, nor one whose setting has a
+    /// <see cref="Refusal"/>.</summary>
     public static bool Needed(bool wanted, bool restarted, bool automated, bool ignored) => wanted && !restarted && !automated && !ignored;
 
     /// <summary>The restarted process's command line, or null when this start does not restart (<see cref="Needed"/>, with
-    /// <see cref="Ignored"/> on <paramref name="driver"/>). The engine consumes <c>--rendering-method</c> and <c>--rendering-driver</c>, so on
+    /// <see cref="Refusal"/> on <paramref name="driver"/>). The engine consumes <c>--rendering-method</c> and <c>--rendering-driver</c>, so on
     /// macOS the command line names the method and driver this process runs on: without them a child of a start on another driver would
     /// fall back to the project's Metal.</summary>
     public static string[]? Child(bool wanted, bool restarted, bool automated, bool macOS, string method, string driver,
@@ -41,7 +43,7 @@ public static class RenderThreadRestart
         ArgumentNullException.ThrowIfNull(method);
         ArgumentNullException.ThrowIfNull(driver);
         ArgumentNullException.ThrowIfNull(engine);
-        if (!Needed(wanted, restarted, automated, Ignored(macOS, driver))) return null;
+        if (!Needed(wanted, restarted, automated, Refusal(macOS, driver) is not null)) return null;
         if (macOS) engine = engine.Where(argument => argument is not ("--" or "++")).Concat(["--rendering-method", method, "--rendering-driver", driver]);
         return Arguments(engine, user, projectPath);
     }

@@ -839,4 +839,5 @@ Godot,ViewerSoundTravelMusic.cs,Sound
 Godot,ViewerSoundWorldEvents.cs,Sound
 Godot,ViewerWindows.cs,Interface
 Godot,ViewerWindowMode.cs,Launcher
+Godot,WindowArtWorker.cs,Interface
 Godot,WorldMapHd.cs,Hd

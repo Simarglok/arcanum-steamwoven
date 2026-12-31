@@ -77,7 +77,7 @@ public sealed class RecordResolver
     private readonly Dictionary<(int Map, string Entity), int> _windowMissed = [];
     // ARC-DEV-359 (E1-c): the one-row maps of the critters the session created (a created object has no map file: its row is built from its prototype), derived data the host sets
     // again whenever the session's created critters change. Never counted against the map limit, never evicted, bounded by the session's created-object bound.
-    private readonly Dictionary<string, AreaInventoryMap> _created = new(StringComparer.Ordinal);
+    private Dictionary<string, AreaInventoryMap> _created = new(StringComparer.Ordinal);
     private AreaInventoryMap[]? _maps;
     private readonly IMapRecordSource? _source;
     private long _clock;
@@ -127,13 +127,16 @@ public sealed class RecordResolver
     public void SetCreated(IEnumerable<AreaInventoryMap> maps)
     {
         ArgumentNullException.ThrowIfNull(maps);
-        _created.Clear();
+        var given = new Dictionary<string, AreaInventoryMap>(_created.Count, StringComparer.Ordinal);
         foreach (var map in maps)
-            foreach (var holder in map.Seed.Holders) _created[holder.Entity] = map;
+            foreach (var holder in map.Seed.Holders) given[holder.Entity] = map;
+        // The hosts give the set again in every frame the session moved; the maps are kept by their maker, so the same critters are the same maps.
+        if (given.Count == _created.Count && given.All(pair => _created.TryGetValue(pair.Key, out var held) && ReferenceEquals(held, pair.Value))) return;
+        _created = given;
         CreatedVersion++;
     }
 
-    /// <summary>Counts the sets of <see cref="SetCreated"/>: a reader that caches what it derived from the created critters asks again when it moves.</summary>
+    /// <summary>Counts the sets of <see cref="SetCreated"/> that changed a critter or its map: a reader that caches what it derived from the created critters asks again when it moves.</summary>
     public int CreatedVersion { get; private set; }
 
     /// <summary>The NPC holders of the created critters standing on <paramref name="runtimeMap"/> (each with an empty T0 list: what the session added to it is the session's, ARC-DEV-386).</summary>

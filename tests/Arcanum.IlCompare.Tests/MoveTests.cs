@@ -98,6 +98,7 @@ public sealed class MoveTests
 
     private static string With(string text, string old, string now)
     {
+        text = text.ReplaceLineEndings("\n"); // a raw string has the line end of its checkout
         Assert.HasCount(2, text.Split(old), $"'{old}' must stand there once");
         return text.Replace(old, now, StringComparison.Ordinal);
     }

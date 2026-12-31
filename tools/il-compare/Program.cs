@@ -96,7 +96,9 @@ internal sealed record Pair(string Name, AssemblyCode? Base, AssemblyCode? Head,
     public static Pair Open(string before, string after, string name, IReadOnlyDictionary<string, string> scripts, MoveMap map)
     {
         if (new[] { before, after }.FirstOrDefault(folder => !File.Exists(Path.Combine(folder, name))) is { } folder) return new(name[..^4], null, null, $"the assembly is not in {folder}");
-        AssemblyCode Code(string side, bool isBase) => new(File.OpenRead(Path.Combine(side, name)), File.OpenRead(Path.ChangeExtension(Path.Combine(side, name), ".pdb")), isBase ? scripts : null, map, isBase);
+        // Read whole: an assembly that is refused, or its other side, would else keep the files open, and Windows deletes no open file.
+        static MemoryStream Bytes(string file) => new(File.ReadAllBytes(file));
+        AssemblyCode Code(string side, bool isBase) => new(Bytes(Path.Combine(side, name)), Bytes(Path.ChangeExtension(Path.Combine(side, name), ".pdb")), isBase ? scripts : null, map, isBase);
         var sides = new[] { true, false }.AsParallel().AsOrdered().WithDegreeOfParallelism(2).Select(isBase => Code(isBase ? before : after, isBase)).ToArray();
         return new(name[..^4], sides[0], sides[1], null);
     }

@@ -262,6 +262,17 @@ class RunTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("nothing is required", text)
 
+    def test_markdown_that_a_test_reads_needs_the_runs_and_is_named(self) -> None:
+        page = "docs/world/rule-modes.md"
+        code, text = self.go(["NOTES.md", page], [])
+        self.assertEqual(code, 0, text)
+        self.assertIn(f"not docs-only: {page} is read by tests/Arcanum.Session.Tests/Verification/FunctionRegistryTests.cs", text)
+        self.assertNotIn("NOTES.md is read", text)
+        with mock.patch.dict(self.github, {github_tests.ROOT_TESTS: github_tests.Answer("red", "GitHub run 8")}):
+            code, text = self.go([page], [])
+        self.assertEqual(code, 1)
+        self.assertIn("MISSING root-tests", text)
+
     def test_the_unmapped_paths_and_the_complete_floor_are_named(self) -> None:
         code, text = self.go(["new/thing.bin"], [])
         self.assertEqual(code, 1)

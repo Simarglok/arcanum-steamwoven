@@ -16,14 +16,6 @@ public partial class TerrainViewerApp
     /// <summary>ARC-DEV-369: the sheet's art made into textures once a module, so a panel made later (or a warm-up before any panel exists) takes them as they are.</summary>
     private sealed record SheetArtLook(Dictionary<int, Texture2D[]> Frames, AreaCharacterSheetFonts Fonts, AreaCharacterSheetTexts Texts, (int X, int Y)[] Hots, bool Pages, bool Spells, bool Schemes);
 
-    /// <summary>The arts the sheet look turns into textures: the window's own, without its bitmap fonts (those stay frames).</summary>
-    private static IEnumerable<AreaInterfaceArtLoad> SheetLookLoads(AreaCharacterSheetArtContent content) =>
-        AreaCharacterSheetArtLayout.AllArtNumbers.Where(number => content.Art.TryGetValue(number, out var load) && load.Status == AreaInterfaceArtStatus.Ready
-                && load.Frames.Count > 0 && number is not (AreaCharacterSheetArtLayout.LabelFontArt or AreaCharacterSheetArtLayout.FlareFontArt or AreaCharacterSheetArtLayout.CloisterFontArt
-                    or AreaCharacterSheetPagesLayout.IconsFontArt or AreaCharacterSheetPagesLayout.NickFontArt or AreaCharacterSheetPagesLayout.GarmondFontArt
-                    or AreaCharacterSheetSpellsLayout.LevelFontArt))
-            .Select(number => content.Art[number]);
-
     /// <summary>The current module's sheet look, read on first use; null when the art did not read (the sheet then keeps its diagnostic look).</summary>
     private SheetArtLook? SheetArtLookOfModule()
     {
@@ -39,7 +31,7 @@ public partial class TerrainViewerApp
             return null;
         }
         var art = _sheetArtContent.Art;
-        var frames = SheetLookLoads(_sheetArtContent).ToDictionary(load => load.Number, load => load.Frames.Select(frame => (Texture2D)InterfaceHd.Texture(frame, premultipliedAlpha: true)).ToArray());
+        var frames = WindowArtWorker.SheetLoads(_sheetArtContent).ToDictionary(load => load.Number, load => load.Frames.Select(frame => (Texture2D)InterfaceHd.Texture(frame, premultipliedAlpha: true)).ToArray());
         var pages = _sheetArtContent.PagesReady;
         var spells = _sheetArtContent.SpellsReady;
         var schemes = _sheetArtContent.SchemesReady;

@@ -129,6 +129,9 @@ internal sealed class SessionMapChanges
     /// <summary>Whom to tell before the dropped cell of an item changes.</summary>
     internal void WatchDrops(Action<string> told) => DropChanging = told;
 
+    /// <summary>Counts the writes and removals of what takes an item out of a holder's list on the map: the cell it was dropped on and the condition of the container that held it (a broken one spills).</summary>
+    internal long DropWrites { get; private set; }
+
     private void Changing(MapChangeKey key)
     {
         if (DropChanging is { } told && key.Property == GameSessionOwner.ItemDroppedProperty && key.Entity is { } item) told(item);
@@ -285,6 +288,7 @@ internal sealed class SessionMapChanges
     {
         if (ObjectFlagDomain.ObjectStanding(key.Property)) StandingWrites++;
         if (key.Property == SessionObjectArt.Property) _artWrites++;
+        if (key.Property is GameSessionOwner.ItemDroppedProperty or GameSessionOwner.ObjectConditionProperty) DropWrites++;
         if (key.Property is GameSessionOwner.TrapStateProperty or GameSessionOwner.ObjectConditionProperty or GameSessionOwner.UseScriptProperty) TrapWrites++;
     }
 

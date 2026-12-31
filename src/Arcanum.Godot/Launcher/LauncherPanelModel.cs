@@ -46,7 +46,7 @@ public partial class LauncherPanel
     {
         Hand = Hand, Pad = Pad() ?? Arcanum.Input.GlyphFamily.Xbox, Monitors = _monitors, Window = _windowWanted ?? ViewerFullscreen.Line(screen.Settings.Display, OS.GetName()), WorldZoomCap = _hd.WorldZoomCap,
         HdReads = _hd.Reads, HdProblem = _hd.Problem, Archive = _hdArchiveScreen, Update = _update, Build = Build, Fonts = _fonts.Choices, Folders = _folders,
-        ThreadIgnored = RenderThreadRestart.Ignored(OperatingSystem.IsMacOS(), RenderingServer.GetCurrentRenderingDriverName()),
+        ThreadRefusal = RenderThreadRestart.Refusal(OperatingSystem.IsMacOS(), RenderingServer.GetCurrentRenderingDriverName()),
     };
 
     internal LauncherPage PageShown => _way.Page;

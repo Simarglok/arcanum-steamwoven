@@ -80,11 +80,12 @@ public static class AreaAiAssembly
         var companions = new CompanionCells(chart);
         return new AreaAiSharedPorts
         {
-            // ARC-DEV-209 (MIG14 S3, GT49): the walkers' opener goals run over the shown map's door host; the closed portals a step crosses are read from its T0 assessment.
+            // ARC-DEV-209 (MIG14 S3, GT49): the walkers' opener goals run over the shown map's door host; the door a step crosses is read from its T0 assessment.
             DoorWorld = () => live.Doors,
             // ARC-SCRIPT-2860 (UL3): a walker's step test asks a portal's unlock script with that walker as the triggerer.
             PassagesOf = walker => live.Portals is { } portals && live.Session is { } shown ? passages.Of(portals, shown, walker) : null,
-            ClosedPortalsOf = step => live.Portals is { } portals && live.Session is { } shown ? [.. portals.CrossedClosed(shown, step, open: true).Select(p => p.Entity)] : [],
+            ShutDoorOf = (walker, step) => live.Doors?.FirstShut(step, walker)?.Entity,
+            OpenRestOf = (walker, step) => { if (live is { Portals: { } portals, Session: { } shown, Doors: { } doors }) AreaPortalSteps.OpenRest(portals, shown, doors, step, walker); },
             Companions = () => live.Group is { } now ? companions.Of(now) : [],
             // ARC-AI-1515 (0x4A9650): the follow check of a companion the hero hit reads the conversation state's PC side, as its loyalty step does.
             FollowFacts = entity => live.Group?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion && live.TalkState is { } state

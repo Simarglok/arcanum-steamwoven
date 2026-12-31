@@ -46,6 +46,7 @@ class Hub:
         self.logs = {"1": "\n".join(map(line, WANTED)), "2": line("Arcanum.TerrainViewer.Tests") + "\n" + ends("headless-self-test"), "3": ends("docs") + "\n" + ends("tooling"), "4": ends("tooling-ui")}
         self.blobs = {"HEAD": "W", "origin/main": "W"}
         self.other: dict[tuple[int, int], list[dict]] = {}  # (run, attempt) -> its jobs, where they are not self.jobs
+        self.projects, self.places = WANTED, (github_tests.ROOT / "tools/local_dev/tooling_places.py").read_text()  # what the commit had
         self.body: str | None = None
         self.down = False
 
@@ -54,6 +55,10 @@ class Hub:
                 "run_started_at": f"2026-12-25T12:00:{number:02}Z", **changes}
 
     def __call__(self, *command: str) -> str:
+        if command[:2] == ("git", "show"):
+            return self.places
+        if command[:2] == ("git", "ls-tree"):
+            return "\n".join(f"tests/{name}/{name}.csproj" for name in (*self.projects, "Arcanum.TerrainViewer.Tests"))
         if command[0] == "git":
             name = command[-1]
             return self.blobs[name.partition(":")[0]] if ":" in name else {"HEAD": SHA, "HEAD^{tree}": "T1"}[name]
@@ -190,6 +195,19 @@ class DailyTests(unittest.TestCase):  # ARC-DEV-5856
         hub.jobs, hub.logs["9"] = [*hub.jobs[:2], job("tooling-macos", 9), job("windows-window", 10)], ends("daily-macos", *self.without)
         hub.logs["10"] = ends("windows-window", *self.without)
         return "\n".join(github_tests.daily_lines(hub, lambda: start + hours * 3600))
+
+    def test_the_run_is_held_to_what_its_own_commit_had(self) -> None:  # ARC-DEV-6266: a module that came or moved after the run
+        hub, name = Hub(), next(iter(tooling_places.ALSO_DAILY))
+        hub.runs = [hub.a_run(7, path=github_tests.DAILY)]
+        hub.places = hub.places.replace(f'"{name}"', '"tools.local_dev.test_old_name"')
+        hub.projects, hub.logs["1"] = WANTED[1:], "\n".join(map(line, WANTED[1:]))
+        self.assertRegex(self.line(hub), rf"(?s)^windows-tests PASS .*macos-tooling-tests FAIL .*test_old_name: did not run$")
+        with mock.patch.object(tooling_places, "ALSO_DAILY", {"tools.local_dev.test_old_name": "", **dict(list(tooling_places.ALSO_DAILY.items())[1:])}):  # the run's log
+            self.assertRegex(self.line(hub), r"(?s)^windows-tests PASS .*macos-tooling-tests PASS ")
+        hub.projects = WANTED
+        self.assertRegex(self.line(hub), rf"^windows-tests FAIL .*{re.escape(WANTED[0])}: no test ran")
+        hub.places = "ALSO_DAILY = {}"
+        self.assertRegex(self.line(hub), r"^windows-tests NONE: .*names nothing for daily-macos")
 
     def test_the_last_scheduled_run_is_named_with_its_result_and_age(self) -> None:
         hub = Hub()
