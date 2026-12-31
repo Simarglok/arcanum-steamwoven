@@ -1,3 +1,4 @@
+using Arcanum.Data.Objects;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
@@ -120,6 +121,21 @@ public sealed class AreaSilentSpeakerTests
         CollectionAssert.AreEqual(new[] { "dialog-open", "dialog-gone" }, rig.Live.Reports);
         rig.Flow.OpenHeartbeatConversation();
         Assert.AreEqual(2, rig.Live.Reports.Count, "it ends once");
+    }
+
+    // A created critter leaves no record of its destroy: the session holds it no longer.
+    [TestMethod]
+    public void A_talk_ends_with_its_destroyed_created_critter()
+    {
+        using var rig = new Rig(RuleMode.Original, companion: false);
+        rig.OpenWindow();
+        var made = rig.Session.CreateObject(rig.Session.Version, SessionCreatedKind.Critter, 28359, new(1), new(12, 21)).Object!.Entity;
+        rig.Flow.Speaker = rig.Speaker with { Row = rig.Speaker.Row with { Key = rig.Speaker.Row.Key with { ObjectIdSha256 = CreatedObjectRows.KeyId(made) } } };
+        rig.Flow.OpenHeartbeatConversation();
+        Assert.IsTrue(rig.Live.Open, "it is there: the talk stays");
+        Assert.AreEqual(GameSessionDisposition.Changed, rig.Session.DestroyCreatedObject(rig.Session.Version, made).Disposition);
+        rig.Flow.OpenHeartbeatConversation();
+        rig.AssertEndedWithoutAScript();
     }
 
     [TestMethod]
