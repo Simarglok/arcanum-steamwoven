@@ -75,7 +75,7 @@ public sealed partial class SessionSpellCaster
 
     /// <summary>
     /// How much a spell harms or heals when the hero casts it now (<see cref="SpellAmountForecast.Of"/>), by the aptitude the cast captures: the hero's own, also for a spell <paramref name="fromItem"/>, whose run has its holder for the
-    /// parent (0x455C30); 100 with "spell at maximum" armed, which an item's spell does not take. Nothing is drawn, spent or changed.
+    /// parent (<see cref="SpellRunRules.Create"/>); 100 with "spell at maximum" armed, which an item's spell does not take. Nothing is drawn, spent or changed.
     /// Null for a spell with no such component, without a hero, and under the Original rules (<see cref="InterfaceRuleProfile.ActionChancesHidden"/>).
     /// </summary>
     public SpellAmountForecast? ForecastAmounts(int spell, bool fromItem = false)

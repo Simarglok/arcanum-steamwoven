@@ -48,7 +48,7 @@ public static class SpellAmountRules
         return part.RangeMost <= 0 ? null : part;
     }
 
-    /// <summary>Whom a component strikes: those its action's area gathers (0x4F40B0) and its own area lets through (0x4F2D20).</summary>
+    /// <summary>Whom a component strikes: those its action's area gathers (<see cref="SpellTargetRules.Collect"/>) and its own area lets through (<see cref="SpellTargetRules.Test"/>).</summary>
     public static SpellAmountReach ReachOf(SpellTargetArea action, SpellTargetArea component)
     {
         if ((action.Targets & SpellTargetRules.SourceParty) != 0) return SpellAmountReach.Party;
