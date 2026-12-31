@@ -13,6 +13,7 @@ World,AreaBedAnswer.cs,Scripts
 World,AreaBedScriptRun.cs,Scripts
 World,AreaBeds.cs,Ai
 World,AreaBlessingMessages.cs,Character
+World,AreaBodyFacing.cs,Animation
 World,AreaBodyMoves.cs,Animation
 World,AreaBodyStand.cs,Animation
 World,AreaBodyStyleChanges.cs,Animation
@@ -53,6 +54,7 @@ World,AreaEyeCandyLights.cs,Lighting
 World,AreaFallenPoses.cs,Animation
 World,AreaFlatBodies.cs,Animation
 World,AreaOpenGroundMap.cs,Travel
+World,AreaOutsideBodies.cs,Animation
 World,AreaOverlayPartRules.cs,Animation
 World,AreaPartOrder.cs,Animation
 World,AreaFireBurner.cs,Combat
@@ -500,6 +502,7 @@ Session,GambleDomain.cs,Skills
 Session,ActionChances.cs,Skills
 Session,GameSessionHolderStocks.cs,Items
 Session,HolderStocks.cs,Items
+Session,NpcShotSupply.cs,Combat
 Session,Steam*.cs,Launcher
 Session,Story.cs,Story
 Godot,AreaActionPointGaugeView.cs,Hud
@@ -757,6 +760,7 @@ Godot,TownMapHd.cs,Hd
 Godot,ViewerAudioBackend.cs,Sound
 Godot,ViewerAutomatedStorage.cs,Diagnostics
 Godot,ViewerBodies.cs,Animation
+Godot,ViewerBodiesOutside.cs,Animation
 Godot,ViewerBodiesStyles.cs,Animation
 Godot,ViewerBodiesTrait.cs,Animation
 Godot,ViewerBodiesWading.cs,Animation
