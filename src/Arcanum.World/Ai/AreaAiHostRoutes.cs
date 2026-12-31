@@ -536,8 +536,18 @@ public sealed partial class AreaAiHost
         var cell = new CellCoord((int)target.X, (int)target.Y);
         if (Tile(npc) == cell) return $"already on {cell.X},{cell.Y}";
         if (!TargetHeld(npc, cell)) return $"target {cell.X},{cell.Y} not held by the shown map";
+        TouchArrival(cell);
         Place(npc, _npcs[npc], cell);
         return $"{facts.Location.X},{facts.Location.Y} -> {cell.X},{cell.Y}";
+    }
+
+    // The relocation's notification reads the tile the NPC lands on and so loads its sector (0x43E770 to 0x444270, ledger R6846-1): the loaded test after it passes and the others of that sector get their first tick. Here the
+    // touch comes before the move, so the fold does not list the NPC itself; the original's does, and the tick that is running then puts its own next one in place of that (R6846-2). A map without a sector cache touches nothing.
+    private void TouchArrival(CellCoord cell)
+    {
+        var map = new SessionMapId(_scene.RuntimeMap);
+        if (_session.QuerySectors(map) is null) return;
+        if (_session.TouchSectors(_session.Version, map, [cell]).Folds.Count > 0) _scene.SectorsTouched?.Invoke();
     }
 
     private string PlaceAt(string npc, CellCoord cell)

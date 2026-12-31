@@ -384,7 +384,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         }
         foreach (var entity in _createdUnticked.ToArray())
         {
-            if (!_created.Contains(entity) || _session.QueryAiTick(entity) is not null || Life(entity) is null) { _createdUnticked.Remove(entity); continue; }
+            if (!_created.Contains(entity) || _session.QueryAiTick(entity) is not null || Life(entity) is null
+                // One this host meets after a load or a return, in a sector that is not loaded, waits for the fold as a map NPC does (ScheduleTicks): its tick would find no sector and destroy an encounter creature (ledger R6846-5).
+                || !SectorLoaded(entity)) { _createdUnticked.Remove(entity); continue; }
             var result = _session.ScheduleAiTick(_session.Version, new SessionAiTickRequest { Entity = entity, Start = SessionAiTickStart.Delayed, DistanceToPc = DistanceToPc(entity) });
             if (result.Disposition != GameSessionDisposition.Rejected) _createdUnticked.Remove(entity);
         }

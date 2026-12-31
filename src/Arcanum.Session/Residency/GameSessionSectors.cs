@@ -56,7 +56,7 @@ public sealed partial class GameSessionOwner
     /// empty eviction history (the original clears it at every map close but a game load's, CX6), except that the history a restore left for this
     /// map (schema 68, ARC-DEV-106, <see cref="SessionResidencyState"/>) goes into the new cache and is taken out of the session's keeping; one
     /// longer than the cache's own bound (twice its slot count) keeps its newest records, as a free drops the oldest. Derived data apart from that history: no
-    /// revision, dropped with the residency (a close, the hero's map change, a restore).
+    /// revision, dropped with the residency (a close, the hero's map change, a restore). One revision when AI ticks a load brought back end with it (ledger R6846-5).
     /// </summary>
     public SectorsOpenStatus OpenSectors(SessionMapId map, SectorMapExtent extent, SectorCacheLimits? limits = null)
     {
@@ -80,7 +80,16 @@ public sealed partial class GameSessionOwner
         if (opened.Failure != SectorCacheFailure.None) return SectorsOpenStatus.InvalidExtent;
         _sectors = new(map, opened.State, ImmutableDictionary<long, int>.Empty);
         if (claim) _pendingHistory = null;
+        EndTicksWithoutSector(map);
         return SectorsOpenStatus.Open;
+    }
+
+    // The original saves no AI event and its map open starts none (RL16, RL17): an NPC ticks again when its sector is loaded. The session keeps the ticks over a load (OQ2), so those that find the new, empty cache end here; the fold
+    // of a sector's load gives its NPCs their next one. Else the tick of an encounter creature whose sector the load does not fetch would come due and destroy it. One the hero leads keeps its tick, whose far path brings it to him.
+    private void EndTicksWithoutSector(SessionMapId map)
+    {
+        if (_revision == long.MaxValue) return;
+        if (_events.RemoveAll(SessionEventKinds.AiTick, e => e.ScopeMap == map.RuntimeMap && !PcLeads(e.Payload.Entities[0].Code)).Length > 0) Revise();
     }
 
     /// <summary>ARC-DEV-104: the sector cache of <paramref name="map"/> while its residency is open (the open map), or null.</summary>

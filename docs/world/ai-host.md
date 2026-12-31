@@ -320,7 +320,7 @@ CL1–CL5, HS9, AW16, SP16, FO7, FO8 and the morale switches act through the rul
   host built for the map; the companions' own overlay does not see them; a talk approach goes to a walked NPC's
   map data's cell. Not saved with the place: the goal run, the animation and the AI tick.
   A window of the main map takes a recorded place also in a sector it does not hold (`AreaAiScene.ShowsWindow`, [R6786-1](../research/ledger/ARC-WORLD-6786.md)); a place off the map is refused.
-  The forced step of a flagged first tick takes any place of a map shown as windows, loaded or not ([R6844-2](../research/ledger/ARC-WORLD-6844.md)).
+  The forced step of a flagged first tick takes any place of a map shown as windows, loaded or not ([R6844-2](../research/ledger/ARC-WORLD-6844.md)), and loads its sector ([R6846-1](../research/ledger/ARC-WORLD-6846.md)).
   An NPC that stands in the window's sectors has a row there wherever its first cell is (`AreaRecordedPlaces`, `AreaWindow.Guests`, [R6804-1](../research/ledger/ARC-WORLD-6804.md)).
 
 ## Tests
