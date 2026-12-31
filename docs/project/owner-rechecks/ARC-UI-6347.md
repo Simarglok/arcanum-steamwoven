@@ -1,6 +1,6 @@
-## ARC-UI-6347 — 14 more schematic pictures and the Trap Springer's bag picture in the HD look (2026-12-30)
+## ARC-UI-6347 — 34 more schematic pictures and the Trap Springer's bag picture in the HD look (2026-12-30 and 31)
 
-The picture service had refused these drawings; asked once more in another way, 14 came back and were accepted. 534 and 789 (Hushed Pistol, Charged Axe) belong to no schematic of the game, so they are not seen in the window. 19 pictures still show the old look, among them most of the firearms.
+The picture service had refused these drawings; asked once more in another way, 14 came back and were accepted. 534 and 789 (Hushed Pistol, Charged Axe) belong to no schematic of the game, so they are not seen in the window. The other 19 pictures, most of them firearms, and the Warbringer's came from another image service and were accepted on 2026-12-31.
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
@@ -10,3 +10,6 @@ The picture service had refused these drawings; asked once more in another way, 
 | 4 | Turn to the Tesla Gun, the Acid Gun and the Charged Accelerator Gun. | The same drawing with clearer lines; the stock of the Tesla Gun is plain, without a plate. | open |
 | 5 | Turn to the title page of Explosives. | The round bomb with a burning fuse, its edge made of pen strokes without an even outline. | open |
 | 6 | Look at a Trap Springer in the bag. | The same tool with the small details of the schematic: the slotted screw, marks round the hubs. | open |
+| 7 | Turn to the Long Range Pistol and switch the HD option off and on. | The same light and shade on the barrel, drawn with thin lines along it; metal, not wood. | open |
+| 8 | Turn to the Compound Bow. | Other than in the original on purpose: the lower wheel is drawn whole, where the original shows only traces of it. | open |
+| 9 | Turn to the Elephant Gun, the Repeater Rifle, the Flame Thrower and Droch's Warbringer. | The same parts at the same places, in the same ink as the other drawings. | open |

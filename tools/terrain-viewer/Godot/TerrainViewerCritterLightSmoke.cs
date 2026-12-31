@@ -122,6 +122,21 @@ public partial class ViewerToolsApp
                 Require(view == GetViewport().GetCanvasTransform(), "the camera did not move");
                 return true;
             });
+            // The light of one that is destroyed or switched off in play is out, and burns again when a script switches it on (ledger R6816-2).
+            async Task<int> Own() => (await WithAreaSmokeCameraHeld(() => Look(home)))?.CarriedPlacements.Count(p => p.Light.Owner == light.Object) ?? 0;
+            var own = await Own();
+            Require(own > 0, "the NPC's light is there before it is taken away");
+            foreach (var property in new[] { AreaUseScriptHost.OffProperty, AreaUseScriptHost.DestroyedProperty })
+            {
+                void Mark(long? value) => Require(_areaSession!.ApplyChanges(_areaSession.Version, null, [new(new Arcanum.Session.SessionMapId(host.Scene.RuntimeMap), Arcanum.Session.MapChangeKey.ForEntity(npc.Entity, property), value)])
+                    .Disposition == Arcanum.Session.GameSessionDisposition.Changed, "the session writes " + property);
+                Mark(1);
+                var gone = await Own();
+                Mark(null);
+                var again = await Own();
+                Require((gone, again) == (0, own), $"the light goes and comes with the NPC ({property}): {own}, {gone}, {again}");
+            }
+            GD.Print("ARC-RENDER-6816 critter-light gone-light=ok");
             // ARC-MAGIC-1561 (ledger RM3c, IE5): a magick point write makes the session recalculate the NPC's light (the rewield 0x465530 runs 0x467E80). The NPC that carries a saved light stays lit at its place whether the recalculation
             // keeps the saved light (no light item worn now or at load), gives the size of its worn items, or clears it (a size of None: the light goes with the item); the stage boundary loads the baseline again (ARC-DEV-408).
             var map = new Arcanum.Session.SessionMapId(host.Scene.RuntimeMap);

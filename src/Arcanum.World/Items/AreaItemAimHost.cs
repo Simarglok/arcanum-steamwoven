@@ -480,6 +480,12 @@ public sealed class AreaItemAimHost(IItemAimLive live)
     /// <summary>The way to the target of an item use ended before it: with Shift no step is taken (ledger R6302), and in Original a window at the end of the way ends the order (R6352-3). The original says nothing.</summary>
     public void NotReached(bool behindWindow) => Notice(behindWindow ? "not used: the walk ended behind the window" : "not used: Shift: the target is not in reach from here");
 
+    /// <summary>The same when a hold ended the hero's way to the target.</summary>
+    public void NotReachedHeld() => Notice("not used: " + HeldLine);
+
+    /// <summary>Why a way of the hero ended under a hold, for the status line.</summary>
+    public const string HeldLine = "you cannot move";
+
     // ---- the healing kit (ARC-SKILLS-005, ARC-UI-1127) ----
 
     /// <summary>

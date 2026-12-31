@@ -119,14 +119,15 @@ public sealed partial class QuestWorld : IDisposable
         var launch = TerrainViewerArguments.Parse(["--mode", "crash-site-area", "--module", module, "--resource", Path.Combine(root, "arcanum2.dat"), "--source-id", "map-test",
             "--actor-resource", Path.Combine(root, "arcanum1.dat"), "--game-root", root, "--area-map", mapName]);
         // ARC-DEV-4448: a debug teleport's landing opens the window around a sector with no arrival tile (the load stands the hero on the walkable tile nearest the sector's middle).
-        var load = AreaLoadOperation.Execute(1, launch with { AreaMapArrival = sector is null ? new(arrival.X, arrival.Y) : null, AreaMapSector = sector }, default);
+        var load = AreaLoadOperation.Execute(1, launch with { AreaMapArrival = sector is null ? new(arrival.X, arrival.Y) : null, AreaMapSector = sector, AreaMapPlaces = loaded is null ? null : AreaRecordedPlaces.For(launch, loaded).AreaMapPlaces }, default);
         var area = load.Area ?? throw new InvalidOperationException("QUEST_NO_AREA");
         if (sector is not null) { var spawn = area.Plan.Chart.ToWorld(area.Plan.Chart.Spawn); arrival = new(checked((int)spawn.X), checked((int)spawn.Y)); }
         var steps = load.AreaStepSnapshot ?? throw new InvalidOperationException("QUEST_NO_STEPS");
         var stack = ContentStack.OpenShared(ContentMountPlan.Discover(root).Plan ?? throw new InvalidOperationException("QUEST_NO_MOUNT")).Stack
             ?? throw new InvalidOperationException("QUEST_NO_STACK");
         var content = ScriptContent.Over(stack);
-        var records = new AreaMapRecords(launch, near: _ => arrival).Load(area.Snapshot.RuntimeMap, CancellationToken.None).Map
+        // The rows are the shown window's own, as the viewer's BindAreaInventory builds them.
+        var records = AreaInventoryMap.Build(area.Snapshot, steps).Map
             ?? throw new InvalidOperationException("QUEST_MAP_RECORDS");
         var premadeLoad = premade is null ? null : AreaStartingHero.Load(Path.Combine(root, "modules", "Arcanum.dat"), AreaStartingHero.Find(premade) ?? throw new InvalidOperationException("QUEST_NO_HERO"));
         var session = loaded ?? QuestSession.Create(area.Snapshot.RuntimeMap, new(arrival.X, arrival.Y), intelligence, premadeLoad, new AreaExtraArt(stack).CritterArtExists);
@@ -202,6 +203,10 @@ public sealed partial class QuestWorld : IDisposable
     private void BindSession()
     {
         var session = Session; var map = Area.Snapshot.RuntimeMap;
+        // As the viewer's AttachAreaPrototypeScripts: a loaded session too reads the scripts and the weights of the items it made from their prototypes.
+        var made = _scriptItems ??= new AreaPrototypeItems(_stack);
+        session.AttachItemScripts(prototype => made.Item(prototype)?.Scripts);
+        session.AttachItemWeights(prototype => made.Item(prototype)?.Weight);
         if (_effects is { } rules) AreaSpellCasterHost.AttachNpcEffectRules(session, rules); // a loaded session; the first one gets them when the tables are read
         var aiHooks = WorldAssembly.ScriptAi(() => _ai); // ARC-SCRIPT-4292: the viewer's own AI-forwarding hooks
         var world = AreaScriptEmptyWorld.World with { PcCell = () => HeroCell,
@@ -221,7 +226,7 @@ public sealed partial class QuestWorld : IDisposable
             CreatedRow = entity => _created?.Row(new SessionMapId(MapNumber), entity), // ARC-SCRIPT-4626: the viewer's CreatedCrittersRow
             // ARC-DEV-4758: a script's create and transform of a critter, as the viewer's: the prototype's row, the new critter's queued inventory and the transformed one handed to the AI host.
             Critter = number => ScriptCritterRow(number) is not null,
-            Item = number => (_scriptItems ??= new AreaPrototypeItems(_stack)).ScriptItem(number), DropMap = DropMap, // the items a script makes, as the viewer gives them
+            Item = number => (_scriptItems ??= new AreaPrototypeItems(_stack)).ScriptItem(number), TakenBack = (creature, item) => Arcanum.Data.Objects.OwnPrototypes.TakenBack(ReadPrototypes(), creature, item), DropMap = DropMap, // the items a script makes, as the viewer gives them
             CritterMade = entity => QueuedInventories.Add(entity),
             TransformMade = _ => SyncCreatedCritters(),
             CritterCell = critter => CellOf(critter.Code), SectorEntries = SectorEntriesNow,

@@ -11,6 +11,7 @@ import unittest
 from unittest import mock
 
 from tools.local_dev import clean, config, retention, test_local_dev
+from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
 
 TASK = "ARC-GPAD-003"
 
@@ -124,7 +125,7 @@ class CleanDevTests(unittest.TestCase):
         registry_before = config.registry_path().read_bytes()
         cli = Path(__file__).resolve().parents[1] / "arcanum-local"
         result = subprocess.run([sys.executable, "-B", str(cli), "builds", "clean", "--checkout", str(self.root), "--json"],
-                                capture_output=True, text=True, timeout=60, env=dict(os.environ))
+                                capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, env=dict(os.environ))
         self.assertEqual(result.returncode, 0, result.stderr)
         report = json.loads(result.stdout)
         self.assertEqual(report["schema"], "arcanum-clean-report-v1")

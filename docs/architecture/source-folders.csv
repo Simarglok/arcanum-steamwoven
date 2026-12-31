@@ -13,6 +13,7 @@ World,AreaBedAnswer.cs,Scripts
 World,AreaBedScriptRun.cs,Scripts
 World,AreaBeds.cs,Ai
 World,AreaBlessingMessages.cs,Character
+World,AreaBodyFacing.cs,Animation
 World,AreaBodyMoves.cs,Animation
 World,AreaBodyStand.cs,Animation
 World,AreaBodyStyleChanges.cs,Animation
@@ -37,6 +38,7 @@ World,AreaCreationEditor.cs,Character
 World,AreaCritterArtFiles.cs,Animation
 World,AreaCritterFlags.cs,Objects
 World,AreaCritterLights.cs,Lighting
+World,AreaDarkCreatures.cs,Lighting
 World,AreaDeathCharges.cs,Combat
 World,AreaDefaultThrow.cs,Combat
 World,AreaDialog*.cs,Dialog
@@ -53,6 +55,8 @@ World,AreaEyeCandyLights.cs,Lighting
 World,AreaFallenPoses.cs,Animation
 World,AreaFlatBodies.cs,Animation
 World,AreaOpenGroundMap.cs,Travel
+World,AreaOutsideBodies.cs,Animation
+World,AreaOutsideLights.cs,Lighting
 World,AreaOverlayPartRules.cs,Animation
 World,AreaPartOrder.cs,Animation
 World,AreaFireBurner.cs,Combat
@@ -141,6 +145,8 @@ World,AreaOpeningShop.cs,Character
 World,AreaOptionsPage.cs,Menus
 World,AreaPcOverlay.cs,Movement
 World,AreaEducator.cs,Skills
+World,AreaObjectShadows.cs,Lighting
+World,AreaNpcWeightTest.cs,Items
 World,AreaPadPause.cs,Interface
 World,AreaPickPocket.cs,Skills
 World,AreaPointerPick.cs,Interface
@@ -155,6 +161,7 @@ World,AreaRandomSeed.cs,Randomness
 World,AreaReactionFacts.cs,Reaction
 World,AreaReading.cs,Story
 World,AreaRealSteps.cs,Clock
+World,AreaRecordedPlaces.cs,Maps
 World,AreaReputations.cs,Reputation
 World,AreaResidency.cs,Residency
 World,AreaResidentFrames.cs,Rendering
@@ -183,7 +190,9 @@ World,AreaSectorChart.cs,Residency
 World,AreaSectorEntries.cs,Residency
 World,AreaSheet*.cs,Character
 World,AreaShopMerchant.cs,Items
+World,AreaShopWearer.cs,Items
 World,AreaShotEndScripts.cs,Combat
+World,AreaSkillLines.cs,Skills
 World,AreaSkillsPage.cs,Character
 World,AreaSleepSpeechFilter.cs,Dialog
 World,AreaSlideScripts.cs,Movies
@@ -237,6 +246,7 @@ World,GoalStepper.cs,Goals
 World,GridActorMath.cs,Movement
 World,GridInputQueue.cs,Movement
 World,HdPresentation.cs,Hd
+World,HeldPressTraps.cs,Locks
 World,HeldStickWalk.cs,Goals
 World,HeroAdapter.cs,Goals
 World,HeroBody.cs,Animation
@@ -289,6 +299,7 @@ Session,EffectDomain.cs,Character
 Session,EncounterSpots.cs,Travel
 Session,EquipBestStepRecord.cs,Equipment
 Session,EquipmentDomain.cs,Equipment
+Session,FireOnSupply.cs,Combat
 Session,FlightDomain*.cs,Combat
 Session,GameRules.cs,Settings
 Session,GameSaveLibrary.cs,Saves
@@ -501,6 +512,7 @@ Session,GambleDomain.cs,Skills
 Session,ActionChances.cs,Skills
 Session,GameSessionHolderStocks.cs,Items
 Session,HolderStocks.cs,Items
+Session,NpcShotSupply.cs,Combat
 Session,Steam*.cs,Launcher
 Session,Story.cs,Story
 Godot,AreaActionPointGaugeView.cs,Hud
@@ -758,11 +770,13 @@ Godot,TownMapHd.cs,Hd
 Godot,ViewerAudioBackend.cs,Sound
 Godot,ViewerAutomatedStorage.cs,Diagnostics
 Godot,ViewerBodies.cs,Animation
+Godot,ViewerBodiesOutside.cs,Animation
 Godot,ViewerBodiesStyles.cs,Animation
 Godot,ViewerBodiesTrait.cs,Animation
 Godot,ViewerBodiesWading.cs,Animation
 Godot,ViewerBodiesWorn.cs,Animation
 Godot,ViewerBodiesWornCompanion.cs,Party
+Godot,ViewerBugReportFiles.cs,Diagnostics
 Godot,ViewerBuild.cs,Launcher
 Godot,ViewerCheckout.cs,Diagnostics
 Godot,ViewerComposition.cs,Hd
@@ -772,12 +786,14 @@ Godot,ViewerEngineTeardown.cs,Launcher
 Godot,ViewerEyeCandy.cs,Animation
 Godot,ViewerEyeCandyLight.cs,Lighting
 Godot,ViewerFallenBodies.cs,Animation
+Godot,ViewerFaultTrace.cs,Diagnostics
 Godot,ViewerHeroItems.cs,Items
 Godot,ViewerFollowerSkills.cs,Skills
 Godot,ViewerHeroThrow.cs,Combat
 Godot,ViewerHoverRing.cs,Interface
 Godot,ViewerMaintainBar.cs,Magic
 Godot,ViewerMousePresses.cs,Input
+Godot,ViewerObjectShadows.cs,Lighting
 Godot,ViewerPad.cs,Pad
 Godot,ViewerPadBag.cs,Pad
 Godot,ViewerPadCharacter.cs,Pad

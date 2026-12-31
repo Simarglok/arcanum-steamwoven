@@ -135,14 +135,17 @@ public partial class TerrainViewerApp
         public bool AttackPossible(string target) => app.HeroAttackPossible(target);
         public bool InAttackReach(string target) => app.HeroInAttackReach(target);
         public CellCoord? AttackApproachTile(string target) => app.HeroAttackApproachTile(target);
-        public bool AttackWalkInReach(string target) => app.HeroAttackWalkInReach(target);
+        public bool AttackWalkInReach(string target, CellCoord cell) => app.HeroAttackWalkInReach(target, cell);
         public AiAttackSwing? HeroBeginAttack(string target) => app.HeroBeginAttack(target);
         public void HeroFaceAttack(string target) => app.HeroFaceAttack(target);
         public void HeroAttackHit(string target) => app.HeroAttackHit(target);
+        public Arcanum.Simulation.Combat.AttackFireOn? HeroFireOnTiming(string target) => app.HeroFireOnTiming(target);
+        public bool HeroFiresOn(string target) => app.HeroFiresOn(target);
         public bool HeroAttackRepeats(string target) => app.HeroAttackRepeats(target);
         public void AttackEnds(string target, AiExecutorReason reason) => app.HeroAttackEnds(target, reason);
         public void HeroClickNoWalkEnds(GoalType goal, string target) { if (goal == GoalType.UseItem) app.ItemAimHost.NotReached(behindWindow: false); else app.HeroClickNoWalkEnds(goal, target); }
         public void HeroClickWindowEnds(GoalType goal, string target) { if (goal == GoalType.UseItem) app.ItemAimHost.NotReached(behindWindow: true); else app.HeroClickNoWalkEnds(goal, target, "the walk ended behind the window"); }
+        public void HeroClickHeldEnds(GoalType goal, string target) { if (goal == GoalType.UseItem) app.ItemAimHost.NotReachedHeld(); else app.HeroClickNoWalkEnds(goal, target, AreaItemAimHost.HeldLine); }
         public AiAttackSwing? HeroBeginThrow(string item, CellCoord tile) => app.HeroBeginThrow(item, tile);
         public bool HeroThrowItem(string item, CellCoord tile) => app.HeroThrowItem(item, tile);
         public void HeroThrowEnds(string item, AiExecutorReason reason) => app.HeroThrowEnds(item, reason);

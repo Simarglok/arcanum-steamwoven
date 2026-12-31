@@ -53,9 +53,13 @@ SCHEMATIC_GENERATED_ARTS = frozenset({"366", "510", "511", "512", "513", "514", 
 # Slice 6 (ARC-UI-4244), accepted by the owner on 2026-12-27; 732 and 742 are the drawing of 598. Arts 735, 736, 741, 743, 789 and 821 were refused then by the picture
 # service (735, 789 and 821 came later, below), nor is 767 here, which waits for the equal picture 622.
 SCHEMATIC_GENERATED_ARTS |= {"731", "732", "733", "734", "737", "738", "739", "740", "742", "768", "769", "790", "807"}
-# ARC-UI-6347: refused records that came back when asked beside a peaceful picture, accepted by the owner on 2026-12-29 and 2026-12-30. Refused for good: 520, 526, 540, 544,
-# 618, 621, 622 (and so its equal picture 767), 708, 717 to 720, 725 and 741; 529 was refused again and keeps its older picture; 722, 723, 736 and 743 were not asked again.
+# ARC-UI-6347: refused records that came back when asked beside a peaceful picture, accepted by the owner on 2026-12-29 and 2026-12-30. Refused again then: 520, 526, 540, 544,
+# 618, 621, 622 (and so its equal picture 767), 708, 717 to 720, 725 and 741; 529 too, which had an older picture; 722, 723, 736 and 743 were not asked again. All these came from another service, below.
 SCHEMATIC_GENERATED_ARTS |= {"534", "552", "600", "659", "697", "701", "704", "710", "715", "716", "726", "735", "789", "821"}
+# ARC-UI-6347: the records left after that, drawn by the owner's other image service (`schematic_other.py`), accepted by the owner on 2026-12-31; 529 takes the place
+# of its older Codex picture, 767 is the picture of 622.
+SCHEMATIC_OTHER_SERVICE_ARTS = frozenset({"520", "526", "529", "540", "544", "618", "621", "622", "708", "717", "718", "719", "720", "722", "723", "725", "736", "741", "743", "767"})
+SCHEMATIC_GENERATED_ARTS |= SCHEMATIC_OTHER_SERVICE_ARTS
 PLATE_STATES = ["idle", "hover", "pressed", "disabled"]  # SWI-KIT-5: one button size's states are generated together
 FAMILY_OF_BATCH = {"B-BOARD": "BOARD", **{f"BD-{c}": f"BD-{c}" for c in "ABCDEFGH"}}
 
@@ -203,6 +207,17 @@ def toggle_part() -> dict:
     return part
 
 
+def map_button_parts() -> list[dict]:
+    """ARC-UI-6769: frame 1 of the world map's Zoom and Whole map buttons, the lamp lit."""
+    out = []
+    for ident, (art, size, _) in MAP_BUTTONS.items():
+        part = new_part(f"{ident}_pressed", "plate", "zone", ["G12", "G13", "G14"], None, "B-BUTTONS", f"art {art}'s frame 1, the lamp lit: {MAP_BUTTON_NOTE}", states=["pressed"], master=True,
+                        provenance=f"rule:map_buttons:{ident}_pressed")
+        part["size"], part["size_basis"] = list(size), "rule"
+        out.append(part)
+    return out
+
+
 def new_parts() -> list[dict]:
     parts = [
         new_part(f"cap.{strip}_strip_{side}", "cap", f"{strip}-strip-{side}-end", [window], "BOARD", "B-BOARD",
@@ -225,6 +240,7 @@ def new_parts() -> list[dict]:
     parts.extend(cycle_ring_parts())
     parts.extend(pane_ring_parts())
     parts.extend(top_rivet_parts())
+    parts.append(load_watch_part())
     parts.append(wide_button_part())
     parts.extend(tab_pressed_parts())
     parts.extend(note_tab_pressed_parts())
@@ -295,6 +311,15 @@ def cycle_ring_parts() -> list[dict]:
                      "the brass ring of a follower barter cycle button socket (arts 757, 758), laid twice, centred: a true circle with the original's light by angle, common brass; "
                      "cycle_ring_build.py, ARC-UI-5976; 108 x 108 px",
                      master=True, provenance="rule:cycle_ring_build:hardware.cycle_ring")]
+
+
+def load_watch_part() -> dict:
+    """The load screen's watch as the owner chose it on 2026-12-31 (ARC-UI-6768): the 30 frames of art 601 in one picture, six in a row."""
+    part = new_part("hardware.loadwatch", "hardware", "world", ["H10"], None, "B-HARDWARE",
+                    "864 x 900 px: art 601 whole, its 30 frames of 144 x 180 px six in a row: the HD pack's dial and hands in an even case with the metal of the original's by measure; watch_build.py, ARC-UI-6768",
+                    master=True, provenance="rule:watch_build:hardware.loadwatch")
+    part["frames"] = 30
+    return part
 
 
 def top_rivet_parts() -> list[dict]:
@@ -668,6 +693,9 @@ STONE_SIGNS = {  # ARC-UI-3356: the lit signs of the small stone buttons by rule
     **{f"plate.{name}": "the accepted slab of art 568 with the original's light and dark patches, the rivets of the old HD pack's frame"
        for name in ("followerarrow_dwn", "followerarrow_up")},
 }
+# ARC-UI-6769: the world map's Zoom and Whole map buttons (map_buttons.py; a test pins the ids and sizes): art, master size, what stands beside the dome
+MAP_BUTTONS = {"plate.mapzoombut": ("811", (402, 204), "the map under a magnifying glass"), "plate.mapwholebut": ("812", (384, 204), "the map")}
+MAP_BUTTON_NOTE = "the dome read from the original's own light, its lamp in the art's cells, the map the game's continent picture (map_buttons.py, ARC-UI-6769); no Codex, no old HD pack"
 MAP_COVER = "hardware.nav_cvr"                   # ARC-UI-5674: the live upper half of its bracket (map_cover.py)
 
 # ARC-UI-2935 (BD-H): of the eight full-screen plates only the options window's is drawn from the kit; options_backdrop.py makes it (a test pins the id)
@@ -714,7 +742,8 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["note"] = ("by rule from the original's own frames (icon_rule.py upscale, no Codex), square or smooth colour, exact alpha; "
                             "HD frames at x4 of each original frame (ARC-UI-2485)")
         if batch == "B-SCHEMATIC" and SCHEMATIC_GENERATED_ARTS.intersection(part["source_arts"]):
-            part["provenance"], part["status"] = f"codex:schematic:{ident}", "generated"
+            maker = "other-service" if SCHEMATIC_OTHER_SERVICE_ARTS.intersection(part["source_arts"]) else "codex"
+            part["provenance"], part["status"] = f"{maker}:schematic:{ident}", "generated"
         if ident in SQUARE_HUD_PLATES:
             part["status"], part["provenance"] = "master", f"fit:{ident}"
             part["note"] = "the empty square plate: one Codex item (plate-square-hud), fitted to this part; the symbol, its states and the lit faces are made by rule (button_kit.py, ARC-UI-2482)"
@@ -845,6 +874,9 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["status"], part["provenance"] = "master", f"rule:map_cover:{ident}"
             part["note"] = ("the upper half of backdrop.mapmain's bracket: the same brass (the old HD pack's art 138), place and light, its outline fitted to art 217, "
                             "its edge in the art's own colours, no cast shadow, as in the original (map_cover.py, ARC-UI-5674)")
+        if ident in MAP_BUTTONS:  # ARC-UI-6769
+            part["status"], part["provenance"] = "master", f"rule:map_buttons:{ident}"
+            part["note"] = f"frame 0, the dome and {MAP_BUTTONS[ident][2]}: {MAP_BUTTON_NOTE}"
         if ident == OPTIONS_PLATE:  # ARC-UI-2935 (BD-H): the plank, the sunk fields, the ring and the message window by rule, the other fittings art 556's own, enlarged
             part["status"], part["provenance"] = "master", f"rule:options_backdrop:{ident}"
             part["note"] = ("the shared plank (plank.py) in the art's tone; art 556's own plates, frames and knots enlarged; the upper knot from the lower one, "
@@ -861,6 +893,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
     parts.append(reading_desk_part())
     parts.extend(menu_ring_parts())
     parts.append(toggle_part())
+    parts.extend(map_button_parts())
     parts.extend(dome_hud_parts({p["id"]: p for p in parts if p["id"] in SKILL_PLATES or p["id"] in DISC_PLATES or p["id"] in SCHOOL_PLATES}))
     parts.extend(page_button_parts({p["id"]: p for p in parts if p["id"] in PAGE_PLATES}))
     parts.extend(small_parts({p["id"]: p for p in parts if p["id"] in SMALL_PLATES}))

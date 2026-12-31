@@ -282,10 +282,15 @@ public partial class ViewerToolsApp
             if (InventoryOpen) EndInventory();
             Require(_pickPocketVictim is null, "closing the window ends steal mode");
 
-            var refusal = "NONE";
-            if (refused is not null)
+            string refusal;
             {
-                StartPickPocket(refused.Entity);
+                var told = WatchSkillLine();
+                var flagged = refused?.Entity ?? victim;
+                // A window without one gets the flag written on the victim, as a summoning writes it.
+                if (refused is null) Require(session.WriteObjectFlag(session.Version, flagged, SessionObjectFlagField.Critter2, unchecked((int)PickPocketRules.NoPickpocketFlag2), on: true).Disposition == GameSessionDisposition.Changed, "the flag is written");
+                StartPickPocket(flagged);
+                if (refused is null) session.WriteObjectFlag(session.Version, flagged, SessionObjectFlagField.Critter2, unchecked((int)PickPocketRules.NoPickpocketFlag2), on: false, dataHas: false);
+                RequireSkillLine(told, PickPocketRules.NotAllowedLine, "refused pocket", Require, window: false);
                 Require(_lastPickPocketStart?.Open == PickPocketOpen.NotAllowed && !InventoryOpen, "a critter the flags refuse floats the refusal: " + _inventoryStatus);
                 refusal = _inventoryStatus;
             }

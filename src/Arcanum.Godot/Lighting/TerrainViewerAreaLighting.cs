@@ -301,7 +301,7 @@ public partial class TerrainViewerApp
     // changes only with it, with the shown map's lighting and with the lighting toggle. The light follows the hero because the canvas makes
     // the lighting from the hero's placement at every submission.
     // ARC-MAGIC-1229: a signature of the live eye candy lights is part of the key, so a glow that starts or ends hands the canvas a source that has it or not.
-    private protected (CarriedLightSize Size, AreaLightingPlan? Lighting, bool Lit, int EyeCandy, int Npcs)? _carriedKey;
+    private protected (CarriedLightSize Size, AreaLightingPlan? Lighting, bool Lit, int EyeCandy, int Npcs, IReadOnlySet<AreaObjectKey> Dark)? _carriedKey;
 
     // ARC-RENDER-5680: a map's start and a load make every object's colour anew.
     private void ResetCarriedLight() { _carriedKey = null; _canvas?._areaHeldLight.Clear(); }
@@ -312,35 +312,43 @@ public partial class TerrainViewerApp
     // ARC-RENDER-5795: Lies: the body of a companion that died away from its home map, which neither the scene nor the group lists: the light stands where the body lies, no pose moves it.
     private readonly record struct NpcCarried(CarriedLightSize Size, long X, long Y, int OffsetX, int OffsetY, bool Lies = false);
 
-    private (ObjectMark? Session, ObjectMark Host, ObjectMark Scene, ObjectMark Npcs, GameSessionVersion Version, ObjectMark? Group, long Seeds)? _npcLightRead;
+    private (ObjectMark? Session, ObjectMark Host, ObjectMark Scene, ObjectMark Npcs, GameSessionVersion Version, ObjectMark? Group, long Seeds, int Outside)? _npcLightRead;
     private IReadOnlyDictionary<AreaObjectKey, NpcCarried> _npcLights = new Dictionary<AreaObjectKey, NpcCarried>();
     private int _npcLightsKey;
     // ARC-RENDER-5795: the saved primary lights of the companions that no light of the shown map's plan is for (their home map's plan has it) and whose worn items the session never recalculated, with whether it lies dead; and those of the critters the session created here, which no plan has (ARC-RENDER-5857).
     private IReadOnlyList<(ObjectLight Light, bool Lies)> _visitorLights = [];
 
+    // The window's own creatures that were destroyed or switched off in play: their saved lights are out.
+    private readonly AreaDarkCreatures _darkCreatures = new();
+    private IReadOnlySet<AreaObjectKey> DarkCreatures(AreaLocalLighting? local) => _darkCreatures.Of(_areaSession, ObjectTargets(), local?.CritterLights ?? []);
+
     private (IReadOnlyDictionary<AreaObjectKey, NpcCarried> Lights, int Key) NpcCarriedLights()
     {
         if (_areaSession is not { } session || _aiHost is not { } ai || !ReferenceEquals(ai.Session, session)) { _npcLightRead = null; _visitorLights = []; return (_npcLights = new Dictionary<AreaObjectKey, NpcCarried>(), _npcLightsKey = 0); }
-        var read = (ObjectMark.Of(session), ObjectMark.Of(ai), ObjectMark.Of(ai.Scene), ObjectMark.Of(ai.Scene.Npcs), session.Version, ObjectMark.Of(_areaCompanions), session.QueryInventorySeedGeneration());
+        var read = (ObjectMark.Of(session), ObjectMark.Of(ai), ObjectMark.Of(ai.Scene), ObjectMark.Of(ai.Scene.Npcs), session.Version, ObjectMark.Of(_areaCompanions), session.QueryInventorySeedGeneration(), _bodies.OutsideCount);
         if (_npcLightRead is { } known && ReferenceEquals(known.Session, read.Item1) && ReferenceEquals(known.Host, read.Item2) && ReferenceEquals(known.Scene, read.Item3) && ReferenceEquals(known.Npcs, read.Item4) && known.Version == read.Item5
-            && ReferenceEquals(known.Group, read.Item6) && known.Seeds == read.Item7) return (_npcLights, _npcLightsKey);
+            && ReferenceEquals(known.Group, read.Item6) && known.Seeds == read.Item7 && known.Outside == read.Item8) return (_npcLights, _npcLightsKey);
         var npcs = AreaCompanionGroup.WithCarried(ai.Scene.Npcs, _areaCompanions);
         // The restock host still loading: nothing is known, nothing is kept (the saved lights stand) and the next frame asks again.
         var fallen = _inventoryHost?.FallenStands(session, CurrentAreaMap) ?? [];
         var found = AreaEvents.NpcLights(npcs.Select(npc => npc.Entity).Concat(fallen.Select(body => body.Npc.Entity)));
         if (found is null) { _npcLightRead = null; _visitorLights = []; return (_npcLights = new Dictionary<AreaObjectKey, NpcCarried>(), _npcLightsKey = 0); }
         _npcLightRead = read;
+        var (guests, dark) = AreaOutsideLights.Part(ai.Scene.Npcs, _bodies.OutsideRows, _areaCompanions, ai.Gone);
+        var targets = ObjectTargets();
         var lights = new Dictionary<AreaObjectKey, NpcCarried>();
         var hash = new HashCode();
         foreach (var npc in npcs)
         {
-            if (!found.TryGetValue(npc.Entity, out var size)) continue;
+            if (!found.TryGetValue(npc.Entity, out var size) || dark.Contains(npc.Entity)) continue;
+            // One of the window's own rows the session took away has no recalculated light either; a companion from another map is asked by its entity.
+            if (targets?.CreatureLightOut(session, npc.Row.Key) ?? ai.Gone(npc.Entity)) continue;
             var (offsetX, offsetY) = npc.MapOffset;
             lights[npc.Row.Key] = new(size, npc.Origin.X, npc.Origin.Y, offsetX, offsetY);
         }
         foreach (var (npc, offsetX, offsetY) in fallen)
             if (found.TryGetValue(npc.Entity, out var size)) lights.TryAdd(npc.Row.Key, new(size, npc.Origin.X, npc.Origin.Y, offsetX, offsetY, Lies: true));
-        var saved = AreaCritterLights.Visitors(ai.Scene.Npcs, npcs, fallen, ai.CreatedLit(), found.Keys);
+        var saved = AreaCritterLights.Visitors(ai.Scene.Npcs, npcs, fallen, ai.CreatedLit(), found.Keys, guests);
         _visitorLights = saved;
         // The canvas keeps the source it was given with these places: a companion that dies, is raised or whose body is pulled is another key.
         foreach (var (key, carried) in lights) { hash.Add(key); hash.Add(carried); }
@@ -411,10 +419,11 @@ public partial class TerrainViewerApp
         var size = HeroCarriedSize();
         var glows = EyeCandyLightKey();
         var npcs = NpcCarriedLights().Key;
+        var dark = DarkCreatures(lighting?.Local);
         // ARC-SCRIPT-2585: a scenery's toggle changed the lights of the shown map: the canvas is given the lighting again.
         if (SceneryLightStates() is var scenery && !ReferenceEquals(scenery, _sceneryStatesPushed)) { _sceneryStatesPushed = scenery; PushAreaAmbient(); }
-        if (_carriedKey is { } known && known.Size == size && known.Lit == lit && known.EyeCandy == glows && known.Npcs == npcs && ReferenceEquals(known.Lighting, lighting)) return;
-        _carriedKey = (size, lighting, lit, glows, npcs);
+        if (_carriedKey is { } known && known.Size == size && known.Lit == lit && known.EyeCandy == glows && known.Npcs == npcs && ReferenceEquals(known.Dark, dark) && ReferenceEquals(known.Lighting, lighting)) return;
+        _carriedKey = (size, lighting, lit, glows, npcs, dark);
         _canvas.SetAreaCarried(CarriedLightSource(size, lighting, lit));
     }
 
@@ -429,6 +438,7 @@ public partial class TerrainViewerApp
         // ARC-MAGIC-1229: a lit eye candy's glow is a carried light as well (it moves with its object).
         var recalculated = NpcCarriedLights().Lights;
         var visitors = _visitorLights;
+        var dark = DarkCreatures(local);
         if (!hero && local.CritterLights.Count == 0 && EyeCandyLightCount() == 0 && recalculated.Count == 0 && visitors.Count == 0) return null;
         return (placement, reach) =>
         {
@@ -449,7 +459,7 @@ public partial class TerrainViewerApp
                 && Near(checked(local.Chart.OriginX + x), checked(local.Chart.OriginY + y), placement.InstanceOffsetX ?? 0, placement.InstanceOffsetY ?? 0))
             {
                 lights.Add(CarriedLightRules.ToLight(new CarriedLight(checked(local.Chart.OriginX + x), checked(local.Chart.OriginY + y),
-                    placement.InstanceOffsetX ?? 0, placement.InstanceOffsetY ?? 0, size)));
+                    placement.InstanceOffsetX ?? 0, placement.InstanceOffsetY ?? 0, size)) with { Owner = TerrainCanvas.ActorSentinel });
                 frames.TryAdd(CarriedLightRules.ArtNumber, lighting.CarriedFrame!);
             }
             var poses = CritterPoses(_critterPosesLights);
@@ -458,6 +468,7 @@ public partial class TerrainViewerApp
             {
                 // A companion that stands on another map takes its light with it (its body is not drawn here).
                 if (absent?.Contains(critter.Object) == true) continue;
+                if (dark.Contains(critter.Object)) continue;
                 // ARC-MAGIC-1561: the saved primary light of a critter whose light the session recalculated gives way to the recalculated one (below).
                 if (critter.Primary && recalculated.ContainsKey(critter.Object)) continue;
                 if (!poses.TryGetValue(critter.Object, out var pose))
@@ -475,7 +486,7 @@ public partial class TerrainViewerApp
                 if (carried.Size == CarriedLightSize.None || lighting.CarriedFrame is null || absent?.Contains(key) == true) continue;
                 var (cellX, cellY, offsetX, offsetY) = AreaCritterLights.Stand(carried.X, carried.Y, carried.OffsetX, carried.OffsetY, !carried.Lies && poses.TryGetValue(key, out var pose) ? pose : null);
                 if (!Near(cellX, cellY, offsetX, offsetY)) continue;
-                lights.Add(CarriedLightRules.ToLight(new CarriedLight(cellX, cellY, offsetX, offsetY, carried.Size)));
+                lights.Add(CarriedLightRules.ToLight(new CarriedLight(cellX, cellY, offsetX, offsetY, carried.Size)) with { Owner = key });
                 frames.TryAdd(CarriedLightRules.ArtNumber, lighting.CarriedFrame);
             }
             // ARC-RENDER-5795: the saved light of a visitor stands on its body; one whose light ART the shown map did not load is left out.

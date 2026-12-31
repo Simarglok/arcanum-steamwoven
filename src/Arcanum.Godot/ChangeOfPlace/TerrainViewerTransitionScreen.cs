@@ -65,7 +65,7 @@ public partial class TerrainViewerApp
         if (panel.ClockFrame >= 0) _transitionClockFramesDrawn++;
     }
 
-    private AreaTransitionPanel TransitionPanel()
+    private protected AreaTransitionPanel TransitionPanel()
     {
         if (_transitionPanel is null)
         {
@@ -76,7 +76,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>Reads the clock's art once a module; without a game folder (the self-test) or when it does not read, a load shows black alone.</summary>
-    private void EnsureTransitionClock()
+    private protected void EnsureTransitionClock()
     {
         if (_transitionClockRead) return;
         // ARC-UI-1362: a save chosen in the main menu loads before any map was published, so the module comes from the launch arguments then;
@@ -139,6 +139,12 @@ public partial class TerrainViewerApp
         DrawTransitionScreen();
     }
 
+    private void FadeInTransition()
+    {
+        _transitionScreen.BeginFadeIn();
+        DrawTransitionScreen();
+    }
+
     /// <summary>A refused or abandoned change, a reset: no fade, no veil, no change waiting.</summary>
     private void ClearTransition()
     {
@@ -177,8 +183,7 @@ public partial class TerrainViewerApp
                 GD.Print($"ARC-DEV-204 movie {(step == ChangeOfPlaceStep.PlayFirstMovie ? fade?.Movie.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "first" : "second")} not shown (NOT READY: no Bink playback)");
                 break;
             case ChangeOfPlaceStep.FadeInScreen:
-                _transitionScreen.BeginFadeIn();
-                DrawTransitionScreen();
+                FadeInTransition();
                 break;
         }
         return true;

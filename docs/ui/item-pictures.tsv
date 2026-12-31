@@ -463,7 +463,7 @@ number	set	file	kind	group	make	master	width	height	palettes	palettes_used	size	
 6000	inventory	i_key01.ART	key	devices	draw	-	32	30	0	0	-	-	ground:g_key.ART	12080 Key; 12082 Vorman Manor Key	yes	on a map (97 placed)
 6001	inventory	i_skeletonkey01.ART	key	-	none	-	22	63	0	-	-	-	ground:g_key.ART	-	no-user	no prototype and no placed item uses it
 6002	inventory	i_dwarven_key.art	key	devices	draw	-	31	28	0	0	-	-	ground:g_key.art	12081 Iron Clan Key	yes	schematic: found schematic 5280
-7000	inventory	i_keyring01.ART	key	-	none	-	32	61	0	-	-	-	ground:g_key.ART	-	no-user	no prototype and no placed item uses it
+7000	inventory	i_keyring01.ART	key	devices	draw	-	32	61	0	0	-	-	ground:g_key.ART	13081 Key Ring	yes	the picture of 7001's key ring while it holds a key (0x466BD0)
 7001	inventory	i_KeyRingEmpty0.art	key	devices	draw	-	31	36	0	0	-	-	ground:g_key.ART	13081 Key Ring	yes	on a map (2 placed)
 7002	inventory	i_dwarven_key.art	key	-	none	-	31	28	0	-	-	-	-	-	no-user	no prototype and no placed item uses it
 8000	inventory	i_Batesjournal.ART	book	-	none	-	63	52	0	-	-	-	ground:g_book.ART	-	no-user	no prototype and no placed item uses it

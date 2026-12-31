@@ -16,6 +16,7 @@ import unittest
 from unittest.mock import patch
 
 from tools.local_dev import daily, run_queue
+from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
 
 REPO = Path(__file__).resolve().parents[2]
 TOOLS = REPO / "tools"
@@ -81,7 +82,8 @@ class SourceScanTests(unittest.TestCase):
         # step stop (ARC-DEV-2243, also main-smoke), which signals the group of the step it started with start_new_session, and a two-step
         # smoke's stop (ARC-DEV-5512), which passes the signal to the worker it started, by its Popen handle (test below),
         # and the load scenario's time-out (ARC-DEV-5905), which kills the one game process it started, by its Popen handle (test below). That game stays in
-        # the queue's group, so that a stop of the queue's run still reaches it.
+        # the queue's group, so that a stop of the queue's run still reaches it. The check of the Windows window (ARC-DEV-6656, only on GitHub's machine)
+        # ends the game and the other program it started, by their Popen handles (test below).
         allowed = {
             "tools/local_dev/run_queue.py": {"os.killpg(pid, number)", "os.kill(pid, 0)", "holder.kill()"},
             "tools/terrain-viewer/Godot/tools/world_validate.py": {"os.killpg(child.pid, signal.SIGTERM)", "os.killpg(child.pid, signal.SIGKILL)"},
@@ -92,6 +94,7 @@ class SourceScanTests(unittest.TestCase):
             "tools/local_dev/temp_folders.py": {"os.kill(pid, 0)"},  # whether the maker of a temporary folder lives (ARC-DEV-6400)
             "tools/local_dev/smoke_pair.py": {"child.send_signal(number)"},
             "tools/load_scenario/scenario.py": {"game.kill()"},
+            "tools/local_dev/windows_window.py": {"self.process.kill()", "other.kill()"},
         }
         seen: dict[str, set[str]] = {}
         for path in sources():
@@ -124,6 +127,15 @@ class SourceScanTests(unittest.TestCase):
         self.assertEqual(1, len(given))
         self.assertTrue(given[0].startswith("subprocess.Popen([str(app), "), given[0])
 
+    def test_the_windows_window_check_ends_only_what_it_started(self) -> None:  # ARC-DEV-6656
+        tree = ast.parse((REPO / "tools/local_dev/windows_window.py").read_text(encoding="utf-8"))
+        given = [(ast.unparse(target), ast.unparse(node.value)) for node in ast.walk(tree) if isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value
+                 for target in (node.targets if isinstance(node, ast.Assign) else [node.target]) if ast.unparse(target) in ("self.process", "other")]
+        started = [value for _, value in given if value != "None"]
+        self.assertEqual(2, len(started), given)
+        self.assertTrue(started[0].startswith("subprocess.Popen([str(GAME), ") or started[1].startswith("subprocess.Popen([str(GAME), "), given)
+        self.assertIn(("other", "subprocess.Popen(['notepad'])"), given)
+
     def test_every_command_the_queue_signals_leads_its_own_session(self) -> None:
         # The gamepad export gates signal their command's group through the queue's helper (ARC-DEV-4051).
         for name in ("run_queue.py", "gamepad_export_gates.py"):
@@ -140,7 +152,7 @@ class SignalGroupGuardTests(unittest.TestCase):
         child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], start_new_session=True)
         try:
             run_queue._signal_group(child.pid, signal.SIGTERM)
-            self.assertEqual(-signal.SIGTERM, child.wait(10))
+            self.assertEqual(-signal.SIGTERM, child.wait(HANG_GUARD_SECONDS))
         finally:
             if child.poll() is None:
                 child.kill()

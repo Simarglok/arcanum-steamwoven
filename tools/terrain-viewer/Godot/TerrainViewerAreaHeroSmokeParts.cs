@@ -100,7 +100,9 @@ public partial class ViewerToolsApp
             InventoryKey(Key.I);
             Require(InventoryOpen && _inventoryPanel!.RepairButtonsForSelfTest().Count == 1, "one Repair button: " + _inventoryPanel?.RepairButtonsForSelfTest().Count);
             // The button's handler, called at once (its signal is deferred to the next frame, which this synchronous stage does not wait for).
+            var told = WatchSkillLine();
             RepairItem(item.Entity);
+            RequireSkillLine(told, _lastRepair?.Amount > 0 ? Arcanum.Simulation.Skills.SkillResultLines.Success : Arcanum.Simulation.Skills.SkillResultLines.Failure, "repair", Require);
             var repaired = session.QueryItemCondition(item.Entity, baseline)!.Value;
             Require(_lastRepair is { Disposition: Arcanum.Session.GameSessionDisposition.Changed } result && result.Condition == repaired,
                 $"the session holds the repair's condition: {_lastRepair?.Failure} {repaired}");
@@ -109,6 +111,12 @@ public partial class ViewerToolsApp
             Require(repaired.Damage == Math.Max(0, damaged.Damage - _lastRepair!.Amount)
                 && (training == Arcanum.Simulation.Combat.SkillTraining.Master || repaired.Adjustment < damaged.Adjustment),
                 $"the condition followed the repair ({training}, amount {_lastRepair.Amount}): {damaged} -> {repaired}");
+            // A thing without damage: the same press finds nothing to repair.
+            var whole = session.QueryHeroKit().Select(kit => kit.Entity).FirstOrDefault(entity => _inventoryHost!.RepairBaseline(session, entity, _areaKitDurability) is { } kept && session.QueryItemCondition(entity, kept) is { Damage: 0, Broken: false });
+            Require(whole is not null, "the kit has a whole thing");
+            told = WatchSkillLine();
+            RepairItem(whole!);
+            RequireSkillLine(told, Arcanum.Simulation.Skills.SkillResultLines.NothingToRepair, "nothing to repair", Require);
             InventoryKey(Key.I);
             GD.Print("ARC-SKILLS-007 native-smoke repair PASS " + System.Text.Json.JsonSerializer.Serialize(new {
                 item.Entity, Maximum = baseline.MaximumHitPoints, DamageBefore = damaged.Damage, DamageAfter = repaired.Damage,

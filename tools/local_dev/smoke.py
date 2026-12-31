@@ -193,6 +193,7 @@ STAGE_PASS = {
     "inv-carry": "ARC-DEV-305 native-smoke inv-carry PASS",
     "take-return": "ARC-WORLD-3122 native-smoke take-return PASS",
     "fallen-place": "ARC-WORLD-6786 native-smoke fallen-place PASS",
+    "outside-light": "ARC-RENDER-6805 native-smoke outside-light PASS",
     "hold-hero": "ARC-DEV-304 native-smoke hold-hero PASS",
     "hd-text": "ARC-UI-4283 native-smoke hd-text PASS",
     "interface-fonts": "ARC-UI-6533 native-smoke interface-fonts PASS",
@@ -244,6 +245,7 @@ STAGE_PASS = {
     "trait-body": "ARC-MAGIC-046 native-smoke trait-body PASS",
     "weapon-art": "ARC-RENDER-1544 native-smoke weapon-art PASS",
     "body-styles": "ARC-MAGIC-045 native-smoke body-styles PASS",
+    "object-shadows": "ARC-RENDER-6237 native-smoke object-shadows PASS",
     "perf-menu": "ARC-DEV-367 native-smoke perf-menu PASS",
 }
 # ARC-DEV-1556: a stage whose own PASS line is not the whole check: the lines that must also be in the log. `transfer` reports the
@@ -361,6 +363,8 @@ HERO_STAGES = frozenset({
     "npc-tile",
     "npc-wander",
     "object-art",
+    "object-shadows",
+    "outside-light",
     "pad",
     "pad-choice",
     "pad-covered",
@@ -470,6 +474,7 @@ ALONE_STAGES = frozenset({
     "npc-tile",
     "npc-wander",
     "object-art",
+    "object-shadows",
     "options",
     "pad",
     "pad-choice",
@@ -719,6 +724,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "please-move": _needs(),
     "placement-census": _needs(),  # passes after the other AI stages (ARC-DEV-1187: baseline loads at the stage boundaries, a companion is no NPC row)
     "fallen-place": _needs(debug=True),  # creatures the AI walked die, uses the cave exit and back (ARC-WORLD-6786)
+    "outside-light": _needs(debug=True),  # two landings far from the start and a load each (ARC-RENDER-6805)
     "take-return": _needs(debug=True),  # takes ground items at the Crash Site, uses the cave exit and back (ARC-WORLD-3122)
     "inv-carry": _needs(debug=True),  # a dead body with an item; NONE at the Crash Site was seen
     "hold-hero": _needs(),
@@ -760,6 +766,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "trait-body": _needs(),
     "weapon-art": _needs(),
     "body-styles": _needs(),
+    "object-shadows": _needs(sector=TOWN),  # a lamp near the start; also on the other lit maps
     "perf": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, own=True),  # needs a map exit in the window
     "soak-moves": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, own=True),  # ARC-DEV-3845: the soak's window moves alone, the AI host on, no map unload
     "soak": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, own=True),  # ARC-DEV-1398: windows, quick save/load and map exits in a loop; needs a map exit in the window
@@ -1243,6 +1250,16 @@ def log_watchdog_hits(log: Path | None) -> list[log_watchdog.Hit]:
         return []
 
 
+def fence_timeouts(hits: Sequence[log_watchdog.Hit]) -> list[log_watchdog.Hit]:
+    """ARC-DEV-6725: the failing hits for the engine's fence timeouts: no stage of such a process counts as passed."""
+    return [hit for hit in hits if hit.rule == log_watchdog.FENCE_TIMEOUT and hit.severity == log_watchdog.FAIL]
+
+
+def only_fence_timeouts(code: int, log: Path | None) -> bool:
+    """ARC-DEV-6725: whether a step passed but for the engine's fence timeouts, its only failing hits in the watchdog."""
+    return code == WATCHDOG_FAIL and {hit.rule for hit in log_watchdog_hits(log) if hit.severity == log_watchdog.FAIL} == {log_watchdog.FENCE_TIMEOUT}
+
+
 def run_log_crash(log: Path) -> bool:
     """ARC-DEV-2412: whether the step's log ends in the finalizer-thread crash of Godot's .NET runtime."""
     try:
@@ -1432,12 +1449,15 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
             if stopped:
                 say(f"  {step.name}: {stopped}")
                 why = [run_log.excerpt_line(stopped), *why][:run_log.EXCERPT_LINES]
+        fenced = fence_timeouts(hits)
+        if fenced and code != WATCHDOG_FAIL:  # a stage failed too: the fence timeouts may be its cause
+            why = [*(run_log.excerpt_line(f"log watchdog: {hit.rule} x{hit.count}") for hit in fenced), *why][:run_log.EXCERPT_LINES]
         if why:
             reasons_by_step[step.name] = why
         else:
             reasons_by_step.pop(step.name, None)
         known_only = False
-        if known and 0 != code < STOPPED and not step.gate:
+        if known and 0 != code < STOPPED and not step.gate and not fenced:
             hits, others = known_on_main(known, step, logs[-1] if logs else None)
             if hits:
                 say("  known on main, not this PR: " + ", ".join(f"{entry.stage} ({entry.task}, since {entry.since})"
@@ -1457,7 +1477,7 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
                     record["sleep"] = warning
                 if why:  # ARC-DEV-3170: the log is removed after 200 newer runs, this line stays
                     record["failure"] = why
-                if code not in (0, WATCHDOG_FAIL) and step.requires:  # a watchdog failure credits no stage (ARC-DEV-4150); the stages a failed process still passed before it stopped (smoke_verify credits them)
+                if code not in (0, WATCHDOG_FAIL) and step.requires and not fenced:  # a watchdog failure credits no stage (ARC-DEV-4150); the stages a failed process still passed before it stopped (smoke_verify credits them)
                     missing = stages_not_run(logs[-1] if logs else None, step.requires)[0]
                     record["passed"] = [stage for stage in step.requires if stage not in missing]
 
@@ -1469,7 +1489,7 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
         return code, logs[-1] if logs else None
 
     order_dependent: dict[str, list[str]] = {}  # ARC-DEV-396: a failed group whose every unfinished stage passed alone
-    engine_retried: list[tuple[str, int, int]] = []  # ARC-DEV-2412: (step, first exit, exit of the one more run)
+    engine_retried: list[tuple[str, str, int, int]] = []  # ARC-DEV-2412, ARC-DEV-6725: (step, what the engine did, first exit, exit of the one more run)
     place: dict[str, int] = {}  # the plan's place of each step that ran, a retry's is its step's
     done: set[int] = set()
 
@@ -1482,15 +1502,22 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
         done.add(index)
         # ARC-DEV-2412: a step that died in the finalizer thread of Godot's .NET runtime (an engine crash under load, none of
         # its stages failed) runs once more; the summary names it, and a second crash is a failure like any other.
+        # ARC-DEV-6725: so does a step that passed but for fence timeouts (a loaded GPU may cause one; a defect of ours causes them again).
         crashed_twice = False
+        engine: str | None = None
         if 0 != code < STOPPED and code != run_queue.TIMEOUT_EXIT and log is not None and run_log_crash(log):
+            engine = "engine crash: {} died in Godot's finalizer thread (exit={}, ARC-DEV-2412)"
             say(f"  {step.name}: Godot crashed in a type's Finalize on the .NET finalizer thread (ARC-DEV-2412, exit={code}); running the step once more")
+        elif only_fence_timeouts(code, log):
+            engine = "fence timeout: {} drew on after the engine stopped waiting for the GPU (exit={}, ARC-DEV-6725)"
+            say(f"  {step.name}: the engine stopped waiting for the GPU (ARC-DEV-6725, exit={code}); running the step once more")
+        if engine is not None:
             results.remove((step.name, code))  # the first run's result is replaced by the second's (its record stays in the history and the times)
             if step.name in only_known:
                 only_known.remove(step.name)
             first = code
             code, log = run_step(step)
-            engine_retried.append((step.name, first, code))
+            engine_retried.append((step.name, engine, first, code))
             crashed_twice = code != 0 and log is not None and run_log_crash(log)  # a second crash is the step's result: no per-stage retry hides it as order dependence
         if code >= STOPPED or (code != 0 and step.gate):
             return False
@@ -1514,7 +1541,8 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
             if code >= STOPPED:
                 return False
             # a timeout is not a sign of order: the hung stage would pass alone only by luck (and the retry is not counted then)
-            if unfinished and not alone_failed and code != run_queue.TIMEOUT_EXIT:
+            # ARC-DEV-6725: nor are fence timeouts: the stages that passed in that process cannot be trusted
+            if unfinished and not alone_failed and code != run_queue.TIMEOUT_EXIT and not fence_timeouts(log_watchdog_hits(log)):
                 order_dependent[step.name] = list(unfinished)
         return True
 
@@ -1531,8 +1559,8 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
     say("SMOKE summary")
     for name, code in results:
         say(f"  {name:<{width}}  {'ORDER' if name in order_dependent else 'PASS' if code == 0 else 'FAIL'} exit={code}")
-    for name, first, again_code in engine_retried:  # ARC-DEV-2412: said in the summary, never hidden
-        say(f"  engine crash: {name} died in Godot's finalizer thread (exit={first}, ARC-DEV-2412) and ran once more: "
+    for name, engine, first, again_code in engine_retried:  # ARC-DEV-2412, ARC-DEV-6725: said in the summary, never hidden
+        say(f"  {engine.format(name, first)} and ran once more: "
             + ("PASS" if again_code == 0 else f"FAIL exit={again_code}"))
     for name, warning in slept:  # ARC-DEV-3777: said in the summary, it qualifies the step's result and times
         say(f"  sleep: {name}: {warning}")

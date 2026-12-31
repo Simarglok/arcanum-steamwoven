@@ -98,6 +98,9 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
     /// <inheritdoc cref="ViewerPadPocket.Tells"/>
     internal bool TellsPocket(string item, bool plant, bool inHand) => _pocket.Tells(item, plant, inHand);
 
+    /// <inheritdoc cref="ViewerPadBag.Repairs"/>
+    internal bool TellsRepair => _bag.Repairs;
+
     /// <inheritdoc cref="IViewerPadPagesHost.Reading"/>
     internal AreaReadingPanel? Reading => _client.Reading;
 

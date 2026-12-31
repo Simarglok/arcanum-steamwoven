@@ -578,13 +578,13 @@ public partial class TerrainViewerApp
     private string? _attackBlockedNotice;
 
     /// <summary>ARC-COMBAT-015 (EX9): the walk's stop at the first clear shot (<see cref="AreaHeroAttackSteps.WalkInReach"/>), asked by the attack's walk at each cell.</summary>
-    internal bool HeroAttackWalkInReach(string target)
+    internal bool HeroAttackWalkInReach(string target, CellCoord cell)
     {
         if (AttackGoalOf(target) is not { } goal || _areaSession is not { } owner || _worldActor.Session is not AreaGridSession session) return false;
-        var stops = AreaHeroAttackSteps.WalkInReach(HeroAttackPorts, owner, session, goal, out var first);
+        var stops = AreaHeroAttackSteps.WalkInReach(HeroAttackPorts, owner, session, goal, cell, out var first);
         if (first)
         {
-            var world = session.Chart.ToWorld(session.State.CommittedCell);
+            var world = session.Chart.ToWorld(cell);
             GD.Print($"ARC-COMBAT-015 clear-shot stop at={world.X},{world.Y} target={goal.Entity}");
         }
         return stops;
@@ -613,6 +613,22 @@ public partial class TerrainViewerApp
     internal void HeroAttackHit(string target)
     {
         if (AttackGoalOf(target) is { Player: not null } goal && _worldActor.Session is AreaGridSession session) RunAttackHit(goal, session);
+    }
+
+    internal AttackFireOn? HeroFireOnTiming(string target) => AttackGoalOf(target)?.Player?.FireOnTiming;
+
+    /// <summary>A bow, pistol or rifle fires on within the swing (<see cref="AreaHeroAttackSteps.FiresOn"/>): the hero turns to where the target stands now and the animation goes back.</summary>
+    internal bool HeroFiresOn(string target)
+    {
+        if (AttackGoalOf(target) is not { Player: { } player } goal || _areaSession is not { } owner || !AttackMapActive || _worldActor.Session is not AreaGridSession session
+            || !AreaHeroAttackSteps.FiresOn(HeroAttackPorts, owner, session, goal)) return false;
+        FaceAttackTarget(goal);
+        goal.Octant = _worldActor.StandingFacing;
+        player.FireOn(WorldMilliseconds());
+        _worldActor.AttackPose = (goal.Action, goal.Octant, player.Playback.Frame);
+        GD.Print($"ARC-COMBAT-6797 fires-on target={goal.Entity} attacks={goal.Attacks} frame={player.Playback.Frame} octant={goal.Octant}");
+        PublishWorldSelection();
+        return true;
     }
 
     /// <summary>The repeat test (0x429760, RT7) after the swing: a hero in combat mode with the auto-attack option outside a round, whose target is still there, attacks again; any other attack ends.</summary>
@@ -658,6 +674,7 @@ public partial class TerrainViewerApp
             // ARC-COMBAT-2633: a Shift click that joined a walking attack run ends it at the next step (NoWalkStep): the Shift notice is the same as the attack goal's own refusal.
             Arcanum.Simulation.Ai.AiExecutorReason.NoWalkStep => $"Shift: the target is not in reach from here ({distance} cells)",
             Arcanum.Simulation.Ai.AiExecutorReason.WindowEndsRun => "the walk ended behind the window",
+            Arcanum.Simulation.Ai.AiExecutorReason.StepHeld => AreaItemAimHost.HeldLine,
             Arcanum.Simulation.Ai.AiExecutorReason.Unpaid => _attackBeginNotice ?? _turnBasedNotice,
             _ => null,
         };
@@ -703,6 +720,7 @@ public partial class TerrainViewerApp
         var clip = AttackClip.Of(art.FramesPerGroup, art.ActionFrame, RealTimeCombatRules.AttackFramePauseMs(rate, hero.WeaponSpeed), weapon, _areaSession!.Rules.Combat);
         var sound = replay ? new SessionRollResult(null, GameSessionFailure.None) : _areaSession!.Roll("combat.AttackSound", 1, RealTimeCombatRules.AttackSoundSides);
         goal.Player = new AreaAttackPlayer(clip, WorldMilliseconds());
+        goal.SwingWeapon = AreaHeroAttackSteps.WieldedWeapon(_areaSession!);
         goal.Animation = animation; goal.Action = action;
         _worldActor.AttackPose = (action, goal.Octant, 0);
         if (!replay) { _sound.PlayAttackStartSounds(sound.Roll?.Value); HeroWeaponEffect(WeaponHitEffectRules.Begin, goal.Octant, _areaSession is { } begun ? HeroWeaponPrototype(begun, null) : null); }
@@ -743,7 +761,8 @@ public partial class TerrainViewerApp
     private void RunAttackHit(AttackGoal goal, AreaGridSession session)
     {
         var cell = session.Chart.ToWorld(session.State.CommittedCell);
-        if (AreaHeroBlows.Hit(HeroAttackPorts, _areaSession!, goal, new(checked((int)cell.X), checked((int)cell.Y))) != AreaHeroHitStep.OutOfReach) return;
+        // The hit step asks the whole reach test again (node 13 of goal 19, 0x429960): somebody who stepped into the line since the swing began, or since the last shot of a swing that fires on, is not shot in the target's place.
+        if (HeroInAttackReach(goal.Name) && AreaHeroBlows.Hit(HeroAttackPorts, _areaSession!, goal, new(checked((int)cell.X), checked((int)cell.Y))) != AreaHeroHitStep.OutOfReach) return;
         goal.Player!.Abort();
         _attackNotice = "the target is out of reach";
     }

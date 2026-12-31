@@ -60,6 +60,7 @@ public enum DangerFlags
 /// <summary>
 /// What the setter reads besides the NPC's danger bits (0x4AABE0). <see cref="Invulnerable"/>: object flag 0x400000, critter
 /// flag 2 0x200 (nigh-invulnerable) or the clockwork decoy (name 6719). <see cref="NoFlee"/>: critter flag 0x8000000.
+/// <see cref="NoAttack"/>: NPC flag 0x20000000 in the NPC's own record, which no order of the session lifts (the session's bit is <see cref="DangerFlags.NoAttack"/>).
 /// <see cref="LeaderExtraordinaryCharisma"/>: the NPC's leader has extraordinary charisma; <see cref="ReadLeaderCharisma"/> is the host's read of it, called only where the original reads the leader (ARC-WORLD-2130,
 /// 0x4AABE0: a FLEE that NO_FLEE did not already turn into COMBAT_FOCUS, or a SURRENDER, after the invulnerable test; never for NONE or COMBAT_FOCUS). <see cref="NpcFightingOff"/>: the
 /// global "NPC fighting" switch (0x5B50CC) is off; it is on in a normal game, so the default facts are the usual ones.
@@ -73,7 +74,8 @@ public readonly record struct DangerSetterFacts(
     bool NpcFightingOff = false,
     bool FloatsLine = false,
     bool TargetIsPc = false,
-    Func<bool>? ReadLeaderCharisma = null)
+    Func<bool>? ReadLeaderCharisma = null,
+    bool NoAttack = false)
 {
     /// <summary>The leader test: the stored fact, or the host's read when it gave one.</summary>
     internal bool LeaderCharismaExtraordinary() => LeaderExtraordinaryCharisma || ReadLeaderCharisma?.Invoke() == true;
@@ -184,7 +186,7 @@ public static class DangerRules
         if (state == DangerState.Flee && (facts.NoFlee || flags.HasFlag(DangerFlags.NoFlee))) (state, rule) = (DangerState.CombatFocus, DangerSetterRule.NoFlee);
         else if (state is DangerState.Flee or DangerState.Surrender && facts.LeaderCharismaExtraordinary())
             (state, rule) = (DangerState.CombatFocus, DangerSetterRule.LeaderCharisma);
-        if (state == DangerState.CombatFocus && (facts.NpcFightingOff || flags.HasFlag(DangerFlags.NoAttack)))
+        if (state == DangerState.CombatFocus && (facts.NpcFightingOff || facts.NoAttack || flags.HasFlag(DangerFlags.NoAttack)))
             (state, rule) = (DangerState.None, facts.NpcFightingOff ? DangerSetterRule.FightingOff : DangerSetterRule.NoAttack);
 
         var line = false;

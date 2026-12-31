@@ -13,6 +13,7 @@ from unittest import mock
 import zipfile
 
 from tools.local_dev import mac_image, package
+from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
 
 PLIST = (b"<array>\n\t<string>arm64</string>\n\t<string>x86_64</string>\n</array>\n<dict>\n\t<key>arm64</key>\n\t<string>$min_version_arm64</string>\n"
          b"\t<key>x86_64</key>\n\t<string>$min_version_x86_64</string>\n</dict>\n")
@@ -131,7 +132,7 @@ class ImageTests(Case):
         self.steps.append(name)
         if name == self.failing:
             raise package.PackageError(f"step {name} FAILED")
-        done = subprocess.run(command, capture_output=True, text=True, timeout=60)
+        done = subprocess.run(command, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS)
         self.assertEqual(done.returncode, 0, done.stderr)
         return done.stdout
 

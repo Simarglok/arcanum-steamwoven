@@ -36,6 +36,16 @@ public sealed record AreaAiAttackArt(int Animation, int Weapon, int Shield, int 
 /// </summary>
 public sealed record AreaAiAttackPlay(string Npc, long StartMs, AreaAiAttackArtRequest Wanted, AreaAiAttackArt? Art, IReadOnlyList<AttackMoment> Moments)
 {
+    /// <summary>How the swing fires on after its hit; null when its weapon does not.</summary>
+    public AttackFireOn? FireOn { get; init; }
+
+    /// <summary>The first moment the play is drawn, for a play that went back to frame 0 (<see cref="Again"/>), whose plan starts one pause later.</summary>
+    public long? ShownFromMs { get; init; }
+
+    /// <summary>The play that went back at <paramref name="nowMs"/>: the frame of <see cref="FireOn"/> is shown for one pause, then the plan goes on from it.</summary>
+    public AreaAiAttackPlay Again(long nowMs) =>
+        FireOn is { } back ? this with { StartMs = nowMs - (back.Frame - 1L) * back.PauseMs, ShownFromMs = nowMs } : this;
+
     /// <summary>When the play ends (its last update) on the host's clock.</summary>
     public long EndMs => StartMs + (Moments.Count == 0 ? 0 : Moments[^1].AtMs);
 
@@ -43,7 +53,7 @@ public sealed record AreaAiAttackPlay(string Npc, long StartMs, AreaAiAttackArtR
     /// play ended or before it began.</summary>
     public int? Frame(long nowMs)
     {
-        if (nowMs < StartMs || nowMs >= EndMs) return null;
+        if (nowMs < (ShownFromMs ?? StartMs) || nowMs >= EndMs) return null;
         var frame = 0;
         foreach (var moment in Moments)
         {

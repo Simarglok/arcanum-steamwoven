@@ -965,6 +965,7 @@ Arcanum.World,Direction,,pending,
 Arcanum.World,DisarmByNpc,,exempt,host
 Arcanum.World,Distance,,exempt,reference
 Arcanum.World,DodgeRefused,,exempt,host
+Arcanum.World,Drawn,,exempt,host
 Arcanum.World,DyingFinished,,exempt,host
 Arcanum.World,DyingRunning,,pending,
 Arcanum.World,DyingStops,,pending,
@@ -1272,6 +1273,7 @@ Arcanum.World,SellOnSlot,,exempt,host
 Arcanum.World,Set,,pending,
 Arcanum.World,SetNoFlee,,exempt,host
 Arcanum.World,Settle,AreaBarter,exempt,reference
+Arcanum.World,ShadowLights,,exempt,host
 Arcanum.World,ShooterTrace,,exempt,host
 Arcanum.World,Showing,,exempt,reference
 Arcanum.World,ShownPortrait,,exempt,host
@@ -1343,6 +1345,7 @@ Arcanum.World,TileCritters,,exempt,host
 Arcanum.World,TraitArt,,pending,
 Arcanum.World,TransferFacts,,pending,
 Arcanum.World,TransformDamage,,exempt,reference
+Arcanum.World,TransformGone,,exempt,host
 Arcanum.World,TrapMetByUse,,exempt,host
 Arcanum.World,TrapMetOn,,exempt,host
 Arcanum.World,TrapName,,exempt,host

@@ -238,7 +238,7 @@ public partial class TerrainViewerApp : Node
         {
             // ARC-DATA-037: a map opens under the data rules of the session the load carries; a load that carries none ends the
             // scene's session and starts a new one, so it opens under the default rules.
-            arguments = WithSessionDataRules(arguments, _mapHandoff?.Session);
+            arguments = AreaRecordedPlaces.For(arguments, _mapHandoff?.Adopted, _sceneFlow?.Places);
             result = await PrepareAreaPlanIndexesAsync(await _coordinator.LoadAsync(requestGeneration, arguments, cancellationToken));
             GD.Print($"ARC-RENDER-004 load stage=decoded generation={requestGeneration}");
             PerfProbe.Mark("load.decoded");
@@ -370,7 +370,7 @@ public partial class TerrainViewerApp : Node
         RetireAreaOverview();
         ClearReadyMetrics();
         lap.Step("canvas");
-        _canvas!.ClearScene();
+        _canvas!.ClearScene(); if (!windowMove) _canvas.ForgetShadows();
         lap.Step("art");
         _hoverRing.RetireHoverRing(); _pad.LeaveMap(windowMove);
         RetireSceneryArt();
@@ -439,7 +439,7 @@ public partial class TerrainViewerApp : Node
             }
             // ARC-UI-026: the hero's death, on the frame's real time.
             SyncHeroDeath(delta);
-            if (_bodies.FollowWading(CueContent().Tiles)) FollowEyeCandyBodies(); SyncPassabilityOverlay(); SyncAreaInventory(); UpdateAreaHover(); _pad.FollowWorld(delta); _hoverRing.SyncHoverRing(); ProcessGameCursorItem(); _cursor.SyncCursorArt();
+            if (_bodies.FollowWading(CueContent().Tiles)) FollowEyeCandyBodies(); SyncPassabilityOverlay(); SyncAreaInventory(); UpdateAreaHover(); _pad.FollowWorld(delta); _hoverRing.SyncHoverRing(); _shadows.Sync(); ProcessGameCursorItem(); _cursor.SyncCursorArt();
             // ARC-DEV-051: the session-event lines of the bug report's log.
             SyncBugReport();
             SyncOwnerQa();

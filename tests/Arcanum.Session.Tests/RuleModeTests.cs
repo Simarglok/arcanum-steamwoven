@@ -117,6 +117,9 @@ public sealed class RuleModeTests
         // A use on a tile asks no always-run rule under Original only (R6718-3).
         Assert.IsTrue(GameRules.Original.Navigation.TileUseWalks);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.TileUseWalks);
+        // The repeats of a held button use a thing whose trap was just noticed under Original only (R6823-1).
+        Assert.IsTrue(GameRules.Original.Navigation.HeldPressSpringsNoticedTrap);
+        Assert.IsFalse(GameRules.Steamwoven.Navigation.HeldPressSpringsNoticedTrap);
         // A Shift order out of reach costs the hero's turn under Original only (R6263).
         Assert.IsTrue(GameRules.Original.Combat.RefusedApproachEndsTurn);
         Assert.IsFalse(GameRules.Steamwoven.Combat.RefusedApproachEndsTurn);
@@ -171,6 +174,8 @@ public sealed class RuleModeTests
         Assert.IsTrue(GameRules.Original.Lifecycle.LoadKeepsRunningRandom);
         Assert.IsFalse(GameRules.Steamwoven.Lifecycle.LoadKeepsRunningRandom);
         // ARC-UI-056: CUA1 is a Steamwoven fix with an Original switch.
+        Assert.IsTrue(GameRules.Original.Scene is { LightsCastNoShadows: true, ConcealedCritterKeepsShadow: true });
+        Assert.IsTrue(GameRules.Steamwoven.Scene is { LightsCastNoShadows: false, ConcealedCritterKeepsShadow: false });
         Assert.IsTrue(GameRules.Original.Scene.FlatWadingShowsLowestRowsOnly);
         Assert.IsFalse(GameRules.Steamwoven.Scene.FlatWadingShowsLowestRowsOnly);
         Assert.IsTrue(GameRules.Original.Items.PickPocketCursorOpensBodyFromAfar);

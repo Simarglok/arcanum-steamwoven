@@ -5,7 +5,11 @@ using Arcanum.Session;
 namespace Arcanum.World;
 
 /// <summary>What <see cref="AreaSaveLaunch"/> found: the arguments of the scene a save opens on, or why it cannot be opened.</summary>
-public sealed record AreaSaveLaunchResult(TerrainViewerArguments? Arguments, string? Refusal, int RuntimeMap = 0, string? MapName = null);
+public sealed record AreaSaveLaunchResult(TerrainViewerArguments? Arguments, string? Refusal, int RuntimeMap = 0, string? MapName = null)
+{
+    /// <summary>The places the save records of the NPCs that walked, for the scene's load (<see cref="AreaRecordedPlaces"/>).</summary>
+    public IReadOnlyList<Arcanum.Data.Area.AreaObjectPlace>? Places { get; init; }
+}
 
 /// <summary>
 /// ARC-DEV-387: the scene a save opens on, found before any scene is loaded. The main menu opens before the start map is loaded
@@ -39,7 +43,7 @@ public static class AreaSaveLaunch
             if (list.Status != MapListStatus.Read) return new(null, "the map list did not read: " + list.Status);
             var catalog = WorldCatalog.Open(stack);
             return Build(launch, placement.Map.RuntimeMap, placement.Cell.X, placement.Cell.Y,
-                list.ByRuntime(placement.Map.RuntimeMap) is { } entry && catalog.Find(entry.Name) is { SectorFiles.Count: > 0 } folder ? folder.Name : null);
+                list.ByRuntime(placement.Map.RuntimeMap) is { } entry && catalog.Find(entry.Name) is { SectorFiles.Count: > 0 } folder ? folder.Name : null) with { Places = AreaRecordedPlaces.Of(snapshot) };
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
         {

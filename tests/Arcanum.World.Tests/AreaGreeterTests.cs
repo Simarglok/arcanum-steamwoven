@@ -145,6 +145,23 @@ public sealed class AreaGreeterTests
     });
 
     [TestMethod]
+    public void A_click_finds_an_npc_of_the_sectors_around_the_window_once_it_stands_in_it() => OnMap(RuleMode.Steamwoven, (snapshot, content, session, guard, talker) =>
+    {
+        var plan = new AreaSourcePlan(snapshot.CatalogueMap, snapshot.RuntimeMap, new(1452, 1290), 2, "maps/test", [], []);
+        var around = new AreaSnapshot(new object(), 1, plan, snapshot.Sectors, snapshot.Terrain, [.. snapshot.Objects.Select(row => row.Type == 16 ? row with { Scope = AreaScope.Context } : row)], snapshot.Visuals, snapshot.Reconciliation, snapshot.Endpoints);
+        var host = new AreaConversationHost(around, content, session);
+        Assert.AreEqual(0, host.Speakers.Count, "the window lists only its own");
+        Assert.IsNull(host.PresentTalker(talker.Key, _ => true));
+        var speaker = host.AdmitCreated(around.Objects.Single(row => row.Key == talker.Key), out var refusal);
+        Assert.IsNull(refusal);
+        Assert.IsNotNull(speaker, "the one with a dialog script is listed when it comes in");
+        Assert.AreSame(speaker, host.PresentTalker(talker.Key, _ => true));
+        Assert.IsFalse(host.IsCreatedGone(speaker));
+        Assert.IsNotNull(host.PresentTalker(guard.Key, _ => true), "the one without a script greets");
+        Assert.IsNull(host.AdmitCreated(around.Objects.Single(row => row.Key == guard.Key), out _));
+    });
+
+    [TestMethod]
     public void A_click_finds_the_present_npc_of_the_map_and_a_critter_the_session_created() => OnMap(RuleMode.Steamwoven, (snapshot, content, session, guard, talker) =>
     {
         var made = session.CreateObject(session.Version, SessionCreatedKind.Critter, 28359, new(snapshot.RuntimeMap), Spot).Object!;

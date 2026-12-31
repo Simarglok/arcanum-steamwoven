@@ -406,7 +406,7 @@ public sealed partial class AreaUseScriptHost
             LastDamage = _world!.ScriptDamage!(IsPc(request.Object) ? Arcanum.Simulation.Ai.AiSchedulerRules.Pc : request.Object.Code, request.Value, request.Value2,
                 request.Change == ScrObjectStateChange.DamageUnresistable);
         // ARC-DEV-261 (GT198): the taking-damage script comes before the destroyed gate, so a destroyed object is asked all the same (its answer cannot change the outcome: it takes none).
-        else if (StandsHere(request.Object) || ShownDamageable(request.Object)) _world!.ScriptDamageAsk(request.Object.Code);
+        else if (StandsHere(request.Object) || ShownDamageable(request.Object) || Gone(request.Object) is not null) _world!.ScriptDamageAsk(request.Object.Code);
     }
 
     /// <summary>One heal hit points (75) request of a run, applied (GT196: a living PC or NPC of the shown map; any other object does nothing in the original). ARC-SCRIPT-1563: shared by the dialog host.</summary>

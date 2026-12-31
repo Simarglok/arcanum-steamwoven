@@ -4,6 +4,8 @@ using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Hotkeys;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
+using Arcanum.Simulation.Skills;
 using Arcanum.Simulation.Traps;
 using Arcanum.World;
 using Godot;
@@ -32,11 +34,13 @@ public partial class ViewerToolsApp
         if (_areaSession is not { } session || session.QueryHero() is null || _readyArea is not { } area || _worldActor.Session is not AreaGridSession grid || _inventoryHost is null)
         { GD.Print($"{DisarmCode} native-smoke disarm NONE map={_readyMapName} (needs --hero and an area session with its inventory)"); return; }
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime;
+        var bar = _gameBarForSelfTest;
         _worldFocusSimulationForSelfTest = true;
         _aiForSmoke = true; // the pick pocket's arming (step 2) asks the map's AI host
         try
         {
             _worldFocused = true; SelectSimulatedPadForSelfTest();
+            await PreparePocketLineViewAsync();
             for (long until = 0; (AreaTrapsNow() is null || SpellCasterNow() is null) && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(AreaTrapsNow() is not null && SpellCasterNow() is not null, "the trap host and the cast host of the map");
             for (long until = 0; AreaAiHostNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -74,7 +78,11 @@ public partial class ViewerToolsApp
             ActivateHotkey(hotkey, "smoke");
             Require(DisarmArmed && !PickPocketArmed && TargetModeOpen(InterfaceMode.SkillTarget) && TargetsMatchStack, $"the hotkey bar's entry armed the disarm cursor: {StackText()} {_hotkeyNotice}");
             var (revision, draws) = (session.Version.Revision, session.QueryRandom().Draws);
+            Require(_gameBarContent is { Texts.GameSkillLineCount: 8 }, "the game's file gives every line of a skill's outcome");
+            var told = WatchSkillLine();
+            await SaveSkillLineViewAsync("before", Require);
             WorldRouteClick(point);
+            RequireSkillLine(told, SkillResultLines.TrapFailure, "unknown trap", Require);
             Require(!DisarmArmed && !TargetModeOpen(InterfaceMode.SkillTarget), "the press left the cursor mode");
             Require((revision, draws) == (session.Version.Revision, session.QueryRandom().Draws), "an unknown trap rolls and changes nothing");
             Require(host.TrapState(target) is { Trapped: true, Removed: false }, "the trap is still there");
@@ -93,11 +101,16 @@ public partial class ViewerToolsApp
             // 3. The trap known: a fated press removes it in one revision.
             Require(session.MarkTrapSpotted(session.Version, AreaUseScriptHost.Trapped(target), host.TrapBaseline(target)!.Value, TrapObserver.Player).Disposition == GameSessionDisposition.Changed, "the spot mark");
             Require(traps.KnownTrap(target), "the hero knows the trap now");
+            HeldPressOnNoticedTrap(entity, point, traps, Require);
+            await HeldWalkBeforeNoticedTrapAsync(session, mapId, traps, Require);
             Require(session.GrantHeroFatePoint(session.Version).Disposition == GameSessionDisposition.Changed, "a fate point");
             Require(session.ArmHeroFate(session.Version, FateKind.DisarmTraps).Disposition == GameSessionDisposition.Changed, "the disarm fate armed");
             ActivateHotkey(hotkey, "smoke");
             Require(DisarmArmed, "armed for the press");
+            told = WatchSkillLine();
             WorldRouteClick(point);
+            RequireSkillLine(told, SkillResultLines.TrapSuccess, "disarm", Require);
+            await SaveSkillLineViewAsync("disarm", Require);
             Require(!DisarmArmed && _lastDisarm is { Rejected: false } disarm && disarm.Roll.Check is { Success: true, Critical: true } && disarm.Outcome is TrapDisarm.Removed or TrapDisarm.RemovedWithDevice,
                 $"the fated press disarmed the trap: {_lastDisarm?.Describe()}");
             Require(host.TrapState(target) is { Removed: true } && !traps.KnownTrap(target), "the trap is removed");
@@ -107,7 +120,10 @@ public partial class ViewerToolsApp
             // A second press finds no trap.
             ActivateHotkey(hotkey, "smoke");
             revision = session.Version.Revision;
+            told = WatchSkillLine();
             WorldRouteClick(point);
+            RequireSkillLine(told, SkillResultLines.TrapFailure, "no trap", Require);
+            await SaveSkillLineViewAsync("no-trap", Require);
             Require(session.Version.Revision == revision && _areaUseStatus.Contains("no known trap", StringComparison.Ordinal), $"a second press finds no trap: {_areaUseStatus}");
             // 4. ARC-COMBAT-1777 (0x57A620 → 0x4C9050): a following NPC of the map is the better follower (the score seam), the press hands the disarm over to it and the hand-over line is asked; Ctrl and the option off leave it to the hero.
             await DisarmHandOverSmokeAsync(session, area, map, target, host, traps, hotkey, mapId);
@@ -115,6 +131,7 @@ public partial class ViewerToolsApp
         }
         finally
         {
+            _gameBarForSelfTest = bar;
             CancelDisarm("the smoke ended");
             if (PickPocketArmed) CancelPickPocket("the smoke ended");
             if (InventoryOpen) EndInventory();
@@ -123,6 +140,62 @@ public partial class ViewerToolsApp
             _worldFocused = focused; RestoreWorldTestTime(testTime);
             PublishWorldSelection();
         }
+    }
+
+    // A trap is noticed while the button is held: the repeat leaves the container alone, and a new press forgets the notice. The door's side of the rule is wired to the shown map's door host (ARC-WORLD-6823).
+    private void HeldPressOnNoticedTrap(string entity, Vector2 point, AreaTraps traps, Action<bool, string> require)
+    {
+        require(_areaDoors is { HeroHoldsBack: not null, HeroKnowsTrap: not null }, "the door host asks the held press");
+        try
+        {
+            _pointerInWindow = true;
+            HeldMouseForSelfTest(true, 10_000, (point, false));
+            NoteLeftPress();
+            traps.Noticed!(entity);
+            HeldMouseForSelfTest(true, 10_251, (point, false));
+            var (repeats, revision) = (HeldMouseRepeats, _areaSession!.Version.Revision);
+            PollHeldMouse();
+            require(HeldMouseRepeats == repeats + 1 && _worldRouteClick.Contains("noticed during the hold", StringComparison.Ordinal) && _areaSession.Version.Revision == revision && !InventoryOpen,
+                $"the repeat leaves the container alone: {_worldRouteClick}");
+            NoteLeftPress();
+            require(!HeroAdapter.HeldPressStops(entity), "a new press uses it");
+            GD.Print("ARC-WORLD-6823 held press on a noticed trap: left alone");
+        }
+        finally { HeldMouseForSelfTest(null, null, null); NoteLeftRelease(); }
+    }
+
+    // A trap on the tile beside the hero is noticed while the button is held: the repeat's walk onto it ends where he stands, and a new press is not held back (ARC-WORLD-6828).
+    private async Task HeldWalkBeforeNoticedTrapAsync(GameSessionOwner session, SessionMapId map, AreaTraps traps, Action<bool, string> require)
+    {
+        var data = await TechSmokeDataAsync();
+        var grid = (AreaGridSession)_worldActor.Session!;
+        CellCoord World(CellCoord at) => grid.Chart.ToWorld(at) is var to ? new(checked((int)to.X), checked((int)to.Y)) : default;
+        var from = grid.State.CommittedCell;
+        var open = Enumerable.Range(0, 8).Select(way => RoutePlanner.Neighbor(from, (NeighborDirection)way)).Where(at => grid.StepOpen(from, at) && traps.TrapObjectsOn(World(at)).Count == 0).Cast<CellCoord?>().FirstOrDefault();
+        require(open is not null && data.Kind(15100) is not null, "a free tile beside the hero and a trap device");
+        var (tile, cell) = (open!.Value, World(open.Value));
+        var device = TechSmokeGive(data, 15100);
+        var placed = session.PlaceScriptTrapDevice(session.Version, device, map, cell, null, new(30001, 0, 0x0000_190F), 26021);
+        require(placed is { Disposition: GameSessionDisposition.Changed, Marker: not null }, $"the trap lies beside the hero: {placed.Failure}");
+        var marker = placed.Marker!.Entity;
+        try
+        {
+            HeroAdapter.HeldTraps.NewPress();
+            require(!HeroAdapter.HeldWalkStopsBefore(cell), "a trap he knew stops no press");
+            traps.Noticed!(marker);
+            HeroRequests.Apply(new WalkRequest(tile, Ctrl: false, Held: true, Repeat: true));
+            require(HeroAdapter.HeldWalkStopsBefore(cell), "the repeat stops before the trap noticed during the hold");
+            for (var frame = 0; frame < 40; frame++)
+            {
+                if (HeroRunsHost()?.WalkRun is not null) TickAreaClock(_talkSmokeHostMs += 100);
+                AreaSmokeFrame();
+            }
+            require(_worldActor.Session!.State.CommittedCell == from && HeroRunsHost()?.WalkRun is null && session.QueryScriptTrapMarkers(map, cell).Count == 1, $"he stands before the trap: {_worldActor.Session.State.CommittedCell} from {from}, run {HeroRunsHost()?.WalkRun?.Bottom.Goal}, traps {session.QueryScriptTrapMarkers(map, cell).Count}");
+            HeroAdapter.HeldTraps.NewPress();
+            require(!HeroAdapter.HeldWalkStopsBefore(cell), "a new press is not held back");
+            GD.Print("ARC-WORLD-6828 held walk before a noticed trap: he stands");
+        }
+        finally { session.DestroyCreatedObject(session.Version, marker); SyncAreaInventory(); }
     }
 
     // ARC-COMBAT-1777: the hand-over step of the disarm stage (see the call). It uses a second container (the first one's trap was removed by step 3, and a removal cannot be undone): trapped and known to the hero, a following NPC of the map that
@@ -183,7 +256,9 @@ public partial class ViewerToolsApp
             Require(traps.KnownTrap(second), "the second trap is still known");
             ActivateHotkey(hotkey, "smoke");
             Require(DisarmArmed, "armed for the press");
+            var told = WatchSkillLine(follower);
             WorldRouteClick(point);
+            RequireSkillLine(told, AreaSkillLines.Disarm(_lastDisarm!.Roll), "disarm by a follower", Require, follower);
             Require(!DisarmArmed && _followerSkills.LastHandOver == follower, $"the follower disarmed: {_followerSkills.LastHandOver} {_areaUseStatus}");
             Require(_lastDisarm is { Roll.Check: not null, Roll.Charge: null }, "its roll is the session's own, with no action points charged to it");
             GD.Print("ARC-COMBAT-1777 native-smoke disarm-handover PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Follower = follower, Outcome = _lastDisarm!.Outcome.ToString() }));

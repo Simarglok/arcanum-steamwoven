@@ -33,6 +33,9 @@ public sealed record AreaDrawCommand(AreaVisualKey Visual, AreaFrameKey Frame, A
     /// beneath it; transparent pixels leave it unchanged.</summary>
     public bool Multiply { get; init; }
 
+    /// <summary>The colour is taken off what lies beneath, down to black (blit <c>0x20</c>): an object's shadow (<see cref="AreaObjectShadows"/>).</summary>
+    public bool Subtract { get; init; }
+
     /// <summary>ARC-RENDER-4992: the screen offset a moved body has left inside its present cell (the object's current pixel offsets, fields 3 and 4, on top of the visual's own),
     /// the sample point of its light (<see cref="AreaLocalLighting.Body(AreaDrawCommand, AreaAmbientChannel, AmbientPair, bool)"/>); 0 for a body at its T0 place.</summary>
     public int StepOffsetX { get; init; }
@@ -64,7 +67,7 @@ public sealed record AreaDrawCommand(AreaVisualKey Visual, AreaFrameKey Frame, A
 
     /// <summary>True when the drawn pixels are not the source pixels over the destination (any blend, constant alpha
     /// or wading); pixel observations that expect source pixels skip such commands.</summary>
-    public bool Blended => Additive || Multiply || Alpha != 255 || WadeRows > 0;
+    public bool Blended => Additive || Multiply || Subtract || Alpha != 255 || WadeRows > 0;
 }
 
 /// <summary>ARC-RENDER-022: one roof block and the command that draws its frame (drawn after every body, when the block is
@@ -304,8 +307,9 @@ public sealed class AreaScenePlan
         var state = State(body);
         int Sized(int value) => AreaBodyStyleRules.Sized(value, state.Scale, state.Shrunk);
         // The anchor (projection + object offset + 40, 20) the T0 command was placed from.
-        var anchorX = checked(command.Destination.X + Sized(visual.HotX));
-        var anchorY = checked(command.Destination.Y + Sized(visual.HotY));
+        var (ownX, ownY) = Hotspot(visual);
+        var anchorX = checked(command.Destination.X + Sized(ownX));
+        var anchorY = checked(command.Destination.Y + Sized(ownY));
         var hot = (X: Sized(hotX), Y: Sized(hotY));
         var w = Sized(width); var h = Sized(height);
         if (w <= 0 || h <= 0) throw new InvalidOperationException("AREA_BODY_SCALE");
@@ -365,13 +369,16 @@ public sealed class AreaScenePlan
     /// ARC-RENDER-5700: the stand body of the critter <paramref name="row"/> drawn from <paramref name="visual"/> at the row's cell, for a body the T0 plan does not hold (a critter the session created, an NPC on
     /// another body): placed as <see cref="Place"/> does, at the size of the row's object scale and shrunk flag and with its blend (<see cref="WithBlend"/>), as <see cref="Create"/> gives them to a map NPC's.
     /// <see cref="Repose"/> finds the anchor of a command by that same size, so an animation frame keeps both the size and the place of the stand. A scale <see cref="Create"/> refuses is drawn at 100.
+    /// The pixel offset the visual names moves the body and ranks it, as <see cref="Create"/> does.
     /// </summary>
-    public static AreaDrawCommand PlaceRow(AreaChart chart, AreaObjectRecord row, AreaVisualRecord visual)
+    /// <param name="flat">Whether the object lies flat (its flag 0x4), under everybody upright.</param>
+    public static AreaDrawCommand PlaceRow(AreaChart chart, AreaObjectRecord row, AreaVisualRecord visual, bool flat = false)
     {
         ArgumentNullException.ThrowIfNull(row);
         if (row.WorldX is not { } x || row.WorldY is not { } y) throw new ArgumentException("AREA_PLACE_ROW");
         long Field(int slot, long none) => row.EffectiveFields.FirstOrDefault(field => field.Slot == slot && field.Presence == AreaPresence.Value)?.Number ?? none;
-        var full = Place(chart, row.Key, visual, x, y, false);
+        var full = Place(chart, row.Key, visual, x, y, flat);
+        var ranks = SameCellRanks(visual.ObjectOffsetX, visual.ObjectOffsetY);
         var scale = ScaleOf(row);
         var shrunk = (Field(18, 0) & AreaBodyStyleRules.Shrunk) != 0;
         int Sized(int value) => AreaBodyStyleRules.Sized(value, scale, shrunk);
@@ -380,8 +387,8 @@ public sealed class AreaScenePlan
         var at = full.Destination;
         var sized = full with
         {
-            Destination = new(checked(at.X + hotX - hot.X), checked(at.Y + hotY - hot.Y), Math.Max(1, Sized(at.Width)), Math.Max(1, Sized(at.Height))),
-            Hot = hot,
+            Destination = new(checked(at.X + visual.ObjectOffsetX + hotX - hot.X), checked(at.Y + visual.ObjectOffsetY + hotY - hot.Y), Math.Max(1, Sized(at.Width)), Math.Max(1, Sized(at.Height))),
+            Hot = hot, FirstRank = ranks.First, SecondRank = ranks.Second,
         };
         return AreaBodyStyleRules.Sink(WithBlend(sized, unchecked((uint)Field(8, 0)), (int)Field(10, 255)), AreaOverlayPartRules.Wades(unchecked((uint)Field(18, 0))));
     }
@@ -411,9 +418,12 @@ public sealed class AreaScenePlan
     /// <summary>The drawn hotspot. Walls (art class 1, ARC-WORLD-009) and portals (class 3, doors and windows of
     /// whole maps, ARC-RENDER-017): rotations 0, 1, 6 and 7 move it 40 left and 20 down, then the flip bit mirrors
     /// it as width − x − 2 (research T7 and the pinned tig art.c 1235–1253). The pinned Crash Site profiles draw no
-    /// portal; every other body uses its frame hotspot unchanged.</summary>
+    /// portal. A critter, monster or unique NPC (classes 2, 12 and 13) in a facing of 1 to 3 is drawn mirrored and its
+    /// hotspot with it, as width − x − 1 (ledger R6792-4, as <see cref="AreaBodyArt.Pose"/>); every other body uses its
+    /// frame hotspot unchanged.</summary>
     public static (int X, int Y) Hotspot(AreaVisualRecord visual)
     {
+        if (visual.RawArt >> 28 is 2 or 12 or 13 && visual.Mirrored) return (checked(visual.Width - visual.HotX - 1), visual.HotY);
         if (visual.RawArt >> 28 is not (1 or 3)) return (visual.HotX, visual.HotY);
         var rotation = (int)((visual.RawArt >> 11) & 7);
         var (x, y) = rotation is < 2 or > 5 ? (checked(visual.HotX - 40), checked(visual.HotY + 20)) : (visual.HotX, visual.HotY);
@@ -524,13 +534,24 @@ public sealed class AreaScenePlan
 
     private sealed record BodyState(bool Suppressed, string Reason, bool Flat, bool UnderAll, int Scale, bool Shrunk, int Alpha, bool Additive,
         bool FlipX, bool FlipY, bool Multiply, bool Unlit, bool Wading);
+    // Why an object's serialized flags leave it without a body; null when it is drawn.
+    private static string? Suppression(AreaObjectRecord body, uint flags) => (flags & 0x1000) != 0 ? "ExteriorSectorInsertionRefusedByInventory"
+        : (flags & AreaDataOwner.SuppressingFlags(body.Type, NightScenery.Is(body))) != 0 ? "BodySuppressedBySerializedState" : (flags & 0x200) != 0 ? "InvisibleNoDetectionObserver" : null;
+
+    /// <summary>Whether the plan would draw a body for the row if its first cell were among the window's sectors: its flags do not suppress it and its art id names an art.</summary>
+    internal static bool Drawn(AreaObjectRecord row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        long? Field(int slot) => row.EffectiveFields.FirstOrDefault(field => field.Slot == slot && field.Presence == AreaPresence.Value)?.Number;
+        return Field(0) is { } art && !AreaDataOwner.HasNoBody(row.Type, unchecked((uint)art)) && Suppression(row, unchecked((uint)(Field(18) ?? 0))) is null;
+    }
+
     private static BodyState State(AreaObjectRecord body)
     {
         long Field(int slot) => body.EffectiveFields.SingleOrDefault(field => field.Slot == slot && field.Presence == AreaPresence.Value)?.Number
             ?? throw new InvalidOperationException("AREA_MANDATORY_FIELD");
         var flags = unchecked((uint)Field(18)); var blit = unchecked((uint)Field(8));
-        var reason = (flags & 0x1000) != 0 ? "ExteriorSectorInsertionRefusedByInventory" : (flags & AreaDataOwner.SuppressingFlags(body.Type, NightScenery.Is(body))) != 0
-            ? "BodySuppressedBySerializedState" : (flags & 0x200) != 0 ? "InvisibleNoDetectionObserver" : "Eligible";
+        var reason = Suppression(body, flags) ?? "Eligible";
         var suppressed = reason != "Eligible";
         var scale = Field(11); var blitAlpha = Field(10);
         // ARC-RENDER-018, the original's blend choice (object_setup_blit, checked in the retail executable): additive
@@ -569,10 +590,14 @@ public sealed class AreaUprightOrder
         _bodies = commands.Where(command => command.Phase == 4).OrderBy(command => command.MapY)
             .ThenBy(command => command.MapX).ThenBy(command => command.SecondRank).ThenBy(command => command.FirstRank)
             .ThenBy(command => command.Identity?.Kind).ThenBy(command => command.Identity?.SourceIndex).ThenBy(command => command.Identity?.Offset).ToArray();
+        BodyDestinations = Array.ConvertAll(_bodies, command => command.Destination);
     }
 
     /// <summary>ARC-RENDER-3417: the destination of each body in this order, for an index that answers which bodies a view may meet.</summary>
-    public IReadOnlyList<TerrainRect> BodyDestinations => Array.ConvertAll(_bodies, command => command.Destination);
+    public IReadOnlyList<TerrainRect> BodyDestinations { get; }
+
+    /// <summary>Whether the body at an index of this order is drawn from the art of a critter, a monster or a unique NPC.</summary>
+    public bool IsCritter(int index) => _bodies[index].ArtClass is 2 or 12 or 13;
 
     public IReadOnlyList<AreaDrawCommand> With(ActorDiagnosticPlacementInput placement, ActorDiagnosticDrawCommand actor, AreaObjectKey actorIdentity)
         => With(placement, actor, actorIdentity, _bodies);

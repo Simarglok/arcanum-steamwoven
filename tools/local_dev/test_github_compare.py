@@ -22,11 +22,13 @@ VALUES = {  # what the keys that decide about security may say
     "uses": re.compile(r"[\w.-]+/[\w./-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+"), "shell": re.compile(r"bash"),
 }
 EXPRESSIONS = frozenset(("group: tests-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}",))
-SCHEDULED = "daily.yml"  # ARC-DEV-5856: the one workflow that runs by the clock, and by nothing else; it counts for no merge
+SCHEDULED = "daily.yml"  # ARC-DEV-5856: the one workflow that runs by the clock, or by hand, and by nothing else; it counts for no merge
+# ARC-DEV-6656: what only daily.yml may say besides: the upload of one folder, also after a failed step. Its commands are the ones of COMMANDS.
+UPLOAD = {"if": re.compile(r"always\(\)"), "path": re.compile(r"artifacts/windows-window"), "retention-days": re.compile(r"[1-9]|1[0-4]")}
+UPLOAD_ACTION = "actions/upload-artifact@"
 CRON = re.compile(r"'\d+ \d+ \* \* \*'")  # once a day
 DOWNLOAD = re.compile(r'curl -sSfL --retry \d+ -o ("\$RUNNER_TEMP/[\w.-]+") https://github\.com/[\w./-]+')  # the only form, a line of its own, checked in the next one
 COMMANDS = tuple(map(re.compile, (  # the only commands a step runs, `&&` between them: whatever else could fetch something or hide a failure
-    r"sudo apt-get update -q", r"sudo apt-get install -q -y --no-install-recommends (?:ffmpeg|imagemagick)",
     r"dotnet restore [\w./-]+ --locked-mode -v q", r"dotnet build [\w./-]+ --no-restore -v q",
     r'dotnet test [\w./-]+ --no-build --filter "TestCategory!=RealData" --logger "console;verbosity=minimal" --blame-hang-timeout 3m --blame-hang-dump-type none',
     r"python3(?:\.14)? -B tools/(?:[\w-]+/)*\w+\.py(?: --[\w-]+(?: [\w-]+)?)?", r'echo "[0-9a-f]{64}  \$RUNNER_TEMP/[\w.-]+" \| sha256sum -c -',
@@ -74,7 +76,7 @@ def findings(text: str, name: str = "tests.yml") -> list[str]:
             continue
         indent, key, value = len(match[1]) + len(match[2] or ""), match[3], match[4]
         job = indent == 2 and [entry[1] for entry in entries if entry[0] == 0][-1:] == ["jobs"]
-        if not (job and value is None) and key not in KEYS and not (clock and key in ("schedule", "cron")) and not SETTING.fullmatch(key):
+        if not (job and value is None) and key not in KEYS and not (clock and key in ("schedule", "cron", "workflow_dispatch", *UPLOAD)) and not SETTING.fullmatch(key):
             found.append(f"a key not on the list: {key}")
         if value is not None and BLOCK.fullmatch(value):
             block = indent
@@ -85,6 +87,8 @@ def findings(text: str, name: str = "tests.yml") -> list[str]:
                                     or value[0] in "'[" and not CLOSED.fullmatch(value)):
             found.append(f"a value that is not plain: {line.strip()}")
         elif key in VALUES and not VALUES[key].fullmatch(value or "") and not (key == "contents" and value is None):
+            found.append(f"{key} may not be {value}")
+        elif key in UPLOAD and not UPLOAD[key].fullmatch(value or ""):
             found.append(f"{key} may not be {value}")
         elif key == "run" and HIDDEN.search(value or ""):
             found.append(f"a failure may be hidden: {value}")
@@ -102,8 +106,9 @@ def findings(text: str, name: str = "tests.yml") -> list[str]:
     for script in scripts:
         found += unchecked([" ".join(script[1:])] if script[:1] == [">-"] else script)
     if clock:
-        if [entry[:2] for entry in under("on")] != [(2, "schedule"), (6, "cron")] or not CRON.fullmatch(under("on")[1][2] or ""):
-            found.append("the only trigger must be one schedule, once a day")
+        triggers = under("on")
+        if [entry[:2] for entry in triggers] != [(2, "schedule"), (6, "cron"), (2, "workflow_dispatch")] or not CRON.fullmatch(triggers[1][2] or "") or triggers[2][2]:
+            found.append("the only triggers must be one schedule, once a day, and a start by hand without inputs")
     elif [entry[1] for entry in under("on")] != ["push", "branches"]:
         found.append("the only trigger must be push, for named branches")
     if under("permissions") != [(2, "contents", "read")] or sum(entry[1] == "permissions" for entry in entries) != 1:
@@ -114,6 +119,11 @@ def findings(text: str, name: str = "tests.yml") -> list[str]:
         if key == "uses" and (value or "").lower().startswith("actions/checkout@") \
                 and entries[index + 1:index + 3] != [(indent, "with", None), (indent + 2, "persist-credentials", "false")]:
             found.append("a checkout keeps no credentials")
+        if key == "uses" and (value or "").lower().startswith(UPLOAD_ACTION):
+            if not clock or [entry[:2] for entry in entries[index + 1:index + 5]] != [(indent, "with"), *((indent + 2, name) for name in ("name", "path", "retention-days"))]:
+                found.append("an upload is only the daily file's, with its name, path and days")
+        if key == "if" and not any(entry[:2] == (indent, "uses") and (entry[2] or "").startswith(UPLOAD_ACTION) for entry in entries[index + 1:index + 2]):
+            found.append("only an upload may run after a failed step")
     return found
 
 
@@ -152,7 +162,11 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotEqual(findings(text, "tests.yml"), [])
         self.assertNotEqual(findings((FOLDER / "tests.yml").read_text(encoding="utf-8"), SCHEDULED), [])
         for old, new in (("\n  schedule:\n", "\n  push:\n    branches: [main]\n  schedule:\n"), ("'23 2 * * *'", "'*/5 * * * *'"), ("contents: read", "contents: write"),
-                         ("    - cron: '23 2 * * *'\n", "    - cron: '23 2 * * *'\n    - cron: '24 2 * * *'\n")):
+                         ("    - cron: '23 2 * * *'\n", "    - cron: '23 2 * * *'\n    - cron: '24 2 * * *'\n"),
+                         ("  workflow_dispatch:\n", "  workflow_dispatch:\n    inputs:\n"), ("  workflow_dispatch:\n", "  workflow_run:\n"),
+                         ("path: artifacts/windows-window", "path: ."), ("retention-days: 14", "retention-days: 90"), ("retention-days: 14", "retention-days: 0"), ("if: always()", "if: failure()"),
+                         ("        run: python3 -B tools/local_dev/windows_window.py", "        if: always()\n        run: python3 -B tools/local_dev/windows_window.py"),
+                         ("actions/upload-artifact@", "someone/upload-artifact@")):
             self.assertIn(old, text)
             self.assertNotEqual(findings(text.replace(old, new, 1), SCHEDULED), [], new)
 
@@ -165,7 +179,7 @@ class WorkflowTests(unittest.TestCase):
         for old, new in ((check + "\n", ""), (check, check + " -"), (check, "          sleep 1\n" + check), (digest, digest[:-1]), ("$RUNNER_TEMP/godot.zip\" | sha", "$RUNNER_TEMP/other.zip\" | sha"),
                          (docs, "run: pip install x"), (docs, "run: curl -sSfL https://example.org/x -o x"), (docs, "run: python3 -m pip install x"),
                          (docs, "run: |\n          wget example.org/x"), *((docs, f"run: {command}") for command in (
-                             "pipx run x", "uvx x", "docker run x/y", "git fetch git://x/y", "dotnet add package X", "yarn add x", "sudo apt-get install -y ./x.deb",
+                             "pipx run x", "uvx x", "docker run x/y", "git fetch git://x/y", "dotnet add package X", "yarn add x", "sudo apt-get install -y ./x.deb", "sudo apt-get install -q -y --no-install-recommends ffmpeg",
                              "sudo apt-get install -q -y --no-install-recommends ./x.deb", "python3 -B tools/docs_check.py &", "set -u +e", "python3 -B tools/docs_check.py | cat",
                              "dotnet restore x --source https://x.org", "python3 -B tools/$(id).py", "python3 -B tools/../../x.py", "dotnet restore Arcanum.Steamwoven.sln", "dotnet restore Arcanum.Steamwoven.sln --locked-mode --force-evaluate -v q",
                              f"{fetch} && {unpack}", f"sudo apt-get update -q && {fetch}")),
@@ -177,8 +191,9 @@ class WorkflowTests(unittest.TestCase):
     def test_the_downloaded_godot_is_the_projects(self) -> None:  # ARC-DEV-5856
         project = (github_compare.ROOT / "tools/terrain-viewer/Godot/Arcanum.TerrainViewer.Tools.csproj").read_text(encoding="utf-8-sig")
         version = re.search(r'Sdk="Godot\.NET\.Sdk/([\d.]+)"', project)[1]
-        text = (FOLDER / "tests.yml").read_text(encoding="utf-8")
-        self.assertEqual(set(re.findall(r"v?(\d+\.\d+(?:\.\d+)?)-stable", text)), {version})
+        for name in ("tests.yml", SCHEDULED):
+            text = (FOLDER / name).read_text(encoding="utf-8")
+            self.assertEqual(set(re.findall(r"v?(\d+\.\d+(?:\.\d+)?)-stable", text)), {version}, name)
 
 
 RESULT = "2026-12-25T12:00:00.0000000Z {word}!  - Failed: {0:5}, Passed: {1:5}, Skipped: {2:5}, Total: 9, Duration: 1 m 3 s - {name}.dll (net10.0)"

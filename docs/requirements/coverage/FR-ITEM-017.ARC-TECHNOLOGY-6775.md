@@ -4,7 +4,7 @@ The product of schematic 5060, a dead item in the original, works in both rule m
 
 ## Left
 
-Taking it up again by talking, as for the Clockwork Decoy ([#6788](https://github.com/Simarglok/arcanum-steamwoven/issues/6788)).
+Nothing known; the talk that takes it up again is [ARC-TECHNOLOGY-6788](FR-ITEM-017.ARC-TECHNOLOGY-6788.md).
 
 ## Documents
 

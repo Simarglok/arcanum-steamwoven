@@ -36,6 +36,8 @@ public class AreaHeroAttackGoal(AreaObjectRecord row, string entity, HitLocation
     /// <summary>The octant the hero faces while it swings.</summary>
     public int Octant { get; set; }
     public int Attacks { get; set; }
+    /// <summary>The weapon the playing swing began with (<see cref="AreaHeroAttackSteps.FiresOn"/>).</summary>
+    public string? SwingWeapon { get; set; }
     // The walks to the target this click made (Steamwoven's cap of three: a walk that arrived and still left the target out of reach is not tried again and again).
     public int Approaches { get; set; }
     // The last hit ended the goal (refused, or the resolver refused the attack): no repeat follows.
@@ -410,13 +412,12 @@ public static class AreaHeroAttackSteps
 
     /// <summary>
     /// ARC-COMBAT-015 (EX9): on the ranged path, Steamwoven stops the walk to the target at the first cell the hero commits to from which the reach test passes (the started step still ends at its cell centre); the Original setting
-    /// (<see cref="CombatAnomalyProfile.RangedApproachSkipsClearShot"/>) walks on to the approach's tile, as the original's callback does while the attack is possible. Asked by the attack's walk at each cell; true when it first stops here.
+    /// (<see cref="CombatAnomalyProfile.RangedApproachSkipsClearShot"/>) walks on to the approach's tile, as the original's callback does while the attack is possible. Asked by the attack's walk at each <paramref name="cell"/> of the chart, the far walk of the route follower included; true when it first stops here.
     /// </summary>
-    public static bool WalkInReach(IProjectileLive live, GameSessionOwner owner, AreaGridSession grid, AreaHeroAttackGoal goal, out bool firstStop)
+    public static bool WalkInReach(IProjectileLive live, GameSessionOwner owner, AreaGridSession grid, AreaHeroAttackGoal goal, CellCoord cell, out bool firstStop)
     {
         firstStop = false;
         if (owner.Rules.Combat.RangedApproachSkipsClearShot || owner.QueryHeroAttack() is not { } hero || !AreaHeroBlows.RangedPath(hero)) return false;
-        var cell = grid.State.CommittedCell;
         if (goal.TestedCell == cell) return goal.ClearShotStop;
         goal.TestedCell = cell;
         var world = grid.Chart.ToWorld(cell);
@@ -425,6 +426,26 @@ public static class AreaHeroAttackSteps
         firstStop = true;
         return true;
     }
+
+    /// <summary>
+    /// The test of a swing that may fire on (ledger R6797-1, R6797-4): real time, the weapon the swing began with still wielded and supplied, a hero that can act, a target neither gone nor dead, and past an object in the line
+    /// a way to the target. The auto-attack option is not asked: a bow, pistol or rifle fires on without it.
+    /// </summary>
+    public static bool FiresOn(IHeroStrikeLive live, GameSessionOwner owner, AreaGridSession grid, AreaHeroAttackGoal goal)
+    {
+        if (goal.Stop || WieldedWeapon(owner) != goal.SwingWeapon) return false;
+        var cell = grid.Chart.ToWorld(grid.State.CommittedCell);
+        var hero = new CellCoord(checked((int)cell.X), checked((int)cell.Y));
+        var foreign = AreaHeroStrikes.Interceptor(AreaHeroStrikes.Trace(live, owner, hero, goal.Row), goal.Row) is not null;
+        var at = live.NpcCell(goal.Row);
+        return RealTimeCombatRules.FiresOn(owner.QueryCombatRound() is not null, !owner.HeroLacksAmmunition, backingOff: false, AiExecutorRules.AttackPossible(new(
+            AttackerInactive: owner.QueryHeroLife() is not { Status.IsActive: true }, BodyOfAir: AreaSpellHolds.HeroForms(owner).BodyOfAir, TargetDead: Target(live, owner, goal).Dead, ForeignBlocker: foreign,
+            NoPathToTarget: foreign && (AreaHeroBlows.Distance(live, goal.Row, hero) <= 1 || ApproachCell(grid, at.X, at.Y) is null))));
+    }
+
+    /// <summary>The entity of the weapon the hero wields; null for bare hands.</summary>
+    public static string? WieldedWeapon(GameSessionOwner owner) =>
+        owner.QueryEquipment().Worn.FirstOrDefault(worn => worn.Slot == Arcanum.Simulation.Equipment.EquipmentSlot.Weapon)?.Entity;
 
     /// <summary>The repeat test (0x429760, RT7) after the swing: a hero in combat mode with the auto-attack option outside a round, whose target is still there, attacks again.</summary>
     public static bool Repeats(IHeroStrikeLive live, GameSessionOwner owner, AreaHeroAttackGoal goal, bool inCombatMode, bool autoAttack)

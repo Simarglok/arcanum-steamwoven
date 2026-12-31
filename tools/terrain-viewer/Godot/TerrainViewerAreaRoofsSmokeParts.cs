@@ -62,7 +62,7 @@ public partial class ViewerToolsApp
                 var point = new Vector2(x + .5f, y + .5f);
                 if (!roofCommands.Any(c => AreaAlphaAt(c, area.Frames, transform, x, y) != 0) || !AreaRoofHit(point)) continue;
                 roofPixel ??= point;
-                if (AreaObjectAtScreen(point, roofs: false) is not null) overBody = point;
+                if (AreaObjectAtScreen(point, roofs: false, mask: 0) is not null) overBody = point;
             }
             if (drawnOutside == 0 || roofPixel is null) throw new InvalidOperationException($"AREA_ROOF_NOT_DRAWN drawn={drawnOutside}");
             if (overBody is { } pixel && AreaObjectAtScreen(pixel, mask: 0) is not null) throw new InvalidOperationException("AREA_ROOF_PICKED_THROUGH");

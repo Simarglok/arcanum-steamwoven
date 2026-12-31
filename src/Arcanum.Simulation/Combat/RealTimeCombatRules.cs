@@ -114,6 +114,12 @@ public enum AttackUpdateKind
     Ended,
 }
 
+/// <summary>
+/// When a pistol, rifle or bow fires on within its swing (<see cref="RealTimeCombatRules.FireOn(AttackClip)"/>): the test comes <see cref="TestMs"/> after a hit; when it passes, frame
+/// <see cref="Frame"/> is shown again and the next hit comes <see cref="HitMs"/> later.
+/// </summary>
+public readonly record struct AttackFireOn(int TestMs, int HitMs, int Frame, int PauseMs);
+
 /// <summary>One update's result: the playback after it and the real milliseconds until the next update (none once it ended).</summary>
 public readonly record struct AttackUpdate(AttackUpdateKind Kind, AttackPlayback Playback, int? NextUpdateMs);
 
@@ -286,17 +292,44 @@ public static class RealTimeCombatRules
         if (playback.Frame < 0 || playback.Frame >= clip.Frames) throw new ArgumentOutOfRangeException(nameof(playback));
         if (!attackerCanAct || playback.Frame == clip.Frames - 1) return new(AttackUpdateKind.Ended, playback with { Playing = false }, null);
         var reached = playback.ActionReached || playback.Frame == clip.ActionFrame - 1;
-        var rewind = !roundActive && repeatShot && playback.Frame >= RepeatRewindFrames && playback.Frame == clip.Weapon switch
-        {
-            AttackArtWeapon.Pistol or AttackArtWeapon.Rifle => clip.ActionFrame + 2,
-            AttackArtWeapon.Bow => clip.ActionFrame,
-            _ => -1,
-        };
+        var rewind = !roundActive && repeatShot && playback.Frame == FireOnFrame(clip);
         if (rewind) return new(AttackUpdateKind.Rewound, new(playback.Frame - RepeatRewindFrames, false, false, true), clip.PauseMs);
         var next = new AttackPlayback(playback.Frame + 1, reached, playback.HitDone, true);
         if (next.ActionReached && !next.HitDone) return new(AttackUpdateKind.Hit, next with { HitDone = true }, clip.PauseMs);
         return new(AttackUpdateKind.Advanced, next, clip.PauseMs);
     }
+
+    // The shown frame on which a pistol, rifle or bow may go back: two after the action frame, a bow's on it; −1 for no such frame (another weapon, one whose rewind would go before frame 0, or
+    // the last frame, on which the swing ends first).
+    private static int FireOnFrame(AttackClip clip)
+    {
+        var frame = clip.Weapon switch
+        {
+            AttackArtWeapon.Pistol or AttackArtWeapon.Rifle => clip.ActionFrame + 2,
+            AttackArtWeapon.Bow => clip.ActionFrame,
+            _ => -1,
+        };
+        return frame >= RepeatRewindFrames && frame < clip.Frames - 1 ? frame : -1;
+    }
+
+    /// <summary>
+    /// The timing of a weapon that fires on within one swing (<see cref="Update"/> with a repeat shot): a pistol or rifle is tested three pauses after its hit and hits again one pause later, a bow after one pause and
+    /// three pauses later, so either shoots every four pauses. Null for a clip that never goes back.
+    /// </summary>
+    public static AttackFireOn? FireOn(AttackClip clip)
+    {
+        ArgumentNullException.ThrowIfNull(clip);
+        if (FireOnFrame(clip) is not (>= 0 and var frame)) return null;
+        var back = frame - RepeatRewindFrames;
+        return new((frame - clip.ActionFrame + 1) * clip.PauseMs, (clip.ActionFrame - back) * clip.PauseMs, back, clip.PauseMs);
+    }
+
+    /// <summary>
+    /// Whether the weapon fires on when its swing comes to the test (0x432990; ledger ARC-COMBAT-6797): in real time, with ammunition for one more shot, no NPC that backs off, and an attack that is still possible.
+    /// The range is not asked here: the next hit step tests the reach.
+    /// </summary>
+    [OriginalFunction(0x432990, OriginalFunctionScope.Partial)]
+    public static bool FiresOn(bool roundActive, bool supplied, bool backingOff, bool attackPossible) => !roundActive && supplied && !backingOff && attackPossible;
 
     /// <summary>The hit found the target out of range or behind cover: the attack ends without damage.</summary>
     public static AttackPlayback Abort(AttackPlayback playback) => playback with { Playing = false };

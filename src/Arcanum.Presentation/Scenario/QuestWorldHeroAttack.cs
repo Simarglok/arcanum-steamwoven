@@ -1,6 +1,7 @@
 using Arcanum.Data.Area;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 
@@ -21,6 +22,11 @@ public sealed partial class QuestWorld
     public bool AutoAttack { get; set; } = true;
 
     private const int AttackSwingMs = 200;
+
+    /// <summary>The attack animation the hero's swings play (frames, action frame, pause and weapon slot), for a bow, pistol or rifle that fires on; null: the fixed time, one blow a swing.</summary>
+    public AttackClip? HeroAttackClip { get; set; }
+
+    private AreaAttackPlayer? _heroSwing;
 
     /// <summary>The viewer's Alt click on the object <paramref name="key"/> in combat mode (Shift: no walk): the attack goal starts, and <see cref="Frames"/> plays it. The click's decision is returned.</summary>
     public AreaHeroObjectClick AttackClick(AreaObjectKey key, bool shift = false)
@@ -128,7 +134,7 @@ public sealed partial class QuestWorld
             return null;
         }
 
-        public bool AttackWalkInReach(string target) => Goal(target) is { } goal && AreaHeroAttackSteps.WalkInReach(Live, world.Session, Grid, goal, out _);
+        public bool AttackWalkInReach(string target, CellCoord cell) => Goal(target) is { } goal && AreaHeroAttackSteps.WalkInReach(Live, world.Session, Grid, goal, cell, out _);
 
         public void HeroFaceAttack(string target)
         {
@@ -142,13 +148,30 @@ public sealed partial class QuestWorld
             if (Goal(target) is null) return null;
             // ARC-DEV-4726: the attack's start charges its action points in a round, as the viewer's.
             if (world._round is { } round && world.Session.QueryHeroAttack() is { } hero && !round.ChargeAttack(hero, throws: false)) return null;
-            return new(AttackSwingMs, AttackSwingMs);
+            world._heroSwing = null;
+            if (world.HeroAttackClip is not { } clip) return new(AttackSwingMs, AttackSwingMs);
+            world._heroSwing = new(clip, world._hostMs);
+            world._heroAttack!.SwingWeapon = AreaHeroAttackSteps.WieldedWeapon(world.Session);
+            return AiAttackSwing.Of(clip, RealTimeCombatRules.Schedule(clip));
+        }
+
+        public AttackFireOn? HeroFireOnTiming(string target) => Goal(target) is null ? null : world._heroSwing?.FireOnTiming;
+
+        public bool HeroFiresOn(string target)
+        {
+            if (Goal(target) is not { } goal || world._heroSwing is not { } swing || !AreaHeroAttackSteps.FiresOn(Live, world.Session, Grid, goal)) return false;
+            HeroFaceAttack(target);
+            swing.FireOn(world._hostMs);
+            return true;
         }
 
         public void HeroAttackHit(string target)
         {
-            if (Goal(target) is { } goal && AreaHeroBlows.Hit(Live, world.Session, goal, world.HeroCell) == AreaHeroHitStep.OutOfReach)
+            if (Goal(target) is { } goal && (!InAttackReach(target) || AreaHeroBlows.Hit(Live, world.Session, goal, world.HeroCell) == AreaHeroHitStep.OutOfReach))
+            {
+                world._heroSwing?.Abort();
                 world.Note(new("hero-attack-stopped", target, "the target is out of reach"));
+            }
         }
 
         public bool HeroAttackRepeats(string target)

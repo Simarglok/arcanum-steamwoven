@@ -71,6 +71,11 @@ public static class SessionNpcPlacement
         return (new CellCoord((int)x, (int)y), (NeighborDirection)facing);
     }
 
+    /// <summary>The places among <paramref name="fields"/> (a session's object fields, or a save's), by entity (ordinal). A value outside the packing is left out.</summary>
+    public static IReadOnlyList<(string Entity, SessionMapId Map, CellCoord World, NeighborDirection Facing)> Places(IEnumerable<SessionObjectField> fields) =>
+        [.. fields.Where(field => field.Property == Property).Select(field => (Field: field, Placed: Decode(field.Value))).Where(one => one.Placed is not null)
+            .Select(one => (one.Field.Entity, one.Field.Map, one.Placed!.Value.World, one.Placed.Value.Facing)).OrderBy(one => one.Entity, StringComparer.Ordinal)];
+
     /// <summary>The map change key of the NPC's recorded place.</summary>
     public static MapChangeKey Key(string entity) => MapChangeKey.ForEntity(entity, Property);
 }
@@ -112,16 +117,12 @@ public sealed partial class GameSessionOwner
         return null;
     }
 
-    /// <summary>The places recorded on one map, by entity (ordinal). A value outside the packing is left out.</summary>
-    public IReadOnlyList<SessionNpcPlace> QueryNpcPlaces(SessionMapId map)
+    /// <summary>The places recorded on <paramref name="map"/> (null: on every map), by entity (ordinal). A value outside the packing is left out.</summary>
+    public IReadOnlyList<SessionNpcPlace> QueryNpcPlaces(SessionMapId? map = null)
     {
         ThrowIfDisposed();
-        return QueryMapChanges(map)
-            .Where(change => change.Key.Scope == MapChangeScope.Entity && change.Key.Property == SessionNpcPlacement.Property && change.Key.Entity is not null)
-            .OrderBy(change => change.Key.Entity, StringComparer.Ordinal)
-            .Select(change => (Change: change, Placed: SessionNpcPlacement.Decode(change.Value)))
-            .Where(pair => pair.Placed is not null)
-            .Select(pair => new SessionNpcPlace(pair.Change.Key.Entity!, map, pair.Placed!.Value.World, pair.Placed.Value.Facing, QueryNpcOffset(pair.Change.Key.Entity!))).ToArray();
+        return SessionNpcPlacement.Places(_maps.MobileFields().Where(field => map is null || field.Map == map))
+            .Select(one => new SessionNpcPlace(one.Entity, one.Map, one.World, one.Facing, QueryNpcOffset(one.Entity))).ToArray();
     }
 
     /// <summary>ARC-RENDER-5384: the pixel offset recorded for the NPC, or null when none is (or the value is unreadable).</summary>

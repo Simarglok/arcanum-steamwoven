@@ -231,6 +231,7 @@ public sealed class AreaConversationHost
     /// (the readings are in docs/research/dialog-triage-4601.md, "#4581"). <paramref name="row"/> is its built row (<see cref="AreaCreatedCritters"/>); its dialog state is kept under
     /// its entity on the shown map. A critter already listed is returned as it is; null for a row with no dialog script, and for one whose stored
     /// dialog state cannot be read (<paramref name="refusal"/> names it that once, as <see cref="AdmitVisitor"/>).
+    /// An NPC of the map's own rows that stands in the shown window while its first cell is outside it (<see cref="AreaOutsideBodies"/>) is listed the same way.
     /// </summary>
     public AreaSpeaker? AdmitCreated(AreaObjectRecord row, out string? refusal)
     {
@@ -238,7 +239,7 @@ public sealed class AreaConversationHost
         refusal = null;
         var entity = AreaConversationState.EntityId(row);
         if (_speakers.FirstOrDefault(listed => listed.Row.Key == row.Key) is { } known) return known;
-        if (_refusedVisitors.ContainsKey(entity) || SpeakerOf(row, _speakers.Count) is not { } speaker) return null;
+        if (_refusedVisitors.ContainsKey(entity) || SpeakerOf(row, _speakers.Count, ring: true) is not { } speaker) return null;
         try { State.Admit(speaker.Index, entity, Scope(row), _map, _party && _companions(speaker) is not null, row); }
         catch (ArgumentException exception)
         {
@@ -277,10 +278,10 @@ public sealed class AreaConversationHost
         return speaker;
     }
 
-    // The speaker a row is: an NPC with a dialog script (point of slot 31) at a known cell, else null.
-    private static AreaSpeaker? SpeakerOf(AreaObjectRecord row, int index)
+    // The speaker a row is: an NPC with a dialog script (point of slot 31) at a known cell, else null. One of the sectors around a window is asked for by name only (`ring`): it is listed once it stands in the window.
+    private static AreaSpeaker? SpeakerOf(AreaObjectRecord row, int index, bool ring = false)
     {
-        if (row.Type != 16 || row.Scope != AreaScope.Core || row.WorldX is not { } x || row.WorldY is not { } y) return null;
+        if (row.Type != 16 || row.Scope != AreaScope.Core && !(ring && row.Scope == AreaScope.Context) || row.WorldX is not { } x || row.WorldY is not { } y) return null;
         return DialogScript(row) is { } script ? new AreaSpeaker(index, row, script, x, y) : null;
     }
 

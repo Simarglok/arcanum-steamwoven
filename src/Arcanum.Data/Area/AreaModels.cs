@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Collections.ObjectModel;
 
 namespace Arcanum.Data.Area;
@@ -331,7 +332,14 @@ public enum AreaSectorSelection { TownmapComponent, AllSectors, Window }
 public sealed record AreaWindowSector(AreaSectorCoordinate Coordinate, AreaScope Scope, AreaInputKey? Template, string? TemplatePath = null);
 
 /// <summary>ARC-DATA-032: the sectors a window plan loads, around its <see cref="AreaSourcePlan.Start"/>.</summary>
-public sealed record AreaWindow(IReadOnlyList<AreaWindowSector> Sectors);
+public sealed record AreaWindow(IReadOnlyList<AreaWindowSector> Sectors)
+{
+    /// <summary>The identities (<see cref="AreaObjectKey.ObjectIdSha256"/>) of the NPCs that stand in these sectors though their map data puts them in another one: their rows, and the items they hold, are read as context.</summary>
+    public IReadOnlySet<string> Guests { get; init; } = FrozenSet<string>.Empty;
+}
+
+/// <summary>Where the game being played last left an NPC of a map's data: the runtime map, the NPC's identity (<see cref="AreaObjectKey.ObjectIdSha256"/>) and the world cell.</summary>
+public sealed record AreaObjectPlace(int RuntimeMap, string ObjectIdSha256, long X, long Y);
 
 public sealed class AreaLoaderOptions
 {

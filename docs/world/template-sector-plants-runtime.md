@@ -97,9 +97,9 @@ switch takes effect at once (the vicinity's list cap follows the run's script ru
 - The 15 own sector files that attach 30285 now run too; other use, tile and sector scripts that were refused only for random, loops,
   the vicinity or a counter index above 3 run as well (the real-data recount is in the [area map mode](../rendering/area-map-mode.md#tile-and-sector-scripts-arc-script-017)).
 - How the original saves created objects for a template sector (its sector differences) is not modelled; the session keeps them.
-- Only a window lists template sectors: a map loaded whole loads its own sector files only (K'na Tha's 548 generated sectors are not
-  loaded, so nobody can enter them yet, [#6436](https://github.com/Simarglok/arcanum-steamwoven/issues/6436); the ring next to its own files is
-  [drawn](whole-map-plans.md#sectors-drawn-around-a-whole-map-arc-render-3179)).
+- Only a window lists template sectors. Every installed map whose player can leave its own sector files opens as one
+  ([which maps](whole-map-plans.md#which-maps-open-as-a-window-arc-world-6436)): K'na Tha's 548 generated sectors, all with script 30285, run it as the main map's do. A map loaded whole
+  has none he can enter.
 - Region admission follows a loop end back to every loop for of the script, reachable or not (on the safe side: it may refuse, never
   admit wrongly).
 - Tile scripts still run for the player only.

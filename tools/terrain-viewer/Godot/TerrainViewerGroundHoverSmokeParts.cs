@@ -42,7 +42,7 @@ public partial class ViewerToolsApp
             Vector2? point = null;
             for (var y = rect.Position.Y; y < rect.End.Y && point is null; y++)
                 for (var x = rect.Position.X; x < rect.End.X && point is null; x++)
-                    if (AreaObjectAtScreen(new Vector2(x, y)) == key) point = new Vector2(x, y);
+                    if (AreaObjectAtScreen(new Vector2(x, y), mask: 0) == key) point = new Vector2(x, y);
             require(point is not null, $"ground: a pixel of {entity} is picked: body {body} on the screen {rect}, at its middle roof {AreaRoofHit(rect.GetCenter())}, "
                 + $"without roofs {(AreaObjectAtScreen(rect.GetCenter(), roofs: false) is { } front ? HoverIndex()!.Name(front) : "nothing")}, commands {AreaMovingCommands()?.Count(c => c.Identity == key)}, in the index {HoverIndex()!.Contains(key)}");
             HoverAtForSelfTest(null);

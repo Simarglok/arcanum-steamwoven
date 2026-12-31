@@ -271,7 +271,9 @@ public partial class AreaCharacterSheetPageView : Control
             if (width > 0 && Art(AreaCharacterSheetPagesLayout.GaugeArt) is { } gauge)
             {
                 var (gx, gy) = AreaCharacterSheetPagesLayout.Gauge(row);
-                DrawTextureRectRegion(gauge, new Rect2(gx, gy, width, AreaCharacterSheetPagesLayout.GaugeHeight), new Rect2(0, 0, width, AreaCharacterSheetPagesLayout.GaugeHeight));
+                var place = new Rect2(gx, gy, width, AreaCharacterSheetPagesLayout.GaugeHeight);
+                if (AreaKitGauges.Item(AreaCharacterSheetPagesLayout.GaugeArt, place, this, (0, width, AreaCharacterSheetPagesLayout.GaugeWidth)) is { } kit) _stones.Add(kit);
+                else DrawTextureRectRegion(gauge, place, new Rect2(0, 0, width, AreaCharacterSheetPagesLayout.GaugeHeight));
             }
             if (ReadOnly) continue;
             DrawSign(AreaCharacterSheetPagesLayout.SkillMinusArt, AreaCharacterSheetPagesLayout.SkillMinus(row), new(AreaPageHit.SkillMinus, row));
