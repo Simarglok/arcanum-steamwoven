@@ -101,7 +101,7 @@ public partial class ViewerToolsApp
         var paned = false;
         if (SpellMapActive)
         {
-            await FreeVoicesAsync(4);
+            await FreeVoicesAsync(6); // both clicks and the entry between them: a wait after that entry could outlast its quiet time
             await Click(panel.ButtonCentreForSelfTest(AreaBarButton.Spells));
             await Frames(1);
             Require(_spellPane?.Shown == true && _messageLog.PaneMode && view.ShownTextForSelfTest() == "" && !view.BackgroundShownForSelfTest(), "Spells took the window");
@@ -120,7 +120,6 @@ public partial class ViewerToolsApp
             Require(!_messageLog.PaneMode && panel.HoverTextForSelfTest() == "" && view.ShownTextForSelfTest() == Line(4), "the rest on the clock gave the window to the log without the clock's line");
             Move(empty + new Vector2(0, 30) * panel.Factor); Rest();
             Require(_messageLog.PaneMode, "and back over the strip to the pane");
-            await FreeVoicesAsync(4);
             await Click(panel.ButtonCentreForSelfTest(AreaBarButton.Spells));
             await Frames(1);
             Require(!_messageLog.PaneMode && view.ShownTextForSelfTest() == Line(4), "Spells up: the entry shows again");
