@@ -56,8 +56,9 @@ internal sealed class AreaHdFontRaster
             _server.ShapedTextShape(shaped);
             if (_server.ShapedTextGetGlyphCount(shaped) != 1) return null;
             // The engine gives a glyph only in an array, whose count, index and walk are not safe (ChildNodes). The greatest of one entry is that entry, and asking for it passes the engine a copy on the stack.
+            // Asked of the untyped array: in 4.7.2 the typed one never releases what the engine hands it.
             var glyphs = _server.ShapedTextGetGlyphs(shaped);
-            var glyph = glyphs.Max();
+            var glyph = ((Godot.Collections.Array)glyphs).Max().AsGodotDictionary();
             GC.KeepAlive(glyphs);
             var index = (int)glyph["index"];
             var font = (Rid)glyph["font_rid"];

@@ -473,7 +473,8 @@ its two frames.
   passes such a pointer too, writes through it and is not repaired in 4.8. That fits the crashes on the finalizer thread
   ([#2680](https://github.com/Simarglok/arcanum-steamwoven/issues/2680)), which is a hypothesis: none of those was read this way.
 - **What we avoid.** `Count` is what fails, and with it every `foreach`, LINQ call, index, `Contains` and `IndexOf` of an `Array`. `Dictionary` and
-  the array's `Add`, `Clear`, `Max` pass the engine a copy on the stack and are safe. The client and the smoke and test code walk nodes with `ChildNodes`
+  the array's `Add`, `Clear`, `Max` pass the engine a copy on the stack and are safe
+  from the move; the typed `Array<T>.Max` never releases the entry it is given, so ask the untyped array. The client and the smoke and test code walk nodes with `ChildNodes`
   (`ChildList`, `Descendants`), which makes no engine array. The connected pads, which the world asks for in every frame, are kept in `ConnectedPads`: read once
   at the start, then changed by the engine's connection signal. The HD font reader (`AreaHdFontRaster.Shape`) takes the one glyph out of
   `ShapedTextGetGlyphs` with `Max`, after `ShapedTextGetGlyphCount` said there is one ([#6845](https://github.com/Simarglok/arcanum-steamwoven/issues/6845)).

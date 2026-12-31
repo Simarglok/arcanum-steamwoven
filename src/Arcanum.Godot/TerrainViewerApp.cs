@@ -567,7 +567,8 @@ public partial class TerrainViewerApp : Node
         _cache.Dispose();
         // ARC-DEV-032: the main app (not a self-test's child) removes the automated run's own folder after its last save.
         if (!SelfTestBootstrap) ViewerAutomatedStorage.Delete();
-        if (!SelfTestBootstrap) { BugReportLogger.Remove(); ConnectedPads.Stop(); }
+        if (!SelfTestBootstrap) BugReportLogger.Remove();
+        if (_mainScene || !SelfTestBootstrap) ConnectedPads.Stop(); // a settings test of the main app turns the flag on later
         // ARC-DEV-3304: last, after everything above let go of its engine objects.
         if (_mainScene) ViewerEngineTeardown.Run();
     }
