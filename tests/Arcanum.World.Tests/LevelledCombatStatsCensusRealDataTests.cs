@@ -123,7 +123,7 @@ public sealed class LevelledCombatStatsCensusRealDataTests
                 for (var level = session.QueryNpcAdvancement(input.Loaded).Sheet.Level; level < target; level++)
                     if (session.LevelFollower(session.Version, input.Loaded, input.Modifiers, new(level, level + 1)).Disposition != GameSessionDisposition.Changed) break;
                 var sheet = session.QueryNpcAdvancement(input.Loaded).Sheet;
-                var view = AreaNpcSheet.Build(session, who, fields, input, null, null, AreaHoverIndex.TextProfile)!.View;
+                var view = AreaNpcSheet.Build(session, who, fields, input, null, null, null, AreaHoverIndex.TextProfile)!.View;
                 var fight = session.Levelled(build);
                 var state = session.QueryLife(build.Target).View!.Record.State;
                 sheets++;

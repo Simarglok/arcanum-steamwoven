@@ -79,6 +79,26 @@ public sealed class AreaDollRatingsTests
         Assert.IsNull(host.DollRatings(session, "oid:unknown"));
     }
 
+    /// <summary>The sheet and the doll read one display form of 0x43D6D0: the same five resistances for the same NPC, dressed and after its armour broke.</summary>
+    [TestMethod]
+    public void TheSheetsResistancesAreTheDollsForTheSameNpc()
+    {
+        using var session = ConversationSessionFixture.Create();
+        var (host, inventory) = Host();
+        Assert.AreEqual(GameSessionFailure.None, inventory.Attach(session));
+        var guard = Entity(0);
+        var fields = host.Fields(guard)!;
+        int[] Sheet() => [.. AreaNpcSheet.Build(session, "guard", fields, AreaAdvancement.Npc(session, guard, fields, _ => null)!.Value, null, host.Worn(session, guard), null, AreaHoverIndex.TextProfile)!
+            .View.Resistances.Select(line => line.Value)];
+        int[] Doll() => host.DollRatings(session, guard)!.Detail is { } detail ? [detail.Normal, detail.Magic, detail.Fire, detail.Poison, detail.Electrical] : [];
+        CollectionAssert.AreEqual(new[] { 20, 0, 0, 20, 0 }, Sheet(), "the armour's normal resistance 20 and the constitution's poison bonus");
+        CollectionAssert.AreEqual(Doll(), Sheet());
+        var wear = host.WornItems(session, 1, guard)!;
+        Assert.AreEqual(GameSessionDisposition.Changed, session.DamageItem(session.Version, Entity(1), wear[EquipmentSlot.Armor].Baseline, ItemDurabilityLimits.MaxDamageStep).Disposition);
+        CollectionAssert.AreEqual(new[] { 0, 0, 0, 20, 0 }, Sheet(), "the broken armour is off");
+        CollectionAssert.AreEqual(Doll(), Sheet());
+    }
+
     /// <summary>ARC-COMBAT-5591 (0x464630 reads the skill and the damage bonus through the one getter 0x4B0490): a levelled follower's doll shows what it strikes with now, the saved sheet's, not the recruit's.</summary>
     [TestMethod]
     public void TheRatingsOfALevelledFollowerFollowItsSavedSheet()

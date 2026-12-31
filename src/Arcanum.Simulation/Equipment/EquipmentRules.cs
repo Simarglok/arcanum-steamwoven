@@ -187,6 +187,17 @@ public static class EquipmentRules
         return moves;
     }
 
+    /// <summary>
+    /// A worn item as the display form of the armour class (0x43D880) and the resistances (0x43D6D0) counts it, their identified-only argument: a magickal item (complexity above 0) that is
+    /// not <paramref name="identified"/> (0x464370) gives none of its magic adjustments; an item of a neutral or technological complexity always gives them.
+    /// </summary>
+    public static EquipmentItem Displayed(EquipmentItem item, bool identified)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return identified || item.MagickTechComplexity <= 0 || item.Armor is not { } armor ? item
+            : item with { Armor = armor with { MagicAcAdjustment = 0, MagicResistances = EquipmentResistances.None } };
+    }
+
     /// <summary>The worn items' resistance adjustments (the worn part of the source's 0x43D6D0): every worn
     /// armour item's adjustment plus its magic adjustment for this wearer, per type. The base, the poison bonus of
     /// constitution, effects and the 0..95 clamp are the caller's.</summary>

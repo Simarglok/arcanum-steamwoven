@@ -1970,10 +1970,10 @@ area (exterior, cave and `--area-map`). It shows what the original sheet of the 
 - the eight derived stats (carry weight, damage bonus, AC adjustment, speed, heal rate, poison recovery, reaction
   modifier, max followers) at their effective value; max followers is the party rules' value (`QueryHeroPartySide`), with
   the follower the stat getter (0x4B0490, ledger AP4) adds at Persuasion training Expert or Master (ARC-COMBAT-5702);
-- the five resistances (normal, magick, fire, poison, electrical) clamped to 0..95: worn armour and the constitution
-  bonus to poison `5 × (CN − 4)` only. **Partial:** the session has no base resistance field, effect changes of
-  resistances (a half-orc's +10 poison, a half-ogre's +10 normal) are inert in the session, and every worn item counts as
-  identified.
+- the five resistances (normal, magick, fire, poison, electrical) in the display form of the original (0x43D6D0, ledger
+  [R6865-1](../research/ledger/ARC-UI-6865.md)), which the armour rating of the inventory's doll reads too: the stored
+  values, the worn armour, the constitution's bonus to poison `5 × (CN − 4)` and the effects, 0 to 95. A magickal item
+  that is not identified adds only its plain part.
 
 The sheet opens from the world only (no palette, dialog, inventory window or UI focus), never for a dead hero (the
 original refuses it) and only with `--hero` (without a hero the status line says so). Like the inventory window it is

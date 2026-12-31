@@ -1,6 +1,7 @@
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation;
 
 namespace Arcanum.World;
@@ -55,13 +56,10 @@ public sealed record AreaCharacterSheetBuild(AreaSheetRefusal Refusal, AreaChara
 /// the effective value of each primary stat with its effect mark, the derived stats at their effective value, each
 /// resistance as 0x43D6D0 computes it for display, hit points and fatigue against their maxima, level,
 /// experience to the next level (<see cref="ExperienceRules.ToNextLevel"/>), the unspent points, alignment and aptitude.
-/// Resistances are partial: the session models only worn armour and the constitution bonus to poison (no base resistance
-/// field, effect changes of resistances are inert in the session, every worn item counts as identified).
+/// The resistances are the display form the doll's armour rating reads too: an unidentified magickal item's magic adjustments are left out.
 /// </summary>
 public static class AreaCharacterSheet
 {
-    /// <summary>The resistance clamp of 0x43D6D0 for a PC.</summary>
-    public const int MaxResistance = 95;
 
     private static readonly CharacterStat[] PrimaryOrder =
     [
@@ -84,10 +82,12 @@ public static class AreaCharacterSheet
     }
 
     /// <summary>The hero's sheet, or the refusal.</summary>
+    /// <param name="identified">Whether the item worn in a slot counts as identified (<see cref="AreaCombatHost.HeroIdentified"/>): the resistance lines leave out the magic of one that does not.</param>
     [OriginalFunction(0x55A240, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x55B1B0, OriginalFunctionScope.Partial)]
-    public static AreaCharacterSheetBuild Build(GameSessionOwner session)
+    public static AreaCharacterSheetBuild Build(GameSessionOwner session, Func<EquipmentSlot, bool> identified)
     {
+        ArgumentNullException.ThrowIfNull(identified);
         var refusal = Refusal(session);
         if (refusal != AreaSheetRefusal.None) return new(refusal, null);
         var hero = session.QueryHero()!;
@@ -104,11 +104,9 @@ public static class AreaCharacterSheet
         // ARC-COMBAT-5721 (0x55EC90, ledger CS7, AP5): the alignment line reads the stat getter, the effects over the stored value, then divides.
         var alignment = session.QueryHeroScriptStat(GameSessionOwner.ScriptStatAlignment)!.Value;
         var secondary = SecondaryOrder.Select(stat => new AreaSheetValue(Label(stat), stat == CharacterStat.MaxFollowers ? maxFollowers : stats.GetEffective(stat))).ToArray();
-        var worn = session.QueryHeroEquipmentCombat()!.Resistances;
-        // object_get_resistance (0x43D6D0, ledger EQ8): the worn armour and the constitution bonus to poison (only when positive) under the durable effects' resistance changes
-        // (ARC-UI-1145, the same function the hero's doll rating and attacks read), then clamped.
-        var shown = session.QueryHeroSheetResistances(worn, stats.GetEffective(CharacterStat.Constitution));
-        AreaSheetValue Resistance(string label, int value) => new(label, Math.Clamp(value, 0, MaxResistance));
+        // The display form of 0x43D6D0 (ledger EQ8), the same read as the doll's armour rating.
+        var shown = session.QueryHeroDisplayResistances(identified, stats.GetEffective(CharacterStat.Constitution));
+        AreaSheetValue Resistance(string label, int value) => new(label, value);
         var resistances = new[]
         {
             Resistance("Normal", shown.Damage.Normal), Resistance("Magick", shown.Magic), Resistance("Fire", shown.Damage.Fire),

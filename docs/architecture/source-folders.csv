@@ -230,6 +230,7 @@ World,AreaWindowJumpTraps.cs,Traps
 World,AreaWindowRouteSteer.cs,Navigation
 World,AreaWispGlows.cs,Lighting
 World,AreaWorldMap.cs,Travel
+World,AreaWornIdentity.cs,Combat
 World,AreaWrittenCritterFields.cs,Character
 World,CrashSiteProfile.cs,Maps
 World,DiagnosticActorMotion.cs,Movement

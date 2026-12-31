@@ -5,6 +5,7 @@ using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
+using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Skills;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -38,7 +39,7 @@ public sealed class AreaNpcSheetTests
     private static AreaNpcSheetPages Build(GameSessionOwner session, CombatFields fields, AreaLife? life = null)
     {
         var loaded = AreaAdvancement.Npc("virgil", fields, Effect)!.Value;
-        return AreaNpcSheet.Build(session, "Virgil", fields, loaded, life, null, AreaHoverIndex.TextProfile)!;
+        return AreaNpcSheet.Build(session, "Virgil", fields, loaded, life, null, null, AreaHoverIndex.TextProfile)!;
     }
 
     /// <summary>The follower's pages for a test of another window over them.</summary>
@@ -82,9 +83,9 @@ public sealed class AreaNpcSheetTests
         using var session = Session();
         var fields = Npc();
         var loaded = AreaAdvancement.Npc("oid:virgil", fields, Effect)!.Value;
-        Assert.AreEqual(62, AreaNpcSheet.Build(session, "Virgil", fields, loaded, null, null, AreaHoverIndex.TextProfile)!.AutoLevelScheme);
+        Assert.AreEqual(62, AreaNpcSheet.Build(session, "Virgil", fields, loaded, null, null, null, AreaHoverIndex.TextProfile)!.AutoLevelScheme);
         Assert.AreEqual(GameSessionDisposition.Changed, session.SetAutoLevelScheme(session.Version, SessionSchemeTarget.ForNpc(loaded.Loaded), 70).Disposition);
-        Assert.AreEqual(70, AreaNpcSheet.Build(session, "Virgil", fields, loaded, null, null, AreaHoverIndex.TextProfile)!.AutoLevelScheme);
+        Assert.AreEqual(70, AreaNpcSheet.Build(session, "Virgil", fields, loaded, null, null, null, AreaHoverIndex.TextProfile)!.AutoLevelScheme);
     }
 
     private static int Speed(AreaNpcSheetPages pages) => pages.View.Secondary.Single(value => value.Label == AreaCharacterSheet.Label(CharacterStat.Speed)).Value;
@@ -97,7 +98,7 @@ public sealed class AreaNpcSheetTests
         const string entity = "oid:virgil";
         var fields = Npc();
         var loaded = AreaAdvancement.Npc(entity, fields, Effect)!.Value;
-        int Shown() => Speed(AreaNpcSheet.Build(session, "Virgil", fields, loaded, null, null, AreaHoverIndex.TextProfile)!);
+        int Shown() => Speed(AreaNpcSheet.Build(session, "Virgil", fields, loaded, null, null, null, AreaHoverIndex.TextProfile)!);
         Assert.AreEqual(8, Shown(), "nobody holds the spell: no shift");
         const int flag = 0x4000000;
         Assert.AreNotEqual(GameSessionDisposition.Rejected, session.WriteObjectFlag(session.Version, "pc", SessionObjectFlagField.Spell, flag, true).Disposition);
@@ -121,7 +122,7 @@ public sealed class AreaNpcSheetTests
         EffectRule? Rules(int number) => number == 216 ? new(216, true, [Align(-50)]) : Effect(number);
         AreaSpellCasterHost.AttachNpcEffectRules(session, Rules);
         int Line(string id, CombatFields fields) =>
-            AreaNpcSheet.Build(session, "Virgil", fields, AreaAdvancement.Npc(session, id, fields, Rules)!.Value, null, null, AreaHoverIndex.TextProfile)!.View.Alignment;
+            AreaNpcSheet.Build(session, "Virgil", fields, AreaAdvancement.Npc(session, id, fields, Rules)!.Value, null, null, null, AreaHoverIndex.TextProfile)!.View.Alignment;
         Assert.AreEqual(-25, Line(entity, plain), "the stored -250");
         Assert.AreEqual(-30, Line("oid:placed", plain with { Critter = plain.Critter! with { Effects = [new(216, 5)] } }), "an effect its map data stores");
         var target = SessionCritterCombat.From(entity, plain).Combat!.Target;
@@ -157,7 +158,7 @@ public sealed class AreaNpcSheetTests
         AreaSpellCasterHost.AttachNpcEffectRules(session, Rules);
         var loaded = AreaAdvancement.Npc(entity, fields, Rules)!.Value;
         var build = SessionCritterCombat.From(entity, fields).Combat!;
-        AreaCharacterSheetView View() => AreaNpcSheet.Build(session, "Virgil", fields, loaded, null, null, AreaHoverIndex.TextProfile)!.View;
+        AreaCharacterSheetView View() => AreaNpcSheet.Build(session, "Virgil", fields, loaded, null, null, null, AreaHoverIndex.TextProfile)!.View;
         void SameAsTheFight(string when)
         {
             var state = session.QueryLife(build.Target).View!.Record.State;
@@ -166,7 +167,7 @@ public sealed class AreaNpcSheetTests
             CollectionAssert.AreEqual(AreaStatsPage.StatOrder.Select(stat => fight.EffectiveStat(stat, state)).ToArray(), View().Stats.Select(line => line.Value).ToArray(), when);
         }
         // Strength 9 and the other stats 8 give 4500, 0, -2, 8, 3, 8, the reaction of beauty 8 and 2; the effect adds its changes.
-        var bare = AreaNpcSheet.Build(session, "Virgil", plain, AreaAdvancement.Npc("oid:other", plain, Effect)!.Value, null, null, AreaHoverIndex.TextProfile)!.View.Secondary.Select(line => line.Value).ToArray();
+        var bare = AreaNpcSheet.Build(session, "Virgil", plain, AreaAdvancement.Npc("oid:other", plain, Effect)!.Value, null, null, null, AreaHoverIndex.TextProfile)!.View.Secondary.Select(line => line.Value).ToArray();
         CollectionAssert.AreEqual(bare.Zip([700, 3, 4, -2, 2, 5, 6, 1], (value, change) => value + change).ToArray(), View().Secondary.Select(line => line.Value).ToArray());
         Assert.AreEqual(6, View().Secondary[3].Value, "speed 8 - 2");
         SameAsTheFight("the recruit");
@@ -212,7 +213,7 @@ public sealed class AreaNpcSheetTests
         if (saved) Assert.AreEqual(GameSessionDisposition.Changed, session.SetAutoLevelScheme(session.Version, SessionSchemeTarget.ForNpc(Loaded().Loaded), 70).Disposition);
         int[] Levels(string when)
         {
-            var page = AreaNpcSheet.Build(session, "Virgil", fields, Loaded(), null, null, AreaHoverIndex.TextProfile)!.Skills.Rows.OrderBy(row => row.Skill).Select(row => row.Level).ToArray();
+            var page = AreaNpcSheet.Build(session, "Virgil", fields, Loaded(), null, null, null, AreaHoverIndex.TextProfile)!.Skills.Rows.OrderBy(row => row.Skill).Select(row => row.Level).ToArray();
             var state = session.QueryLife(build.Target).View!.Record.State;
             foreach (var skill in Enum.GetValues<CombatSkill>())
                 Assert.AreEqual(session.Levelled(build).SkillValues(skill, state).Level, page[(int)SkillRules.Of(skill)], $"{when}: {skill}");
@@ -260,12 +261,57 @@ public sealed class AreaNpcSheetTests
     }
 
     [TestMethod]
-    public void The_resistances_are_the_stored_ones_with_the_constitution_bonus_and_no_worn_armour()
+    public void The_resistances_of_an_npc_that_wears_nothing_are_the_stored_ones_with_the_constitution_bonus()
     {
         using var session = Session();
         var resist = Build(session, Npc()).View.Resistances;
         CollectionAssert.AreEqual(new[] { "Normal", "Magick", "Fire", "Poison", "Electrical" }, resist.Select(value => value.Label).ToArray(), "the sheet's order");
         CollectionAssert.AreEqual(new[] { 10, 20, 5, 20, 0 }, resist.Select(value => value.Value).ToArray(), "poison has 5 × (8 − 4) from the constitution");
+    }
+
+    // An NPC row's NPC record, without which the combat builds no values, and its stored resistances (normal, fire, electrical, poison, magic).
+    private static CombatFields Fighter(uint flags, params int[] resistances)
+    {
+        var fields = Npc(flags) with { Npc = new CombatNpcFields(0, 0, 0, 0, 0, 0, 0, [new(0, 0), new(0, 0), new(0, 0), new(0, 0), new(0, 0)]) };
+        return fields with { Object = fields.Object with { Resistances = resistances } };
+    }
+
+    private static int[] Lines(GameSessionOwner session, CombatFields fields, params AreaNpcWornItem[] worn) =>
+        [.. AreaNpcSheet.Build(session, "Virgil", fields, AreaAdvancement.Npc("oid:virgil", fields, Effect)!.Value, null, worn, null, AreaHoverIndex.TextProfile)!.View.Resistances.Select(value => value.Value)];
+
+    // A body armour of every size; its stored adjustments are 20 normal, 1 fire, 2 electrical, 3 poison, 4 magic, its magic ones 30 each.
+    private static AreaNpcWornItem Coat(int complexity, uint itemFlags = 0) => new(EquipmentSlot.Armor, "oid:coat",
+        new(CombatFieldOrigin.AreaObject, new CombatObjectFields(7, 8114, 0, 0, 0, 0, 0, 10, 0, 0, 4, [0, 0, 0, 0, 0], 0),
+            new CombatItemFields(itemFlags, 1, 1, 0, complexity, 0, (int)EquipmentSlot.Armor, [10000, 10000, 10000, 10000, 10000], 0, 0, CombatItemArt.ItemArtType << 28, 0),
+            null, null, new CombatArmorFields(CombatArmorFlags.SizeSmall | CombatArmorFlags.SizeMedium | CombatArmorFlags.SizeLarge, 0, 0, [20, 1, 2, 3, 4], [30, 30, 30, 30, 30], 0, 0, 0), null, null, null), default!);
+
+    /// <summary>0x55B1B0 prints the display form of 0x43D6D0 for whatever critter the sheet shows: the worn armour counts, the magic part of a magickal item only once it is identified.</summary>
+    [TestMethod]
+    public void The_resistance_lines_count_the_worn_armour_and_hide_the_magic_of_an_unidentified_item()
+    {
+        using var session = Session();
+        var fields = Fighter(0, 10, 5, 0, 0, 20);
+        CollectionAssert.AreEqual(new[] { 10, 20, 5, 20, 0 }, Lines(session, fields), "nothing worn: normal, magick, fire, poison, electrical");
+        CollectionAssert.AreEqual(new[] { 30, 24, 6, 23, 2 }, Lines(session, fields, Coat(100)), "an unidentified magickal coat gives its stored adjustments alone");
+        var known = Lines(session, fields, Coat(100, itemFlags: 0x1));
+        for (var i = 0; i < known.Length; i++) Assert.IsTrue(known[i] > Lines(session, fields, Coat(100))[i], $"line {i} of an identified coat has its magic part");
+        CollectionAssert.AreEqual(new[] { 60, 54, 36, 53, 32 }, Lines(session, fields, Coat(0)), "a neutral coat shows both parts, identified or not");
+    }
+
+    /// <summary>0x43D6D0 cuts to 0..95 everyone but an NPC with one of the critter flags 0x2000800C (0x45F730), whether or not the combat can build it.</summary>
+    [TestMethod]
+    [DataRow(0x4u)]
+    [DataRow(0x8u)]
+    [DataRow(0x8000u)]
+    [DataRow(0x20000000u)]
+    public void The_resistance_lines_of_a_monstrous_npc_are_not_cut(uint flag)
+    {
+        using var session = Session();
+        int[] stored = [-10, 150, 0, 100, 120];
+        CollectionAssert.AreEqual(new[] { 0, 95, 95, 95, 0 }, Lines(session, Fighter(0, stored)), "an ordinary NPC: 0 to 95");
+        CollectionAssert.AreEqual(new[] { -10, 120, 150, 120, 0 }, Lines(session, Fighter(flag, stored)));
+        CollectionAssert.AreEqual(new[] { -10, 120, 150, 120, 0 }, Lines(session, Fighter(flag, stored) with { Npc = null }), "no combat values: the stored lines");
+        CollectionAssert.AreEqual(new[] { 10, 124, 151, 123, 2 }, Lines(session, Fighter(flag, stored), Coat(100)), "with a coat");
     }
 
     /// <summary>ARC-UI-1145 (0x43D6D0, RE2): the lines read the NPC under the effect list the session holds for it, as the combat does: the resistance changes, the Magick line
@@ -277,7 +323,7 @@ public sealed class AreaNpcSheetTests
         // The combat reads an NPC row's NPC record too.
         var fields = Npc() with { Npc = new CombatNpcFields(0, 0, 0, 0, 0, 0, 0, [new(0, 0), new(0, 0), new(0, 0), new(0, 0), new(0, 0)]) };
         var loaded = AreaAdvancement.Npc("oid:virgil", fields, Effect)!.Value;
-        List<int> Lines() => [.. AreaNpcSheet.Build(session, "Virgil", fields, loaded, null, null, AreaHoverIndex.TextProfile)!.View.Resistances.Select(value => value.Value)];
+        List<int> Lines() => [.. AreaNpcSheet.Build(session, "Virgil", fields, loaded, null, null, null, AreaHoverIndex.TextProfile)!.View.Resistances.Select(value => value.Value)];
         CollectionAssert.AreEqual(new[] { 10, 20, 5, 20, 0 }, Lines());
         EffectChange Resist(int attribute, int value) => new(EffectAttributeKind.Resistance, attribute, EffectChangeOperator.Add, value);
         var target = SessionLifeTarget.Critter("oid:virgil", new(), default, [new(300, EffectCause.Spell)]);
@@ -299,7 +345,7 @@ public sealed class AreaNpcSheetTests
         var map = session.QueryActor().Map;
         var fields = Npc();
         var loaded = AreaAdvancement.Npc(entity, fields, Effect)!.Value;
-        AreaNpcSheetPages Pages() => AreaNpcSheet.Build(session, "Virgil", fields, loaded, null, null, AreaHoverIndex.TextProfile)!;
+        AreaNpcSheetPages Pages() => AreaNpcSheet.Build(session, "Virgil", fields, loaded, null, null, null, AreaHoverIndex.TextProfile)!;
         Assert.AreEqual((-25, 40), (Pages().View.Alignment, Pages().View.Experience));
         Assert.AreEqual(GameSessionDisposition.Changed, session.WriteCritterResistance(session.Version, map, entity, 1, 50).Disposition);
         Assert.AreEqual(GameSessionDisposition.Changed, session.WriteCritterResistance(session.Version, map, entity, 4, 60).Disposition);
@@ -406,7 +452,7 @@ public sealed class AreaNpcSheetTests
         const string entity = "oid:virgil";
         var fields = Npc();
         var loaded = AreaAdvancement.Npc(entity, fields, Effect)!.Value;
-        AreaNpcSheetPages Pages(int? portrait) => AreaNpcSheet.Build(session, "Virgil", fields, loaded, null, null, AreaHoverIndex.TextProfile, portrait)!;
+        AreaNpcSheetPages Pages(int? portrait) => AreaNpcSheet.Build(session, "Virgil", fields, loaded, null, null, null, AreaHoverIndex.TextProfile, portrait)!;
         var unled = Pages(77).View;
         Assert.IsFalse(unled.LedByHero);
         Assert.IsNull(unled.PortraitId, "an unled NPC shows no portrait");
