@@ -25,6 +25,7 @@ namespace Arcanum.World;
 public sealed class AreaSpellCastMap : ISpellCastMap
 {
     private const int ObjectFlagsSlot = 18, SpellFlagsSlot = 19, PcType = 15, NpcType = 16;
+    private const int ArtSlot = 0, OffsetXSlot = 2, OffsetYSlot = 3, SceneryFlagsSlot = 36, FlatFlag = 0x4, UnderAllFlag = 0x200;
     private const int DestroyedOrOff = 0x3, OffFlag = 0x2, LockLevelSlot = 37, ResistanceSlot = 30, MagicResistanceIndex = 4;
 
     private readonly GameSessionOwner _session;
@@ -229,7 +230,8 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     // ARC-TECHNOLOGY-5459: a laid trap marker by its session entity (the trapped object of a firing): a trap object on its cell.
     private SpellTargetObject? TrapMarker(string id) =>
         _session.QueryScriptTrapMarker(new SessionMapId(_map), id) is { } marker
-            ? new(id, TrapDeviceRules.ObjectTypeTrap, Location(marker.Cell), HitPoints: 1) : null;
+            // Its prototype's flags without don't-draw, which its spotted mark cleared; without a prototype to read it blocks nothing, as every trap object.
+            ? new(id, TrapDeviceRules.ObjectTypeTrap, Location(marker.Cell), ObjectFlags: Laid(id) is { } laid ? Flags(laid.Row, ObjectFlagsSlot) & ~SpellTargetObject.DontDraw : SpellTargetObject.NoBlock, HitPoints: 1) : null;
 
     // ARC-MAGIC-2556: a junk pile the session made is a container object on its cell (JP1: created from prototype 3043 on the tile), no row of the map's data: the cast host's item lookup
     // places an item of its loot window at it (the item is an object in its holder's inventory, at the holder's location).
@@ -331,12 +333,15 @@ public sealed class AreaSpellCastMap : ISpellCastMap
 
     private GroundState? _groundAt;
 
+    /// <summary>This map's inventory at the session's revision, where the caller already keeps it: the pointer asks for its tile at every revision (ARC-INPUT-6271). Null: read from the session.</summary>
+    public Func<SessionMapInventory?>? Inventory { get; set; }
+
     // Built again when the session's state or its attached seeds changed.
     private GroundState GroundNow()
     {
         var (revision, seeds) = (_session.Version.Revision, _session.QueryInventorySeedGeneration());
         if (_groundAt is { } known && known.Revision == revision && known.Seeds == seeds) return known;
-        var inventory = _session.QueryMapInventory(new SessionMapId(_map));
+        var inventory = Inventory is { } shared ? shared() : _session.QueryMapInventory(new SessionMapId(_map));
         var items = new Dictionary<string, SessionGroundItem>(StringComparer.Ordinal);
         foreach (var lying in inventory?.Ground ?? []) items[lying.Item.Entity] = lying;
         var moved = Moved();
@@ -391,14 +396,37 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     {
         var found = new List<SpellTargetObject>();
         SyncVisitors();
-        // An item lies flat, so it comes before everything that stands; a junk pile stands and was made last (ledger R6244-1).
-        AddLying(found, tile.X, tile.Y, typeMask);
-        if ((typeMask & (1 << PcType)) != 0 && HeroObject() is { } hero && hero.Location == tile) found.Add(hero);
         var placed = _placed();
+        // In the order of their coming: the map's own, what was dropped or laid since, then who walked here and the piles made last (ledger R6244-1).
         Add(found, tile.X, tile.Y, typeMask, placed);
+        AddLying(found, tile.X, tile.Y, typeMask);
+        AddMarkers(found, tile, typeMask);
+        if ((typeMask & (1 << PcType)) != 0 && HeroObject() is { } hero && hero.Location == tile) found.Add(hero);
         AddPlaced(found, placed, typeMask, cell => cell.X == tile.X && cell.Y == tile.Y);
         AddPiles(found, tile.X, tile.Y, typeMask);
-        return found;
+        // The dead lie down at the end of their dying, which puts them into the list anew (R6355-7).
+        return found.Count < 2 ? found : AreaTileList.Ordered([.. found.Where(o => !Lies(o)), .. found.Where(Lies)], PlaceOf);
+    }
+
+    private static bool Lies(SpellTargetObject o) => o.IsCritter && o.IsDead;
+
+    // Where an object goes in its tile's list. Every item prototype is flat; a critter stands at the offset of the step it is walking.
+    private AreaTileList.Place PlaceOf(SpellTargetObject o)
+    {
+        var row = Row(o.Id);
+        var flat = o.IsItem || Lies(o) || (o.ObjectFlags & FlatFlag) != 0;
+        if (flat) return new(o.Type, true, o.Type == SpellTargetObject.Scenery && row is not null && (Flags(row, SceneryFlagsSlot) & UnderAllFlag) != 0, 0, 0);
+        var (x, y) = o.IsCritter && ParentOffset is { } live ? live(o.Id) : row is null ? (0, 0) : (Flags(row, OffsetXSlot), Flags(row, OffsetYSlot));
+        var (first, second) = AreaScenePlan.BodyRanks(o.Type, row is null ? 0 : unchecked((uint)Flags(row, ArtSlot)), x, y);
+        return new(o.Type, false, false, first, second);
+    }
+
+    // The trap markers the hero laid on a cell, which are no rows of the map.
+    private void AddMarkers(List<SpellTargetObject> found, SpellLocation tile, int typeMask)
+    {
+        if ((typeMask & (1 << TrapDeviceRules.ObjectTypeTrap)) == 0 || tile.X > int.MaxValue || tile.Y > int.MaxValue) return;
+        foreach (var marker in _session.QueryScriptTrapMarkers(new SessionMapId(_map), new CellCoord((int)tile.X, (int)tile.Y)))
+            if (TrapMarker(marker.Entity) is { } laid) found.Add(laid);
     }
 
     // The session's loose items on a cell, whatever their row: a kit or made item, one of another map, one whose data puts it in a holder, and the map's own.

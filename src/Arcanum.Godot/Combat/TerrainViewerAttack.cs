@@ -1005,7 +1005,7 @@ public partial class TerrainViewerApp
         var area = _readyArea ?? throw new InvalidOperationException("AREA_NOT_PUBLISHED");
         if (_areaOverlays.Of(area) is not { } overlay)
         {
-            _groundBodies = []; _groundOnly = []; _groundStamp = null; _extraVisuals = [];
+            _groundBodies = []; _groundOnly = []; _unseenBodies.Clear(); _groundStamp = null; _extraVisuals = [];
             var lookups = PreparedFor(area)?.Bodies ?? AreaBodyLookups.Build(area.Plan, area.Snapshot.Visuals);
             overlay = _areaOverlays.Set(area, new(new(area.Frames), lookups.Bodies, lookups.Visuals));
             RetireFallenBodies();

@@ -490,8 +490,8 @@ public partial class TerrainViewerApp
         DropReplacedAiHost();
         var previous = _areaSession;
         _areaSession = session;
-        // The loaded game can give the created critters' numbers to others: their rows are its own from here on, the old group records no cell in it, the lines over the old bodies go.
-        GiveCreatedCritters(session, currentMap); CompanionBodies.Unbind(); ForgetFloaterScene();
+        // The loaded game can give the created critters' numbers to others: their rows are its own from here on, the old group records no cell in it, the lines over the old bodies and the shadows hidden ones kept go.
+        GiveCreatedCritters(session, currentMap); CompanionBodies.Unbind(); ForgetFloaterScene(); _canvas?.ForgetShadows();
         // ARC-DEV-354: the carried items this host has no row for (taken in a window of the main map it never showed) are read once the session is the
         // running one (the record source's callbacks read it) and before the item art sizes, which read those rows.
         _inventoryHost?.ReadCarriedRows(session, retryUnread: true);

@@ -124,6 +124,18 @@ public sealed class AreaLocalLighting
     /// <summary>ARC-RES-1978 (presentation experiment): the carried lights with their chart screen rectangles, read only (empty for none).</summary>
     public IReadOnlyList<(StationaryLight Light, TerrainRect Rect)> CarriedPlacements => _carried?.Placements ?? [];
 
+    /// <summary>
+    /// The lights that may cast a shadow of an object in <paramref name="view"/> or up to <paramref name="reach"/> pixels around it (0x4D9B20): on, not dark and without the bit that keeps a light out of the shadows. A light that flickers
+    /// stands at its loaded place, so a shadow does not tremble with it.
+    /// </summary>
+    public void ShadowLights(AmbientPair pair, TerrainRect view, int reach, List<AreaShadowLight> found)
+    {
+        ArgumentNullException.ThrowIfNull(found);
+        found.Clear();
+        Field.ShadowLights(pair, view, reach, Add); _carried?.ShadowLights(pair, view, reach, Add);
+        void Add(StationaryLight light, TerrainPoint at, AmbientColor tint) => found.Add(new(at.X, at.Y, AreaShadowRules.Brightness(tint), light.Owner));
+    }
+
     /// <summary>ARC-DEV-335: the carried lights alone as a terrain lattice over the carried lights' rectangles (null without any); the
     /// terrain draws it next to the sector lights' lattice.</summary>
     public StationaryLightLattice? CarriedLattice(AmbientPair pair) => _carried?.Lattice(pair);

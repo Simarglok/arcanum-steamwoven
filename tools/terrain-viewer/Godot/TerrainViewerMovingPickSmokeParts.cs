@@ -26,7 +26,7 @@ public partial class ViewerToolsApp
             var p = new Vector2(x + .5f, y + .5f);
             if (hud?.HasPoint(p) == true || AreaAlphaAt(drawn, frames, transform, x, y) == 0) continue;
             opaque++;
-            var hit = AreaObjectAtScreen(p);
+            var hit = AreaObjectAtScreen(p, mask: 0);
             if (hit == key) picked++; else if (hit is null) { none++; firstNone ??= p; } else other++;
         }
         return (opaque, picked, other, none, firstNone);

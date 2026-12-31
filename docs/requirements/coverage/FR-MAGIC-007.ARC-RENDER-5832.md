@@ -4,4 +4,4 @@ The Shrink spell halves the eye candy of its target with the body, and the hero'
 
 ## Left
 
-The original's object shadows are not drawn at all (#6237).
+The critters' shadows are halved with them (#6237).

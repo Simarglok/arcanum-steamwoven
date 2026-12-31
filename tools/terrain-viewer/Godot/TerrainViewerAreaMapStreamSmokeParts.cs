@@ -196,6 +196,7 @@ public partial class ViewerToolsApp
         "weapon-art",
         "movies",
         "body-styles",
+        "object-shadows",
         "perf",
         "perf-menu",
         "soak",

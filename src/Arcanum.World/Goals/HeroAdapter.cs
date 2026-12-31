@@ -37,6 +37,8 @@ public interface IHeroLive
     bool EnteredTileWaits => false;
     /// <summary>ARC-COMBAT-5524: the hero notices an unknown trap on the chart cell <paramref name="cell"/> (the walk's trap check, which stops the walk).</summary>
     bool NoticesTrap(CellCoord cell) => false;
+    /// <summary>Whether a trap object that <paramref name="noticed"/> names keeps the hero off the world cell <paramref name="next"/> (<see cref="AreaTraps.HoldsHeroBack"/>).</summary>
+    bool TrapHoldsBack(CellCoord next, Func<string, bool> noticed) => false;
     /// <summary>ARC-COMBAT-5524: the round's next participant decides now (<see cref="AreaHeroCombatHost.StepNextTurn"/>).</summary>
     void NextTurnDecides() { }
     /// <summary>The hero's turn of a round ends now (<see cref="AreaHeroCombatHost.EndTurnOfRefusedOrder"/>).</summary>
@@ -443,6 +445,10 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
             && _live.Session?.QueryGoals().MainRunOf(AreaHeroRunsHost.Hero) is { Bottom.Goal: not (GoalType.OpenDoor or GoalType.AttemptOpenDoor) };
     }
 
+    /// <summary>Whether the hero's walk ends before the world cell <paramref name="next"/>: a repeat of the held button gave the order and the trap on that cell was noticed during the hold. The cells beside it stop nothing, so the button
+    /// leads him on as soon as it points another way.</summary>
+    public bool HeldWalkStopsBefore(CellCoord next) => HeldTraps.Repeats && _live.TrapHoldsBack(next, HeldPressStops);
+
     public bool SetWalkTarget(CellCoord tile, bool run, bool held, bool slows)
     {
         if (Grid is not { } grid || _live.RouteOf(grid) is not { } route) return false;
@@ -609,6 +615,8 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment)
     {
         if (_live.StepsHeld) return AiStepBlock.Held;
+        // No step is given, so he does not stir at the held button's repeats; a jump that passes the trap by meets none.
+        if (HeldWalkStopsBefore(next) && !(_live.Session?.Rules.Combat.WindowJumpPassesTraps == true && WindowOn(from, next))) return AiStepBlock.CannotStart;
         // ARC-MAGIC-5460 (ledger CPB2): a created piece that came onto the planned step; Original walks on through it (the grid's StepPassesPieces).
         if (Grid is { } body && _live.Session?.Rules.Navigation.PlannedStepPassesNewPieces != true && AiExecutorRules.Distance(from, next) == 1 && body.Occupancy?.Invoke()?.Pieces is { Count: > 0 } pieces
             && AreaOccupancyRules.PieceHolds(pieces, Chart(body, from), RoutePlanner.Toward(Chart(body, from), Chart(body, next)))) return AiStepBlock.Replan;

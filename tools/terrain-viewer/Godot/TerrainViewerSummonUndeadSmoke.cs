@@ -143,6 +143,22 @@ public partial class ViewerToolsApp
             Require(Hidden(entity) && !Drawn(entity), "the creature is hidden (OF_DONTDRAW) while the animation plays");
             Step(5);
             Require(Hidden(entity) && !Drawn(entity), "still hidden a quarter of a second into the animation");
+            // The pointer finds the body that is not drawn yet and refuses it, so on its pixels it takes no picture behind it.
+            Require(_unseenBodies.TryGetValue(CreatedCrittersRow(entity)!.Key, out var unseen), "the pick knows the hidden creature");
+            var (over, refused) = (0, 0);
+            var raster = AreaDrawItem.RasterTransform(GetViewport());
+            var box = raster * new Rect2(unseen.Command.Destination.X, unseen.Command.Destination.Y, unseen.Command.Destination.Width, unseen.Command.Destination.Height);
+            for (var y = (int)box.Position.Y; y < (int)box.End.Y; y += 3)
+                for (var x = (int)box.Position.X; x < (int)box.End.X; x += 3)
+                {
+                    if (AreaAlphaAt(unseen.Command, AreaFrames(), raster, x, y) == 0) continue;
+                    var at = new Vector2(x + .5f, y + .5f);
+                    over++;
+                    Require(AreaObjectAtScreen(at) != unseen.Row.Key, $"the hidden creature is not named at {at}");
+                    if (AreaObjectAtScreen(at, mask: 0) is null) refused++;
+                }
+            Require(over > 0 && refused > 0, $"on {over} pixels of the hidden creature the pick took a picture on {over - refused}");
+            GD.Print($"ARC-INPUT-6271 summon-undead hidden body pixels={over} refused={refused}");
             await Capture("summoning");
             var frames = 0;
             for (; frames < 80 && Hidden(entity); frames++) Step();

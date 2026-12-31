@@ -145,6 +145,7 @@ World,AreaOpeningShop.cs,Character
 World,AreaOptionsPage.cs,Menus
 World,AreaPcOverlay.cs,Movement
 World,AreaEducator.cs,Skills
+World,AreaObjectShadows.cs,Lighting
 World,AreaNpcWeightTest.cs,Items
 World,AreaPadPause.cs,Interface
 World,AreaPickPocket.cs,Skills
@@ -212,6 +213,7 @@ World,AreaTech*.cs,Character
 World,AreaTerrain*.cs,Rendering
 World,AreaThrowAtBed.cs,Combat
 World,AreaThrownItemScripts.cs,Combat
+World,AreaTileList.cs,Maps
 World,AreaTimedFidget.cs,Ai
 World,AreaTooHeavyLine.cs,Items
 World,AreaTownWaypoints.cs,Travel
@@ -791,6 +793,7 @@ Godot,ViewerHeroThrow.cs,Combat
 Godot,ViewerHoverRing.cs,Interface
 Godot,ViewerMaintainBar.cs,Magic
 Godot,ViewerMousePresses.cs,Input
+Godot,ViewerObjectShadows.cs,Lighting
 Godot,ViewerPad.cs,Pad
 Godot,ViewerPadBag.cs,Pad
 Godot,ViewerPadCharacter.cs,Pad
