@@ -330,6 +330,14 @@ public partial class ViewerToolsApp
                     portraits.CloseMenu();
                     Danger(DangerState.None);
                 }
+                // The state alone went: the peace takes his hold on the hero too, or a later order without the AI host is refused for want of the fight's facts.
+                var calm = AreaAiHostNow() is { } ai ? _areaSession!.StopAttacking(_areaSession.Version, new SessionStopAttackingRequest
+                {
+                    Combatant = SessionCombatant.Critter(follower),
+                    Facts = new Dictionary<string, SessionPeaceFacts>(StringComparer.Ordinal) { [follower] = ai.OrderFacts(follower) },
+                }).Failure : GameSessionFailure.InvalidDangerFacts;
+                Fact("the follower's fight ends with the step", calm == GameSessionFailure.None && _areaSession!.QueryDanger(follower).Focus is null, $"{calm}");
+                _areaSession!.AllowAttacking(_areaSession.Version, SessionCombatant.Critter(follower));
             }
             finally { _aiForSmoke = aiBefore; RetireAiHost(); _aiHostStamp = null; }
 

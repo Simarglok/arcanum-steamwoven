@@ -29,7 +29,7 @@ bug, the Original setting keeps it. Parity of the viewer's goals NOT_VERIFIED.
 | `Lines(line)` | Acknowledgement 2100–2199, "cannot" 2200–2299, farewells 1900–1999 and 2000–2099, in the generated NPC line files by both genders (the host's choice and can-speak test). | OL12 |
 | `IsCombat(type)` | Attack, back off and curse belong to stage A7 (slice I9). | OL10, OL11 |
 
-`CompanionOrderRuleProfile` holds, with two later ones for doubtful behaviour (`RaisedRefusalIsSilent`, `OrderBubbleShowsMark`), the four switches of decisions D1–D4 ([rule modes](rule-modes.md#registry)):
+`CompanionOrderRuleProfile` holds, with three later ones for doubtful behaviour (`RaisedRefusalIsSilent`, `OrderMenuDrawStopsFollower`, `OrderBubbleShowsMark`), the four switches of decisions D1–D4 ([rule modes](rule-modes.md#registry)):
 `FollowOrderNeverUnwaits` (OL6), `PresetSixAddressesNobody` (OL14), `FarewellRangesSwapped` (OL13) and
 `PortraitAddressesByNamePrefix` (OL15); each is true in Original and false in Steamwoven, and each is a separate switch so another
 owner answer changes one value. `GameRules.Orders` is the active profile, read at each order.
