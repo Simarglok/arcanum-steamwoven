@@ -255,7 +255,8 @@ public static class AreaStartingHero
     /// (<paramref name="skipped"/> counts them); any other refusal of the item reader fails it. Null with the reason when the load is not
     /// the new character's or an item is refused.
     /// </summary>
-    public static AreaHeroLoad? WithKit(AreaHeroLoad hero, int gold, IReadOnlyList<int> items, out int skipped, out string? detail)
+    /// <param name="given">How many of the first <paramref name="items"/> the background gave: they start identified (0x4C26F0, OS4).</param>
+    public static AreaHeroLoad? WithKit(AreaHeroLoad hero, int gold, IReadOnlyList<int> items, out int skipped, out string? detail, int given = 0)
     {
         ArgumentNullException.ThrowIfNull(hero);
         ArgumentNullException.ThrowIfNull(items);
@@ -268,12 +269,12 @@ public static class AreaStartingHero
         }
         if (gold < 0) { detail = $"gold {gold} is negative"; return null; }
         var kit = new List<SessionHeroKitItem>();
-        foreach (var basic in items)
+        for (var i = 0; i < items.Count; i++)
         {
-            var failure = PremadeHeroReader.ReadItem(prototypes, basic, out var item, out var number);
+            var failure = PremadeHeroReader.ReadItem(prototypes, items[i], out var item, out var number);
             if (failure == PremadeHeroFailure.ItemPrototypeMissing) { skipped++; continue; }
             if (failure != PremadeHeroFailure.None) { detail = $"kit prototype {number} {failure}"; return null; }
-            kit.Add(new(new((SessionItemType)item!.Type, item.Prototype, item.Name, item.Description)) { Weight = new(item.Weight, item.MagicWeight, item.Complexity) });
+            kit.Add(new(new((SessionItemType)item!.Type, item.Prototype, item.Name, item.Description)) { Weight = new(item.Weight, item.MagicWeight, item.Complexity), Identified = i < given });
         }
         return Tables(hero, prototypes, definition with { Gold = gold, Kit = kit.AsReadOnly() }, out detail);
     }

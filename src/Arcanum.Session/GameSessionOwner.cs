@@ -154,7 +154,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
                 if (kit[index] is not { } item || !Enum.IsDefined(item.Kind.Type) || !InventoryDomain.StartAdmitted(item.Kind.Type))
                     return Rejected(GameSessionFailure.InvalidHero);
                 if (!item.Weight.IsValid) return Rejected(GameSessionFailure.InvalidHero);
-                inventory.StartWithItem(new(HeroDomain.KitEntity(index), item.Kind), item.Weight);
+                inventory.StartWithItem(new(HeroDomain.KitEntity(index), item.Kind), item.Weight, item.Identified);
             }
             inventory.StartWithGold(definition.Gold);
         }

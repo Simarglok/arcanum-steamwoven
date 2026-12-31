@@ -294,7 +294,7 @@ public sealed partial class GameSessionOwner
             return new EquipmentCandidate(facts.Item)
             {
                 WornIn = Worn.Values.FirstOrDefault(worn => worn.Entity == entity)?.Slot,
-                Worth = facts.Worth, IdentifiedFlag = facts.IdentifiedFlag, Throwable = facts.Throwable, Weight = facts.Weight,
+                Worth = facts.Worth, IdentifiedFlag = facts.IdentifiedFlag || owner._inventory.Identified.Contains(entity), Throwable = facts.Throwable, Weight = facts.Weight,
             };
         }
 

@@ -97,7 +97,7 @@ before the game starts, and the AI does it for NPCs. `EquipmentChoice` holds the
 
 | Rule | Value |
 | --- | --- |
-| Worth (`Worth`, `Identified`) | an unidentified magickal item (complexity > 0 without the identified flag) 300; else the stored worth, at least 2 |
+| Worth (`Worth`, `Identified`) | an unidentified magickal item (complexity > 0 without the identified flag, stored or marked by the session) 300; else the stored worth, at least 2 |
 | Thrown damage (`ThrownDamage`) | a throwable weapon its own ranges; anything else normal `(weight + 99) / 100 .. (weight + 49) / 50` from the caller's weight |
 | Weapon score (`WeaponScore`) | null without the ammunition for one use; else the sum over the five types of the average of the wielder's damage range (`AttackRules.WeaponDamageRange`: melee DamageBonus, magic adjustments, caps), times the attack effectiveness of the weapon's skill / 100; a skill at level 0 other than melee, or an effectiveness of 0, counts −1 |
 | Choice (`ChooseBest`) | weapon slot: the eligible weapon with the highest score, a tie to the later candidate (the original compares object handles, which the session has not; candidates come in creation order); with a target the best weapon that reaches it wins; other slots: the eligible item worn nowhere with a strictly higher worth than the kept item and every earlier one |

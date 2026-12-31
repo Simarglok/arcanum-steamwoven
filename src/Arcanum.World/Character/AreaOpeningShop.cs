@@ -17,8 +17,8 @@ public sealed record AreaOpeningKit(int Background, int Gold, ImmutableArray<int
     /// <summary>The character the kit was made for (the menu opens the shop only for its own character).</summary>
     public AreaNewCharacter? Creation { get; init; }
 
-    /// <summary>The kit's items as the session gets them (kit:1 first). They keep their prototypes' stored item flags: the original's
-    /// identified mark on the background's items (OS4) is not modelled.</summary>
+    /// <summary>The kit's items as the session gets them (kit:1 first); the background's items start identified (OS4,
+    /// <see cref="SessionHeroKitItem.Identified"/>), the clothes, lockpicks and bandages as their prototypes are.</summary>
     public IReadOnlyList<SessionHeroKitItem> Kit => Hero.Definition!.Kit;
 
     /// <summary>
@@ -53,7 +53,7 @@ public sealed record AreaOpeningKit(int Background, int Gold, ImmutableArray<int
         var advancement = drafted.Advancement;
         var items = OpeningKitRules.Items(block.Items, clothes, SkillRules.Points(advancement.TechSkills[(int)Skill.PickLocks - SkillRules.BasicCount]),
             SkillRules.Points(advancement.BasicSkills[(int)Skill.Heal]));
-        if (AreaStartingHero.WithKit(hero, block.Money, items, out var skipped, out detail) is not { } started) return null;
+        if (AreaStartingHero.WithKit(hero, block.Money, items, out var skipped, out detail, given: block.Items.Count) is not { } started) return null;
         return new(creation.Background, block.Money, items, clothes, jacket, skipped, started) { Creation = creation };
     }
 }

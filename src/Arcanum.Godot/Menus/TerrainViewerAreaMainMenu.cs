@@ -275,7 +275,7 @@ public partial class TerrainViewerApp
             return $"trading with {shop.Barter.Merchant.Name} on {shop.Map.Name}: gold {owner.QueryGold()}; Accept starts the game, Back returns to the editor";
         var lines = new List<string> { $"gold {kit.Gold} (background {kit.Background})" };
         for (var i = 0; i < kit.Kit.Count; i++)
-            lines.Add($"kit:{i + 1} {AreaItemNames.Of(kit.Kit[i].Kind, PrototypeItems()?.Fields(kit.Kit[i].Kind.Prototype), null, false, _hoverNames?.Catalog)} (prototype {kit.Kit[i].Kind.Prototype})");
+            lines.Add($"kit:{i + 1} {AreaItemNames.Of(kit.Kit[i].Kind, PrototypeItems()?.Fields(kit.Kit[i].Kind.Prototype), null, kit.Kit[i].Identified, _hoverNames?.Catalog)} (prototype {kit.Kit[i].Kind.Prototype})");
         lines.Add(kit.Clothes is null ? "no clothes: the background gives body armour" : kit.Jacket ? $"the suit did not fit: jacket {kit.Clothes}" : $"clothes {kit.Clothes}");
         if (kit.Skipped > 0) lines.Add($"{kit.Skipped} item(s) skipped: no prototype");
         return string.Join("\n", lines);

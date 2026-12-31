@@ -15,11 +15,12 @@ internal sealed partial class InventoryDomain
         else _weights.Remove(entity);
     }
 
-    /// <summary>A new hero begins with an item of its kit.</summary>
-    internal void StartWithItem(SessionKitItem item, SessionItemWeight facts)
+    /// <summary>A new hero begins with an item of its kit, identified when its background gave it.</summary>
+    internal void StartWithItem(SessionKitItem item, SessionItemWeight facts, bool identified = false)
     {
         Add(item);
         Weigh(item.Entity, facts);
+        if (identified) Identify(item.Entity);
     }
 
     /// <summary>An item of a map's data leaves its place: no seed shows it any more, and it weighs what its map row says wherever it goes.</summary>

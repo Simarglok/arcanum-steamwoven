@@ -50,6 +50,9 @@ public sealed record SessionHeroKitItem(SessionItemKind Kind)
 {
     /// <summary>ARC-WORLD-085: the item's weight facts (its prototype's in a pre-made hero's kit); none weighs 0.</summary>
     public SessionItemWeight Weight { get; init; }
+    /// <summary>The item starts identified (item flag 0x1), as the original marks what a new character's background gives (0x4C26F0); the session keeps it as
+    /// its identified mark (<see cref="GameSessionOwner.QueryItemIdentified"/>).</summary>
+    public bool Identified { get; init; }
 }
 
 /// <summary>
