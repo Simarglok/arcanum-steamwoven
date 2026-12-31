@@ -228,6 +228,38 @@ public sealed class QuestScenarioHeroKnockdownRealDataTests
         Assert.Fail($"no creature's subturn outlasted the hero's fall in {tried} tries");
     }
 
+    /// <summary>Ledger R6878-1 to R6878-3 (0x42E460, 0x42E590, 0x42B090) in real time: the get-up of a conscious hero comes 200 ms after his fall in Original, and paralysed by then he stands at once with no get-up; in Steamwoven he gets up
+    /// at once, and paralysed he lies until he can act.</summary>
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(RuleMode.Original, false)]
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    [DataRow(RuleMode.Steamwoven, true)]
+    public void In_real_time_a_felled_hero_waits_and_a_paralysed_one_stands_at_once_in_Original_only(RuleMode mode, bool paralysed)
+    {
+        using var scene = Open();
+        if (scene is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var (world, hero, session) = (scene.World, scene.Hero, scene.Session);
+        void Paralyse(bool on) => session.WriteObjectFlag(session.Version, SessionSpellCaster.Hero, SessionObjectFlagField.Critter, SessionSpellCaster.ParalysedCritterFlag, on);
+        session.SelectRules(mode);
+        session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { Effects = CriticalHitEffects.Knockdown });
+        scene.Until(() => hero.Stage == AreaKnockdownStage.Falling, 20, "the fall");
+        if (paralysed) { Paralyse(true); Assert.IsTrue(scene.Life is { IsActive: false, IsUnconscious: false }, "the hero is paralysed in his fall"); }
+        scene.Until(() => hero.Stage == AreaKnockdownStage.Down, 200, "the fall's end");
+        var frames = 0;
+        for (; frames < 60 && hero.Stage == AreaKnockdownStage.Down; frames++) world.Frames(1);
+        Assert.AreEqual((mode, paralysed) switch
+        {
+            // A frame is 50 ms.
+            (RuleMode.Original, true) => (AreaKnockdownStage.Standing, 4),
+            (RuleMode.Original, false) => (AreaKnockdownStage.GettingUp, 4),
+            (_, true) => (AreaKnockdownStage.Down, 60),
+            _ => (AreaKnockdownStage.GettingUp, 1),
+        }, (hero.Stage, frames));
+        if (paralysed) Paralyse(false);
+        scene.Until(() => !hero.Lying && scene.Runs.DownRun is null, 200, "the hero stands");
+    }
+
     /// <summary>Ledger R6875-3 (0x42E590, 0x423560): in a round the get-up of an order is paid; with too few points and no fatigue to pay with the order ends, the hero stands, and the round goes on.</summary>
     [TestMethod, TestCategory("RealData")]
     [DataRow(1, false)]

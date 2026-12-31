@@ -294,7 +294,7 @@ public sealed class AreaHeroKnockdownTests
         host.Tick();
         live.Ms += 60_000; host.Tick();
         host.ForceDown(false);
-        live.Ms += 1; host.Tick();
+        live.Ms += 200; host.Tick();
         Assert.AreEqual(AreaKnockdownStage.GettingUp, host.Stage);
         var original = mode == Arcanum.Session.RuleMode.Original;
         Assert.AreEqual(original, host.InterruptForSheet());
@@ -330,15 +330,15 @@ public sealed class AreaHeroKnockdownTests
         Assert.AreEqual((AreaKnockdownStage.Down, false), (host.Stage, host.FallCut));
     }
 
-    /// <summary>A hero whose fall ended a moment ago, conscious or fainted, in a round on another's subturn (the fixture has no round of its own).</summary>
-    private static (Live Live, AreaHeroKnockdownHost Host, Action<long> Tick) Felled(Arcanum.Session.GameSessionOwner session, Arcanum.Session.RuleMode mode, bool faint = false)
+    /// <summary>A hero whose fall ended a moment ago, conscious or fainted, in a round on another's subturn (the fixture has no round of its own) or in real time.</summary>
+    private static (Live Live, AreaHeroKnockdownHost Host, Action<long> Tick) Felled(Arcanum.Session.GameSessionOwner session, Arcanum.Session.RuleMode mode, bool faint = false, bool round = true)
     {
         session.SelectRules(mode);
         var live = new Live(session, Profile(true, true));
         var host = new AreaHeroKnockdownHost(live);
         void Tick(long ms) { live.Ms += ms; host.Tick(); }
         host.Tick();
-        live.InTurnBasedRound = true;
+        live.InTurnBasedRound = round;
         if (faint) session.ApplyDamage(session.Version, Arcanum.Session.SessionLifeTarget.Hero, new() { Fatigue = session.QueryHeroLife()!.Status.Fatigue + 3 });
         else host.ForceDown(true);
         Tick(0); Tick(60_000);
@@ -424,15 +424,104 @@ public sealed class AreaHeroKnockdownTests
         Assert.AreEqual((AreaKnockdownStage.Standing, 0, 1), (host.Stage, live.Charges, live.GotUps));
     }
 
+    // Ledger R6880-1: the wait is the goal's own, so a round that begins or ends in it changes only what the begin asks.
     [TestMethod]
-    public void ARoundThatEndsInTheWaitAfterTheFallLetsTheHeroGetUpAsInRealTime()
+    [DataRow(true, AreaKnockdownStage.Standing)]
+    [DataRow(false, AreaKnockdownStage.GettingUp)]
+    public void ARoundThatBeginsOrEndsInTheWaitDoesNotShortenIt(bool begins, AreaKnockdownStage then)
     {
         using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
-        var (live, host, tick) = Felled(session, Arcanum.Session.RuleMode.Original);
+        var (live, host, tick) = Felled(session, Arcanum.Session.RuleMode.Original, round: !begins);
         tick(100);
-        live.InTurnBasedRound = false;
+        live.InTurnBasedRound = begins;
+        tick(99);
+        Assert.AreEqual(AreaKnockdownStage.Down, host.Stage);
         tick(1);
-        Assert.AreEqual((AreaKnockdownStage.GettingUp, 0), (host.Stage, live.GotUps));
+        Assert.AreEqual((then, 0), (host.Stage, live.Charges));
+    }
+
+    // Ledger R6878-1 to R6878-3 (0x42E460, 0x42E590, 0x42B090): outside a round too the begin comes 200 ms after the fall, and a hero who cannot act by then stands at once. Steamwoven asks at once and lets him lie until he can act.
+    [TestMethod]
+    [DataRow(Arcanum.Session.RuleMode.Original, false)]
+    [DataRow(Arcanum.Session.RuleMode.Original, true)]
+    [DataRow(Arcanum.Session.RuleMode.Steamwoven, false)]
+    [DataRow(Arcanum.Session.RuleMode.Steamwoven, true)]
+    public void InRealTimeTheOneGetUpWaitsAndARefusedOneStandsInOriginalOnly(Arcanum.Session.RuleMode mode, bool stunned)
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        var (live, host, tick) = Felled(session, mode, round: false);
+        if (stunned) Stun(session);
+        if (mode == Arcanum.Session.RuleMode.Original)
+        {
+            tick(199);
+            Assert.AreEqual((AreaKnockdownStage.Down, true), (host.Stage, host.LyingDown), "the wait of 200 ms");
+            tick(1);
+            Assert.AreEqual((stunned ? AreaKnockdownStage.Standing : AreaKnockdownStage.GettingUp, stunned ? 1 : 0), (host.Stage, live.GotUps));
+        }
+        else
+        {
+            tick(1);
+            Assert.AreEqual(stunned ? AreaKnockdownStage.Down : AreaKnockdownStage.GettingUp, host.Stage);
+            if (stunned)
+            {
+                tick(60_000);
+                Assert.AreEqual((AreaKnockdownStage.Down, 0), (host.Stage, live.GotUps));
+                host.StunEnds();
+                tick(1);
+                Assert.AreEqual(AreaKnockdownStage.GettingUp, host.Stage);
+            }
+        }
+        Assert.AreEqual(0, live.Charges, "nothing is paid outside a round");
+    }
+
+    private static void Stun(Arcanum.Session.GameSessionOwner session)
+    {
+        session.ApplyDamage(session.Version, Arcanum.Session.SessionLifeTarget.Hero, new() { Effects = Arcanum.Simulation.Combat.CriticalHitEffects.Stun });
+        Assert.IsTrue(session.QueryHeroLife()!.Status is { IsActive: false, IsUnconscious: false, IsDead: false }, "the hero is stunned");
+    }
+
+    // What happens in the 200 ms outside a round: a second knock-down starts no new fall and no new wait (GT29), a faint ends the wait and its recovery gets him up, a death keeps him down, and the sheet stands him up (R6875-3).
+    [TestMethod]
+    [DataRow("knock-down")]
+    [DataRow("faint")]
+    [DataRow("death")]
+    [DataRow("sheet")]
+    public void WhatHappensInTheWaitOutsideARound(string what)
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        var (live, host, tick) = Felled(session, Arcanum.Session.RuleMode.Original, round: false);
+        tick(100);
+        switch (what)
+        {
+            case "knock-down":
+                host.ForceDown(true);
+                tick(50);
+                host.ForceDown(false);
+                tick(49);
+                Assert.AreEqual(AreaKnockdownStage.Down, host.Stage);
+                tick(1);
+                Assert.AreEqual(AreaKnockdownStage.GettingUp, host.Stage);
+                break;
+            case "faint":
+                session.ApplyDamage(session.Version, Arcanum.Session.SessionLifeTarget.Hero, new() { Fatigue = session.QueryHeroLife()!.Status.Fatigue + 3 });
+                tick(60_000);
+                Assert.AreEqual(AreaKnockdownStage.Down, host.Stage);
+                session.Heal(session.Version, Arcanum.Session.SessionLifeTarget.Hero, new() { Fatigue = 1000 });
+                tick(1);
+                Assert.AreEqual(AreaKnockdownStage.GettingUp, host.Stage, "the recovery starts it with no wait (0x45E610)");
+                break;
+            case "death":
+                session.Kill(session.Version, Arcanum.Session.SessionLifeTarget.Hero);
+                tick(60_000);
+                Assert.AreEqual((AreaKnockdownStage.Down, 0), (host.Stage, live.GotUps));
+                break;
+            default:
+                Assert.IsTrue(host.InterruptForSheet());
+                Assert.AreEqual((AreaKnockdownStage.Standing, 1), (host.Stage, live.GotUps));
+                tick(60_000);
+                Assert.AreEqual((AreaKnockdownStage.Standing, 1), (host.Stage, live.GotUps));
+                break;
+        }
     }
 
     // Ledger R6878-4 (0x434DE0, 0x4348E0): a faint ends the knock-down's run, so a hero who comes round on another's subturn lies on, in Original too.

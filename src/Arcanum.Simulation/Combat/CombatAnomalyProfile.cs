@@ -353,8 +353,8 @@ public sealed record CombatAnomalyProfile
     public bool OverlayHidesRun { get; init; }
 
     /// <summary>
-    /// A conscious hero knocked down in a round is asked for his get-up once, 200 ms after the fall (ledger R6878-1 to R6878-3, 0x42E590): when it is refused (another's subturn, a hero who cannot act, action points he cannot pay)
-    /// he stands at once, with no animation and for nothing. Original keeps it; in Steamwoven he lies until his own subturn and pays the 5 action points. The owner's rule for doubtful behaviour of 2026-12-27.
+    /// A conscious hero knocked down is asked for his get-up once, 200 ms after the fall, in a round and in real time (ledger R6878-1 to R6878-3, 0x42E590): when it is refused (a hero who cannot act; in a round another's subturn or action points he cannot pay)
+    /// he stands at once, with no animation and for nothing. Original keeps it; in Steamwoven he gets up as soon as he can act, in a round on his own subturn for 5 action points. The owner's rule for doubtful behaviour of 2026-12-27.
     /// </summary>
     public bool RefusedGetUpStands { get; init; }
 

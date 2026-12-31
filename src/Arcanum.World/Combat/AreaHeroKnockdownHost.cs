@@ -49,7 +49,7 @@ public interface IHeroKnockdownLive
 /// (fatigue at or below 0, 0x45D800) and gets up when the recovery brings it round, as the original (ledger UC1–UC4; <see cref="AreaHeroKnockdown"/>).
 /// Going down stops what the hero was doing; while it lies (falling, down, getting up) it takes no world command (the original's world press handler
 /// 0x54ED30 returns at once for a PC that is not active, 0x45D790). In a turn-based round the hero gets up only on its own subturn, paying the
-/// get-up's 5 action points (A3, CT3); in Original a conscious hero whose get-up is refused stands at once instead (<see cref="FirstGetUp"/>). ARC-DEV-4516: the drive of the fall over the session, moved out of the viewer; Godot-free.
+/// get-up's 5 action points (A3, CT3); in Original a conscious hero is asked once, 200 ms after the fall, in real time too, and stands at once when the get-up is refused (<see cref="FirstGetUp"/>). ARC-DEV-4516: the drive of the fall over the session, moved out of the viewer; Godot-free.
 /// </summary>
 public sealed class AreaHeroKnockdownHost
 {
@@ -166,7 +166,7 @@ public sealed class AreaHeroKnockdownHost
         return status.IsActive && (!_live.InTurnBasedRound || _live.Session.QueryCombatRound() is { Actor.IsHero: true });
     }
 
-    /// <summary>A conscious hero lying down gets up when it is active (UC3: not stunned, paralysed or stoned either): at once in real
+    /// <summary>A conscious hero lying down gets up when it is active (UC3: not stunned, paralysed or stoned either): in real
     /// time; in a turn-based round only on its own subturn and when the get-up's action points are paid (A3; a refusal passes the
     /// subturn as any refused charge).</summary>
     private bool MayGetUp()
@@ -180,12 +180,12 @@ public sealed class AreaHeroKnockdownHost
     private void FallEnded(LifeStatus status) { if (_knockdown.Stage == AreaKnockdownStage.Down && status is { IsDead: false, IsUnconscious: false }) _lainMs = 0; }
 
     /// <summary>
-    /// The one get-up of a conscious hero felled in a round, in Original (ledger R6878-1 to R6878-3): 200 ms after the fall its goal takes the place of the knock-down's (0x42E460), and a begin that is refused (0x42E590) ends in the
-    /// standing art (0x42B090). True when it may begin (paid), false while it waits or when it was refused (he stands then); null: the ordinary rule asks (<see cref="MayGetUp"/>).
+    /// The one get-up of a conscious hero after his fall, in Original, in a round and in real time (ledger R6878-1 to R6878-3): 200 ms after the fall its goal takes the place of the knock-down's (0x42E460), and a begin that is refused (0x42E590) ends in the
+    /// standing art (0x42B090). True when it may begin (in a round: paid), false while it waits or when it was refused (he stands then); null: the ordinary rule asks (<see cref="MayGetUp"/>).
     /// </summary>
     private bool? FirstGetUp(LifeStatus status, long elapsed, bool down)
     {
-        if (status.IsDead || status.IsUnconscious || _knockdown.Stage != AreaKnockdownStage.Down || _live.Session?.Rules.Combat.RefusedGetUpStands != true || !_live.InTurnBasedRound) _lainMs = null;
+        if (status.IsDead || status.IsUnconscious || _knockdown.Stage != AreaKnockdownStage.Down || _live.Session?.Rules.Combat.RefusedGetUpStands != true) _lainMs = null;
         if (_lainMs is not { } lain) return null;
         _lainMs = lain += elapsed;
         if (down || lain < AiExecutorRules.KnockDownGetUpWaitMs) return false;
