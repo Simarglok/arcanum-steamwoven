@@ -17,6 +17,10 @@ Every key and mouse control of the game, grouped by purpose, is in the repositor
 [Hotkeys](https://github.com/Simarglok/arcanum-steamwoven/blob/main/docs/player/hotkeys.md) (a web link, as this instruction is also copied
 beside the build). The sections below name only the keys of their own steps.
 
+A **gamepad** plays the game too, with an interface of its own that shows as soon as you use the pad and names its buttons at the lower edge of
+the screen; the mouse or a key brings the original interface back. It is new: its look is still plain, and nobody has played the whole game
+with it yet. The bug report (section 9) needs a keyboard.
+
 ## 1. Get the build
 
 The builds are published on GitHub, the newest first: [Releases](https://github.com/Simarglok/arcanum-steamwoven/releases). Take the
