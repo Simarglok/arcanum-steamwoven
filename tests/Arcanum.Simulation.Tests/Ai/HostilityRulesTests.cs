@@ -308,6 +308,19 @@ public sealed class HostilityRulesTests
     }
 
     [TestMethod]
+    public void OneTheWorldCannotDescribeIsLeftOutOfTheScanAndOfTheWitnesses()
+    {
+        var world = Basic();
+        world.Edit("wolf", n => n with { KillOnSight = true });
+        world.Sees("wolf", "pc");
+        world.Squares["wolf"] = ["unknown", "pc", "wolf"];
+        Assert.AreEqual("pc", HostilityRules.FindTarget(world, "wolf", Steamwoven).Target, "the others are scanned as if it were not there");
+        world.Squares["wolf"] = ["unknown"];
+        Assert.AreEqual(new ScanResult(null, ScanStep.None, KillOnSight.No, null), HostilityRules.FindTarget(world, "wolf", Steamwoven));
+        Assert.AreEqual(new WitnessOutcome(WitnessResponse.None, false), HostilityRules.Witness(world, "unknown", "pc", "wolf", Loudness.Normal));
+    }
+
+    [TestMethod]
     public void TheScanHearsConcealedCritterAtSilentAndTurnsTowardAConcealedPc()
     {
         var world = Basic();

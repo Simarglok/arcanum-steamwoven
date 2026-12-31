@@ -171,7 +171,8 @@ public sealed partial class AreaAiHost
         // Asked of every PC and NPC in every frame, so the data's bit is kept per window (the session's writes over it are read each time).
         if (!_autoAnimateData.TryGetValue(id, out var data)) _autoAnimateData[id] = data = unchecked((int)(Fields(id)?.Critter?.Flags2 ?? 0));
         if (!AutoAnimates(id, data)) return;
-        if (Tile(id) is not { } at || !Listed(id)) { _inserted.Remove(id); return; }
+        // The insert is into the object list of a loaded sector (RL5, RL8), not the index of the whole map that Listed stands for.
+        if (Tile(id) is not { } at || id != Pc && (!SectorLoaded(id) || !Listed(id))) { _inserted.Remove(id); return; }
         var sector = ResidentSector.Of(at);
         if (_inserted.TryGetValue(id, out var was) && was == sector) return;
         _inserted[id] = sector;

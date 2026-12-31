@@ -14,7 +14,7 @@ public sealed record AreaTimedFidgetResult(IReadOnlyList<string> Candidates, str
 public sealed partial class AreaAiHost
 {
     // The listing's excluded object flags (0x440B40, ARC-COMBAT-3979): destroyed 0x1 and off 0x2; an object drawn by nobody (0x100) is listed.
-    private const uint FidgetUnlistedObject = 0x3;
+    private const uint UnlistedObject = 0x3;
 
     /// <summary>
     /// ARC-COMBAT-3979 (0x4300D0, ATB20–ATB23): the listing, the pick and the start of one event of the timed random fidget over the critters of <paramref name="cells"/> (the hero, the shown
@@ -41,11 +41,13 @@ public sealed partial class AreaAiHost
         return new(candidates, picked, underWine, started);
     }
 
+    // Whether the original's rectangle list 0x440B40 has the critter: the timed fidget and the AI's squares (0x4AE4E0) read the same one.
+    // For critters it walks the index of the whole map by location (RL4, RL9), so one in a sector that is not loaded is in it. ObserveInsert, which stands for a sector's own list, tests the loaded sector itself.
     private bool Listed(string id)
     {
-        if (id == Pc) return true;
-        if (Gone(id) || !SectorLoaded(id)) return false;
-        return Fields(id) is not { } fields || (ObjectFlagsOf(id, fields.Object.Flags) & FidgetUnlistedObject) == 0;
+        if (id == Pc) return !_scene.HeroSwitchedOff();
+        if (Gone(id)) return false;
+        return Fields(id) is not { } fields || (ObjectFlagsOf(id, fields.Object.Flags) & UnlistedObject) == 0;
     }
 
     // ATB21 over the session. The runs the original holds and this table does not count: an NPC
