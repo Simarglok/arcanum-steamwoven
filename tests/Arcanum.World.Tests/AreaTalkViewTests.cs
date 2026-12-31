@@ -7,7 +7,7 @@ namespace Arcanum.World.Tests;
 [TestClass]
 public sealed class AreaTalkViewTests
 {
-    private const string Talk = "{1}{Well?}{}{}{}{}{}" + "{2}{Go on.}{}{1}{}{3}{}" + "{3}{Argh.}{}{}{}{}{}", LastLine = "{1}{Not now.}{}{}{}{}{}";
+    private const string Talk = "{1}{Well?}{}{}{}{}{}" + "{2}{Go on.}{}{1}{}{3}{}" + "{3}{Argh.}{}{}{}{}{}", LastLine = "{1}{Well?}{}{}{}{}{}{2}{Go on.}{}{1}{}{3}{fl 3}{3}{Not now.}{}{}{}{}{}";
     private static readonly AreaChart Chart = new(1000, 2000, new(0, 0), "talk view");
 
     [TestMethod]
@@ -41,7 +41,11 @@ public sealed class AreaTalkViewTests
     public void A_talk_that_ends_on_its_first_line_has_shown_the_pair()
     {
         using var f = AreaReactionConversationTests.Fixture.Create(LastLine);
-        CollectionAssert.AreEqual(new[] { "pair", "last line" }, Shown(f));
+        var start = f.Host.Begin(f.Speaker);
+        // A greeting of the original's texts ends a talk this way; here a reply brought it to its last line before it is shown.
+        start.Conversation!.Select(start.Conversation.Options[0].Token);
+        Assert.AreEqual(Arcanum.Scripting.Dialog.DialogEndKind.NpcFinalLine, start.Conversation.End?.Kind);
+        CollectionAssert.AreEqual(new[] { "pair", "last line" }, Shown(f, start));
     }
 
     [TestMethod]
