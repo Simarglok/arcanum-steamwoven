@@ -411,7 +411,7 @@ public partial class TerrainViewerApp
         BeginTownRoute(tiles);
     }
 
-    private void BeginTownRoute(List<(long X, long Y)> tiles)
+    private protected void BeginTownRoute(List<(long X, long Y)> tiles)
     {
         // The first walk is a ground click's (0x433640: always-run option XOR Ctrl); a walk already heading there is under way, and a refused one lets the next waypoint
         // start a fresh walk (WM108: the first waypoint is then skipped, which is reproduced).
