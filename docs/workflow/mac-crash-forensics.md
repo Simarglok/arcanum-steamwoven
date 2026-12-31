@@ -180,33 +180,31 @@ goal before the move after it had begun) showed the same ranges for these counte
 each counter's `rise` from the `ARC-DEV-2279 soak summary` line, put it into `ViewerSoakLimits.Allowances` (the number `FromRise` is given)
 and replace this table; `ViewerSoakTests` pins the results.
 
-### Video memory and the screen's buffers (ARC-DEV-6403)
+### Video memory between two levels (ARC-DEV-6403)
 
-On 2026-12-27 the `soak` stage failed with "video grew by 29868032" in a run that drew without display sync (400 to 990 fps in most cycles). Its
-video memory went between 140 and 168.5 MiB from the third cycle to the last and did not rise; the repeat at about 100 fps stood at 140 MiB. The
-step is the size of two screen buffers of 2560 x 1440 at four bytes a pixel (28.1 MiB); that they are the cause is an inference from the size.
+On 2026-12-27 the `soak` stage failed with "video grew by 29868032" in a run that drew at 400 to 990 fps in most cycles. Its video memory went
+between 140 and 168.5 MiB from the third cycle to the last and did not rise; the first reading after the warm-up stood on the lower level, the last
+on the upper. The repeat at about 100 fps stood at 140 MiB.
 
-So `ViewerSoakLimits.VideoGrowth` judges video memory over the whole run after the warm-up:
+**The cause of the step is not known.** It was thought to be two more screen buffers of 2560 x 1440, but that is the monitor: the stage's window is
+1280 x 800, about 4 MiB a buffer. A trial of 2026-12-31 (4 minutes, display sync switched every second cycle) read 141.5 to 145.7 MiB with sync
+on and off alike, at about 100 fps, and never the step. So no size of step is excused.
 
-- **The screen's buffers are taken off** (`WithoutScreenBuffers`). A rise from one reading to the next of two screen buffers of this window, within
-  6 MiB, is taken as theirs, and so is the fall that gives them back; when the first such change is a fall, the run began with them. They are held
-  once at most: a second rise before a fall is growth, and so is every change of another size. Where two buffers are 18 MiB or less (a window of
-  about 2.4 million pixels) nothing is taken off.
-- Of what is left the **floors** are compared, the least reading of the first minute with that of the last, against the same 12 MiB. A level the
-  counter leaves again within a minute, of any size, is no growth.
+`ViewerSoakLimits.VideoGrowth` compares **floors** instead of two single readings: the least reading of the first 90 s after the warm-up with that of
+the last 90 s, against the same 12 MiB. In the failed run the lower level stayed away for at most about 80 s.
 
-| Series after the warm-up (2560 x 1440, 21 readings, 12 s apart) | Verdict |
+| Series after the warm-up (default 6 minutes, a cycle of 13 s) | Verdict |
 | --- | --- |
-| two levels of any distance, the lower one seen again within each minute | pass |
-| one step of two screen buffers, up or down, in any place | pass |
-| a leak of 1 MiB or more a cycle from the start, also under the two levels in any order | fail |
-| a step of another size over 12 MiB that stays longer than a minute | fail |
-| any step in the last minute | pass, not judged |
+| two levels of any distance in any order, the lower one seen in the last 90 s | pass |
+| a level that rises once for a while and falls again | pass |
+| a steady leak of 1.5 MiB or more a cycle, also under two levels that alternate | fail |
+| a step of more than 12 MiB that stays, seen in the whole of the last 90 s | fail |
 
-What it no longer sees: one thing of 22 to 34 MiB that is kept once in the whole run (kept again, it fails), beside the 12 MiB of other growth the
-allowance always let pass; growth that has not added 12 MiB by a minute before the end; and so, in the default 6 minutes, a steady leak below about
-4 MiB a minute (it was 3). A longer run (`ARC_SOAK_STAGE_MINUTES`) narrows the last two. The other counters are judged as before, and
-`soak-moves` has only its floors: a run of it that loses display sync for its whole last minute could still fail.
+A step that stays cannot be told from a leak of that size, so it fails; a run that moves to the upper level for its last 90 s would be a false red.
+The cycle lines show which it is: run the stage again, longer. What the check does not see: growth that has not added 12 MiB by 90 s before the end,
+so in the default 6 minutes a steady leak below about 5 MiB a minute (it was 3; a longer run, `ARC_SOAK_STAGE_MINUTES`, narrows it), and growth up
+to the distance of the levels when the first 90 s stand wholly on the upper one. The other counters are judged as before, and `soak-moves` keeps
+its own floors of 60 s.
 
 ### Soak of window moves (ARC-DEV-3845)
 

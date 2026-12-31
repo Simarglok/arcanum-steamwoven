@@ -179,19 +179,19 @@ public static class ViewerSoakReport
     /// its first minute with its last.</summary>
     public const int FloorSeconds = (ViewerSoakSettings.MinStageMinutes * 60 - WarmupSeconds) / 2;
 
-    /// <summary>ARC-DEV-3845: a counter's floors, the least reading of each <see cref="FloorSeconds"/>: of the span that starts at each reading and lies
+    /// <summary>ARC-DEV-3845: a counter's floors, the least reading of each span of <paramref name="seconds"/>: of the span that starts at each reading and lies
     /// wholly inside the run, then of the span that ends at the last reading. A value that comes and goes (a sound voice) does not raise a floor, one
-    /// that stays does. Empty when the readings span less than <see cref="FloorSeconds"/>.</summary>
-    public static IReadOnlyList<long> Floors(IReadOnlyList<ViewerSoakSample> samples, Func<ViewerSoakSample, long> read)
+    /// that stays does. Empty when the readings span less than that.</summary>
+    public static IReadOnlyList<long> Floors(IReadOnlyList<ViewerSoakSample> samples, Func<ViewerSoakSample, long> read, int seconds = FloorSeconds)
     {
         ArgumentNullException.ThrowIfNull(samples);
         ArgumentNullException.ThrowIfNull(read);
-        if (samples.Count < 2 || samples[^1].ElapsedSeconds - samples[0].ElapsedSeconds < FloorSeconds) return [];
+        if (samples.Count < 2 || samples[^1].ElapsedSeconds - samples[0].ElapsedSeconds < seconds) return [];
         var floors = new List<long>();
         long Floor(int from, int to) => samples.Where(s => s.ElapsedSeconds >= from && s.ElapsedSeconds <= to).Min(read);
         foreach (var sample in samples)
-            if (sample.ElapsedSeconds + FloorSeconds <= samples[^1].ElapsedSeconds) floors.Add(Floor(sample.ElapsedSeconds, sample.ElapsedSeconds + FloorSeconds));
-        floors.Add(Floor(samples[^1].ElapsedSeconds - FloorSeconds, samples[^1].ElapsedSeconds));
+            if (sample.ElapsedSeconds + seconds <= samples[^1].ElapsedSeconds) floors.Add(Floor(sample.ElapsedSeconds, sample.ElapsedSeconds + seconds));
+        floors.Add(Floor(samples[^1].ElapsedSeconds - seconds, samples[^1].ElapsedSeconds));
         return floors;
     }
 
@@ -292,51 +292,23 @@ public static class ViewerSoakLimits
 
     /// <summary>The counters that grew past their allowance between the first and last reading at or after the warm-up; the single entry
     /// "too few readings after the warm-up" when fewer than two readings are left (a run that short proves nothing). Empty: the soak holds.
-    /// A counter the system cannot read (open files -1) is left out. Video memory is judged by its floors (<see cref="VideoGrowth"/>), for which
-    /// <paramref name="screenBufferBytes"/> is the size of one screen buffer of the window (0: unknown, no step is excused).</summary>
-    public static IReadOnlyList<string> Exceeded(IReadOnlyList<ViewerSoakSample> samples, int warmupSeconds = ViewerSoakReport.WarmupSeconds, long screenBufferBytes = 0) =>
-        Exceeded(samples, Allowances, warmupSeconds, screenBufferBytes);
+    /// A counter the system cannot read (open files -1) is left out. Video memory is judged by its floors
+    /// (<see cref="VideoGrowth"/>).</summary>
+    public static IReadOnlyList<string> Exceeded(IReadOnlyList<ViewerSoakSample> samples, int warmupSeconds = ViewerSoakReport.WarmupSeconds) =>
+        Exceeded(samples, Allowances, warmupSeconds);
 
-    /// <summary>The screen buffers a window that draws without display sync holds beyond the one it holds with it, as the counter showed them in the
-    /// run of issue 6403 (28.5 MiB at 2560 x 1440).</summary>
-    public const int UnsyncedScreenBuffers = 2;
+    /// <summary>The span of a floor of video memory in the <c>soak</c> stage: longer than the 80 s for which the counter stood on its upper level in the
+    /// run of issue 6403, and short enough for the shortest stage.</summary>
+    public const int VideoFloorSeconds = 90;
 
-    /// <summary>How far a change between two readings may differ from the size of the screen's buffers and still be theirs: the largest rise of video
-    /// memory in the run the allowances come from, rounded up to a whole MiB.</summary>
-    public const long LevelTolerance = 6 * Mib;
-
-    /// <summary>The size of one screen buffer of a window: four bytes a pixel.</summary>
-    public static long ScreenBufferBytes(int width, int height) => 4L * width * height;
-
-    /// <summary>The growth of video memory over readings after the warm-up, the screen's own buffers taken off (<see cref="WithoutScreenBuffers"/>): the
-    /// last floor (<see cref="ViewerSoakReport.Floors"/>) against the first, so a level the counter leaves again within a minute is no growth; the last
-    /// reading against the first when they span no floor.</summary>
-    public static (long From, long To) VideoGrowth(IReadOnlyList<ViewerSoakSample> steady, long screenBufferBytes)
-    {
-        var own = WithoutScreenBuffers(steady, screenBufferBytes);
-        var floors = ViewerSoakReport.Floors(own, x => x.VideoBytes);
-        return floors.Count > 0 ? (floors[0], floors[^1]) : (own[0].VideoBytes, own[^1].VideoBytes);
-    }
-
-    /// <summary>The readings with <see cref="UnsyncedScreenBuffers"/> screen buffers taken off the video memory of those that hold them. The readings are
-    /// followed one by one: a rise of that size (within <see cref="LevelTolerance"/>) takes the buffers, a fall of that size gives them back, and a run
-    /// whose first such change is a fall began with them. They are held once at most, so a second rise before a fall stays growth, as does every change
-    /// of another size. Not told apart: something of just that size that is kept once in the whole run.</summary>
-    public static IReadOnlyList<ViewerSoakSample> WithoutScreenBuffers(IReadOnlyList<ViewerSoakSample> steady, long screenBufferBytes)
+    /// <summary>The growth of video memory over readings after the warm-up: the last floor (<see cref="ViewerSoakReport.Floors"/>, of
+    /// <see cref="VideoFloorSeconds"/>) against the first, so a level the counter leaves again within that span is no growth and a step that stays is;
+    /// the last reading against the first when the readings span no floor.</summary>
+    public static (long From, long To) VideoGrowth(IReadOnlyList<ViewerSoakSample> steady)
     {
         ArgumentNullException.ThrowIfNull(steady);
-        var step = UnsyncedScreenBuffers * screenBufferBytes;
-        // A step this small is no more than the counter's own unrest twice over.
-        if (step <= 3 * LevelTolerance) return steady;
-        int Change(int i) => steady[i].VideoBytes - steady[i - 1].VideoBytes is var change && Math.Abs(Math.Abs(change) - step) <= LevelTolerance ? Math.Sign(change) : 0;
-        var held = Enumerable.Range(1, Math.Max(steady.Count - 1, 0)).Select(Change).FirstOrDefault(change => change != 0) < 0;
-        var own = new List<ViewerSoakSample>(steady.Count);
-        for (var i = 0; i < steady.Count; i++)
-        {
-            if (i > 0 && Change(i) is not 0 and var change) held = change > 0;
-            own.Add(held ? steady[i] with { VideoBytes = steady[i].VideoBytes - step } : steady[i]);
-        }
-        return own;
+        var floors = ViewerSoakReport.Floors(steady, x => x.VideoBytes, VideoFloorSeconds);
+        return floors.Count > 0 ? (floors[0], floors[^1]) : (steady[0].VideoBytes, steady[^1].VideoBytes);
     }
 
     /// <summary>ARC-DEV-3845: the verdict on floors: a counter whose last floor (<see cref="ViewerSoakReport.Floors"/>) after the warm-up stands more than
@@ -360,7 +332,7 @@ public static class ViewerSoakLimits
     }
 
     private static IReadOnlyList<string> Exceeded(IReadOnlyList<ViewerSoakSample> samples,
-        IReadOnlyList<(string Name, long Allowed, Func<ViewerSoakSample, long> Read)> allowances, int warmupSeconds, long screenBufferBytes)
+        IReadOnlyList<(string Name, long Allowed, Func<ViewerSoakSample, long> Read)> allowances, int warmupSeconds)
     {
         ArgumentNullException.ThrowIfNull(samples);
         var steady = samples.Where(sample => sample.ElapsedSeconds >= warmupSeconds).ToList();
@@ -368,7 +340,7 @@ public static class ViewerSoakLimits
         var problems = new List<string>();
         foreach (var (name, allowed, read) in allowances)
         {
-            var (from, to) = name == "video" ? VideoGrowth(steady, screenBufferBytes) : (read(steady[0]), read(steady[^1]));
+            var (from, to) = name == "video" ? VideoGrowth(steady) : (read(steady[0]), read(steady[^1]));
             if (from < 0 || to < 0) continue;
             if (to - from > allowed) problems.Add($"{name} grew by {(to - from).ToString(CultureInfo.InvariantCulture)} (allowed {allowed.ToString(CultureInfo.InvariantCulture)}): {from.ToString(CultureInfo.InvariantCulture)} -> {to.ToString(CultureInfo.InvariantCulture)}");
         }
