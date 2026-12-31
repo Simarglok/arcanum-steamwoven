@@ -2,6 +2,7 @@ using Arcanum.Data;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
+using Arcanum.Simulation;
 using Arcanum.Simulation.Reaction;
 
 namespace Arcanum.World;
@@ -149,7 +150,7 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
             if (!quiet) TellCannotSpeak(speaker, answer);
             return answer == CanSpeakRules.DeadAnswer ? StartAnswer.Never : StartAnswer.NotNow;
         }
-        if (!live.ConversationOpen) return StartAnswer.Free;
+        if (!live.ConversationOpen || SpeakerGone) return StartAnswer.Free;
         if (!quiet) live.Log($"ARC-SCRIPT-4156 dialog start refused: a conversation is open script={speaker.ScriptId}");
         return StartAnswer.Never;
     }
@@ -273,6 +274,7 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
     // that fell and an NPC that can no longer speak.
     private void BeginScripted(AreaSpeaker speaker, ScrDialogStart dialog, bool accepted)
     {
+        EndTalkOfTheGone();
         if (live.ScriptedStartHeld(dialog, speaker)) return;
         if (live.HostOf(speaker) is not { } host) { live.Notice($"dialog NPC script {speaker.ScriptId} has no host here"); live.Refresh(); return; }
         var answer = accepted && !live.HeroDownForDialog && live.CanSpeak.StillAble(speaker) ? StartAnswer.Free : Judge(speaker);
@@ -374,6 +376,7 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
     /// </summary>
     public void OpenHeartbeatConversation()
     {
+        EndTalkOfTheGone();
         if (HeartbeatDialog is { } talk) OpenAsked(talk);
         if (Waiting.Count > 0) OpenWaiting();
     }
@@ -477,9 +480,27 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
         live.OpenWindow(speaker, start);
     }
 
+    // The speaker of the open conversation was destroyed, whoever did it. One that died, was switched off or is only silent is still there: its talk goes on to the next reply.
+    private bool SpeakerGone => Speaker is { } speaker && live.CanSpeak.Destroyed(speaker);
+
+    /// <summary>
+    /// The talk of an NPC that is destroyed ends with it (0x43CCA0 calls 0x5678D0 for its partner and, through the hook 0x4601D0, 0x568830): the window goes and the reaction closes as at any end, but only a picked reply
+    /// resumes a script, so none runs. Asked at every safe point where an asked talk may open, so that no destroyer has to know of the talk.
+    /// </summary>
+    [OriginalFunction(0x568830, OriginalFunctionScope.Partial)]
+    private void EndTalkOfTheGone()
+    {
+        if (!live.ConversationOpen || !SpeakerGone) return;
+        live.Log($"the talk ended with its NPC, who was destroyed script={Speaker!.ScriptId}");
+        live.Report("dialog-gone", Speaker);
+        EndConversation(null, resume: false);
+    }
+
     /// <summary>The close of an open conversation: the window goes, the NPC's last line speaks its voice in the close itself (ARC-UI-2028, the panel floated the line), the finish follows.</summary>
     public void EndConversation(DialogConversation? conversation, bool resume)
     {
+        // A reply picked in the frame before the talk of a destroyed NPC is ended reached nobody: it is that end, not the reply's.
+        if (conversation?.Unheard == true && SpeakerGone) resume = false;
         live.CloseWindow(Speaker);
         if (conversation is not null && AreaConversationText.EndsWithNpcLine(conversation)) live.SpeakFinalLine(conversation, bubble: false);
         Finish(conversation, resume);

@@ -84,7 +84,7 @@ public sealed class AreaDialogFlowTests
         public void StartRan() { }
         public void ScriptedStarting() { }
         public void OpenWindow(AreaSpeaker speaker, AreaConversationStart start) => (OpenedFor, Opened) = (speaker, start);
-        public void CloseWindow(AreaSpeaker? speaker) { }
+        public void CloseWindow(AreaSpeaker? speaker) => Open = false;
         public bool ClearWindowsForOpen(string who) => true;
         public void AdmitCompanionSpeakers() { }
         public void Quarantine() { }
