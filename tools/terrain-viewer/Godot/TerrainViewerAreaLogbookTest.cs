@@ -367,6 +367,10 @@ public partial class ViewerToolsApp
     /// normal description is accepted and every rumor with a normal text is learned (every seventh quelled) and both tabs are
     /// built: every entry must carry its text. Prints counts and outcomes only, no text of the original data.
     /// </summary>
+    // The keys tab lists a key ring, so the hero gets one first.
+    private static bool RingForKeys(GameSessionOwner session) => session.QueryHeroKeys() is not null &&
+        (session.HoldsKeyRing(SessionEventKinds.PlayerEntity) || session.CreateItemForHero(session.Version, new(SessionItemType.KeyRing, 13081, 4800, 13061), _ => SessionInsertVerdict.Accepted).Disposition == GameSessionDisposition.Changed);
+
     private async Task RunAreaLogbookSmokeAsync()
     {
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("ARC-UI-008 logbook smoke: " + why); }
@@ -429,7 +433,7 @@ public partial class ViewerToolsApp
                         copy.JumpClocks(copy.QueryClockSnapshot().Token, 60_000);
                     }
             // ARC-UI-081: every key the module's key names hold is carried on the copy (up to the list's capacity), in descending number order so the stored order shows.
-            if (texts.Keys is not null && copy.QueryHeroKeys() is not null)
+            if (texts.Keys is not null && RingForKeys(copy))
                 foreach (var number in texts.Keys.Messages.Select(m => m.Number).Where(SessionStoryLimits.IsKey).OrderDescending().Take(SessionStoryLimits.MaxKeys))
                     copy.AddHeroKey(copy.Version, number);
             // ARC-UI-082: a few kills and every injury kind are carried on the copy; the names are the module's description numbers 1..40 that have a text.
@@ -535,7 +539,7 @@ public partial class ViewerToolsApp
                     }
                 SelectLogbookTab(AreaLogbookTab.KillsInjuries); await Shot("kills");
                 SelectLogbookTab(AreaLogbookTab.Background); await Shot("background");
-                if (texts.Keys is not null && session.QueryHeroKeys() is not null)
+                if (texts.Keys is not null && RingForKeys(session))
                     foreach (var number in texts.Keys.Messages.Select(m => m.Number).Where(SessionStoryLimits.IsKey).Take(12)) session.AddHeroKey(session.Version, number);
                 SelectLogbookTab(AreaLogbookTab.Keys); await Shot("keys");
                 InventoryKey(Key.L);

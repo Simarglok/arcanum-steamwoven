@@ -1,6 +1,6 @@
 # [FR-ITEM-002](../items-economy.md#fr-item-002) — Weight, capacity and overload consequences
 
-Status: Partial — in the viewer
+Status: Implemented
 
 ## Implemented
 
@@ -14,7 +14,7 @@ An NPC has a carry weight and its overload timer (ARC-MAGIC-1651, ARC-UI-2571).
 
 ## Left
 
-Key rings have no weight ([#6249](https://github.com/Simarglok/arcanum-steamwoven/issues/6249), FR-ITEM-004).
+None.
 
 ## Documents
 

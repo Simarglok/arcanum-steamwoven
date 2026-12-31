@@ -136,10 +136,10 @@ public sealed class AwayBodyDecay5752Tests
                 Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None), (took.Disposition, took.Failure), item);
             }
             Assert.AreEqual((HeroCoins + Coins, 1, 1), (owner.QueryGold(), Places(owner, Sword), Places(owner, Darts)));
-            CollectionAssert.AreEqual(new[] { KeyNumber }, owner.QueryHeroKeys()!.ToArray(), "the key is on the ring");
+            Assert.AreEqual((0, 1), (owner.QueryHeroKeys()!.Count, Places(owner, Key)), "without a ring the key is an item of the bag");
             Assert.AreEqual(0, owner.QueryPlacedItems().Count);
             owner = Reload(owner);
-            Assert.AreEqual((Coins, 1, 0), (AllCoins(owner), Places(owner, Sword), Places(owner, Key)));
+            Assert.AreEqual((Coins, 1, 1), (AllCoins(owner), Places(owner, Sword), Places(owner, Key)));
             Assert.AreEqual(OpenAttempt.Opens, owner.AttemptOpen(new(Exterior, "sector:1:7"), new(OpenableKind.Portal, LockRules.LockedBit, KeyNumber, 0), false), "the key opens its lock");
         }
         finally { owner.Dispose(); }
@@ -199,7 +199,6 @@ public sealed class AwayBodyDecay5752Tests
     {
         foreach (var (what, make) in new (string, Func<GameSessionOwner>)[]
                  {
-                     ("a key ring", () => Dead(HomeSeed(InventoryStateTests.Facts(SessionItemType.KeyRing, 9102)))),
                      ("a destroy script of its own", () => Dead(HomeSeed(null, SessionScriptPoint.Destroy))),
                      ("no room on the ground", () => Dead(limits: new GameSessionLimits(maxPcItems: 5))),
                  })

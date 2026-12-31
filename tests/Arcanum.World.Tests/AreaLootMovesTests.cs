@@ -165,13 +165,16 @@ public sealed partial class AreaLootMovesTests
     [TestMethod]
     public void A_key_for_a_body_with_a_key_ring_needs_neither_weight_nor_room()
     {
-        // The holder is asked as a critter whatever it is, so the chest with a key ring of the map's data stands for a body with one.
-        using var loot = OpenWith(new(SessionItemType.KeyRing, 7004, 5600, 100));
-        var key = new SessionItemKind(SessionItemType.Key, 7003, 5600, 100);
-        var refusing = new AreaInventoryHost([]) { NpcGridInsertCheck = _ => _ => SessionInsertVerdict.TooHeavy };
-        Assert.IsNull(AreaLootMoves.RefusedBeforeLift(loot.Session, refusing, Chest, "made:9", key));
-        Assert.IsNotNull(AreaLootMoves.RefusedBeforeLift(loot.Session, refusing, Chest, "made:9", Thing(Plain)));
-        Assert.IsNotNull(AreaLootMoves.RefusedBeforeLift(loot.Session, refusing, loot.Body, "made:9", key), "no key ring there");
+        using var loot = OpenWith(new(SessionItemType.KeyRing, 7004, 5600, 100), ("ring", 1), ("kit:1", 11));
+        var key = new SessionInventoryItem("made:9", new(new(SessionItemType.Key, 7003, 5600, 100), 1_000_000, 0, -1, null, []));
+        Assert.AreEqual(GameSessionDisposition.Changed, loot.Give(Chest, "kit:4").Disposition, "the hero can carry again");
+        Assert.AreEqual(GameSessionDisposition.Changed, loot.Give(loot.Body, "kit:1").Disposition);
+        var check = loot.Host.NpcGridInsertCheck!(loot.Body)!;
+        Assert.AreEqual((SessionInsertVerdict.TooHeavy, true), (check(key), loot.Session.QueryHolderRoom(loot.Body, key)));
+        Assert.AreEqual(GameSessionDisposition.Changed, AreaLootMoves.Take(loot.Session, loot.Host, Chest, "ring").Disposition);
+        Assert.AreEqual(GameSessionDisposition.Changed, loot.Give(loot.Body, "ring").Disposition);
+        Assert.AreEqual((SessionInsertVerdict.Accepted, true), (check(key), loot.Session.QueryHolderRoom(loot.Body, key)), "the grid is full and the body cannot carry it");
+        Assert.AreEqual((SessionInsertVerdict.Accepted, SessionInsertVerdict.NoRoom), (check(key), check(new("made:9", new(Thing(Plain), 0, 0, -1, null, [])))));
     }
 
     [TestMethod]

@@ -153,7 +153,6 @@ public interface IHeroPorts
     /// <summary>The target's own rule for a use from the hero's cell; null when it has none (<see cref="HeroAdapter.StepTowardClear"/> then tests the step).</summary>
     bool? UsableFromHere(string target) => null;
     IAiDoorWorld? Doors => null;
-    string? ClosedDoorOn(CellCoord from, CellCoord next) => null;
     /// <summary>ARC-COMBAT-5212: <see cref="IAiHeroWalkWorld.WindowOn"/>.</summary>
     bool WindowOn(CellCoord from, CellCoord next) => false;
     AiHeroAttackTarget? AttackTarget(string target) => null;
@@ -696,15 +695,34 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     {
         if (Ports.UsableFromHere(target) is { } usable) return usable;
         if (Grid is not { } grid || Ports.ObjectTarget(target) is not { } known) return false;
-        return ReachStepClear(_live.RouteSource(grid), grid.State.CommittedCell, Chart(grid, known.Tile), known.Portal);
+        return StepClear(grid, grid.State.CommittedCell, known.Tile, known.Portal);
     }
+    /// <summary>The step half of the range test from the chart cell <paramref name="from"/> toward the world tile <paramref name="target"/>.</summary>
+    public bool StepClear(AreaGridSession grid, CellCoord from, CellCoord target, bool portal) => ReachStepClear(_live.RouteSource(grid), from, Chart(grid, target), portal);
     /// <summary>The goal a click builds on <paramref name="target"/> would act from the hero's cell, without a step (<see cref="AiExecutorRules.HeroActsFrom"/>).</summary>
     public bool ActsFromHere(HeroClickGoal goal, string target) => Grid is { } grid && Ports.ObjectTarget(target) is { } there && goal switch
     {
         HeroClickGoal.Talk => GoalType.Talk, HeroClickGoal.Pickup => GoalType.PickupItem, HeroClickGoal.UseObject => GoalType.UseObject, HeroClickGoal.UseContainer => GoalType.UseContainer, _ => (GoalType?)null,
     } is { } built && AiExecutorRules.HeroActsFrom(built, WorldTile(grid, grid.State.CommittedCell), there, () => StepTowardClear(target));
     public IAiDoorWorld? Doors => Ports.Doors;
-    public string? ClosedDoorOn(CellCoord from, CellCoord next) => Ports.ClosedDoorOn(from, next);
+    // By the hero's own route source, so a lock he opened or a creature he walks past hides no door.
+    public string? ClosedDoorOn(CellCoord from, CellCoord next) => Grid is { } grid ? ClosedDoorOn(_live.RouteSource(grid), Chart(grid, from), Chart(grid, next)) : null;
+
+    /// <summary>The same between two cells of the chart, on the ground of <paramref name="source"/>.</summary>
+    public string? ClosedDoorOn(AreaRouteSource source, CellCoord from, CellCoord next) =>
+        (Ports.Doors as AreaDoorHost)?.ShutOn(source, from, next, _live.Session?.Rules.Navigation.MiddleStepPassesCritters == true);
+
+    /// <summary>Whether the route of the hero waits before a step for his door goal (<see cref="RouteFollower.WaitsBefore"/>): only while a run of his asks at the doors.</summary>
+    public bool WaitsAtDoor(CellCoord cell, NeighborDirection way) =>
+        Runs?.FollowsRoute == true && Grid is { } grid && ClosedDoorOn(_live.RouteSource(grid), cell, RoutePlanner.Neighbor(cell, way)) is not null;
+
+    public string? ClosedDoorOnRoute(CellCoord destination)
+    {
+        if (Grid is not { } grid || !Walking(destination) || _live.FollowedRoute is not { } route) return null;
+        return grid.State.Phase == MovementPhase.Settled && route.WaitingStep is { } step && step.From == grid.State.CommittedCell ? ClosedDoorOn(WorldTile(grid, step.From), WorldTile(grid, step.To)) : null;
+    }
+
+    public bool HeldWalkerOpensDoor => _live.Session?.Rules.Combat.HeldWalkerOpensDoor == true;
     public bool WindowOn(CellCoord from, CellCoord next) => Ports.WindowOn(from, next);
     public AiHeroAttackTarget? AttackTarget(string target) => Ports.AttackTarget(target);
     public bool AttackPossible(string target) => Ports.AttackPossible(target);

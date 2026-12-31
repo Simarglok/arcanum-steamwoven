@@ -1276,6 +1276,7 @@ Arcanum.World,ShooterTrace,,exempt,host
 Arcanum.World,Showing,,exempt,reference
 Arcanum.World,ShownPortrait,,exempt,host
 Arcanum.World,ShownWeapon,,pending,
+Arcanum.World,ShutOn,,exempt,host
 Arcanum.World,SlotInsertCheck,,exempt,host
 Arcanum.World,SnapFacing,,pending,
 Arcanum.World,SneakExcess,,pending,

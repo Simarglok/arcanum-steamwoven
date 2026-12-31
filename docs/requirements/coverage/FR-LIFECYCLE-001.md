@@ -10,7 +10,7 @@ with ARC-UI-012 `./arcanum area` opens the main menu on an ordinary launch (`--n
 
 a new game from any scene goes through the starting scene; a launch without arguments (the player's build) opens the launcher screen (ARC-UI-014) before the main menu on the first launch, a missing folder, a changed installation, "show always" and on request (`--launcher`, Shift): the game folder, the rules mode, Play, settings reset, exit;
 
-the player's build for macOS (`./arcanum package mac`, ARC-DEV-047) launches this way without arguments and shows the build commit in the launcher and the menu; the build for Windows 11 x64 (`./arcanum package win`, ARC-DEV-048) is built the same way but has not yet been run on Windows; a close request (Cmd+Q, Alt+F4, the close button) asks the original's quit question (message 5100) before the program ends, and a held Cmd+Q quits without it (ARC-DEV-2270, [viewer](../../rendering/terrain-viewer.md#quit-question-arc-dev-2270)).
+the player's build for macOS (`./arcanum package mac`, ARC-DEV-047) launches this way without arguments and shows the build commit in the launcher and the menu; the build for Windows 11 x64 (`./arcanum package win`, ARC-DEV-048) is built the same way and has been started on one Windows 11 device, a handheld PC; a close request (Cmd+Q, Alt+F4, the close button) asks the original's quit question (message 5100) before the program ends, and a held Cmd+Q quits without it (ARC-DEV-2270, [viewer](../../rendering/terrain-viewer.md#quit-question-arc-dev-2270)).
 
 The stored window mode and monitor apply at start (ARC-UI-2771, ARC-UI-5789).
 

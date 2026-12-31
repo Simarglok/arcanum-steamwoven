@@ -121,15 +121,15 @@ public sealed class SnapshotRestoreTests
         Fails(GoldenJson[..^40], SnapshotDecodeFailure.MalformedJson, "$");
         Fails(GoldenJson + "{}", SnapshotDecodeFailure.MalformedJson, "$");
         Fails(With("\"hour\":15}}", "\"hour\":15},}"), SnapshotDecodeFailure.MalformedJson, "$");
-        Fails(GoldenJson.Replace("\"townMapCells\":[],\"heroKeys\":[],\"killLog\":{\"total\":0,\"records\":[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]],\"injuries\":[]},\"townNotes\":[],\"mapNotes\":[]},", "\"townMapCells\":[],\"heroKeys\":[],\"killLog\":{\"total\":0,\"records\":[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]],\"injuries\":[]},},"), SnapshotDecodeFailure.MalformedJson, "$");
+        Fails(GoldenJson.Replace("\"townMapCells\":[],\"killLog\":{\"total\":0,\"records\":[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]],\"injuries\":[]},\"townNotes\":[],\"mapNotes\":[]},", "\"townMapCells\":[],\"killLog\":{\"total\":0,\"records\":[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]],\"injuries\":[]},},"), SnapshotDecodeFailure.MalformedJson, "$");
         Fails("/*x*/" + GoldenJson, SnapshotDecodeFailure.MalformedJson, "$");
         Fails(new string(' ', GameSessionSnapshotCodec.MaxEncodedCharacters + 1), SnapshotDecodeFailure.TooLarge, "$");
         Fails("[]", SnapshotDecodeFailure.WrongType, "$");
         Fails(With("arcanum-steamwoven-session", "other-save"), SnapshotDecodeFailure.WrongFormat, "$.format");
-        Fails(With("\"schemaVersion\":116,\"world\"", "\"schemaVersion\":117,\"world\""), SnapshotDecodeFailure.UnsupportedSchema, "$.schemaVersion");
+        Fails(With("\"schemaVersion\":117,\"world\"", "\"schemaVersion\":118,\"world\""), SnapshotDecodeFailure.UnsupportedSchema, "$.schemaVersion");
         // ARC-DEV-3409: every schema below the floor is refused by its number alone (SnapshotUpgradeTests holds the floor).
         foreach (var schema in Enumerable.Range(1, GameSessionSnapshotCodec.OldestReadableSchemaVersion - 1))
-            Fails(With("\"schemaVersion\":116,\"world\"", $"\"schemaVersion\":{schema},\"world\""), SnapshotDecodeFailure.UnsupportedSchema, "$.schemaVersion");
+            Fails(With("\"schemaVersion\":117,\"world\"", $"\"schemaVersion\":{schema},\"world\""), SnapshotDecodeFailure.UnsupportedSchema, "$.schemaVersion");
         Fails(With(NoHotkeys, ""), SnapshotDecodeFailure.MissingField, "$.hotkeys");
         Fails(With("\"recent\":[" + EmptyHotkey + ",", "\"recent\":["), SnapshotDecodeFailure.OutOfRange, "$.hotkeys.recent");
         Fails(With("\"entries\":[" + EmptyHotkey, "\"entries\":[{\"kind\":5,\"item\":null,\"index\":-1}"), SnapshotDecodeFailure.OutOfRange, "$.hotkeys.entries[0].kind");
@@ -220,9 +220,9 @@ public sealed class SnapshotRestoreTests
         Fails(With(LightingTail, ",\"lighting\":{\"hour\":15}}"), SnapshotDecodeFailure.MissingField, "$.lighting.schemeId");
 
         // A newer schema with different fields is reported as unsupported, not as damage.
-        Fails(With("\"schemaVersion\":116,\"world\"", "\"schemaVersion\":117,\"wardrobe\":[],\"world\"").Replace("\"revision\":2,", ""),
+        Fails(With("\"schemaVersion\":117,\"world\"", "\"schemaVersion\":118,\"wardrobe\":[],\"world\"").Replace("\"revision\":2,", ""),
             SnapshotDecodeFailure.UnsupportedSchema, "$.schemaVersion");
-        Fails(With("\"schemaVersion\":116,\"world\"", "\"schemaVersion\":4294967297,\"world\"").Replace(NoTransfers, "").Replace(NoConcealment, "").Replace(",\"placed\":[]", "").Replace(NoReputations, "").Replace(NoAdvancement, "").Replace(QuelledRumors, "").Replace(NoCombatMode, "").Replace(NoExperience, "").Replace(NoEffects, ""), SnapshotDecodeFailure.UnsupportedSchema, "$.schemaVersion");
+        Fails(With("\"schemaVersion\":117,\"world\"", "\"schemaVersion\":4294967297,\"world\"").Replace(NoTransfers, "").Replace(NoConcealment, "").Replace(",\"placed\":[]", "").Replace(NoReputations, "").Replace(NoAdvancement, "").Replace(QuelledRumors, "").Replace(NoCombatMode, "").Replace(NoExperience, "").Replace(NoEffects, ""), SnapshotDecodeFailure.UnsupportedSchema, "$.schemaVersion");
 
         var tooManyMaps = string.Join(",", Enumerable.Range(1, GameSessionLimits.PolicyMaxMaps + 1)
             .Select(map => $"{{\"map\":{map},\"changes\":[{{\"scope\":\"sector\",\"sector\":1,\"property\":\"p\",\"value\":1}}]}}"));

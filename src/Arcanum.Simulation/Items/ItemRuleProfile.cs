@@ -142,12 +142,18 @@ public sealed record ItemRuleProfile
     /// </summary>
     public bool MerchantCoinsAreAFreeBet { get; init; }
 
+    /// <summary>
+    /// Ledger R6249-3 (0x5788C0, 0x466640, 0x466AA0): an item moved to another cell of its holder's bag is taken out and inserted again, so a key ring that is moved while another ring is held gives its keys to the other one,
+    /// as the retail executable does. In Steamwoven a ring that only changes its place keeps its keys (doubtful behaviour, owner rule 2026-12-27: tidying the bag is no exchange).
+    /// </summary>
+    public bool MovedKeyRingGivesItsKeys { get; init; }
+
     /// <summary>The original with every recorded fix; the default setting.</summary>
     public static readonly ItemRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
     public static readonly ItemRuleProfile Original = new() { Name = "original", RepairQuoteCountsDamageTwice = true, ContainerStackLookupFails = true,
-        EncumbranceLagsOnStackMerge = true, StaleGoldHandleSharesStack = true, WornMoveNeedsRoom = true, RestockDelayIsNarrow = true, ServiceKeepsStalePrice = true, ServiceClickClearsLine = true, ServiceReplyReleasePays = true, MergedStackKeepsOldDecay = true, StackGivenToPileStays = true, QuotePartsRunTogether = true, RefusedRightReleaseBuyIsSilent = true, RefusedRightReleaseTakeIsSilent = true, RefusedRightReleaseStealIsSilent = true, PickPocketCursorOpensBodyFromAfar = true, UnsettledBetUsesRoll = true, MerchantCoinsAreAFreeBet = true };
+        EncumbranceLagsOnStackMerge = true, StaleGoldHandleSharesStack = true, MovedKeyRingGivesItsKeys = true, WornMoveNeedsRoom = true, RestockDelayIsNarrow = true, ServiceKeepsStalePrice = true, ServiceClickClearsLine = true, ServiceReplyReleasePays = true, MergedStackKeepsOldDecay = true, StackGivenToPileStays = true, QuotePartsRunTogether = true, RefusedRightReleaseBuyIsSilent = true, RefusedRightReleaseTakeIsSilent = true, RefusedRightReleaseStealIsSilent = true, PickPocketCursorOpensBodyFromAfar = true, UnsettledBetUsesRoll = true, MerchantCoinsAreAFreeBet = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<ItemRuleProfile> All { get; } = new[] { Steamwoven, Original };
