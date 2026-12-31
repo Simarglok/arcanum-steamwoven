@@ -32,11 +32,19 @@ public sealed class SessionSpellSummonCritterTests
         public IReadOnlyList<SpellTargetObject> Party(SpellTargetObject source) => [];
         public SpellLineOfFire LineOfFire(SpellObjectFacts parent, SpellLocation tile) => new(0, null);
         public SpellCastCritter? Critter(string entity) => Made(entity) is null ? null
-            : new(SessionCritterCombat.From(entity, AttackStateTests.Npc(stats: AttackStateTests.Stats(willpower: 9), critterFlags: 0)).Combat!, 0, 0, 0, 0, 0);
+            : new(SessionCritterCombat.From(entity, AttackStateTests.Npc(stats: Wits(), critterFlags: 0)).Combat!, 0, 0, 0, 0, 0);
         public CombatWeapon WieldedWeapon(string entity) => CombatWeapon.Unarmed();
         public IReadOnlyList<SpellAcidItem> WornItems(string entity) => [];
         public (Combatant Combatant, AttackTargetKind Kind)? ObjectCombat(string id) => null;
         public bool DamageObject(string id, AttackDamage damage) => false;
+    }
+
+    // Willpower 9 and intelligence 9, so that a creature may cast itself.
+    private static int[] Wits()
+    {
+        var stats = AttackStateTests.Stats(willpower: 9);
+        stats[4] = 9;
+        return stats;
     }
 
     private sealed class Events : ISessionEventWorld
@@ -52,7 +60,7 @@ public sealed class SessionSpellSummonCritterTests
         public bool StopFleeing(string npc) => true;
     }
 
-    private static SpellComponent Line(SpellAction action, SpellComponentType type, ulong area = 0, ulong apply = 0, SpellComponentData? data = null) => new(action, type, new(area, 0, 0, 0, -1), apply, 0, data);
+    internal static SpellComponent Line(SpellAction action, SpellComponentType type, ulong area = 0, ulong apply = 0, SpellComponentData? data = null) => new(action, type, new(area, 0, 0, 0, -1), apply, 0, data);
 
     // Summon Undead's shape (SUM15): the Summon of a list, the mind control flag on the summoned, the callback that shows it (OF_DONTDRAW off), the END callback that destroys it; maintained.
     private static SessionSpellRecord Shaped(int number, SummonData summon, bool eyeCandy = false) => SessionSpellRecords.Translate(
@@ -69,7 +77,7 @@ public sealed class SessionSpellSummonCritterTests
 
     private static SessionSummonPrototype? Prototypes(int file) => file >= 20_000 ? new(SpellTargetObject.Npc, 0) : null;
 
-    private static (GameSessionOwner Owner, SessionSpellCaster Caster, List<string> Told, SessionSpellRecord Record) Setup(SessionSpellRecord record, bool plays = false)
+    internal static (GameSessionOwner Owner, SessionSpellCaster Caster, List<string> Told, SessionSpellRecord Record) Setup(SessionSpellRecord record, bool plays = false)
     {
         var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
         var told = new List<string>();
@@ -80,7 +88,7 @@ public sealed class SessionSpellSummonCritterTests
         return (owner, caster, told, record);
     }
 
-    private static int Cast(GameSessionOwner owner, SessionSpellCaster caster, SessionSpellRecord record)
+    internal static int Cast(GameSessionOwner owner, SessionSpellCaster caster, SessionSpellRecord record)
     {
         var hero = caster.Facts(SessionSpellCaster.Hero)!;
         var started = owner.StartSpellRun(owner.Version, new(new(record.Data.Number, hero, hero, null, Strike), Free: true), record.Run, caster.InvocationWorld(), owner.SpellRolls);
@@ -90,9 +98,9 @@ public sealed class SessionSpellSummonCritterTests
         return run;
     }
 
-    private static IReadOnlyList<SessionCreatedObject> Made(GameSessionOwner owner) => owner.QueryCreatedObjects(SessionFixtures.Exterior);
+    internal static IReadOnlyList<SessionCreatedObject> Made(GameSessionOwner owner) => owner.QueryCreatedObjects(SessionFixtures.Exterior);
 
-    private static string Trail(SessionSpellCaster caster) => string.Join(" | ", caster.Log.Select(e => $"{e.Kind}:{e.Value:X}:{e.Object}:{e.Detail}"));
+    internal static string Trail(SessionSpellCaster caster) => string.Join(" | ", caster.Log.Select(e => $"{e.Kind}:{e.Value:X}:{e.Object}:{e.Detail}"));
 
     [TestMethod]
     public void A_critter_summon_makes_a_summoned_hidden_creature_at_the_tile_that_follows_the_hero_and_is_told_to_the_host()

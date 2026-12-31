@@ -68,6 +68,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     private readonly CarryDomain _carry;
     private readonly HeroStatDomain _heroStats;
     private readonly ObjectFlagDomain _writtenFlags;
+    private readonly FollowerSpellFlags _followerFlags;
     private readonly SpellRunDomain _spells;
     private readonly DropPlacement _drops;
     private readonly MapPileDecay _mapPiles;
@@ -102,6 +103,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         _heroStats = new(_core, clock, hero, life, this);
         _carry = new(_core, hero, inventory, _heroStats, this);
         _writtenFlags = new(_core, maps);
+        _followerFlags = new(_writtenFlags);
         _spells = new(_core, clock, events, inventory, this);
         _drops = new(_core, inventory, this);
         _mapPiles = new(_core, inventory, this);
@@ -194,6 +196,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         owner.RestoreSpellRuns(read.Spells, read.MaintainBar, saved.Spells.LastCost);
         owner.RestoreObjectFlags(read.ObjectFlags);
         owner.RestoreTraitArt(read.TraitArt);
+        owner.MendFamiliarsOfRestore();
         foreach (var use in read.EncounterUses) owner._encounterUses[use.Key] = use.Value;
         // ARC-DEV-208 (MIG14 S2): the saved runs and their steps (a run's step is re-created at its due time).
         owner.RestoreFlights(saved.Flights);
@@ -937,7 +940,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     // followers keep their own state.
     private void LeaveInsideWait(string entity)
     {
-        ClearTempusFugitOnLeave(entity);
+        LeaveFlagsOfLeader(entity);
         NoteConcealment(entity, null);
         if (_combat.Concealed.Contains(entity)) SetConcealment(entity, false);
     }
@@ -971,7 +974,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         // ARC-SKILLS-008 (ST2): a follower that leaves is no longer concealed.
         LeaveConcealment(entity);
         ClearNoAttackOnLeave(entity);
-        ClearTempusFugitOnLeave(entity);
+        _followerFlags.Leave(entity, SessionSpellCaster.Hero);
         if (current.WaitBit && !keepBit) CancelWaitTimers(entity);
         return Changed();
     }
@@ -986,7 +989,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         _party.Put(current with { Standing = CompanionStanding.Free, Forced = false, WaitFlag = false, Jilted = current.Standing != CompanionStanding.Waiting && current.Jilted }, false);
         LeaveConcealment(entity);
         ClearNoAttackOnLeave(entity);
-        ClearTempusFugitOnLeave(entity);
+        _followerFlags.Leave(entity, SessionSpellCaster.Hero);
         if (current.WaitBit) CancelWaitTimers(entity);
         return true;
     }
@@ -1873,15 +1876,16 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
             return RejectParty(GameSessionFailure.BudgetExceeded, consent);
         // ARC-MAGIC-1190 (XR7, TF3): the join (0x45DE90) first leaves an existing leader (0x45DFC0: the flag is cleared) and then copies the leader's Tempus Fugit flag; the copy needs room in the
         // written-flags bound, so a full bound refuses before anything changes (a clear only edits an entry that exists).
-        var copyTempus = JoinCopiesTempusFugit(current.Entity);
-        if (copyTempus && !_writtenFlags.Flags.ContainsKey(current.Entity) && _writtenFlags.Flags.Count >= MaxObjectFlagCritters)
+        var copyTempus = _followerFlags.JoinCopiesTempusFugit(current.Entity);
+        if (_followerFlags.JoinOverflows(current.Entity))
             return RejectParty(GameSessionFailure.BudgetExceeded, consent);
         if (_revision == long.MaxValue) return RejectParty(GameSessionFailure.RevisionExhausted, consent);
         // ARC-WORLD-1840: a follower of an NPC leaves that leader first (0x45DFC0 inside the join; its Tempus Fugit flag is cleared, then the hero's copied below).
         if (_party.NpcLed.ContainsKey(current.Entity)) LeaveNpcLeader(current.Entity);
         _party.Put(next, true);
-        if (current.Standing != CompanionStanding.Free) ClearTempusFugitOnLeave(current.Entity);
-        if (copyTempus) WriteTempusFugitOnJoin(current.Entity);
+        // An unwait clears the leader's handle before it joins (0x4AA8C0), so it is no leave and a waiting familiar's caster keeps the mark of a second one.
+        if (current.Standing != CompanionStanding.Free) { if (clearWait) _followerFlags.ClearTempusFugit(current.Entity); else _followerFlags.Leave(current.Entity, SessionSpellCaster.Hero); }
+        if (copyTempus) _followerFlags.WriteTempusFugitOnJoin(current.Entity);
         // Not modelled (ARC-SCRIPT-1136): the original keeps the timer of a free NPC that joins with the flag, and its expiry would jilt the follower in the array; here the join removes it.
         if (current.WaitBit) CancelWaitTimers(current.Entity);
         // ARC-SKILLS-008 (ST2): a new follower takes its leader's concealment (0x45EE30 reaches its own followers too, ARC-WORLD-2118).
@@ -1912,8 +1916,8 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         if (current.WaitBit) CancelWaitTimers(entity);
         _party.Put(current with { Standing = CompanionStanding.Following, Forced = forced, Jilted = false, WaitFlag = false }, true);
         // A waiting NPC lost the flag at the wait (0x4AA7A0), so the leave half of the join has nothing to clear; the clear keeps the join's order all the same.
-        ClearTempusFugitOnLeave(entity);
-        if (JoinCopiesTempusFugit(entity) && (_writtenFlags.Flags.ContainsKey(entity) || _writtenFlags.Flags.Count < MaxObjectFlagCritters)) WriteTempusFugitOnJoin(entity);
+        _followerFlags.ClearTempusFugit(entity);
+        if (_followerFlags.JoinCopiesTempusFugit(entity) && !_followerFlags.JoinOverflows(entity)) _followerFlags.WriteTempusFugitOnJoin(entity);
         TakeLeaderConcealment(entity, SessionEventKinds.PlayerEntity);
     }
 
@@ -2375,6 +2379,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         // OL25, ARC-AI-1312 (VA15, VAG1; 0x4AA1B0 → 0x4AA8C0 with force 1): the kill notification unwaits the NPC: its wait timers go and a waiting companion joins its leader again.
         var npcDied = outcome.Events.HasFlag(LifeEvents.Died) && !target.IsHero && !deathStopped;
         if (npcDied) ForceUnwaitOnDeath(target.Entity!);
+        if (npcDied) LeaveFlagsOfLeader(target.Entity!);
         // ARC-AI-1134 (DY3, 0x45DA20 after the death time): the NPC's combat focus (0x11B) := the killer, whatever its danger state; the kill notification follows the commit below.
         var killedBy = killer ?? damageStep?.Parties.Killer;
         // ARC-MAGIC-1146 (0x45ED70, before the focus write in the original): the Combat-Focus Wipe event, ten game minutes on.

@@ -79,6 +79,8 @@ public sealed class AreaCritterTailScriptTests
         }
         Follow(session, summon);
         Assert.IsTrue(host.HasBadAssociates(host.Pc), "a summoned follower with none of the exclusions");
+        session.WriteObjectFlag(session.Version, AreaUseScriptHost.EntityId(summon), SessionObjectFlagField.Npc, SessionSpellCaster.FamiliarNpcFlag, true);
+        Assert.IsFalse(host.HasBadAssociates(host.Pc)!.Value, "the flag the Familiar spell writes makes it none");
     }
 
     [TestMethod]
