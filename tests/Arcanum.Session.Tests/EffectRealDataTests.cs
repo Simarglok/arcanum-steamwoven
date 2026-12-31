@@ -55,6 +55,22 @@ public sealed class EffectRealDataTests
         Assert.AreEqual((310, 0, 4, 0, 0), (rules, level, alignment, poison, race));
     }
 
+    /// <summary>The installed rules that change the age (stat 25) are the innate ones of eight races and the module's number 0, each a plain add. Numbers only.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void Installed_effect_rules_that_change_the_age_are_those_of_eight_races_and_the_modules_first()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Inconclusive("DAT_ROOT is required.");
+        using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
+        MesFile Table(string path) => MesFile.Parse(stack.Read(stack.Resolve(path).Candidates[0]).Bytes).File!;
+        var effects = Table("rules/effect.mes");
+        var module = Table("rules/gameeffect.mes");
+        var found = Enumerable.Range(0, SessionEffectLimits.LastNumber + 1).Select(number => EffectRules.ReadLoaded(effects, module, number)).OfType<EffectRule>()
+            .SelectMany(rule => rule.Changes.Where(c => c.Kind == EffectAttributeKind.Stat && c.Attribute == 25).Select(c => $"{rule.Number}:{c.Operator}:{c.Value}")).ToArray();
+        Console.WriteLine(string.Join(" ", found));
+        CollectionAssert.AreEqual(new[] { "0:Add:20", "65:Add:80", "66:Add:180", "67:Add:15", "68:Add:70", "69:Add:30", "70:Add:-5", "72:Add:180", "73:Add:20" }, found);
+    }
+
     [TestMethod, TestCategory("RealData")]
     public void Installed_effect_rules_become_hero_effects()
     {

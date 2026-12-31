@@ -208,6 +208,8 @@ public sealed class AreaNewCharacter
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(effects);
+        // The race's and gender's rules come first: the editor's sheet shows the age and the resistances under them.
+        AreaInnateEffects.Attach(owner, effects);
         // ARC-UI-033: a name that passes Accept's check goes into the player-name field (0x10E) first, as the original's Accept stores
         // it; the default name, which the check refuses, is never stored.
         if (CharacterNameRules.Accept(Name, DefaultName) is { Accepted: true, Name: var accepted }
