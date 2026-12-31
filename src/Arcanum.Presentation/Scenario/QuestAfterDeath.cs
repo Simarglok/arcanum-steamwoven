@@ -105,7 +105,9 @@ public static class QuestAfterDeath
 
     private static IEnumerable<CellCoord> CellsBeside(this QuestWorld world, string entity)
     {
-        if (world.CellOf(entity) is not { } at) yield break;
+        // The body of a companion of another map or window lies where the party's record has it.
+        var body = world.Session.QueryNpcDead(entity) ? AreaCompanionPlacement.StandingCell(world.Session, new(world.MapNumber), entity) : null;
+        if ((body ?? world.CellOf(entity)) is not { } at) yield break;
         foreach (var reach in new[] { 2, 3, 1 })
             foreach (var (dx, dy) in new[] { (1, 0), (0, 1), (-1, 0), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1) })
                 yield return new(at.X + dx * reach, at.Y + dy * reach);
@@ -129,7 +131,7 @@ public static class QuestAfterDeath
         void Learn() => session.AwardHeroExperience(session.Version, 2000 + (session.QueryHeroExperience()!.ToNextLevel ?? 0) * 4 / 3);
         void Buy(CharacterStat stat, int value)
         {
-            while (session.QueryHeroStats(new(0))!.Value.Snapshot!.GetEffective(stat) < value)
+            while (session.QueryHeroStats()!.GetEffective(stat) < value)
             {
                 for (var i = 0; i < 50 && session.QueryHeroExperience()!.UnspentPoints < 5; i++) Learn();
                 if (session.SpendHeroPoint(session.Version, AdvancementTrack.Stat, (int)stat) is { Disposition: not GameSessionDisposition.Changed } refused) throw new InvalidOperationException($"QUEST_CASTER {stat} {refused.Failure}");
@@ -155,6 +157,13 @@ public static class QuestAfterDeath
     /// <summary>Set-up: the hero's alignment is the NPC's, so that it does not leave or stay behind for that.</summary>
     public static void AgreeWith(this QuestWorld world, string entity) => world.Session.ChangeHeroAlignment(world.Session.Version, world.Ai.AlignmentOf(entity) ?? 0);
 
+    /// <summary>Set-up: the NPC likes the hero as one who was won over does (reaction 100), whatever it thinks of its race.</summary>
+    public static void Befriend(this QuestWorld world, string entity)
+    {
+        if (world.Ai.RaisedFacts(entity)?.Reaction is not { } sides) throw new InvalidOperationException("QUEST_REACTION " + entity);
+        if (world.Session.SetReaction(world.Session.Version, entity, sides.Npc, sides.Pc, 100).Disposition == GameSessionDisposition.Rejected) throw new InvalidOperationException("QUEST_REACTION " + entity);
+    }
+
     /// <summary>
     /// Set-up: people of the shown map follow the hero by their own will until it may lead no more (<see cref="FollowConsent.LimitReached"/>); <paramref name="except"/> is not asked. Returns who joined; throws when the map has too few who would.
     /// </summary>
@@ -171,6 +180,7 @@ public static class QuestAfterDeath
                 case FollowConsent.LimitReached or FollowConsent.NotAllowed: return joined;
             }
         }
+        if (joined.Count >= world.Session.QueryHeroPartySide()!.MaxFollowers) return joined;
         throw new InvalidOperationException($"QUEST_FILL_PARTY {joined.Count}");
     }
 
