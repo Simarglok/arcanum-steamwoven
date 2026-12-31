@@ -29,6 +29,7 @@ public partial class ViewerToolsApp
         void Move(Vector2 at) => GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at });
         async Task Click(Vector2 at, MouseButton button = MouseButton.Left)
         {
+            await FreeVoicesAsync(4); // before the motion: no frame runs between it and the press
             Move(at);
             foreach (var pressed in new[] { true, false })
             {
