@@ -1,5 +1,6 @@
 using Arcanum.Data.Area;
 using Arcanum.Session;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 
 namespace Arcanum.World;
@@ -8,14 +9,37 @@ namespace Arcanum.World;
 /// ARC-RENDER-4167: the art id an NPC's body shows once its body armour is no longer the one its map data wears (ledger BA1–BA5: the
 /// original's insert and removal of the body-armour slot rewrite the critter's current art, alive or dead; nothing else changes the body).
 /// The session keeps no NPC art: it is derived from what the NPC wears now, so a loaded game derives it again.
+/// The map data of an NPC it holds dead stores the art of the fall; a raise writes the standing art at frame 0 (0x4B58C0, ledger R6321-1), so once raised its art is that one (<see cref="Raised"/>).
 /// </summary>
 public static class AreaNpcWornArt
 {
     // Object field 1 (current art) and field 0x18 (the art the object was built with, whose palette a bare body takes).
-    private const int CurrentArtSlot = 0, BaseArtSlot = 23, NpcType = 16;
+    private const int CurrentArtSlot = 0, BaseArtSlot = 23, HitPointDamageSlot = 28, NpcType = 16;
+    // The animation (bits 6 to 10) and the frame (bits 14 to 18) of a critter art id.
+    private const uint PoseBits = 0x7C7C0;
+
+    /// <summary>Whether the map data of <paramref name="row"/> holds the NPC dead: it stores the damage of a death.</summary>
+    public static bool DeadInData(AreaObjectRecord row)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return row.Type == NpcType && row.EffectiveFields.FirstOrDefault(field => field.Slot == HitPointDamageSlot && field.Presence == AreaPresence.Value)?.Number >= LifeLimits.DeathHitPointDamage;
+    }
 
     /// <summary>
-    /// The art id the body of <paramref name="entity"/> shows in place of its row's current art, or null when the row's art stands: the NPC
+    /// Whether an NPC its map data holds dead was raised in this session, also when it died again since. The life record tells: a body nobody raised has none, or one with the damage of a death and no time of a death
+    /// (an effect or its load made it).
+    /// </summary>
+    public static bool Raised(AreaObjectRecord row, string entity, GameSessionOwner session)
+    {
+        ArgumentNullException.ThrowIfNull(row); ArgumentNullException.ThrowIfNull(session);
+        return row.Type == NpcType && session.QueryLifeRecord(entity) is { } life && (life.DeathTimeMs is not null || life.State.HitPointDamage < LifeLimits.DeathHitPointDamage) && DeadInData(row);
+    }
+
+    /// <summary>The art id <paramref name="stored"/> of the NPC's row as it is now: standing at frame 0 once the NPC was raised (<see cref="Raised"/>), else as stored.</summary>
+    public static uint Own(uint stored, AreaObjectRecord row, string entity, GameSessionOwner session) => Raised(row, entity, session) ? stored & ~PoseBits : stored;
+
+    /// <summary>
+    /// The art id the body of <paramref name="entity"/> shows in place of its row's current art, or null when the row's art stands: the NPC was not raised and
     /// wears the body armour its map data wears (or none in both), the new art equals the stored one, the NPC is transformed (its monster body
     /// is drawn instead), the row is no NPC with a stored art, or the new armour's use art is not read.
     /// </summary>
@@ -24,13 +48,18 @@ public static class AreaNpcWornArt
     {
         ArgumentNullException.ThrowIfNull(row); ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(useArt);
         // The session first: almost every NPC answers "unchanged", and the drawing asks for each of them at every session revision.
-        if (row.Type != NpcType || session.QueryNpcBodyArmorChange(entity) is not { } change || session.QueryTraitArt(entity) is not null) return null;
+        if (row.Type != NpcType) return null;
+        var changed = session.QueryNpcBodyArmorChange(entity);
+        if (changed is null && !Raised(row, entity, session) || session.QueryTraitArt(entity) is not null) return null;
         if (Number(row, CurrentArtSlot) is not { } stored) return null;
+        var own = Own(stored, row, entity, session);
+        var kept = own == stored ? (uint?)null : own;
+        if (changed is not { } change) return kept;
         var baseArt = Number(row, BaseArtSlot) ?? stored;
         uint? use = null;
-        if (change.Item is { } item && (use = useArt(item)) is null) return null;
+        if (change.Item is { } item && (use = useArt(item)) is null) return kept;
         // A part the art type cannot hold is refused at the wield (BA6): the part the removal before it wrote stays, bare.
-        var art = BodyArmorArtRules.WornArt(stored, baseArt, use) ?? BodyArmorArtRules.WornArt(stored, baseArt, null)!.Value;
+        var art = BodyArmorArtRules.WornArt(own, baseArt, use) ?? BodyArmorArtRules.WornArt(own, baseArt, null)!.Value;
         return art == stored ? null : art;
     }
 
@@ -43,7 +72,7 @@ public static class AreaNpcWornArt
     {
         ArgumentNullException.ThrowIfNull(row); ArgumentNullException.ThrowIfNull(session);
         if (Number(row, CurrentArtSlot) is not { } stored) return null;
-        return session.QueryTraitArt(entity) is { } monster ? TraitArt(stored, monster) : Changed(row, entity, session, useArt) ?? stored;
+        return session.QueryTraitArt(entity) is { } monster ? TraitArt(Own(stored, row, entity, session), monster) : Changed(row, entity, session, useArt) ?? stored;
     }
 
     /// <summary>As the other overload, the use arts read from what the NPC holds in <paramref name="combat"/>.</summary>

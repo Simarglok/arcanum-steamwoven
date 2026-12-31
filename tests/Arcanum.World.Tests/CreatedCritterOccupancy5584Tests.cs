@@ -60,10 +60,10 @@ public sealed class CreatedCritterOccupancy5584Tests
         var critter = world.Make(Spot);
         Assert.IsNull(world.Host.Movers.Of(critter), "it has not moved");
         Check("at its creation", Spot);
-        Assert.AreEqual(1, world.Host.CreatedStanding().Count);
+        Assert.AreEqual(1, world.Host.StandingWithoutBlocker().Count);
 
         world.Step(critter, Next);
-        Assert.AreEqual(0, world.Host.CreatedStanding().Count, "its mover holds the cells now");
+        Assert.AreEqual(0, world.Host.StandingWithoutBlocker().Count, "its mover holds the cells now");
         Check("during its first step", Spot, Next);
         world.Host.Movers.Settle(1000);
         Check("after its first step", Next);
@@ -121,7 +121,7 @@ public sealed class CreatedCritterOccupancy5584Tests
         var overlay = new AreaPcOverlay(new Live(world));
         var first = world.Make(Spot);
         var second = world.Make(Spot);
-        CollectionAssert.AreEqual(new[] { Spot }, world.Host.CreatedStanding().Select(n => n.Origin).Distinct().ToArray());
+        CollectionAssert.AreEqual(new[] { Spot }, world.Host.StandingWithoutBlocker().Select(n => n.Origin).Distinct().ToArray());
         world.Kill(first);
         Holds(world, overlay, "with one dead", Spot); Clear(world);
         world.Kill(second);
@@ -158,12 +158,12 @@ public sealed class CreatedCritterOccupancy5584Tests
         var overlay = new AreaPcOverlay(new Live(world));
         var without = AllocationProbe.BytesAllocatedBy(() => overlay.Pc());
         world.Make(Spot);
-        var standing = world.Host.CreatedStanding();
+        var standing = world.Host.StandingWithoutBlocker();
         var pc = overlay.Pc();
         Assert.AreSame(pc, overlay.Pc());
         Assert.AreEqual(GameSessionDisposition.Changed, world.Session.CreateObject(world.Session.Version, SessionCreatedKind.Critter, 28359, new(2), Spot).Disposition, "another revision");
         world.Sync();
-        Assert.AreSame(standing, world.Host.CreatedStanding(), "a critter of another map is not here");
+        Assert.AreSame(standing, world.Host.StandingWithoutBlocker(), "a critter of another map is not here");
         Assert.AreSame(pc, overlay.Pc());
         Assert.AreEqual(without, AllocationProbe.BytesAllocatedBy(() => overlay.Pc()), "a kept answer costs what it does without a created critter");
     }
@@ -180,20 +180,20 @@ public sealed class CreatedCritterOccupancy5584Tests
         world.Host.Reroster([], []);
 
         world.Host.Rebind(world.Fixture.Scene(64, AreaAiHostRebindTests.Sector(0, 0), []));
-        Assert.AreEqual(critter, world.Host.CreatedStanding().Single().Entity, "a window without it");
+        Assert.AreEqual(critter, world.Host.StandingWithoutBlocker().Single().Entity, "a window without it");
         world.Sync();
-        Assert.AreEqual(critter, world.Host.CreatedStanding().Single().Entity, "and the next sync");
+        Assert.AreEqual(critter, world.Host.StandingWithoutBlocker().Single().Entity, "and the next sync");
 
         using var loaded = world.Fixture.Reload();
-        var row = world.Host.CreatedStanding().Single();
+        var row = world.Host.StandingWithoutBlocker().Single();
         var host = loaded.Build(loaded.Scene(0, AreaAiHostRebindTests.Sector(0, 0), []));
-        Assert.AreEqual(0, host.CreatedStanding().Count, "before the first sync after a load");
+        Assert.AreEqual(0, host.StandingWithoutBlocker().Count, "before the first sync after a load");
         host.SyncCreated([row]);
-        Assert.AreEqual(Spot, host.CreatedStanding().Single().Origin, "after a load");
+        Assert.AreEqual(Spot, host.StandingWithoutBlocker().Single().Origin, "after a load");
 
         var elsewhere = world.Fixture.Build(world.Fixture.Scene(0, AreaAiHostRebindTests.Sector(0, 0), []) with { RuntimeMap = 2 });
         elsewhere.SyncCreated([row]);
-        Assert.AreEqual(0, elsewhere.CreatedStanding().Count, "another map");
+        Assert.AreEqual(0, elsewhere.StandingWithoutBlocker().Count, "another map");
     }
 
     [TestMethod]
@@ -206,11 +206,11 @@ public sealed class CreatedCritterOccupancy5584Tests
         var alone = world.Host.Scene;
         world.Host.Regroup(alone with { Shared = alone.Shared with { Followers = new AreaAiRouteTests.Walks(npc) } });
         world.Sync();
-        CollectionAssert.AreEqual(new[] { Next }, world.Host.CreatedStanding().Select(n => n.Origin).ToArray(), "it is the group's");
+        CollectionAssert.AreEqual(new[] { Next }, world.Host.StandingWithoutBlocker().Select(n => n.Origin).ToArray(), "it is the group's");
         world.Host.Regroup(alone);
-        Assert.AreEqual(1, world.Host.CreatedStanding().Count, "asked between the leave and the sync");
+        Assert.AreEqual(1, world.Host.StandingWithoutBlocker().Count, "asked between the leave and the sync");
         world.Sync();
-        CollectionAssert.AreEquivalent(new[] { Next, Spot }, world.Host.CreatedStanding().Select(n => n.Origin).ToArray());
+        CollectionAssert.AreEquivalent(new[] { Next, Spot }, world.Host.StandingWithoutBlocker().Select(n => n.Origin).ToArray());
     }
 
     [TestMethod]

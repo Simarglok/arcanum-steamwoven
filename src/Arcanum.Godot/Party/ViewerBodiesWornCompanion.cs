@@ -41,7 +41,7 @@ internal sealed partial class ViewerBodies
         if (_client.InventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == area.Snapshot.RuntimeMap) is { } shown) bodies = bodies.Concat(_client.FallenVisitorsHere(session, shown).Select(f => (f.Template.Entity, f.Template.Speaker.Row)));
         foreach (var (entity, row) in bodies.ToArray())
         {
-            var art = session.QueryTraitArt(entity) is { } monster ? _client.CurrentArt(row) is { } own ? AreaNpcWornArt.TraitArt(own, monster) : null : AreaNpcWornArt.Changed(row, entity, session, item => combat.HeldItemFields(session, entity, item)?.Item?.UseArtFragment);
+            var art = session.QueryTraitArt(entity) is { } monster ? _client.CurrentArt(row) is { } own ? AreaNpcWornArt.TraitArt(AreaNpcWornArt.Own(own, row, entity, session), monster) : null : AreaNpcWornArt.Changed(row, entity, session, item => combat.HeldItemFields(session, entity, item)?.Item?.UseArtFragment);
             if (art is not { } aid) continue;
             if (!_wornArtLoads.TryGetValue(aid, out var load))
             {
@@ -67,6 +67,7 @@ internal sealed partial class ViewerBodies
     {
         if (!_wornCompanions.TryGetValue(entity, out var worn) || command.Visual != was.Key || worn.Visual.RawArt >> 28 is 1 or 3 || was.RawArt >> 28 is 1 or 3) return null;
         var pose = worn.Pose;
+        if (_scene.Session is { } session && AreaNpcWornArt.Raised(row, entity, session)) command = AreaFlatBodies.StandUp(command);
         return (AreaBodyMoveArt.Redress(command, row, was, worn.Visual, pose), worn.Visual);
     }
 

@@ -131,6 +131,7 @@ public partial class ViewerToolsApp
         "indoor-fade",
         "roof-walls",
         "critter-fall",
+        "raised-body",
         "disintegrate",
         "companion-click",
         "sheet-cycle",
