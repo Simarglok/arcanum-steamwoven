@@ -57,6 +57,8 @@ public partial class ViewerToolsApp
         AreaCharacterSheetArtView? art = null;
         try
         {
+            // The descriptions load beside the map; a sheet opened before they are there has no name to check.
+            for (long until = 0; _hoverNames is null && SmokeWaiting(ref until);) await Frames(1);
             joined = JoinSheetCycleParty(session, 4, Require);
             Require(joined.Count >= 3, $"three speakers of the shown map with a sheet joined (got {joined.Count} of {_companionTemplates.Count} templates)");
             // A fourth one, or the third again, is the stranger.
