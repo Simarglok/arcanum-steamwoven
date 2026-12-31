@@ -3,7 +3,7 @@
     python3 -B tools/local_dev/windows_window.py [-- ARGUMENT...]    (the arguments go to the game's start as they are)
 
 .github/workflows/daily.yml runs it on what windows_export.py exported. The moments checked: a first start (no settings file), the
-way back from a window with F11, Play, and the return from another program. At each the window must have no title bar, reach every edge of the screen and
+way back from a window with F11, Play after Escape made it a window, and the return from another program. At each the window must have no title bar, reach every edge of the screen and
 lie above the taskbar. The folder artifacts/windows-window keeps the report (report.txt, with the game's exit codes) and the game's logs, with
 every path taken out, because anyone can read an artifact of a public repository.
 """
@@ -33,7 +33,7 @@ WINDOW_CLASS = "Engine"  # Godot's
 CAPTION = 0xC00000  # WS_CAPTION
 MENU_OPEN = "ARC-UI-011 main menu open"  # the game's log line that says Play has led into the game
 PASS = "windows_window: PASS"  # github_tests.py looks for it in the job's log
-F11, ENTER, ALT, TAB = 0x7A, 0x0D, 0x12, 0x09
+ESCAPE, F11, ENTER, ALT, TAB, NEXT_PAGE, PAGE_BEFORE = 0x1B, 0x7A, 0x0D, 0x12, 0x09, ord("E"), ord("Q")  # the last two: the launcher's own
 Rect = tuple[int, int, int, int]
 
 
@@ -202,6 +202,15 @@ class Check:
         else:
             self.say(f"ok   {moment}")
 
+    def becomes_a_window(self, name: str, *keys: int) -> None:
+        """Without this the way back to the whole screen would show nothing."""
+        for key in keys:
+            self.desktop.press(key)
+            time.sleep(0.5)
+        if not wait(lambda: self.desktop.see().caption, 10):
+            self.fail(f"{name} did not make it a window")
+        time.sleep(HOLD_SECONDS)
+
     def run(self) -> None:
         self.desktop.set_screen(*SCREEN)
         if not wait(lambda: self.desktop.screen() == SCREEN, 10):
@@ -216,16 +225,17 @@ class Check:
         self.settings.write_text("launcher=" + json.dumps({"schema": 1, "gameRoot": str(folder), "gameSource": "other", "showAtStart": True}) + "\n", encoding="utf-8")
         self.start("play")
         self.covers("the launcher's start")
-        self.desktop.press(F11)
-        if not wait(lambda: self.desktop.see().caption, 10):
-            self.fail("F11 did not make it a window, so the way back would show nothing")
-        time.sleep(HOLD_SECONDS)
+        self.becomes_a_window("F11", F11)
         self.desktop.press(F11)
         self.covers("F11 back from a window")
+        self.becomes_a_window("Escape", ESCAPE, ESCAPE)  # the first goes to Quit, the second leaves fullscreen until Play
+        for key in (NEXT_PAGE, PAGE_BEFORE):  # and the focus is on Play again
+            self.desktop.press(key)
+            time.sleep(0.5)
         self.desktop.press(ENTER)
         if not wait(lambda: MENU_OPEN in self.log.read_text(encoding="utf-8", errors="replace")):
             self.fail("Play did not open the main menu")
-        self.covers("Play")
+        self.covers("Escape and Play")
 
         other = subprocess.Popen(["notepad"])
         if not wait(lambda: self.desktop.see().foreground not in ("", WINDOW_CLASS), 20):

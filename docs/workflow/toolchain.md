@@ -1929,8 +1929,8 @@ fails for a workflow file that breaks one of these. Never print the environment 
 The job `windows-window` of `daily.yml` exports the player's Windows game (`tools/local_dev/windows_export.py`: the package's preset, icon and text
 fonts) and looks at its window from outside (`tools/local_dev/windows_window.py`) on a screen of 1920x1080, with no original data: the launcher gets a
 folder with the original's file names and nothing of it inside. It fails when the window has a title bar, does not reach every edge of the screen, is not in front
-or has the taskbar above it at one of these moments: a first start, the way back from a window with F11 in the launcher, Play (once the main menu is open), and the
-return from another program with Alt+Tab. A state may take 45 s to come and must still be there 2 s later. A game that ends by itself fails too.
+or has the taskbar above it at one of these moments: a first start, the way back from a window with F11 in the launcher, Play after Escape made it
+a window (once the main menu is open), and the return from another program with Alt+Tab. A state may take 45 s to come and must still be there 2 s later. A game that ends by itself fails too.
 
 ```sh
 gh workflow run daily.yml --ref BRANCH                 # the whole daily workflow for a branch; `./arcanum daily` reads only the scheduled runs of main
