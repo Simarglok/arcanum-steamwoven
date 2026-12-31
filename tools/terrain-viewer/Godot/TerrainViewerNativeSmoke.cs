@@ -92,6 +92,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("foe-begins") == true) await RunAreaFoeBeginsSmokeAsync(result);
                         // ARC-DEV-248 (B13, SM11): only when named, a running animal killed by a spell lies on one cell: body, pool of blood and session (AI on, start map, --hero).
                         if (only?.Contains("critter-fall") == true) await RunAreaCritterFallSmokeAsync(result);
+                        // Only when named (with --hero, the Black Mountain Clan mines), a body the map's data holds dead is raised: it stands, holds its cell, faints and dies again.
+                        if (only?.Contains("raised-body") == true) await RunAreaRaisedBodySmokeAsync();
                         // ARC-COMBAT-3979: only when named, the timed random fidget: the chain's event, an NPC's stand frames and a Wine drinker hero's stunned art (AI on, start map, --hero).
                         if (only?.Contains("fidget") == true) await RunAreaTimedFidgetSmokeAsync();
                         // ARC-COMBAT-5605: only when named, a stunned NPC whose body has no stunned ART is drawn with its stand's frames (AI on, --hero; it makes a lizard man).

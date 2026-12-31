@@ -46,6 +46,7 @@ public sealed partial class DialogConversation
     }
 
     /// <summary>The original's list reader (ledger DTR2): the trainer's skills and, later, the rumor range of <c>r:</c>.</summary>
+    [OriginalFunction(0x417F90, OriginalFunctionScope.Partial)]
     internal static List<int> ParseNumberList(string text)
     {
         var result = new List<int>();
@@ -131,6 +132,7 @@ public sealed partial class DialogConversation
     }
 
     /// <summary>The menu (ledger DTR3): the NPC's class line 3000, one reply per listed skill and the way out (PC lines 800..899).</summary>
+    [OriginalFunction(0x418CA0, OriginalFunctionScope.Partial)]
     private void PresentMenu()
     {
         if (!NpcTalkLine(MenuGroup, null, out var line)) return;
@@ -155,6 +157,7 @@ public sealed partial class DialogConversation
     }
 
     /// <summary>A skill of the menu was picked (ledger DTR4).</summary>
+    [OriginalFunction(0x418DE0, OriginalFunctionScope.Partial)]
     private DialogConversationStepResult PresentSkill(int skill)
     {
         var source = _talk!.Source;
@@ -196,6 +199,7 @@ public sealed partial class DialogConversation
     }
 
     /// <summary>A notice (ledger DTR7, DTR8): one NPC line and the single way on, the PC line 600..699 (or the class line 1000 after a training).</summary>
+    [OriginalFunction(0x418C40, OriginalFunctionScope.Partial)]
     private void PresentNotice(int group, bool classAnswer)
     {
         if (!NpcTalkLine(group, null, out var line)) return;
@@ -320,6 +324,7 @@ public sealed partial class DialogConversation
     }
 
     /// <summary>The payment and the training (ledger DTR6, DTR7): the PC's own gold must cover the price (else line 2000); then the gold goes to the NPC and the PC is trained.</summary>
+    [OriginalFunction(0x418F30, OriginalFunctionScope.Partial)]
     private void PayAndTrain(TrainerChoice choice)
     {
         var talk = _talk!;
@@ -337,6 +342,7 @@ public sealed partial class DialogConversation
     }
 
     /// <summary>The PC's own gold against the price (ledger DTR6): too little shows the notice of line 2000 (and answers false), a failed read fails the conversation.</summary>
+    [OriginalFunction(0x418B30, OriginalFunctionScope.Partial)]
     private bool EnoughGold(int price)
     {
         int gold;

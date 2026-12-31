@@ -123,7 +123,7 @@ public partial class TerrainViewerApp
             return true;
         }
         public void CloseCursor() => app.CloseTargetMode(InterfaceMode.ItemTarget);
-        public void CancelOrders(string why) { app.CancelPendingOrder(why); app.CancelSpellTargeting(why); }
+        public void CancelOrders(string why) => app.CloseTargetCursor(why);
         public bool ShiftHeld => Godot.Input.IsKeyPressed(Key.Shift);
         public (bool Dead, bool Unconscious) HeroDown => app.HeroDownState();
         public void Notice(string text) { app._portalNotice = text; app.RefreshAreaStatus(); }

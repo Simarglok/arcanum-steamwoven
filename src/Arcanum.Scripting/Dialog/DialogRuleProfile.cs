@@ -41,11 +41,17 @@ public sealed record DialogRuleProfile
     /// </summary>
     public bool RefusedScriptTalkIsLost { get; init; }
 
+    /// <summary>
+    /// R6905-1 (0x568430, 0x568540): a bark that is refused is displayed as an empty text all the same, so the bubble its speaker has goes, the line of the open dialog too, while the replies stay.
+    /// In Steamwoven the bubble stays. Doubtful behaviour (owner rule 2026-12-27): nothing was said, and the player still has to read the line to answer.
+    /// </summary>
+    public bool RefusedBarkBlanksBubble { get; init; }
+
     /// <summary>Recorded fixes; the default setting.</summary>
     public static readonly DialogRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail behaviour.</summary>
-    public static readonly DialogRuleProfile Original = new() { Name = "original", GeneratedLinePickSpansGaps = true, ShortPayerPaysNothing = true, AnimalsGreetInWords = true, RefusedScriptTalkIsLost = true };
+    public static readonly DialogRuleProfile Original = new() { Name = "original", GeneratedLinePickSpansGaps = true, ShortPayerPaysNothing = true, AnimalsGreetInWords = true, RefusedScriptTalkIsLost = true, RefusedBarkBlanksBubble = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<DialogRuleProfile> All { get; } = new[] { Steamwoven, Original };

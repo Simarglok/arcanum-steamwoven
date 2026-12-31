@@ -280,13 +280,14 @@ internal sealed class ViewerFallenBodies(ViewerScene scene, IFallenBodiesPort cl
         var grouped = _client.AreaCompanions?.Companions.Select(c => c.Entity).ToHashSet() ?? [];
         var poses = holders.Where(h => h.Holder.Kind == SessionHolderKind.Npc).Where(h => !grouped.Contains(h.Holder.Entity))
             // ARC-WORLD-5729: a companion of this map that died on another one lies there, not here.
-            .Where(h => session.QueryMapChange(new(_scene.CurrentMap), AreaCompanionPlacement.MapKey(h.Holder.Entity)) is not { } away || away == _scene.CurrentMap).Where(h => h.Map.TryGetRow(h.Holder.Entity, out _)).Select(h => (h.Map.RuntimeMap, h.Holder.Entity, Row: h.Map.Row(h.Holder.Entity), Dead: h.Holder.Dead, Visitor: (FallenVisitor?)null))
+            .Where(h => session.QueryMapChange(new(_scene.CurrentMap), AreaCompanionPlacement.MapKey(h.Holder.Entity)) is not { } away || away == _scene.CurrentMap).Where(h => h.Map.TryGetRow(h.Holder.Entity, out _)).Select(h => (h.Map.RuntimeMap, h.Holder.Entity, Row: h.Map.Row(h.Holder.Entity), Dead: h.Holder.Dead && !AreaNpcWornArt.Raised(h.Map.Row(h.Holder.Entity), h.Holder.Entity, session), Visitor: (FallenVisitor?)null))
             // ARC-SCRIPT-4864: the dead or knocked-out NPCs of another main-map window stand here with a body of their home map's data (the shown scene has none): the fallen pose is drawn at the cell they were recorded on.
             // ARC-RENDER-4181: a companion the group still holds (knocked out) lies at the cell it stands on, in the body it is drawn with now, not at its T0 cell.
             .Concat(GroupFallenCompanions().Select(v => (map0.RuntimeMap, v.Entity, v.Template.Speaker.Row, Dead: false, Visitor: (FallenVisitor?)v)))
             .Concat(FallenVisitors(area, session, map0).Select(v => (map0.RuntimeMap, v.Entity, v.Template.Speaker.Row, Dead: false, Visitor: (FallenVisitor?)v)));
         foreach (var (runtimeMap, entity, row, dead, visitor) in poses)
         {
+            // A body the map data holds dead lies as the map has it until it is raised; after that it falls and lies as any other.
             if (dead || session.QueryLifeRecord(entity) is null) continue;
             // ARC-SCRIPT-4864: a window NPC of another window is built by identity (the resolver's record), as the loot window reads it.
             if ((visitor is null ? _client.CombatHost.Build(session, runtimeMap, entity) : _client.CombatHost.Build(session, entity)).Combat is not { } combat || session.QueryLife(combat.Target).View is not { } life) continue;

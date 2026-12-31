@@ -183,7 +183,7 @@ The AREA viewer (`--hero`, exterior, cave and `--area-map`) casts as the origina
    tile under the pointer (the hero first, then the map's rows), else that tile. A scenery object stands for its occupant; an object
    that fails is tried once more as its own tile, which then is the target (a tile spell clicked on an NPC casts at the NPC's tile).
    A failure shows spell.mes 606 for "not damaged" (SU10), the last reason this pick's tests left, and keeps the cursor. The cursor stays open
-   after a cast, as in the original, until a right press, another activation, a window (inventory, sheet, logbook, dialog …) or a
+   after a cast, as in the original, until a right click on the hero's turn (its release), another activation, a window (inventory, sheet, logbook, dialog …) or a
    map change.
 4. **The cast** (`SessionSpellCaster.CastAt`, SU8): spell.mes 600 when the hero cannot afford the spell, 604 without a line of fire,
    then the run; its casting goal starts (`StartGoal`; a refusal ends it, `EndGoal(refused: true)`), and its eye candy (below,
@@ -782,7 +782,7 @@ Slice E1-b of the [missing-systems plan](../project/missing-systems-plan.md#e1-s
   step with, and of the drop map. A mover that passes living critters is still blocked by it. A piece that comes onto a step planned already is walked through in Original and has the walk planned again in
   Steamwoven (`PlannedStepPassesNewPieces`); a walk with no way around ends as any without a path. The set is derived, not saved: a load reads it from the saved objects.
 - **The created critters that block (ARC-MAGIC-5584, ledger [CPB1](../research/ledger/spell-runs.md#created-pieces-that-block-arc-magic-5460)).** A living critter the session created (a summon, an encounter creature, a
-  generator's copy, a script's) holds its cell from its creation on. `AreaAiHost.CreatedStanding` lists the ones without a mover, less the dead, switched off and destroyed; from the first step on the movers hold their cells, so
+  generator's copy, a script's) holds its cell from its creation on. `AreaAiHost.StandingWithoutBlocker` lists the ones without a mover, less the dead, switched off and destroyed; from the first step on the movers hold their cells, so
   each is held once, and one in the companion group is the group's alone. The hero's and the companions' overlay (`AreaPcOverlay`) and the AI host's planner read that list. It is a living critter like any other: it blocks in combat
   mode and as a walk's goal, and is passed outside combat mode (LR2, LR14). The list walks the created critters alone, once after a change of the session, the movers or the roster; an unchanged list keeps its instance and the overlays over it.
 - **The damage of a piece (ARC-MAGIC-5489, ledger [CPB3, CPB5](../research/ledger/spell-runs.md#created-pieces-that-block-arc-magic-5460)).** `AreaCreatedSceneryTargets` gives a created scenery the object-damage baseline of its prototype, which

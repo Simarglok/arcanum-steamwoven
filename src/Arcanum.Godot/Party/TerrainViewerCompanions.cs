@@ -390,7 +390,7 @@ public partial class TerrainViewerApp
         var text = (_areaCompanions is { } group ? group.Status() : "companions: none") + " | " + PartySideLabel();
         var unbodied = (_unreadVisitors.Count == 0 ? "" : " | companion body not read from its home map: " + string.Join(", ", _unreadVisitors))
             + (_pendingOrder is not { } pending ? "" : pending.Type == CompanionOrderType.Attack
-                ? " | attack order: click an object (any key cancels)" : " | walk order: click a tile (any key cancels)");
+                ? " | attack order: click an object (a right click cancels)" : " | walk order: click a tile (a right click cancels)");
         return " | " + text + unbodied + (_companionNotice is { } notice ? " | " + notice : "");
     }
 }

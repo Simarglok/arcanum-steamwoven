@@ -373,8 +373,8 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         {
             if (!_npcs.ContainsKey(entity)) added.Add(entity);
             _npcs[entity] = npc;
-            // One that left the party is among the NPCs already (Regroup), so nothing else would tell CreatedStanding of it.
-            if (_created.Add(entity)) _createdStanding = null;
+            // One that left the party is among the NPCs already (Regroup), so nothing else would tell StandingWithoutBlocker of it.
+            if (_created.Add(entity)) _standing = null;
         }
         _createdUnticked.UnionWith(added);
         if (added.Count == 0 && !changed && _createdUnticked.Count == 0) return 0;

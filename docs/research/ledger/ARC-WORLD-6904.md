@@ -33,4 +33,4 @@ What changes for an NPC the map's data holds dead, after its raise. Before the r
 | Body decay | asks the events, not this question | the same: a body of the map's data has no decay event, a new death makes one |
 | Conjure Spirit | the dead stays dead, no life record is written | the same |
 
-**Limits.** The picture still goes by the map's data: such an NPC is drawn lying, gets no fall at a second death, and may hold no cell before it moved ([#6909](https://github.com/Simarglok/arcanum-steamwoven/issues/6909)).
+**Drawing and cell.** The picture, the fall of a second death and the cell it holds before it moves: [R6909-1](ARC-COMBAT-6909.md).

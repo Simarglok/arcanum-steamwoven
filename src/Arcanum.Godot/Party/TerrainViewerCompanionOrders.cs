@@ -17,7 +17,7 @@ public partial class TerrainViewerApp
 {
     private protected AreaFollowerPortraits? _followerPortraits;
     // A portrait walk order waiting for its tile, or (ARC-WORLD-117) an attack order waiting for its object (the original's target
-    // cursor); any non-modifier key, a modal window, focus loss, another menu choice or a rebuilt group drops it. Without an entity it is for everyone.
+    // cursor); a right click, a modal window, focus loss, another menu choice or a rebuilt group drops it. Without an entity it is for everyone.
     private protected (string? Entity, CompanionOrderType Type)? _pendingOrder;
     // The portraits' last state (session, revision, group, modal), so a frame with nothing new does not rebuild them.
     private protected (ObjectMark? Session, long Revision, ObjectMark? Group, bool Modal, bool Held, ObjectMark? Names, ObjectMark? Combat)? _portraitStamp;
@@ -181,6 +181,7 @@ public partial class TerrainViewerApp
             _followerPortraits = new AreaFollowerPortraits(); AddChild(_followerPortraits);
             _followerPortraits.ItemChosen += FollowerMenuChosen;
             _followerPortraits.PortraitClicked += FollowerPortraitClick;
+            _followerPortraits.PortraitRightReleased += FollowerPortraitRightReleased; // No lambda here: it would hold this method's session and group after a load.
             _followerPortraits.PortraitHovered += FollowerPortraitHovered;
             _followerPortraits.PortraitHoverLeft += FollowerPortraitHoverLeft;
             _followerPortraits.MenuFacts = FollowerMenuDrawn;

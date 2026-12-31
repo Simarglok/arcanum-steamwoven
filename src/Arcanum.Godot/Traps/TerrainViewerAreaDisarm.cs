@@ -11,7 +11,7 @@ namespace Arcanum.TerrainViewer;
 // skill cursor (interface mode 2, skill target, as the pick pocket's); the next left press on a trapped chest, door, scenery or a known trap
 // object runs the hero's disarm roll (GameSessionOwner.RollHeroDisarmTrap through AreaTraps.Disarm: the turn-based charge of 4 action points, the
 // check with the trap object's difficulty, the master's third roll, success removes the trap, an expert's critical success makes its device in the
-// pack, a critical failure sets it off); a right press, a window or another cursor cancels. A trap the hero does not know is no trap to disarm
+// pack, a critical failure sets it off); a right click, a window or another cursor cancels. A trap the hero does not know is no trap to disarm
 // (TT5): the press says so and rolls nothing. NOT READY: the reach of the press (the original's skill-bar press builds the invocation at once; no walk
 // is read for it).
 public partial class TerrainViewerApp

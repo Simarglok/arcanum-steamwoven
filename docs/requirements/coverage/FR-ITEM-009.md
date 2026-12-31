@@ -8,7 +8,7 @@ Healing item: use on a critter (self, NPC) through a healing skill check, charge
 
 the inventory window uses any item of the hero in the original's order (0x462CC0, ARC-UI-025, IW16–IW17): right click or the "Use" button — on the hero, the Use icon — without a target (with Shift — on the hero); scroll check, the use script, item magick through the spell host, reading, healing, consumption of food and scrolls, 4 AP in the hero's own turn of the round;
 
-a target cursor for an item with the "needs a target" flag (ARC-DEV-365, slice T-g of the RES-104 audit, [IA1–IA16](../../research/ledger/items.md#item-aiming-and-use-with-a-target-arc-res-113)): the Use icon without Shift opens interface mode 16 with a target mask per IA3 (the slot 0 spell, an object or cell for a trap device, any object for an item without a spell), a left press chooses the target like the spell cursor, a right press cancels;
+a target cursor for an item with the "needs a target" flag (ARC-DEV-365, slice T-g of the RES-104 audit, [IA1–IA16](../../research/ledger/items.md#item-aiming-and-use-with-a-target-arc-res-113)): the Use icon without Shift opens interface mode 16 with a target mask per IA3 (the slot 0 spell, an object or cell for a trap device, any object for an item without a spell), a left press chooses the target like the spell cursor, a right click cancels;
 
 use on an object immediately or by goal 39 (come up close, then use) by the spell's range and the "no ranged use" flag (IA8), on a cell — use on a cell (0x462FC0, IA12: without the scroll check and the use script, a trigger without a target) or goal 41 for a trap device (IA9, IA11); smoke stage `item-aim`.
 

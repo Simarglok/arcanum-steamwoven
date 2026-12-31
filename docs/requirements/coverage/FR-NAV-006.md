@@ -38,7 +38,7 @@ an NPC's or a companion's step checks its next tile and rolls the NPC's own spot
 
 ARC-SKILLS-1156 (E6-a, disarm half, [SP3](../../research/ledger/technology.md#spot-trap-roll-arc-magic-057), smoke stage `disarm`): the hotkey bar's Disarm traps entry arms the skill cursor and a left press on a known trap (a trap object, a trapped chest, door or scenery) rolls the hero's disarm skill: 4 action points in a round, the shared check with the trap object's difficulty (field 308), the master's third roll, then success removes the trap, an expert's critical success also puts its device in the pack, a critical failure sets it off;
 
-an unknown trap is no target, a right press cancels. the walkers' meetings are logged.
+an unknown trap is no target, a right click cancels. the walkers' meetings are logged.
 
 ARC-WORLD-1581 (TT18): the hero's own door use (the use node of goal 12, after its action points) meets the door's trap with the hero as the triggerer, as a trapped container's open does; a spotted or fired trap ends the run with the door shut.
 

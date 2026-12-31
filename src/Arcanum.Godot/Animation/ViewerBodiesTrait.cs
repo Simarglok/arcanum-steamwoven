@@ -63,7 +63,7 @@ internal sealed partial class ViewerBodies
         {
             if ((host is null ? mapNpcs.FirstOrDefault(n => n.Entity == record.Entity) : host.Scene.Npcs.FirstOrDefault(n => n.Entity == record.Entity)) is not { } npc) continue;
             if (npc.Row.WorldX is null || npc.Row.WorldY is null || _client.CurrentArt(npc.Row) is not { } own) continue;
-            var aid = AreaNpcWornArt.TraitArt(own, record.Art);
+            var aid = AreaNpcWornArt.TraitArt(AreaNpcWornArt.Own(own, npc.Row, npc.Entity, _scene.Session!), record.Art);
             if (!_traitArtLoads.TryGetValue(aid, out var load))
             {
                 _traitArtLoads[aid] = load = ReadCritterArt(aid, shown, extra);

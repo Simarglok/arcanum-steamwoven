@@ -697,6 +697,7 @@ Arcanum.TerrainViewer,ClearMessagePaneName,,pending,
 Arcanum.TerrainViewer,ClearWindowsForProgrammaticOpen,,exempt,host
 Arcanum.TerrainViewer,ClickDefaultThrow,,exempt,host
 Arcanum.TerrainViewer,CloseContainer,,pending,
+Arcanum.TerrainViewer,ClosePickPocketCursor,,exempt,host
 Arcanum.TerrainViewer,CritterSummonedHere,,exempt,host
 Arcanum.TerrainViewer,CrouchArt,,exempt,host
 Arcanum.TerrainViewer,DescribeHotkey,,pending,
@@ -785,6 +786,7 @@ Arcanum.TerrainViewer,OpenInventoryForSpell,,exempt,host
 Arcanum.TerrainViewer,OpenSpellTargeting,,pending,
 Arcanum.TerrainViewer,OpenTeleportWorldMap,,pending,
 Arcanum.TerrainViewer,OpenerDoorScript,,exempt,host
+Arcanum.TerrainViewer,PassBarRightButton,,exempt,host
 Arcanum.TerrainViewer,PickPocketAttempt,,exempt,reference
 Arcanum.TerrainViewer,PickPocketOn,,exempt,reference
 Arcanum.TerrainViewer,PlayAmmunitionRefusalSound,,exempt,host
@@ -817,6 +819,7 @@ Arcanum.TerrainViewer,RepeatAttackClick,,exempt,host
 Arcanum.TerrainViewer,RequestEndGame,,exempt,reference
 Arcanum.TerrainViewer,RequestTalkDialog,,pending,
 Arcanum.TerrainViewer,ResetPanel,,exempt,reference
+Arcanum.TerrainViewer,RightReleaseClosesTarget,,exempt,host
 Arcanum.TerrainViewer,RouteKey,,exempt,reference
 Arcanum.TerrainViewer,RouteOptionsKey,,exempt,host
 Arcanum.TerrainViewer,RouteOrderLineKey,,exempt,host
@@ -933,6 +936,7 @@ Arcanum.World,BeginConversation,,exempt,host
 Arcanum.World,BeginDeadTalk,,exempt,host
 Arcanum.World,BeginName,,pending,
 Arcanum.World,BeginShow,,exempt,reference
+Arcanum.World,BlanksBubble,AreaBark,exempt,host
 Arcanum.World,BlastRadius,,pending,
 Arcanum.World,Blocks,,exempt,host
 Arcanum.World,BodyRanks,,pending,
@@ -1313,6 +1317,7 @@ Arcanum.World,SpellStopFleeing,,pending,
 Arcanum.World,SquareAround,,pending,
 Arcanum.World,StandOf,AreaAiMovers,exempt,host
 Arcanum.World,StandOf,AreaCompanionGroup,exempt,host
+Arcanum.World,StandUp,,exempt,reference
 Arcanum.World,StandardReaction,,pending,
 Arcanum.World,Start,AreaPickPocket,pending,
 Arcanum.World,Start,AreaShopSession,pending,

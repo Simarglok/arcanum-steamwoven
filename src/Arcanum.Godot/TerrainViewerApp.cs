@@ -461,7 +461,7 @@ public partial class TerrainViewerApp : Node
         // ARC-DEV-2270: while the quit question asks, the game behind it takes no event (its panel answers keys and clicks).
         if (QuitAsking) return;
         // The black around the 4:3 composition is not part of the picture: a click there never reaches the world as a click on an unseen cell. (ARC-UI-2936, ARC-UI-6535)
-        if (_composition.OnBlack(@event, GetViewport())) { GetViewport().SetInputAsHandled(); return; }
+        if (_composition.OnBlack(@event, GetViewport())) { if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right }) ForgetBarRightPress(); GetViewport().SetInputAsHandled(); return; }
         if (IsWorld) { InputWorld(@event); return; }
         // Before a start has its arguments there is no scene: only the window keys answer.
         if (@event is InputEventKey { Pressed: true, Echo: false } key)

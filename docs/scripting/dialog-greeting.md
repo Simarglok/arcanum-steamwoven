@@ -8,7 +8,7 @@ kinds and their slot overrides, the class, race and NPC-line generators over the
 greeting and the reaction line by category and met before. Universal: any module, any NPC.
 Requirements: [FR-SOCIAL-002](../requirements/story-social-ai.md#fr-social-002) (the reputation greeting) and
 [FR-DIALOG-003](../requirements/story-social-ai.md#fr-dialog-003) (generated NPC lines). The NPC markers `i:`, `m:` and `r:`
-stay frontiers ([Not ready](#not-ready)).
+are the conversation runtime's; where they stay frontiers: [Not ready](#not-ready).
 
 ## Evidence
 
@@ -100,7 +100,7 @@ Since ARC-SCRIPT-043 the same port also gives the phrases of generated Player op
 | NPC social class | its NPC field 0x128 |
 | PC gender and race | the conversation's PC (the session hero, else the diagnostic profile) |
 | category, met before | the speaker's effective reaction (`ReactionRules.Category`) and the session's met before |
-| `NpcDown` | the session holds a death time for the NPC |
+| `NpcDown` | the session's dead test (`GameSessionOwner.QueryNpcDeadByLife`, 0x45D8D0, ledger [LR12](../research/ledger/world.md)): the life record, and without one the map's data; a maximum that fell to or under the damage, by poison for example, counts too. The time of a death is not asked, because a raise keeps it. An unconscious NPC has hit points left and is not down |
 | `NpcSurrendered` | the NPC's danger state is surrender (0x4AF210; ARC-SCRIPT-6390) |
 | `BadAssociates` | the test the scripts' condition 11 asks too (0x45F460, `AreaUseScriptHost.HasBadAssociates` of the shown map, ledger CS12): anybody of the PC's follower tree with the summoned spell flag 0x4000, without the familiar's NPC flag 0x8000, the animal critter flag 0x8 and the object flags 0x102. A follower the host cannot read, and a talk without a use host of its map, count as none |
 | `PcInvisible`, `PcElementalBody`, `PcPolymorphed`, `PcShrunk` | the PC's spell flags (field 0x14) as the session has them: 0x1, 0x3C, 0x20000, 0x80000. Who cast the spell is not asked |
@@ -168,13 +168,16 @@ AREA map census (`AreaMapConversationOriginalTests`, `DAT_ROOT`): the 35 convers
 - `Arcanum.World.Tests/GreetingPlayerStates6903Tests`: each state of the player through a talk, its line, whether it ends, the order, social class 2, a node with its slots off, a familiar, an
   animal and a companion. `DialogGreetingRealDataTests`: what the installed nodes do with slots 1 to 8. `Arcanum.Presentation.Tests/QuestScenarioGreetingStates6903RealDataTests`: a townsman of Shrouded Hills
   and the creatures the installed summonings make. The greeter part of the smoke stage `map`: the armour part is the drawn body's, and an invisible hero gets his line.
+- `Arcanum.World.Tests/GreetingOfTheDead6912Tests`: the line of the dead for one killed and for a body of the map's data, at a `g:` node and as the generic greeting; a raised one and an unconscious one
+  greet like the living. `Arcanum.Presentation.Tests/QuestScenarioGreetingOfTheDead6912RealDataTests`: the same for the townsmen of Shrouded Hills and the bodies of the Black Mountain Clan mines.
 - `Arcanum.Session.Tests/RuleModeTests`: the dialog profile of each mode.
 
 ## Not ready
 
-- The NPC markers `i:` (the hostile refusal line), `m:` (money request) and `r:` (rumor) stay `UnsupportedGeneratedText` frontiers.
-- The dialog start's hostile refusal (G_rce 1000 and end, 0x412FD0) and the floating greeting outside a conversation
-  (0x4132A0, the viewer's `GenericGreeting`) are not built.
+- The NPC markers `i:`, `m:` and `r:` are built, with cases that stay `UnsupportedGeneratedText` frontiers: see the
+  [NPC price and rumor lines](dialog-conversation-runtime.md#npc-price-and-rumor-lines-arc-script-1535) and the
+  [insulted line](dialog-conversation-runtime.md#insult-line-arc-script-1505).
+- What the dialog start (0x412FD0) and the generic greeting (0x4132A0) leave out is in their [registry](../verification/functions.csv) rows.
 - Floating lines are shown in the conversation panel with the conversation's end, not as speech over the NPC.
 - The PC option files (`gd_pc*`, `gd_cls_pc*`), the story files (`gd_sto_*`) and the broadcast lines (0x4133B0) have no consumer.
 - The logbook's reputation tab (FR-SOCIAL-008) is a later logbook task (owner decision 2026-10-21: greetings first).

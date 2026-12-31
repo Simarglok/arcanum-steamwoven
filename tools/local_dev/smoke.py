@@ -176,6 +176,7 @@ STAGE_PASS = {
     "indoor-fade": "ARC-DEV-203 native-smoke indoor-fade PASS",
     "roof-walls": "ARC-RENDER-6486 native-smoke roof-walls PASS",
     "critter-fall": "ARC-DEV-248 native-smoke critter-fall PASS",
+    "raised-body": "ARC-COMBAT-6909 native-smoke raised-body PASS",
     "disintegrate": "ARC-MAGIC-5821 native-smoke disintegrate PASS",
     "fidget": "ARC-COMBAT-3979 native-smoke fidget PASS",
     "stun-stand": "ARC-COMBAT-5605 native-smoke stun-stand PASS",
@@ -383,6 +384,7 @@ HERO_STAGES = frozenset({
     "premade",
     "press-key",
     "press-ladder",
+    "raised-body",
     "ranged",
     "relight",
     "roof-walls",
@@ -497,6 +499,7 @@ ALONE_STAGES = frozenset({
     "premade",
     "press-key",
     "press-ladder",
+    "raised-body",
     "relight",
     "roof-walls",
     "scene",
@@ -591,6 +594,7 @@ RUINS = "elven ruins"
 SEWERS = "tarant sewers-02"  # a container with two items (`junk`) and a ladder (`press-ladder`)
 LIGHT_MAP = "tulla interior - battle - conveyance"  # an NPC there carries a light (`critter-light`; NONE on the main map, town, ruins, cave)
 GUARD_MAP = "tarant-city hall downstairs"  # guards and notify NPCs within 10 tiles of containers and doors (`guard-witness`)
+MINES = "bmc"  # the Black Mountain Clan mines: bodies the map data holds dead that can be raised (`raised-body`)
 INN = "roseborough inn2"  # shut doors that are not locked (`stick-door-inside`)
 SCENE_MAP = "crematorium-lev 1"  # a map that is not the start map: `scene` offers a new game only there
 
@@ -751,6 +755,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "pad-map": _needs(sector=WILD),  # travels over the land with a simulated pad; starts again on the first window after `encounters`
     "encounters": _needs(sector=WILD),  # moves the clock by days and ends with the hero landed elsewhere; the wilderness sector has no named area or town map
     "worn-light": _needs(),
+    "raised-body": _needs(map=MINES),  # raises, kills and loads: F8 replaces the session
     "relight": _needs(map=CAVE),
     "critter-light": _needs(map=LIGHT_MAP),
     "npc-cast": _needs(),

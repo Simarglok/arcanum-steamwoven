@@ -96,6 +96,15 @@ public partial class ViewerToolsApp
                 HoverReleaseForSelfTest();
             }
 
+            // A right click on the bar closes a target cursor in every look, with the bars and without them. (R6913-1)
+            var bar = hidden ? _hiddenHotkeys!.View.WindowRectForSelfTest.GetCenter() : new Vector2(middle, bottom - 4 * scale);
+            ArmLockpicksForBarSmoke();
+            await frames(2);
+            require(_lockpickArmed is not null, $"{tag} the lockpicks' cursor is open");
+            await PressAsync(MouseButton.Right, bar, bar);
+            Note(_lockpickArmed is null && TargetsMatchStack, $"{tag} a right click on the bar leaves the target cursor open");
+            CancelTargetModes("smoke");
+
             if (hidden) return;
             OpenLogbook();
             await frames(2);

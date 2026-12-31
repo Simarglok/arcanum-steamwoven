@@ -5,7 +5,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// ARC-RENDER-4167 (ledger BA1, BA2): an NPC of the shown map whose body armour is no longer the one its map data wears is drawn with the art the original writes then (AreaNpcWornArt), alive or dead: the body of
+// ARC-RENDER-4167 (ledger BA1, BA2): an NPC of the shown map whose body armour is no longer the one its map data wears, or that its map data holds dead and that was raised, is drawn with the art the original writes then (AreaNpcWornArt), alive or dead: the body of
 // that art stands in place of the plan's one, and the fallen, walk and armed poses are read from it. The session keeps no NPC art, so a loaded game derives it again.
 internal sealed partial class ViewerBodies
 {
@@ -35,6 +35,7 @@ internal sealed partial class ViewerBodies
             if (holder.Kind != SessionHolderKind.Npc || !map.TryGetRow(holder.Entity, out var row)) continue;
             var art = AreaNpcWornArt.Changed(row, holder.Entity, session, item => combat.HeldItemFields(session, map.RuntimeMap, holder.Entity, item)?.Item?.UseArtFragment);
             if (art is not { } aid || PlanBody(row.Key) is not { } command || !_client.TryBodyVisual(command.Visual, out var was)) continue;
+            if (AreaNpcWornArt.Raised(row, holder.Entity, session)) command = AreaFlatBodies.StandUp(command);
             found.Add(row.Key);
             if (_wornBodiesFrom.TryGetValue(row.Key, out var held) && held == (aid, command)) continue;
             if (!_wornArtLoads.TryGetValue(aid, out var load))
