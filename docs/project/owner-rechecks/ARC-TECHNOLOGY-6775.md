@@ -10,4 +10,4 @@ In the original the Explosive Decoy (schematic 5060, its paper in a barrel of th
 | 4 | Throw one, save, load, then destroy it. | After the load it stands there with its name, and it still explodes. | open |
 | 5 | The same as 1 and 2 with the Original rules. | The same. | open |
 
-Not yet: taking a standing decoy up again by talking to it (#6788); the Clockwork Decoy cannot be taken up either.
+Taking it up again by talking: [ARC-TECHNOLOGY-6788](ARC-TECHNOLOGY-6788.md).

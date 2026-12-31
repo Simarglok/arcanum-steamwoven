@@ -35,6 +35,9 @@ def opened(phase: str) -> str:
     return f"{STAMP}ARC-SCRIPT-005 conversation status=Started detail=script 9 SCR line 3 -> DLG node 1 phase={phase}"
 
 
+FENCE = "ERROR: timeout waiting for fence"  # the engine's own line, never stamped
+
+
 def names(lines: list[str]) -> list[tuple[str, str]]:
     return [(hit.rule, hit.severity) for hit in log_watchdog.check(lines, warn_only={})]
 
@@ -109,8 +112,14 @@ class RuleTests(unittest.TestCase):
         self.assertEqual([(h.rule, h.severity) for h in hits], [("dialog-without-node", "warn")])
         self.assertFalse(log_watchdog.failing(hits))
 
+    def test_a_fence_timeout_of_the_engine_is_a_failure_named_once(self):  # #6725
+        hits = log_watchdog.check([opened("AwaitingSelection")] + [FENCE, "   at: some_engine_function (drivers/x.mm:1)"] * 16, warn_only={})
+        self.assertEqual([(h.rule, h.severity, h.count, h.lines[0]) for h in hits], [("engine-fence-timeout", "fail", 16, 2)])
+        self.assertEqual(names([f"\x1b[1;31m{FENCE}\x1b[0m"]), [("engine-fence-timeout", "fail")])
+        self.assertEqual(names(["ARC-UI-050 barter open merchant=m fence=False", "ERROR: Attempted to free invalid ID: 1"]), [])
+
     def test_every_rule_states_its_threshold_and_severity_in_its_docstring(self):
-        for rule in log_watchdog.RULES:
+        for rule in log_watchdog.ALL_RULES:
             self.assertIn(f"({rule.severity}, threshold {rule.threshold})", rule.check.__doc__)
 
 
@@ -123,6 +132,9 @@ class SharedRulesTests(unittest.TestCase):
             got = sorted({(h.rule, h.severity, h.count) for h in log_watchdog.check(session["lines"], warn_only={})})
             expected = sorted((e["rule"], e["severity"], e["count"]) for e in session["expect"])
             self.assertEqual(got, expected, session["name"])
+
+    def test_a_rule_over_engine_errors_stays_out_of_the_file_the_game_reads(self):  # #6725: its counters never see such a line
+        self.assertFalse({r.name for r in log_watchdog.LOG_RULES} & {r["name"] for r in log_watchdog._SPEC["rules"]})
 
     def test_every_rule_of_the_file_has_a_check_and_every_pattern_its_prefilter(self):
         self.assertEqual([r.name for r in log_watchdog.RULES], [r["name"] for r in log_watchdog._SPEC["rules"]])
@@ -221,7 +233,7 @@ class CommandTests(unittest.TestCase):
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(log_watchdog.run(mock.Mock(log=[], rules=True)), 0)
-        for rule in log_watchdog.RULES:
+        for rule in log_watchdog.ALL_RULES:
             self.assertIn(rule.name, out.getvalue())
 
 
@@ -229,13 +241,16 @@ class SmokeTests(unittest.TestCase):
     def setUp(self):
         self.records: list[dict] = []
 
-    def execute(self, lines: list[str], requires: tuple[str, ...] = (), pass_line: str = "") -> tuple[int, list[str]]:
+    def execute(self, lines: list[str], requires: tuple[str, ...] = (), pass_line: str = "",
+                second: list[str] | None = None) -> tuple[int, list[str]]:
+        """Run one step whose log holds `lines`; a step run once more logs `second` (the same lines when it is None)."""
+        self.runs = 0
         said: list[str] = []
         with tempfile.TemporaryDirectory() as folder:
-            log = Path(folder) / "run-000000000001-window.log"
-            log.write_text("\n".join(lines + ([pass_line] if pass_line else [])))
-
             def runner(kind, command, **options):
+                self.runs += 1
+                log = Path(folder) / f"run-{self.runs:012d}-window.log"
+                log.write_text("\n".join((lines if self.runs == 1 or second is None else second) + ([pass_line] if pass_line else [])))
                 options["log_sink"](log)
                 return 0
 
@@ -263,6 +278,47 @@ class SmokeTests(unittest.TestCase):
         stage = next(iter(smoke.STAGE_PASS))
         self.execute([destroyed()] + [heartbeat() for _ in range(5)], (stage,))
         self.assertEqual(self.records[-1]["exit"], smoke.STAGE_NOT_RUN)
+
+    def test_fence_timeouts_in_both_runs_fail_the_step(self):  # AC1 of #6725
+        code, said = self.execute([FENCE] * 16)
+        self.assertEqual((code, self.runs), (1, 2))
+        self.assertEqual([record["exit"] for record in self.records], [smoke.WATCHDOG_FAIL] * 2)
+        self.assertIn("log watchdog: engine-fence-timeout x16", said[-1])
+        self.assertTrue(any("ran once more: FAIL exit=4" in line for line in said))
+
+    def test_a_fence_timeout_that_does_not_come_again_passes_and_is_named(self):
+        code, said = self.execute([FENCE], second=["clean"])
+        self.assertEqual((code, self.runs), (0, 2))
+        self.assertTrue(any("fence timeout: core" in line and line.endswith("ran once more: PASS") for line in said))
+        self.assertTrue(any("watchdog: core: FAIL engine-fence-timeout x1" in line for line in said))
+
+    def test_fence_timeouts_beside_a_failed_stage_credit_nothing_and_are_no_order_dependence(self):
+        first, last = list(smoke.STAGE_PASS)[:2]
+        for fence in ([], [FENCE] * 16):  # without the fence timeouts the same run credits a stage and is order-dependent
+            with self.subTest(fence=bool(fence)), tempfile.TemporaryDirectory() as folder:
+                self.records.clear()
+                said: list[str] = []
+                texts = iter([[*fence, smoke.STAGE_PASS[first]], [smoke.STAGE_PASS[last]]])
+
+                def runner(kind, command, **options):
+                    log = Path(folder) / f"run-{len(self.records) + 1:012d}-window.log"
+                    log.write_text("\n".join(next(texts)))
+                    options["log_sink"](log)
+                    return 0
+
+                step = smoke.Step(name="group", kind="headless", command=("true",), timeout=1.0, requires=(first, last),
+                                  again=lambda stage: smoke.Step(name="alone", kind="headless", command=("true",), timeout=1.0, requires=(stage,)))
+                with mock.patch.object(smoke.smoke_history, "append", side_effect=self.records.append):
+                    code = smoke.execute([step], runner=runner, say=said.append, known=())
+                self.assertEqual(code, 1 if fence else 0)
+                self.assertEqual(self.records[0].get("passed"), None if fence else [first])
+                self.assertEqual("log watchdog: engine-fence-timeout x16" in said[-1], bool(fence))
+
+    def test_another_watchdog_failure_is_not_run_again(self):
+        self.execute([FENCE, destroyed()] + [heartbeat() for _ in range(5)])
+        self.assertEqual(self.runs, 1)
+        self.assertEqual(self.execute(["clean"])[0], 0)
+        self.assertEqual(self.runs, 1)
 
     def test_a_warn_hit_is_named_and_passes(self):
         code, said = self.execute([refused() for _ in range(4)])

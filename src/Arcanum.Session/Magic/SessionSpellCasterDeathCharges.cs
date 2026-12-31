@@ -48,7 +48,7 @@ public sealed partial class SessionSpellCaster
                 if (_owner.QueryCreatedObject(due.Entity) is not { } creature) continue;
                 // Where it stands now: a push or a walk is recorded as its place and leaves the cell it was made on.
                 var cell = _owner.QueryNpcPlace(due.Entity) is { } place && place.Map == creature.Map ? place.World : creature.Cell;
-                var laid = _owner.CreateGroundItem(_owner.Version, due.Charge.Item, creature.Map, cell, OwnTile.Instance, DropOwner.PcSide);
+                var laid = _owner.CreateGroundItem(_owner.Version, due.Charge.Item, creature.Map, cell, OwnTileDropMap.Instance, DropOwner.PcSide);
                 if (laid.Item is not { } item) continue;
                 _laidCharges.Add(item);
                 _itemEvents.Add(new(ItemTriggerEvent.ParentAttacksLocation, ChargeOwner(due.Entity), null) { Item = item, Tile = new((uint)cell.X, (uint)cell.Y) });
@@ -76,14 +76,5 @@ public sealed partial class SessionSpellCaster
             }
             _laidCharges.RemoveAt(i);
         }
-    }
-
-    // No step leaves the tile, so what is laid lies on it.
-    private sealed class OwnTile : IDropMap
-    {
-        public static readonly OwnTile Instance = new();
-        public CellCoord? Step(CellCoord from, int rotation) => rotation is >= 0 and <= 7 ? null : from;
-        public DropPath Path(CellCoord from, CellCoord to, DropOwner owner) => DropPath.None;
-        public bool HasCritter(CellCoord cell) => false;
     }
 }

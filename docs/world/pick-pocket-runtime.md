@@ -28,7 +28,7 @@ Requirements: [FR-ITEM-015](../requirements/items-economy.md#fr-item-015) (steal
 
 | Rule | Behaviour (original) | API |
 | --- | --- | --- |
-| Start (PP1, PP9) | A dead thief, a stoned target (spell flag 0x10000) and the thief itself are refused silently; a target with critter flags 2 bit 0x80 ("no pickpocket") or critter flag 0x20000000 (mechanical) floats `skill_ui.mes` line 525, before the life test; a dead target is looted; a living one opens the window in steal mode only while the thief sees it. Followers are not refused; the start costs nothing. | `PickPocketRules.Open`, `NotAllowed` |
+| Start (PP1, PP9) | A dead thief, a stoned target (spell flag 0x10000) and the thief itself are refused silently; a target with critter flags 2 bit 0x80 ("no pickpocket") or critter flag 0x20000000 (mechanical) floats `skill_ui.mes` line 525 in white over the thief alone ([R6770-8](../research/ledger/ARC-UI-6770.md)), before the life test; a dead target is looted; a living one opens the window in steal mode only while the thief sees it. Followers are not refused; the start costs nothing. | `PickPocketRules.Open`, `NotAllowed` |
 | Attempt (PP2, PP11) | Each drag is one attempt: 4 action points in the thief's subturn of a turn-based round (a charge it cannot pay skips the check), then the shared check. Steal-mode drags never ask how many (PP10). | `GameSessionOwner.PickPocket(..., world)` |
 | Amount (PP3) | On a success: gold min(quantity, 100) (the rest of the pile stays), ammunition min(quantity, 20), any other item whole; a steal from the victim to the thief, a plant the other way. No item flag or worn slot refuses (a worn slot raises the difficulty, SC11). A move the insertion refuses is a failure that is never noticed; a critical success adds nothing. | `PickPocketRules.Amount` |
 | Detection (PP4) | Only a failure: a critical failure always (a master is caught on one), any other only when the thief is untrained and the victim's `random(1, 20)` is at most its effective perception; a master planting never; a fated attempt is a critical success and never noticed. | `PickPocketRules.Detection`, `NoticedByRoll` |
@@ -119,7 +119,7 @@ lying on another map. Tests: `AreaCarriedCompanionScriptTests` (in the companion
   `AMasterStealsAWornItemOffTheVictimAndTheInsertCheckSeesItUnwielded`.
 - **Built (ARC-AI-5088, save schema 112):** the PC victim's "item stolen" mark (critter flags 2 bit 0x01, PP6): a script's NPC thief that moved coins sets `SessionHeroState.ItemStolen`, the next open of the inventory, loot, barter or item-service window clears it and posts line 7 of the inventory message file as a message; an NPC victim's mark has no reader and is not kept.
 - **Not modelled:** the plant, item and ammunition variants for an NPC thief (none is reached: script action 115, PP8, SX5, steals gold only, PP15), summoned
-  victims (the viewer has none), the floating refusal line 525 (the status line shows it; [#6770](https://github.com/Simarglok/arcanum-steamwoven/issues/6770)), the skill bar's button and the hotkey
+  victims (the viewer has none), the skill bar's button and the hotkey
   bar's recent entry, the window's behaviour after a caught thief (the viewer closes it; the original's was not read), the
   multiplayer packets.
 

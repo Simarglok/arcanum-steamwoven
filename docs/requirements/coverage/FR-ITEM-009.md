@@ -24,8 +24,6 @@ Trap devices are placed (FR-ITEM-016), the Recharge component runs (ARC-MAGIC-11
 
 ## Left
 
-An item with a spell used with Shift on a target beyond the spell's range works from afar, the original does not use it ([#6302](https://github.com/Simarglok/arcanum-steamwoven/issues/6302)); within the range both use it at once.
-
 The hero plays no use or healing animation (no issue, FR-CHAR-019).
 
 ## Documents

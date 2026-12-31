@@ -49,7 +49,7 @@ public partial class ViewerToolsApp
             var visual = drawn is null ? null : template.Visuals.GetValueOrDefault(drawn.Visual) ?? (TryBodyVisual(drawn.Visual, out var shown) ? shown : null);
             var art = visual?.RawArt;
             int? animation = visual is null ? null : new[] { AreaFallenPoses.FallDown, AreaFallenPoses.Decapitation, AreaFallenPoses.BlownOutChunk, AreaFallenPoses.SeveredLeg, AreaFallenPoses.GetUp }
-                .Where(one => AreaFallenPoses.Load(visual, area.ArtSources.GetValueOrDefault(visual.Entry.Source), one, archives).Frames.Any(f => f.Key == drawn!.Frame)).Select(one => (int?)one).FirstOrDefault();
+                .Where(one => AreaFallenPoses.Load(visual, area.ArtSources.GetValueOrDefault(visual.Entry.Source), one, archives, AreaBodyFacing.Of(_aiHost, _areaSession!, CurrentAreaMap, entity)).Frames.Any(f => f.Key == drawn!.Frame)).Select(one => (int?)one).FirstOrDefault();
             GD.Print($"ARC-RENDER-5716 visitor-worn {name} art=0x{art ?? 0:X8} wanted=0x{aid:X8} animation={animation} frame={drawn?.Frame.Entry.Ordinal}#{drawn?.Frame.Frame}");
             require(Wanted() == aid, $"{name}: the rule gives the art 0x{aid:X8}, not 0x{Wanted():X8}");
             require(art == aid, $"{name}: the body drawn is of the art 0x{aid:X8}, not 0x{art ?? 0:X8}");

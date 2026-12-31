@@ -38,8 +38,16 @@ internal sealed class ViewerPadBag(IViewerPadPagesHost client, PadPageFrame fram
         if (Client.Bag is not { } window) return;
         var answers = Client.HeroItems.Answers;
         answers.Begin();
+        Repairs = order == PadBagOrder.Repair;
         Act(window, () => window.Order(order, item, slot, cell), words is null ? null : () => PadExchangeWords.WithPrinted(window.CurrentView is { } after ? words(after, answers) : PadUseWords.Closed(answers), answers));
+        if (!Repairs) return;
+        // The words above say more than the game's own line for it.
+        Repairs = false;
+        Answered();
     }
+
+    /// <summary>A repair this page ordered is being made: the page tells what comes of it, so nothing else has to.</summary>
+    internal bool Repairs { get; private set; }
 
     public void CancelChoice() => Client.Bag?.CancelPick();
 

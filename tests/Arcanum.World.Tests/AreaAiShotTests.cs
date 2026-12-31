@@ -31,7 +31,7 @@ public sealed class AreaAiShotTests
     private static AreaFieldValue Empty(int slot) => new(slot, AreaPresence.Empty, AreaValueOrigin.Instance, null, [], null);
 
     // A bow (type 5) wielded (location 1004): weight 15, normal damage 2..6, range 12, arrow ammunition (type 0), projectile art 0x20000.
-    private static AreaObjectRecord Item(int index, uint weaponFlags = 0, uint itemFlags = 0, int weight = 15, int worth = 1, int location = 1004, long useArt = 0x60000000, long toHit = 0) => new(Key(index), 0, 5, BowPrototype, "p", "p", "r", "s",
+    private static AreaObjectRecord Item(int index, uint weaponFlags = 0, uint itemFlags = 0, int weight = 15, int worth = 1, int location = 1004, long useArt = 0x60000000, long toHit = 0, long missile = 0x20000) => new(Key(index), 0, 5, BowPrototype, "p", "p", "r", "s",
         AreaScope.Core, null, null, null, Arcanum.Data.Area.AreaDisposition.BodyEligibleConditionally, [],
         [
             Field(0, 0x60000000), Field(18, 0), Field(19, 0), Field(21, 1), Field(22, 2), Field(25, 0), Field(26, 10), Field(27, 0), Field(28, 0), Field(29, 4),
@@ -39,7 +39,7 @@ public sealed class AreaAiShotTests
             Field(36, itemFlags), Field(38, weight), Field(39, 0), Field(40, worth), Field(41, 0), Field(42, 0x60000000), Field(43, location), Field(44, useArt), Field(45, 0),
             Field(46, 0), Field(49, 10000), Field(50, 10000), Field(51, 10000), Field(52, 10000), Field(53, 10000), Field(54, 0), Field(55, 0),
             Field(59, weaponFlags), Field(61, toHit), Field(62, 0), Array(63, 2, 0, 0, 0, 0), Array(64, 6, 0, 0, 0, 0), Array(65, 0, 0, 0, 0, 0),
-            Field(66, 10), Field(67, 0), Field(68, 12), Field(69, 0), Field(70, 0), Field(71, 0), Field(72, 0), Field(73, 1), Field(74, 0x20000),
+            Field(66, 10), Field(67, 0), Field(68, 12), Field(69, 0), Field(70, 0), Field(71, 0), Field(72, 0), Field(73, 1), Field(74, missile),
             Field(76, 0), Field(77, 0), Field(78, 0), Field(79, 0), Field(80, 0), Field(81, 0),
         ], true, true, true);
 
@@ -150,7 +150,7 @@ public sealed class AreaAiShotTests
         Action<string, AreaObjectRecord, AreaObjectAttackTarget?, SessionObjectAttackResult, AreaStrikeWeapon?>? struck = null,
         IReadOnlyList<(AreaObjectRecord Row, SessionSeedItem Seed)>? ground = null, string? junkPiles = null, long bowUseArt = 0x60000000, long faction = 0, bool bystanderOnLine = true,
         bool npcHome2 = false, int bowWeight = 15, Func<bool>? lootWindowOpen = null, ISessionItemScriptHost? itemScripts = null, (int Index, CellCoord At, IReadOnlyList<(AreaObjectRecord Row, SessionSeedItem Seed)> Items)? mapPile = null,
-        int[]? slabRows = null, long npcArt = 0x20000000, long bowToHit = 0, Action<string, string, SessionHitScriptEvent>? hitScripts = null, Func<string, string?, bool>? takingDamage = null, uint bowFlags = 0, (int X, int Y)? shooterOffset = null,
+        int[]? slabRows = null, long npcArt = 0x20000000, long bowToHit = 0, Action<string, string, SessionHitScriptEvent>? hitScripts = null, Func<string, string?, bool>? takingDamage = null, uint bowFlags = 0, long bowMissile = 0x20000, (int X, int Y)? shooterOffset = null,
         Func<GameSessionOwner, AreaStepSnapshot, ILineOfFireMap<AreaObjectRecord>>? line = null)
     {
         var shooterRow = Npc(0, null, faction, npcArt, shooterOffset);
@@ -166,7 +166,7 @@ public sealed class AreaAiShotTests
             session.Dispose();
             session = GameSessionOwner.Restore(snapshot, new(snapshot.Identity, snapshot.Clock.Profile, new OwnerEpoch(Guid.NewGuid()))).Owner!;
         }
-        var rows = (bystander ? new[] { shooterRow, Item(1, bowFlags, useArt: bowUseArt, toHit: bowToHit), Npc(3, BystanderCell, faction) } : new[] { Npc(0, art: npcArt, offset: shooterOffset), Item(1, bowFlags, useArt: bowUseArt, toHit: bowToHit) }).Concat(ground?.Select(g => g.Row) ?? [])
+        var rows = (bystander ? new[] { shooterRow, Item(1, bowFlags, useArt: bowUseArt, toHit: bowToHit, missile: bowMissile), Npc(3, BystanderCell, faction) } : new[] { Npc(0, art: npcArt, offset: shooterOffset), Item(1, bowFlags, useArt: bowUseArt, toHit: bowToHit, missile: bowMissile) }).Concat(ground?.Select(g => g.Row) ?? [])
             .Concat(Enumerable.Range(0, slabRows?.Length ?? 0).Select(i => Item(20 + i, weight: 1, location: 0)))
             .Concat(mapPile is { } piled ? [PileRow(piled.Index, piled.At), .. piled.Items.Select(i => i.Row)] : []).ToArray();
         // ARC-AI-1486: npcHome2 lists the NPC and its bow on map 2's seed only, as a companion carried from another map is (its home map's seed; the shown map's view does not list it).
@@ -777,6 +777,42 @@ public sealed class AreaAiShotTests
         Assert.AreEqual(EmptyBowBits, session.QueryDanger(npc).Flags & EmptyBowBits, host.TraceOf(npc)?.Hit);
         var notice = host.DrainNotices().Single(n => n.Kind == AreaAiNoticeKind.Hit);
         Assert.AreEqual(AttackRefusal.OutOfAmmunition, notice.Result!.Resolution!.Refusal);
+    }
+
+    // The event of an attack that does not fly turns an idle victim before the damage, but comes after the ammunition check (0x4B3170, 0x4B65D0): a shot refused for want of arrows turns nobody.
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public void Only_a_shot_that_is_made_turns_its_victim_before_the_damage(bool short_)
+    {
+        for (var attempt = 0; attempt < 300; attempt++)
+        {
+            var (session, host, npc, _) = Open(null, bystander: true, bystanderOnLine: false, bowMissile: -1);
+            var victim = Entity(3);
+            if (short_) Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, npc).Disposition);
+            var (from, to) = (host.Tile(victim)!.Value, host.Tile(npc)!.Value);
+            host.Movers.Face(victim, host.Scene.Npcs.Single(n => n.Entity == victim).Row.Key, from, new(2 * from.X - to.X, 2 * from.Y - to.Y));
+            var away = host.FacingOf(victim);
+            var toward = AreaCombatHost.Facing(from, to);
+            Assert.AreNotEqual(away, toward);
+            var target = host.Scene.Combat.Critter(victim)!.Target;
+            var left = session.QueryLife(target).View!.Status.HitPoints;
+            Assert.AreEqual(GameSessionDisposition.Changed, session.ApplyDamage(session.Version, target, new LifeDamage { HitPoints = left - 1 }).Disposition);
+            for (var spent = 0; spent < attempt; spent++) session.Roll("test.spend", 1, 100);
+            host.Hit(npc, victim);
+            var result = host.DrainNotices().Single(n => n.Kind == AreaAiNoticeKind.Hit).Result!;
+            if (short_)
+            {
+                Assert.AreEqual(AttackRefusal.OutOfAmmunition, result.Resolution!.Refusal);
+                Assert.AreEqual(away, host.FacingOf(victim));
+                return;
+            }
+            Assert.AreEqual(AttackRefusal.None, result.Resolution!.Refusal);
+            if (!session.QueryNpcDeadByLife(victim)) continue;
+            Assert.AreEqual(toward, host.FacingOf(victim), "felled, it lies facing the shooter");
+            return;
+        }
+        Assert.Fail("no killing shot within the bounded run");
     }
 
     // ARC-COMBAT-2710: a refused ordinary attack gives exactly one AmmunitionRefused notice (the viewer's out-of-ammunition sound), after the hit's own notice; a served one gives none.

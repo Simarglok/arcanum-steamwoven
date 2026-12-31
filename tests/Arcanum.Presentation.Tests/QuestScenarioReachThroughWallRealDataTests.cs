@@ -64,6 +64,7 @@ public sealed class QuestScenarioReachThroughWallRealDataTests
             world.Frames(300);
             Assert.AreEqual(new CellCoord(75482, 93727), world.HeroCell, $"the cell behind the window, order {order}");
             Assert.AreEqual(order == orders, done(), $"made by order {order}");
+            if (item && order < orders) StringAssert.Contains(world.ItemAim.Last, "behind the window", "the end is told");
         }
     }
 
@@ -117,7 +118,7 @@ public sealed class QuestScenarioReachThroughWallRealDataTests
         if (!item) world.TargetCells[target] = new(checked((int)opened.Container.Row.WorldX!.Value), checked((int)opened.Container.Row.WorldY!.Value));
         Assert.AreEqual(HeroRequestOutcome.Done, world.Actions.Requests.Apply(item ? new UseItemRequest(thing, target, Ctrl: false, Shift: false) : new LockpickRequest(target, thing)).Outcome);
         Assert.IsNotNull(item ? world.Actions.Runs.ItemUseRun : world.Actions.Runs.SkillRun, "the hero holds the order");
-        return () => item ? world.ItemAim.Last is not null : world.LockpickAsked is not null;
+        return () => item ? world.AimLive.LastUse is not null : world.LockpickAsked is not null;
     }
 
     private static int Opened((QuestWorld World, AreaInventoryTarget Container) opened) => opened.World.Log.Of("container-open").Count(e => e.Subject == opened.Container.Entity);

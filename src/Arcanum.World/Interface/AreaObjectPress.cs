@@ -90,6 +90,8 @@ public interface IObjectPressPort
     bool ChoiceHoldsPress();
     /// <summary>A new order replaces the walk to a door.</summary>
     void EndDoorWalk();
+    /// <summary>A press by a key or a gamepad: a decision of the player, no repeat of a held button.</summary>
+    void NewOrder() { }
     /// <summary>A target that already attacks the hero takes him into combat mode; true when it did.</summary>
     bool EnterCombatMode(AreaObjectKey key, ObjectPressKeys keys);
     /// <summary>The hero readies his weapon, as by its key; that may begin a round.</summary>
@@ -162,6 +164,7 @@ public sealed class AreaObjectPress
         if (_port.WorldHoldsPress() || _port.ChoiceHoldsPress()) return ObjectPressOutcome.Held;
         if (!_port.Stands(key)) return ObjectPressOutcome.NotTaken;
         _port.EndDoorWalk();
+        _port.NewOrder();
         return null;
     }
 

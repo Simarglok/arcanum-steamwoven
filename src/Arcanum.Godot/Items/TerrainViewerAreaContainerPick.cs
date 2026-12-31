@@ -55,6 +55,7 @@ public partial class TerrainViewerApp
             $"result={result.Outcome?.Result} locked={result.State?.Locked}");
         // ARC-AI-2084 (0x4C7160 → 0x4AEE50): the guards near the container see or hear the hero's pick, silent (mode 0: the lock opened, mode 1: it failed).
         if (result.Disposition != GameSessionDisposition.Rejected) WitnessesOfLockPick(target.Entity, target.Row, Arcanum.Simulation.Ai.AiSchedulerRules.Pc, result.Outcome);
+        TellSkill(AreaSkillLines.PickLock(result, hero: true));
         RefreshAreaStatus();
     }
 

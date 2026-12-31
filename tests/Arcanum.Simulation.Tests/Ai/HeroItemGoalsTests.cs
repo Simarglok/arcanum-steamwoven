@@ -21,6 +21,9 @@ public sealed class HeroItemGoalsTests
         public bool StepTowardClear(string target) => !WalledFrom.Contains(Hero);
         public readonly List<string> Log = [];
         public readonly List<int> Untested = [];
+        public int GuardEnds;
+        public bool Turning;
+        public void NoWalkApproachRefused() => GuardEnds++;
 
         public CellCoord? Tile() => Hero;
         int IAiHeroWalkWorld.Encumbrance => 0;
@@ -41,8 +44,8 @@ public sealed class HeroItemGoalsTests
         public bool StepPending(CellCoord from, CellCoord to) => false;
         public bool FollowRoute(CellCoord destination) => false;
         public bool RouteFollowing(CellCoord destination) => false;
-        public bool NeedsTurn(int rotation) => false;
-        public int TurnStep(int rotation) => 0;
+        public bool NeedsTurn(int rotation) => Turning;
+        public int TurnStep(int rotation) { Assert.Fail("the hero turned"); return 0; }
 
         public AiHeroTarget? ObjectTarget(string target) => target == Target ? new(There) : null;
         public CellCoord? ApproachTile(string target, int range) => Approach;
@@ -112,13 +115,31 @@ public sealed class HeroItemGoalsTests
         }
     }
 
+    // Ledger R6302: no node of goal 39 asks for the no-walk flag, so the approach's step start refuses it.
     [TestMethod]
-    public void AGoalStartedWithTheNoWalkFlagActsFromWhereTheHeroStands()
+    public void WithShiftTheItemIsUsedInReachOnlyAndTheHeroTakesNoStep()
     {
-        var w = new World { There = new(10, 15) };
-        var step = AiExecutorRules.StepHeroWalk(OnObject(GoalRunFlags.NoWalk), w);
-        CollectionAssert.AreEqual(new[] { $"use {Item} on {Target}" }, w.Log, "IA8: Shift sets the flag and the walk does not move");
-        Assert.AreEqual(AiRunEnd.EndStep, step.End);
+        foreach (var (there, walled, used) in new[] { (new CellCoord(10, 11), false, true), (new(10, 12), false, false), (new(10, 15), false, false), (new(10, 11), true, false) })
+        {
+            var w = new World { There = there, Walks = true, Approach = new(11, 11), Turning = true };
+            if (walled) w.WalledFrom.Add(w.Hero);
+            GoalRun? run = OnObject(GoalRunFlags.NoWalk);
+            AiGoalStepResult? last = null;
+            for (var i = 0; i < 40 && run is not null; i++) run = (last = AiExecutorRules.StepHeroWalk(run, w)).Run;
+            Assert.IsNull(run, $"{there}: the order ended");
+            Assert.AreEqual((used ? $"use {Item} on {Target}" : "", used ? AiExecutorReason.ItemUsed : AiExecutorReason.NoWalkStep, used ? 0 : 1, new CellCoord(10, 10)),
+                (string.Join("; ", w.Log), last!.Reason, w.GuardEnds, w.Hero), $"{there}, a wall between: {walled}");
+        }
+    }
+
+    [TestMethod]
+    public void WithShiftAndNoWayToTheTargetTheOrderEndsWithoutTheGuard()
+    {
+        var w = new World { There = new(10, 15), Walks = true, Approach = null };
+        GoalRun? run = OnObject(GoalRunFlags.NoWalk);
+        for (var i = 0; i < 40 && run is not null; i++) run = AiExecutorRules.StepHeroWalk(run, w).Run;
+        Assert.IsNull(run);
+        Assert.AreEqual((0, 0), (w.Log.Count, w.GuardEnds));
     }
 
     [TestMethod]
