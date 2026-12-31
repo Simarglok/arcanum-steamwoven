@@ -37,6 +37,11 @@ public partial class ViewerToolsApp
             SelectSimulatedPadForSelfTest();
             for (long until = 0; _hoverNames is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptHoverNames(); }
             if (InventoryOpen) EndInventory();
+            if (!ladderAlone)
+            {
+                AreaSmokePlace(map, AreaSmokeStandable(map, grid.State.CommittedCell, 3)); // opens the world to presses
+                GD.Print($"ARC-COMBAT-6835 native-smoke wall-picture {await WallPictureAsync(Require)}"); // needs the town's walls: one with a thing behind it
+            }
             var rows = area.Snapshot.Objects.Where(o => o.Scope == AreaScope.Core && o is { WorldX: not null, WorldY: not null } && ((IObjectPressPort)this).Stands(o.Key)).ToArray();
 
             // The hero stands up to three cells from the object, so the press has a walk to start.

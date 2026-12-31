@@ -8,7 +8,7 @@ using Arcanum.World;
 namespace Arcanum.Presentation.Scenario;
 
 /// <summary>
-/// ARC-DEV-4761 (viewer rules slice S3 remainder (f2)): the kit's attack goal of the hero on an object or a wall. The click, the goal table's steps and the hit are the viewer's own
+/// ARC-DEV-4761 (viewer rules slice S3 remainder (f2)): the kit's attack goal of the hero on an object. The click, the goal table's steps and the hit are the viewer's own
 /// (<see cref="AreaHeroObjectClick"/>, <see cref="AreaHeroAttackSteps"/>, <see cref="AreaHeroBlows"/>); the kit has no attack animation, so the swing is a fixed time.
 /// </summary>
 public sealed partial class QuestWorld
@@ -28,12 +28,12 @@ public sealed partial class QuestWorld
 
     private AreaAttackPlayer? _heroSwing;
 
-    /// <summary>The viewer's Alt click on the object or wall <paramref name="key"/> in combat mode (Shift: no walk): the attack goal starts, and <see cref="Frames"/> plays it. The click's decision is returned.</summary>
+    /// <summary>The viewer's Alt click on the object <paramref name="key"/> in combat mode (Shift: no walk): the attack goal starts, and <see cref="Frames"/> plays it. The click's decision is returned.</summary>
     public AreaHeroObjectClick AttackClick(AreaObjectKey key, bool shift = false)
     {
         PrepareAttack();
         var click = AreaHeroObjectClick.Decide(HeroPorts, Session, key, bodyOfAir: false, polymorphed: false, TakesDefaultThrow);
-        if (click.Kind == AreaHeroObjectClickKind.DefaultThrow) TryDefaultThrow(click.Target?.Row ?? click.Wall!, critter: false, starter: false);
+        if (click.Kind == AreaHeroObjectClickKind.DefaultThrow) TryDefaultThrow(click.Target!.Row, critter: false, starter: false);
         if (click.Kind != AreaHeroObjectClickKind.Attack) return click;
         _heroAttack = click.Goal(null);
         _heroAttack.NoWalk = shift;

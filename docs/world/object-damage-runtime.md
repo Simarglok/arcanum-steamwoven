@@ -184,7 +184,8 @@ damage apply (0x4B4390) with no attacker (GT194/GT195, ledger OD3, OD4, OD7–OD
   cover worth 26 or more has no approach and ends the goal at once (AP4); a farther one is approached. The attack repeats while the object stays whole and stops when it breaks.
   The original stops there too (0x429760, ledger [R6245-2](../research/ledger/ARC-COMBAT-6245.md)); a junk pile is invulnerable and never breaks.
   This is the original's click (ledger OD14). Without Alt, the object is used as out of combat. An item on the ground is
-  picked up and a trap walked to, as the original does, so neither is attacked by a click. The hero hits an item on the ground
+  picked up and a trap walked to, as the original does, so neither is attacked by a click. A press on a wall is a press on the
+  pointer's tile, with Alt too (ledger [R6271-5](../research/ledger/ARC-INPUT-6271.md)). The hero hits an item on the ground
   with a throw from the game cursor, whoever laid it there: the map, the hero or a script (ARC-COMBAT-6245, ledger
   [R6245-1, R6245-3](../research/ledger/ARC-COMBAT-6245.md)). The status line names the hit and
   the break (and a trap that goes off, ARC-COMBAT-011), and the log prints `ARC-COMBAT-008 object-attack-hit`.
@@ -196,7 +197,7 @@ damage apply (0x4B4390) with no attacker (GT194/GT195, ledger OD3, OD4, OD7–OD
 - **Headless scenario (ARC-DEV-4761).** `QuestScenarioHeroAttackRealDataTests` (`DAT_ROOT`): in the town sector the hero
   Shift+Alt-clicks an attackable door, window, container or scenery from out of reach and stays, then Alt-clicks it, walks to
   it and attacks until it breaks or 40 attacks ran; each hit goes through the session and a removed object blocks no step. A
-  second scenario Alt-clicks a wall. That a destroyed object is no longer drawn is asserted by the windowed
+  second scenario shows that the attack click takes no wall (ARC-COMBAT-6835). That a destroyed object is no longer drawn is asserted by the windowed
   `ARC-WORLD-065 native-smoke freed-cell` leg.
 
 ## Differences from the original

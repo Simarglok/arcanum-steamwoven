@@ -9,7 +9,7 @@ using Arcanum.Simulation.Navigation;
 namespace Arcanum.World;
 
 /// <summary>
-/// ARC-DEV-4761 (viewer rules slice S3 remainder (f2)): one attack goal of the hero: its target (an NPC with its combat values, an object, or a wall, ledger VC62), the aim, and what the goal's steps keep between runs.
+/// ARC-DEV-4761 (viewer rules slice S3 remainder (f2)): one attack goal of the hero: its target (an NPC with its combat values, or an object), the aim, and what the goal's steps keep between runs.
 /// The host program (the viewer, the quest kit) may derive it to hold what it draws (the swing's animation).
 /// </summary>
 public class AreaHeroAttackGoal(AreaObjectRecord row, string entity, HitLocation? aim)
@@ -21,19 +21,11 @@ public class AreaHeroAttackGoal(AreaObjectRecord row, string entity, HitLocation
 
     public AreaHeroAttackGoal(AreaObjectAttackTarget target, HitLocation? aim) : this(target.Row, target.Entity, aim) => Object = target;
 
-    // ARC-COMBAT-1941 (0x54ED30, the combat-mode table): a wall (type 0) is a target of the Alt click; its hit takes nothing (OD1), so it has no baseline (no <see cref="Object"/>).
-    public AreaHeroAttackGoal(AreaObjectRecord wall, HitLocation? aim) : this(wall, WallEntity(wall), aim) => Wall = true;
-
-    // The goal's identity: the source index alone is only unique inside one sector, so the sector is part of it. The floater and the line-of-fire log keep their own short id (WallFloaterId).
-    public static string WallEntity(AreaObjectRecord wall) => $"wall:{wall.Key.Sector}:{wall.Key.SourceIndex}";
-
     public static string WallFloaterId(AreaObjectRecord wall) => $"wall:{wall.Key.SourceIndex}";
 
     /// <summary>The target string the attack goal holds: the target's session entity (the hero's one attack names it).</summary>
     public string Name => "atk:" + Entity;
 
-    /// <summary>The target is a wall.</summary>
-    public bool Wall { get; }
     public AreaObjectRecord Row { get; } = row;
     public string Entity { get; } = entity;
     // ARC-COMBAT-005: an NPC target with its combat values; ARC-COMBAT-008: an object target instead.
@@ -84,7 +76,7 @@ public interface IHeroStrikeLive : IProjectileLive
     /// <summary>ARC-COMBAT-1720/1738: a wall's blow re-wields a worn-out weapon or answers no ammunition.</summary>
     void WallRewield(AreaObjectRecord wall, SessionObjectAttackResult result);
     /// <summary>After a wall's blow (not a shot still flying).</summary>
-    void WallStruck(AreaObjectRecord wall, SessionObjectAttackResult result, bool byLine, AreaStrikeWeapon? weapon);
+    void WallStruck(AreaObjectRecord wall, SessionObjectAttackResult result, AreaStrikeWeapon? weapon);
     /// <summary>A shot still flies: nothing but the equipment changed yet.</summary>
     void ShotPending(SessionAttackResult? critter);
     /// <summary>After a critter's blow (at once, or a shot the critical miss turned on the hero).</summary>
@@ -146,7 +138,6 @@ public static class AreaHeroBlows
         if (AreaHeroStrikes.Interceptor(trace, goal.Row) is { } blocker) StrikeBlocker(live, owner, goal, blocker, hero, pulledOut, occupantGoal);
         else if (occupantGoal is not null) Critter(live, owner, goal, occupantGoal, (int)distance, AreaHeroStrikes.ShotLine(trace, goal.Row), inBed: true, aimed: occupantGoal);
         else if (goal.Object is { } struck) Object(live, owner, goal, struck, (int)distance);
-        else if (goal.Wall) Wall(live, owner, goal, goal.Row, (int)distance, false);
         else Critter(live, owner, goal, goal, (int)distance, AreaHeroStrikes.ShotLine(trace, goal.Row));
         return AreaHeroHitStep.Struck;
     }
@@ -192,7 +183,7 @@ public static class AreaHeroBlows
             Object(live, owner, goal, struck, distance, aimed ?? goal);
             return;
         }
-        if (hit.Kind == AreaHeroBlockerKind.Wall) { Wall(live, owner, goal, blocker, distance, true, aimed); return; }
+        if (hit.Kind == AreaHeroBlockerKind.Wall) { Wall(live, owner, goal, blocker, distance, aimed); return; }
         goal.Stop = true;
         live.Notice = $"the line of fire stops at {(live.IsCompanion(blocker.Key) ? "a companion without combat values" : $"an object of type {blocker.Type}")}: striking it is not ready";
         live.Log($"ARC-COMBAT-012 line-of-fire stopped type={blocker.Type} (not ready)");
@@ -237,13 +228,13 @@ public static class AreaHeroBlows
     }
 
     /// <summary>
-    /// ARC-COMBAT-015, ARC-COMBAT-1941: the hit on a wall, the one the line of fire struck instead of the target (<paramref name="byLine"/>) or the one the click's goal targets: the session's wall attack, which takes nothing from the wall (OD1)
+    /// ARC-COMBAT-015: the hit on the wall the line of fire struck instead of the target: the session's wall attack, which takes nothing from the wall (OD1)
     /// and spends the weapon's ammunition, the throw and the wear as any attack does. The weapon's hit scripts and the wall's taking-damage script run as for any struck object (ARC-COMBAT-1973, RH5).
     /// </summary>
-    public static void Wall(IHeroStrikeLive live, GameSessionOwner owner, AreaHeroAttackGoal goal, AreaObjectRecord wall, int distance, bool byLine, AreaHeroAttackGoal? aimed = null)
+    public static void Wall(IHeroStrikeLive live, GameSessionOwner owner, AreaHeroAttackGoal goal, AreaObjectRecord wall, int distance, AreaHeroAttackGoal? aimed = null)
     {
-        live.Log(byLine ? $"ARC-COMBAT-015 line-of-fire strikes wall={wall.Key.Kind}:{wall.Key.SourceIndex} instead of {goal.Entity}" : $"ARC-COMBAT-1941 wall-attack target={goal.Entity}");
-        if (byLine) live.LineStruck(AreaHeroAttackGoal.WallFloaterId(wall));
+        live.Log($"ARC-COMBAT-015 line-of-fire strikes wall={wall.Key.Kind}:{wall.Key.SourceIndex} instead of {goal.Entity}");
+        live.LineStruck(AreaHeroAttackGoal.WallFloaterId(wall));
         var flight = live.ShotFlight(owner.QueryHeroAttack());
         var weaponBefore = live.WeaponPrototype(owner, null); // the context's weapon, read before the strike (a thrown or broken weapon leaves the hand)
         var strikeWeapon = AreaStrikeWeapon.OfHero(owner, weaponBefore);
@@ -259,7 +250,7 @@ public static class AreaHeroBlows
         });
         Settle(live, goal, result.Disposition, result.Resolution?.Refusal, weaponBefore);
         // The event of the wall itself ends at once (0x4A9650 leaves for a wall); only the target it stood before can be told of.
-        if (byLine) AreaHeroAttackEvents.ObjectBlow(live, result, AreaUseScriptHost.EntityId(wall), aimed ?? goal, noise);
+        AreaHeroAttackEvents.ObjectBlow(live, result, AreaUseScriptHost.EntityId(wall), aimed ?? goal, noise);
         // ARC-COMBAT-1738: a wall takes the same re-wields (a worn-out weapon, no ammunition) as any struck object.
         live.WallRewield(wall, result);
         if (result.Shot is { } shot)
@@ -269,7 +260,7 @@ public static class AreaHeroBlows
             if (owner.QueryThrownShot(shot) is not null) goal.Stop = true;
             if (result.Life is null) { live.ShotPending(null); return; }
         }
-        live.WallStruck(wall, result, byLine, strikeWeapon);
+        live.WallStruck(wall, result, strikeWeapon);
     }
 
     /// <summary>The hit on an NPC through the session: <paramref name="struck"/> is the NPC hit (the goal's own target, or the one the
@@ -368,8 +359,8 @@ public static class AreaHeroAttackSteps
     {
         var tile = live.NpcCell(goal.Row);
         var now = goal.Combat is null ? null : live.TargetOf(goal.Row.Key);
-        var dead = !goal.Wall && (goal.Combat is null ? goal.Broke || live.ObjectTargets?.Target(owner, goal.Row.Key) is null
-            : now?.Dead != false || owner.QueryLife(goal.Combat.Target).View?.Status.IsDead != false);
+        var dead = goal.Combat is null ? goal.Broke || live.ObjectTargets?.Target(owner, goal.Row.Key) is null
+            : now?.Dead != false || owner.QueryLife(goal.Combat.Target).View?.Status.IsDead != false;
         return new(tile, dead);
     }
 
@@ -465,10 +456,10 @@ public static class AreaHeroAttackSteps
     }
 }
 
-/// <summary>What a combat-mode Alt click on an object or a wall does.</summary>
+/// <summary>What a combat-mode Alt click on an object does.</summary>
 public enum AreaHeroObjectClickKind
 {
-    /// <summary>Not an attack click (no such object, or an item or trap).</summary>
+    /// <summary>Not an attack click (no such object, a wall, an item or a trap).</summary>
     NotAttack,
     /// <summary>FA6: the hero cannot act.</summary>
     HeroCannotAct,
@@ -483,30 +474,29 @@ public enum AreaHeroObjectClickKind
     Attack,
 }
 
-public sealed record AreaHeroObjectClick(AreaHeroObjectClickKind Kind, AreaObjectAttackTarget? Target = null, AreaObjectRecord? Wall = null)
+public sealed record AreaHeroObjectClick(AreaHeroObjectClickKind Kind, AreaObjectAttackTarget? Target = null)
 {
     /// <summary>The goal of an <see cref="AreaHeroObjectClickKind.Attack"/> click.</summary>
-    public AreaHeroAttackGoal Goal(HitLocation? aim) => Target is not null ? new(Target, aim) : new(Wall!, aim);
+    public AreaHeroAttackGoal Goal(HitLocation? aim) => new(Target!, aim);
 
     /// <summary>The entity the click's attack or throw names.</summary>
-    public string Entity => Target?.Entity ?? AreaHeroAttackGoal.WallEntity(Wall!);
+    public string Entity => Target!.Entity;
 
     /// <summary>
-    /// ARC-COMBAT-008, ARC-COMBAT-1941 (VC62, ledger OD14): the Alt attack click on the object <paramref name="key"/> (an item on the ground is picked up and a trap walked to, as without combat mode; a wall has no damage baseline but takes the
-    /// attack goal all the same). The order is the original's (0x54ED30): the hero's state, the polymorphed container, Body of Air, the default throw, the object's refusal.
+    /// ARC-COMBAT-008 (VC62, ledger OD14): the Alt attack click on the object <paramref name="key"/> (an item on the ground is picked up and a trap walked to, as without combat mode; no press reaches
+    /// a wall, R6271-5). The order is the original's (0x54ED30): the hero's state, the polymorphed container, Body of Air, the default throw, the object's refusal.
     /// </summary>
     public static AreaHeroObjectClick Decide(IProjectileLive live, GameSessionOwner owner, AreaObjectKey key, bool bodyOfAir, bool polymorphed, bool takesDefaultThrow)
     {
         var target = live.ObjectTargets?.Target(owner, key, live.Trapped);
-        var wall = target is null && live.Rows.FirstOrDefault(o => o.Key == key) is { Type: 0, WorldX: not null, WorldY: not null } row ? row : null;
-        if (target is null && wall is null || target?.Kind is DamageableObjectKind.Item or DamageableObjectKind.Trap) return new(AreaHeroObjectClickKind.NotAttack);
+        if (target is null or { Kind: DamageableObjectKind.Item or DamageableObjectKind.Trap }) return new(AreaHeroObjectClickKind.NotAttack);
         if (owner.QueryHeroLife() is not { Status.IsActive: true }) return new(AreaHeroObjectClickKind.HeroCannotAct);
         // ARC-COMBAT-1943 (0x54ED30): a polymorphed hero's click on a container is refused silently before the Alt attack; Body of Air then refuses every attack goal with line 25.
-        if (target?.Kind == DamageableObjectKind.Container && polymorphed) return new(AreaHeroObjectClickKind.Silent);
+        if (target.Kind == DamageableObjectKind.Container && polymorphed) return new(AreaHeroObjectClickKind.Silent);
         if (bodyOfAir) return new(AreaHeroObjectClickKind.BodyOfAir);
         // ARC-COMBAT-2735 (RH2, TW1): a "default throws" weapon throws at the object's location, never at the object (the attack start builds the throw goal for any attacker target).
-        if (takesDefaultThrow) return new(AreaHeroObjectClickKind.DefaultThrow, target, wall);
-        if (target?.Refusal is not null) return new(AreaHeroObjectClickKind.Refused, target, wall);
-        return new(AreaHeroObjectClickKind.Attack, target, wall);
+        if (takesDefaultThrow) return new(AreaHeroObjectClickKind.DefaultThrow, target);
+        if (target.Refusal is not null) return new(AreaHeroObjectClickKind.Refused, target);
+        return new(AreaHeroObjectClickKind.Attack, target);
     }
 }
