@@ -307,6 +307,18 @@ public sealed class AreaObjectTargets
         // ARC-WORLD-2039 (FM1): an NPC a script's teleport moved to another map is no object of this map's lists (the original moves its record; this map's away change names where it stands).
         || session.QueryMapChange(_map, AreaCompanionPlacement.MapKey(entity)) is { } away and >= 1 && away != _map.RuntimeMap;
 
+    /// <summary>
+    /// Whether the light of the creature <paramref name="key"/> is out because the creature is not here (destroyed, switched off, or moved to another map), null when it is no creature of the map's rows (ledger R6816-1, R6816-2).
+    /// With <paramref name="savedOffShines"/> one that only its map data stores off keeps its light, as in the original; a creature the session itself took away never does.
+    /// </summary>
+    public bool? CreatureLightOut(GameSessionOwner session, AreaObjectKey key, bool savedOffShines)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (!_npcs.TryGetValue(key, out var npc)) return null;
+        // Asked again as if the data stored it on: what is left is the session's doing.
+        return NpcGone(session, npc.Entity, npc.Flags) && (!savedOffShines || NpcGone(session, npc.Entity, npc.Flags & ~(long)AreaUseScriptHost.OffObjectFlagBit));
+    }
+
     private (GameSessionVersion Version, IReadOnlyList<(AreaObjectKey Key, string Entity, CellCoord World)> Npcs)? _switchedOn;
 
     /// <summary>

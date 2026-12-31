@@ -38,6 +38,7 @@ World,AreaCreationEditor.cs,Character
 World,AreaCritterArtFiles.cs,Animation
 World,AreaCritterFlags.cs,Objects
 World,AreaCritterLights.cs,Lighting
+World,AreaDarkCreatures.cs,Lighting
 World,AreaDefaultThrow.cs,Combat
 World,AreaDialog*.cs,Dialog
 World,AreaDoorHost.cs,Locks

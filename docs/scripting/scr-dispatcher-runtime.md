@@ -562,8 +562,8 @@ ran at most S15 until S16 (below).
 
 `ScrAdmissionSet.S16` is S15 plus toggle state (56) and kill (58); the interpreter ran at most S16 until S17 (below). Both hand one
 `ScrObjectStateRequest(change, object)` per object of their object operand to the host, in action order (`ScrEffects.ObjectStates`;
-an absent single object asks for nothing): `ToggleOff` flips the object's "off" flag 0x2 by the raw field writes, not the object flag
-setter, so its lights are left as they are (ledger [PM2](../research/ledger/scripts.md#unchosen-pre-made-heroes-arc-world-114)); `Kill`
+an absent single object asks for nothing): `ToggleOff` flips the object's "off" flag 0x2 through the object flag setters,
+so its lights go off and on with it (ledger [PM2](../research/ledger/scripts.md#unchosen-pre-made-heroes-arc-world-114)); `Kill`
 is a death with no killer (0x45D900, PM3). The run goes on after either. The installed users that matter now are the Crash Site
 pre-made heroes' heartbeat scripts 1781..1792 ([character creation evidence](../research/character-creation-evidence.md#unchosen-pre-made-heroes-arc-world-114)).
 

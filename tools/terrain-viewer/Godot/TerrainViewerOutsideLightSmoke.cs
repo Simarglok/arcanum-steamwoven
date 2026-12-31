@@ -79,6 +79,20 @@ public partial class ViewerToolsApp
         try
         {
             SetWispGlow(true); AreaRelight.SetMode(AreaRelight.Mode.NightAdd);
+            // The one creature the map data stores switched off with a light (a generator's template), in its own window: its light burns in the Original rules alone (ledger R6816-1).
+            var template = new CellCoord(75606, 93720);
+            await Land(template.X >> 6, template.Y >> 6);
+            var off = AreaAiHostNow()!.Scene.Npcs.Single(n => n.Row.PrototypeNumber == 27333 && n.Origin == template);
+            Require(AreaAiHostNow()!.Gone(off.Entity), "the template is switched off");
+            foreach (var (rules, expected) in new[] { (Arcanum.Session.RuleMode.Original, 1), (Arcanum.Session.RuleMode.Steamwoven, 0) })
+            {
+                var chosen = _areaSession!.Rules.Mode;
+                Require(_areaSession.SelectRules(rules) != Arcanum.Session.GameSessionDisposition.Rejected, "the rules are chosen: " + rules);
+                var shone = await Lights(off, template, $"27333-{rules}");
+                Require(_areaSession.SelectRules(chosen) != Arcanum.Session.GameSessionDisposition.Rejected, "the rules are put back");
+                Require(shone.Carried == expected, $"{rules}: the light of the switched-off template: {shone}");
+            }
+            seen.Add("27333-off");
             foreach (var (prototype, home) in new[] { (27337, new CellCoord(75574, 93753)), (28473, new CellCoord(99272, 48516)) })
             {
                 var wisp = AreaWispGlows.Of(prototype) is not null;

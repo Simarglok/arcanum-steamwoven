@@ -16,11 +16,17 @@ public sealed record SceneRuleProfile
     /// </summary>
     public bool FlatWadingShowsLowestRowsOnly { get; init; }
 
+    /// <summary>
+    /// Ledger R6816-1 (doubtful behaviour, the owner's rule of 2026-12-27): the sector load 0x4F7940 builds the light of a creature whose map data stores it switched off as of any other, and only the light's own off bit darkens it,
+    /// so the ground is lit with nobody there. In Steamwoven a creature that is not there lights nothing.
+    /// </summary>
+    public bool SavedOffCreatureShines { get; init; }
+
     /// <summary>The original with every recorded fix; the default setting.</summary>
     public static readonly SceneRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
-    public static readonly SceneRuleProfile Original = new() { Name = "original", FlatWadingShowsLowestRowsOnly = true };
+    public static readonly SceneRuleProfile Original = new() { Name = "original", FlatWadingShowsLowestRowsOnly = true, SavedOffCreatureShines = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<SceneRuleProfile> All { get; } = [Steamwoven, Original];
