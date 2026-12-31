@@ -31,7 +31,7 @@ public partial class TerrainViewerApp
     private (long Revision, GameRules? Rules) _barterShown = (-1, null); // the player's options change the prices without a revision
     private protected string? _barterStatus;
     private protected AreaBarterText _barterText = new();
-    private Task<(AreaBarterDataStatus Status, AreaBarterData? Data, string Detail)>? _barterDataTask;
+    private protected Task<(AreaBarterDataStatus Status, AreaBarterData? Data, string Detail)>? _barterDataTask;
     private string? _barterDataModule;
     private protected (AreaBarterDataStatus Status, AreaBarterData? Data, string Detail)? _barterData;
     // The session and talk host whose b: reply asked for the window, and the merchant (entity, speaker); a replaced session drops it.

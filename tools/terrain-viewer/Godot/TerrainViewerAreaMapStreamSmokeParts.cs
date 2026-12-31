@@ -146,6 +146,7 @@ public partial class ViewerToolsApp
         "inv-carry",
         "take-return",
         "fallen-place",
+        "waiting-inventory",
         "hold-hero",
         "movement",
         "hd-text",
