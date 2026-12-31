@@ -18,23 +18,11 @@ public sealed class ScrSpiritsTests
         [ScrCatalogue.Action.DoNothing, ScrCatalogue.Action.ReturnSkipDefault, ScrCatalogue.Action.Goto, ScrCatalogue.Action.Dialog, ScrCatalogue.Action.FloatLine, ScrCatalogue.Action.ChangeThisScript,
             ScrCatalogue.Action.CallScriptEx], ScrAdmissionSet.S3.ValueKinds, ScrAdmissionSet.S3.FocusKinds);
 
-    /// <summary>The fake host with the one question of these scripts it lacks: whether the NPC is dead.</summary>
-    private sealed class SpiritHost(FakeHost inner) : IScrHost, IScrObjectStateQueries
+    /// <summary>The talk host with the one question of these scripts it lacks: whether the NPC is dead.</summary>
+    private sealed class SpiritHost(FakeHost inner) : ScrTalkCommandTests.TalkHost(inner), IScrObjectStateQueries
     {
-        public bool? IsDead(ScrObjectRef obj) => obj == Npc && inner.Dialog == ScrDialogState.Dead;
+        public bool? IsDead(ScrObjectRef obj) => obj == Npc && Inner.Dialog == ScrDialogState.Dead;
         public bool? IsSwitchedOff(ScrObjectRef obj) => false;
-        public ScrSlot? Slot(ScrObjectRef attachee, int point) => inner.Slot(attachee, point);
-        public ScrScriptLookup Script(int number) => inner.Script(number);
-        public bool GlobalFlag(int index) => inner.GlobalFlag(index);
-        public int StoryState() => inner.StoryState();
-        public bool IsMonsterGenerator(ScrObjectRef attachee) => inner.IsMonsterGenerator(attachee);
-        public ScrDialogState DialogState(ScrObjectRef attachee) => inner.DialogState(attachee);
-        public ScrTrapCheck CheckTrapBeforeUse(ScrObjectRef triggerer, ScrObjectRef attachee) => inner.CheckTrapBeforeUse(triggerer, attachee);
-        public bool IsTrapObject(ScrObjectRef attachee) => inner.IsTrapObject(attachee);
-        public ScrObjectRef? Player() => inner.Player();
-        public ScrObjectRef? Leader(ScrObjectRef critter) => inner.Leader(critter);
-        public bool IsJilted(ScrObjectRef critter) => inner.IsJilted(critter);
-        public bool IsPc(ScrObjectRef critter) => inner.IsPc(critter);
     }
 
     private static readonly Clause Dead = C(ScrCatalogue.Condition.IsDead, (Attachee, 0)), Nothing = C(ScrCatalogue.Action.DoNothing), Skip = C(ScrCatalogue.Action.ReturnSkipDefault);
@@ -67,7 +55,7 @@ public sealed class ScrSpiritsTests
 
     private static ScrRunResult Run(FakeHost host, int point, ScrRuleProfile rules)
     {
-        var run = ScrDispatcher.RunObject(new(point, Npc, Pc, null), new SpiritHost(host), new() { Admission = Commands, Rules = rules });
+        var run = ScrDispatcher.RunObject(new(point, Npc, Pc, null), new SpiritHost(host) { Critters = { Npc, Pc } }, new() { Admission = Commands, Rules = rules });
         Assert.AreEqual(0, run.LineFailures.Count, string.Join("; ", run.LineFailures));
         return run;
     }
