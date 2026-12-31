@@ -83,10 +83,10 @@ public sealed class AreaGreeting : IDialogGreetingPort
     private readonly GameSessionOwner _session;
     private readonly AreaSpeaker _speaker;
     private readonly AreaConversationState _state;
-    private readonly DialogPcFacts _pc;
+    private readonly DialogPcSource _pc;
     private readonly DialogGreetingSources _sources;
 
-    public AreaGreeting(GameSessionOwner session, AreaSpeaker speaker, AreaConversationState state, DialogPcFacts pc, AreaGreetingTexts texts,
+    public AreaGreeting(GameSessionOwner session, AreaSpeaker speaker, AreaConversationState state, DialogPcSource pc, AreaGreetingTexts texts,
         DlgDocument? overrides)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
@@ -134,7 +134,7 @@ public sealed class AreaGreeting : IDialogGreetingPort
     {
         var entity = AreaConversationState.EntityId(_speaker.Row);
         // ARC-MAGIC-1551: the base stats a TraitIdx spell wrote into the NPC (gender, intelligence, race) lie over its stored ones.
-        return FactsFor(AreaWrittenCritterFields.Read(_session, _speaker.Row), _pc, _state.Reaction(_speaker.Index), _state.MetBefore(_speaker.Index),
+        return FactsFor(AreaWrittenCritterFields.Read(_session, _speaker.Row), _pc.Now, _state.Reaction(_speaker.Index), _state.MetBefore(_speaker.Index),
             _session.QueryNpcDeadByLife(entity)) is { } facts
             ? facts with { NpcLedByPc = _state.Follows(_speaker.Index), States = facts.States | PlayerStates(_session, BadAssociates?.Invoke(), PcArtCode?.Invoke()) | (_session.QueryDanger(entity).State == Arcanum.Simulation.Ai.DangerState.Surrender ? DialogGreetingStates.NpcSurrendered : DialogGreetingStates.None) } : null;
     }

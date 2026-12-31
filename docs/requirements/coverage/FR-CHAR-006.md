@@ -16,7 +16,7 @@ The Educator background (51) teaches the followers (ARC-SKILLS-5772, [FR-CHAR-01
 
 ## Left
 
-The hero with background 55, 74 or 75 does not speak as an idiot in dialogs, and background 78 gives no dark sight (BG5; no issue).
+Background 78 gives no dark sight (BG5; no issue). Backgrounds 55, 74 and 75 speak as an idiot in dialogs since [ARC-SCRIPT-6927](FR-DIALOG-001.ARC-SCRIPT-6927.md).
 
 ## Documents
 

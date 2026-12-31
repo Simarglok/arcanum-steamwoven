@@ -82,6 +82,6 @@ public sealed partial class GameSessionOwner
     public bool QueryHeroDumbBackground()
     {
         ThrowIfDisposed();
-        return _hero?.State.Background is 55 or 74 or 75;
+        return _hero is { HasDumbBackground: true };
     }
 }

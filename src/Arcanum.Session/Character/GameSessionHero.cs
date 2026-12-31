@@ -336,8 +336,11 @@ internal sealed class HeroDomain
     internal DialogPcFacts DialogFacts(CharacterStatsSnapshot snapshot)
     {
         var gender = State.Gender == CharacterGender.Female ? DialogPcGender.Female : DialogPcGender.Male;
-        return new(gender, snapshot.GetEffective(CharacterStat.Intelligence), false, SourceRace(State.Race));
+        return new(gender, snapshot.GetEffective(CharacterStat.Intelligence), HasDumbBackground, SourceRace(State.Race));
     }
+
+    /// <summary>Whether the background makes the dumb test (0x45FC00, ledger BG5) pass at any intelligence: 55, 74 or 75.</summary>
+    internal bool HasDumbBackground => State.Background is 55 or 74 or 75;
 
     /// <summary>The source's zero-based race index (human 0 .. ogre 10), the value DLG race selectors compare.</summary>
     internal static int SourceRace(CharacterRace race) => race switch

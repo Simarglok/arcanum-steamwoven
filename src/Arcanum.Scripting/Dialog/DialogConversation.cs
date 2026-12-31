@@ -23,6 +23,8 @@ public sealed partial class DialogConversation
 
     private readonly DlgDocument _document;
     private readonly DialogConversationRequest _request;
+    // The PC facts the shown list was made with.
+    private DialogPcFacts? _listedPc;
     private readonly DialogConversationPorts _ports;
     private readonly DialogConversationOptions _options;
     private readonly DlgRecord[] _sorted;
@@ -70,7 +72,7 @@ public sealed partial class DialogConversation
         ArgumentNullException.ThrowIfNull(ports);
         ArgumentNullException.ThrowIfNull(ports.LocalFlags);
         ArgumentNullException.ThrowIfNull(ports.Commands);
-        if (!Enum.IsDefined(request.Pc.Gender)) throw new ArgumentOutOfRangeException(nameof(request), "Unknown PC gender.");
+        if (!Enum.IsDefined(request.Pc.Now.Gender)) throw new ArgumentOutOfRangeException(nameof(request), "Unknown PC gender.");
         if (!Enum.IsDefined(request.Encoding)) throw new ArgumentOutOfRangeException(nameof(request), "Unknown text encoding.");
         if (request.CallerLine.Value is < 0 or int.MaxValue) throw new ArgumentOutOfRangeException(nameof(request), "Caller SCR line must allow a next line.");
         var effective = options ?? new DialogConversationOptions();
@@ -129,7 +131,7 @@ public sealed partial class DialogConversation
         ArgumentNullException.ThrowIfNull(ports);
         ArgumentNullException.ThrowIfNull(ports.LocalFlags);
         ArgumentNullException.ThrowIfNull(ports.Commands);
-        if (!Enum.IsDefined(request.Pc.Gender)) throw new ArgumentOutOfRangeException(nameof(request), "Unknown PC gender.");
+        if (!Enum.IsDefined(request.Pc.Now.Gender)) throw new ArgumentOutOfRangeException(nameof(request), "Unknown PC gender.");
         if (!Enum.IsDefined(request.Encoding)) throw new ArgumentOutOfRangeException(nameof(request), "Unknown text encoding.");
         var effective = options ?? new DialogConversationOptions();
         effective.Validate();
@@ -225,8 +227,8 @@ public sealed partial class DialogConversation
         if (offer.TextKind != DialogOptionTextKind.Fallback)
         {
             plan = _offerPlans[offer.ResponseId.Value];
-            // Gates are re-read immediately before effects; a changed gate rebuilds the offers instead.
-            var open = IsEligible(plan.Reply);
+            // Gates are re-read immediately before effects; a changed gate rebuilds the offers instead. The PC's own facts are those of the list: the original tests a picked reply no more (0x413130).
+            var open = IsEligible(plan.Reply, _listedPc!);
             if (open is null)
             {
                 return Result();
@@ -554,13 +556,15 @@ public sealed partial class DialogConversation
         var plans = new Dictionary<int, OfferPlan>();
         // The source takes the first five eligible records (0x414F50) before the reply builder (0x416C10) drops one, so a dropped q: reply still counts.
         var eligible = 0;
+        // The lister reads the PC's gender, intelligence and dumb test once for the list, from the PC object as it is now (0x414F50, ledger IQ1).
+        var pc = _listedPc = _request.Pc.Now;
         foreach (var planned in step.Replies)
         {
             if (eligible == MaxEligible)
             {
                 break;
             }
-            var open = IsEligible(planned);
+            var open = IsEligible(planned, pc);
             if (open is null)
             {
                 return;
@@ -735,16 +739,18 @@ public sealed partial class DialogConversation
     }
 
     // The PC's intelligence as the reply gates read it: a dumb PC counts 1 (the original's dumb test 0x45FC00 is then true).
-    private int PcIntelligence() => _request.Pc.Intelligence > LowIntelligence && _request.Pc.IsDumb ? 1 : _request.Pc.Intelligence;
+    private int PcIntelligence() => IntelligenceOf(_request.Pc.Now);
+
+    private static int IntelligenceOf(DialogPcFacts pc) => pc.Intelligence > LowIntelligence && pc.IsDumb ? 1 : pc.Intelligence;
 
     /// <summary>Gender, then effective IQ, then the condition conjunction in order. Null means the session stopped.</summary>
-    private bool? IsEligible(ReplyPlan reply)
+    private bool? IsEligible(ReplyPlan reply, DialogPcFacts pc)
     {
-        if (reply.Gender >= 0 && reply.Gender != (int)_request.Pc.Gender)
+        if (reply.Gender >= 0 && reply.Gender != (int)pc.Gender)
         {
             return false;
         }
-        var intelligence = PcIntelligence();
+        var intelligence = IntelligenceOf(pc);
         var passes = reply.Iq < 0 ? intelligence <= -(long)reply.Iq : intelligence >= reply.Iq;
         if (!passes)
         {
@@ -774,8 +780,8 @@ public sealed partial class DialogConversation
                 ConversationRumorGate or ConversationQuellGate => ReadRumor(operation),
                 // RA n>0: the PC race is n-1; RA n<=0: the PC race is not -n-1.
                 ConversationRaceGate race => race.Selector > 0
-                    ? _request.Pc.Race + 1L == race.Selector
-                    : _request.Pc.Race + 1L != -(long)race.Selector,
+                    ? pc.Race + 1L == race.Selector
+                    : pc.Race + 1L != -(long)race.Selector,
                 _ => throw new InvalidOperationException("Unadmitted condition."),
             };
             if (result != true)
@@ -1650,7 +1656,7 @@ public sealed partial class DialogConversation
             }
             // The NPC line addresses the PC: the alternate field is its female-PC variant.
             // A Player record used as a node or a final line has no female-PC text: its slot holds a gender number, which the original takes as the text (ARC-SCRIPT-2804, FLM2), so its own text is shown.
-            var bytes = _request.Pc.Gender == DialogPcGender.Male || npc.Role == DlgRecordRole.Player ? npc.Text : npc.AlternateText;
+            var bytes = _request.Pc.Now.Gender == DialogPcGender.Male || npc.Role == DlgRecordRole.Player ? npc.Text : npc.AlternateText;
             var textFailure = DialogText.Decode(bytes.Bytes, _request.Encoding, _options.MaxTextBytes, out var text);
             if (textFailure != DialogTextFailureKind.None)
             {
