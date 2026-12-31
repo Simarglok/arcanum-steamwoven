@@ -154,6 +154,8 @@ RouteDrive Drive(MovementState state, SimulationTime target, Func<SimulationTime
   `HeroTalkGoalsTests.AFollowerThatMakesProgressBetweenItsStopsIsNotCutOffAndStartsTheCountOver`.
   A closed door on the way is not such a refusal: the hero's own door goal 11 opens it before the step (ARC-WORLD-6794, 0x4284F0), and the walk ends before
   a door that stays shut (a trap, a script). The route follower of a far walk waits before the door for that goal (`RouteFollower.WaitsBefore`). A locked one refuses (LR5). Test: `RouteWalkTests.A_refused_step_ends_the_walk_under_Original_and_plans_around_it_under_Steamwoven`.
+  The walk goal of a far walk ends when the follower's last step toward the tile has ended, as a near walk's does (ARC-WORLD-6809): it ended as that step began, the route still held the feet, and the next
+  walk of the run (the next waypoint of a town route) got no step and lost the rest. Tests: `PadTurnTests.A_route_goes_on_after_a_far_first_waypoint` (frames of 50, 200 and 600 ms), the map stage's far town route.
 - ARC-MAGIC-5460, a created piece (Wall of Stone, Wall of Force) on a planned step is a rule-mode switch
   (`NavigationRuleProfile.PlannedStepPassesNewPieces`, ledger [CPB2](../research/ledger/spell-runs.md#created-pieces-that-block-arc-magic-5460)):
   Original walks through it (`RouteFollower.StepPlanned`, not on a straight-line retry), Steamwoven plans the walk again from there.
