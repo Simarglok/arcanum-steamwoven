@@ -156,6 +156,7 @@ World,AreaRandomSeed.cs,Randomness
 World,AreaReactionFacts.cs,Reaction
 World,AreaReading.cs,Story
 World,AreaRealSteps.cs,Clock
+World,AreaRecordedPlaces.cs,Maps
 World,AreaReputations.cs,Reputation
 World,AreaResidency.cs,Residency
 World,AreaResidentFrames.cs,Rendering

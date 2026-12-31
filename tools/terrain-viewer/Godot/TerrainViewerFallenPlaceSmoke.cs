@@ -44,7 +44,7 @@ public partial class ViewerToolsApp
             var hudWas = _hud?.Visible ?? false;
             if (_hud is not null) _hud.Visible = false;
             Look(at);
-            for (var i = 0; i < 3; i++) { _canvas!.SetAreaMovingBodies(AreaMovingCommands()); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); }
+            for (var i = 0; i < 40; i++) { _canvas!.SetAreaMovingBodies(AreaMovingCommands()); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); }
             using var image = GetViewport().GetTexture().GetImage();
             if (_hud is not null) _hud.Visible = hudWas;
             _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
