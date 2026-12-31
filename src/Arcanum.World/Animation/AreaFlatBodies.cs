@@ -18,6 +18,13 @@ public static class AreaFlatBodies
         return command with { Phase = 3, SecondRank = int.MaxValue };
     }
 
+    /// <summary>The body of a critter that was raised: upright again, as the raise takes the flat flag back (0x4B58C0, ledger R6355-5), also when its map data stores the flag.</summary>
+    public static AreaDrawCommand StandUp(AreaDrawCommand command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return command with { Phase = 4 };
+    }
+
     /// <summary>
     /// The draw order of a view: the flat commands (terrain first) with the flat bodies of <paramref name="moved"/> among them (<see cref="AreaScenePlan.WithMovingFlat"/>), then <paramref name="upright"/>, and the eye candy parts of
     /// <paramref name="moved"/> in their places (<see cref="AreaPartOrder.Arrange"/>). The body <paramref name="lying"/> names, the dead hero's, whose marker stands among the upright ones, is taken out of them and lies flat (<see cref="LieFlat"/>).

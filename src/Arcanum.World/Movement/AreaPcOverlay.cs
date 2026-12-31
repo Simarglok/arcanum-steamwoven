@@ -210,11 +210,11 @@ public sealed class AreaPcOverlay(IPcOccupancyLive live)
     private readonly Dictionary<object, AreaOccupancy> _createdOver = new(ReferenceEqualityComparer.Instance);
     private (object List, AreaChart Chart, object? Group, CellCoord[] Cells)? _createdStamp;
 
-    /// <summary>ARC-MAGIC-5584: the overlay with the cells of the created critters that have not moved held (<see cref="AreaAiHost.CreatedStanding"/>; the T0 evidence lists no blocker for them), less those of the party, whose cells the group
+    /// <summary>ARC-MAGIC-5584: the overlay with the cells of the created critters and the raised bodies of the map that have not moved held (<see cref="AreaAiHost.StandingWithoutBlocker"/>; the T0 evidence lists no blocker for them), less those of the party, whose cells the group
     /// holds. A lookup while nothing changed; the cells are read again when that list, the chart or the group changed.</summary>
     private AreaOccupancy? WithCreated(AreaOccupancy? occupancy)
     {
-        if (live.Grid is not { } grid || live.Ai?.CreatedStanding() is not { Count: > 0 } list) return occupancy;
+        if (live.Grid is not { } grid || live.Ai?.StandingWithoutBlocker() is not { Count: > 0 } list) return occupancy;
         var group = live.Companions;
         if (_createdStamp is not { } stamp || !ReferenceEquals(stamp.List, list) || stamp.Chart != grid.Chart || !ReferenceEquals(stamp.Group, group))
         {

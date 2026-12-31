@@ -45,23 +45,34 @@ public sealed partial class AreaAiHost
     /// <summary>ARC-WORLD-4594, ARC-MAGIC-5584: whether a critter of this host holds no cell now: dead, switched off or destroyed, a created one included.</summary>
     public bool HoldsNoCell(string entity) => MoverDead(entity) || Gone(entity) || CreatedUnlisted(entity);
 
-    private (AreaAiScene Scene, GameSessionVersion Session, long Movers, IReadOnlyList<AreaAiNpc> Value)? _createdStanding;
+    private (AreaAiScene Scene, GameSessionVersion Session, long Movers, IReadOnlyList<AreaAiNpc> Value)? _standing;
+    // The NPCs of the scene its map data holds dead: a handful on a few maps, so they are looked for once per scene.
+    private (AreaAiScene Scene, AreaAiNpc[] Npcs)? _mapBodies;
+
+    private AreaAiNpc[] MapBodies()
+    {
+        if (_mapBodies is not { } known || !ReferenceEquals(known.Scene, _scene)) _mapBodies = known = (_scene, [.. _scene.Npcs.Where(npc => AreaNpcWornArt.DeadInData(npc.Row))]);
+        return known.Npcs;
+    }
 
     /// <summary>
-    /// ARC-MAGIC-5584 (ledger CPB1): the created critters that stand on their creation cell (<see cref="AreaAiNpc.Origin"/>) without a mover and hold it, as the original's tile list holds a
-    /// critter from its creation on. The map data has no blocker for them, and from the first step on <see cref="Movers"/> holds their cells, so each is held once. The created critters alone are walked, and only when the
+    /// The living critters without a mover that the step evidence of the map data has no blocker for. ARC-MAGIC-5584 (ledger CPB1): the created critters that stand on their creation cell (<see cref="AreaAiNpc.Origin"/>) without a mover and hold it, as the original's tile list holds a
+    /// critter from its creation on. The map data has no blocker for them, and from the first step on <see cref="Movers"/> holds their cells, so each is held once. The same goes for an NPC its map data holds dead that was raised: the evidence has it as dead on its cell. These two kinds alone are walked, and only when the
     /// session, the movers or the host's roster changed since the last call; an unchanged list keeps its instance.
     /// </summary>
-    public IReadOnlyList<AreaAiNpc> CreatedStanding()
+    public IReadOnlyList<AreaAiNpc> StandingWithoutBlocker()
     {
-        if (_created.Count == 0) return [];
+        var bodies = MapBodies();
+        if (_created.Count == 0 && bodies.Length == 0) return [];
         var session = _session.Version;
-        if (_createdStanding is { } known && ReferenceEquals(known.Scene, _scene) && known.Session == session && known.Movers == Movers.Version) return known.Value;
+        if (_standing is { } known && ReferenceEquals(known.Scene, _scene) && known.Session == session && known.Movers == Movers.Version) return known.Value;
         var list = new List<AreaAiNpc>();
         foreach (var entity in _created)
             if (Movers.Of(entity) is null && _npcs.TryGetValue(entity, out var npc) && !HoldsNoCell(entity)) list.Add(npc);
-        var value = _createdStanding is { } before && before.Value.SequenceEqual(list) ? before.Value : list;
-        _createdStanding = (_scene, session, Movers.Version, value);
+        foreach (var npc in bodies)
+            if (Movers.Of(npc.Entity) is null && _npcs.ContainsKey(npc.Entity) && !HoldsNoCell(npc.Entity)) list.Add(npc);
+        var value = _standing is { } before && before.Value.SequenceEqual(list) ? before.Value : list;
+        _standing = (_scene, session, Movers.Version, value);
         return value;
     }
 
@@ -119,8 +130,8 @@ public sealed partial class AreaAiHost
         // ARC-WORLD-1436: an NPC switched on from the map data's off flag stands where the data has it and holds that cell (the T0 evidence lists none for it).
         foreach (var (_, entity, world) in _scene.Shared.SwitchedOn())
             if (entity != mover && entity != target && _npcs.ContainsKey(entity) && !Movers.IsMoved(entity) && !Gone(entity) && !MoverDead(entity)) held.Add(ToChart(world));
-        // ARC-MAGIC-5584: a created critter that has not moved holds its creation cell; one in the party is the group's, above.
-        foreach (var made in CreatedStanding())
+        // ARC-MAGIC-5584: a created critter or a raised body of the map that has not moved holds the cell it was made or lay on; one in the party is the group's, above.
+        foreach (var made in StandingWithoutBlocker())
             if (made.Entity != mover && made.Entity != target && !companions.Any(c => c.Entity == made.Entity)) held.Add(ToChart(made.Origin));
         var occupancy = new AreaOccupancy(moved, held).WithPieces(Pieces());
         return _scene.Shared.Removed() is { Count: > 0 } removed ? occupancy.WithRemoved(removed) : occupancy;
