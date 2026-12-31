@@ -52,18 +52,18 @@ address,name,score,writes,reach,smoke,slice,row
 0x41A620,newspaper current headline,1,0,0,1,3,R6940-14
 0x41A700,newspaper older issues list,1,0,0,1,3,R6940-15
 0x4F6BB0,speech text filter,1,0,0,1,3,R6940-16
-0x4182D0,generated pc line,2,0,2,0,4,1
-0x418780,generated npc line,2,0,2,0,4,2
-0x416B00,dialogue name substitution,2,0,2,0,4,3
-0x45F970,critter description as known,2,0,2,0,4,4
-0x4D43A0,mes entry fetch,2,0,2,0,4,5
-0x418250,generated dialog file open,2,1,0,0,4,6
-0x418390,generated pc class line,2,0,1,1,4,7
-0x418870,greeting override line,2,0,1,1,4,8
-0x418480,generated class line,1,0,1,0,4,9
-0x4185F0,generated race line,1,0,1,0,4,10
-0x4132A0,generic greeting text,1,0,1,0,4,11
-0x5681C0,generic greeting show,1,0,1,0,4,12
-0x418460,story state player phrase,1,0,0,1,4,13
-0x419190,dialogue insult option,1,0,0,1,4,14
-0x41A440,story news line,1,0,0,1,4,15
+0x4182D0,generated pc line,2,0,2,0,4,R6954-1
+0x418780,generated npc line,2,0,2,0,4,R6954-2
+0x416B00,dialogue name substitution,2,0,2,0,4,R6954-3
+0x45F970,critter description as known,2,0,2,0,4,R6954-4
+0x4D43A0,mes entry fetch,2,0,2,0,4,R6954-5
+0x418250,generated dialog file open,2,1,0,0,4,R6954-6
+0x418390,generated pc class line,2,0,1,1,4,R6954-7
+0x418870,greeting override line,2,0,1,1,4,R6954-8
+0x418480,generated class line,1,0,1,0,4,R6954-9
+0x4185F0,generated race line,1,0,1,0,4,R6954-10
+0x4132A0,generic greeting text,1,0,1,0,4,R6954-11
+0x5681C0,generic greeting show,1,0,1,0,4,R6954-12
+0x418460,story state player phrase,1,0,0,1,4,R6954-13
+0x419190,dialogue insult option,1,0,0,1,4,R6954-14
+0x41A440,story news line,1,0,0,1,4,R6954-15
