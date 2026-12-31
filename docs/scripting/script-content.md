@@ -50,13 +50,28 @@ Data API and the AREA viewer's conversation host. Godot-independent.
   available on request, as a data-quality check. A caller that passes its own
   `DlgReaderOptions` (for other limits) gets the strict mode unless it sets
   `Mode = DlgReadMode.Original`.
-- **One version per path.** The stack indexes names once; every read goes to the
-  winning copy again. The first bytes read for a path are kept as SHA-256, and a
-  later read with other bytes is `Changed` and sets `ScriptContent.Changed` for
-  good, so one content object never mixes two versions of a file. `VerifySeen()`
-  reads every path read so far again and compares it, so a caller catches a file
-  changed since an earlier run before it runs anything, not only when it reads
-  that file again.
+- **One version per path.** The stack indexes names once. The first bytes read for
+  a path are kept as SHA-256, and a later read with other bytes is `Changed` and
+  sets `ScriptContent.Changed` for good, so one content object never mixes two
+  versions of a file. `VerifySeen()` checks every path read so far, so a caller
+  catches a file changed since an earlier run before it runs anything, not only
+  when it reads that file again.
+- **A script is read, hashed and parsed once (ARC-DEV-5577).** The parsed program is
+  immutable and shared by every run; a run's flags and counters live with the
+  object. The original keeps loaded scripts in a cache too (0x44C390, 100
+  entries, a failed load not kept). `Script` and `VerifySeen` compare the stamp of the
+  file behind the path (size, write and change times, device and inode; on Windows
+  size and write time), and read the bytes again only when it moved or when the
+  file was written less than three seconds before the read. An archive is
+  stamped through its open handle, the one its entries are read from. So a changed
+  file is still noticed at the next call; not noticed is an edit that keeps
+  the size and all times. The programs go with the content object: another
+  module or game folder opens a new one. There is no limit on how many are kept: a
+  content object that has read every installed script holds 23,872 lines.
+  A dialog is read and parsed at each call. `ScriptContent.Cost` counts reads,
+  bytes and parsed scripts. A town (sector 1409, 1314) made 140 script reads
+  (0.93 MB, about 4 ms on the owner's Mac) in a minute of game time before, and none
+  after the first one now.
 
 ## AREA viewer
 
@@ -128,7 +143,9 @@ AREA smoke passes over the stack.
 - [`ScriptContentTests`](../../tests/Arcanum.Data.Tests/Scripts/ScriptContentTests.cs):
   `atoi` reading, listing order and replacement, the game-start/module split,
   module copies winning, dialog by name, typed bad bytes, change detection,
-  borrowed and owned stacks.
+  one read and parse per script, borrowed and owned stacks.
+- [`ScriptContentTownCostRealDataTests`](../../tests/Arcanum.Presentation.Tests/ScriptContentTownCostRealDataTests.cs)
+  (`DAT_ROOT`): the reads of a town's heartbeats over three minutes of game time.
 - [`AreaScriptHostTests`](../../tests/Arcanum.World.Tests/AreaScriptHostTests.cs):
   the viewer root (module outside a game folder, missing module), scripts and
   dialogs through the stack, `SourceChanged` and `ContentUnavailable`.

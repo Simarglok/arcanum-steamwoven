@@ -149,6 +149,24 @@ internal sealed class AreaPathStream : Stream
         stamp = new(status.Device, status.Inode, status.Size, status.Modified, status.ModifiedNanos, status.Changed, status.ChangedNanos);
         return true;
     }
+    /// <summary>The stamp of the file <paramref name="path"/> names now (a link is followed); false when there is none or the system cannot say.</summary>
+    internal static bool TryStamp(string path, out FileStamp stamp)
+    {
+        stamp = default;
+        if (CurrentBinding() == AreaPathBinding.Windows)
+        {
+            if (!PathWritten(path, out var bytes, out var written)) return false;
+            stamp = new(0, 0, bytes, written.Ticks, 0, 0, 0);
+            return true;
+        }
+        if (PathStatus(path, out var status) != 0) return false;
+        stamp = new(status.Device, status.Inode, status.Size, status.Modified, status.ModifiedNanos, status.Changed, status.ChangedNanos);
+        return true;
+    }
+    /// <summary>When the file of a stamp of this machine's binding was last written.</summary>
+    internal static DateTime WrittenUtc(FileStamp stamp) => CurrentBinding() == AreaPathBinding.Windows
+        ? new(stamp.Modified, DateTimeKind.Utc)
+        : DateTime.UnixEpoch.AddTicks(stamp.Modified * TimeSpan.TicksPerSecond + stamp.ModifiedNanos / 100);
     private static bool HandleWritten(SafeFileHandle handle, out long bytes, out DateTime written)
     {
         try { bytes = RandomAccess.GetLength(handle); written = File.GetLastWriteTimeUtc(handle); return true; }
