@@ -528,14 +528,14 @@ public sealed partial class AreaAiHost
 
     // The original's relocation (0x424070 at priority 4, then 0x43E770 with no offset): the run ends and the NPC stands on the target. A mover that
     // exists keeps its facing; an NPC that never moved is given the mover's default (+x), as after any first step or turn of the host (the original
-    // keeps the object's own rotation: NOT READY, the rows' rotation is not read here). A target the map cannot hold (off the map, not admitted on a map shown whole, the hero's own cell) leaves the NPC where it stands.
+    // keeps the object's own rotation: NOT READY, the rows' rotation is not read here). A target the shown map cannot hold (outside the chart, not admitted, the hero's own cell) leaves the NPC where it stands.
     private string Relocate(string npc, RouteLocation target, NpcRouteFacts facts)
     {
         InterruptRuns(npc, FarPathLevel);
         if (target.X > int.MaxValue || target.Y > int.MaxValue) return $"target {target.X},{target.Y} outside the cell range";
         var cell = new CellCoord((int)target.X, (int)target.Y);
         if (Tile(npc) == cell) return $"already on {cell.X},{cell.Y}";
-        if (!TargetHeld(npc, cell)) return $"target {cell.X},{cell.Y} not held by the shown map";
+        if (!PlaceHeld(cell)) return $"target {cell.X},{cell.Y} not held by the shown map";
         Place(npc, _npcs[npc], cell);
         return $"{facts.Location.X},{facts.Location.Y} -> {cell.X},{cell.Y}";
     }
@@ -655,7 +655,7 @@ public sealed partial class AreaAiHost
         return sector.X >= 0 && sector.Y >= 0 && sector.X < extent.SectorsX && sector.Y < extent.SectorsY && (heroCellHeld || _scene.HeroCell() != world);
     }
 
-    // Whether an NPC can be put on a cell far from where it is (a route's jump, a script's teleport). The original has one object and no window (0x43E770), so for a map shown as one any place of the map will do; a companion's
+    // Whether a script's teleport can put an NPC on a cell of the map. The original has one object and no window (0x43E770), so for a map shown as one any place of the map will do; a companion's
     // body lives on the shown chart alone.
     private bool TargetHeld(string npc, CellCoord cell) => _followers.ContainsKey(npc) ? PlaceHeld(cell) : RecordedPlaceHeld(cell, heroCellHeld: false);
 
