@@ -152,8 +152,8 @@ RouteDrive Drive(MovementState state, SimulationTime target, Func<SimulationTime
   over too. Progress means the hero left the tile of the hand-off, not that it came nearer. The hero's own walk goal ends at its first stop, and an attack's approach stays under the viewer's cap of three
   walks. Tests: `HeroTalkGoalsTests.AFollowerThatStopsAtOnceEndsTheFarApproachAfterItsBound` and
   `HeroTalkGoalsTests.AFollowerThatMakesProgressBetweenItsStopsIsNotCutOffAndStartsTheCountOver`.
-  A closed door on the way is not such a refusal: the viewer's admitted step opens a
-  crossed closed portal, as the original opens it before the step, and a locked one refuses (LR5). Test: `RouteWalkTests.A_refused_step_ends_the_walk_under_Original_and_plans_around_it_under_Steamwoven`.
+  A closed door on the way is not such a refusal: the hero's own door goal 11 opens it before the step (ARC-WORLD-6794, 0x4284F0), and the walk ends before
+  a door that stays shut (a trap, a script). The route follower of a far walk waits before the door for that goal (`RouteFollower.WaitsBefore`). A locked one refuses (LR5). Test: `RouteWalkTests.A_refused_step_ends_the_walk_under_Original_and_plans_around_it_under_Steamwoven`.
 - ARC-MAGIC-5460, a created piece (Wall of Stone, Wall of Force) on a planned step is a rule-mode switch
   (`NavigationRuleProfile.PlannedStepPassesNewPieces`, ledger [CPB2](../research/ledger/spell-runs.md#created-pieces-that-block-arc-magic-5460)):
   Original walks through it (`RouteFollower.StepPlanned`, not on a straight-line retry), Steamwoven plans the walk again from there.

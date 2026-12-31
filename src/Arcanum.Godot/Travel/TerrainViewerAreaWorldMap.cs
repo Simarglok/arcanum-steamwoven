@@ -430,7 +430,7 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// ARC-DEV-311 (0x433A00): each further waypoint goes to the bottom of the hero's walk run; when the first waypoint's start was refused (or its walk is over already) the run is missing and the waypoint starts a fresh
-    /// walk, so the first one is skipped (WM108). A run of eight goals refuses the rest. Returns what the route holds: the goals in the hero's walk run.
+    /// walk, so the first one is skipped (WM108). A run of seven walks refuses the rest. Returns what the route holds: the goals in the hero's walk run.
     /// </summary>
     private int AppendTownRoute(IReadOnlyList<(long X, long Y)> tiles)
     {
