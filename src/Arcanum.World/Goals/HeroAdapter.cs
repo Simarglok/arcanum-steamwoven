@@ -174,6 +174,8 @@ public interface IHeroPorts
     void HeroClickNoWalkEnds(GoalType goal, string target) { }
     /// <summary>A use, loot or pickup ended behind the window the hero jumped (Original, ledger R6352-3): the status line must not keep saying it started.</summary>
     void HeroClickWindowEnds(GoalType goal, string target) { }
+    /// <inheritdoc cref="IAreaHeroRunsViewer.HeroClickHeldEnds"/>
+    void HeroClickHeldEnds(GoalType goal, string target) { }
     AiAttackSwing? HeroBeginThrow(string item, CellCoord tile) => null;
     bool HeroThrowItem(string item, CellCoord tile) => false;
     void HeroThrowEnds(string item, AiExecutorReason reason) { }
@@ -551,8 +553,10 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
 
     public bool HeroDown => _live.Session is null || !_live.Acting;
 
-    // ARC-DEV-302 (GT148): a hero that cannot act only because a hold (paralysis, stone) is on it: its walk stays and waits at the step start (the attack and talk goals still end).
+    // ARC-DEV-302 (GT148): a hero that cannot act only because a hold (paralysis, stone) is on it: its walk ends at the next step start, not as for a hero that fell.
     public bool HeroHeldOnly => _live.Session is not null && _live.OnlyHeld;
+
+    public bool HeroStepsHeld => _live.StepsHeld;
 
     public bool HeroSettled => Grid is { } grid && grid.State.Phase == MovementPhase.Settled && !_live.Lying;
 
@@ -614,7 +618,6 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     // The grid refuses what the terrain, the occupants and the round's action points refuse; the Original setting also ends a walk before a segment's last step onto a living critter (LR5).
     public AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment)
     {
-        if (_live.StepsHeld) return AiStepBlock.Held;
         // No step is given, so he does not stir at the held button's repeats; a jump that passes the trap by meets none.
         if (HeldWalkStopsBefore(next) && !(_live.Session?.Rules.Combat.WindowJumpPassesTraps == true && WindowOn(from, next))) return AiStepBlock.CannotStart;
         // ARC-MAGIC-5460 (ledger CPB2): a created piece that came onto the planned step; Original walks on through it (the grid's StepPassesPieces).
@@ -769,6 +772,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public void AttackEnds(string target, AiExecutorReason reason) => Ports.AttackEnds(target, reason);
     public void HeroClickNoWalkEnds(GoalType goal, string target) => Ports.HeroClickNoWalkEnds(goal, target);
     public void HeroClickWindowEnds(GoalType goal, string target) => Ports.HeroClickWindowEnds(goal, target);
+    public void HeroClickHeldEnds(GoalType goal, string target) => Ports.HeroClickHeldEnds(goal, target);
     public AiAttackSwing? HeroBeginThrow(string item, CellCoord tile) => Ports.HeroBeginThrow(item, tile);
     public bool HeroThrowItem(string item, CellCoord tile) => Ports.HeroThrowItem(item, tile);
     public void HeroThrowEnds(string item, AiExecutorReason reason) => Ports.HeroThrowEnds(item, reason);

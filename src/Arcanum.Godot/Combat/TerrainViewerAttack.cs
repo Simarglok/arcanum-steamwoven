@@ -677,6 +677,7 @@ public partial class TerrainViewerApp
             // ARC-COMBAT-2633: a Shift click that joined a walking attack run ends it at the next step (NoWalkStep): the Shift notice is the same as the attack goal's own refusal.
             Arcanum.Simulation.Ai.AiExecutorReason.NoWalkStep => $"Shift: the target is not in reach from here ({distance} cells)",
             Arcanum.Simulation.Ai.AiExecutorReason.WindowEndsRun => "the walk ended behind the window",
+            Arcanum.Simulation.Ai.AiExecutorReason.StepHeld => AreaItemAimHost.HeldLine,
             Arcanum.Simulation.Ai.AiExecutorReason.Unpaid => _attackBeginNotice ?? _turnBasedNotice,
             _ => null,
         };
