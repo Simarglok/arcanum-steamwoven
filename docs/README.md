@@ -44,6 +44,7 @@ Pages are grouped below by kind: project (status, plans, decisions), development
 - [Bounded DLG reader](formats/dlg-reader.md)
 - [Bounded map and sector notes](formats/maps.md)
 - [HD pack and recipe format](formats/hd-pack.md)
+- [Our own prototypes](formats/own-prototypes.md)
 - [Content packs of the community: format 1, a proposal; nothing reads it yet](formats/content-pack.md)
 - [Bounded static-object loader](world/static-object-loader.md)
 - [Terrain loader](world/terrain-loader.md)

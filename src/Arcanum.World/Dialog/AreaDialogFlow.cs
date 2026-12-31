@@ -327,6 +327,11 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
     public void AskTalk(ScrDialogStart talk)
     {
         if (HeartbeatDialog is not null) return;
+        if (talk.Npc is { } asking && Waiting.HoldsBack(asking.Code))
+        {
+            live.Log($"ARC-SCRIPT-6787 script talk held by a word that waits script={talk.Script} node={talk.Node} npc={asking.Code}");
+            return;
+        }
         // A companion or a created critter the host does not list yet; an NPC that is still none of its speakers is judged at the opening.
         live.AdmitCompanionSpeakers();
         if (live.Host?.ScriptedTalker(talk.Npc) is { } speaker)
@@ -416,11 +421,12 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
     {
         var held = live.ProgrammaticOpenBlocked || live.ConversationOpen || live.HeroHeldInCombatMode;
         Waiting.Pass(live.CanSpeak.WorldMs, held);
-        foreach (var (talk, age) in Waiting.All)
+        foreach (var (talk, age, from) in Waiting.All)
         {
             if (talk.Npc is not { } npc) continue;
             var speaker = npc.Map == live.ShownMap ? live.Host?.ScriptedTalker(npc) : null;
-            if (speaker is null || age > AreaWaitingTalks.LimitMs || !live.CanSpeak.HeartbeatNear(npc.Code)) { DropWaiting(talk, speaker); continue; }
+            // A word handed over waits as long as its companion follows the hero and the hero stays with the one who handed it over: without it the scene cannot go on.
+            if (speaker is null || from is not null && !live.CanSpeak.KeepsHandedWord(npc.Code) || from is null && age > AreaWaitingTalks.LimitMs || !live.CanSpeak.HeartbeatNear(from ?? npc.Code)) { DropWaiting(talk, speaker); continue; }
             // A talk opened in this loop holds the next.
             if (held || live.ConversationOpen) continue;
             var answer = Judge(speaker, quiet: true);
@@ -505,7 +511,14 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
             AreaConversationStart resumed;
             // ARC-SCRIPT-2760: the resumed script may name a carried companion as the next speaker; admission is on demand (as BeginScriptedConversation's).
             live.AdmitCompanionSpeakers();
-            try { resumed = talkHost.Resume(speaker, line, startRefused: StartRefused); }
+            var refusal = StartAnswer.Free;
+            bool Refused(AreaSpeaker asked)
+            {
+                refusal = Judge(asked);
+                if (refusal == StartAnswer.Free && !live.LeaveCombatModeForDialog()) refusal = StartAnswer.NotNow;
+                return refusal != StartAnswer.Free;
+            }
+            try { resumed = talkHost.Resume(speaker, line, startRefused: Refused); }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DatException)
             {
                 resumed = new(AreaConversationStartStatus.EntryError, null, speaker, exception.GetType().Name);
@@ -520,6 +533,13 @@ public sealed class AreaDialogFlow(IDialogFlowLive live)
                 if (!EndsAtStart(next, resumed, scripted: false)) { OpenConversation(next, resumed); live.Report("dialog-open", next); }
                 live.Refresh();
                 return;
+            }
+            if (resumed.Status == AreaConversationStartStatus.DialogStartRefused && resumed.Speaker is { } handed && handed.Row.Key != speaker.Row.Key && refusal == StartAnswer.NotNow
+                && talkHost.LastRun?.Effects.Dialog is { Npc: { } to } word && live.CanSpeak.KeepsHandedWord(to.Code))
+            {
+                Waiting.Add(word with { Npc = new(live.ShownMap, to.Code) }, live.CanSpeak.WorldMs, AreaConversationState.EntityId(speaker.Row));
+                live.Log($"ARC-SCRIPT-6787 handed word waits script={word.Script} node={word.Node} npc={to.Code}");
+                live.Report("dialog-waits", handed);
             }
             live.Notice($"script continued: {resumed.Status}: {resumed.Detail}");
         }

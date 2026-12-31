@@ -151,6 +151,8 @@ public interface IAreaHeroRunsViewer
     bool AttackWalkInReach(string target) => false;
     /// <summary>The attack's start: the turn, the animation, the action points; null when it cannot start.</summary>
     AiAttackSwing? HeroBeginAttack(string target) => null;
+    /// <summary>The attempt attack's turn (node 3 of goal 19): the settled hero faces the target at once and goes on facing it.</summary>
+    void HeroFaceAttack(string target) { }
     /// <summary>The hit step at the action frame.</summary>
     void HeroAttackHit(string target) { }
     /// <summary>The repeat test after the swing: the hero attacks again.</summary>
@@ -1092,6 +1094,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         public CellCoord? AttackApproachTile(string target) => host._viewer.AttackApproachTile(target);
         public bool AttackWalkInReach(string target) => host._viewer.AttackWalkInReach(target);
         public AiAttackSwing? HeroBeginAttack(string target) => host._viewer.HeroBeginAttack(target);
+        public void HeroFaceAttack(string target) => host._viewer.HeroFaceAttack(target);
         public void HeroAttackHit(string target) => host._viewer.HeroAttackHit(target);
         public bool HeroAttackRepeats(string target) => host._viewer.HeroAttackRepeats(target);
         public void AttackEnds(string target, AiExecutorReason reason) => host._viewer.AttackEnds(target, reason);

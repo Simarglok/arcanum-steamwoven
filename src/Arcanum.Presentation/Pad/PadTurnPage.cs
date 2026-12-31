@@ -53,16 +53,17 @@ public interface IPadTurnPort
 }
 
 /// <summary>
-/// The hero's turn of a round: the left stick moves a marker cell by cell, D-pad left and right go through the foes, up and down choose the part of the body, A walks or walks up and strikes, B lets the target go and LB ends the turn,
-/// which asks first while points are left. With nothing meant and nobody fighting the hero B puts the weapon away, for no round ends by itself. A held is the menu of the target and, with the marker at the hero, prowling. The slots lie where they do in the world. While the hero acts or another one has the turn it gives no orders.
+/// The hero's turn of a round: the left stick moves a marker cell by cell, D-pad left and right go through the foes, up and down choose the part of the body, A walks or walks up and strikes, B lets the target go and LB ends the turn:
+/// at the press without points, after <see cref="PadLayer.LongHold"/> while some are left. With nothing meant and nobody fighting the hero B puts the weapon away, for no round ends by itself. A held is the menu of the target and, with the marker at the hero, prowling. The slots lie where they do in the world. While the hero acts or another one has the turn it gives no orders.
 /// It knows no rule: way, points and chance are the game's own plan (<see cref="PadTurn"/>).
 /// </summary>
-public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorldHost host, PadWorldPage below, PadSlotsPage slots, Func<IPadLayers> layers) : IPadPage
+public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorldHost host, PadWorldPage below, PadSlotsPage slots) : IPadPage
 {
-    public const string Self = "self", Part = "part up", PartDown = "part down", End = "end turn";
+    public const string Self = "self", Part = "part up", PartDown = "part down", End = "end turn", EndRow = "end turn row", EndNow = "end turn now";
     /// <summary>For so many seconds after the hero can act a press gives no order: it was meant for what was before.</summary>
     public const double Settles = .25;
 
+    private const string EndWord = "End the turn";
     private const double LampsY = 922, LampsHigh = 48, LampGap = 5;
     private const int MostLamps = 24;
     private static readonly PadColour Lamp = new(0x8c, 0xd9, 0x9a);
@@ -75,23 +76,15 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
     private readonly PadStickSteps _marker = new();
     // The seconds since B let the target go: a second quick press of it was meant for that.
     private double _mine, _letBe = double.PositiveInfinity;
-    private PadQuestionPage? _question;
 
     public PadLayer Layer { get; } = new(PadPages.Turn, [PadLayer.Row(Self, string.Empty, ControllerButtons.A, PadWorldPage.Prowl, "Prowl") with { HeldToggles = true },
-        PadLayer.Row(PadWorldPage.Act, "Act", ControllerButtons.A, PadWorldPage.More, "More") with { AtRelease = true }, PadLayer.Row(PadLayer.Back, "Let be", ControllerButtons.B), PadLayer.Row(End, "End the turn", ControllerButtons.LB),
+        PadLayer.Row(PadWorldPage.Act, "Act", ControllerButtons.A, PadWorldPage.More, "More") with { AtRelease = true }, PadLayer.Row(PadLayer.Back, "Let be", ControllerButtons.B),
+        PadLayer.Row(EndRow, EndWord, ControllerButtons.LB, End, EndWord) with { HeldAfter = PadLayer.LongHold, HeldToggles = true, FingerHolds = true }, PadLayer.Row(EndNow, EndWord, ControllerButtons.LB),
         PadLayer.Row(PadWorldPage.Next, "Next foe", ControllerButtons.DpadRight), PadLayer.Row(PadWorldPage.Previous, "Previous foe", ControllerButtons.DpadLeft) with { Quiet = true },
         PadLayer.Row(Part, "Aim", ControllerButtons.DpadUp), PadLayer.Row(PartDown, "Aim lower", ControllerButtons.DpadDown) with { Quiet = true },
         PadLayer.Row(PadWorldPage.Gait, "Walk or run", ControllerButtons.L3) with { Quiet = true }, PadLayer.Row(PadWorldPage.Zoom, "Zoom", ControllerButtons.R3, PadWorldPage.Centre, "Centre") with { Quiet = true },
         .. PadSlots.Rows(0, PadSlots.Near), PadLayer.Row(PadWorldPage.Six, "Six more", PromptTrigger.Left) with { Quiet = true }])
     { StickMovesFocus = false, ShowsHud = true };
-
-    /// <summary>The question at the end of the turn. It opens on "Go on"; LB again ends the turn.</summary>
-    public PadQuestionPage Question => _question ??= new("end turn", firstLoses: true, () => port.View is { Points: > 0 } view
-        ? new("End the turn?", PadTurnWords.Points(view.Points) + (view.Points == 1 ? " is left." : " are left."), "End the turn", "Go on") : null, yes =>
-    {
-        layers().Close(Question.Layer.Id);
-        if (yes) EndTurn();
-    }, ControllerButtons.LB);
 
     private bool Leaves => _letBe >= Settles && Mine is { AtHero: true, MayLeave: true };
 
@@ -106,7 +99,7 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
         var elements = new List<PadElement>();
         if (view.Reach is { } reach) elements.Add(new("reach", PadElementKind.Reach, view.Hero) { Reach = reach });
         for (var i = 0; i < view.Way.Count; i++) elements.Add(new("way " + (i + 1), PadElementKind.Ground, view.Way[i].Box) { Grey = !view.Way[i].Paid });
-        if (!view.AtHero) elements.Add(new("mark", view.OnGround ? PadElementKind.Ground : PadElementKind.Ring, view.Target.Ground));
+        if (!view.AtHero && (view.OnGround || !view.Target.Ringed)) elements.Add(new("mark", view.OnGround ? PadElementKind.Ground : PadElementKind.Ring, view.Target.Ground));
         // The menu names the target itself, and at the names his stands there already.
         if (!world.MenuOpen && !world.NamesStand && !slots.IsOpen)
             elements.AddRange(_plate.Elements(view.Target, view.Word, view.Word.Acts ? ControllerButtons.A : ControllerButtons.None, world.KeepInView, world.Free, world.Family, world.Measure, world.Look));
@@ -125,7 +118,10 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
         PadWorldPage.Act => Mine is { Word.Acts: true },
         PadWorldPage.More => Mine is not null && world.Target is not null,
         PadWorldPage.Prowl => Mine is { AtHero: true },
-        End => Mine is not null,
+        // Points that are left are not lost by a short press.
+        End => Mine is { Points: > 0 },
+        EndNow => Mine is { Points: <= 0 },
+        EndRow => false,
         PadWorldPage.Next or PadWorldPage.Previous => port.View is { Foes: true },
         Part or PartDown => port.View is { Aims: true },
         PadWorldPage.Gait => port.View is not null,
@@ -150,16 +146,10 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
             case Part: port.Aim(-1); break;
             case PartDown: port.Aim(1); break;
             case PadWorldPage.Gait: port.SwitchGait(); break;
-            case End when port.View is { Points: > 0 }:
-                layers().Open(Question);
-                layers().SetFocus(Question.Layer.Id, PadQuestionPage.Second);
-                break;
-            case End: EndTurn(); break;
+            case End or EndNow: below.TurnEnded(); port.EndTurn(); break;
             default: below.Do(action, focus); break;
         }
     }
-
-    private void EndTurn() { below.TurnEnded(); port.EndTurn(); }
 
     public void Watch(PadFrame frame, double seconds) => (_mine, _letBe) = (port.View is null ? 0 : _mine + seconds, _letBe + seconds);
 

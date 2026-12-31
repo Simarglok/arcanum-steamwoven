@@ -24,7 +24,11 @@ public sealed record AreaHoverRingArt(int Number, IReadOnlyList<AreaHoverRingFra
 
 /// <summary>The rings the canvas draws for the hovered object <paramref name="Target"/> this frame: the two frames (null for a ring whose art did
 /// not read) and the colour that tints them.</summary>
-public sealed record AreaHoverRingDraw(AreaObjectKey Target, AreaHoverRingFrame? Under, AreaHoverRingFrame? Over, (byte R, byte G, byte B) Colour);
+public sealed record AreaHoverRingDraw(AreaObjectKey Target, AreaHoverRingFrame? Under, AreaHoverRingFrame? Over, (byte R, byte G, byte B) Colour)
+{
+    /// <summary>The under ring is drawn over the bodies too: only for the target of the pad that other bodies hide.</summary>
+    public bool OverBodies { get; init; }
+}
 
 public enum AreaHoverRingArtStatus { Ready, Unnamed, MissingFile, Unreadable, LimitExceeded }
 
@@ -86,6 +90,9 @@ public static class AreaHoverRingRules
     /// <summary>The two ring arts (under, over): 467 and 468; for an NPC (only: the setter's combat check sits in its type-16 branch, so a PC or a trap keeps 467 and 468)
     /// both 555 while the local PC is in combat mode.</summary>
     public static (int Under, int Over) Arts(int type, bool combatMode) => combatMode && type == NpcType ? (AttackArt, AttackArt) : (UnderArt, OverArt);
+
+    /// <summary>The arts for the target of the pad that has no ring in the original (an item, a door, a chest): the lower ring alone, on its place on the ground but drawn over the bodies, for a wall with its door or a chest would hide it. The mouse draws none there.</summary>
+    public static (int Under, int Over) TargetArts(int type, bool combatMode) => Applies(type) ? Arts(type, combatMode) : (0, UnderArt);
 
     /// <summary>The ring colour: white; for an NPC with a reaction toward the PC, its reaction category's row of the table (0x43C270).</summary>
     public static (byte R, byte G, byte B) Colour(int type, int? reaction, IReadOnlyList<(byte R, byte G, byte B)>? table)
@@ -177,6 +184,41 @@ public sealed class AreaHoverRingClock
         frame = Math.Min(frame, frames - 1);
         if (framesPerSecond <= 0 || now - stamp < 1000 / framesPerSecond) return (frame, stamp);
         return ((frame + 1) % frames, now);
+    }
+}
+
+/// <summary>
+/// What the rings are drawn with. Under the pointer it is decided once, when the hovered object changes, as the original's setter does (0x43C270). The target of the pad stays the same for long,
+/// so there the combat mode counts at once and the reaction is asked again after <see cref="AskAgain"/>. Godot-free.
+/// </summary>
+public sealed class AreaHoverRingDecision
+{
+    /// <summary>After so many milliseconds the reaction toward the pad's target is asked again.</summary>
+    public const long AskAgain = 250;
+
+    private AreaObjectKey? _key;
+    private bool _pad, _combat;
+    private long _askedAt;
+
+    public (int Under, int Over) Arts { get; private set; }
+    public (byte R, byte G, byte B) Colour { get; private set; } = AreaHoverRingRules.White;
+
+    /// <summary>Nothing is marked: the next object is a new one.</summary>
+    public void Clear() => _key = null;
+
+    /// <summary>Decides for the object of this frame.</summary>
+    /// <param name="pad">It is the target of the pad, not what the pointer is on.</param>
+    /// <param name="reaction">How an NPC stands to the hero; asked only when it is needed.</param>
+    /// <returns>The object is another one than before, so its rings start at their first frame.</returns>
+    public bool Decide(AreaObjectKey key, int type, bool pad, bool combat, long milliseconds, Func<int?> reaction, IReadOnlyList<(byte R, byte G, byte B)>? table)
+    {
+        ArgumentNullException.ThrowIfNull(reaction);
+        var entered = _key != key || _pad != pad;
+        if (!entered && (!pad || combat == _combat && milliseconds - _askedAt < AskAgain)) return false;
+        (_key, _pad, _combat, _askedAt) = (key, pad, combat, milliseconds);
+        Arts = pad ? AreaHoverRingRules.TargetArts(type, combat) : AreaHoverRingRules.Arts(type, combat);
+        Colour = AreaHoverRingRules.Colour(type, type == AreaHoverRingRules.NpcType ? reaction() : null, table);
+        return entered;
     }
 }
 

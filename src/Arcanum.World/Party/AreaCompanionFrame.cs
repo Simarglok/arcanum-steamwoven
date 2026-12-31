@@ -86,6 +86,8 @@ public sealed class AreaAiFollowers(AreaCompanionGroup group, Func<AreaCompanion
 
     public bool BreakJump(string entity) => now() is { } group && group.Companions.FirstOrDefault(c => c.Entity == entity)?.Grid is { Jumping: true } grid && group.JumpTo(entity, grid.State.CommittedCell);
 
+    public void EndWalk(string entity) => now()?.EndWalk(entity);
+
     public void Centre(string entity)
     {
         if (now()?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion) companion.Centre();

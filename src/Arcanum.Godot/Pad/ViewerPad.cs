@@ -92,7 +92,7 @@ internal sealed class ViewerPad
         Put = new(new ViewerPadPut(scene, client, choice.Client, _bar, this), () => Layers!, () => Controllers.Settings.Preferences.Holds);
         _worldPage = new(_world, client, _gait, () => Controllers.Settings.Preferences.Gait, _slots);
         _names = new(_world, _worldPage, () => Layers!.Held(PadNamesPage.Id), id => Layers!.SetFocus(id), () => Layers!.Close(PadNamesPage.Id));
-        _turnPage = new(Turn, _world, client, _worldPage, _slots, () => Layers!);
+        _turnPage = new(Turn, _world, client, _worldPage, _slots);
         Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), _pages.Frame, [_worldPage, _turnPage, _choicePage, new PadTalkPage(_talk = new(this, client), id => Layers!.SetFocus(id), () => Layers!.Held(PadPages.Of(InterfaceMode.Dialog))), .. _menu.Pages, .. _pages.Pages]))
         {
             Menu = client.PressMenu, OpenPages = _pages.Frame.Open, Notice = () => _pages.Frame.Notice, Type = Type,
@@ -375,7 +375,7 @@ internal sealed class ViewerPad
         _world.Update(world || turn, InWorld, (_now.Buttons & ControllerButtons.A) != 0, ControllerNow, seconds, turn);
         Turn.Update(turn, ControllerNow);
         // Another one's turn, or the hero acts: what was open for an order goes.
-        if (turn && !Turn.Acts) { _world.Ask(null); OpenTargetMenu(false); Layers.Close(PadNamesPage.Id); Layers.Close(_turnPage.Question.Layer.Id); }
+        if (turn && !Turn.Acts) { _world.Ask(null); OpenTargetMenu(false); Layers.Close(PadNamesPage.Id); }
         if (Layers.Top == _worldPage.Question && !_worldPage.Question.Asked) _world.Ask(null);
         if (TargetMenuOpen && _world.Target is null) OpenTargetMenu(false);
         // With the mouse or a key in hand the player goes on without them.
@@ -385,6 +385,12 @@ internal sealed class ViewerPad
         _choice.Update(choice, ControllerNow);
         if (world || choice || turn) ShowCanvas();
     }
+
+    /// <summary>The object the pad means in the world now, for the ring and the light it gets there; null without one and at a cell of the ground.</summary>
+    internal AreaObjectKey? MarkedTarget => _choice.Marked ?? _world.Target?.Key;
+
+    /// <summary>Other bodies hide that object.</summary>
+    internal bool TargetCovered => (_choice.View?.Target ?? _world.Target)?.Covered == true;
 
     /// <summary>The scene on screen goes away, for another window of the same map or for another map.</summary>
     internal void LeaveMap(bool windowMove)

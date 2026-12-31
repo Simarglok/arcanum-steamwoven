@@ -842,6 +842,7 @@ Arcanum.TerrainViewer,StopScriptEyeCandy,,exempt,host
 Arcanum.TerrainViewer,SyncAreaBodyStyles,,exempt,host
 Arcanum.TerrainViewer,SyncClosing,ViewerMaintainBar,pending,
 Arcanum.TerrainViewer,SyncEyeCandyBodies,,pending,
+Arcanum.TerrainViewer,SyncHighlight,ViewerHoverRing,exempt,host
 Arcanum.TerrainViewer,SyncSpellCollege,,exempt,host
 Arcanum.TerrainViewer,TakeSummonEvent,,pending,
 Arcanum.TerrainViewer,TeleportPick,,pending,

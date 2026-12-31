@@ -482,7 +482,7 @@ public sealed class AreaConversationHost
     {
         SchematicCrafter = null;
         ArgumentNullException.ThrowIfNull(speaker);
-        return Run(speaker, line.Value, token, startRefused: startRefused);
+        return Run(speaker, line.Value, token, startRefused: startRefused, afterReply: true);
     }
 
     /// <summary>
@@ -589,12 +589,12 @@ public sealed class AreaConversationHost
     // Talk request and resumption run SAP_DIALOG through the SCR dispatcher (ARC-SCRIPT-009): run default is the
     // original's generic greeting (not modelled here), a dialog action starts the DLG of the run's script.
     private AreaConversationStart Run(AreaSpeaker speaker, int line, CancellationToken token, bool deadTarget = false, Func<AreaSpeaker, bool>? startRefused = null,
-        Func<AreaSpeaker, bool>? greetingRefused = null)
+        Func<AreaSpeaker, bool>? greetingRefused = null, bool afterReply = false)
     {
         using var _host = ScrRefusalRecord.ForHost("dialog");
         var before = LastRun;
         Scripts.ResetRejection();
-        var start = RunCore(speaker, line, token, deadTarget, startRefused, greetingRefused);
+        var start = RunCore(speaker, line, token, deadTarget, startRefused, greetingRefused, afterReply);
         // ARC-SCRIPT-3555: the host's own rejections (the dispatcher records the failed lines itself).
         var ran = ReferenceEquals(LastRun, before) ? null : LastRun;
         if (start.Status is AreaConversationStartStatus.ScriptEffectsRejected
@@ -605,7 +605,7 @@ public sealed class AreaConversationHost
     }
 
     private AreaConversationStart RunCore(AreaSpeaker speaker, int line, CancellationToken token, bool deadTarget, Func<AreaSpeaker, bool>? startRefused,
-        Func<AreaSpeaker, bool>? greetingRefused)
+        Func<AreaSpeaker, bool>? greetingRefused, bool afterReply)
     {
         token.ThrowIfCancellationRequested();
         // ARC-WORLD-043: a talk whose end the caller missed is ended before any script runs, as the original ends a dialog
@@ -626,7 +626,7 @@ public sealed class AreaConversationHost
         // An NPC without a dialog script has no slot to bind, and its index is not one of State's.
         if (!Greeters.Holds(speaker)) State.Bind(speaker.Index, slot?.LocalFlags ?? 0, slot?.Counters ?? 0);
         var result = ScrDispatcher.RunObject(new(ScrPoint.Dialog, Scripts.Object(speaker), Scripts.Pc, null, line), Scripts,
-            Scripts.RunOptions(Scripts.RunAdmission, out var talkRun));
+            Scripts.RunOptions(Scripts.RunAdmission, out var talkRun) with { AfterReply = afterReply });
         LastRun = result;
         try
         {

@@ -79,7 +79,7 @@ public partial class ViewerToolsApp
                     WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .1, true, SimulationTime.At(_areaSmokeTime, 10));
                     // ARC-DEV-150: the session holds the hero's location at every frame, not only at the arrival (no commit point is asked).
                     var walking = (AreaGridSession)_worldActor.Session!; var world = walking.Chart.ToWorld(walking.State.CommittedCell); var held = _areaSession!.QueryActor();
-                    Require(held.Cell.X == world.X && held.Cell.Y == world.Y && held.Facing == walking.State.Facing, $"the session holds the committed cell at frame {frames}: {held.Cell} against {world}");
+                    Require(held.Cell.X == world.X && held.Cell.Y == world.Y && held.Facing == _worldActor.StandingDirection, $"the session holds the committed cell and the direction he stands in at frame {frames}: {held.Cell} {held.Facing} against {world} {_worldActor.StandingDirection}");
                     if (_worldActor.State.Action == ActorDiagnosticAction.Run && _readyActorPlan?.Current is { } drawn)
                     { runDrawn = true; selector = (int)drawn.TextureKey.Selector; }
                     // ARC-RENDER-2539: the stealth walk's drawn frame (the ART's selector, or the walk's when the body has no stealth ART).

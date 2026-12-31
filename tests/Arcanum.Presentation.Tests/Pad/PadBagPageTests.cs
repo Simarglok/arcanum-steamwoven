@@ -765,13 +765,13 @@ public sealed class PadBagPageTests
     }
 
     [TestMethod]
-    public void The_left_stick_held_for_a_second_and_a_half_puts_the_bag_in_order()
+    public void The_left_stick_held_for_a_second_puts_the_bag_in_order()
     {
         var (bag, page, stack, pad) = Open();
         double Sign() => stack.Filled(PadBagPage.SortRow);
         Go(stack, pad, "bag letter");
-        pad.Down(L3).Stick(.9, 0).Wait(1.4);
-        Assert.AreEqual(1.4 / PadBagPage.SortAfter, Sign(), .02, "the sign fills");
+        pad.Down(L3).Stick(.9, 0).Wait(.95);
+        Assert.AreEqual(.95 / PadLayer.LongHold, Sign(), .02, "the sign fills");
         Assert.AreEqual(Sign(), The(page, PadBagPage.Sort).Part, 1e-9, "and the button");
         var marks = PadPicture.Draw(stack, GlyphFamily.Xbox, PadHoldMode.Hold, (text, size, _) => text.Length * size * .5);
         Assert.IsTrue(marks.Any(mark => mark.Kind == PadMarkKind.Fill && mark.Colour == PadPicture.OffDark && mark.Box.X == PadBagPage.ButtonRow.X && mark.Box.Width > .9 * PadBagPage.ButtonRow.Width && mark.Box.Width < PadBagPage.ButtonRow.Width));
@@ -779,7 +779,7 @@ public sealed class PadBagPageTests
         Assert.AreEqual((0, 0d, 0d, "bag letter"), (bag.Orders.Count, Sign(), The(page, PadBagPage.Sort).Part, stack.Focus), "let go early nothing happens, and the push moved nothing");
         pad.Wait(1);
         Assert.AreEqual("bag letter", stack.Focus, "the stick that still leans moves nothing");
-        pad.Stick(0, 0).Wait(.05).Down(L3).Wait(1.45);
+        pad.Stick(0, 0).Wait(.05).Down(L3).Wait(.95);
         Assert.IsEmpty(bag.Orders);
         pad.Wait(3);
         Assert.AreEqual(("Arrange", "bag letter"), (string.Join(",", bag.Orders), stack.Focus), "once, however long it is held, and the focus stays on the thing");
@@ -795,15 +795,15 @@ public sealed class PadBagPageTests
         var pad = new PadDriver(stack, PadHoldMode.Toggle).Wait(.05);
         double Sign() => stack.Filled(PadBagPage.SortRow);
         Assert.AreEqual((L3, PadBagPage.SortWord, ""), (The(page, PadBagPage.Sort).Button, The(page, PadBagPage.Sort).Text, The(page, PadBagPage.Sort).Detail), "the sign stands on the button of the page");
-        pad.Press(L3).Wait(1);
+        pad.Press(L3).Wait(.65);
         Assert.IsTrue(Sign() is > .6 and < .75 && The(page, PadBagPage.Sort).Part > .6);
         pad.Press(L3).Wait(2);
         Assert.AreEqual((0, 0d), (bag.Orders.Count, Sign()), "the second press stops it");
-        pad.Press(L3).Wait(1.6);
+        pad.Press(L3).Wait(1.05);
         Assert.AreEqual(("Arrange", 0d), (string.Join(",", bag.Orders), Sign()));
         pad.Wait(3);
         Assert.HasCount(1, bag.Orders);
-        pad.Press(L3).Wait(1).Press(X);
+        pad.Press(L3).Wait(.6).Press(X);
         pad.Wait(1).Press(B).Wait(2);
         Assert.HasCount(1, bag.Orders, "another layer ends it");
     }

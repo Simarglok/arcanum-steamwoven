@@ -27,8 +27,8 @@ public sealed class DataFixTests
             Assert.IsFalse(DataFixProfile.Original.Applies(id), id);
         }
         Assert.IsFalse(DataFixProfile.Steamwoven.Applies("DF9"));
-        foreach (var id in new[] { "DF6", "DF7" }) Assert.IsTrue(DataFixProfile.All.All(profile => profile.Applies(id)), $"{id} has no switch");
-        CollectionAssert.AreEquivalent(new[] { "DF6", "DF7" }, DataFixProfile.BothModesRows.ToArray());
+        foreach (var id in new[] { "DF6", "DF7", "DF8" }) Assert.IsTrue(DataFixProfile.All.All(profile => profile.Applies(id)), $"{id} has no switch");
+        CollectionAssert.AreEquivalent(new[] { "DF6", "DF7", "DF8" }, DataFixProfile.BothModesRows.ToArray());
         CollectionAssert.AreEquivalent(new[] { "DF1", "DF2", "DF3", "DF4", "DF5", "MP7" }, DataFixProfile.Rows.ToArray(), "every switch row, and only those");
         Assert.IsFalse((DataFixProfile.Steamwoven with { Name = "mix", NpcLineEffectsInResponseLost = true }).Applies("DF2"));
         Assert.IsFalse((DataFixProfile.Steamwoven with { Name = "mix", MapPatchScriptZeroIgnored = true }).Applies("MP7"));

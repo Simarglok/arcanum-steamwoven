@@ -28,6 +28,8 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
     private PadTurnFromHere _takes;
 
     public PadChoiceView? View { get; private set; }
+    /// <summary>The object that is meant; the hero himself has the key of his body. Null at a cell of the ground.</summary>
+    internal AreaObjectKey? Marked => View is { OnGround: false, Target.Key: var key } && _choice.Aim.Thing is not null ? key : null;
     public IReadOnlyList<PadBox> KeepInView => world.KeepInView;
     public PadBox Free => world.Free;
     public GlyphFamily Family => world.Family;
@@ -155,9 +157,9 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
                 : turn.Told((plan, objects) => asks.Plan(open, plan, objects, aim.Thing?.Key, cell)) is { } act ? PadTurnWords.Warned(act) : [];
             (_told, _toldFor, _toldAt) = ([.. points, .. asks.Told(open, aim.Thing?.Key, cell, _hero)], (aim, open.Mask), _now);
         }
-        if (aim.Thing is { Key: { } key } thing && world.Shown(key, thing.Name, _now) is { } shown) return shown with { Lines = [.. _told, .. shown.Lines] };
+        if (aim.Thing is { Key: { } key } thing && world.Shown(key, thing.Name, _now, _near.Hides(world, key)) is { } shown) return shown with { Lines = [.. _told, .. shown.Lines] };
         return new(aim.Thing is { } known ? known.Key ?? TerrainCanvas.ActorSentinel : default, aim.Thing?.Name ?? string.Empty, _told,
-            aim.Thing is { Key: null } ? world.HeroBox(cell) : world.GroundBox(cell), world.RingOn(cell));
+            aim.Thing is { Key: null } ? world.HeroBox(cell) : world.GroundBox(cell), world.RingOn(cell)) { Ringed = aim.Thing is { Key: null } && world.HeroRinged };
     }
 
     private PadTurnFromHere TakesOf(ViewerPadChoiceOpen open) => open.For == PadChoiceFor.Throw ? turn.Throw : default;

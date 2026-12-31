@@ -130,6 +130,13 @@ public sealed partial class QuestWorld
 
         public bool AttackWalkInReach(string target) => Goal(target) is { } goal && AreaHeroAttackSteps.WalkInReach(Live, world.Session, Grid, goal, out _);
 
+        public void HeroFaceAttack(string target)
+        {
+            if (Goal(target) is not { } goal) return;
+            var at = Live.NpcCell(goal.Row);
+            world.Hero.TurnToward(Grid.Chart.ToChart(new(at.X, at.Y)));
+        }
+
         public AiAttackSwing? HeroBeginAttack(string target)
         {
             if (Goal(target) is null) return null;

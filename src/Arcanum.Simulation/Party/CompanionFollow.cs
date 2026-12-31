@@ -67,6 +67,8 @@ public readonly record struct CompanionFollowUpdate(FollowAction Action, CellCoo
 public sealed class CompanionFollower
 {
     public const string NotFollowingReason = "FOLLOW_NOT_FOLLOWING";
+    /// <summary>The start of a turn-based round ended the follower's walk (0x424310, ledger TH6).</summary>
+    public const string RoundReason = "FOLLOW_ENDED_BY_ROUND";
     /// <summary>A follower that cannot act ends its run at the next step (<see cref="FollowHold.Held"/>).</summary>
     public const string HeldReason = "FOLLOW_HELD";
     /// <summary>An entangled follower plans no way (Original: it walks the segment it has to the end; <see cref="FollowHold.Entangled"/>).</summary>
@@ -229,10 +231,10 @@ public sealed class CompanionFollower
     /// ARC-DEV-105: the AI host moves the follower itself (the catch-up 0x4AD4D0 interrupts its goals at priority 4 before the move 0x43E770):
     /// the route stops and an ordered goal ends, as after the follow decision's own jump.
     /// </summary>
-    public void Interrupt(SimulationTime at)
+    public void Interrupt(SimulationTime at, string reason = "FOLLOW_JUMPED")
     {
         if (!at.IsValid) throw new ArgumentException("FOLLOW_TIME_INVALID", nameof(at));
-        Route.Stop(at, "FOLLOW_JUMPED");
+        Route.Stop(at, reason);
         _unreachable = null; _stopSeen = true; _ordered = false;
     }
 

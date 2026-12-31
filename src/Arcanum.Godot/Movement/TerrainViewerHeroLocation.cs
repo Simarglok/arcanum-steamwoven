@@ -29,7 +29,7 @@ public partial class TerrainViewerApp
     {
         if (_areaSession is not { } owner) return false;
         var world = grid.Chart.ToWorld(cell);
-        var placement = new ActorPlacement(new(CurrentAreaMap), new(checked((int)world.X), checked((int)world.Y)), grid.State.Facing);
+        var placement = new ActorPlacement(new(CurrentAreaMap), new(checked((int)world.X), checked((int)world.Y)), _worldActor.StandingDirection);
         var held = owner.QueryActor();
         if (held == placement) return true;
         if (held.Map != placement.Map) return false;

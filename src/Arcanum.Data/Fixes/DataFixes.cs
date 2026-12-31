@@ -60,8 +60,9 @@ public sealed record DataFixProfile
 
     /// <summary>The rows fixed in both rule modes without a switch: a technical bug (owner rule 2026-10-28) or an owner decision for that row. DF6 (ARC-SCRIPT-5426): the response of
     /// reply 66 of dialog 1718 names a Player record, one past the NPC line its twin names, so the talk after the refused expert teacher has no NPC line.
-    /// DF7 (ARC-SCRIPT-5437, owner decision 2026-12-23): reply 294 of dialog 1605 joins with <c>jo 300</c>, one operand short, so the join names no node and the NPC's acceptance, record 300, is never said.</summary>
-    public static IReadOnlySet<string> BothModesRows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF6", "DF7" };
+    /// DF7 (ARC-SCRIPT-5437, owner decision 2026-12-23): reply 294 of dialog 1605 joins with <c>jo 300</c>, one operand short, so the join names no node and the NPC's acceptance, record 300, is never said.
+    /// DF8 (ARC-TECHNOLOGY-6774, owner decision 2026-12-30): schematic 5040 makes a dead twin of the working Medical Arachnid (<see cref="SchematicProductFix"/>).</summary>
+    public static IReadOnlySet<string> BothModesRows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF6", "DF7", SchematicProductFix.MedicalArachnidRow };
 
     /// <summary>The rows whose fixes are DLG catalogue entries (MP7 is applied by the map patch, not by a catalogue entry).</summary>
     public static IReadOnlySet<string> DialogRows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF1", "DF2", "DF3", "DF6", "DF7" };
