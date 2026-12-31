@@ -181,7 +181,7 @@ public partial class TerrainViewerApp
             _followerPortraits = new AreaFollowerPortraits(); AddChild(_followerPortraits);
             _followerPortraits.ItemChosen += FollowerMenuChosen;
             _followerPortraits.PortraitClicked += FollowerPortraitClick;
-            _followerPortraits.PortraitRightReleased += () => RightReleaseClosesTarget();
+            _followerPortraits.PortraitRightReleased += FollowerPortraitRightReleased; // No lambda here: it would hold this method's session and group after a load.
             _followerPortraits.PortraitHovered += FollowerPortraitHovered;
             _followerPortraits.PortraitHoverLeft += FollowerPortraitHoverLeft;
             _followerPortraits.MenuFacts = FollowerMenuDrawn;

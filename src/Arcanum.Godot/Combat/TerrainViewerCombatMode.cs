@@ -71,6 +71,8 @@ public partial class TerrainViewerApp
     // The right button went down over the bar, whose controls take the press and with it the release (Godot sends both to one control). A press that reaches the world or the black clears it.
     private bool _rightPressOnBar;
 
+    private void FollowerPortraitRightReleased() => RightReleaseClosesTarget();
+
     private void ForgetBarRightPress() => _rightPressOnBar = false;
 
     /// <summary>
