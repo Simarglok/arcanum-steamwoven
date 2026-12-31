@@ -1316,7 +1316,7 @@ class OwnTemporaryTests(unittest.TestCase):
         self.assertEqual(Path(scratch), self.base / "NuGetScratch", "NuGet's locks are shared with the other runs")
 
     def test_a_stopped_run_leaves_nothing(self) -> None:
-        code = self.LEAVE + "; import time; time.sleep(60)"
+        code = self.LEAVE + "; import time; time.sleep(120)"  # longer than the hang guard
         wrapper = subprocess.Popen([sys.executable, "-B", "-c", self.WRAP, "dotnet", "-c", code, str(self.note)], cwd=REPO, stdout=subprocess.DEVNULL)
         self.addCleanup(wrapper.kill)
         deadline = time.time() + HANG_GUARD_SECONDS

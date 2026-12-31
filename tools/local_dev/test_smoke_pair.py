@@ -316,7 +316,7 @@ class PairRunTests(QueueCase):
 
     def driver(self) -> subprocess.Popen:
         """A smoke of three long steps in a process of its own; returns when two of them run."""
-        parts = [self.step(name, 60) for name in ("one", "two", "three")]
+        parts = [self.step(name, 2 * HANG_GUARD_SECONDS) for name in ("one", "two", "three")]
         program = ("import sys\nfrom unittest.mock import patch\nfrom tools.local_dev import smoke, smoke_pair\n"
                    f"steps = [smoke.Step(n, 'window', c, expect='^go', estimate=20.0) for n, c in {[(s.name, s.command) for s in parts]!r}]\n"
                    "say = lambda line: print(line, flush=True)\n"
