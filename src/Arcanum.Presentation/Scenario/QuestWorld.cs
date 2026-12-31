@@ -426,6 +426,7 @@ public sealed partial class QuestWorld : IDisposable
         host.MissileEnds = end => _missiles?.EndNodes(end);
         host.KnockbackEnds = end => _knockbacks?.EndNodes(end);
         host.FollowerSpeaks = SayFollowerLine;
+        host.AiBarks = (entity, lines, listener) => Bark(entity, new(lines, null, false), listener);
     }
 
     private sealed class KitAiSceneLive(QuestWorld world) : IAiSceneLive
