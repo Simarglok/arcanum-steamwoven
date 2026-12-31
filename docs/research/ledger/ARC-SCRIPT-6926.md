@@ -16,13 +16,13 @@ themselves, and what a talk then brings is compared with the installed script. N
 | R6926-2 | 0x44B1F0, 0x413A30 | A line over the head has no test for a dead speaker; being dead only skips the turn towards the listener. So a raise script's line shows although its NPC is still dead then. | in the original, ours the same |
 | R6926-3 | 0x4A9650 | The attack of a script returns at once when its attacker is dead, and leaves nothing for later. | in the original, ours the same |
 | R6926-4 | 0x4B58C0, 0x4AF170 | A raise takes off fleeing only; the state of a fight and its target stay. Such a one answers no talk until the fight is over. | in the original, ours the same |
-| R6926-5 | 0x4B58C0, 0x4AD6E0 | The raise ends by queueing an AI event for the raised one. Ours does so only for one killed in play. | project fault, [#6930](https://github.com/Simarglok/arcanum-steamwoven/issues/6930) |
+| R6926-5 | 0x4B58C0, 0x4AD6E0 | The raise ends by queueing an AI event for the raised one unless it is a player character, in place of its pending one, 250 to 5000 ms on by its distance. Ours queues none at the raise, and needs none: the load of a sector gives every NPC in it a tick, dead or alive, and a dead one keeps it, so all 62 bodies a raise accepts tick before and after it. **Small difference:** the pending tick stays, so the first pass can come up to one such delay earlier. | ours the same but for that moment ([#6930](https://github.com/Simarglok/arcanum-steamwoven/issues/6930): the gap was the scenario's, which ran without the sector cache) |
 
 ## Raised story NPCs
 
 | NPC | Script, line | Result |
 | --- | --- | --- |
-| Professor James, Elven Ruins | 2284:1 | As written: the window with thanks, the warning, he runs to (45486, 65388); asked again on the way, 2284:80. **Differs:** his heartbeat 2285 should switch him off there, and does only after a save and load ([#6930](https://github.com/Simarglok/arcanum-steamwoven/issues/6930)). An elven bandit beside him (2652) speaks to the hero first. |
+| Professor James, Elven Ruins | 2284:1 | As written: the window with thanks, the warning, he runs to (45486, 65388); asked again on the way, 2284:80. His heartbeat 2285 switches him off once the hero is within 30 tiles. If the hero stays behind, James stops a few cells short, on which one is up to the rolls, and stands there until then: a tick farther away than 30 tiles ends a run (0x4AD200) and runs no heartbeat. An elven bandit beside him (2652) speaks to the hero first. |
 | Virgil in Caladon | 1712:1 | As written. With the story at 15 or more a tile (2498) begins his farewell (2019), a second one (2023) sends him to the cellar under Caladon, where four men (heartbeat 2034) kill him. His spirit says the general line. Raised, he opens 1712:1; that calls Elder Joachim (flag 2388, heartbeat 2035), who walks in. Asked before Joachim is near, Virgil goes on without him (line 27); with him near the word goes 1712, 1912, 1712, 1912, 1712, and he can join again (61), after which he answers with 1712:80. |
 | Charles Brehgo, Crash Site cave | 2789:245 | The line is heard at every raise. He does **not** attack, in the original neither (R6926-3): the list of #6919 was wrong. He stands up in peace and opens the window his spirit has (2789:2). |
 
@@ -79,7 +79,6 @@ only 2273 and 2421 refuse. Three townspeople of one place without flag 0x8, kill
 | Issue | What |
 | --- | --- |
 | [#6932](https://github.com/Simarglok/arcanum-steamwoven/issues/6932) | Killing Kan Hua (dying script 1095), or the counterpart 1171 (1252), should take the hero to the Void. The teleport of a dying script is refused; the quests and story state 20 do come. |
-| [#6930](https://github.com/Simarglok/arcanum-steamwoven/issues/6930) | A raised body of the map's data has no AI pass until a load. |
 
 ## Doubtful behaviour, by rule mode
 

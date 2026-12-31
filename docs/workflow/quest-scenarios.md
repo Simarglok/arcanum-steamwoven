@@ -52,6 +52,8 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
   shared casting goal, tried from another cell without a line of fire and cast again when resisted, so no scenario hangs on that roll; `Ask` gives what a talk brings (`QuestHeard`: a window at a node, a line, a greeting, nothing). Set-ups: `MakeCaster(level)` (over a
   pre-made hero: `Open(..., premade: "human-male")`, then `UseSpells`), `SetFlag`, `SetVariable`, `RaiseStory`, `WakeUp` (the first heartbeat, which shows some people at a stage of the story), `IsOff`, `JoinWillingly`, `AgreeWith`, `FillParty`, `SendAway`.
   `NpcsAct = false` keeps the people near out of the scene; `Raise` lets them act until the raised one can speak.
+- A scenario in which a body the map's data holds dead is raised and then has to act, or in which sectors load and unload, calls `UseResidency()` before `StartAi`. Without it the kit has no sector cache, and such a body
+  gets no AI tick until a load; the client always has the cache, so that is no fault of the game (#6930).
 - `QuestFightEnd` (ARC-SCRIPT-6926): `EndFight` kills the beasts and thugs near the hero first: a hit breaks a cast, and foes left standing kill the raised one again.
 - The kit answers a script's `get stat` of an NPC and opens the talk an NPC's step on a tile starts, as the client does (ARC-SCRIPT-6926); the scenarios of the raised, the unheard and the refused are in
   [its ledger page](../research/ledger/ARC-SCRIPT-6926.md).

@@ -2,6 +2,7 @@ using Arcanum.Presentation.Scenario;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Party;
 using Arcanum.World;
@@ -24,6 +25,7 @@ public sealed class QuestScenarioRaisedStoryNpcsRealDataTests
     {
         if (Root() is not { } root) return;
         using var world = QuestWorld.Open(root, Main, new CellCoord(45521, 65385), premade: "human-male");
+        world.UseResidency(); // a body of the map ticks since the load of its sector
         world.MakeCaster(); world.StartRound(); world.StartAi();
         // The bandit beside him speaks to the hero first; that talk is not this scenario's.
         Assert.IsTrue(world.WaitUntil(() => world.Dialog.ConversationOpen, 40));
@@ -40,14 +42,12 @@ public sealed class QuestScenarioRaisedStoryNpcsRealDataTests
         world.Frames(1);
         Assert.AreEqual(new QuestHeard(QuestHeardKind.Window, James, 80), world.Ask(james), "the second talk, on his way");
         Replies(world, 81);
-        Assert.IsTrue(world.WaitUntil(() => world.CellOf(james) == new CellCoord(45486, 65388), 400), $"he runs off: {world.CellOf(james)}");
-        // A heartbeat runs only within 30 tiles of the hero.
-        Assert.IsTrue(world.Actions.Place(new(45488, 65388)));
-        // Known defect #6930: a raised body of the map has no AI pass until a load, so his heartbeat (2285) does not switch him off at the end of his run. When this line fails, take the load out.
-        world.Frames(200);
-        Assert.IsFalse(world.IsOff(james), "#6930 is repaired: he is gone without a load");
-        world.SaveAndLoad(); world.StartAi();
-        Assert.IsTrue(world.WaitUntil(() => world.IsOff(james), 200), "his heartbeat switches him off");
+        // The hero stays behind: a tick more than 30 tiles from him ends the run (0x4AD200), a few cells short of the goal (45486, 65388); on which one is up to the rolls.
+        world.Frames(400);
+        Assert.IsTrue(world.CellOf(james) is { X: >= 45486 and <= 45490, Y: >= 65385 and <= 65388 }, $"he runs off: {world.CellOf(james)}");
+        Assert.IsFalse(world.IsOff(james), "no heartbeat runs so far from the hero");
+        Assert.IsTrue(world.Actions.Place(new(45488, 65385)));
+        Assert.IsTrue(world.WaitUntil(() => world.IsOff(james), 200), "his heartbeat (2285) switches him off, without a load");
     }
 
     [TestMethod, TestCategory("RealData")]
@@ -55,6 +55,7 @@ public sealed class QuestScenarioRaisedStoryNpcsRealDataTests
     {
         if (Root() is not { } root) return;
         using var world = QuestWorld.Open(root, "crash site cave", new CellCoord(2070, 2001), premade: "human-male");
+        world.UseResidency();
         world.MakeCaster(); world.StartRound(); world.StartAi();
         world.NpcsAct = false; // the beasts of the cave
         world.Frames(5);
@@ -69,6 +70,8 @@ public sealed class QuestScenarioRaisedStoryNpcsRealDataTests
             Assert.IsNull(world.Raise(brehgo), $"raise {raise}");
             Assert.AreEqual(raise, Said(world, $"{Brehgo}:245"), "the line of the raise script, said by the one still dead");
             Assert.AreEqual(DangerState.None, world.Session.QueryDanger(brehgo).State, "the original refuses the attack of a dead one (0x4A9650), so he stands up in peace");
+            world.NpcsAct = true; world.Frames(100); world.NpcsAct = false;
+            Assert.AreEqual(DangerState.None, world.Session.QueryDanger(brehgo).State, "his own passes begin no fight either");
             Assert.AreEqual(new QuestHeard(QuestHeardKind.Window, Brehgo, 2), world.Ask(brehgo), "alive he says what his spirit says");
             Assert.IsTrue(world.Slay(brehgo, null));
         }
@@ -131,6 +134,38 @@ public sealed class QuestScenarioRaisedStoryNpcsRealDataTests
         Replies(cellar, 62);
         Assert.AreEqual(CompanionStanding.Following, cellar.Session.QueryCompanion(virgil).Standing);
         Assert.AreEqual(new QuestHeard(QuestHeardKind.Window, VirgilRaised, 80), cellar.Ask(virgil), "the talk with a follower");
+    }
+
+    /// <summary>The 62 bodies of the installed maps a raise accepts (ledger R6904-2) have an AI tick after it, as 0x4B58C0 queues one. Without <see cref="QuestWorld.UseResidency"/>, which the client always has, none of them would.</summary>
+    [TestMethod, TestCategory("RealData")]
+    [DataRow("void-kerghans castle", 43)]
+    [DataRow("bmc", 8)]
+    [DataRow("wheel clan", 7)]
+    [DataRow("wolf-cave", 1)]
+    [DataRow("crash site cave", 1)]
+    [DataRow("caladons sewers", 1)]
+    [DataRow("ashbury haunted castle", 1)]
+    public void A_raised_body_of_the_map_has_an_ai_tick(string map, int raisable)
+    {
+        if (Root() is not { } root) return;
+        using var world = QuestWorld.Open(root, map, QuestWorld.MapStart(root, map));
+        world.UseResidency(); world.StartRound(); world.StartAi();
+        world.NpcsAct = false;
+        List<string> lame = [];
+        var raised = 0;
+        foreach (var body in world.Ai.Scene.Npcs.Where(npc => AreaNpcWornArt.DeadInData(npc.Row)).ToArray())
+        {
+            // The hero comes near, as he must for the cast: the view loads the sector.
+            world.PanView(body.Origin);
+            world.Frames(3);
+            world.Session.Heal(world.Session.Version, world.LifeOf(body.Entity), new LifeHeal { Full = true, Resurrect = true });
+            if (world.Session.QueryNpcDead(body.Entity)) continue;
+            raised++;
+            world.Frames(100);
+            if (world.Session.QueryAiTick(body.Entity) is null) lame.Add(body.Entity);
+        }
+        Assert.AreEqual(raisable, raised);
+        Assert.AreEqual(0, lame.Count, $"without a tick: {string.Join(", ", lame)}");
     }
 
     private static string? Root()
