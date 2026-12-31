@@ -95,6 +95,17 @@ public sealed class HeroPlaceBackgroundTests
     }
 
     [TestMethod]
+    public void The_light_may_ask_for_the_heros_own_lamp()
+    {
+        using var owner = Owner(68);
+        var asked = 0;
+        owner.HeroLight = () => { asked++; return owner.QueryHeroLight() == LightEmission.None && owner.QueryHeroLife() is not null ? 100 : 200; };
+        Assert.AreEqual(10, owner.QueryHeroStats()!.GetEffective(CharacterStat.Strength));
+        Assert.AreEqual(1, asked, "the lamp's own read of the stats asks no light");
+        Assert.AreEqual(32, Life(owner).MaxHitPoints);
+    }
+
+    [TestMethod]
     public void In_Steamwoven_a_door_never_kills_and_never_heals()
     {
         using var owner = Owner(66);

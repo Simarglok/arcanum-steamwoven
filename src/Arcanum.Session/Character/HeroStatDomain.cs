@@ -62,9 +62,21 @@ internal sealed class HeroStatDomain(SessionCore core, Simulation.Clock.GameCloc
     private CharacterStatContext Context(int poisonLevel, bool crippledLegs, SessionHeroGround ground)
     {
         var background = _hero?.State.Background ?? SessionBackgrounds.None;
-        var dark = background == CharacterStatRules.DarkBackground && Light is { } light && light() < GameSessionOwner.DarkLightBelow;
+        var dark = background == CharacterStatRules.DarkBackground && IsDark();
         return new(Math.Clamp(ground.SectorAptitudeAdjustment, -CharacterStatRules.MaxSectorAptitudeAdjustment, CharacterStatRules.MaxSectorAptitudeAdjustment), poisonLevel, crippledLegs, background,
             _clock.QueryClockSnapshot().Hour, ground.OutdoorTile, ground.NatureTile, _session.HeroTempusFugitShift(), ground.WaterTile, dark);
+    }
+
+    private bool _askingLight;
+
+    // The light at the hero has his own lamp in it, and how bright a worn lamp is follows his aptitude: the host asks the stats while it answers. Those reads take the hero as standing in light, which moves
+    // no point the aptitude is made of.
+    private bool IsDark()
+    {
+        if (_askingLight || Light is not { } light) return false;
+        _askingLight = true;
+        try { return light() < GameSessionOwner.DarkLightBelow; }
+        finally { _askingLight = false; }
     }
 
     /// <summary>
