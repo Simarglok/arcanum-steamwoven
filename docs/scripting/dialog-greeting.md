@@ -172,7 +172,8 @@ AREA map census (`AreaMapConversationOriginalTests`, `DAT_ROOT`): the 35 convers
 
 ## Not ready
 
-- The NPC markers `i:` (the hostile refusal line), `m:` (money request) and `r:` (rumor) stay `UnsupportedGeneratedText` frontiers.
+- An NPC `m:` (money request) or `r:` (rumor) line without its ports or with arguments outside the subset stays an `UnsupportedGeneratedText`
+  frontier; the lines themselves are built (ARC-SCRIPT-1535), as is `i:` (ARC-SCRIPT-1505).
 - The dialog start's hostile refusal (G_rce 1000 and end, 0x412FD0) and the floating greeting outside a conversation
   (0x4132A0, the viewer's `GenericGreeting`) are not built.
 - Floating lines are shown in the conversation panel with the conversation's end, not as speech over the NPC.
