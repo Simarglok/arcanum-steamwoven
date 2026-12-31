@@ -384,6 +384,7 @@ public partial class ViewerToolsApp
                 layer.Bubbles.Clear(); _gameSettings = _gameSettings with { TextDuration = 2 };
                 GD.Print($"ARC-UI-2048 dialog line bubble off the shown map and final-line life PASS npc={entity}");
             }
+            await RefusedBarkSmokeAsync(session, map, entity, Require, string.IsNullOrWhiteSpace(capture) ? null : Capture);
             GD.Print($"ARC-UI-1997 bubbles over objects PASS heroSlot={heroBubble.Slot} lines={heroBubble.Lines.Count} rect={heroBubble.Rect}");
             GD.Print($"ARC-UI-021 native-smoke floaters PASS map={_readyMapName} npc={entity} h={h} npcLines={lines.Length} heroLines={heroLines}"
                 + $" hero={landed.Resolution!.Outcome} texts={texts.Detail} first='{lines[0].Text}' Parity=NOT_VERIFIED");

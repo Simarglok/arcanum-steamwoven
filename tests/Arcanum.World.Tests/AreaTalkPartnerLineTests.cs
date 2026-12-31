@@ -35,11 +35,25 @@ public sealed class AreaTalkPartnerLineTests
                 var refused = s.Say(s.B, listener, strict);
                 Assert.AreEqual(AreaBarkRefusal.CannotSpeak, refused.Refusal, $"to {listener}, flag {strict}");
                 Assert.IsTrue(refused.TurnsToListener, "the display is called with a blank line all the same");
+                Assert.AreEqual(mode == RuleMode.Original, refused.BlanksBubble(s.Session.Rules.Dialog), "the bubble the speaker has goes under the Original rules alone");
             }
             Assert.AreEqual(AreaBarkRefusal.None, s.Say(s.A, s.B, strict).Refusal, $"an NPC that talks to nobody says its line to the partner, flag {strict}");
         }
         Assert.AreEqual(CanSpeakRules.Free, s.CanSpeak.DialogStart(s.SpeakerB), "the hero's own talk");
         Assert.AreEqual(CanSpeakRules.Free, s.CanSpeak.Forecast(s.SpeakerB));
+    }
+
+    // 0x568540: a pick that finds nothing counts as the empty text of a refusal; a line that is said replaces the bubble by itself, and one that is no speaker of the map has none.
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven)]
+    [DataRow(RuleMode.Original)]
+    public void A_pick_that_finds_nothing_blanks_the_bubble_under_the_original_rules(RuleMode mode)
+    {
+        using var s = new Scene(mode);
+        var rules = s.Session.Rules.Dialog;
+        Assert.AreEqual(mode == RuleMode.Original, new AreaBark(AreaBarkRefusal.None, s.SpeakerB, null).BlanksBubble(rules));
+        Assert.IsFalse(s.Say(s.B, Hero, refusesFightOrFlee: false).BlanksBubble(rules), "a said line");
+        Assert.IsFalse(s.Say("nobody", Hero, refusesFightOrFlee: false).BlanksBubble(rules), "not a speaker of the map");
     }
 
     // 0x4AABE0 → 0x413EA0: the line of an NPC that begins to flee, to the one it flees from.
