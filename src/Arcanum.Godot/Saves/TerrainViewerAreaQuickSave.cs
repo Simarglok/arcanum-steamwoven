@@ -70,7 +70,7 @@ public partial class TerrainViewerApp
                 SetQuickStatus((decision.Key == WorldKey.F7 ? "F7 quick save" : "F8 quick load") + " ignored: palette, dialog or UI focus owns input");
                 break;
             case QuickKeyAction.Save:
-                if (!AnotherHasTheTurn) CancelPendingOrder("a quick save"); // R6906-3: F7 leaves the open modes before it saves (0x401834).
+                if (!AnotherHasTheTurn && QuickBusyReason() == QuickBusy.None) CancelPendingOrder("a quick save"); // R6906-3: F7 leaves the open modes before it saves (0x401834).
                 QuickSave(); break;
             case QuickKeyAction.Load: QuickLoad(); break;
         }

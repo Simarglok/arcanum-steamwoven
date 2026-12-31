@@ -819,6 +819,7 @@ Arcanum.TerrainViewer,RepeatAttackClick,,exempt,host
 Arcanum.TerrainViewer,RequestEndGame,,exempt,reference
 Arcanum.TerrainViewer,RequestTalkDialog,,pending,
 Arcanum.TerrainViewer,ResetPanel,,exempt,reference
+Arcanum.TerrainViewer,RightReleaseClosesTarget,,exempt,host
 Arcanum.TerrainViewer,RouteKey,,exempt,reference
 Arcanum.TerrainViewer,RouteOptionsKey,,exempt,host
 Arcanum.TerrainViewer,RouteOrderLineKey,,exempt,host

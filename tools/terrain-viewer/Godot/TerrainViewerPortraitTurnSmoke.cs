@@ -80,7 +80,7 @@ public partial class ViewerToolsApp
             void Closes(string cursor, Func<bool> closed)
             {
                 for (var frame = 0; frame < 20 && !WorldClickInputOpen; frame++) AreaSmokeFrame();
-                if (!HeroInCombatMode) ToggleCombatMode();
+                session.SetCombatMode(session.Version, SessionCombatant.Hero, true, new());
                 var (before, ready) = (session.Version, HeroInCombatMode);
                 RightClick();
                 fact($"a right click closes {cursor} and does nothing else", ready && HeroInCombatMode && session.Version == before && closed() && TargetsMatchStack, $"ready {ready}/{HeroInCombatMode} {Seen()}");
@@ -100,7 +100,12 @@ public partial class ViewerToolsApp
                 Fact($"a right click leaves the cursor of {item} open", _pendingOrder == (follower, type) && TargetModeOpen(InterfaceMode.FollowerOrder));
                 AreaSmokeClick(place);
                 Fact($"the press for {item} waits", _worldRouteClick?.Contains("another participant's turn", StringComparison.Ordinal) == true && _pendingOrder == (follower, type) && TargetModeOpen(InterfaceMode.FollowerOrder));
+                await rightOnPortrait();
+                var menu = _followerPortraits!.MenuShown;
                 var came = Turn(hero: true);
+                // The release that closes the open menu does not reach the game view.
+                await rightOnPortrait();
+                fact($"a right click on the portrait that closes the menu leaves the cursor of {item}", menu && !_followerPortraits.MenuShown && _pendingOrder == (follower, type), $"menu {menu} {Seen()}");
                 fact($"the cursor of {item} is still open when the hero's turn comes", came && _pendingOrder == (follower, type) && TargetModeOpen(InterfaceMode.FollowerOrder), Seen());
                 InventoryKey(Key.J);
                 fact($"a key that opens nothing leaves the cursor of {item} open on the hero's turn", _pendingOrder == (follower, type) && TargetModeOpen(InterfaceMode.FollowerOrder), Seen());
@@ -131,7 +136,7 @@ public partial class ViewerToolsApp
             CancelPendingOrder("the smoke ended");
             if (PickPocketArmed) CancelPickPocket("the smoke ended");
             if (session.QueryCombatRound() is not null) session.EndCombatRound(session.Version);
-            if (HeroInCombatMode) ToggleCombatMode();
+            session.SetCombatMode(session.Version, SessionCombatant.Hero, false, new());
             Follows();
             for (var frame = 0; frame < 40; frame++) AreaSmokeFrame();
         }
