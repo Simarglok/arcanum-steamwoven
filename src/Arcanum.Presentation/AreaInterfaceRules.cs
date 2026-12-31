@@ -45,10 +45,11 @@ public enum AreaOverKeyStep
 /// <param name="Mode">The top mode of the stack.</param>
 /// <param name="Silenced">A character key silenced by the held modifiers.</param>
 /// <param name="Asking">The inventory window asks a question.</param>
+/// <param name="QuickSaveCloses">A window that F7 closes before it saves is open (<see cref="AreaInterfaceWindows.QuickSaveCloses"/>).</param>
 /// <param name="WindowOwn">The key's own window is the open one.</param>
 /// <param name="Focused">The world has the focus and no text field or control of the interface does.</param>
 public readonly record struct AreaOverKeyFacts(bool AnyWindowOpen, bool PanelOutsideStack, InterfaceMode Mode, bool Conversation, bool Pressed,
-    bool Echo, bool OptionsKey = false, bool OptionsTried = false, bool Silenced = false, bool Asking = false, bool InventoryOpen = false,
+    bool Echo, bool OptionsKey = false, bool OptionsTried = false, bool Silenced = false, bool Asking = false, bool QuickSaveCloses = false,
     bool SleepOpen = false, bool SleepActive = false, bool WindowOwn = false, bool WindowActive = false, bool WindowRefusedForHero = false,
     bool Focused = true);
 
@@ -93,8 +94,8 @@ public static class AreaInterfaceRules
         if (key == AreaOverKey.Escape) return AreaOverKeyStep.Menu;
         // ARC-UI-2026 (SA43): the dialog's handler lets the release of O through; the options window opens over any window.
         if (facts.OptionsKey && !facts.OptionsTried && !facts.Asking) return AreaOverKeyStep.Options;
-        // ARC-DEV-323 (SL12; 0x401834): no window takes F7, so the quick save goes on over the steal window.
-        if (key == AreaOverKey.QuickSave && !facts.Conversation && facts.InventoryOpen && InterfaceModes.QuickSaveClosesWindow(facts.Mode))
+        // ARC-DEV-323 (SL12; 0x401834): no window of the inventory family takes F7, so the quick save goes on over it, a cursor or a question over the window included.
+        if (key == AreaOverKey.QuickSave && !facts.Conversation && facts.QuickSaveCloses)
             return AreaOverKeyStep.QuickSave;
         if (facts.Conversation || !facts.Pressed || facts.Echo || facts.Silenced) return AreaOverKeyStep.NotTaken;
         if (key == AreaOverKey.Digit) return facts.Asking ? AreaOverKeyStep.NotTaken : AreaOverKeyStep.Hotkey;

@@ -134,14 +134,14 @@ public static class InterfaceModes
     public static bool LeavePopsAgain(InterfaceMode from) => from is InterfaceMode.SpellTarget or InterfaceMode.SkillTarget;
 
     /// <summary>
-    /// ARC-DEV-323 (ledger SL12; main loop 0x401834 to 0x401851): the window modes over which the F7 quick save goes on. The F7 branch
-    /// takes the key past every window (the inventory handler 0x573850 answers 0 to a key record, and its overlay window has no consume-all
-    /// flag), pops the mode stack twice and then saves; the pop leaves the steal mode (11), whose leave case is the inventory close
-    /// (0x573440, <see cref="LeaveClosesWindow"/>), and that close ends no goal, so a hero walking to a pocket keeps walking and the save
-    /// holds the theft. Only the steal window is built; the other modes' leave cases (the inventory 8 and loot 10 close the same way) and
-    /// the dialog's key hook are not read for F7 yet, so F7 stays refused over them.
+    /// ARC-DEV-323, ARC-UI-6914 (ledger SL12, R6914-1 to R6914-5; main loop 0x401834 to 0x401851): the window modes over which the F7 quick save goes on, the whole
+    /// inventory family (own list 8, barter 4, loot 10, steal 11, item services 19 and 20). The F7 branch takes the key past these windows (their handler 0x573850 answers 0 to
+    /// a key record), pops the mode stack twice and then saves. No leave case refuses, and the two pops take a target cursor or a quantity question over the window with it
+    /// (<see cref="LeavePopsAgain"/>). The close (0x573440) ends no goal, so a save over the steal window holds the theft that walks. The dialog's hook takes every key but Escape
+    /// and O, so F7 does nothing in a talk. Not read for F7: the logbook, sheet, schematic, reading and sleep windows.
     /// </summary>
-    public static bool QuickSaveClosesWindow(InterfaceMode mode) => mode == InterfaceMode.Steal;
+    public static bool QuickSaveClosesWindow(InterfaceMode mode) => mode is InterfaceMode.Inventory or InterfaceMode.Barter or InterfaceMode.Loot
+        or InterfaceMode.Steal or InterfaceMode.InventoryKind5 or InterfaceMode.InventoryKind6;
 
     /// <summary>
     /// True when the opener of <paramref name="mode"/> refuses for this hero (SA52). A dead hero is refused by the logbook, character,

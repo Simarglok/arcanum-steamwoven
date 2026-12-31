@@ -69,30 +69,52 @@ public partial class TerrainViewerApp
             case QuickKeyAction.Ignored:
                 SetQuickStatus((decision.Key == WorldKey.F7 ? "F7 quick save" : "F8 quick load") + " ignored: palette, dialog or UI focus owns input");
                 break;
-            case QuickKeyAction.Save:
-                if (!AnotherHasTheTurn && QuickBusyReason() == QuickBusy.None) CloseTargetCursor("a quick save"); // R6906-3, R6910-2: F7 leaves the open modes before it saves (0x401834).
-                QuickSave(); break;
+            case QuickKeyAction.Save: QuickSaveByPlayer(); break;
             case QuickKeyAction.Load: QuickLoad(); break;
         }
         return true;
     }
 
-    /// <summary>
-    /// ARC-DEV-323 (SL12): F7 with the steal window open. The original's F7 branch pops the interface stack twice before it saves (0x401834 to 0x40183B): the first
-    /// pop leaves the steal mode, whose leave case closes the window (0x573440), the second is a pop at the base. The close ends no goal, so the save holds a theft that
-    /// walks (<see cref="EndInventory"/>); the window itself is not saved (the interface is not), and the loaded game shows none. The viewer's busy refusal comes first
-    /// and leaves the window open; a refusal inside the save itself comes after the close, as the original closes before it saves. The key acts on its release as everywhere (<see cref="QuickKeyGate"/>); the window is no text focus, as the original's F7 has no such guard.
-    /// </summary>
+    /// <summary>F7 with a window of the inventory family open (SL12, R6914-1), with or without a cursor or a question over it. The key acts on its release as everywhere
+    /// (<see cref="QuickKeyGate"/>); the window is no text focus, as the original's F7 has no such guard.</summary>
     private void RouteQuickSaveOverWindow(WorldKeyDecision decision)
     {
         if (!QuickKeysActive) return;
         var action = _quickKeys.Route(WorldKey.F7, decision.Pressed, decision.Echo, _worldFocused);
-        if (action == QuickKeyAction.Ignored) { SetQuickStatus("F7 quick save ignored: the window is not focused"); return; }
-        if (action != QuickKeyAction.Save) return;
+        if (action == QuickKeyAction.Ignored) SetQuickStatus("F7 quick save ignored: the window is not focused");
+        else if (action == QuickKeyAction.Save) QuickSaveByPlayer();
+    }
+
+    /// <summary>
+    /// The player's quick save, by F7 or by the pad's line of the in-play menu: the refusals, then the open modes close, then the save (0x401834 to 0x401851). A refusal
+    /// leaves every window and cursor open; one inside the save itself comes after the close, as the original closes before it saves.
+    /// </summary>
+    private void QuickSaveByPlayer()
+    {
         var busy = QuickBusyReason();
-        if (busy != QuickBusy.None) { SetQuickStatus("F7 save refused: " + Describe(busy)); return; }
-        EndInventory();
+        var refusal = AreaQuickSave.KeyRefusal(HeroDownState().Dead, AnotherHasTheTurn, busy);
+        if (refusal != QuickSaveRefusal.None)
+        {
+            SetQuickStatus("F7 save refused: " + AreaQuickSave.Describe(refusal, busy));
+            if (refusal == QuickSaveRefusal.AnotherTurn) PostMessage(AreaSaveMessages.Note(SaveMessageTexts(), AreaSaveMessages.SaveRefusedInRound), "save note");
+            return;
+        }
+        CloseModesForQuickSave();
         QuickSave();
+    }
+
+    /// <summary>What the original's two mode pops take off: a window of the inventory family with what stands over it, or a target cursor over the world. Each window ends by its own
+    /// close, so an open question moves nothing, finished trades stay, the lid of a container closes and a theft that walks goes on (<see cref="EndInventory"/>). An item held in a
+    /// window never left its holder; one on the game cursor goes back in the save (<see cref="SaveGame"/>). The windows are not saved.</summary>
+    private void CloseModesForQuickSave()
+    {
+        var window = _interfaceWindows.QuickSaveCloses;
+        if (InventoryOpen) EndInventory();
+        if (BarterOpen) EndBarter();
+        if (ItemServiceOpen) EndItemService();
+        CloseTargetCursor("a quick save");
+        // The save's preview is the game view (SL8): the frame on screen still shows the closed window.
+        if (window && DisplayServer.GetName() != "headless") RenderingServer.ForceDraw(false);
     }
 
     private protected QuickBusy QuickBusyReason() => AreaQuickSave.Busy(new(
@@ -117,7 +139,7 @@ public partial class TerrainViewerApp
         await NextDrawnFrame();
         if (_exiting || !QuickKeysActive || _mainMenu is null) return;
         EndMainMenu("quick save");
-        QuickSave();
+        QuickSaveByPlayer();
     }
 
     /// <summary>Saves the session into the save list: <paramref name="name"/> is the save to write, or null for a new numbered save.

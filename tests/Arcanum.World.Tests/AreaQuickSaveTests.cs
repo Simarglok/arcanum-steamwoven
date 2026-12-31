@@ -37,6 +37,18 @@ public sealed class AreaQuickSaveTests
     // ARC-UI-011: the main menu's placeholder session has no hero tables; a hero save loaded from the menu takes the game-wide
     // experience data of a ready hero load, a save without a hero does not, and a running session's own tables win.
     [TestMethod]
+    public void ThePlayersQuickSaveIsRefusedForADeadHeroAnothersTurnAndABusyHost()
+    {
+        Assert.AreEqual(QuickSaveRefusal.None, AreaQuickSave.KeyRefusal(false, false, QuickBusy.None));
+        Assert.AreEqual(QuickSaveRefusal.HeroDead, AreaQuickSave.KeyRefusal(true, true, QuickBusy.MapLoading));
+        Assert.AreEqual(QuickSaveRefusal.AnotherTurn, AreaQuickSave.KeyRefusal(false, true, QuickBusy.MapLoading));
+        Assert.AreEqual(QuickSaveRefusal.Busy, AreaQuickSave.KeyRefusal(false, false, QuickBusy.MapLoading));
+        Assert.AreEqual("another map is loading", AreaQuickSave.Describe(QuickSaveRefusal.Busy, QuickBusy.MapLoading));
+        Assert.AreEqual("the hero is dead", AreaQuickSave.Describe(QuickSaveRefusal.HeroDead, QuickBusy.None));
+        Assert.AreEqual("another participant has the turn", AreaQuickSave.Describe(QuickSaveRefusal.AnotherTurn, QuickBusy.None));
+    }
+
+    [TestMethod]
     public void A_hero_save_loaded_under_a_heroless_session_takes_the_menus_experience_tables()
     {
         var experience = SessionExperienceRules.Create(Arcanum.Simulation.Character.ExperienceTable.Create(Enumerable.Range(1, 51).Select(level => 1000 * (level - 1)).ToArray()),

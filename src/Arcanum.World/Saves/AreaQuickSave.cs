@@ -14,6 +14,9 @@ public sealed record AreaQuickLoadResult(GameSessionOwner? Owner, SaveSlotReadRe
 /// <summary>ARC-DEV-4423: why a save or load is refused before the session is touched.</summary>
 public enum QuickBusy { None, NoActor, Lifecycle, TransferPending, MapLoading, LoadPending }
 
+/// <summary>Why the player's quick save is refused before anything closes (<see cref="AreaQuickSave.KeyRefusal"/>).</summary>
+public enum QuickSaveRefusal { None, HeroDead, AnotherTurn, Busy }
+
 /// <summary>ARC-DEV-4423: the facts of the host <see cref="AreaQuickSave.Busy"/> decides from.</summary>
 public readonly record struct SaveBusyFacts(bool HasActor, bool Lifecycle, bool MapLoading, bool LoadPending, bool TransferPending);
 
@@ -38,6 +41,21 @@ public static class AreaQuickSave
         : facts.LoadPending ? QuickBusy.LoadPending
         : facts.TransferPending ? QuickBusy.TransferPending
         : QuickBusy.None;
+
+    /// <summary>R6914-6: a quick save of the player's is refused first and closes the open windows only then: a dead hero, another participant's turn in a round,
+    /// and what makes the host itself busy (project).</summary>
+    public static QuickSaveRefusal KeyRefusal(bool heroDead, bool anotherHasTheTurn, QuickBusy busy) =>
+        heroDead ? QuickSaveRefusal.HeroDead
+        : anotherHasTheTurn ? QuickSaveRefusal.AnotherTurn
+        : busy != QuickBusy.None ? QuickSaveRefusal.Busy
+        : QuickSaveRefusal.None;
+
+    public static string Describe(QuickSaveRefusal refusal, QuickBusy busy) => refusal switch
+    {
+        QuickSaveRefusal.HeroDead => "the hero is dead",
+        QuickSaveRefusal.AnotherTurn => "another participant has the turn",
+        _ => Describe(busy),
+    };
 
     public static string Describe(QuickBusy busy) => busy switch
     {

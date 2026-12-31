@@ -78,6 +78,16 @@ public sealed class AreaInterfaceWindows : IInterfaceModeObserver
         }
     }
 
+    /// <summary>A window that F7 closes before it saves is open (<see cref="InterfaceModes.QuickSaveClosesWindow"/>), also when a target cursor or the quantity question stands over it.</summary>
+    public bool QuickSaveCloses
+    {
+        get
+        {
+            foreach (var mode in WindowModes) if (InterfaceModes.QuickSaveClosesWindow(mode) && Stack.Contains(mode)) return true;
+            return false;
+        }
+    }
+
     /// <summary>ARC-DEV-111 (MIG16 S4, SA44): the game view (clicks, hover, the right release) acts only in modes 0, 1, 2, 3, 16 and 18, and
     /// does nothing while another participant has the turn in a round; in every other mode the window owns the mouse.
     /// <paramref name="dialogOwnsMouse"/>: a host whose dialog panel keeps the mouse although the original's game view still acts in

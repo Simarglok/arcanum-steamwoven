@@ -364,6 +364,7 @@ public partial class ViewerToolsApp
             // ARC-DEV-306 (SM23 item steps, B31, B32, B41): the inventory window and the bars through real pointer events.
             await RunInventoryItemStepsAsync(steps);
             await RunQuantityStillStepsAsync(steps);
+            await RunQuickSaveWindowStepsAsync(steps);
 
             GD.Print("ARC-DEV-111 native-smoke inv-ui PASS " + System.Text.Json.JsonSerializer.Serialize(new { Steps = steps }));
         }

@@ -30,6 +30,19 @@ public partial class ViewerToolsApp
         OpenSheet();
         require(SheetOpen, "the sheet opened");
         Refused("over the sheet");
+        // F7 saves nothing on another's turn and leaves the inventory open under it (R6914-6).
+        EndSheet();
+        OpenInventory();
+        require(InventoryOpen, "the inventory opened");
+        foreach (var where in new[] { "over the inventory", "over the world" })
+        {
+            var before = State();
+            _quickSaveStatus = null;
+            QuickKey(Key.F7);
+            require(State() == before && _quickSaveStatus?.StartsWith("F7 save refused", StringComparison.Ordinal) == true, $"F7 does nothing on another's turn {where}: {before} -> {State()} {_quickSaveStatus}");
+            if (InventoryOpen) EndInventory();
+        }
+        OpenSheet();
         // LB and RB of the pad do as little, and so does View over the world.
         void PadRefused(string screen, Action press)
         {
