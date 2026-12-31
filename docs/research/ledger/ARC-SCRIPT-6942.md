@@ -21,7 +21,7 @@ who wears the medallion goes to the map 5042 + c. The last tiles of that map hav
 | R6942-3 | the end of the test, 2698 | It asks for the medallion only. A hero without the five spells gets the flag and the reputation, no mastery, and 2615 closes the portal for good | in the original's data; fixed in both modes, [script repairs](../../formats/data-fixes.md#scripts) |
 | R6942-4 | a second medallion while a test is pending | The replies to the line of the unanswered offer do not ask flag 2411. With two medallions the end gives both flags and both reputations, and the mastery of the lower college, whichever is worn | in the original's data; [#6961](https://github.com/Simarglok/arcanum-steamwoven/issues/6961), the scenario holds it |
 | R6942-5 | the stones of college 0 | They are dead critters in the map's data. The slide of a push (0x42FA50) moves its object by 0x43E770, whose notification (0x444270) runs the tile's script for type 15 or 16 with no life test. Ours dropped the notice of a dead one, so the way did not open | reconstruction slip, fixed |
-| R6942-6 | after the test | 2411 is clear, so another master offers its test again and gives its medallion; 2615 keeps the portal closed, and the mastery refuses a second college | in the original's data, kept |
+| R6942-6 | after the test | 2411 is clear, so the masters, the hero's own too, offer their test again and give a medallion; 2615 keeps the portal closed, and the mastery refuses a second college | in the original's data, kept |
 
 **Both rule modes** (owner decision 2027-01-01, no switch):
 

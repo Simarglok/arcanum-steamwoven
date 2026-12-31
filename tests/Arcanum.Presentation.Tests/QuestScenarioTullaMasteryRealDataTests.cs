@@ -54,6 +54,10 @@ public sealed class QuestScenarioTullaMasteryRealDataTests
         t.Wear(college);
         t.PassTest(college);
         Assert.AreEqual(TullaMastery.StateOf(college, $"{college}", pending: false, done: true), t.State);
+        // As installed the master offers the test again; the portal is closed.
+        Assert.IsTrue(t.Ask(college, TullaMastery.Yes(college)) is var again && again.Intersect(TullaMastery.Offers(college)).Any(), $"asked again: {string.Join(",", again)}");
+        Assert.IsFalse(t.WalkInPortal(), "the portal is closed");
+        Assert.AreEqual(college, t.Mastered);
         // The numbers of the mastery: half the cost rounded up, half as many payments for the upkeep.
         t.World.UseSpells();
         var facts = new SpellTimeFacts(true, t.Mastered);
@@ -97,8 +101,7 @@ public sealed class QuestScenarioTullaMasteryRealDataTests
         Assert.AreEqual((run.Cost, (run.Cost + 1) / 2), (before.Cost, after.Cost), "the cast");
         Assert.AreEqual(before.Upkeep, after.Upkeep, "one payment of the upkeep");
         Assert.AreEqual(2.0, (double)after.Ms / before.Ms, 0.02, "the time between two payments");
-        // Asked again, the master offers nothing. Another master gives its medallion (as installed), and it opens no portal.
-        Assert.IsFalse(t.Ask(Phantasm, TullaMastery.Yes(Phantasm)).Intersect(TullaMastery.Offers(Phantasm)).Any());
+        // As installed another master gives its medallion, and it opens no portal.
         t.Ask(Divination, TullaMastery.Yes(Divination));
         Assert.IsTrue(t.Medallion(Divination), "the test is over, so another master offers its own");
         t.Session.Unequip(t.Session.Version, EquipmentSlot.Medallion, t.World.Inventory.InsertCheck, t.World.Inventory.ItemScripts(t.Session));
