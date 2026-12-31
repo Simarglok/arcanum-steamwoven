@@ -113,7 +113,7 @@ A row names where to begin, not every file. A row that sends you to the wrong pl
 
 | Behaviour | Formula | State | Host | Window | Contract |
 | --- | --- | --- | --- | --- | --- |
-| Which NPCs the AI runs, and when each has its turn | `SchedulerRules` | `GameSessionAi` | `AreaAiHost`, `AreaAiMovers`, `AreaAiHostRoster`, `AreaAiHostSlot`, `AreaAiHostSchedule` | `TerrainViewerAi` | [ai-scheduler](../world/ai-scheduler.md) |
+| Which NPCs the AI runs, and when each has its turn | `SchedulerRules` | `GameSessionAi` | `AreaAiHost`, `AreaAiMovers`, `AreaAiHostRoster`, `AreaAiHostSlot`, `AreaAiHostSchedule`, `AreaAiHostFollowerTicks` | `TerrainViewerAi` | [ai-scheduler](../world/ai-scheduler.md) |
 | An NPC's chosen action step by step (goal run); its body's clip | `ExecutorRules`, `ExecutorActionGoals`, `GoalRunTable` | `GameSessionGoals`, `GameSessionExecutor` | `AreaAiHostRuns`, `AreaAiHostActionClips`, `GoalStepper` | `ViewerBodies` | [ai-executor](../world/ai-executor.md) |
 | Friend or enemy, flight, witnesses | `HostilityRules`, `DangerRules`, `MoraleRules`, `GuardWitnessRules` | `GameSessionHostility`, `GameSessionDanger`, `GameSessionMorale` | `AreaAiHostDanger`, `AreaAiHostStruck`, `AreaAiHostPerception`, `AreaGuardWitnesses` | `TerrainViewerGuardWitnesses` | [ai-hostility](../world/ai-hostility.md) |
 | An NPC in a fight: weapon, spells, help | `SupportRules`, `ActionLists`, `AiAttackSwing` | `GameSessionSupport`, `GameSessionNpcAttack`, `SessionSpellCasterAi` | `AreaAiHostAttack`, `AreaAiHostSupport`, `AreaAiHostCasting`, `AreaAiHostThrows` | - | [ai-support](../world/ai-support.md) |
