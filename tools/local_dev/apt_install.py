@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -20,8 +21,8 @@ from typing import Callable, Sequence
 
 PROGRAMS = {"ffmpeg": ("ffmpeg", "ffprobe"), "imagemagick": ("magick",)}  # package -> the programs the tests look for
 MIRRORS = Path("/etc/apt/apt-mirrors.txt")  # the runner image's list, one `URL<tab>priority:N` a line
-SLOW_MIRROR = "azure."  # the first of the list, the one that was slow
-TRIES = ((60, True), (90, False), (90, True))  # seconds for index and packages together, and whether the slow mirror is in the list
+PRIORITY = re.compile(r"\bpriority:(\d+)")  # apt asks the lowest number first: the mirror of the runner's cloud, Azure or EC2
+TRIES = ((60, True), (90, False), (90, True))  # seconds for index and packages together, and whether the runner's first mirror is in the list
 UNPACK_SECONDS = 90  # without network; 17 s for FFmpeg and its 80 libraries
 Run = Callable[[Sequence[str], float, str | None], int]
 
@@ -31,10 +32,14 @@ def run(command: Sequence[str], seconds: float, text: str | None = None) -> int:
     return subprocess.run(["sudo", "timeout", "-k", "5", f"{seconds:.0f}", *command], input=text, text=True, stdout=subprocess.DEVNULL if text else None).returncode
 
 
-def without_slow(mirrors: str) -> str:
-    """The list without the slow mirror; unchanged when nothing else is in it."""
-    rest = [line for line in mirrors.splitlines(True) if SLOW_MIRROR not in line]
-    return "".join(rest) if any(line.strip() and not line.startswith("#") for line in rest) else mirrors
+def without_first(mirrors: str) -> str:
+    """The list without the mirror apt asks first, whatever its name; unchanged when it is the only one."""
+    lines = mirrors.splitlines(True)
+    listed = [line for line in lines if line.strip() and not line.startswith("#")]
+    if len(listed) < 2:
+        return mirrors
+    first = min(listed, key=lambda line: int(found[1]) if (found := PRIORITY.search(line)) else sys.maxsize)
+    return "".join(line for line in lines if line is not first)
 
 
 def download(package: str, seconds: float, call: Run, clock: Callable[[], float]) -> bool:
@@ -49,9 +54,9 @@ def download(package: str, seconds: float, call: Run, clock: Callable[[], float]
 def install(package: str, call: Run = run, mirrors: Path = MIRRORS, clock: Callable[[], float] = time.monotonic,
             which: Callable[[str], str | None] = shutil.which) -> int:
     listed = mirrors.read_text(encoding="utf-8") if mirrors.is_file() else None
-    for number, (seconds, slow) in enumerate(TRIES, 1):
+    for number, (seconds, whole) in enumerate(TRIES, 1):
         if listed is not None and number > 1:
-            call(("tee", str(mirrors)), 5, listed if slow else without_slow(listed))
+            call(("tee", str(mirrors)), 5, listed if whole else without_first(listed))
         start = clock()
         done = download(package, seconds, call, clock)
         print(f"apt_install: {package}, download {number} of {len(TRIES)}: {'done' if done else 'FAILED'} after {clock() - start:.0f} s (limit {seconds} s)", flush=True)

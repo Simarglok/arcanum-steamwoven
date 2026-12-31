@@ -47,7 +47,7 @@ class AptInstallTests(unittest.TestCase):
         self.assertEqual(self.lists, [LIST])
         self.assertEqual(self.now, 15)
 
-    def test_a_slow_download_is_tried_again_without_the_slow_mirror_and_then_with_it(self) -> None:
+    def test_a_slow_download_is_tried_again_without_the_first_mirror_and_then_with_it(self) -> None:
         self.assertEqual(self.install(slow_downloads=1), 0)
         self.assertEqual(self.lists, [LIST, LIST.splitlines(True)[1]])
         self.assertEqual(self.install(slow_downloads=2), 0)
@@ -64,9 +64,15 @@ class AptInstallTests(unittest.TestCase):
         self.assertEqual(self.install(programs=("ffmpeg",)), 1)
         self.assertIn("without ffprobe", self.out.getvalue())
 
-    def test_a_list_with_only_the_slow_mirror_stays(self) -> None:
+    def test_the_first_mirror_is_left_out_whatever_its_name_and_place(self) -> None:
+        second = LIST.splitlines(True)[1]
+        ec2 = "http://us-west-2.ec2.archive.ubuntu.com/ubuntu/\tpriority:1\n"
+        self.assertEqual(apt_install.without_first(ec2 + second), second)
+        self.assertEqual(apt_install.without_first(second + ec2), second)
+
+    def test_a_list_with_only_one_mirror_stays(self) -> None:
         only = "# mirrors\n" + LIST.splitlines(True)[0]
-        self.assertEqual(apt_install.without_slow(only), only)
+        self.assertEqual(apt_install.without_first(only), only)
 
     def test_every_installation_of_the_workflow_uses_it_with_a_limit_above_its_own(self) -> None:
         text = WORKFLOW.read_text(encoding="utf-8")

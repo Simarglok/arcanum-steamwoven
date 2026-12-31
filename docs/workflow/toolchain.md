@@ -1921,8 +1921,8 @@ The logs of a public repository can be read by anyone, so a workflow has only th
 actions pinned to a commit hash. A download has a fixed version and its SHA-256 checked in the next line (Godot), Python packages come only through the
 `requirements.lock` files with their hashes, .NET packages through the lock files; FFmpeg and ImageMagick are the signed packages of the runner's Ubuntu.
 `tools/local_dev/apt_install.py` installs those two (ARC-DEV-6662). In 119 runs of 2026-12-30 the FFmpeg step took 14 s in the median and 27 s at the 90th percentile,
-but once 594 s, and the day before it twice used up the job: the runner's Azure mirror then gives 20 to 130 KB/s for 66 MB. So a download has 60 s, then 90 s from
-Ubuntu's own mirror, then 90 s from the whole list again; after that, or when `ffmpeg`, `ffprobe` or `magick` is missing, the job fails at that step within 6 minutes
+but once 594 s, and the day before it twice used up the job: the runner's first mirror (Azure's; some runners have EC2's) then gives 20 to 130 KB/s for 66 MB. So a download has 60 s, then 90 s without
+that first mirror, then 90 s from the whole list again; after that, or when `ffmpeg`, `ffprobe` or `magick` is missing, the job fails at that step within 6 minutes
 and no test skips itself unseen. `github-tests` then has no answer about the commit: `gh run rerun ID --failed`.
 A step runs only the commands `tools.local_dev.test_github_compare` lists; it
 fails for a workflow file that breaks one of these. Never print the environment in a step.
