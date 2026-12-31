@@ -12,3 +12,5 @@ A right click on the game bar now does what one over the world does, only the he
 | 6 | In combat mode, with no enemy near, right-click on a follower's portrait. | The menu opens and combat mode ends. | open |
 | 7 | In combat mode drag a spell or a skill from one hotkey slot to another with the right button. | The slot's entry moves and combat mode stays. | open |
 | 8 | Press F10 to hide the bars, press R and right-click on an empty slot of the small hotkey window. | Combat mode ends. | open |
+| 9 | In combat mode, with no enemy near, drag an item from a hotkey slot with the right button and let it go on the bar beside the slots. | The item is back on its slot and combat mode ends. | open |
+| 10 | On a Mac: in combat mode Ctrl+click on the bar and on a follower's portrait. | Combat mode stays on. | open |

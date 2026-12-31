@@ -59,7 +59,12 @@ public partial class ViewerToolsApp
                 await RightAsync(view.SlotCentreForSelfTest(5), GetViewport().GetVisibleRect().Size / 2);
                 fact($"{bars}: a drag off the bar empties the entry and leaves the cursor", Armed() && Entry(5).IsEmpty, Seen());
                 CancelTargetModes("the smoke goes on");
-                foreach (var (place, at) in BarPlaces(view, hidden)) await BarReleaseActsAsync(session, turn, fact, $"{bars}, {place}", at);
+                RefreshFollowerPortraits();
+                await FramesAsync(2);
+                var toggle = _followerPortraits?._toggle;
+                fact($"{bars}: the portraits' show/hide button is there", toggle is not null, Seen());
+                foreach (var (place, at) in BarPlaces(view, hidden).Concat(toggle is null ? [] : [("the portraits' show/hide button", toggle.GetGlobalTransformWithCanvas() * (toggle.Size / 2))]))
+                    await BarReleaseActsAsync(session, turn, fact, $"{bars}, {place}", at);
                 await BarReleaseStopsWalkAsync(session, map, fact, bars, view.SlotCentreForSelfTest(3));
                 if (!hidden) await BarPressClosesWindowAsync(session, fact);
                 Round(session);
@@ -100,6 +105,8 @@ public partial class ViewerToolsApp
         fact($"{place}: a right click on another's turn leaves combat mode on", HeroInCombatMode && AnotherHasTheTurnForSmoke, Seen());
         turn(true);
         await ReadyAsync();
+        await RightAsync(at, at, ctrl: true);
+        fact($"{place}: a Ctrl+click, macOS' left click, leaves combat mode on", HeroInCombatMode, Seen());
         await RightAsync(at, at);
         fact($"{place}: on the hero's turn it leaves combat mode, and nobody turns", !HeroInCombatMode && !HeroTurning && _worldActor.State.Facing == facing, Seen());
         EndRound(session);
@@ -209,12 +216,12 @@ public partial class ViewerToolsApp
     private async Task FramesAsync(int count) { for (var i = 0; i < count; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
 
     /// <summary>A right click through the window's input: down at one point, up at another.</summary>
-    private async Task RightAsync(Vector2 from, Vector2 to)
+    private async Task RightAsync(Vector2 from, Vector2 to, bool ctrl = false)
     {
         foreach (var (at, down) in new[] { (from, true), (to, false) })
         {
             GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at }, inLocalCoords: true);
-            GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = down, Position = at, GlobalPosition = at, ButtonMask = down ? MouseButtonMask.Right : 0 }, inLocalCoords: true);
+            GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = down, CtrlPressed = ctrl, Position = at, GlobalPosition = at, ButtonMask = down ? MouseButtonMask.Right : 0 }, inLocalCoords: true);
             await FramesAsync(1);
         }
     }

@@ -40,7 +40,7 @@ public partial class ViewerToolsApp
             // R6917-4: the release that opens the menu on the hero's turn reaches the game view, which leaves combat mode, and the round ends with it. The steps go on in a new one.
             if (hero)
             {
-                fact($"a right click on the portrait opens the menu of {item} and leaves combat mode", _followerPortraits!.MenuShown && !HeroInCombatMode, Seen());
+                fact($"a right click on the portrait opens the menu of {item} and leaves combat mode, and nobody turns", _followerPortraits!.MenuShown && !HeroInCombatMode && !HeroTurning, Seen());
                 if (session.QueryCombatRound() is null) session.StartCombatRound(session.Version, world);
                 Turn(hero: true);
                 RefreshFollowerPortraits();

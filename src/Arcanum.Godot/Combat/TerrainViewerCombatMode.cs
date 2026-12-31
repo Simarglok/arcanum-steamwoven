@@ -20,7 +20,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private protected string _combatModeNotice = "R toggles combat mode, a right click leaves it";
-    // A right press the world took (a macOS Ctrl+click): its release does nothing more.
+    // A macOS Ctrl+click, or a right release something else took: the release does nothing more.
     private bool _rightPressTaken;
     private (ObjectMark Session, long Revision, string Text)? _combatModeStatus;
 
@@ -52,7 +52,11 @@ public partial class TerrainViewerApp
     {
         if (_followerPortraits is { MenuShown: true } menu) menu.CloseMenu();
         else WorldObservation(() => { if (!WorldRightRelease(screen)) GameCursorRightRelease(); });
+        _rightPressClosedWindow = false;
     }
+
+    // The portraits' strip keeps the release of its own press; one of a Ctrl+click (macOS' left click) or one a hotkey slot took is none here.
+    private void PortraitRightRelease(Vector2 screen) { if (!_rightPressTaken) GameViewRightRelease(screen); }
 
     /// <summary>
     /// The game view's mouse right release under the world press's guards: it closes an open target cursor and does nothing else (<see cref="RightReleaseClosesTarget"/>, then true); a follower's open menu takes no release.
@@ -88,15 +92,10 @@ public partial class TerrainViewerApp
     /// </summary>
     private void PassBarRightButton(InputEventMouseButton right)
     {
-        if (right.Pressed)
-        {
-            (_rightPressTaken, _rightPressClosedWindow) = (false, HandleRightPressOverWindow(right.Position, right.CtrlPressed));
-            _rightPressOnBar = _rightPressClosedWindow || !right.CtrlPressed && BarTakesPointer(right.Position);
-            return;
-        }
-        if (!_rightPressOnBar) return;
-        _rightPressOnBar = false;
-        GameViewRightRelease(right.Position);
+        var passes = !right.Pressed && _rightPressOnBar;
+        if (right.Pressed) (_rightPressTaken, _rightPressClosedWindow) = (right.CtrlPressed, HandleRightPressOverWindow(right.Position, right.CtrlPressed));
+        _rightPressOnBar = right.Pressed && (_rightPressClosedWindow || !right.CtrlPressed && BarTakesPointer(right.Position));
+        if (passes) GameViewRightRelease(right.Position);
     }
 
     // The shown bar's strips with their parts, and what stands over them or in their place: the combat panel, the hidden bar's hotkey window, message popup and compact gauges.
