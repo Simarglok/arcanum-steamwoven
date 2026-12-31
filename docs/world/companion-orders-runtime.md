@@ -201,7 +201,8 @@ The portrait strip gets the mouse before the turn test of the game view, so the 
 - **Walk and Attack** open the target cursor (mode 18). Its press is the world's and waits for the hero's turn (`GameViewActs`); the cursor stays open over the change of turn. No key closes it while another has the turn; on the hero's turn any key but a bare modifier or Escape does, a rule of the project ([#6906](https://github.com/Simarglok/arcanum-steamwoven/issues/6906)).
 - **The follower's own turn**: Back Off, Spread Out and Wait end the attack it is making, Stay Close does not; the AI pass after the order may choose again. A follower who has no turn starts nothing and pays nothing.
 - **Gamepad**: the page of the companions follows the menu for one companion and the keys for "Everyone" (`PadCompanionFacts.HeldBy`).
-- **Tests**: `InterfaceModeStackTests`, `AreaInterfaceWindowsTests`, `AreaAiFollowerTests`, `PadCompanionsPageTests`; the stages `companion-click` (its last part) and `pad`.
+- **Tests**: `InterfaceModeStackTests`, `AreaInterfaceWindowsTests`, `AreaAiFollowerTests`, `PadCompanionsPageTests`; the stages `companion-click` (its part 14) and `pad`.
+- **The mouse after the gamepad** ([#6908](https://github.com/Simarglok/arcanum-steamwoven/issues/6908)): the pad's HUD hides the strip and the first frame with the mouse in hand shows it again, in a round, after one and when the follower left and came back meanwhile (part 15 of `companion-click`).
 
 ## Typed order line (ARC-UI-2305)
 
