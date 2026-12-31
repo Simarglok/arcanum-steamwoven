@@ -18,7 +18,6 @@ public sealed partial class DialogConversation
     /// The first test of the reply step (0x413130, ledger R6888-3): a reply picked from an NPC that can no longer speak (dead, unconscious, asleep, stunned, fighting, busy) runs no action and brings no line; the talk ends as
     /// a reply with the response 0 ends it (state 1: 0x567E30 closes the dialog and 0x568480 runs the dialog script from the line after its dialog action). A reply of a generated screen is asked too. False when the talk ended or failed.
     /// </summary>
-    [OriginalFunction(0x413130, OriginalFunctionScope.Partial)]
     private bool NpcStillSpeaks()
     {
         if (_ports.Speech is not { } port) return true;
