@@ -64,7 +64,7 @@ public static class LifeLimits
     public const int MaxPoisonLevel = 1000;
     /// <summary>Scarring effects kept per critter; a scar beyond this is reported, not added.</summary>
     public const int MaxScars = 64;
-    /// <summary>Bound of the stored hit-point and fatigue points (each counts four).</summary>
+    /// <summary>Bound of the magnitude of the stored hit-point and fatigue points (each counts four; an NPC's may be negative).</summary>
     public const int MaxPoolPoints = 5000;
     /// <summary>Bound of the magnitude of the stored hit-point and fatigue adjustments.</summary>
     public const int MaxPoolAdjustment = 5000;

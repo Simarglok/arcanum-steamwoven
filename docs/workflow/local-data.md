@@ -41,6 +41,25 @@ updated.
 owner, who decides. A missing place is skipped. A place that macOS keeps closed to the terminal prints as `unreadable`,
 not as 0.
 
+## Protected working data (ARC-DEV-6941)
+
+[`tools/local_dev/protected_data.json`](../../tools/local_dev/protected_data.json) is the one list of working data that no
+clean-up command removes or moves, each entry with its reason. `./arcanum tidy --task`, `tidy --kit-copies` and
+`local-sweep` all read it, in the dry run too. Owner decision 2027-01-01 («да, удаляй всё из списка и заводи задачи по
+улучшениям. И будь аккуратнее чтобы не зацепить что-то важное. Перепроверяй перед удалением»), on the proposal of one such list.
+
+- **Who may change it:** only the owner's word adds, changes or removes an entry; the PR quotes it.
+- **`names`** protect a file or folder of that name at any depth (`other-service`); **`paths`** protect one place below `local/`.
+  Case does not count.
+- **What is protected:** the entry, everything below it, and the folder that holds it from going whole. The command names what it
+  found and why. A folder that cannot be read counts as protected. The check runs again right before a removal or a move.
+  A listed path that is not there is told in a `WARNING` line: moved data is protected no more.
+- **The list is missing, broken or empty:** the command refuses its whole run with exit 1, also `--scratch` and `--temp` given
+  together with `--task` or `--kit-copies`.
+- **Its limits:** a command reads the list of its own checkout, so a workspace older than an entry (or than this list) does not know it:
+  run the clean-up from a checkout at a fresh `origin/main`. Removing by hand, `image_archive.py remove` and the other tools that
+  write `local/` do not read the list. A new clean-up command calls `protected_data.load()` and `reasons()` first.
+
 ## Moving outdated data: `./arcanum local-sweep`
 
 `./arcanum local-sweep` (ARC-DEV-4431) lists what the [retention rules](#retention-rules-accepted-2026-12-10) R4, R5,
@@ -55,8 +74,8 @@ and `./arcanum tidy --scratch` removes orphan Claude scratch folders (T3).
   Codes from before 2026-11-12 are no issue numbers.
 - **Whose batch (R6):** the issue number in the batch name plus the tasks that hold its files in the image registry; all
   of them must be closed. The closing of the issue stands for "installed or rejected".
-- **Refused, with the reason:** a path a process has open (`lsof`), one that an open issue (title, text, comments), an
-  open workspace or a tracked file on `origin/main` names (this page and the audit rules do not count; a bare task code
+- **Refused, with the reason:** a path that is or holds [protected data](#protected-working-data-arc-dev-6941), one a process has open (`lsof`), one that an open issue (title, text, comments), an
+  open workspace or a tracked file on `origin/main` names (this page, the audit rules and the protected list do not count; a bare task code
   is prose, `archive/<TASK>` or the quoted name is the folder), a link, a folder with unreadable files, the only copy of
   an image marked `final`, and `composites/<TASK>` without images in `archive/<TASK>/`.
 - **Left for the owner:** a path whose task nobody can tell, such as a batch without a number, is listed and stays.
@@ -256,7 +275,7 @@ Backups are not touched by these rules: the copies of the kit have [their own](#
 | T5 | Deleting frees nothing while Time Machine local snapshots hold the data; thinning them (`tmutil thinlocalsnapshots`) is the owner's call each time. |
 
 `./arcanum tidy --task TASK` (dry run; `--apply` deletes; runs from any worktree and acts on the main checkout's
-`local/`) refuses, and with `--strict` exits 1, when a file under the folder is open (`lsof`, a working directory
+`local/`) refuses, and with `--strict` exits 1, when the folder is or holds [protected data](#protected-working-data-arc-dev-6941), when a file under the folder is open (`lsof`, a working directory
 counts; `lsof` failing also refuses), when it holds a `backup*` folder or file (named: move it to `backup-pre-<TASK>/`), when
 a candidate set in it is not safe to delete (below), or when it holds images and `archive/<TASK>/` is no plain folder outside it holding an image file of its own. A symlink on the way to `work/<TASK>` also refuses. It prints
 the size freed.
@@ -314,9 +333,8 @@ What `tidy --kit-copies` does with a folder `backup-pre-*` or `backup-full-*`:
 
 - **A full copy is told by its content** (tasks before ARC-DEV-6405 made full copies under `backup-pre-<TASK>` too): every file its `kit.sha` lists, or without that list every baked picture
   of the four manifests and at least 90 % of the masters. The newest three stay, however old.
-- **What stays whole:** a copy of one run younger than 14 days; a copy a tracked file of `origin/main` names (a tool with a pinned input, such as `menu_plate_edge.py`); one
-  with an open file; one that holds a link or a folder `other-service`; one without the kit's folders or with another name; an incomplete `backup-full-*`; and always
-  `backup-pre-2026-12-25-old-masters`, whose masters exist nowhere else.
+- **What stays whole:** a copy that is or holds [protected data](#protected-working-data-arc-dev-6941), such as `backup-pre-2026-12-25-old-masters` or a folder `other-service`; a copy of one run younger than 14 days; a copy a tracked file of `origin/main` names (a tool with a pinned input, such as `menu_plate_edge.py`); one
+  with an open file; one that holds a link; one without the kit's folders or with another name; an incomplete `backup-full-*`.
 - **What stays of a copy that goes:** a master or record whose content is neither in the kit, nor in the image archive (a file under `final/` that still has its registered content; the drafts beside it go to the trash by R4), nor in a copy that stays;
   a baked picture whose master is known nowhere; every file outside the kit's layout. Each is named and left in its place; one copy of a content is enough.
 - `lsof` or the lock not answering refuses the whole run.
