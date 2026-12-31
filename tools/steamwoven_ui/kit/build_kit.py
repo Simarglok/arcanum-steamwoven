@@ -207,6 +207,17 @@ def toggle_part() -> dict:
     return part
 
 
+def map_button_parts() -> list[dict]:
+    """ARC-UI-6769: frame 1 of the world map's Zoom and Whole map buttons, the lamp lit."""
+    out = []
+    for ident, (art, size, _) in MAP_BUTTONS.items():
+        part = new_part(f"{ident}_pressed", "plate", "zone", ["G12", "G13", "G14"], None, "B-BUTTONS", f"art {art}'s frame 1, the lamp lit: {MAP_BUTTON_NOTE}", states=["pressed"], master=True,
+                        provenance=f"rule:map_buttons:{ident}_pressed")
+        part["size"], part["size_basis"] = list(size), "rule"
+        out.append(part)
+    return out
+
+
 def new_parts() -> list[dict]:
     parts = [
         new_part(f"cap.{strip}_strip_{side}", "cap", f"{strip}-strip-{side}-end", [window], "BOARD", "B-BOARD",
@@ -682,6 +693,9 @@ STONE_SIGNS = {  # ARC-UI-3356: the lit signs of the small stone buttons by rule
     **{f"plate.{name}": "the accepted slab of art 568 with the original's light and dark patches, the rivets of the old HD pack's frame"
        for name in ("followerarrow_dwn", "followerarrow_up")},
 }
+# ARC-UI-6769: the world map's Zoom and Whole map buttons (map_buttons.py; a test pins the ids and sizes): art, master size, what stands beside the dome
+MAP_BUTTONS = {"plate.mapzoombut": ("811", (402, 204), "the map under a magnifying glass"), "plate.mapwholebut": ("812", (384, 204), "the map")}
+MAP_BUTTON_NOTE = "the dome read from the original's own light, its lamp in the art's cells, the map the game's continent picture (map_buttons.py, ARC-UI-6769); no Codex, no old HD pack"
 MAP_COVER = "hardware.nav_cvr"                   # ARC-UI-5674: the live upper half of its bracket (map_cover.py)
 
 # ARC-UI-2935 (BD-H): of the eight full-screen plates only the options window's is drawn from the kit; options_backdrop.py makes it (a test pins the id)
@@ -860,6 +874,9 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
             part["status"], part["provenance"] = "master", f"rule:map_cover:{ident}"
             part["note"] = ("the upper half of backdrop.mapmain's bracket: the same brass (the old HD pack's art 138), place and light, its outline fitted to art 217, "
                             "its edge in the art's own colours, no cast shadow, as in the original (map_cover.py, ARC-UI-5674)")
+        if ident in MAP_BUTTONS:  # ARC-UI-6769
+            part["status"], part["provenance"] = "master", f"rule:map_buttons:{ident}"
+            part["note"] = f"frame 0, the dome and {MAP_BUTTONS[ident][2]}: {MAP_BUTTON_NOTE}"
         if ident == OPTIONS_PLATE:  # ARC-UI-2935 (BD-H): the plank, the sunk fields, the ring and the message window by rule, the other fittings art 556's own, enlarged
             part["status"], part["provenance"] = "master", f"rule:options_backdrop:{ident}"
             part["note"] = ("the shared plank (plank.py) in the art's tone; art 556's own plates, frames and knots enlarged; the upper knot from the lower one, "
@@ -876,6 +893,7 @@ def build(arts: list[census_mod.CensusArt], windows: list[census_mod.CensusWindo
     parts.append(reading_desk_part())
     parts.extend(menu_ring_parts())
     parts.append(toggle_part())
+    parts.extend(map_button_parts())
     parts.extend(dome_hud_parts({p["id"]: p for p in parts if p["id"] in SKILL_PLATES or p["id"] in DISC_PLATES or p["id"] in SCHOOL_PLATES}))
     parts.extend(page_button_parts({p["id"]: p for p in parts if p["id"] in PAGE_PLATES}))
     parts.extend(small_parts({p["id"]: p for p in parts if p["id"] in SMALL_PLATES}))
