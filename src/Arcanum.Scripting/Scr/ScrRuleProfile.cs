@@ -94,13 +94,21 @@ public sealed record ScrRuleProfile
     /// </summary>
     public bool RaisedVirgilLosesHisWords { get; init; }
 
+    /// <summary>
+    /// Slips in the scripts of three companions after their raise (ledger R6935): Dante's offer opens again when he has taken it, and its local flag then holds him to one line for good; Waromon, left behind, gives the thanks of a follower and
+    /// never makes his offer; Torian Kel's thanks float over everybody near. Steamwoven has them speak as the other companions do (<see cref="ScrRepairs"/>). The slip of Magnus and Raven is in their dialog files
+    /// (<see cref="Arcanum.Data.Fixes.DataFixProfile.RaisedCompanionRefusalForgotten"/>).
+    /// </summary>
+    public bool RaisedCompanionOfferSlips { get; init; }
+
     /// <summary>Recorded fixes; the default setting.</summary>
     public static readonly ScrRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail behaviour.</summary>
     public static readonly ScrRuleProfile Original = new() { Name = "original", GlobalFlagWriteSpills = true, TileScriptChangesDiscarded = true, CallDelayWraps = true,
         VicinityListCapped = true, CreatedItemsUnbounded = true, HelmetUnwieldKeepsEffect = true,
-        CreatureRunTileNeverRuns = true, DialogEndStoreOverwritesFirstLine = true, TileVicinityKeepsEntryOrder = true, FarCompanionMissesHisWord = true, RaisedVirgilLosesHisWords = true };
+        CreatureRunTileNeverRuns = true, DialogEndStoreOverwritesFirstLine = true, TileVicinityKeepsEntryOrder = true, FarCompanionMissesHisWord = true, RaisedVirgilLosesHisWords = true,
+        RaisedCompanionOfferSlips = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<ScrRuleProfile> All { get; } = new[] { Steamwoven, Original };

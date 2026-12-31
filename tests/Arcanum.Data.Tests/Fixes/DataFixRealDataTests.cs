@@ -42,6 +42,15 @@ public sealed class DataFixRealDataTests
             {
                 DlgRecord Record(DlgDocument document) => document.Records.Single(r => r.Id == fix.RecordId);
                 var before = Record(original.Document); var after = Record(steamwoven.Document);
+                if (fix.Operation == DlgFixOperation.SetAskedFlag)
+                {
+                    // DF11: the flag of the offer, and the join as it was.
+                    static string Action(DlgRecord record) => System.Text.Encoding.Latin1.GetString(record.Action.Bytes.ToArray());
+                    Assert.AreEqual(path.Contains("01874") && fix.RecordId == 2 ? "lf 1, jo 0 5" : "lf1 1, jo 0 5", Action(before), $"{path} {fix.RecordId}");
+                    Assert.AreEqual("lf30 1, jo 0 5", Action(after), $"{path} {fix.RecordId}");
+                    Assert.AreEqual(before.ResponseValue, after.ResponseValue, $"{path} {fix.RecordId}");
+                    continue;
+                }
                 Assert.AreEqual(0, after.Response.Length, $"{path} {fix.RecordId}");
                 var separator = before.Action.Length > 0 ? 2 : 0;
                 Assert.AreEqual(before.Action.Length + separator + before.Response.Length, after.Action.Length, $"{path} {fix.RecordId}");

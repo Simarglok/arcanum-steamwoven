@@ -3,7 +3,7 @@
 Scope: how Steamwoven fixes defects in the installed game data that make the
 retail 1.0.7.4 game lose content, without editing the player's files and without
 storing game text in this repository. Status: mechanism for DLG files and the
-three fixes found by ARC-SCRIPT-012, DF6 (ARC-SCRIPT-5426) and DF7 (ARC-SCRIPT-5437), for products of `rules/schematic.mes` (DF8, ARC-TECHNOLOGY-6774; DF9, ARC-TECHNOLOGY-6636) and for stock lists of `rules/InvenSource.mes` (DF10, ARC-TECHNOLOGY-6636). Godot-independent (`Arcanum.Data.Fixes`).
+three fixes found by ARC-SCRIPT-012, DF6 (ARC-SCRIPT-5426), DF7 (ARC-SCRIPT-5437) and DF11 (ARC-SCRIPT-6935), for products of `rules/schematic.mes` (DF8, ARC-TECHNOLOGY-6774; DF9, ARC-TECHNOLOGY-6636) and for stock lists of `rules/InvenSource.mes` (DF10, ARC-TECHNOLOGY-6636). Godot-independent (`Arcanum.Data.Fixes`).
 
 Owner decision (2026-10-17, option B of the
 [analysis of the 38 strict DLG refusals](dlg-reader.md#the-38-strict-refusals-arc-script-012)):
@@ -37,7 +37,7 @@ the item script runs apply (`ItemWieldOffFix` names the installed numbers; the r
   refuses; no installed case has one). It goes after `, ` when
   the effects field is not empty, and the response is left empty. `LowerResponseToNpcRecord` lowers by
   one the response of a player reply that names a Player record, when the number before it names an NPC record. `NameJoinNode` turns a player reply's
-  whole action `jo n`, n an NPC record, into `jo 1 n`. Each operation
+  whole action `jo n`, n an NPC record, into `jo 1 n`. `SetAskedFlag` turns the `lf1 1,` or `lf 1,` a player reply's action begins with into `lf30 1,`. Each operation
   first checks that the file has the defect it expects and that the edit keeps
   every record; otherwise the attempt is `Refused` and the bytes stay as they
   were. The fixes of one file are matched against its unedited digest and
@@ -65,6 +65,7 @@ the item script runs apply (`ItemWieldOffFix` names the installed numbers; the r
 | DF3 | `ReplyFinalLineInResponseLost` | `dlg/01009mayor_blackroot.dlg` record 361 (`MoveResponseToActions`) | A low-intelligence reply holds its final-line action (`fl 370`) in the response field; `atoi` reads 0 and the reply ends the talk after its reaction change. | The final-line action follows the reaction change, as in the 1,197 installed player replies whose response is empty and whose effects end with an `fl N` operation that starts the field or follows a comma. |
 | DF6 | none (both modes) | `dlg/01718theo_brightstart.dlg` reply 66 (`LowerResponseToNpcRecord`) | The reply asks for an expert teacher and its response is 73, a Player record; its twin 65 and the copies 75 and 76 have 72, the NPC line before it. After the teacher's refusal the talk follows 73: a male hero gets the raw marker as the NPC's line, for a female hero the game very likely crashes (inferred, [FLM3](../research/ledger/scripts.md#final-line-to-a-node-the-dlg-lacks-arc-script-2790)). | The response is 72 (ARC-SCRIPT-5426). |
 | DF7 | none (both modes) | `dlg/01605gar.dlg` reply 294 (`NameJoinNode`) | The reply asks the NPC to join again with `jo 300`, one operand short (the file's other joins are `jo 0 330`): 300 is read as the first operand, which forces the join, and the node is missing. The NPC joins and the window goes blank ([DFJ4, DFJ5](../research/ledger/scripts.md#forced-join-and-unwait-of-a-dialog-arc-script-5410)). | The action is `jo 1 300`: the join stays the forced one, and the NPC says record 300, the acceptance, with that record's replies. A departure from the original in both modes by the owner's decision of 2026-12-23 (ARC-SCRIPT-5437): "Да, показывай реплику согласия Гара в обоих режимах". A refused join is unchanged: the refusal line, then 610. |
+| DF11 | `RaisedCompanionRefusalForgotten` | `dlg/01869magnus_ressurect.dlg` and `dlg/01874raven _resurrect.dlg`, replies 2, 3, 8, 9 (`SetAskedFlag`) | The replies that ask the raised companion back write local flag 1, one of them 0 into it; the scripts ask for flag 30, so each talk after a refusal begins with the first thanks ([R6935-1](../research/ledger/ARC-SCRIPT-6935.md)). | The replies set flag 30, as those of the other companions do, and the next talk begins at node 7 (ARC-SCRIPT-6935). |
 
 The digests are in the catalogue; every file has one copy in the installed game, except DF6's: the fix names the winning copy
 (`arcanum4.dat`), and the one it replaces (`arcanum3.dat`) holds the same slip.
@@ -101,7 +102,7 @@ A merchant whose stock is made keeps it: only the next [restock](../world/barter
 ## Scripts
 
 `ScrRepairs.Installed` (`Arcanum.Scripting`) holds one row for each installed script that runs with corrected lines: its number, its count of lines, the switch of `ScrRuleProfile` that keeps it as installed, and for each corrected line the
-action the installed script runs there, its condition when it has one, and the whole line that runs in its place. The interpreter asks the table when a run begins, so an event, a call, a call-ex and the run after a reply all see the corrected script, and the
+action the installed script runs there, its condition when it has one with the action it runs when that fails, and the whole line that runs in its place. The interpreter asks the table when a run begins, so an event, a call, a call-ex and the run after a reply all see the corrected script, and the
 switch is read at each run. A row applies only while the script has that many lines and every named condition and action; the copy of a patch or a mod runs as it stands. Neither the player's files nor `ScriptContent` change, and a save holds script
 numbers only. A row can also name dialog scripts that this script's change script leaves in the dialog slot (`KeptDialogs`).
 
@@ -111,6 +112,7 @@ A new case is a row, and a switch of its own name with its line in the [rule mod
 | Ledger | Switch (Original `true`) | Scripts | Original behaviour | Steamwoven |
 | --- | --- | --- | --- | --- |
 | [R6934](../research/ledger/ARC-SCRIPT-6934.md) | `RaisedVirgilLosesHisWords` | 1801 line 2, 1849 lines 9 and 10, 1997 (kept dialogs 1841, 1847, 1849) | Virgil's thanks after a raise are a missing line, his later self loses its dialog, a fight takes the talk away. | The thanks are said, the later self has its own words and dialog, the talk outlasts a fight (ARC-SCRIPT-6934). |
+| [R6935](../research/ledger/ARC-SCRIPT-6935.md) | `RaisedCompanionOfferSlips` | 2461 lines 4 to 8, 2277 line 1, 1844 line 3 | Dante's offer opens again after he took it and its flag leaves him one line for good; Waromon, left behind, makes no offer; Torian Kel's thanks float over everybody near. | Dante's talk ends and the flag goes off, Waromon makes his offer, the thanks float over Torian Kel alone (ARC-SCRIPT-6935). |
 
 ## Coverage
 
@@ -126,7 +128,7 @@ A new case is a row, and a switch of its own name with its line in the [rule mod
 - [`SchematicProductFixTests`](../../tests/Arcanum.Data.Tests/Fixes/SchematicProductFixTests.cs) (synthetic) and `SchematicRealDataTests` (installed table: only 5040 and 5050 change): DF8 and DF9;
   `QuestScenarioCraftedArachnidRealDataTests` (`RealData`): made in the bag, thrown, it follows and heals the hero in both modes.
 - [`InventoryStockFixTests`](../../tests/Arcanum.Data.Tests/Fixes/InventoryStockFixTests.cs) (synthetic) and `IlluminatedDecoyPaperRealDataTests` (`RealData`): DF10.
-- [`ScrRepairsTests`](../../tests/Arcanum.Scripting.Tests/Scr/ScrRepairsTests.cs) (synthetic, and `RealData`: every row fits its installed script); `QuestScenarioCompanionsAfterDeathRealDataTests` plays Virgil's rows in both modes.
+- [`ScrRepairsTests`](../../tests/Arcanum.Scripting.Tests/Scr/ScrRepairsTests.cs) (synthetic, and `RealData`: every row fits its installed script); `QuestScenarioCompanionsAfterDeathRealDataTests` plays the rows of both tables' companions (Virgil, Dante, Waromon, Torian Kel; DF11: Magnus, Raven) in both modes.
 
 ## Limits and NOT READY
 

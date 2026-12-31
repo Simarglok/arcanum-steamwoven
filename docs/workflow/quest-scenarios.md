@@ -200,7 +200,7 @@ A companion of the main map is taken through an exit and dies there. Its body is
 
 ## Companions after their death (`QuestScenarioCompanionsAfterDeathRealDataTests`, ARC-SCRIPT-6925)
 
-One test over a table of 29 rows (Virgil's three states in both rule modes, ARC-SCRIPT-6934; the others under Steamwoven): every companion with words of its own after death joins, dies, is called, raised, left behind and taken back; heard lines, followers, dialog scripts, quests, flags and ending slides are compared
+One test over a table of 34 rows (in both rule modes Virgil's three states, ARC-SCRIPT-6934, and Magnus, Raven, Waromon, Dante and Torian Kel, ARC-SCRIPT-6935; the others under Steamwoven): every companion with words of its own after death joins, dies, is called, raised, left behind and taken back; heard lines, followers, dialog scripts, quests, flags and ending slides are compared
 ([results](../research/ledger/ARC-SCRIPT-6925.md)). A new row is one line of ids. A second test plays Virgil's fight and a save and load between the raise and the talk, and a death under the Original rules with the talk under Steamwoven.
 
 ## Keys of a companion (`QuestScenarioFollowerKeysRealDataTests`, ARC-WORLD-5755)

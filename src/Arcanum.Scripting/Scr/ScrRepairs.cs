@@ -8,6 +8,8 @@ internal sealed record ScrLineRepair(int Line, ScrClause Installed, ScrClause Co
 {
     /// <summary>The installed condition of the line; null: the line always runs its action.</summary>
     public ScrClause? InstalledCondition { get; init; }
+    /// <summary>What the installed line runs when its condition fails; null: nothing. It counts only with <see cref="InstalledCondition"/>.</summary>
+    public ScrClause? InstalledOnFalse { get; init; }
 }
 
 /// <summary>
@@ -39,6 +41,9 @@ internal static class ScrRepairs
     private const int DeadEmbittered = 1841, DeadLaterSelf = 1847, Dead = 1849;
     /// <summary>The flag of the Virgil who came back from Caladon.</summary>
     private const int CameBack = 2449;
+    private const int Dante = 1013, DeadDante = 2461, DeadWaromon = 2277, DeadTorian = 1844;
+    /// <summary>The local flag of one that was asked to come back; the dialog script is replaced later, its flags stay with the slot.</summary>
+    private const int Asked = 30;
 
     internal static IReadOnlyList<ScrRepair> Installed { get; } =
     [
@@ -51,6 +56,20 @@ internal static class ScrRepairs
             new ScrLineRepair(10, SetDialog(FirstSelf), IsSet(CameBack), SetDialog(LaterSelf), SetDialog(FirstSelf))),
         // He enters combat and gets the dialog of his present self, which would end the talk after his raise before it was held.
         new(1997, 12, rules => rules.RaisedVirgilLosesHisWords) { KeptDialogs = [DeadEmbittered, DeadLaterSelf, Dead] },
+        // Dante takes the offer: the reply after it leads to line 6, which opened the offer again. It now goes the way of one that follows, and the flag of the offer, which his living dialog reads as "he has settled at home", goes off before
+        // he has that dialog.
+        new(DeadDante, 12, rules => rules.RaisedCompanionOfferSlips,
+            new ScrLineRepair(4, SetDialog(Dante), Always, Clause(ScrCatalogue.Action.ClearLocalFlag, Number(Asked)), Nothing),
+            new ScrLineRepair(5, Clause(ScrCatalogue.Action.ReturnSkipDefault), Always, Goto(10), Nothing),
+            new ScrLineRepair(6, Open(25), Follows, Goto(4), Nothing) { InstalledCondition = IsAsked, InstalledOnFalse = Goto(8) },
+            new ScrLineRepair(7, Clause(ScrCatalogue.Action.ReturnSkipDefault), IsAsked, Open(25), Open(1)),
+            new ScrLineRepair(8, Open(1), Always, Clause(ScrCatalogue.Action.ReturnSkipDefault), Nothing)),
+        // Waromon is asked whether he follows, not whether he has met the hero, so one who stayed behind has his offer.
+        new(DeadWaromon, 12, rules => rules.RaisedCompanionOfferSlips,
+            new ScrLineRepair(1, Goto(9), Follows, Goto(9), Nothing) { InstalledCondition = Clause(ScrCatalogue.Condition.MetPcBefore, Attachee, Hero) }),
+        // Torian Kel's thanks float over him alone.
+        new(DeadTorian, 12, rules => rules.RaisedCompanionOfferSlips,
+            new ScrLineRepair(3, Clause(ScrCatalogue.Action.FloatLine, Number(Thanks), (Focus(ScrFocusKind.AnyoneInVicinity), 0)), Always, Say(Thanks), Nothing)),
     ];
 
     private static readonly Dictionary<int, ScrRepair> ByScript = Installed.ToDictionary(repair => repair.Script);
@@ -71,7 +90,7 @@ internal static class ScrRepairs
     /// <summary>Whether <paramref name="program"/> is the script <paramref name="repair"/> was written for.</summary>
     internal static bool Fits(ScrRepair repair, ScrProgram program) => program.Count == repair.Count &&
         repair.Lines.All(line => program.Lines[line.Line] is var stored && Same(ScrClauseSide.Condition, line.InstalledCondition ?? Always, stored.Condition)
-            && Same(ScrClauseSide.OnTrue, line.Installed, stored.OnTrue));
+            && Same(ScrClauseSide.OnTrue, line.Installed, stored.OnTrue) && (line.InstalledCondition is null || Same(ScrClauseSide.OnFalse, line.InstalledOnFalse ?? Nothing, stored.OnFalse)));
 
     // An operand no type reads holds what the editor left there, and so does the value of an object operand.
     private static bool Same(ScrClauseSide side, ScrClause installed, ScrClause stored)
@@ -91,7 +110,16 @@ internal static class ScrRepairs
     /// <summary>The attachee says the line of its dialog over its head.</summary>
     private static ScrClause Say(int line) => Clause(ScrCatalogue.Action.FloatLine, (ScrValueKind.Number, line), Attachee);
 
-    private static (ScrValueKind Kind, int Value) Attachee => ((ScrValueKind)(byte)ScrFocusKind.Attachee, 0);
+    private static ScrClause Goto(int line) => Clause(ScrCatalogue.Action.Goto, Number(line));
+    /// <summary>The attachee's dialog window opens at the node.</summary>
+    private static ScrClause Open(int node) => Clause(ScrCatalogue.Action.Dialog, Number(node));
+    private static ScrClause IsAsked => Clause(ScrCatalogue.Condition.LocalFlag, Number(Asked));
+    private static ScrClause Follows => Clause(ScrCatalogue.Condition.FollowingPc, Attachee, Hero);
+
+    private static (ScrValueKind Kind, int Value) Number(int value) => (ScrValueKind.Number, value);
+    private static (ScrValueKind Kind, int Value) Attachee => (Focus(ScrFocusKind.Attachee), 0);
+    private static (ScrValueKind Kind, int Value) Hero => (Focus(ScrFocusKind.Player), 0);
+    private static ScrValueKind Focus(ScrFocusKind kind) => (ScrValueKind)(byte)kind;
 
     private static ScrClause Clause(int type, params (ScrValueKind Kind, int Value)[] operands)
     {
