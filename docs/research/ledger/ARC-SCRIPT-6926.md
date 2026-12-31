@@ -101,7 +101,7 @@ For the owner to choose from; Steamwoven mode only, the original stays without t
 | Vollinger can be raised | His line for the dead by a called spirit, thanks after the raise, the offer to come along again | 2273 answers at his dialog point after his death, not at the raise point |
 | Jyheirad thanks | His thanks once after the raise | The call of 2717 waits until he is alive |
 | Brehgo attacks the one who raised him | The fight his script wants after his angry line | The attack waits until he is alive; whether it should come at the first raise is worth a thought, since he is a source for quest 1158 |
-| Virgil's second death ([#6934](https://github.com/Simarglok/arcanum-steamwoven/issues/6934)) | After Caladon: other words for his spirit and raise, and he keeps his later dialog 1712 instead of falling back to 1324 | His dying script gives 1847 after Caladon, and 1847 counts as having flag 0x8 |
+| Virgil's second death ([#6934](https://github.com/Simarglok/arcanum-steamwoven/issues/6934)) | After Caladon: other words for his spirit and raise, and he keeps his later dialog 1712 instead of falling back to 1324 | His dying script gives 1847 after Caladon |
 | Sogg after a raise | Thanks and the offer to come along, as the others | He gets dying script 2272, and the last line of 2271 gives back 1644, not 1646 |
 | Dr. Fenwick's and Joachim's spirits | A line of reproach to their killer | The same rule as for the 13 |
 | Gilbert Bates raised | One line, kind or bitter by what he thinks of the hero | 1051 is given to his raise point; what variable 1009 is for has to be read first |
