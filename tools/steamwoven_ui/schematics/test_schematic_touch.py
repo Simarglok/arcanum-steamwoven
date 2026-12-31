@@ -77,6 +77,27 @@ class Repairs(unittest.TestCase):
                 spot = np.s_[round(0.45 * H):round(0.55 * H), round(0.35 * W):round(0.65 * W)]
                 self.assertLess(after[0][spot].mean(-1).std(), before[0][spot].mean(-1).std() * (0.7 if extra else 1.0))
 
+    def test_engrave_takes_the_shade_of_the_original_and_rules_it(self):
+        ruled = {"do": "engrave", "area": BOX, "top": [[0.2, 0.2], [0.8, 0.2]], "bottom": [[0.2, 0.8], [0.8, 0.8]], "lines": 24}
+        shade = np.full((225, 295), 0.75)
+        shade[:112] = 0.25                                            # the original is dark in its upper half
+        shade[::47] = np.nan                                          # the lines of its page
+        spots = lambda pen: [pen.rectangle((x, y, x + 40, y + 40), fill=(60 + x // 20, 40, 20)) for x in range(500, 1800, 90) for y in range(400, 1350, 90)]
+        rgb, alpha = touch.key(scene(draw=spots))
+        after, matte = touch.apply(rgb, alpha, [ruled], 1, shade)
+        light, inner = after.mean(-1), np.s_[round(0.25 * H):round(0.45 * H), round(0.3 * W):round(0.7 * W)]
+        self.assertLess(light[inner].mean(), light[round(0.55 * H):round(0.75 * H), round(0.3 * W):round(0.7 * W)].mean() - 5)
+        lower = light[round(0.55 * H):round(0.75 * H), round(0.3 * W):round(0.7 * W)]
+        self.assertGreater(np.abs(np.diff(lower, axis=0)).mean(), 2 * np.abs(np.diff(lower, axis=1)).mean(), "the lines run along the tube")
+        np.testing.assert_array_equal(matte, alpha)
+        np.testing.assert_allclose(after[:round(0.19 * H)], rgb[:round(0.19 * H)])
+        np.testing.assert_array_equal(after, touch.apply(rgb, alpha, [ruled], 1, shade)[0])
+        with self.assertRaisesRegex(ValueError, "shade"):
+            touch.apply(rgb, alpha, [ruled], 1)
+        for wrong in ({"lines": 2}, {"lines": 27.9}, {"top": ruled["bottom"]}, {"bottom": ruled["bottom"][::-1]}, {"top": [[0.2, 0.2]]}, {"bottom": [[0.2, 0.8], [1.2, 0.8]]}):
+            with self.assertRaises(ValueError):
+                touch.check([{**ruled, **wrong}])
+
     def test_soften_joins_hard_islands_and_leaves_the_rest(self):
         def islands(pen):
             for x in range(700, 1600, 60):
