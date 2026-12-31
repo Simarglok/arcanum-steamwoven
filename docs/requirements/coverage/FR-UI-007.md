@@ -172,9 +172,9 @@ HD On is the Steamwoven interface: a kit on a centred 4:3 composition for the pl
 
 ## Left
 
-The epic of the Steamwoven interface is [#2446](https://github.com/Simarglok/arcanum-steamwoven/issues/2446); its picture production is finished ([ARC-UI-6869](FR-UI-007.ARC-UI-6869.md)).
+The epic of the Steamwoven interface is [#2446](https://github.com/Simarglok/arcanum-steamwoven/issues/2446); no picture is left to draw ([ARC-UI-6869](FR-UI-007.ARC-UI-6869.md)).
 
-What is still drawn from the HD pack with HD on is there by the owner's decision: spell, item-type and status icons, portraits, item pictures, map pictures and the 16:9 menu picture ([ARC-UI-6869](FR-UI-007.ARC-UI-6869.md)). NOT READ by the walk over the windows: the death cover, the slides, the hover window and the load indicator.
+What is still drawn from the HD pack with HD on is there by the owner's decision: spell, item-type and status icons, portraits, item pictures, map pictures, the 16:9 menu and start-up pictures and the plain domes of the read-only skills page ([list and what the walk does NOT READ](../../ui/steamwoven-interface-census.md), [ARC-UI-6869](FR-UI-007.ARC-UI-6869.md)). The rings under a hovered creature are still the original's ([#6872](https://github.com/Simarglok/arcanum-steamwoven/issues/6872)).
 
 The reading of the texts on a real 7-inch screen is not checked (no issue).
 

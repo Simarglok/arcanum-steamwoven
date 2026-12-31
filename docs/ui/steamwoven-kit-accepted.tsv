@@ -191,7 +191,7 @@ art_id	name	batch	part	pictures	issues	prs	archive
 531	heal_accelerator_scheme	B-SCHEMATIC	picture.heal_accelerator_scheme	1	#2486	#4444	ARC-UI-2486/final/
 532	heal_lite_scheme	B-SCHEMATIC	picture.heal_lite_scheme	1	#4240	#6222	ARC-UI-4240/final/
 533	healing_jacket_scheme	B-SCHEMATIC	picture.healing_jacket_scheme	1	#4240	#6222	ARC-UI-4240/final/
-534	hushed_pistol_scheme	B-SCHEMATIC	picture.hushed_pistol_scheme	1	#6347	#6832	ARC-UI-6347/final/
+534	hushed_pistol_scheme	B-SCHEMATIC	picture.hushed_pistol_scheme	1	#6347	#6713	ARC-UI-6347/final/
 535	intelligence_booster_scheme	B-SCHEMATIC	picture.intelligence_booster_scheme	1	#4240	#6222	ARC-UI-4240/final/
 536	inv_mag_hat_scheme	B-SCHEMATIC	picture.inv_mag_hat_scheme	1	#4240	#6222	ARC-UI-4240/final/
 537	looking_glass_rifle_scheme	B-SCHEMATIC	picture.looking_glass_rifle_scheme	1	#4240	#6222	ARC-UI-4240/final/
@@ -209,7 +209,7 @@ art_id	name	batch	part	pictures	issues	prs	archive
 549	sword_of_balance_scheme	B-SCHEMATIC	picture.sword_of_balance_scheme	1	#4240	#6222	ARC-UI-4240/final/
 550	telsa_rod_scheme	B-SCHEMATIC	picture.telsa_rod_scheme	1	#4240	#6222	ARC-UI-4240/final/
 551	ultralite_axe_scheme	B-SCHEMATIC	picture.ultralite_axe_scheme	1	#4240	#6222	ARC-UI-4240/final/
-552	ultralite_axe_scheme_2	B-SCHEMATIC	picture.ultralite_axe_scheme_2	1	#6347	#6832	ARC-UI-6347/final/
+552	ultralite_axe_scheme_2	B-SCHEMATIC	picture.ultralite_axe_scheme_2	1	#6347	#6713	ARC-UI-6347/final/
 553	ultralite_chain_mail_scheme	B-SCHEMATIC	picture.ultralite_chain_mail_scheme	1	#4240	#6222	ARC-UI-4240/final/
 554	wonder_drug_scheme	B-SCHEMATIC	picture.wonder_drug_scheme	1	#4240	#6222	ARC-UI-4240/final/
 558	TMap_ON	B-BUTTONS	state.tmap_on	2	#5835	#5936	ARC-UI-5835/final/
@@ -232,7 +232,7 @@ art_id	name	batch	part	pictures	issues	prs	archive
 597	S_dynamite	B-SCHEMATIC	picture.s_dynamite	1	#4241	#6301	ARC-UI-4241/final/
 598	S_eye_gear	B-SCHEMATIC	picture.s_eye_gear	1	#4241	#6301	ARC-UI-4241/final/
 599	S_spike_trap	B-SCHEMATIC	picture.s_spike_trap	1	#4241	#6301	ARC-UI-4241/final/
-600	S_trap_springer	B-SCHEMATIC	picture.s_trap_springer	1	#6347	#6832	ARC-UI-6347/final/
+600	S_trap_springer	B-SCHEMATIC	picture.s_trap_springer	1	#6347	#6713	ARC-UI-6347/final/
 618	hushed_revolver_schem	B-SCHEMATIC	picture.hushed_revolver_schem	1	#6347	#6832	ARC-UI-6347/final/
 619	Helmet_of_Vision_Schem	B-SCHEMATIC	picture.helmet_of_vision_schem	1	#4241	#6301	ARC-UI-4241/final/
 621	revolver_schem	B-SCHEMATIC	picture.revolver_schem	1	#6347	#6832	ARC-UI-6347/final/
@@ -250,7 +250,7 @@ art_id	name	batch	part	pictures	issues	prs	archive
 648	SpellTech_Minus	B-BUTTONS	plate.spelltech_minus	4	#3356 #3204	#6104 #3291	ARC-UI-3356/final/
 657	SchemTitle_Chemical	B-SCHEMATIC	picture.schemtitle_chemical	1	#4241	#6301	ARC-UI-4241/final/
 658	SchemTitle_Electric	B-SCHEMATIC	picture.schemtitle_electric	1	#4241	#6301	ARC-UI-4241/final/
-659	SchemTitle_Explosive	B-SCHEMATIC	picture.schemtitle_explosive	1	#6347	#6832	ARC-UI-6347/final/
+659	SchemTitle_Explosive	B-SCHEMATIC	picture.schemtitle_explosive	1	#6347	#6713	ARC-UI-6347/final/
 660	SchemTitle_GunSmith	B-SCHEMATIC	picture.schemtitle_gunsmith	1	#4241	#6301	ARC-UI-4241/final/
 661	SchemTitle_Herbal	B-SCHEMATIC	picture.schemtitle_herbal	1	#4241	#6301	ARC-UI-4241/final/
 662	SchemTitle_Mechanical	B-SCHEMATIC	picture.schemtitle_mechanical	1	#4241	#6301	ARC-UI-4241/final/
@@ -271,26 +271,26 @@ art_id	name	batch	part	pictures	issues	prs	archive
 694	S_Mental_Inhibitor	B-SCHEMATIC	picture.s_mental_inhibitor	1	#4242	#6318	ARC-UI-4242/final/
 695	S_Necromizer	B-SCHEMATIC	picture.s_necromizer	1	#6369	#6378	ARC-UI-6369/final/picture.s_necromizer-v2.png
 696	S_Fortifier	B-SCHEMATIC	picture.s_fortifier	1	#4242	#6318	ARC-UI-4242/final/
-697	S_Sleep_Aid	B-SCHEMATIC	picture.s_sleep_aid	1	#6347	#6832	ARC-UI-6347/final/
+697	S_Sleep_Aid	B-SCHEMATIC	picture.s_sleep_aid	1	#6347	#6713	ARC-UI-6347/final/
 698	S_Potion_of_Paralysis	B-SCHEMATIC	picture.s_potion_of_paralysis	1	#4242	#6318	ARC-UI-4242/final/
 699	S_Charged_Sword	B-SCHEMATIC	picture.s_charged_sword	1	#4242	#6318	ARC-UI-4242/final/
 700	S_Flow_Disruptor	B-SCHEMATIC	picture.s_flow_disruptor	1	#4242	#6318	ARC-UI-4242/final/
-701	S_Tesla_Gun	B-SCHEMATIC	picture.s_tesla_gun	1	#6347	#6832	ARC-UI-6347/final/
+701	S_Tesla_Gun	B-SCHEMATIC	picture.s_tesla_gun	1	#6347	#6713	ARC-UI-6347/final/
 702	S_Bellringer	B-SCHEMATIC	picture.s_bellringer	1	#4242	#6318	ARC-UI-4242/final/
 703	S_Electro_Armor	B-SCHEMATIC	picture.s_electro_armor	1	#4242	#6318	ARC-UI-4242/final/
-704	S_Pyrotechnic_Bow	B-SCHEMATIC	picture.s_pyrotechnic_bow	1	#6347	#6832	ARC-UI-6347/final/
+704	S_Pyrotechnic_Bow	B-SCHEMATIC	picture.s_pyrotechnic_bow	1	#6347	#6713	ARC-UI-6347/final/
 705	S_Knock_Out_Gas	B-SCHEMATIC	picture.s_knock_out_gas	1	#4242	#6318	ARC-UI-4242/final/
 706	S_Hallucination_Grenade	B-SCHEMATIC	picture.s_hallucination_grenade	1	#4242	#6318	ARC-UI-4242/final/
 707	S_Electrocution_Grenade	B-SCHEMATIC	picture.s_electrocution_grenade	1	#4242	#6318	ARC-UI-4242/final/
 708	S_Grenade_Launcher	B-SCHEMATIC	picture.s_grenade_launcher	1	#6347	#6832	ARC-UI-6347/final/
 709	S_Time_Bomb	B-SCHEMATIC	picture.s_time_bomb	1	#4242	#6318	ARC-UI-4242/final/
-710	S_Concussion_Grenade	B-SCHEMATIC	picture.s_concussion_grenade	1	#6347	#6832	ARC-UI-6347/final/
+710	S_Concussion_Grenade	B-SCHEMATIC	picture.s_concussion_grenade	1	#6347	#6713	ARC-UI-6347/final/
 711	S_Paralysis_Grenade	B-SCHEMATIC	picture.s_paralysis_grenade	1	#4243	#6332	ARC-UI-4243/final/
 712	S_Mustard_Gas_Grenade	B-SCHEMATIC	picture.s_mustard_gas_grenade	1	#4243	#6332	ARC-UI-4243/final/
 713	S_Plastique	B-SCHEMATIC	picture.s_plastique	1	#4243	#6332	ARC-UI-4243/final/
 714	S_Detonator	B-SCHEMATIC	picture.s_detonator	1	#4243	#6332	ARC-UI-4243/final/
-715	S_Acid_Gun	B-SCHEMATIC	picture.s_acid_gun	1	#6347	#6832	ARC-UI-6347/final/
-716	S_Charged_Accelerator_Gun	B-SCHEMATIC	picture.s_charged_accelerator_gun	1	#6347	#6832	ARC-UI-6347/final/
+715	S_Acid_Gun	B-SCHEMATIC	picture.s_acid_gun	1	#6347	#6713	ARC-UI-6347/final/
+716	S_Charged_Accelerator_Gun	B-SCHEMATIC	picture.s_charged_accelerator_gun	1	#6347	#6713	ARC-UI-6347/final/
 717	S_Pyrotechnic_Gun	B-SCHEMATIC	picture.s_pyrotechnic_gun	1	#6347	#6832	ARC-UI-6347/final/
 718	S_Blade_Launcher	B-SCHEMATIC	picture.s_blade_launcher	1	#6347	#6832	ARC-UI-6347/final/
 719	S_High_Velocity_Pistol	B-SCHEMATIC	picture.s_high_velocity_pistol	1	#6347	#6832	ARC-UI-6347/final/
@@ -300,7 +300,7 @@ art_id	name	batch	part	pictures	issues	prs	archive
 723	S_Tranquilizer_Gun	B-SCHEMATIC	picture.s_tranquilizer_gun	1	#6347	#6832	ARC-UI-6347/final/
 724	MachinedPlate_Schematic	B-SCHEMATIC	picture.machinedplate_schematic	1	#4243	#6332	ARC-UI-4243/final/
 725	S_Compound_Bow	B-SCHEMATIC	picture.s_compound_bow	1	#6347	#6832	ARC-UI-6347/final/
-726	S_Envenomed_Bow	B-SCHEMATIC	picture.s_envenomed_bow	1	#6347	#6832	ARC-UI-6347/final/
+726	S_Envenomed_Bow	B-SCHEMATIC	picture.s_envenomed_bow	1	#6347	#6713	ARC-UI-6347/final/
 727	S_Medical_Arachnid	B-SCHEMATIC	picture.s_medical_arachnid	1	#4243	#6332	ARC-UI-4243/final/
 728	S_Illuminated_Decoy	B-SCHEMATIC	picture.s_illuminated_decoy	1	#4243	#6332	ARC-UI-4243/final/
 729	S_Explosive_Decoy	B-SCHEMATIC	picture.s_explosive_decoy	1	#4243	#6332	ARC-UI-4243/final/
@@ -309,7 +309,7 @@ art_id	name	batch	part	pictures	issues	prs	archive
 732	S_Envenomed_Sword	B-SCHEMATIC	picture.s_envenomed_sword	1	#4244	#6304	ARC-UI-4244/final/
 733	S_Envenomed_Axe	B-SCHEMATIC	picture.s_envenomed_axe	1	#4244	#6304	ARC-UI-4244/final/
 734	S_Miners_Helmet	B-SCHEMATIC	picture.s_miners_helmet	1	#4244	#6304	ARC-UI-4244/final/
-735	S_Pyrotechnic_Axe	B-SCHEMATIC	picture.s_pyrotechnic_axe	1	#6347	#6832	ARC-UI-6347/final/
+735	S_Pyrotechnic_Axe	B-SCHEMATIC	picture.s_pyrotechnic_axe	1	#6347	#6713	ARC-UI-6347/final/
 736	S_Rifled_Cannon	B-SCHEMATIC	picture.s_rifled_cannon	1	#6347	#6832	ARC-UI-6347/final/
 737	S_Mechanical_Dagger	B-SCHEMATIC	picture.s_mechanical_dagger	1	#4244	#6304	ARC-UI-4244/final/
 738	S_Elixir_of_Hypnotic_Suggestion	B-SCHEMATIC	picture.s_elixir_of_hypnotic_suggestion	1	#4244	#6304	ARC-UI-4244/final/
@@ -330,7 +330,7 @@ art_id	name	batch	part	pictures	issues	prs	archive
 769	s_Vendigrothian_War_Guantlets	B-SCHEMATIC	picture.s_vendigrothian_war_guantlets	1	#4244	#6304	ARC-UI-4244/final/
 770	Char_HTFTMinus	B-BUTTONS	plate.char_htftminus	4	#5975 #3270	#6135 #3357	ARC-UI-5975/final/plate.char_htftminus-6103.png
 771	Char_HTFTPlus	B-BUTTONS	plate.char_htftplus	4	#5975 #3270	#6135 #3357	ARC-UI-5975/final/plate.char_htftplus-6103.png
-789	S_charged_axe	B-SCHEMATIC	picture.s_charged_axe	1	#6347	#6832	ARC-UI-6347/final/
+789	S_charged_axe	B-SCHEMATIC	picture.s_charged_axe	1	#6347	#6713	ARC-UI-6347/final/
 790	S_noise_maker_decoy	B-SCHEMATIC	picture.s_noise_maker_decoy	1	#4244	#6304	ARC-UI-4244/final/
 791	HexedMeleeicon	B-BUTTONS	plate.hexedmeleeicon	2	#3306	#5303	ARC-UI-5253/final/
 792	hexedBowIcon	B-BUTTONS	plate.hexedbowicon	2	#3306	#5303	ARC-UI-5253/final/
@@ -347,7 +347,7 @@ art_id	name	batch	part	pictures	issues	prs	archive
 812	MapWholeBut	B-BUTTONS	plate.mapwholebut	2	#6769	#6834	ARC-UI-6769/final/
 813	MapTravelBut	B-BUTTONS	plate.maptravelbut	3	#5973 #3271	#6098 #5211	ARC-UI-5973/final/plate.maptravelbut.png
 814	MM_LocNew	B-BUTTONS	glyph.mm_locnew	2	#3207	#3349	ARC-UI-3207/final/glyph.mm_locnew.png
-821	Molitov_Schematic	B-SCHEMATIC	picture.molitov_schematic	1	#6347	#6832	ARC-UI-6347/final/
+821	Molitov_Schematic	B-SCHEMATIC	picture.molitov_schematic	1	#6347	#6713	ARC-UI-6347/final/
 822	DialogueBox	B-HARDWARE	hardware.dialoguebox	1	#3278	#3329	ARC-UI-3278/final/hardware.dialoguebox-c32c33aa.png
 823	Lil_Accept	B-BUTTONS	plate.lil_accept	4	#3270	#3357	ARC-UI-3270/final/plate.lil_accept.png
 824	Lil_Cancel	B-BUTTONS	plate.lil_cancel	4	#3270	#3357	ARC-UI-3270/final/plate.lil_cancel.png
