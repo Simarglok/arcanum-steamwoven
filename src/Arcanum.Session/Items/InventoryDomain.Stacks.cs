@@ -38,13 +38,20 @@ internal sealed partial class InventoryDomain
     // ---- gold piles ----
 
     /// <summary>A new gold pile holds these coins.</summary>
-    internal void AddPile(string entity, int coins) => _piles[entity] = coins;
+    internal void AddPile(string entity, int coins) => SetPile(entity, coins);
 
     /// <summary>Coins are paid out of a pile that held this many; at least one stays (an emptied pile is destroyed).</summary>
-    internal void TakeFromPile(string entity, int held, int coins) => _piles[entity] = held - coins;
+    internal void TakeFromPile(string entity, int held, int coins) => SetPile(entity, held - coins);
 
     /// <summary>Coins join a pile that held this many. Returns what it holds now.</summary>
-    internal int PayIntoPile(string entity, int held, int coins) => _piles[entity] = held + coins;
+    internal int PayIntoPile(string entity, int held, int coins) => SetPile(entity, held + coins);
+
+    private int SetPile(string entity, int coins)
+    {
+        _piles[entity] = coins;
+        _listedFactWrites++;
+        return coins;
+    }
 
     // ---- ammunition ----
 
@@ -53,6 +60,7 @@ internal sealed partial class InventoryDomain
     {
         StackChanging?.Invoke(stack);
         _ammo[stack.Entity] = stack;
+        _listedFactWrites++;
     }
 
     /// <summary>Units are spent or split off a stack; at least one stays (an emptied stack is destroyed).</summary>
@@ -87,8 +95,7 @@ internal sealed partial class InventoryDomain
     /// <summary>A gold pile or an ammunition stack is gone, with what it held.</summary>
     internal void ForgetStack(string entity)
     {
-        _ammo.Remove(entity);
-        _piles.Remove(entity);
+        if (_ammo.Remove(entity) | _piles.Remove(entity)) _listedFactWrites++;
     }
 
     // ---- reading ----

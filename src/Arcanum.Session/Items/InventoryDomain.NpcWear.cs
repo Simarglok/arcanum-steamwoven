@@ -32,25 +32,29 @@ internal sealed partial class InventoryDomain
         var record = new SortedDictionary<EquipmentSlot, string>();
         foreach (var (slot, item) in worn) record.Add(slot, item);
         _npcWorn[npc] = record;
+        _listedFactWrites++;
     }
 
     /// <summary>The NPC did not get what it was dressed in: it wears again what it wore before (null: the session had not dressed it), with the body art and the light mark it had.</summary>
     internal void UndoDress(string npc, IReadOnlyDictionary<EquipmentSlot, string>? before, bool hadBodyArt, bool hadWornLight = false)
     {
         if (before is not null) Dress(npc, before);
-        else _npcWorn.Remove(npc);
+        else if (_npcWorn.Remove(npc)) _listedFactWrites++;
         if (!hadBodyArt) _npcBodyArt.Remove(npc);
         if (!hadWornLight) _npcWornLight.Remove(npc);
     }
 
     /// <summary>The dressed NPC wears nothing in this slot from now on.</summary>
-    internal void TakeOff(string npc, EquipmentSlot slot) => _npcWorn[npc].Remove(slot);
+    internal void TakeOff(string npc, EquipmentSlot slot)
+    {
+        if (_npcWorn[npc].Remove(slot)) _listedFactWrites++;
+    }
 
     /// <summary>An item that leaves an NPC's list (to the hero, the ground, deletion) is worn no more; an item that comes back to the list later is not worn either (ARC-WORLD-103).</summary>
     internal void Unwear(string entity)
     {
         foreach (var worn in _npcWorn.Values)
-            if (worn.FirstOrDefault(pair => pair.Value == entity) is { Value: not null } pair) { worn.Remove(pair.Key); return; }
+            if (worn.FirstOrDefault(pair => pair.Value == entity) is { Value: not null } pair) { worn.Remove(pair.Key); _listedFactWrites++; return; }
     }
 
     /// <summary>The inventory location of an item in an NPC's list: for an NPC the session dressed, the slot its record names, or -1 (in the pack) for an item its map data had worn; the map data's location otherwise (ARC-WORLD-103).</summary>

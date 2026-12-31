@@ -1144,6 +1144,9 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     /// <summary>ARC-SCRIPT-2020: how often the attached map seeds changed (an attach, a window move, a created holder); a seed change moves no revision, so a reader that caches a <see cref="QueryMapInventory"/> view keys it by this too.</summary>
     public long QueryInventorySeedGeneration() { ThrowIfDisposed(); return _inventory.SeedGeneration; }
 
+    /// <summary>ARC-DEV-5578: moves after every change of what the holders of the attached maps are listed by: the seeds (<see cref="QueryInventorySeedGeneration"/>), the items taken, added, worn, laid out, counted, dropped or spilled, and which critters are dead. While two values of one session are equal, <see cref="QueryMapHolder"/> and the holders (not the ground) of <see cref="QueryMapInventory"/> answer as before. Another session, a loaded one too, counts anew: a reader keys by the session as well.</summary>
+    public long QueryHolderListVersion() { ThrowIfDisposed(); return _inventory.HolderWrites + _life.CritterDeathWrites + _maps.DropWrites; }
+
     /// <summary>Detached copy of the items the PC took from the world, in the order they entered its list. The hero's
     /// starting kit, which precedes them, is <see cref="QueryHeroKit"/>.</summary>
     public IReadOnlyList<SessionPcItem> QueryPcInventory() { ThrowIfDisposed(); return Array.AsReadOnly(_inventory.Pc.ToArray()); }

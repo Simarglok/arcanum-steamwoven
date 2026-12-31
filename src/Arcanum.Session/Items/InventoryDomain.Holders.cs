@@ -11,6 +11,16 @@ internal sealed partial class InventoryDomain
     private readonly SortedDictionary<string, SortedDictionary<string, int>> _holderSlots = new(StringComparer.Ordinal);
     private readonly HashSet<SessionGeneratedContainer> _generated = [];
 
+    // Counts the changes of what a list shows of an item beside its place in it: the slot it lies in, what an NPC wears, the units of a stack and the coins of a pile.
+    private long _listedFactWrites;
+
+    /// <summary>
+    /// Moves after every change of the attached seeds and of what the session records about the lists of the NPCs and containers: which items are taken from a map's list or added to a holder's, the origin of an
+    /// item the hero gave away (its complexity), worn items, slots, units and coins. While two values are equal, <see cref="HolderView"/> answers as before, but for what it asks its caller (who is dead, which
+    /// container spilled, which item was dropped). A new store that <see cref="HolderView"/> reads counts its writes here.
+    /// </summary>
+    internal long HolderWrites => SeedGeneration + Taken.Writes + Lists.Writes + Hero.GivenWrites + _listedFactWrites;
+
     /// <summary>The slots of a holder's items by item entity, or null when it has none.</summary>
     internal IReadOnlyDictionary<string, int>? SlotsOf(string holder) => _holderSlots.GetValueOrDefault(holder);
 
@@ -23,6 +33,7 @@ internal sealed partial class InventoryDomain
         var slots = new SortedDictionary<string, int>(StringComparer.Ordinal);
         foreach (var placement in placements) slots.Add(placement.Key, placement.Slot);
         _holderSlots[holder] = slots;
+        _listedFactWrites++;
     }
 
     /// <summary>An item that entered the holder's list lies in this slot. The caller asked <see cref="CanLayIn"/>.</summary>
@@ -30,21 +41,28 @@ internal sealed partial class InventoryDomain
     {
         if (!_holderSlots.TryGetValue(holder, out var slots)) _holderSlots[holder] = slots = new(StringComparer.Ordinal);
         slots[item] = slot;
+        _listedFactWrites++;
     }
 
     /// <summary>An item that enters a list takes no slot the arrangement of an earlier list gave it (ARC-RES-1410).</summary>
     internal void ForgetSlot(string entity)
     {
-        foreach (var holder in _holderSlots.Where(pair => pair.Value.Remove(entity) && pair.Value.Count == 0).Select(pair => pair.Key).ToArray()) _holderSlots.Remove(holder);
+        List<string>? emptied = null;
+        foreach (var (holder, slots) in _holderSlots)
+        {
+            if (!slots.Remove(entity)) continue;
+            _listedFactWrites++;
+            if (slots.Count == 0) (emptied ??= []).Add(holder);
+        }
+        foreach (var holder in emptied ?? []) _holderSlots.Remove(holder);
     }
 
     /// <summary>A holder the session made is gone, with what it wore and the slots of its items.</summary>
     internal void ForgetHolder(string entity)
     {
-        _npcWorn.Remove(entity);
+        if (_npcWorn.Remove(entity) | _holderSlots.Remove(entity)) _listedFactWrites++;
         _npcBodyArt.Remove(entity);
         _npcWornLight.Remove(entity);
-        _holderSlots.Remove(entity);
     }
 
     /// <summary>The containers that got the goods they get once (<see cref="SessionInventoryState.Generated"/>).</summary>

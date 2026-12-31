@@ -636,17 +636,24 @@ internal sealed class TakenItems : IReadOnlyCollection<string>
 
     internal bool Contains(string entity) => _items.Contains(entity);
 
+    /// <summary>Counts the entries and exits, each after it is made (<see cref="InventoryDomain.HolderWrites"/>).</summary>
+    internal long Writes { get; private set; }
+
     internal bool Add(string entity)
     {
         if (_items.Contains(entity)) return false;
         Changing?.Invoke(entity);
-        return _items.Add(entity);
+        _items.Add(entity);
+        Writes++;
+        return true;
     }
 
     internal bool Remove(string entity)
     {
         if (!_items.Contains(entity)) return false;
         Changing?.Invoke(entity);
-        return _items.Remove(entity);
+        _items.Remove(entity);
+        Writes++;
+        return true;
     }
 }
