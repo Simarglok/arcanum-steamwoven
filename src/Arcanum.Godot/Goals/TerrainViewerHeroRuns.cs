@@ -65,6 +65,7 @@ public partial class TerrainViewerApp
         public bool HeroFellDown => app.HeroFellDownNow;
         public bool HeroStandsUp => app.HeroStandsUpNow;
         public HeroOrderRise HeroRisesForOrder() => app._heroKnockdown.RisesForOrder();
+        public bool HeroLosesStun() => app._heroKnockdown.LosesStun();
         public bool HeroStateMayWait(bool getUp) => app.HeroStateMayWait(getUp);
         public void HeroDyingEnded() => app.SpellCasterNow()?.DyingAnimationEnded(Arcanum.Session.SessionSpellCaster.Hero);
 

@@ -39,10 +39,10 @@ internal static class ConversationSessionFixture
     }
 
     /// <summary>ARC-UI-088: a session with a hero (an invented half-elf male, every primary stat 8, level 1), as the viewer's hero start makes.</summary>
-    internal static GameSessionOwner CreateWithHero(int runtimeMap = 1, int portrait = 0, IReadOnlyList<SessionHeroKitItem>? kit = null)
+    internal static GameSessionOwner CreateWithHero(int runtimeMap = 1, int portrait = 0, IReadOnlyList<SessionHeroKitItem>? kit = null, int background = 0)
     {
         var hero = new SessionHeroDefinition(16089, CharacterRace.HalfElf, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 0, 0, null, null, 385, kit ?? []) { Portrait = portrait };
-        var load = new AreaHeroLoad(AreaHeroStatus.Ready, AreaStartingHero.Find("half-elf-male")!, hero, 2352, 0, null, "synthetic");
+        var load = new AreaHeroLoad(AreaHeroStatus.Ready, AreaStartingHero.Find("half-elf-male")!, background == 0 ? hero : hero with { Background = background }, 2352, 0, null, "synthetic");
         return AreaTransitionCoordinator.CreateSession(Clock, Guid.NewGuid(), Guid.NewGuid(), AreaGridSession.Cell(AreaGridSession.Spawn), runtimeMap, load).Owner
             ?? throw new InvalidOperationException("SESSION_HERO");
     }

@@ -5,16 +5,16 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>ARC-UI-5789: the attached monitors for <see cref="LauncherMonitors"/> and the move of the window onto one. The engine gives a monitor's
-/// number, place and scale but no name; on macOS the name comes from AppKit's <c>NSScreen</c>, whose list the engine numbers its screens by. Elsewhere
-/// the name stays empty and the list says "Monitor N".</summary>
+/// number, place and scale but no name; on macOS the name comes from AppKit's <c>NSScreen</c>, whose list the engine numbers its screens by, on
+/// Windows from <see cref="LauncherWindowsCalls"/>. Elsewhere, and where the system does not answer, the name stays empty and the list says "Monitor N".</summary>
 public static class ViewerScreens
 {
     public static IReadOnlyList<LauncherScreenInfo> Attached()
     {
         var count = Math.Clamp(DisplayServer.GetScreenCount(), 0, LauncherMonitor.MaxNumber + 1);
-        var names = OperatingSystem.IsMacOS() && DisplayServer.GetName() != "headless" ? MacNames() : [];
         var scale = DisplayServer.ScreenGetMaxScale();
         var primary = DisplayServer.ScreenGetPosition(DisplayServer.GetPrimaryScreen());
+        var names = DisplayServer.GetName() == "headless" ? [] : OperatingSystem.IsMacOS() ? MacNames() : OperatingSystem.IsWindows() ? WindowsNames(count, primary) : [];
         var screens = new LauncherScreenInfo[count];
         for (var i = 0; i < count; i++)
         {
@@ -25,6 +25,12 @@ public static class ViewerScreens
         }
         return screens;
     }
+
+    private static string?[] WindowsNames(int count, Vector2I primary) => LauncherWindowsCalls.Of([.. Enumerable.Range(0, count).Select(i =>
+    {
+        var (place, size) = (DisplayServer.ScreenGetPosition(i) - primary, DisplayServer.ScreenGetSize(i));
+        return new ScreenArea(place.X, place.Y, size.X, size.Y);
+    })]);
 
     /// <summary>A window goes to the middle of the monitor's usable area, made smaller where it does not fit. A fullscreen window
     /// must have left the mode first: macOS drops a move until its exit transition has ended.</summary>

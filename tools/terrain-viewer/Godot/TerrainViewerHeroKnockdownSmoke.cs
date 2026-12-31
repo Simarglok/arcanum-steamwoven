@@ -201,6 +201,35 @@ public partial class ViewerToolsApp
                 GD.Print("knockdown native-smoke felled on another's subturn PASS");
             }
 
+            // Ledger R6880-1: outside a round a hero paralysed in his fall stands 200 ms after it in Original; in Steamwoven he lies until he can act. The fall is forced as above.
+            async Task ParalysedInTheFall()
+            {
+                void Paralyse(bool on) => session.WriteObjectFlag(session.Version, SessionSpellCaster.Hero, SessionObjectFlagField.Critter, SessionSpellCaster.ParalysedCritterFlag, on);
+                var mode = session.Rules;
+                try
+                {
+                    foreach (var original in new[] { true, false })
+                    {
+                        session.SelectRules(original ? RuleMode.Original : RuleMode.Steamwoven);
+                        HeroForcedDown(true);
+                        Frame();
+                        Paralyse(true);
+                        for (var i = 0; i < 100 && _heroKnockdown.Stage != AreaKnockdownStage.Down; i++) Frame();
+                        HeroForcedDown(false);
+                        Require(_heroKnockdown.Stage == AreaKnockdownStage.Down && session.QueryCombatRound() is null, $"the fall ends outside a round: {_heroKnockdown.Stage}");
+                        var drawn = 0;
+                        for (var i = 0; i < 20; i++) { Frame(); if (_heroKnockdown.Stage == AreaKnockdownStage.GettingUp) drawn++; }
+                        await Shot($"paralysed-{(original ? "original" : "steamwoven")}");
+                        Require(drawn == 0 && _heroKnockdown.Lying == !original && (_worldActor.DownPose is null) == original, $"paralysed, original={original}: {_heroKnockdown.Stage} {_worldActor.DownPose}");
+                        Paralyse(false);
+                        for (var i = 0; i < 200 && _heroKnockdown.Lying; i++) Frame();
+                        Require(!_heroKnockdown.Lying, "the hero who can act stands");
+                    }
+                }
+                finally { Paralyse(false); session.SelectRules(mode); }
+                GD.Print("knockdown native-smoke paralysed in the fall PASS");
+            }
+
             // The fatigue packet: current fatigue to −3, as in the owner's report.
             var fatigue = session.QueryHeroLife()!.Status.Fatigue;
             Require(fatigue > 0 && !HeroLyingDown, $"the hero starts conscious and standing (fatigue {fatigue})");
@@ -253,6 +282,7 @@ public partial class ViewerToolsApp
             // First: the game clock stands still here, so a second death of the hero has the time of the first and counts as seen.
             await SheetInTheFall();
             await FelledOnAnothersSubturn();
+            await ParalysedInTheFall();
             await RaiseInTheFall();
             await KillInTheFall();
             GD.Print($"ARC-COMBAT-021 native-smoke knockdown PASS map={_readyMapName ?? "crash-site"} rose={rose}");

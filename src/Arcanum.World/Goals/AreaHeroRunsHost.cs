@@ -41,6 +41,8 @@ public interface IAreaHeroRunsViewer
     bool HeroStandsUp { get; }
     /// <summary>The hero lies in a fall its sheet cut: the order's run waits while it gets up (<see cref="AreaHeroKnockdownHost.RisesForOrder"/>).</summary>
     HeroOrderRise HeroRisesForOrder() => HeroOrderRise.Stands;
+    /// <summary>A stun's step found a conscious hero in his fall and he stood up: the stun is lost (<see cref="AreaHeroKnockdownHost.LosesStun"/>).</summary>
+    bool HeroLosesStun() => false;
     /// <summary>The walk's end node: stops the route that follows <paramref name="destination"/> or the step the walk gave it (nothing when it follows another goal or none).</summary>
     void StopWalking(CellCoord destination, string why);
     /// <summary><see cref="StopWalking"/> for a far walk stopped under way (<see cref="IAiHeroWalkWorld.StopRoute"/>): no window move hands the far goal on afterwards.</summary>
@@ -943,7 +945,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         if (IsHeroStun(run))
         {
             Steps++;
-            if (_viewer.StepHeroStun(run) is { NextDelayMs: not null } playing) return playing;
+            if (!_viewer.HeroLosesStun() && _viewer.StepHeroStun(run) is { NextDelayMs: not null } playing) return playing;
             _restartAfterStep = true; _viewer.HeroStunEnds();
             return SessionGoalStepAnswer.End;
         }
@@ -955,7 +957,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
             _restartAfterStep = true; _viewer.HeroFidgetEnds();
             return SessionGoalStepAnswer.End;
         }
-        // ARC-DEV-189: the hero's states. The knock-down (62) forces the viewer's fall and ends when it lies (an unconscious hero stays down by its life state; a conscious one gets up by the viewer's own rule (AreaHeroKnockdownHost, with the 200 ms wait in a round in Original), and the get-up
+        // ARC-DEV-189: the hero's states. The knock-down (62) forces the viewer's fall and ends when it lies (an unconscious hero stays down by its life state; a conscious one gets up by the viewer's own rule (AreaHeroKnockdownHost, with the 200 ms wait in Original), and the get-up
         // goal the NPC's node pushes are not modelled); the get-up (63) ends when the hero stands; dying (31) waits for the viewer's fall to end (ARC-COMBAT-1741; the death flow reads the life state, the dying animation is the viewer's).
         if (IsHeroDown(run))
         {

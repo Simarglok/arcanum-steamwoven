@@ -13,5 +13,5 @@ Source: [#6878](https://github.com/Simarglok/arcanum-steamwoven/issues/6878). Pr
 
 What reaches it in play: the knock-down result of a critical hit (0x4B5F40), and the spell effect that knocks down (0x4514E0, read in the installed list for Earthquake). The original does not hold the subturn for the victim's fall (0x4B7010, 0x4B7690, 0x56F9B0), so both outcomes occur.
 
-Project: in real time the hero gets up as before: at once when the fall ends, without the 200 ms; one who cannot act lies until he can, where the original stands him up. NPCs and followers stand up free in both modes.
+Project: in real time the switch holds too ([R6880-1](ARC-COMBAT-6880.md)). World orders do nothing in the 200 ms, as while he falls and gets up; his sheet stands him up in it ([R6875-2](ARC-UI-6875.md)). NPCs and followers stand up free in both modes.
 A knock-down that is not saved in its wait: after a load the hero stands.
