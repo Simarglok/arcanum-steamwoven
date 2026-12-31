@@ -301,12 +301,12 @@ difference gets the next free number, whatever its area.
 ## Decided, not built yet
 
 Today both sets of rules play these alike. The issue says what is left to do. When one is built, its line moves to the table of its area
-and keeps its number.
+and keeps its number. Number 216 is only proposed: the owner has not decided that it is to be built.
 
 | No. | Original | Steamwoven | Proposal | Why | Issue |
 | --- | --- | --- | --- | --- | --- |
 | 131 | Virgil, raised from the dead in the party, says nothing or speaks as his earlier self | He gives his thanks and speaks as himself | Fix in both, borderline | A mistake in the data; close to the rule on unused ideas | [#6934](https://github.com/Simarglok/arcanum-steamwoven/issues/6934) |
-| 132 | Raised from the dead, Dante, Waromon and Torian Kel say the wrong words | They say their own | Fix in both, borderline | A mistake in the data; close to the rule on unused ideas | [#6935](https://github.com/Simarglok/arcanum-steamwoven/issues/6935) |
+| 132 | Raised from the dead, Waromon says the wrong words, Dante makes his offer again after he has come along, and the thanks of Torian Kel appear over everybody near him | Waromon says his own words, the talk with Dante ends, and the thanks appear over Torian Kel alone | Fix in both, borderline | A mistake in the data; close to the rule on unused ideas | [#6935](https://github.com/Simarglok/arcanum-steamwoven/issues/6935) |
 | 133 | Magnus and Raven, raised and refused, give their first thanks again at each talk | They remember the refusal | Fix in both | A mistake in the data | [#6935](https://github.com/Simarglok/arcanum-steamwoven/issues/6935) |
 | 134 | The spirits of 15 characters say a general line | They say the words written for them | Keep split | Unused ideas of the original come to life only in Steamwoven | [#6955](https://github.com/Simarglok/arcanum-steamwoven/issues/6955) |
 | 209 | The view buttons of the world map end a journey | The journey goes on | Keep split, borderline | It looks like chance: the key Z does the same and does not end it | [#6969](https://github.com/Simarglok/arcanum-steamwoven/issues/6969) |
