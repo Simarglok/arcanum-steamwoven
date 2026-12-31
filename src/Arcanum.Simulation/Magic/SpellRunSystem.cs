@@ -645,7 +645,7 @@ public sealed class SpellRunSystem
             if (run.Parent?.Id == obj || run.Source?.Id == obj) ClearSource(run.Id);
     }
 
-    /// <summary>ARC-MAGIC-6856: which runs (by slot) an object's ending may touch: the original ends them at the moment of the death, the raise, the faint or the Dispel; a host that tells an ending later names the runs that stood then. All of them unless set.</summary>
+    /// <summary>Which runs (by slot) an object's ending may touch: the original ends them at the moment of the death, the raise, the faint or the Dispel; a host that tells an ending later names the runs that stood then. All of them unless set.</summary>
     public Func<int, bool> Stood { get; set; } = _ => true;
 
     private SpellRun[] StandingRuns() => [.. Table.Runs.Where(run => Stood(run.Id))];

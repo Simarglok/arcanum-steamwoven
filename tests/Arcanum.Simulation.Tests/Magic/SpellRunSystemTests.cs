@@ -325,7 +325,7 @@ public sealed class SpellRunSystemTests
         Assert.IsFalse(none.Changed(none.Table));
     }
 
-    // ARC-MAGIC-6856: an ending told after its moment touches only the runs the host says stood then, in each of the endings of an object.
+    // An ending told after its moment touches only the runs the host says stood then, in each of the endings of an object.
     [TestMethod]
     public void AnEndingToldLateLeavesTheRunsThatStartedSinceAlone()
     {

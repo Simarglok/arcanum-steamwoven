@@ -36,7 +36,7 @@ internal sealed partial class SpellRunDomain(SessionCore core, GameClockOwner cl
     // Set while the run rules act (a call or a magic-tech event): a host port calling back into the runs is refused, so no
     // change is overwritten by the outer call's table.
     private bool _spellRunsBusy;
-    // ARC-MAGIC-6856: how many runs this session has started and which of them each slot holds (0: a restored one): an ending told late must know the runs that stood when it was called for, and a slot is used again. Not saved, as no ending waits over a save.
+    // How many runs this session has started and which of them each slot holds (0: a restored one): an ending told late must know the runs that stood when it was called for, and a slot is used again. Not saved, as no ending waits over a save.
     private long _starts;
     private readonly long[] _startOf = new long[SpellRunTable.Slots];
     // The last positive cost a payment charged (the original's global 0x5E762C, which its reflection charges, MG15); not saved.

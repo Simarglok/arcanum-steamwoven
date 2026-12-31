@@ -320,7 +320,7 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
     // ARC-DEV-259: the objects a Destroy component destroyed whose runs have not heard of it yet (the original's 0x459740 call inside the
     // destroy); the session refuses a run action from inside the run rules, so they are told after the outer action or pass, in order.
     // ARC-DEV-301: the same list holds the endings a critter's life step calls for (death: object gone, going unconscious: demaintain) and those the AI gate and the object destroy ask for.
-    // ARC-MAGIC-6856: with how many runs were started by then: a run that starts before the ending is told (a later event of the pass, a later item of the firing) did not stand at that moment and goes on.
+    // Each with how many runs were started by then: a run that starts before the ending is told (a later event of the pass, a later item of the firing) did not stand at that moment and goes on.
     private readonly List<(SessionSpellRunActionKind Kind, string Id, int Processing, long Starts)> _goneObjects = [];
     private bool _tellingGone;
     // ARC-MAGIC-034: the summoned created critters a Dispel destroys once its run endings are told (the dispelling run, the entity).

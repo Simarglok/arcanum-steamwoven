@@ -32,7 +32,7 @@ public enum SessionSpellRunActionKind
 /// <see cref="SessionSpellRunActionKind.ClearSources"/>.</summary>
 public sealed record SessionSpellRunAction(SessionSpellRunActionKind Kind, int Run = -1, string? Object = null)
 {
-    /// <summary>ARC-MAGIC-6856: how many runs the session had started when the ending was called for (<see cref="GameSessionOwner.SpellRunStarts"/>). The original ends the runs at that moment, so an ending told later
+    /// <summary>How many runs the session had started when the ending was called for (<see cref="GameSessionOwner.SpellRunStarts"/>). The original ends the runs at that moment, so an ending told later
     /// (<see cref="SessionSpellRunActionKind.ObjectGone"/>, <see cref="SessionSpellRunActionKind.Demaintain"/>, <see cref="SessionSpellRunActionKind.Dispel"/>, <see cref="SessionSpellRunActionKind.EndByEvent"/>) leaves a run started since alone. The default touches every run.</summary>
     public long Starts { get; init; } = long.MaxValue;
 }
