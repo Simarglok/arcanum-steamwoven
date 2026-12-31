@@ -13,6 +13,8 @@ namespace Arcanum.Presentation.Tests;
 [TestClass]
 public sealed class QuestScenarioRaisedBodyOfTheMapRealDataTests
 {
+    public TestContext TestContext { get; set; } = null!;
+
     [TestMethod, TestCategory("RealData")]
     [DataRow("bmc", 8, 0)]
     [DataRow("wolf-cave", 1, 1)]
@@ -24,6 +26,10 @@ public sealed class QuestScenarioRaisedBodyOfTheMapRealDataTests
         var bodies = world.Ai.Scene.Npcs.Select(npc => npc.Entity).Where(world.Session.QueryNpcDead).ToArray();
         Assert.AreEqual(raisable + refusing, bodies.Length);
         List<string> raised = [], refused = [];
+        // The blood the map has under each of them; the raise takes it (0x4B5E90), one that is refused leaves it.
+        var pools = bodies.ToDictionary(body => body, Blood);
+        TestContext.WriteLine($"{map} pools of the map under the bodies: {string.Join(' ', bodies.Select(body => pools[body].Length))}");
+        if (map == "bmc") Assert.IsTrue(pools.Values.All(under => under.Length == 1), "each body of the mines lies on one pool");
         foreach (var body in bodies)
         {
             Dead(true, body, "as the map has it");
@@ -31,9 +37,11 @@ public sealed class QuestScenarioRaisedBodyOfTheMapRealDataTests
             var stands = result.Outcome!.Events.HasFlag(LifeEvents.Resurrected);
             Dead(!stands, body, "after the spell");
             (stands ? raised : refused).Add(body);
+            CollectionAssert.AreEqual(pools[body].Skip(stands ? 1 : 0).ToArray(), Standing(body), "the blood under it");
         }
         Assert.AreEqual((raisable, refusing), (raised.Count, refused.Count));
         world.SaveAndLoad(); world.StartAi();
+        foreach (var body in bodies) CollectionAssert.AreEqual(pools[body].Skip(raised.Contains(body) ? 1 : 0).ToArray(), Standing(body), "the blood under it after a load");
         foreach (var body in refused) Dead(true, body, "refused and loaded");
         foreach (var body in raised)
         {
@@ -42,6 +50,14 @@ public sealed class QuestScenarioRaisedBodyOfTheMapRealDataTests
             Dead(true, body, "killed again");
         }
 
+        string[] Blood(string body)
+        {
+            var at = world.Ai.Scene.Npcs.Single(n => n.Entity == body).Origin;
+            return [.. world.Area.Snapshot.Objects.Where(o => o.Type == 3 && o.WorldX == at.X && o.WorldY == at.Y
+                && o.EffectiveFields.Any(f => f.Slot == 0 && f.Number is { } art && AreaUseScriptHost.IsPoolArt(unchecked((uint)art)))).Select(AreaUseScriptHost.EntityId)];
+        }
+        string[] Standing(string body) => [.. pools[body].Where(pool =>
+            world.Session.QueryObjectCondition(world.Session.QueryActor().Map, pool, DamageableObjectKind.Scenery) != SessionObjectCondition.Destroyed)];
         AreaCombatHost Combat() { var session = world.Session; return new(world.Inventory, session: () => session); }
         SessionLifeTarget Life(string body) => Combat().Critter(body)!.Target;
         void Dead(bool dead, string body, string when)

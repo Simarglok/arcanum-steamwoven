@@ -83,6 +83,8 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     private readonly RestockDomain _restocks;
     /// <summary>A raised NPC's return to its leader; the host binds its side here.</summary>
     public RaisedFollowers RaisedFollowers { get; }
+    /// <summary>The blood a raise takes off the tile; the host binds its side here.</summary>
+    public RaisedPools RaisedPools { get; }
     private GameSessionOwnerIdentity _identity => _core.Identity;
     private long _revision => _core.Revision;
     private SeededRandom _random { get => _core.Random; set => _core.Random = value; }
@@ -101,6 +103,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         _core = new(revision, this) { Actor = actor, Random = random, Rules = rules, Difficulty = difficulty };
         _flights = new(_core, this);
         RaisedFollowers = new(_core, party, reactions, limits.MaxReactionRecords, this);
+        RaisedPools = new(_core, inventory, clock, entity => DestroyObject(entity));
         _heroStats = new(_core, clock, hero, life, this);
         _carry = new(_core, hero, inventory, _heroStats, this);
         _writtenFlags = new(_core, maps);
@@ -1398,7 +1401,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     /// <summary>One healing (<see cref="LifeRules.Heal"/>), resurrection included; amounts are 0..1,000,000. A raise asks
     /// <paramref name="raiseScript"/> (the target's raise script, ARC-MAGIC-012's veto port; none allows it). The port is asked while
     /// the step is computed, before the call's later refusals, so it must answer without side effects and without calling the
-    /// session. A raised NPC then joins its leader again or loses it (<see cref="Arcanum.Session.RaisedFollowers"/>); the healing of the hero as <paramref name="healer"/> lifts its reaction first.</summary>
+    /// session. The blood on the tile goes (<see cref="Arcanum.Session.RaisedPools"/>). A raised NPC then joins its leader again or loses it (<see cref="Arcanum.Session.RaisedFollowers"/>); the healing of the hero as <paramref name="healer"/> lifts its reaction first.</summary>
     public SessionLifeResult Heal(GameSessionVersion expected, SessionLifeTarget target, LifeHeal heal, Func<bool>? raiseScript = null, string? healer = null)
     {
         ThrowIfDisposed();
@@ -1406,8 +1409,9 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         var valid = heal.HitPoints is >= 0 and <= LifeLimits.MaxAmount && heal.Fatigue is >= 0 and <= LifeLimits.MaxAmount &&
             heal.Poison is >= 0 and <= LifeLimits.MaxAmount;
         var healed = Life(expected, target, valid, (state, facts, _) => LifeRules.Heal(state, facts, heal, raiseScript));
-        if (target.IsHero || healed.Outcome is not { } outcome || !outcome.Events.HasFlag(LifeEvents.Resurrected)) return healed;
-        RaisedFollowers.Return(target.Entity!, healer == SessionSpellCaster.Hero);
+        if (healed.Outcome is not { } outcome || !outcome.Events.HasFlag(LifeEvents.Resurrected)) return healed;
+        RaisedPools.Take(target.Entity ?? SessionEventKinds.PlayerEntity, (target.IsHero ? _life.Hero : _life.Critters.GetValueOrDefault(target.Entity!))?.DeathTimeMs);
+        if (!target.IsHero) RaisedFollowers.Return(target.Entity!, healer == SessionSpellCaster.Hero);
         return healed with { Version = Version };
     }
 
@@ -2393,8 +2397,6 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         if (npcDied) EmptySummonedAtDeath(target.Entity!, new SessionMapId(map));
         // ARC-MAGIC-1146 (0x45EC80, the callers of the cancel): a body healed back to life no longer decays, so its pending Decay Dead Bodies event goes.
         if (outcome.Events.HasFlag(LifeEvents.Resurrected) && !target.IsHero) { CancelBodyDecay(target.Entity!); _life.CritterRaised(); }
-        // ARC-COMBAT-3984 (BP10, 0x4B58C0 → 0x4B5E90): the raise removes the pool of blood on the raised critter's tile.
-        if (outcome.Events.HasFlag(LifeEvents.Resurrected)) RemoveRaisedPool(target.IsHero ? SessionEventKinds.PlayerEntity : target.Entity!, record.DeathTimeMs);
         Revise();
         if (npcDied && KillNotice is { } notice)
         {

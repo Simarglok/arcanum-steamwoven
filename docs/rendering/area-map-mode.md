@@ -990,7 +990,7 @@ replaces it. A click beyond the route follower's 32-cell reach is walked along a
   items, every item inside the grid, no shared cell, one session revision), the second column by column, the third gives the first layout again:
   `ARC-DEV-339 native-smoke inv-arrange PASS`. NONE without a hero, with fewer than two grid items or when the window's art did not read.
 - **A body of the map raised (ARC-COMBAT-6909).** Only when named (`--stages raised-body`, the Black Mountain Clan mines, with a hero): the hero raises an NPC the map's data holds dead by the Resurrect
-  spell. It is drawn standing at once and holds its cell in combat mode, also after a quick save and load; a faint and a new death play its fall, and it lies after another load; a body nobody raised is
+  spell. It is drawn standing at once and holds its cell in combat mode, also after a quick save and load, and the blood the map's data has under it is gone while that under another body stays (ARC-COMBAT-6916); a faint and a new death play its fall, and it lies after another load; a body nobody raised is
   drawn as before: `ARC-COMBAT-6909 native-smoke raised-body PASS`. `ARC_RAISED_BODY_CAPTURE` (a path prefix) saves the views. NONE on a map without two such bodies.
 - **Loot of a dead NPC's worn items (ARC-DEV-202, B03, SM03).** Only when named (`--stages loot-worn`, with a hero): an NPC of the map that wears an item (a dead one, else
   the first living one in entity order, killed through the session's life domain) is looted item by item through the host, as Take all does: the worn items move to the hero's list,
