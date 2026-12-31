@@ -5,6 +5,7 @@ using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Items;
 using Arcanum.World;
 using Arcanum.TerrainViewer.Core;
 using Godot;
@@ -127,6 +128,8 @@ public partial class ViewerToolsApp
         // ARC-UI-5230: the Fate toggle and the End Turn button (no window: they take their faces from the set at the step of the window's size).
         .. SteamwovenKitTable.FlatFaces.Values.SelectMany(spec => new (string Id, int Width, int Height, Color Colour)[]
             { (spec.Part, spec.MasterWidth, spec.MasterHeight, KitFace), (spec.Part + "_pressed", spec.MasterWidth, spec.MasterHeight, KitFacePressed), (spec.Part + "_hover", spec.MasterWidth, spec.MasterHeight, KitFaceHover) }),
+        // The gauges, each a flat colour. (ARC-UI-6768)
+        .. KitGauges.Parts.Values.Select(spec => (spec.Part, spec.MasterWidth, spec.MasterHeight, KitFace)),
         // ARC-UI-5240: the hot key bar's lamp, unlit and lit.
         .. SteamwovenKitTable.LampFaces.Select(pair => (pair.Value.Part, pair.Value.MasterWidth, pair.Value.MasterHeight, pair.Key == HotkeyBarRules.LitLightArt ? KitRingPressed : KitRing)),
     ];
@@ -1036,7 +1039,7 @@ public partial class ViewerToolsApp
     /// <summary>
     /// ARC-UI-3037 (census G01, G05, G10 to G12, G15, G17): each covered window, opened for real, draws no background art of its own over a complete kit background and draws it otherwise. The kit's parts are flat colours, so the share
     /// of the zone's pixels (sampled) that are the window's kit colours says which one shows: most of the zone with the kit, none without (<paramref name="kit"/> false: the set lacks each window's backdrop, the
-    /// window's own art stands). The window's controls, text and holes are drawn either way. The identify and repair windows are the inventory's draw path (<c>WindowOf</c> is unit-tested).
+    /// window's own art stands). The window's controls, text and holes are drawn either way.
     /// </summary>
     private async Task CheckKitWindowBackgroundsAsync(AreaGameBarPanel panel, SteamwovenHudPlan plan, string tag, Func<int, Task> frames, Action<bool, string> require, bool kit, bool fixtures = true, bool sheetComplete = true, bool lensRing = true)
     {
@@ -1044,6 +1047,8 @@ public partial class ViewerToolsApp
         (string Name, Action Open, Func<bool> IsOpen, Action Close, SteamwovenKitWindow Window, Color[] Colours)[] windows =
         [
             ("inventory", () => OpenInventory(), () => InventoryOpen, EndInventory, SteamwovenKitWindow.Inventory, [KitDoll, KitInventory]),
+            ("identify", () => SteamwovenOpenService(ItemServiceKind.Identify), () => ItemServiceOpen, EndItemService, SteamwovenKitWindow.Inventory, [KitDoll, KitInventory]),
+            ("repair", () => SteamwovenOpenService(ItemServiceKind.Repair), () => ItemServiceOpen, EndItemService, SteamwovenKitWindow.Inventory, [KitDoll, KitInventory]),
             ("sheet", OpenSheet, () => SheetOpen, EndSheet, SteamwovenKitWindow.Character, [KitCharacter]),
             ("logbook", OpenLogbook, () => LogbookOpen, CloseLogbookByPlayer, SteamwovenKitWindow.Logbook, sheetComplete ? [KitLogSide, KitLogBook, KitLogFrame] : [KitLogSide, KitLogBook]),
             ("schematics", () => OpenSchematics(), () => SchematicsOpen, CloseSchematicsByPlayer, SteamwovenKitWindow.Schematic, [KitSchematic]),
@@ -1066,7 +1071,7 @@ public partial class ViewerToolsApp
             require(AreaKitStandInsProbes.DrawnForSelfTest().Contains(window) == kitHere, $"[{tag}] the {name} window {(kitHere ? "drew its stand-in fields over the kit's background" : "drew its own art, no stand-in fields")}");
             // ARC-UI-3098: the window's fixtures that the set holds are the ones published and drawn from the kit; with the set lacking them none is, and the stand-ins are (the pixel probes of the sheet below say which).
             var expectedFixtures = kitHere && fixtures ? SteamwovenKitTable.PartsOf(window).Where(LookHolds).Order().ToArray() : [];
-            if (name == "inventory" && kitHere && fixtures) RequireDividerPlaces(tag, "inventory window", require);
+            if (window == SteamwovenKitWindow.Inventory && kitHere && fixtures) RequireDividerPlaces(tag, name + " window", require);
             require(AreaKitFixturesProbes.ShownForSelfTest().SequenceEqual(expectedFixtures), $"[{tag}] the {name} window shows {(expectedFixtures.Length > 0 ? "its fixtures" : "no fixture")} from the kit (got {string.Join(", ", AreaKitFixturesProbes.ShownForSelfTest())})");
             require(expectedFixtures.Where(id => !id.EndsWith("_hover", StringComparison.Ordinal) && !id.EndsWith("_pressed", StringComparison.Ordinal) && !SteamwovenKitTable.SlotCoverUnits.ContainsKey(id) && !SteamwovenKitTable.ComponentOverlays.Values.Contains(id)).All(id => AreaKitFixturesProbes.DrawnForSelfTest().Contains(id)) && (expectedFixtures.Length > 0 || AreaKitFixturesProbes.DrawnForSelfTest().Count == 0), $"[{tag}] the {name} window draws every fixture the kit has (drawn {string.Join(", ", AreaKitFixturesProbes.DrawnForSelfTest())})");
             if (name == "inventory" && _inventoryPanel?._area is { _view: { } own })
@@ -2145,6 +2150,7 @@ public partial class ViewerToolsApp
                 await frames(4);
                 await CheckKitWindowFacesAsync(tag, frames, require, kitFaces: true);
                 await CheckKitFlatFacesAsync(tag, frames, require, kitFaces: true);
+                await CheckKitGaugesAsync(tag, panel, frames, require, kit: true);
                 await CheckKitLampAsync(tag, frames, require, kitFaces: true);
                 await CheckKitPageArrowsAsync(tag, frames, require, kitFaces: true);
                 await CheckKitLogbookTabsAsync(tag, frames, require, kitFaces: true, "kit");
@@ -2155,12 +2161,13 @@ public partial class ViewerToolsApp
                     SteamwovenKitStore.UseRoot(partless);
                 }, () => SteamwovenKitStore.UseRoot(root), panel, frames, require); // ARC-UI-3352
                 await CheckKitHexedAsync(tag, size, panel, frames, require, kitFaces: true);
-                Ensure("faceless", facelessRoot, step, [.. SteamwovenKitTable.WindowFaces.Values.Concat(SteamwovenKitTable.FlatFaces.Values.Select(flat => new SteamwovenKitFaceSpec(SteamwovenKitWindow.Character, flat.Part, flat.MasterWidth, flat.MasterHeight))).SelectMany(spec => new[] { spec.Part, spec.Part + "_pressed", spec.Part + "_hover" }), .. SteamwovenKitTable.LampFaces.Values.Select(lamp => lamp.Part)]);
+                Ensure("faceless", facelessRoot, step, [.. SteamwovenKitTable.WindowFaces.Values.Concat(SteamwovenKitTable.FlatFaces.Values.Select(flat => new SteamwovenKitFaceSpec(SteamwovenKitWindow.Character, flat.Part, flat.MasterWidth, flat.MasterHeight))).SelectMany(spec => new[] { spec.Part, spec.Part + "_pressed", spec.Part + "_hover" }), .. SteamwovenKitTable.LampFaces.Values.Select(lamp => lamp.Part), .. KitGauges.Parts.Values.Select(gauge => gauge.Part)]);
                 SteamwovenKitStore.UseRoot(facelessRoot);
                 panel.Relayout();
                 await frames(4);
                 await CheckKitWindowFacesAsync(tag, frames, require, kitFaces: false);
                 await CheckKitFlatFacesAsync(tag, frames, require, kitFaces: false);
+                await CheckKitGaugesAsync(tag + "-faceless", panel, frames, require, kit: false);
                 await CheckKitLampAsync(tag, frames, require, kitFaces: false);
                 await CheckKitPageArrowsAsync(tag, frames, require, kitFaces: false);
                 await CheckKitLogbookTabsAsync(tag, frames, require, kitFaces: false, "own");

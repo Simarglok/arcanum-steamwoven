@@ -90,6 +90,7 @@ public partial class TerrainViewerApp : IObjectPressPort
         }
         public bool EnteredTileWaits => app._mapEntered.Acts(app._mapTransfers);
         public bool NoticesTrap(CellCoord cell) => app._worldActor.Session is AreaGridSession grid && app.HeroTrapWalkCheck(grid, cell) is not null;
+        public bool TrapHoldsBack(CellCoord next, Func<string, bool> noticed) => app.AreaTrapsNow()?.HoldsHeroBack(next, noticed) == true;
         public void NextTurnDecides() => app.HeroCombat.StepNextTurn();
         public void EndHeroTurn() => app.HeroCombat.EndTurnOfRefusedOrder();
         public IAreaHeroPush Push => new Arcanum.Presentation.AreaHeroPush(new ViewerHeroPush(app));

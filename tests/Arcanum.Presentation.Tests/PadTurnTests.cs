@@ -112,7 +112,9 @@ public sealed partial class PadTurnTests
             blows.Cells = new() { [FoeKey] = FoeCell };
             blows.Critter = key => key == FoeKey ? Target : null;
             // The line of a shot, which whoever stands on it stops.
-            if (shots) blows.Lines = () => new(ground.Steps(), [], new HashSet<AreaObjectKey>(), Hidden is { } at ? [new(FoeCell, _f.RowA), new(at, _f.RowA with { Key = HiddenKey })] : [new(FoeCell, _f.RowA)], _ => false, _ => false, _ => null);
+            if (shots) blows.Lines = () => new(ground.Steps(), [], new HashSet<AreaObjectKey>(), [new(FoeCell, _f.RowA), .. Hidden is { } at ? [new(at, _f.RowA with { Key = HiddenKey })] : Array.Empty<KeyValuePair<CellCoord, AreaObjectRecord>>(),
+                // Whoever stands in a blocked cell stops a shot over it.
+                .. (ground.Blocked ?? []).Select((cell, i) => new KeyValuePair<CellCoord, AreaObjectRecord>(cell, _f.RowA with { Key = FoeKey with { SourceIndex = 1000 + i } }))], _ => false, _ => false, _ => null);
             Plan = new(_live, _live.Adapter, _strikes, () => FoeUnseen ? [(FoeKey, FoeCell)] : Hidden is { } cell ? [(HiddenKey, cell)] : []);
 
             Session.SetCombatMode(Session.Version, SessionCombatant.Hero, true, SessionCombatModeContext.RealTime);
@@ -279,7 +281,7 @@ public sealed partial class PadTurnTests
         public bool AttackPossible(string target) => AreaHeroAttackSteps.Refusal(Session) is null;
         public bool InAttackReach(string target) => AreaHeroAttackSteps.InReach(_strikes, Session, _f.RowA, _live.Adapter.HeroTile!.Value, Session.QueryHeroAttack()!);
         public CellCoord? AttackApproachTile(string target) => AreaHeroAttackSteps.Plan(_strikes, Grid, _goal!, Session.QueryHeroAttack()!).Cell;
-        public bool AttackWalkInReach(string target) => AreaHeroAttackSteps.WalkInReach(_strikes, Session, Grid, _goal!, out _);
+        public bool AttackWalkInReach(string target, CellCoord cell) => AreaHeroAttackSteps.WalkInReach(_strikes, Session, Grid, _goal!, cell, out _);
         public AiAttackSwing? HeroBeginAttack(string target)
         {
             if (!Round.ChargeAttack(Session.QueryHeroAttack()!, throws: false)) return null;
@@ -397,6 +399,20 @@ public sealed partial class PadTurnTests
         Assert.IsTrue(plan.Way.Length > 20 && plan.Way[^1] == Cells(2));
         plan = Walks(new(ground: wall, run: true, fast: fast), new(Start.X + 40, Start.Y), true, "beyond the reach of a plan");
         Assert.AreEqual(8, plan.Walked);
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void On_a_long_way_round_an_archer_shoots_once_the_wall_hides_the_foe_no_more(bool fast)
+    {
+        // The foe is in range from the start, behind the wall, and the cell beside him is beyond an ordinary plan.
+        var wall = new Ground(Blocked: [.. Enumerable.Range(-14, 22).Select(y => new CellCoord(Start.X + 1, Start.Y + y))]);
+        var foe = new CellCoord(Start.X + 2, Start.Y - 4);
+        var shot = Strikes(new(ground: wall, foe: foe, run: true, fast: fast, bow: true, range: 20, quick: true, shots: true), "with a bow");
+        Assert.AreEqual((PadTurnEnd.Strikes, 9), (shot.End, shot.Walked));
+        var blow = Strikes(new(ground: wall, foe: foe, run: true, fast: fast, quick: true), "with the bare hand");
+        Assert.AreEqual((PadTurnEnd.OutOfPoints, true), (blow.End, blow.Walked > 9), "a blow has no such stop");
     }
 
     [TestMethod]
@@ -616,7 +632,8 @@ public sealed partial class PadTurnTests
                 foreach (var bow in new[] { false, true })
                 {
                     var plan = Strikes(new(rules, new([.. blocked]), foe, run: true, fast: fast, bow: bow, range: 6, quick: true), $"{rules} fast={fast} bow={bow} foe {foe}");
-                    if ((seed, rules, fast, bow) == (21095, RuleMode.Steamwoven, true, true)) Assert.AreEqual((PadTurnEnd.Strikes, 2), (plan.End, plan.Walked), "he shoots on the way");
+                    if ((seed, rules, bow) == (21095, RuleMode.Steamwoven, true)) Assert.AreEqual((PadTurnEnd.Strikes, 2), (plan.End, plan.Walked), "he shoots on the way");
+                    if ((seed, rules, fast, bow) == (21095, RuleMode.Original, false, true)) Assert.AreEqual((PadTurnEnd.Strikes, 4), (plan.End, plan.Walked), "he goes on past the first clear shot");
                     if ((seed, rules, fast, bow) == (20952, RuleMode.Original, true, false)) Assert.AreEqual((0, 3), (plan.Walked, plan.WayCost), "the wall is met and paid three times");
                 }
     }

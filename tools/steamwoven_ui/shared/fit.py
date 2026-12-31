@@ -147,13 +147,14 @@ SCROLL_ARROWS = {f"plate.{name}{state}": "scroll_arrow_build" for name in ("scrl
 # More parts with one writer, pictures of their own tasks: the sheet tabs' signs (ARC-UI-5961; the domes `plate.char_*_skills` are the round plate and stay fit's), the olive plates (ARC-UI-5981), the small stone buttons
 # (ARC-UI-3356), the whole lens rings (ARC-UI-5838) and the cycle buttons' ring (ARC-UI-5976).
 SHEET_TAB_SIGNS = {f"{kind}.char_{name}_skills{state}": "sheet_tab_signs" for name in ("common", "tech", "spells") for kind, state in (("glyph", ""), ("plate", "_hover"), ("plate", "_pressed"))}
-OWN_WRITERS = {**SHEET_TAB_SIGNS,
+POINTERS = {f"gauge.{name}": "pointer_build" for name in ("timepnts", "mt_apt", "scrllslidet", "scrllslideb")}     # ARC-UI-6768: small parts drawn as clean shapes
+OWN_WRITERS = {**SHEET_TAB_SIGNS, **POINTERS,
                **{f"plate.{name}{state}": "olive_plate" for name in ("oldchar_minus", "oldchar_plus", "followercycleleft", "followercycleright") for state in ("", "_hover", "_pressed")},
                **{f"plate.{name}{state}": "stone_sign" for name in ("spelltech_add", "spelltech_minus", "follow_scroll_up", "follow_scroll_up_off", "follow_scroll_dwn", "follow_scroll_dwn_off",
                                                                     "followerarrow_dwn", "followerarrow_up") for state in ("", "_hover", "_pressed")},
                **{f"plate.magickweapon_butt{state}": "weapon_ring" for state in ("", "_hover", "_pressed")},     # ARC-UI-6256
                "hardware.lens_ring": "lens_ring_build", "hardware.lens_ring_filled": "lens_ring_build", "hardware.cycle_ring": "cycle_ring_build",
-               "hardware.texttoggle": "toggle_kit", "hardware.texttoggle_down": "toggle_kit",
+               "hardware.texttoggle": "toggle_kit", "hardware.texttoggle_down": "toggle_kit", "hardware.loadwatch": "watch_build",
                **{f"plate.{name}{state}": "map_buttons" for name in ("mapzoombut", "mapwholebut") for state in ("", "_pressed")}}     # ARC-UI-6769
 HUD_RING = "hardware.hud_ring"     # ARC-UI-5881: made by hud_ring_build.py
 MENU_RING = "hardware.menu_ring"   # ARC-UI-5992: made by menu_ring_build.py
