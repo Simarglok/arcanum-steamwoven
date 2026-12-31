@@ -5,6 +5,7 @@ using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Traps;
 using Arcanum.World;
@@ -379,6 +380,42 @@ public sealed partial class AreaTrapsTests
             Assert.IsNull(traps.Step(new(30, 20)));
             Assert.IsNull(traps.WalkCheck(new(30, 20)).Spotted);
             Assert.AreEqual(true, host.IsTrap(chest), "untouched");
+        });
+    }
+
+    // A trap on the ground is told of as a used thing's is, and holds the hero back while it is there and he would not step over it (ARC-WORLD-6828).
+    [TestMethod]
+    public void A_notice_before_a_trap_on_the_ground_is_told_and_only_a_told_trap_holds_the_hero_back()
+    {
+        WithContent(content =>
+        {
+            using var session = ConversationSessionFixture.Create();
+            var effects = new Effects(Detect);
+            var rows = Enumerable.Range(1, 4).Select(i => Row(i, TrapObject, 30001, x: 40 + i)).ToArray();
+            var host = new AreaUseScriptHost(session, 1, rows, [], content);
+            List<string> told = [];
+            HashSet<AreaObjectKey> gone = [];
+            var traps = new AreaTraps(session, host, rows, row => gone.Contains(row.Key), () => effects.Side) { Noticed = told.Add };
+            string Id(int at) => AreaUseScriptHost.EntityId(rows[at]);
+            var sheet = MasterSheet("oid:walker")!.Value;
+            var free = new SessionNpcSpot(SessionLifeTarget.Critter("oid:walker", new LifeFacts(), LifeState.Unharmed), sheet.Loaded, sheet.Modifiers, LedByPc: false);
+
+            Assert.IsFalse(traps.HoldsHeroBack(Cell(rows[0]), _ => true), "nobody knows it");
+            Assert.AreSame(rows[0], traps.WalkCheck(Cell(rows[0])).Spotted);
+            traps.WalkCheckNpc(free, Cell(rows[1]));
+            CollectionAssert.AreEqual(new[] { Id(0) }, told, "a free NPC tells the player nothing");
+            Assert.AreSame(rows[1], traps.WalkCheckNpc(free with { LedByPc = true }, Cell(rows[1])).Spotted);
+            Assert.AreEqual(SessionTrapOutcome.Spotted, traps.StepNpc(new("oid:companion", LedByPc: true, free with { LedByPc = true }), Cell(rows[2]))!.Outcome);
+            CollectionAssert.AreEqual(new[] { Id(0), Id(1), Id(2) }, told);
+
+            Assert.IsTrue(traps.HoldsHeroBack(Cell(rows[0]), told.Contains));
+            Assert.IsFalse(traps.HoldsHeroBack(Cell(rows[0]), _ => false), "he knew it before");
+            Assert.IsFalse(traps.HoldsHeroBack(Cell(rows[3]), _ => true));
+            effects.SpellFlags = 0x2;
+            Assert.IsFalse(traps.HoldsHeroBack(Cell(rows[0]), told.Contains), "he steps over it");
+            effects.SpellFlags = 0;
+            gone.Add(rows[0].Key);
+            Assert.IsFalse(traps.HoldsHeroBack(Cell(rows[0]), told.Contains), "it is gone");
         });
     }
 

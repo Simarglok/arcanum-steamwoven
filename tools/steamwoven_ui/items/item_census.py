@@ -29,6 +29,8 @@ RULES = UI_TOOLS / "item_rules.tsv"                          # which sizes a rul
 ARMOUR_FLAGS = 59                                        # 1, 2, 4 small, medium, large; 8 men only, 16 women only
 MOST_ITEMS = 6
 
+RING_FILLED, RING_EMPTY = 7000, 7001                     # the client swaps a key ring's inventory picture as soon as it holds a key (0x466BD0); no prototype names the filled one
+
 EMBLEMS = range(2805, 2821)                              # the college amulets share a rim and differ by the sign on it: each is a drawing of its own
 
 KIND_RANGES = ((20, "thrown"), (40, "dagger"), (60, "sword"), (80, "axe"), (100, "mace"), (120, "pistol"), (140, "sword-2h"), (160, "bow"), (200, "rifle"), (260, "staff"),
@@ -198,6 +200,9 @@ def build_rows(tables: dict[str, dict[int, str]], found: "sources.Sources", name
     for (prototype, slot, aid), description in sorted(found.arts.items(), key=lambda pair: pair[0]):
         use("inventory" if slot == sources.INVENTORY_ART else "paper", aid, prototype, ("yes", "on a map (a placed item with its own picture)"),
             names.get(description, "?") + " (placed)")
+    if ring := [u for u in users.get(("inventory", RING_EMPTY), []) if u["reach"][0] != "no-user"]:
+        users.setdefault(("inventory", RING_FILLED), []).extend(
+            {**u, "reach": (u["reach"][0], f"the picture of {RING_EMPTY}'s key ring while it holds a key (0x466BD0)")} for u in ring)
 
     rows = []
     for place in SETS:
