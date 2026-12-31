@@ -161,6 +161,7 @@ public partial class ViewerToolsApp
             OpenSheet();
             Require(SheetOpen && _sheetNpc is null && !art!.CycleShown && !art.ReadOnly, "the hero's sheet has no arrows");
             EndSheet();
+            Require(renamed.Count > 0, "a speaker whose own name differs from its unknown description was shown");
             GD.Print("ARC-UI-3364 native-smoke sheet-cycle PASS " + System.Text.Json.JsonSerializer.Serialize(new { Followers = order.Length, Switches = visited, OwnNameDiffers = renamed.Count }));
         }
         finally

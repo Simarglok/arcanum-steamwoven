@@ -1124,6 +1124,7 @@ Arcanum.World,MindController,,exempt,host
 Arcanum.World,MoveToLeader,,pending,
 Arcanum.World,MoverDead,,exempt,host
 Arcanum.World,Name,,pending,
+Arcanum.World,NameOf,,exempt,host
 Arcanum.World,NeedsAmmunition,,exempt,host
 Arcanum.World,Next,HeroStride,exempt,host
 Arcanum.World,NoticeKill,,exempt,host
