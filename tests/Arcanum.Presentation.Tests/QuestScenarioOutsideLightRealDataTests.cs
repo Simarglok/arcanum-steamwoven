@@ -84,4 +84,22 @@ public sealed class QuestScenarioOutsideLightRealDataTests
         }
         finally { saves.Delete(recursive: true); }
     }
+
+    /// <summary>One the hero leads is the group's to draw: it is not named by <see cref="AreaOutsideBodies"/>, and its light is there all the same.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void The_light_of_a_companion_from_outside_the_window_is_there_once()
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        const int X = 75574 >> 6, Y = 93753 >> 6;
+        var world = QuestWorld.Open(root, Map, default, sector: new(X - 1, Y));
+        world.StartRound(); world.StartAi();
+        var npc = world.Ai.Scene.Npcs.Single(n => n.Row.PrototypeNumber == 27337).Entity;
+        Assert.AreNotEqual(GameSessionDisposition.Rejected, world.Session.ForceJoinParty(world.Session.Version, npc).Disposition);
+        world.BindFollowers();
+        var away = world.StreamWindow(Map, new(X - 2, Y));
+        Assert.IsTrue(away.Group()!.Companions.Any(c => c.Entity == npc), "it is in the group");
+        Assert.AreEqual(AreaScope.Context, away.Ai.Scene.Npcs.Single(n => n.Entity == npc).Row.Scope);
+        var (lights, _, dark) = Given(away, npc);
+        Assert.AreEqual((1, false), (lights.Count, dark));
+    }
 }

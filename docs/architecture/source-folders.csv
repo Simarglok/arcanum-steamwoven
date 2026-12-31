@@ -54,6 +54,7 @@ World,AreaFallenPoses.cs,Animation
 World,AreaFlatBodies.cs,Animation
 World,AreaOpenGroundMap.cs,Travel
 World,AreaOutsideBodies.cs,Animation
+World,AreaOutsideLights.cs,Lighting
 World,AreaOverlayPartRules.cs,Animation
 World,AreaPartOrder.cs,Animation
 World,AreaFireBurner.cs,Combat
