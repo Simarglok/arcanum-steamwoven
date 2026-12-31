@@ -129,7 +129,7 @@ public sealed class DataFixTests
         }
     }
 
-    // ARC-SCRIPT-6935
+    // The offers of Magnus and Raven (DF11, ARC-SCRIPT-6935).
     [TestMethod]
     public void A_reply_that_asks_the_raised_companion_back_sets_the_flag_its_script_asks_for_in_Steamwoven_only()
     {

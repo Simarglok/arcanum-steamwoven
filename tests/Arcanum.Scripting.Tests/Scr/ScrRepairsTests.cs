@@ -92,7 +92,7 @@ public sealed class ScrRepairsTests
         Assert.IsFalse(ScrRepairs.Fits(other, Asking(5)), "another action when the condition fails");
     }
 
-    // ARC-SCRIPT-6935: the raised companions left behind and back in the party. The lines are the shape a row fits, not the installed text.
+    // The raised companions left behind and back in the party (ARC-SCRIPT-6935). The lines have the shape a row fits.
     private static readonly Clause Follows = C(ScrCatalogue.Condition.FollowingPc, (Attachee, 0), (Player, 0)), Asked = C(ScrCatalogue.Condition.LocalFlag, N(30)), Skip = C(ScrCatalogue.Action.ReturnSkipDefault);
     private static Clause Goto(int line) => C(ScrCatalogue.Action.Goto, N(line));
     private static Clause Open(int node) => C(ScrCatalogue.Action.Dialog, N(node));
