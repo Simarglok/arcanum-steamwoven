@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Launcher;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.Presentation.Tests;
@@ -26,6 +27,18 @@ public sealed class RenderThreadRestartTests
                 StringAssert.Contains(RenderThreadRestart.Refusal(macOS, driver), "OpenGL", $"ARC-RENDER-6655: the engine's faults are {driver}'s on every system");
         foreach (var driver in new[] { "d3d12", "vulkan", "metal", null }) Assert.IsNull(RenderThreadRestart.Refusal(macOS: false, driver), driver);
         foreach (var driver in new[] { "vulkan", null }) Assert.IsNull(RenderThreadRestart.Refusal(macOS: true, driver), driver);
+    }
+
+    /// <summary>The launcher shows a value's own help before the line's: beside a refusal nothing may promise a restart.</summary>
+    [TestMethod]
+    [DataRow(true, "metal")]
+    [DataRow(false, "opengl3")]
+    public void The_launcher_shows_only_the_refusal_where_the_setting_is_refused(bool macOS, string driver)
+    {
+        var refusal = RenderThreadRestart.Refusal(macOS, driver);
+        LauncherLine Line(string? why) => LauncherModel.Page(LauncherPage.Advanced, Launcher.LauncherKit.State() with { ThreadRefusal = why }).Lines.Single(line => line.Key.Id == LauncherLineId.DrawingThread);
+        foreach (var value in new[] { 0, 1 }) Assert.AreEqual(refusal, Line(refusal).HelpAt(value));
+        StringAssert.Contains(Line(null).HelpAt(1), "restarts once");
     }
 
     [TestMethod]

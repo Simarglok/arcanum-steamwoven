@@ -107,7 +107,8 @@ public static partial class LauncherModel
             Switch(LauncherLineId.HoldToQuit, "Hold to quit", settings.HoldToQuit, state.WithKeys ? "Holding Alt+F4 (Cmd+Q on a Mac) quits without the question." : "For the keyboard: holding the keys that close the window quits without the question.",
                 (stored, on) => stored with { HoldToQuit = on }),
             Switch(LauncherLineId.DrawingThread, "Drawing thread", settings.SeparateRenderThread, state.ThreadRefusal ?? "",
-                (stored, on) => stored with { SeparateRenderThread = on }, "Safe", "Separate", "The safe way to draw.", "Faster, but experimental: it may crash. The game restarts once."),
+                (stored, on) => stored with { SeparateRenderThread = on }, "Safe", "Separate",
+                state.ThreadRefusal is null ? "The safe way to draw." : "", state.ThreadRefusal is null ? "Faster, but experimental: it may crash. The game restarts once." : ""),
             Switch(LauncherLineId.DebugMode, "Debug mode", settings.DebugMode, "For testing, not for play: every area of the world map is open." + (state.WithKeys ? " W travels there." : ""), (stored, on) => stored with { DebugMode = on }),
             Does(LauncherLineId.Reset, "Reset settings", "all but folder, monitor and HD", "Puts the settings back to their defaults. " + ResetQuestionOf(state.Screen).Text, ToReset),
         ];

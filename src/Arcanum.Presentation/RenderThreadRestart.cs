@@ -17,8 +17,8 @@ public static class RenderThreadRestart
     /// default model; the stored value is not rewritten. <paramref name="driver"/> is the engine's rendering driver name.</summary>
     public static string? Refusal(bool macOS, string? driver) => driver switch
     {
-        "metal" when macOS => "Not applied on a Mac with Metal, where it leaks memory; the choice is kept.",
-        "opengl3" or "opengl3_angle" or "opengl3_es" => "Not applied where the game draws with OpenGL, as on Windows: it would crash there; the choice is kept.",
+        "metal" when macOS => "Separate is not applied on a Mac with Metal, where it leaks memory. The game draws the safe way and keeps the choice.",
+        "opengl3" or "opengl3_angle" or "opengl3_es" => "Separate is not applied where the game draws with OpenGL, as on Windows: it would crash. The game draws the safe way and keeps the choice.",
         _ => null,
     };
 

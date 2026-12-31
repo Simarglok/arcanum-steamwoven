@@ -32,6 +32,7 @@ WAIT_SECONDS, HOLD_SECONDS = 45.0, 2.0  # how long a state may take to come, and
 WINDOW_CLASS = "Engine"  # Godot's
 CAPTION = 0xC00000  # WS_CAPTION
 MENU_OPEN = "ARC-UI-011 main menu open"  # the game's log line that says Play has led into the game
+REFUSED = "separate rendering thread not applied"  # its log line with a graphics driver that crashes with it
 PASS = "windows_window: PASS"  # github_tests.py looks for it in the job's log
 ESCAPE, F11, ENTER, ALT, TAB, NEXT_PAGE, PAGE_BEFORE = 0x1B, 0x7A, 0x0D, 0x12, 0x09, ord("E"), ord("Q")  # the last two: the launcher's own
 Rect = tuple[int, int, int, int]
@@ -241,6 +242,8 @@ class Check:
         self.desktop.press(ENTER)
         if not wait(lambda: MENU_OPEN in self.log.read_text(encoding="utf-8", errors="replace")):
             self.fail("Play did not open the main menu")
+        if REFUSED not in self.log.read_text(encoding="utf-8", errors="replace"):
+            self.fail("the game did not say that it refuses the separate rendering thread")
         self.covers("Escape and Play")
 
         other = subprocess.Popen(["notepad"])
