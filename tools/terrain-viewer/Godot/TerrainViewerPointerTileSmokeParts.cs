@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Arcanum.Data.Area;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Magic;
 using Arcanum.World;
 using GamepadLab.Core;
@@ -11,17 +12,18 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     /// <summary>
-    /// ARC-INPUT-6271 (0x4F28A0): beside the picture of a thing, on its tile, the pointer and a press name it, and on an empty tile nothing. Looks at things of the shown map until each of the two was seen for
-    /// <paramref name="wanted"/> things; prints what the pick over ground costs a frame.
+    /// ARC-INPUT-6271 (0x4F28A0): beside the picture of a thing, on its tile, the pointer and a press name it, and on an empty tile nothing. Looks at one thing of
+    /// each type the shown map has, a few of a type until one lies so that its tile shows beside it; prints what a press on it would do and what the pick over ground costs a frame.
     /// </summary>
-    private async Task<string> PointerTileAsync(Action<bool, string> require, int wanted = 3)
+    private async Task<string> PointerTileAsync(Action<bool, string> require)
     {
         var index = HoverIndex()!;
-        var (named, empty) = (new List<string>(), 0);
+        var (named, empty, seen) = (new List<string>(), 0, new HashSet<int>());
         List<double> costs = [], pictures = [];
-        foreach (var body in index.Bodies.Where(body => body.Identity is { } id && index.Row(id).Type is not AreaHoverIndex.WallType && !AreaTakenByPc(body) && !string.IsNullOrEmpty(index.Name(id))).Take(60))
+        foreach (var body in index.Bodies.Where(body => body.Identity is { } id && index.Row(id).Type is not AreaHoverIndex.WallType && !AreaTakenByPc(body) && !string.IsNullOrEmpty(index.Name(id)))
+            .GroupBy(body => index.Row(body.Identity!.Value).Type).SelectMany(type => type.Take(8)).ToArray())
         {
-            if (named.Count >= wanted && empty >= wanted) break;
+            if (seen.Contains(index.Row(body.Identity!.Value).Type)) continue;
             _camera!.ResetWorld(new(body.Destination.X + body.Destination.Width / 2d, body.Destination.Y + body.Destination.Height / 2d), WorldViewport, 1);
             HoverAtForSelfTest(null);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -34,7 +36,8 @@ public partial class ViewerToolsApp
                 var key = AreaObjectAtScreen(point);
                 HoverAtForSelfTest(point);
                 require(key == (holds ? body.Identity : null) && HoverKeyForSelfTest == key, $"tile {tile} at {point} holds {(holds ? index.Name(body.Identity!.Value) : "nothing")}: pressed {key}, hovered {HoverKeyForSelfTest}");
-                if (holds) named.Add($"{index.Name(body.Identity!.Value)}:{row.Type}"); else empty++;
+                if (!holds) empty++;
+                else if (seen.Add(row.Type)) named.Add($"{AreaHoverIndex.TypeName(row.Type)}:{(_objectPress.WouldDo(body.Identity!.Value, default).Goal is var goal and not HeroClickGoal.None ? goal.ToString() : "ground")}");
                 for (var frame = 0; frame < 20; frame++)
                 {
                     await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);

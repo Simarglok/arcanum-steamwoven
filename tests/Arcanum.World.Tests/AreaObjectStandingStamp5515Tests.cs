@@ -86,6 +86,21 @@ public sealed class AreaObjectStandingStamp5515Tests
         Assert.IsFalse(Gone(HiddenNpc), "the data's off flag cleared");
     }
 
+    // ARC-INPUT-6271 (R6271-4): only a trap that stands and that nobody spotted is there for the pick without a picture.
+    [TestMethod]
+    public void An_unspotted_trap_stands_undrawn_until_it_is_spotted_or_gone()
+    {
+        using var session = ConversationSessionFixture.Create();
+        var targets = Targets();
+        AreaObjectKey[] Undrawn() => [.. Rows.Select(row => row.Key).Where(key => targets.StandsUndrawn(session, key))];
+        CollectionAssert.AreEqual(new[] { HiddenSnare.Key }, Undrawn(), "not the statue and the critter that are off, nor the trap drawn from the start");
+        Write(session, HiddenSnare, GameSessionOwner.TrapStateProperty, 1);
+        Assert.IsEmpty(Undrawn(), "spotted");
+        Write(session, HiddenSnare, GameSessionOwner.TrapStateProperty, null);
+        Write(session, HiddenSnare, GameSessionOwner.ObjectConditionProperty, (long)SessionObjectCondition.Destroyed);
+        Assert.IsEmpty(Undrawn(), "destroyed");
+    }
+
     [TestMethod]
     public void A_write_of_any_other_property_walks_no_object()
     {
