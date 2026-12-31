@@ -13,6 +13,7 @@ from unittest.mock import Mock, patch
 
 from tools.local_dev import config, launch, sdk
 from tools.local_dev import test_grid_dev as grid_fixtures
+from tools.local_dev.hang_guard import started, started_popen
 
 
 class WorldRunnerFailureTests(unittest.TestCase):
@@ -98,9 +99,11 @@ class WorldRunnerFailureTests(unittest.TestCase):
         runner = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(runner)
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as owned:
-            child = Path(owned) / "child.py"
-            child.write_text('import time\nprint("ARC-WORLD-003 observation-failure=PUBLIC_TIMEOUT_CONTROL", flush=True)\ntime.sleep(10)\n', encoding="utf-8")
-            code, output = runner.run_child([sys.executable, str(child)], dict(os.environ), 1)  # the limit this test checks, not a hang guard
+            child, gate = Path(owned) / "child.py", Path(owned) / "started"
+            child.write_text('import time\nprint("ARC-WORLD-003 observation-failure=PUBLIC_TIMEOUT_CONTROL", flush=True)\n'
+                             f'{started(gate)}\ntime.sleep(10)\n', encoding="utf-8")
+            with patch.object(runner.subprocess, "Popen", started_popen(gate)):
+                code, output = runner.run_child([sys.executable, str(child)], dict(os.environ), 0.5)  # the limit this test checks, from the gate on
             self.assertEqual(124, code)
             self.assertIn("ARC-WORLD-003 observation-failure=PUBLIC_TIMEOUT_CONTROL", output)
 

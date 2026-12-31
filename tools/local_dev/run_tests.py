@@ -170,7 +170,7 @@ def command_for(name: str, python: str, tests: Sequence[str] = ()) -> tuple[list
         return [sys.executable, "-B", "tools/hd_font/hd_font.py", "self-test"], ROOT  # makes and enters its own locked venv
     if name == HOSTFXR_TEST:
         return [python, "-B", "-m", "unittest", "test_hostfxr_validate"], ROOT / HOSTFXR_DIR
-    return [python, "-B", "-m", "unittest", *(tests or [name])], ROOT
+    return [python, "-B", "-m", "tools.local_dev.markdown_reads", *(tests or [name])], ROOT  # unittest, and the Markdown files it opens
 
 
 STOP_GRACE_SECONDS = 5.0

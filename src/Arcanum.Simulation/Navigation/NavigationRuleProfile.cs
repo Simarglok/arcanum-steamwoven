@@ -161,9 +161,15 @@ public sealed record NavigationRuleProfile
     /// </summary>
     public bool HeldPressSpringsNoticedTrap { get; init; }
 
+    /// <summary>
+    /// A walker of the original uses and opens one leaf of a double door on a step, the first shut one, and walks through the other, which stays shut (ledger R6808-3). Original keeps it; in Steamwoven the other leaf swings open with the
+    /// first, without a use, points, a trap or a script. The owner's rule for doubtful behaviour of 2026-12-27. Read when a step of the hero, a companion or an NPC starts.
+    /// </summary>
+    public bool OtherLeafStaysShut { get; init; }
+
     public static readonly NavigationRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
-    public static readonly NavigationRuleProfile Original = new() { Name = "original", CalmNpcJumpsWindows = true, FollowWaitsForAiPass = true, FollowRunEndsBesideLeader = true, RangeTestPassesLockedDoors = true, HeroRangeTestRefusesBlockedGround = true, FollowerAlwaysRuns = true, OffCentreFlightStepsBack = true, OffCentreWalkLosesClick = true, RetargetWalksOneMoreTile = true, FastWalkIsOneJump = true, FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true, PlannedStepPassesNewPieces = true, BrokenPieceStillBlocks = true, OverloadedRunnerRunsOn = true, TileUseWalks = true, HeldPressSpringsNoticedTrap = true };
+    public static readonly NavigationRuleProfile Original = new() { Name = "original", CalmNpcJumpsWindows = true, FollowWaitsForAiPass = true, FollowRunEndsBesideLeader = true, RangeTestPassesLockedDoors = true, HeroRangeTestRefusesBlockedGround = true, FollowerAlwaysRuns = true, OffCentreFlightStepsBack = true, OffCentreWalkLosesClick = true, RetargetWalksOneMoreTile = true, FastWalkIsOneJump = true, FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true, PlannedStepPassesNewPieces = true, BrokenPieceStillBlocks = true, OverloadedRunnerRunsOn = true, TileUseWalks = true, HeldPressSpringsNoticedTrap = true, OtherLeafStaysShut = true };
 
     public static IReadOnlyList<NavigationRuleProfile> All { get; } = new[] { Steamwoven, Original };
 

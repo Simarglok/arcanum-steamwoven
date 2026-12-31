@@ -83,10 +83,11 @@ public static class AreaGameBarLayout
 
     public static AreaBarButtonSpec Spec(AreaBarButton button) => button == AreaBarButton.Clock ? ClockSpec : Buttons.First(spec => spec.Button == button);
 
-    /// <summary>Every interface art number the bars draw (the clock's, ARC-UI-1111, and the lights' idle and lit arts, ARC-UI-1364, among them).</summary>
+    /// <summary>Every interface art number the bars draw (the clock's, ARC-UI-1111, and the lights' idle and lit arts, ARC-UI-1364, and a hovered critter's bars among them).</summary>
     public static IReadOnlyList<int> ArtNumbers { get; } =
         [.. new[] { TopArt, BottomArt }.Concat(Buttons.Select(spec => spec.Art)).Concat([HealthVialArt, PoisonedVialArt, FatigueVialArt, EmptyVialArt])
-            .Concat(AreaBarLights.ArtNumbers).Concat(AreaClockLayout.ArtNumbers).Concat(AreaExperienceStripLayout.ArtNumbers).Distinct()];
+            .Concat(AreaBarLights.ArtNumbers).Concat(AreaClockLayout.ArtNumbers).Concat(AreaExperienceStripLayout.ArtNumbers)
+            .Concat(Steamwoven.KitGauges.HoverBars).Distinct()];
 
     /// <summary>The frame a button draws (GB4): idle frame 0; down advances one frame and hovered two, each step wrapping to frame 0
     /// past the art's last frame (so a two-frame art shows frame 0 when hovered, a one-frame art always frame 0).</summary>

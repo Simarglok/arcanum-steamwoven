@@ -872,6 +872,7 @@ Arcanum.TerrainViewer,WeaponBarSlotReleased,,exempt,host
 Arcanum.TerrainViewer,WeaponPaneNow,,pending,
 Arcanum.TerrainViewer,WorldMapTravelCheck,,pending,
 Arcanum.TerrainViewer.Tools,AreaBarterWornGambleForSelfTestAsync,,exempt,reference
+Arcanum.TerrainViewer.Tools,ArtsOf,AreaWindowLifeBarsProbes,exempt,reference
 Arcanum.TerrainViewer.Tools,BarterCoinsStepAsync,,exempt,reference
 Arcanum.TerrainViewer.Tools,MaintainMarkSmokeAsync,,exempt,reference
 Arcanum.TerrainViewer.Tools,ObserveSneakingFollowerArt,,exempt,reference

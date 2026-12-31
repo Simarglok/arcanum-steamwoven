@@ -23,6 +23,8 @@ from the finished green run of exactly HEAD on GitHub (github_tests.py). Where G
 ARC-DEV-5856: the same for the tooling tests and the headless self-test (`smoke tooling-tests`, `smoke self-test --headless`), and always the
 Mac's own half, `smoke mac-tests` on these very files.
 
+ARC-DEV-5861: Markdown that a test reads is not docs-only (markdown_reads.py); the output names the file and the test.
+
 ARC-DEV-5841: it names the holder of the merge turn (merge_turn.py) and does not pass while another checkout holds it, nor
 after this checkout lost it, until it takes it again; a docs-only diff needs no turn.
 
@@ -42,7 +44,7 @@ import subprocess
 import sys
 from typing import Callable, Mapping, Sequence
 
-from . import github_tests, merge_turn, root_tests, smoke_history, smoke_zones, structure_check, tooling_places, viewer_tests
+from . import github_tests, markdown_reads, merge_turn, root_tests, smoke_history, smoke_zones, structure_check, tooling_places, viewer_tests
 
 STAGE, CRASH_SITE_STEP, SELF_TEST = "stage", "crash-site", "self-test"
 VIEWER_TESTS = viewer_tests.STEP  # ARC-DEV-4303
@@ -251,6 +253,9 @@ def run(args: argparse.Namespace, say: Callable[[str], None] = lambda line: prin
     if merge_turn.docs_only(files):
         say("SMOKE verify-pr PASS: a docs-only diff, nothing is required but docs_check.py")
         return 0
+    if all(name.endswith(".md") for name in files):
+        for page, reader in sorted(markdown_reads.readers(files).items()):
+            say(f"SMOKE verify-pr: not docs-only: {page} is read by {reader}")
     try:
         faults = structure_check.faults(mark)
     except (ValueError, OSError) as error:

@@ -396,7 +396,7 @@ Removed:
 Closed as already done on `origin/main`:
 
 - [#3394](https://github.com/Simarglok/arcanum-steamwoven/issues/3394) (combat host holder cache and the seed generation): commit
-  `c9fd2bbdb` (ARC-SCRIPT-4121, PR #4131). `AreaCombatHost.DropStaleHolders` stamps `QueryInventorySeedGeneration()`.
+  `c9fd2bbdb` (ARC-SCRIPT-4121, PR #4131). `AreaCombatHost.DropStaleHolders` stamps `QueryHolderListVersion()`, which counts the seeds too (ARC-DEV-5578).
 - [#2967](https://github.com/Simarglok/arcanum-steamwoven/issues/2967) (the kill alignment step after the award): commit `36b526cee`
   (ARC-COMBAT-2873). `RecordDamageExperience` and the attack paths run `RunKillAlignment` before the leader-killing loop. This PR
   corrects the stale sentence in TQ25 of [script-trigger-conditions.md](../research/script-trigger-conditions.md).

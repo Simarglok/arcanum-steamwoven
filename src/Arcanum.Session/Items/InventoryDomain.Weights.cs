@@ -11,8 +11,10 @@ internal sealed partial class InventoryDomain
     /// <summary>The object weighs this from now on.</summary>
     internal void Weigh(string entity, SessionItemWeight facts)
     {
+        var key = _weights.GetValueOrDefault(entity).KeyId;
         if (facts.Weight != 0 || facts.MagicWeight != 0 || facts.HasItemTraits) _weights[entity] = facts;
         else _weights.Remove(entity);
+        if (_weights.GetValueOrDefault(entity).KeyId != key) _listedFactWrites++;
     }
 
     /// <summary>A new hero begins with an item of its kit.</summary>
@@ -47,7 +49,7 @@ internal sealed partial class InventoryDomain
     internal void ForgetScriptsAndWeight(string entity)
     {
         ForgetScriptSlots(entity);
-        _weights.Remove(entity);
+        if (_weights.Remove(entity, out var kept) && kept.KeyId is not null) _listedFactWrites++;
     }
 
     private GameSessionFailure RestoreWeights(IReadOnlyList<SessionItemWeightRecord> saved, IReadOnlySet<string> destroyed)

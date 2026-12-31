@@ -167,10 +167,22 @@ internal sealed class HeroLists
     internal SessionGivenItem? GivenOf(string entity) => _given.TryGetValue(entity, out var given) ? given : null;
 
     /// <summary>Records that the hero gave the item to an NPC (the record of an item given before is replaced).</summary>
-    internal void SetGiven(SessionGivenItem given) => _given[given.Entity] = given;
+    internal void SetGiven(SessionGivenItem given)
+    {
+        _given[given.Entity] = given;
+        GivenWrites++;
+    }
+
+    /// <summary>Counts the changes of the given records, each after it is made (<see cref="InventoryDomain.HolderWrites"/>).</summary>
+    internal long GivenWrites { get; private set; }
 
     /// <summary>Takes the given record of the item; the record, or null when there was none.</summary>
-    internal SessionGivenItem? TakeGiven(string entity) => _given.Remove(entity, out var given) ? given : null;
+    internal SessionGivenItem? TakeGiven(string entity)
+    {
+        if (!_given.Remove(entity, out var given)) return null;
+        GivenWrites++;
+        return given;
+    }
 
     /// <summary>The given records in entity order.</summary>
     internal IEnumerable<SessionGivenItem> GivenAll => _given.Values;

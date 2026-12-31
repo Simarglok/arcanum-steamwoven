@@ -18,7 +18,7 @@ import unittest
 from unittest.mock import patch
 
 from tools.local_dev import run_queue, sleep_state
-from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
+from tools.local_dev.hang_guard import GATED_LIMIT, HANG_GUARD_SECONDS
 
 REPO = Path(__file__).resolve().parents[2]
 ARCANUM = REPO / "arcanum"
@@ -27,13 +27,6 @@ SYNTHETIC_MEMORY = ("import runpy, sys; sys.path.insert(0, sys.argv.pop(1)); fro
                     "memory_state.MEMORY_PRESSURE_COMMAND = ('/bin/echo', 'System-wide memory free percentage: 72%'); "
                     "memory_state.PRESSURE_LEVEL_COMMAND = ('/bin/echo', '1'); "
                     "sys.argv.pop(0); runpy.run_path(sys.argv[0], run_name='__main__')")
-# ARC-DEV-1633: a wrapper process whose own run limit is gated, so a test never races the limit against a process start
-GATED_LIMIT = ("import os, runpy, sys, time; sys.path.insert(0, sys.argv.pop(1)); from tools.local_dev import run_queue; "
-               "gate = sys.argv.pop(1); supervise = run_queue._supervise\n"
-               "def gated(child, *args, **options):\n"
-               "    while not os.path.exists(gate) and child.poll() is None: time.sleep(0.02)\n"
-               "    return supervise(child, *args, **options)\n"
-               "run_queue._supervise = gated; sys.argv.pop(0); runpy.run_path(sys.argv[0], run_name='__main__')")
 # ARC-DEV-3783: a wrapper process in which CPython's pause of an interrupted `Popen.wait` lasts for ever, so a wrapper
 # that waited for its command that way would never get to its stop
 LONG_INTERRUPT_PAUSE = ("import runpy, subprocess, sys; sys.path.insert(0, sys.argv.pop(1)); init = subprocess.Popen.__init__\n"

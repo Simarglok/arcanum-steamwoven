@@ -148,6 +148,55 @@ public sealed class QuestScenarioNpcDoorRealDataTests
         Assert.Fail("no free NPC reached one of the first 6 closed doors");
     }
 
+    /// <summary>Ledger R6808: an NPC's step across both shut leaves of a double door of the town uses one of them; the other stays shut in Original and opens in Steamwoven.</summary>
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void An_npc_uses_one_leaf_of_a_double_door(RuleMode mode)
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        using var world = QuestWorld.Open(root, Map, default, sector: Town);
+        world.UseRules(mode);
+        world.StartAi();
+        world.Frames(40);
+        var (session, portals, doors) = (world.Session, world.Portals, world.Doors);
+        var steps = ((AreaGridSession)world.Hero.Session!).Snapshot;
+        // The steps whose doors are two shut ones the walker may open.
+        AreaPortal[] Leaves(CellCoord from, CellCoord to) => [.. portals.CrossedClosed(session, steps.Assess(steps.Request(new(from.X, from.Y), new(to.X, to.Y),
+            GridReplay.MapDirection(RoutePlanner.Toward(from, to))), portals.Passages(session, "oid:x")), open: true)];
+        var candidates = Crossings(world).Where(c => Leaves(c.From, c.To).Length == 2).OrderBy(c => AiExecutorRules.Distance(c.From, world.HeroCell)).ToArray();
+        Console.WriteLine($"double-door steps={candidates.Length} doors={candidates.Select(c => c.Door.Entity).Distinct().Count()}");
+        Assert.IsTrue(candidates.Length > 0, "the town has a double door a step crosses whole");
+        if (SwitchOnStoredOffNpcs(world, n => world.Ai.Tile(n) is { } at && candidates.Take(12).Any(c => AiExecutorRules.Distance(at, c.From) <= 8)) > 0) world.Frames(5);
+        var host = world.Ai;
+        var npcs = host.Scene.Npcs.Where(n => !host.RunCompanions.Contains(n.Entity) && !host.Gone(n.Entity) && host.Tile(n.Entity) is not null).Select(n => n.Entity).ToArray();
+        var uses = new List<(string Opener, string Door)>();
+        var script = doors.OpenerScript;
+        doors.OpenerScript = (opener, door) => { uses.Add((opener, door.Entity)); return script?.Invoke(opener, door) == true; };
+        foreach (var (_, from, to) in candidates.Take(12))
+            foreach (var npc in npcs.OrderBy(n => AiExecutorRules.Distance(host.Tile(n)!.Value, from)).Take(3))
+            {
+                // The townsman is stood before the door: his own ways seldom lead to such a step.
+                if (host.RunOf(npc) is not null || !host.JumpTo(npc, host.Tile(npc)!.Value, from) || Leaves(from, to) is not { Length: 2 } leaves || leaves.Any(l => doors.GoalOf(l) is not null)) continue;
+                uses.Clear();
+                var order = host.OrderWalk(npc, to);
+                if (order is not ("started" or "retargeted")) { Console.WriteLine($"double-door npc={npc} order={order}"); continue; }
+                var opened = new HashSet<string>();
+                for (var frame = 0; frame < 300 && !(host.Tile(npc) == to && host.RunOf(npc) is null); frame++)
+                {
+                    world.Frames(1);
+                    foreach (var leaf in leaves) if (portals.Frame(session, leaf) != 0 || doors.GoalOf(leaf) is not null) opened.Add(leaf.Entity);
+                }
+                var used = uses.Where(u => u.Opener == npc).Select(u => u.Door).ToArray();
+                Console.WriteLine($"double-door mode={mode} npc={npc} from={from} to={to} uses={used.Length} opened={opened.Count}");
+                if (host.Tile(npc) != to || uses.Count != used.Length) continue;
+                CollectionAssert.AreEqual(new[] { leaves[0].Entity }, used, "one use, of the first leaf");
+                Assert.AreEqual(mode == RuleMode.Original ? 1 : 2, opened.Count, "the leaves that moved");
+                return;
+            }
+        Assert.Fail("no NPC crossed one of the first 12 double door steps");
+    }
+
     // The closed doors the hero may open, each with the steps that cross it.
     private static List<(AreaPortal Door, CellCoord From, CellCoord To)> Crossings(QuestWorld world)
     {
