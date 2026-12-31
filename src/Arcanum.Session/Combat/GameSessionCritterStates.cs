@@ -118,6 +118,7 @@ public sealed partial class GameSessionOwner
     /// runs it is the source of, but those of technology or with item triggers and no maintenance period, end by event); this is the same transition that fires its going unconscious (<see cref="Arcanum.Simulation.Magic.ItemSpellTriggerRules.LifeStep"/>), so a knock-out
     /// by damage that leaves the fatigue at zero, a payment or a drain counts alike. The kill (0x45DA20, after its dying script allowed it) tells the runs the critter is gone (0x459740, <see cref="SpellRunSystem.ObjectGone"/>): the runs it is the parent of end by event, those it is the source of lose the source and the active
     /// runs that name it as their other object end. A critter that both goes unconscious and dies in one step does both, in that order.
+    /// A raise that passed its refusals (0x4B58C0) tells the runs the same, whether the healing leaves the critter alive or not: what was laid on the body ends, the raising run (the one in the guard) goes on (ledger R6856-1).
     /// </summary>
     // ARC-DEV-312: the kill's ending (ObjectGone) is told only once the dying script allowed the death (killRuns); the fatigue setter's demaintain comes with the damage, before the script.
     private void TellCritterRunEnds(SessionLifeTarget target, LifeOutcome outcome, LifeFacts facts, bool killRuns = true, bool demaintain = true)
@@ -125,6 +126,6 @@ public sealed partial class GameSessionOwner
         if (CritterRunEnd is not { } tell) return;
         var entity = target.IsHero ? SessionEventKinds.PlayerEntity : target.Entity!;
         if (demaintain && !LifeRules.IsUnconscious(outcome.Before, facts) && LifeRules.IsUnconscious(outcome.After, facts)) tell(SessionSpellRunActionKind.Demaintain, entity);
-        if (killRuns && outcome.Events.HasFlag(LifeEvents.Died)) tell(SessionSpellRunActionKind.ObjectGone, entity);
+        if (killRuns && (outcome.Events & (LifeEvents.Died | LifeEvents.Resurrected)) != 0) tell(SessionSpellRunActionKind.ObjectGone, entity);
     }
 }
