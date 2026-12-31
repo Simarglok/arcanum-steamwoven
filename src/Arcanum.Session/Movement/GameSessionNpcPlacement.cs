@@ -112,16 +112,13 @@ public sealed partial class GameSessionOwner
         return null;
     }
 
-    /// <summary>The places recorded on one map, by entity (ordinal). A value outside the packing is left out.</summary>
-    public IReadOnlyList<SessionNpcPlace> QueryNpcPlaces(SessionMapId map)
+    /// <summary>The places recorded on <paramref name="map"/> (null: on every map), by entity (ordinal). A value outside the packing is left out.</summary>
+    public IReadOnlyList<SessionNpcPlace> QueryNpcPlaces(SessionMapId? map = null)
     {
         ThrowIfDisposed();
-        return QueryMapChanges(map)
-            .Where(change => change.Key.Scope == MapChangeScope.Entity && change.Key.Property == SessionNpcPlacement.Property && change.Key.Entity is not null)
-            .OrderBy(change => change.Key.Entity, StringComparer.Ordinal)
-            .Select(change => (Change: change, Placed: SessionNpcPlacement.Decode(change.Value)))
-            .Where(pair => pair.Placed is not null)
-            .Select(pair => new SessionNpcPlace(pair.Change.Key.Entity!, map, pair.Placed!.Value.World, pair.Placed.Value.Facing, QueryNpcOffset(pair.Change.Key.Entity!))).ToArray();
+        return _maps.MobileFields().Where(field => field.Property == SessionNpcPlacement.Property && (map is null || field.Map == map))
+            .Select(field => (field.Entity, field.Map, Placed: SessionNpcPlacement.Decode(field.Value))).Where(one => one.Placed is not null).OrderBy(one => one.Entity, StringComparer.Ordinal)
+            .Select(one => new SessionNpcPlace(one.Entity, one.Map, one.Placed!.Value.World, one.Placed.Value.Facing, QueryNpcOffset(one.Entity))).ToArray();
     }
 
     /// <summary>ARC-RENDER-5384: the pixel offset recorded for the NPC, or null when none is (or the value is unreadable).</summary>

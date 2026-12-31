@@ -220,6 +220,8 @@ public sealed partial class AreaDataOwner
                 var y = location.HasValue ? (int?)unchecked((int)(location.Value >> 32)) : null;
                 var scope = x is null or < 0 || y is null or < 0 ? AreaScope.Unknown : core.Contains(new AreaSectorCoordinate(x.Value / 64, y.Value / 64).Packed) ? AreaScope.Core : ring.Contains(new AreaSectorCoordinate(x.Value / 64, y.Value / 64).Packed) ? AreaScope.Context : AreaScope.Outside;
                 partitions[(int)scope]++;
+                // An NPC that walked into the window from farther away is read as those of the sectors around it are.
+                if (scope == AreaScope.Outside && record.Type == AreaNpcRouteReader.NpcType && _plan.Window?.Guests.Contains(record.Own.Sha256) == true) scope = AreaScope.Context;
                 if (scope is AreaScope.Core or AreaScope.Context)
                 {
                     var full = ReadWire(bytes.AsSpan(offset), AreaStage.Aggregate, offset, index, ownership: wire, charged: true);

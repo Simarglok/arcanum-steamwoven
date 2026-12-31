@@ -29,6 +29,8 @@ public sealed record TerrainViewerArguments(TerrainViewerMode Mode, string Modul
     /// <summary>ARC-DATA-037: the data-fix rules a map opens under (the session's; the map patch's MP7 switch); null is the
     /// default mode, Steamwoven. Not a command-line argument.</summary>
     public Arcanum.Data.Fixes.DataFixProfile? DataRules { get; init; }
+    /// <summary>The places the session records of the NPCs that walked, so a window of the map holds those that stand in it (<see cref="AreaRecordedPlaces"/>); null: none. Not a command-line argument.</summary>
+    public IReadOnlyList<Arcanum.Data.Area.AreaObjectPlace>? AreaMapPlaces { get; init; }
     /// <summary>ARC-WORLD-027: start the AREA session as this original pre-made hero (<see cref="AreaStartingHero.Premade"/>);
     /// absent, the session has no hero and dialogs use the diagnostic PC profile.</summary>
     public AreaPremadeHero? Hero { get; init; }
