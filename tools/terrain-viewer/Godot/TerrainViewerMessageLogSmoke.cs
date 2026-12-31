@@ -211,7 +211,7 @@ public partial class ViewerToolsApp
         {
             if (session.QueryHeroBlessings(kind)!.Any(held => held.Number == number)) continue;
             var rule = BlessingEffectOf(kind, number) ?? throw new InvalidOperationException($"ARC-UI-023 message log smoke: no rule of {name} {number}");
-            await FreeVoicesAsync();
+            await FreeVoicesAsync(4); // frames run before the count is read, and a sound of the world may take a voice in them
             var count = _messageLog.Count; var messages = _blessingMessagesPosted; var sounds = _interfaceSoundsPlayed;
             shot(name + "-before");
             require(session.AddHeroBlessing(session.Version, kind, number, rule).Disposition == GameSessionDisposition.Changed, "add a " + name);
@@ -245,7 +245,7 @@ public partial class ViewerToolsApp
             ClearLevelMessages();
             _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
             await frames(2);
-            await FreeVoicesAsync();
+            await FreeVoicesAsync(4);
             var count = _messageLog.Count; var messages = _itemRefusalMessagesPosted; var sounds = _interfaceSoundsPlayed;
             shot(name + "-before");
             var made = host!.GiveHeroPrototypeItem(AreaConversationHost.NewspaperPrototype, _ => verdict);
