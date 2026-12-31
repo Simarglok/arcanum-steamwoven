@@ -400,7 +400,7 @@ work as in a window of the main map, and the load does not grow with the forest.
 - **A teleport on the same map** whose arrival is outside the loaded window loads the window around the arrival (`AreaMapTransfer.BeyondWindow`, `AreaMapChange.Land`), as a landing does.
   An NPC a script sends there is recorded there and stands there when a window holds the place.
 - **Saves** hold no sign of how the map was loaded, so one made while K'na Tha loaded whole opens in the window around the hero.
-- **Not ready.** A companion a script sends alone to a place outside the window stays where it is. Seen from far (zoomed out) the parts of the map outside the 3×3 sectors are the flat
+- **Not ready.** A companion a script sends alone to a place outside the window stays where it is ([#6822](https://github.com/Simarglok/arcanum-steamwoven/issues/6822)). Seen from far (zoomed out) the parts of the map outside the 3×3 sectors are the flat
   [terrain overview](../rendering/area-map-mode.md#the-main-world-map-arc-render-024), as on the main map.
 - **Tests:** `AreaWindowPlanTests.A_map_opens_as_a_window_when_two_open_cells_face_each_other_over_the_border_of_its_own_sectors` (synthetic), `QuestScenarioGeneratedSectorsRealDataTests` (the walk
   out and back on both maps, the end of the map, teleports) and `TemplateSectorPlantsOriginalTests` (the script on entry).
