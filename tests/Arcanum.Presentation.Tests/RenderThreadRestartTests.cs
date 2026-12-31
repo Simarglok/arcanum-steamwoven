@@ -18,15 +18,23 @@ public sealed class RenderThreadRestartTests
     }
 
     [TestMethod]
-    public void The_setting_is_ignored_on_macOS_with_Metal_only()
+    public void The_setting_is_refused_with_Metal_on_macOS_and_with_ANGLE_and_says_which()
     {
-        Assert.IsTrue(RenderThreadRestart.Ignored(macOS: true, "metal"));
-        Assert.IsFalse(RenderThreadRestart.Ignored(macOS: true, "vulkan"), "another driver keeps the setting");
-        Assert.IsFalse(RenderThreadRestart.Ignored(macOS: false, "d3d12"));
-        Assert.IsFalse(RenderThreadRestart.Ignored(macOS: false, "vulkan"));
-        Assert.IsFalse(RenderThreadRestart.Ignored(macOS: true, null));
-        StringAssert.Contains(RenderThreadRestart.Label(ignored: true), "not applied on macOS Metal");
-        StringAssert.Contains(RenderThreadRestart.Label(ignored: false), "restarts once");
+        StringAssert.Contains(RenderThreadRestart.Refusal(macOS: true, "metal"), "Metal");
+        StringAssert.Contains(RenderThreadRestart.Refusal(macOS: false, "opengl3_angle"), "ANGLE");
+        StringAssert.Contains(RenderThreadRestart.Refusal(macOS: true, "opengl3_angle"), "ANGLE", "the engine's fault is ANGLE's on every system");
+        foreach (var driver in new[] { "opengl3", "d3d12", "vulkan", "metal", null })
+            Assert.IsNull(RenderThreadRestart.Refusal(macOS: false, driver), driver);
+        Assert.IsNull(RenderThreadRestart.Refusal(macOS: true, "vulkan"), "another driver keeps the setting");
+        Assert.IsNull(RenderThreadRestart.Refusal(macOS: true, null));
+    }
+
+    [TestMethod]
+    public void On_Windows_ANGLE_has_no_child_and_OpenGL_has_one()
+    {
+        Assert.IsNull(RenderThreadRestart.Child(true, false, false, macOS: false, "gl_compatibility", "opengl3_angle", [], [], projectPath: null));
+        CollectionAssert.AreEqual(new[] { "--render-thread", "separate", "--", RenderThreadRestart.Flag },
+            RenderThreadRestart.Child(true, false, false, macOS: false, "gl_compatibility", "opengl3", [], [], projectPath: null));
     }
 
     [TestMethod]
