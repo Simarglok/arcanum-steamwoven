@@ -53,6 +53,13 @@ public partial class ViewerToolsApp
                 Fact("Inventory opens", BarterOpen && _barter!.Merchant.Entity == follower);
                 if (BarterOpen) EndBarter();
             }
+            else fact("another's turn: Inventory", true, "NOT TESTED, greyed for this follower");
+
+            // R6892-4: with the item mode open a row acts and leaves it; Walk closes it and opens its own.
+            if (OpenTargetMode(InterfaceMode.ItemTarget, _ => _lockpickArmed = null)) _lockpickArmed = "smoke:lockpicks";
+            await Row(FollowerMenuItem.StayClose); Fact("a row acts beside an item cursor", Told(CompanionOrderEffect.SpreadCleared) && TargetModeOpen(InterfaceMode.ItemTarget) && TargetsMatchStack);
+            await Row(FollowerMenuItem.Walk); Fact("Walk replaces the item cursor", _lockpickArmed is null && !TargetModeOpen(InterfaceMode.ItemTarget) && _pendingOrder == (follower, CompanionOrderType.WalkHere) && TargetsMatchStack);
+            CancelPendingOrder("the smoke goes on");
 
             foreach (var key in new[] { Key.F1, Key.F2, Key.F3, Key.F4, Key.F5, Key.F6, Key.Enter })
             {
@@ -74,6 +81,8 @@ public partial class ViewerToolsApp
                 Turn(hero: false);
                 await Row(item);
                 Fact($"{item} opens the target cursor", _pendingOrder == (follower, type) && TargetModeOpen(InterfaceMode.FollowerOrder));
+                InventoryKey(Key.F4);
+                Fact($"a key leaves the cursor of {item} open", _pendingOrder == (follower, type) && TargetModeOpen(InterfaceMode.FollowerOrder) && _companionNotice?.StartsWith("F4 ignored", StringComparison.Ordinal) == true);
                 AreaSmokeClick(place);
                 Fact($"the press for {item} waits", _worldRouteClick?.Contains("another participant's turn", StringComparison.Ordinal) == true && _pendingOrder == (follower, type) && TargetModeOpen(InterfaceMode.FollowerOrder));
                 var came = Turn(hero: true);

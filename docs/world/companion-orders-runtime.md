@@ -198,7 +198,7 @@ The portrait strip gets the mouse before the turn test of the game view, so the 
 
 - **Two answers**: `InterfaceModes.FollowerOrderKeys` for F1 to F6, Home and the typed line (not on another's turn) and `InterfaceModes.FollowerMenuRows` for a row of the menu (no turn asked). The client's `OrderInputOpen` and `FollowerRowsOpen` add the focus, the windows and a change of map.
 - **Six rows act at once**: Stay Close, Spread Out, Back Off, Wait, Inventory, Character Sheet.
-- **Walk and Attack** open the target cursor (mode 18). Its press is the world's and waits for the hero's turn (`GameViewActs`); the cursor stays open over the change of turn.
+- **Walk and Attack** open the target cursor (mode 18). Its press is the world's and waits for the hero's turn (`GameViewActs`); the cursor stays open over the change of turn. No key closes it while another has the turn; on the hero's turn any key but a bare modifier or Escape does, a rule of the project ([#6906](https://github.com/Simarglok/arcanum-steamwoven/issues/6906)).
 - **The follower's own turn**: Back Off, Spread Out and Wait end the attack it is making, Stay Close does not; the AI pass after the order may choose again. A follower who has no turn starts nothing and pays nothing.
 - **Gamepad**: the page of the companions follows the menu for one companion and the keys for "Everyone" (`PadCompanionFacts.HeldBy`).
 - **Tests**: `InterfaceModeStackTests`, `AreaInterfaceWindowsTests`, `AreaAiFollowerTests`, `PadCompanionsPageTests`; the stages `companion-click` (its last part) and `pad`.
