@@ -34,8 +34,6 @@ public sealed class AreaQuickSaveTests
 
     private GameSessionSaveSlot Slot() => GameSessionSaveSlot.QuickSave(_directory);
 
-    // ARC-UI-011: the main menu's placeholder session has no hero tables; a hero save loaded from the menu takes the game-wide
-    // experience data of a ready hero load, a save without a hero does not, and a running session's own tables win.
     [TestMethod]
     public void ThePlayersQuickSaveIsRefusedForADeadHeroAnothersTurnAndABusyHost()
     {
@@ -48,6 +46,8 @@ public sealed class AreaQuickSaveTests
         Assert.AreEqual("another participant has the turn", AreaQuickSave.Describe(QuickSaveRefusal.AnotherTurn, QuickBusy.None));
     }
 
+    // ARC-UI-011: the main menu's placeholder session has no hero tables; a hero save loaded from the menu takes the game-wide
+    // experience data of a ready hero load, a save without a hero does not, and a running session's own tables win.
     [TestMethod]
     public void A_hero_save_loaded_under_a_heroless_session_takes_the_menus_experience_tables()
     {

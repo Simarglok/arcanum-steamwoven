@@ -86,7 +86,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>
-    /// The player's quick save, by F7 or by the pad's line of the in-play menu: the refusals, then the open modes close, then the save (0x401834 to 0x401851). A refusal
+    /// The player's quick save, by F7 or by the pad's line of the in-play menu: the refusals, then the open modes close, then the save (R6914-1, R6914-6). A refusal
     /// leaves every window and cursor open; one inside the save itself comes after the close, as the original closes before it saves.
     /// </summary>
     private void QuickSaveByPlayer()

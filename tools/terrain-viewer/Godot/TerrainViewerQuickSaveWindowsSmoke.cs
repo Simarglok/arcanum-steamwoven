@@ -1,5 +1,6 @@
 using Arcanum.Presentation;
 using Arcanum.Session;
+using Arcanum.Simulation.Items;
 using Arcanum.World;
 using Godot;
 
@@ -55,7 +56,7 @@ public partial class ViewerToolsApp
             await Capture(name, "1-before-key");
             QuickKey(Key.F7);
             await Capture(name, "2-after-key");
-            Require(StackText() == "Game" && !AnyWindowOpen && !TargetCursorOpen && AskingQuantityHost is null && WindowPanelsMatchStack && TargetsMatchStack
+            Require(StackText() == "Game" && !AnyWindowOpen && !TargetCursorOpen && _inventoryPanel is not { TargetPicking: true } && AskingQuantityHost is null && WindowPanelsMatchStack && TargetsMatchStack
                 && slot.Exists && _quickSaveStatus?.StartsWith("F7 quick saved", StringComparison.Ordinal) == true, $"{name}: F7 closed it and saved: {State()}");
             Require(_gameCursorItem is null && Holdings(_areaSession!) == before, $"{name}: the save moved nothing: {before} -> {Holdings(_areaSession!)}");
             var running = _areaSession;
@@ -69,7 +70,16 @@ public partial class ViewerToolsApp
         await Saves("inventory", () => OpenInventory(), "Game>Inventory");
         await Saves("inventory with an item in the hand", () => { OpenInventory(); _inventoryPanel!.Hold(new(ammo, null, 0)); }, "Game>Inventory");
         await Saves("inventory under an item cursor", () => { OpenInventory(); Require(OpenTargetMode(InterfaceMode.ItemTarget, overInventory: true), "the item cursor opened"); }, "Game>Inventory>ItemTarget");
-        await Saves("inventory under a spell cursor", () => { OpenInventory(); Require(OpenTargetMode(InterfaceMode.SpellTarget, overInventory: true), "the spell cursor opened"); }, "Game>Inventory>SpellTarget");
+        // Spell 9 identifies an item, so its cursor stands over the inventory or a loot window.
+        var identify = SpellRecordsNow()?.FirstOrDefault(record => record.Data.Number == 9 && record.Areas.Length > 0);
+        Require(identify is not null, "the game data has spell 9");
+        void Aim(string? holder)
+        {
+            OpenInventory(holder);
+            Require(OpenSpellTargeting(new(9, identify!, identify!.Areas[0].Targets), overInventory: true) && _spellTargeting is not null && _inventoryPanel!.TargetPicking, "the spell cursor opened: " + _spellNotice);
+        }
+        await Saves("inventory under a spell cursor", () => Aim(null), "Game>Inventory>SpellTarget");
+        await Saves("loot under a spell cursor", () => Aim(crate), "Game>Loot>SpellTarget");
         await Saves("loot", () => OpenInventory(crate), "Game>Loot");
         await Saves("barter", () => { AdoptBarterData(); OpenBarterWindow(QuantityStillBarter()); }, "Game>Barter");
         await Saves("barter with a question", () =>
@@ -77,6 +87,9 @@ public partial class ViewerToolsApp
             AdoptBarterData(); OpenBarterWindow(QuantityStillBarter());
             BarterDrop(new(AreaInventoryDropKind.Sell, new(ammo, null, 0)));
         }, "Game>Barter>QuantityPicker");
-        steps.Add("F7 closes the inventory, loot and barter windows with what stands over them and saves");
+        foreach (var kind in new[] { ItemServiceKind.Identify, ItemServiceKind.Repair })
+            await Saves(kind.ToString().ToLowerInvariant(), () => { AdoptBarterData(); OpenItemServiceWindow(new(QuantityStillBarter(), kind, () => null)); },
+                "Game>" + (kind == ItemServiceKind.Identify ? InterfaceMode.InventoryKind5 : InterfaceMode.InventoryKind6));
+        steps.Add("F7 closes the inventory, loot, barter and item service windows with what stands over them and saves");
     }
 }

@@ -61,6 +61,17 @@ public partial class ViewerToolsApp
                 // The line of the quick save, then a new save without a name.
                 await Presses(JoyButton.DpadUp, JoyButton.DpadUp, JoyButton.A);
                 await Until(() => _mainMenu is null && saves.List().Entries.Any(entry => entry.IsAuto), $"{look}: the quick save is made and the menu ended: {_quickSaveStatus}");
+                // The line closes a target cursor over the world before it saves, as F7 does (R6914-6).
+                System.IO.File.Delete(saves.AutoSlot.Path);
+                require(OpenTargetMode(InterfaceMode.SkillTarget) && TargetCursorOpen, $"{look}: a target cursor is open: {StackText()}");
+                await frames(3); // the pad's layer of the choice comes with the next frames
+                await press(JoyButton.Start);
+                require(MainMenuOpen && TargetCursorOpen, $"{look}: the menu leaves the cursor: menu {MainMenuOpen}, {StackText()}, {_mainMenuStatus}, layer {_pad.Layers.Top.GetType().Name}");
+                // frames: counts presses, one line of the menu each, not time
+                for (var i = 0; i < 6 && PadMenuFocus != AreaMainMenuTexts.QuickSaveLine; i++) await press(JoyButton.DpadDown);
+                await press(JoyButton.A);
+                await Until(() => _mainMenu is null && saves.AutoSlot.Exists, $"{look}: the quick save over a cursor is made: {_quickSaveStatus}");
+                require(!TargetCursorOpen && StackText() == "Game", $"{look}: the quick save closed the cursor: {StackText()}");
                 var before = saves.List().Entries.Count;
                 await Presses(JoyButton.Start, JoyButton.A);
                 await Until(() => SaveListOpen, $"{look}: the list to save is open");
