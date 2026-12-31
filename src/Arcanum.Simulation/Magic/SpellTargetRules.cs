@@ -70,6 +70,7 @@ public interface ISpellTargetWorld
 
     int Direction(SpellLocation from, SpellLocation to);
 
+    /// <summary>The team of the source (0x4413E0): a PC and its follower tree (0x441260), any other object alone.</summary>
     IReadOnlyList<SpellTargetObject> Party(SpellTargetObject source);
 }
 

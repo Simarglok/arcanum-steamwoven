@@ -40,7 +40,8 @@ context with eight objects; its stubs write the lists the world queries answer i
   type mask, in the original's query order (0x440B40: sector rows, sectors from the left, the object that entered a sector last
   first; ledger TB13); the objects on a tile (0x4407C0); whether a tile is blocked (0x4D7110); whether the source has a path of
   at most 200 steps to a tile (0x41F3C0); a location's indoor/outdoor kind (0x4D70B0, 0x5038C0); the direction between two
-  locations (0x4B8D50); a source's party and followers (0x4413E0).
+  locations (0x4B8D50); a source's team (0x4413E0: a PC and its
+  follower tree, any other object alone; [R6901-1](../research/ledger/ARC-MAGIC-6901.md)).
 
 ## Area test (`Test`, 0x4F2D20)
 
