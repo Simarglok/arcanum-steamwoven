@@ -181,7 +181,7 @@ Software only (synthetic Godot InputEvents and simulated controller levels):
   with Ctrl, Alt, Command or Ctrl+Shift change no window, status, notice or reserved report; Shift+C/T/R act as
   bare; Shift+L opens and closes the logbook and Ctrl+L does not close it (the other windows' close gates share the code
   but are not driven: without a hero the sheet and schematic window do not open, and the fixture has no inventory host). The palette chord matrix's held-modifier
-  check (held Ctrl+Shift + F1–F5, R, F, L, 1, 0, WASD) failed in its `ARC_AREA_GRID_PROBE` run in `area`
+  check (held Ctrl+Shift + F1–F5, R, F, L, 1, 0, WASD) failed in its former `ARC_AREA_GRID_PROBE` run in `area`
   from ARC-UI-008 until this fix (Ctrl+Shift+L opened the logbook).
 - Godot self-test (`--self-test`, headless and graphical): `ARC-INPUT-001 palette chord
   matrix PASS` (order, modifier-first release, echo, re-press, both sides, partial/extra

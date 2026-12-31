@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independent moving actor/canopy overlap oracle for the opt-in AREA grid probe.
+"""Independent moving actor/canopy overlap oracle for the AreaGrid stage of the viewer's self-test.
 
 Standard-library only, no production imports or rendered-output calibration.
 The public AreaOwnerFixture(motionBodies=True) and SyntheticActorFixture(human)
@@ -22,15 +22,18 @@ CANOPY_RED = (231, 37, 19, 255)
 ACTOR = dict(size=(9, 7), hotspot=(4, 3))
 ACTOR_COLORS = {('Idle', 'left'): (231, 37, 19, 255), ('Idle', 'right'): (24, 218, 236, 255),
                 ('Walk', 'left'): (18, 197, 71, 255), ('Walk', 'right'): (237, 58, 184, 255)}
-# Literal grid positions of the probe's key script (StepDuration 8 ticks per
-# cell): idle 6; outbound 6->7 sampled at 2/8; idle 7; outbound 7->8 at 2/8;
-# reverse 7->6 at 2/8, which mirrors the walk frame.
+# Literal grid positions of the stage's walks (StepDuration 8 ticks per cell):
+# idle 6; outbound 6->7 sampled at 2/8; idle 7; outbound 7->8 at 2/8; reverse
+# 7->6 at 2/8 and at 6/8, which mirrors the walk frame. `left` is the cell the
+# step left: the actor's tile is that cell up to the middle of the step and the
+# next one from there on, in both directions (location_normalize 0x4B9420).
 VIEWS = [
-    dict(name='Idle-behind', position=(Fraction(6), Fraction(1)), action='Idle', mirrored=False, pixel='right'),
-    dict(name='Walk-behind', position=(Fraction(25, 4), Fraction(1)), action='Walk', mirrored=False, pixel='left'),
-    dict(name='Idle-front', position=(Fraction(7), Fraction(1)), action='Idle', mirrored=False, pixel='right'),
-    dict(name='Walk-front', position=(Fraction(29, 4), Fraction(1)), action='Walk', mirrored=False, pixel='right'),
-    dict(name='Walk-return-behind', position=(Fraction(27, 4), Fraction(1)), action='Walk', mirrored=True, pixel='left'),
+    dict(name='Idle-behind', position=(Fraction(6), Fraction(1)), left=6, action='Idle', mirrored=False, pixel='right'),
+    dict(name='Walk-behind', position=(Fraction(25, 4), Fraction(1)), left=6, action='Walk', mirrored=False, pixel='left'),
+    dict(name='Idle-front', position=(Fraction(7), Fraction(1)), left=7, action='Idle', mirrored=False, pixel='right'),
+    dict(name='Walk-front', position=(Fraction(29, 4), Fraction(1)), left=7, action='Walk', mirrored=False, pixel='right'),
+    dict(name='Walk-return-front', position=(Fraction(27, 4), Fraction(1)), left=7, action='Walk', mirrored=True, pixel='left'),
+    dict(name='Walk-return-behind', position=(Fraction(25, 4), Fraction(1)), left=7, action='Walk', mirrored=True, pixel='left'),
 ]
 ZOOMS = (1, 2, 3)
 
@@ -67,7 +70,9 @@ def canopy():
 
 def actor(view):
     x, y = view['position']
-    mx, my = math.floor(x), math.floor(y)
+    # Every step here runs along x.
+    done = x - view['left']
+    mx, my = view['left'] + (0 if abs(done) < Fraction(1, 2) else 1 if done > 0 else -1), int(y)
     rx, ry = project(x - mx, y - my)
     offset = (round_even(rx), round_even(ry))
     # AREA foot projection (ARC-RENDER-011): the source's location-to-screen rule (0x4B8680) from the chart's
@@ -101,10 +106,10 @@ def oracle():
                           actorOffsets=list(a['offsets']), actorRanks=[a['first'], a['second']],
                           witness=[wx, wy], actorColor=list(a['color']), canopyColor=list(CANOPY_RED),
                           inFront=in_front, winner=list(a['color'] if in_front else CANOPY_RED)))
-    assert [v['inFront'] for v in views] == [False, False, True, True, False]
-    return dict(schema='independent-area-motion-overlap-v1', canopyRect=list(body['rect']),
+    assert [v['inFront'] for v in views] == [False, False, True, True, True, False]
+    return dict(schema='independent-area-motion-overlap-v2', canopyRect=list(body['rect']),
                 canopyRanks=[body['first'], body['second']], zooms=list(ZOOMS), views=views,
-                oracle='project 40(y-x),20(x+y); body P+offset+(40,20)-hotspot; actor P(floor)+half-even residual+(40,20)-hotspot; '
+                oracle='project 40(y-x),20(x+y); body P+offset+(40,20)-hotspot; actor P(committed cell)+half-even residual+(40,20)-hotspot; '
                        'ranks (v-h,h+v) with h=trunc((ox-40)/2), v=2*trunc(oy/2); order mapY,mapX,second,first')
 
 
@@ -113,14 +118,14 @@ def main():
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
     data = (json.dumps(oracle(), indent=2, sort_keys=True) + '\n').encode()
-    if hashlib.sha256(data).hexdigest() != 'f5b26e1784a392e4ed6b299090912e6c7b800a16ad005880c5b95fe018b40f9e':
-        raise ValueError('frozen motion oracle changed; update the native probe literals and digest together')
+    if hashlib.sha256(data).hexdigest() != '54abe9e34094dfc5d032287b7c8f35a988cc5401804996ca9ddbd53e07d35475':
+        raise ValueError('frozen motion oracle changed; update the literals of the stage and digest together')
     if args.output:
         with args.output.open('xb') as output:
             output.write(data)
     else:
         print(data.decode(), end='')
-    print('independent motion overlap oracle:5views; SHA256=' + hashlib.sha256(data).hexdigest())
+    print('independent motion overlap oracle:6views; SHA256=' + hashlib.sha256(data).hexdigest())
 
 
 if __name__ == '__main__':
