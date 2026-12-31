@@ -296,7 +296,7 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   (Windowed)" (a window without borders over the whole screen, which lets the system's bars and overlays through) or "Windowed". A first
   start and Reset take the system's own kind: Fullscreen on macOS, Fullscreen (Windowed) elsewhere. A press switches the window and stores
   the choice at once, as F11 does, which goes between a window and the kind chosen last. The `display` object keeps the kind as
-  `fullscreenKind` (`exclusive`, `borderless`); a file without it, so every older one, means the system's own. Escape outside a game only leaves fullscreen for now: nothing is stored, and Play opens the game as chosen. An older
+  `fullscreenKind` (`exclusive`, `borderless`); a file without it, so every older one, means the system's own. Escape in the launcher goes back a step, on the Play page to Quit; one more there only leaves fullscreen for now: nothing is stored, and Play opens the game as chosen. An older
   build stored "windowed" at that Escape too; such a file cannot be told from a wish, so the player chooses "Fullscreen" here once.
   The log names the window's mode, position, size, screen, scale and DPI at the start, at Play, at each switch, after a move to another
   monitor (`ARC-UI-2771 window mode …`, `ARC-UI-6650 window mode …`, `ARC-UI-5789 fullscreen again …`) and after a return from another program (`ARC-UI-6650 window back …`).

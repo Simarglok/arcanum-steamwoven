@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Buffers.Binary;
 using System.Collections.ObjectModel;
 using System.Security.Cryptography;
@@ -71,7 +72,7 @@ public sealed record AreaMapPlanResult(AreaMapPlanStatus Status, AreaMapPlan? Pl
 public static class AreaMapPlans
 {
     /// <summary>Largest map a whole-map plan loads at once (the largest interior has 79 sector
-    /// files). The main map is generated and streamed, not loaded whole.</summary>
+    /// files). The main map is generated and streamed, not loaded whole; which maps are, <see cref="OpensAsWindow"/> says.</summary>
     public const int MaxSectorFiles = 256;
     /// <summary>The most sectors a whole map draws, its own files and the generated ones around them together (the largest installed map has 166).</summary>
     public const int MaxDrawnSectors = 2 * MaxSectorFiles;
@@ -102,6 +103,27 @@ public static class AreaMapPlans
         // ARC-RENDER-4881: the eye candy names, for the class 14 body art of the installed traps.
         (AreaMappingRole.EyeCandy, "art/eye_candy/eye_candy.mes"),
     ];
+
+    /// <summary>
+    /// Whether the game opens <paramref name="map"/> as a window around the hero (<see cref="CreateWindow"/>) instead of whole: it has more sector files than <see cref="MaxSectorFiles"/>, or the hero can walk out of its own
+    /// sectors into the generated ones around them, since two open cells face each other over a border between the two (<see cref="SectorSides"/>). The original makes a sector without a file on every map
+    /// (ledger R3179-1); a window has them in full, at a cost that does not grow with their number. A map closed off by its own blocked tiles, by water or by mountains is read whole. The sectors looked at are those
+    /// at a generated neighbour, up to the first open border, and what is read of them is what the map's plan reads next (the catalogue remembers it).
+    /// </summary>
+    public static bool OpensAsWindow(WorldCatalog catalog, WorldMap map)
+    {
+        ArgumentNullException.ThrowIfNull(catalog); ArgumentNullException.ThrowIfNull(map);
+        if (map.SectorFiles.Count > MaxSectorFiles) return true;
+        if (map.SectorFiles.Count == 0 || catalog.TerrainTypes.Table is null || catalog.ReadTerrain(map).Grid is not { } grid) return false;
+        foreach (var own in map.SectorFiles)
+            foreach (var (dx, dy) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1) })
+            {
+                var next = catalog.ResolveSector(map, new(own.X + dx, own.Y + dy), grid);
+                if (next.Kind != WorldSectorSourceKind.Template || catalog.ReadSectorFacts(map, next) is not { } around || around.Sides == default) continue;
+                if (catalog.ReadSectorFacts(map, new(own, WorldSectorSourceKind.Own, null, null, null)) is { } inside && inside.Sides.OpensTo(around.Sides, dx, dy)) return true;
+            }
+        return false;
+    }
 
     /// <param name="data">The data-fix rules the map opens under (ARC-DATA-037: the <c>map.patch</c> switch MP7); null reads the
     /// retail data (<see cref="Fixes.DataFixProfile.Original"/>).</param>
@@ -151,10 +173,11 @@ public static class AreaMapPlans
     /// lights the owner moves into the sector. Sectors outside the map are left out (the original never loads them); a
     /// sector the original would fill, or cannot resolve, refuses the plan. Mobile objects come from the map-wide file and
     /// count where they stand; map.patch, prototypes, names and resources are bound as for a whole map; the limits follow
-    /// the window.
+    /// the window. <paramref name="places"/> are the places a game recorded of NPCs that walked: one that stands in the window's
+    /// sectors counts there too, wherever its map data puts it (<see cref="AreaWindow.Guests"/>); places on other maps are passed over.
     /// </summary>
     public static AreaMapPlanResult CreateWindow(ContentStack stack, WorldCatalog catalog, string mapName, WorldSectorCoordinate centre, int radius = 1,
-        Fixes.DataFixProfile? data = null)
+        Fixes.DataFixProfile? data = null, IReadOnlyList<AreaObjectPlace>? places = null)
     {
         ArgumentNullException.ThrowIfNull(stack); ArgumentNullException.ThrowIfNull(catalog); ArgumentNullException.ThrowIfNull(mapName);
         if (radius is < 0 or > MaxWindowRadius) throw new ArgumentOutOfRangeException(nameof(radius));
@@ -174,13 +197,14 @@ public static class AreaMapPlans
                     return new(AreaMapPlanStatus.UnsupportedSource, null, $"sector ({source.Coordinate.X}, {source.Coordinate.Y}) is {source.Kind}");
                 window.Add((source, Math.Max(Math.Abs(dx), Math.Abs(dy)) <= radius ? AreaScope.Core : AreaScope.Context));
             }
-        try { return CreateChecked(stack, catalog, map, data, window, centre); }
+        try { return CreateChecked(stack, catalog, map, data, window, centre, places: places); }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or DatException or InvalidOperationException)
         { return new(AreaMapPlanStatus.Unreadable, null, error.GetType().Name); }
     }
 
     private static AreaMapPlanResult CreateChecked(ContentStack stack, WorldCatalog catalog, WorldMap map, Fixes.DataFixProfile? data,
-        IReadOnlyList<(WorldSectorSource Source, AreaScope Scope)>? window = null, WorldSectorCoordinate? centre = null, IReadOnlyList<WorldSectorSource>? around = null)
+        IReadOnlyList<(WorldSectorSource Source, AreaScope Scope)>? window = null, WorldSectorCoordinate? centre = null, IReadOnlyList<WorldSectorSource>? around = null,
+        IReadOnlyList<AreaObjectPlace>? places = null)
     {
         var module = stack.Plan.SearchOrder.SingleOrDefault(s => s.Role == ContentSourceRole.ModuleArchive);
         if (module is null) return new(AreaMapPlanStatus.MissingSource, null, "module archive");
@@ -217,10 +241,16 @@ public static class AreaMapPlans
         var mobiles = AreaMapMobileMemo.Read(catalog, map);
         // A window keeps the mobile objects standing in its sectors; the owner still reads the whole file (ledger SS7).
         var windowSectors = window?.Select(w => w.Source.Coordinate).ToHashSet();
+        var (catalogueMap, runtimeMap, startTile) = CatalogueEntry(stack, map.Name);
+        var guests = windowSectors is null || places is null ? FrozenSet<string>.Empty
+            : places.Where(p => p.RuntimeMap == runtimeMap && windowSectors.Contains(new(checked((int)(p.X >> 6)), checked((int)(p.Y >> 6))))).Select(p => p.ObjectIdSha256).ToFrozenSet(StringComparer.Ordinal);
+        var guestHeads = guests.Select(AreaMapMobileDigest.Head).ToHashSet();
         var standing = new HashSet<int>();
         foreach (var item in mobiles.Facts)
         {
-            if (windowSectors is not null && (item.Location is not { } location || !windowSectors.Contains(WorldSectorCoordinate.Containing(location)))) continue;
+            // A guest without a location the builder reads (none, or a negative tile) is not admitted there, so not counted here.
+            if (windowSectors is not null && (item.Location is not { } location || !windowSectors.Contains(WorldSectorCoordinate.Containing(location)) &&
+                !(item.NpcHead != 0 && location.X < 1L << 31 && location.Y < 1L << 31 && guestHeads.Contains(item.NpcHead)))) continue;
             objects++;
             if (windowSectors is not null) standing.Add(item.Id);
             if (item.Prototype is { } number) prototypes.Add(number);
@@ -352,13 +382,12 @@ public static class AreaMapPlans
             windowPlan.Add(new(new(source.Coordinate.X, source.Coordinate.Y), scope, template, template is null ? null : source.Path));
         }
 
-        var (catalogueMap, runtimeMap, startTile) = CatalogueEntry(stack, map.Name);
         var start = centre ?? (startTile is { } tile && map.HasSectorFile(WorldSectorCoordinate.Containing(tile))
             ? WorldSectorCoordinate.Containing(tile) : map.SectorFiles[0]);
         var plan = new AreaSourcePlan(catalogueMap, runtimeMap, new(start.X, start.Y), 0, map.Folder, identities, mappings)
         {
             Selection = window is null ? AreaSectorSelection.AllSectors : AreaSectorSelection.Window, ResourceOrder = order,
-            MapPatch = patchBinding, Window = window is null ? null : new(windowPlan.AsReadOnly()), Surround = window is null ? windowPlan.AsReadOnly() : [],
+            MapPatch = patchBinding, Window = window is null ? null : new(windowPlan.AsReadOnly()) { Guests = guests }, Surround = window is null ? windowPlan.AsReadOnly() : [],
         };
         var resources = identities.Count(i => i.Key.Role is AreaSourceRole.Archive or AreaSourceRole.Loose);
         return new(AreaMapPlanStatus.Ready, new(map, plan, files.AsReadOnly(),

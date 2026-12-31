@@ -905,6 +905,23 @@ public sealed class AreaAttackPlayer
         return updates;
     }
 
+    /// <summary>How the swing fires on after its hit; null when its weapon does not, or the swing was aborted. A swing drawn to its end still answers: after a late frame the picture may be ahead of the goal's own steps.</summary>
+    public AttackFireOn? FireOnTiming => _aborted ? null : RealTimeCombatRules.FireOn(Clip);
+
+    /// <summary>The swing goes back at <paramref name="nowMs"/> to fire on: that frame is shown for one pause.</summary>
+    public void FireOn(long nowMs)
+    {
+        if (FireOnTiming is not { } back) return;
+        Playback = new(back.Frame, false, false, true);
+        NextUpdateMs = nowMs + back.PauseMs;
+    }
+
     /// <summary>The hit found the target gone or out of reach: the animation ends without damage.</summary>
-    public void Abort() => Playback = RealTimeCombatRules.Abort(Playback);
+    public void Abort()
+    {
+        _aborted = true;
+        Playback = RealTimeCombatRules.Abort(Playback);
+    }
+
+    private bool _aborted;
 }

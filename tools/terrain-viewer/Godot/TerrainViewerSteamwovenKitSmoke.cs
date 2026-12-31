@@ -728,6 +728,9 @@ public partial class ViewerToolsApp
             // ARC-UI-5204: the compass (not in the continent view) and the Travel button (the walkable map and the town map) are the kit's faces where the window shows them.
             require(view._rings._shown.Contains(AreaWorldMapArtLayout.CompassArt) == view.Shown(AreaWorldMapArtButton.Compass) && view._rings._shown.Contains(AreaWorldMapArtLayout.TravelArt) == view.Shown(AreaWorldMapArtButton.Travel),
                 $"[{tag}] the {name}'s compass and Travel buttons are the kit's faces where shown (the layer shows {string.Join(",", view._rings._shown)}, Travel shown {view.Shown(AreaWorldMapArtButton.Travel)})");
+            require(view._faces._items.Select(item => item.Art).Order().SequenceEqual([AreaWorldMapArtLayout.ZoomArt, AreaWorldMapArtLayout.WholeArt]),
+                $"[{tag}] the {name}'s Zoom and Whole map buttons are the kit's faces (the layer shows {string.Join(",", view._faces._items.Select(item => item.Art))})");
+            RequireMapButtonsLit(tag, view, require);
             RequireRoundPartShadows(tag, name, view, require, [.. view._rings._shown.Where(art => AreaKitRoundParts.Of(art) is { Shadowless: false })]);
             if (kind == AreaWorldMapKind.Map) { await CaptureHudAsync("steamwoven-" + tag + "-kit-map", frames); if (BigButtonsOn && size != default) await CheckKitWorldMapBigButtonsAsync(tag, size, panel, view, frames, require); }
             else if (kind == AreaWorldMapKind.Continent) await CaptureHudAsync("steamwoven-" + tag + "-kit-continent", frames);

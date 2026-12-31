@@ -188,8 +188,9 @@ public partial class TerrainViewerApp
         foreach (var npc in CreatedCrittersOf(session, read).Npcs(map))
         {
             // ARC-MAGIC-053 (SUM5): a summoned creature is made with OF_DONTDRAW set and shows when the summoning animation's callback clears it (the ground bodies are computed again with every session revision).
-            if (CreatedHidden(session, npc.Entity)) continue;
+            var hidden = CreatedHidden(session, npc.Entity);
             if (CreatedCritterBody(area, frames, extra, npc) is not { } made) continue;
+            if (hidden) { _unseenBodies[npc.Row.Key] = (made.Command, npc.Row); continue; }
             var key = npc.Row.Key;
             bodies[key] = made.Command;
             only[key] = (npc.Entity, new CellCoord(checked((int)npc.Row.WorldX!.Value), checked((int)npc.Row.WorldY!.Value)), npc.Row);

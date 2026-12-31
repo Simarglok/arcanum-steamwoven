@@ -67,7 +67,7 @@ public partial class TerrainViewerApp
                 && error.Message.All(c => char.IsAsciiLetterOrDigit(c) || c == '_'))
                 GD.Print("ARC-WORLD-003 observation-failure=" + error.Message);
             // ARC-DEV-065: the exception's type and its methods (no message, no file paths) name the failing code in a player's log.
-            GD.Print("ARC-DEV-065 observation-fault " + ObservationFaultTrace(error));
+            GD.Print("ARC-DEV-065 observation-fault " + ViewerFaultTrace.Of(error));
             GD.Print("ARC-DEV-2005 clock-state " + WorldClockState());
             PublishFailure(_arguments?.Mode ?? _readyMode ?? TerrainViewerMode.WorldDiagnostic, new(TerrainViewerErrorCode.ActorPlan, Stage: TerrainViewerFailureStage.ActorPlan));
             if (SelfTestBootstrap || _nativeSmoke) throw;
@@ -94,18 +94,6 @@ public partial class TerrainViewerApp
                 + $"smoke={_areaSmokeTime} live={(_worldTimeline.Last is { } last ? (last / 1e6).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) : "-")} followsFrames={_worldTimeline.FollowsFrames} recent={string.Join(" < ", _recentObservations.Reverse())}";
         }
         catch (Exception) { return "unavailable"; }
-    }
-    internal static string ObservationFaultTrace(Exception error)
-    {
-        var type = $"type={error.GetType().FullName}";
-        // The trace must never replace the fault it reports.
-        try
-        {
-            var frames = new System.Diagnostics.StackTrace(error, false).GetFrames()
-                .Select(f => f.GetMethod() is { } m ? $"{m.DeclaringType?.FullName}.{m.Name}" : "?").Take(24);
-            return type + " at " + string.Join(" < ", frames);
-        }
-        catch (Exception) { return type; }
     }
     private protected void RetireWorldLifecycle()
     {

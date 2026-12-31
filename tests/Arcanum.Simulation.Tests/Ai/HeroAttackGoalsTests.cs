@@ -58,6 +58,10 @@ public sealed class HeroAttackGoalsTests
         public void HeroFaceAttack(string target) => Turns.Add(target);
         public bool NoHit;
         public void HeroAttackHit(string target) => Log.Add("hit");
+        public int Shots;
+        public AttackFireOn? Timing;
+        public AttackFireOn? HeroFireOnTiming(string target) => Timing;
+        public bool HeroFiresOn(string target) { Log.Add("on?"); return Shots-- > 0; }
         public bool HeroAttackRepeats(string target) { Log.Add("repeat?"); return Repeat; }
         public void AttackEnds(string target, AiExecutorReason reason) => Ends.Add(reason);
     }
@@ -87,6 +91,21 @@ public sealed class HeroAttackGoalsTests
         Assert.AreEqual(AiRunEnd.Finished, last.End, "the attempt pops the bottom goal: the run is finished, not ended by an end step");
         Assert.AreEqual(300 + 200, waited, "the hit comes at the action frame, the repeat test after the rest of the animation");
         CollectionAssert.AreEqual(new[] { 300, 200 }, delays);
+    }
+
+    [TestMethod]
+    public void ASwingThatFiresOnHitsAgainWithoutANewSwingAndThenPlaysToItsEnd()
+    {
+        var w = new World { Target = new(11, 10), Shots = 2, Timing = new(150, 50, 2, 50) };
+        var (last, _, delays) = Drive(Run(), w);
+        CollectionAssert.AreEqual(new[] { "swing", "hit", "on?", "hit", "on?", "hit", "on?", "repeat?" }, w.Log);
+        CollectionAssert.AreEqual(new[] { 300, 150, 50, 150, 50, 150, 50 }, delays, "every four frames a hit; the last test leaves the rest of the animation");
+        Assert.AreEqual(AiRunEnd.Finished, last.End);
+        // A load cut the swing after a hit: no swing plays, so the run waits out the animation.
+        w = new World { Target = new(11, 10), Shots = 2 };
+        (_, _, delays) = Drive(new GoalRun("pc", default, new GoalFrame(GoalType.AttemptAttack, Foe) { Node = 4, RestMs = 200 }), w);
+        CollectionAssert.AreEqual(new[] { "repeat?" }, w.Log);
+        CollectionAssert.AreEqual(new[] { 200 }, delays);
     }
 
     [TestMethod]

@@ -86,7 +86,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
         var grid = Grid;
         return _route = new RouteFollower(Source(grid), corridorLimits: new RouteCorridorLimits(), corridorAllowed: () => _session.Rules.Navigation.FarClickDoesNotMove != true, straightRetry: true,
             segmentEndCritterEndsWalk: () => _session.Rules.Navigation.SegmentEndCritterEndsWalk == true, replanOnDenial: true,
-            refusedStepEndsWalk: () => _session.Rules.Navigation.RefusedStepEndsWalk == true && Runs.Approaching != true) { WaitsBefore = (cell, way) => Adapter.WaitsAtDoor(cell, way), EndsWalk = (cell, _) => Adapter.RouteEnds(cell), NewPieceOn = (from, direction) => AreaOccupancyRules.PieceHolds(grid.Occupancy?.Invoke()?.Pieces, from, direction) };
+            refusedStepEndsWalk: () => _session.Rules.Navigation.RefusedStepEndsWalk == true && Runs.Approaching != true) { Held = () => StepsHeld, WaitsBefore = (cell, way) => Adapter.WaitsAtDoor(cell, way), EndsWalk = (cell, _) => Adapter.RouteEnds(cell), NewPieceOn = (from, direction) => AreaOccupancyRules.PieceHolds(grid.Occupancy?.Invoke()?.Pieces, from, direction) };
     }
 
     /// <summary>One frame of the hero's body, as the viewer's world frame spends it: the route drives the grid actor to the frame's time, and the committed cell is written as the hero's location.</summary>
@@ -250,6 +250,8 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     void IHeroPorts.HeroClickNoWalkEnds(GoalType goal, string target) { NoWalkEnds.Add(target); if (goal == GoalType.UseItem) _itemAim?.Invoke()?.NotReached(behindWindow: false); }
     void IHeroPorts.HeroClickWindowEnds(GoalType goal, string target) { if (goal == GoalType.UseItem) _itemAim?.Invoke()?.NotReached(behindWindow: true); }
 
+    void IHeroPorts.HeroClickHeldEnds(GoalType goal, string target) { if (goal == GoalType.UseItem) _itemAim?.Invoke()?.NotReachedHeld(); }
+
     // ---- IHeroPorts: the doors and windows on a step, as the viewer's ports; null until the world's AI host stands ----
     internal Func<(AreaDoorHost Doors, AreaAiHost? Ai)?>? Openings { get; set; }
     IAiDoorWorld? IHeroPorts.Doors => Openings?.Invoke()?.Doors;
@@ -279,6 +281,8 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     Arcanum.Simulation.Ai.AiAttackSwing? IHeroPorts.HeroBeginAttack(string target) => AttackPorts?.HeroBeginAttack(target);
     void IHeroPorts.HeroFaceAttack(string target) => AttackPorts?.HeroFaceAttack(target);
     void IHeroPorts.HeroAttackHit(string target) => AttackPorts?.HeroAttackHit(target);
+    Arcanum.Simulation.Combat.AttackFireOn? IHeroPorts.HeroFireOnTiming(string target) => AttackPorts?.HeroFireOnTiming(target);
+    bool IHeroPorts.HeroFiresOn(string target) => AttackPorts?.HeroFiresOn(target) ?? false;
     bool IHeroPorts.HeroAttackRepeats(string target) => AttackPorts?.HeroAttackRepeats(target) ?? false;
     void IHeroPorts.AttackEnds(string target, AiExecutorReason reason) => AttackPorts?.AttackEnds(target, reason);
 

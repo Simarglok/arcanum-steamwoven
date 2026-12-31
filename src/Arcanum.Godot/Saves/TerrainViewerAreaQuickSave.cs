@@ -384,6 +384,9 @@ public partial class TerrainViewerApp
             return false;
         }
         var talk = adopted.Talk;
+        // A creature of the save that stands in the shown window without a row there (its first cell is far away) needs the window opened for this game, as a save beyond it does.
+        if (elsewhere is null && _readyMapName is not null && AreaRecordedPlaces.Missing(_readyArea!.Snapshot, result.Owner)
+            && _mapTransfers?.Destinations.TryGetValue(result.Owner.QueryActor().Map.RuntimeMap, out var again) == true) elsewhere = again;
         // The shown map's seeds and dialog state are checked above; the other map binds its own when it is published.
         var from = " from " + System.IO.Path.GetFileNameWithoutExtension(slot.Path);
         if (heroTables is not null) AdoptHeroTables(LoadedMenuHero(result.Owner));
@@ -487,8 +490,8 @@ public partial class TerrainViewerApp
         DropReplacedAiHost();
         var previous = _areaSession;
         _areaSession = session;
-        // The loaded game can give the created critters' numbers to others: their rows are its own from here on, the old group records no cell in it, the lines over the old bodies go.
-        GiveCreatedCritters(session, currentMap); CompanionBodies.Unbind(); ForgetFloaterScene();
+        // The loaded game can give the created critters' numbers to others: their rows are its own from here on, the old group records no cell in it, the lines over the old bodies and the shadows hidden ones kept go.
+        GiveCreatedCritters(session, currentMap); CompanionBodies.Unbind(); ForgetFloaterScene(); _canvas?.ForgetShadows();
         // ARC-DEV-354: the carried items this host has no row for (taken in a window of the main map it never showed) are read once the session is the
         // running one (the record source's callbacks read it) and before the item art sizes, which read those rows.
         _inventoryHost?.ReadCarriedRows(session, retryUnread: true);

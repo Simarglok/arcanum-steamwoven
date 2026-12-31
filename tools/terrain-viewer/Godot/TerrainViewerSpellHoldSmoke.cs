@@ -10,7 +10,7 @@ public partial class ViewerToolsApp
     // ARC-DEV-304 (SM09, B11) native observation (stage "hold-hero", only when named, with --hero, on the Crash Site window): the spells that write the hold flags (ARC-DEV-302) hold the hero
     // as the executable's rules say (the S13b read, GT145–GT153). A spell cast by a script with no caster (so no casting goal replaces the walk) writes each flag through the cast host's ObjFlag
     // component: the stone (spell 127: spell flag 0x10000), the paralysis (spell 113: critter flag 0x40) and the entangle (spell 140: spell flag 0x1000000). With the hero's walk under way:
-    //  - stone interrupts nothing: the walk run stays, the hero stops after the step it is on, a press is dropped (it cannot act, GT150), and when the run's END clears the flag the walk goes on to its old target;
+    //  - stone interrupts nothing: the hero stops after the step it is on and its walk run ends there (GT213), a press is dropped (it cannot act, GT150), and after the END it stands until a new press;
     //  - paralysis interrupts the walk (goal 3 at the bottom, GT146) and holds the hero the same way; a press is dropped; after the END a press walks again;
     //  - entangle interrupts the click walk (goal 3) as paralysis does, in both rule modes (each is run), and a new walk fails at its plan (GT149); the D8 difference (Original keeps the steps of a goal 4, 55 or 56 run) needs such a run, which this stage does not produce.
     // The hero and the runs are restored for the later stages.
@@ -117,24 +117,28 @@ public partial class ViewerToolsApp
                 Require(HeroRunsHost()?.WalkRun is null, "no walk run before the hold");
             }
 
-            // ---- stone: nothing is interrupted, the hero is held and cannot act, the walk goes on after the END ----
+            // ---- stone: nothing is interrupted, the walk ends at the next step, nothing of it is left after the END ----
             Reset();
             Walk();
             var stone = Hold(127);
             Require(HeroHolds() == (false, true, false), $"the stone is on the hero: {HeroHolds()}");
-            Require(HeroRunsHost()?.WalkRun is not null, "the stone interrupted nothing: the walk run stays (GT146)");
+            Require(HeroRunsHost()?.WalkRun is not null, "the stone interrupted nothing: the walk run goes on to its next step (GT146)");
             Require(!session.QueryHeroLife()!.Status.IsActive, "a stoned hero cannot act (0x45D790)");
             var stoneCell = Settle("stone");
+            Require(HeroRunsHost()?.WalkRun is null, "the refused step ended the walk run (GT213)");
             WorldRouteClick(Screen(start));
-            Require(HeroWalkGoal == far && Grid().State.Anchor == stoneCell, $"a press on a stoned hero is dropped: {_worldRouteClick}");
+            Require(HeroRunsHost()?.WalkRun is null && Grid().State.Anchor == stoneCell, $"a press on a stoned hero is dropped: {_worldRouteClick}");
             for (var i = 0; i < 40; i++) Frame();
             Require(Grid().State.Anchor == stoneCell, "still held after 40 more frames");
             EndHold(stone);
             Require(HeroHolds() == (false, false, false) && session.QueryHeroLife()!.Status.IsActive, $"the END took the stone off: {HeroHolds()}");
-            var resumed = false;
-            for (var i = 0; i < 600 && !resumed; i++) { Frame(); resumed = Grid().State.Anchor != stoneCell; }
-            Require(resumed && HeroWalkGoal == far, $"the walk resumes toward its old target {far} after the hold: cell {Grid().State.Anchor} goal {HeroWalkGoal}");
-            report.Add(new { Hold = "stone", Spell = 127, Interrupted = false, Resumed = true });
+            for (var i = 0; i < 100; i++) Frame();
+            Require(Grid().State.Anchor == stoneCell && HeroRunsHost()?.WalkRun is null, $"nothing walks on after the hold: cell {Grid().State.Anchor} goal {HeroWalkGoal}");
+            WorldRouteClick(Screen(far!.Value));
+            var stoneWalks = false;
+            for (var i = 0; i < 200 && !stoneWalks; i++) { Frame(); stoneWalks = Grid().State.Anchor != stoneCell; }
+            Require(stoneWalks, $"a press after the END walks again: {_worldRouteClick}");
+            report.Add(new { Hold = "stone", Spell = 127, Interrupted = false, Resumed = false, WalksAgain = true });
 
             // ---- paralysis: the walk is interrupted (goal 3), the hero cannot act, a press after the END walks again ----
             Reset();

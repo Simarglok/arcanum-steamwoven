@@ -33,7 +33,8 @@ public partial class TerrainViewerApp
     /// <summary>ARC-UI-012: what the start scene does once it is published: open the main menu again, or start a new game as a hero.</summary>
     /// <summary>ARC-DEV-387: <c>LoadSave</c> opens the scene a save from the menu was made on (the start map is not loaded for it) and loads the save into it.</summary>
     private protected enum SceneFlowKind { Menu, NewGame, LoadSave }
-    private protected sealed record SceneFlowRequest(SceneFlowKind Kind, int Hero, string? Map, AreaNewCharacter? Creation = null, string? SaveName = null, string? SavePrefix = null);
+    private protected sealed record SceneFlowRequest(SceneFlowKind Kind, int Hero, string? Map, AreaNewCharacter? Creation = null, string? SaveName = null, string? SavePrefix = null,
+        IReadOnlyList<Arcanum.Data.Area.AreaObjectPlace>? Places = null);
     /// <summary>What a new game needs to make its session as this scene's launch made it.</summary>
     private sealed record NewGameRecipe(ProfileBinding Clock, Guid Module, AreaStepCell Spawn, int RuntimeMap, ReputationCatalog? Reputations);
 

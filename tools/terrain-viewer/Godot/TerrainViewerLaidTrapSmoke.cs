@@ -56,7 +56,7 @@ public partial class ViewerToolsApp
         var centre = screenOf(cell);
         for (var y = -40; y <= 40 && point is null; y += 2)
             for (var x = -40; x <= 40 && point is null; x += 2)
-                if (AreaObjectAtScreen(centre + new Vector2(x, y)) == drawn.Key) point = centre + new Vector2(x, y);
+                if (AreaObjectAtScreen(centre + new Vector2(x, y), mask: 0) == drawn.Key) point = centre + new Vector2(x, y);
         require(point is not null, "a pixel of the marker is picked");
         HoverAtForSelfTest(point);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);

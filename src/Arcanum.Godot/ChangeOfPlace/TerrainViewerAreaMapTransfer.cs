@@ -18,7 +18,7 @@ namespace Arcanum.TerrainViewer;
 // with the actor where it stood. A reset or reload drops a queued transfer.
 public partial class TerrainViewerApp
 {
-    // ARC-RENDER-024: Stream moves the window of a map too large to load whole (the main map) around the walking actor.
+    // ARC-RENDER-024: Stream moves the window of a map that opens as a window around the walking actor.
     private protected enum MapHandoffKind { Transfer, QuickLoad, Stream }
     private protected AreaMapTransfers? _mapTransfers;
     private protected MapTransferHandoff? _mapHandoff;
@@ -38,12 +38,14 @@ public partial class TerrainViewerApp
     /// (<see cref="Failure"/>). ARC-WORLD-038: a quick load to another map carries the loaded session and keeps the running
     /// one as <see cref="Previous"/>, which the origin adopts again on a fallback (with <see cref="OriginFacing"/>), and which
     /// is released only once the destination is published with the loaded session; a transfer carries one session for both.
-    /// <see cref="WithinMap"/>: a teleport within the map shown, whose window alone is loaded again; the original opens no map for it (0x4D3460).</summary>
+    /// <see cref="WithinMap"/>: a teleport within the map shown, whose window alone is loaded again; the original opens no map for it (0x4D3460).
+    /// Its change has already run: <see cref="Travelled"/> are the followers it took along, <see cref="FadesIn"/> whether its fade-in waits for the window.</summary>
     private protected sealed record MapTransferHandoff(GameSessionOwner? Session, int FromMap, string To, NeighborDirection Facing,
         TerrainViewerArguments Origin, AreaStepCell OriginCell, string Loading, string? Failure = null, GameSessionOwner? Previous = null,
         MapHandoffKind Kind = MapHandoffKind.Transfer, NeighborDirection? OriginFacing = null,
         IReadOnlyList<(AreaCompanionTemplate Template, NeighborDirection Facing)>? Companions = null, SessionMoveList? MoveList = null,
-        bool ChangeOfPlace = false, bool WithinMap = false, AreaLoadMessageRoute LoadMessages = AreaLoadMessageRoute.None, IReadOnlyList<AreaBodylessFollower>? Bodyless = null)
+        bool ChangeOfPlace = false, bool WithinMap = false, AreaLoadMessageRoute LoadMessages = AreaLoadMessageRoute.None, IReadOnlyList<AreaBodylessFollower>? Bodyless = null,
+        IReadOnlyList<string>? Travelled = null, bool FadesIn = false)
     {
         public bool Fallback => Failure is not null;
         /// <summary>ARC-DEV-4418: what the arrival writes for the travellers (Arcanum.World's AreaMapChange).</summary>
@@ -130,7 +132,8 @@ public partial class TerrainViewerApp
             if (handoff is { Kind: MapHandoffKind.QuickLoad, Fallback: false } && arguments.AreaMapArrival is { } asked && (asked.X != arrival.X || asked.Y != arrival.Y))
                 SetQuickStatus($"F8 quick loaded, but the saved cell ({asked.X},{asked.Y}) is not admitted here: the actor stands on the map's start ({arrival.X},{arrival.Y})");
         }
-        if (transferShown) ReleaseTransition();
+        if (handoff is { FadesIn: true, Fallback: false }) FadeInTransition();
+        else if (transferShown) ReleaseTransition();
         if (result.MapTransitions is not { } transitions || result.MapDestinations is not { } destinations)
         {
             _areaUseStatus = $"map {arguments.AreaMapName}: transitions not read ({result.MapTransitionsFailure ?? "no map list row"})";
@@ -153,7 +156,13 @@ public partial class TerrainViewerApp
         // Teleported callback 0x43EAC0 → 0x444270, mode 2): a follower that travelled with the hero, and a former follower sent home alone while this map was closed. The notice runs
         // the script of the tile each was written on; the runs wait for the map's AI host (ProcessAreaAi). A window move is not an open. Taken only once the map's transfers exist (they carry the notices' runner); a map whose transitions were not read leaves the marks for its next open.
         if (_areaSession is { } opened && handoff?.Kind != MapHandoffKind.Stream)
-            TakeTeleportedMarks(opened, new SessionMapId(area.Snapshot.RuntimeMap));
+        {
+            var here = new SessionMapId(area.Snapshot.RuntimeMap);
+            TakeTeleportedMarks(opened, here);
+            if (heroArrival is { } beside)
+                foreach (var notice in AreaMapChange.LandedNotices(opened, handoff!.Travelled ?? [], here, new(checked((int)beside.X), checked((int)beside.Y))))
+                    _arrivalTilePending.Add((notice.Entity, notice.Home, beside));
+        }
         var kind = handoff?.Kind == MapHandoffKind.QuickLoad ? "quick load" : "transfer";
         var arrived = handoff is null || handoff.Kind == MapHandoffKind.Stream ? "" : handoff.Fallback ? $"; {kind} to '{handoff.To}' failed ({handoff.Failure}), back where it started"
             : handoff.Kind == MapHandoffKind.Transfer ? $"; arrived from map {handoff.FromMap}" : $"; quick load from map {handoff.FromMap}";
@@ -464,7 +473,7 @@ public partial class TerrainViewerApp
         // ARC-DEV-113 (MIG11 S2): with a session the transfer is the session's change of place, requested and run by this frame's ping.
         if (_areaSession is { } owner) return RequestMapChange(owner, transfer, session);
         AfterScriptTeleportAccepted(transfer);   // no session to refuse it: accepted at once
-        if (transfer.SameMap) { MoveOnThisMap(transfer, session); return true; }
+        if (transfer is { SameMap: true, BeyondWindow: false }) { MoveOnThisMap(transfer, session); return true; }
         BeginMapLoadTransfer(transfer, session);
         return true;
     }

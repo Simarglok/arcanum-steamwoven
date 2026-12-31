@@ -117,6 +117,7 @@ None of these is in the repository or in a package. "Local venv" is a private Py
 | **OpenJDK 25** | Oracle and the OpenJDK community | [openjdk/jdk25u](https://github.com/openjdk/jdk25u) | [GPL 2 with the Classpath Exception](https://github.com/openjdk/jdk25u/blob/master/LICENSE) | Runs Ghidra | development | None for this use |
 | **actions/checkout 7.0.1** | GitHub and contributors | [actions/checkout](https://github.com/actions/checkout) | [MIT](https://github.com/actions/checkout/blob/v7.0.1/LICENSE) | Tests on GitHub | development | None for this use |
 | **actions/setup-dotnet 6.1.0** | GitHub and contributors | [actions/setup-dotnet](https://github.com/actions/setup-dotnet) | [MIT](https://github.com/actions/setup-dotnet/blob/v6.1.0/LICENSE) | Tests on GitHub | development | None for this use |
+| **actions/upload-artifact 7.0.1** | GitHub and contributors | [actions/upload-artifact](https://github.com/actions/upload-artifact) | [MIT](https://github.com/actions/upload-artifact/blob/v7.0.1/LICENSE) | Tests on GitHub | development | None for this use |
 
 ### Fonts of the item pictures
 

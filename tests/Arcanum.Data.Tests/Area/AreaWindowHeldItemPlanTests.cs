@@ -138,10 +138,33 @@ public sealed class AreaWindowHeldItemPlanTests
         Assert.AreEqual(4096, Load(plan.Plan).DrawnTerrain.Count);
     }
 
-    private AreaMapPlan Plan()
+    [TestMethod]
+    public void An_npc_that_walked_into_the_window_is_counted_and_read_once_with_what_it_holds()
+    {
+        // Two NPCs are first placed far outside. The recorded place of one lies in the window, the other's does not (or is on another map). The one that stands in the window by its map data has a recorded place there too.
+        const int Walker = 61, Carried = 62, Away = 63;
+        Install([Critter(Holder, Standing, Held), Item(Held, Outside, Holder), Critter(Walker, Outside + 20, Carried), Item(Carried, Outside + 20, Walker), Critter(Away, Outside + 25)]);
+        string[] ids;
+        using (var stack = Stack()) { var catalog = WorldCatalog.Open(stack); ids = [.. catalog.ReadMobiles(catalog.Find("test")!).Objects.Select(o => o.OwnIdSha256)]; }
+        var runtime = Plan().Plan.RuntimeMap;
+        AreaObjectPlace At(int index, long x, long y, int map) => new(map, ids[index], x, y);
+
+        var without = Load(Plan(At(2, 200, 80, runtime), At(4, 70, 80, runtime + 1)));
+        CollectionAssert.AreEqual(new[] { 0, 1 }, without.Objects.Select(o => o.Key.SourceIndex).ToArray(), "a place outside the window or on another map brings nobody");
+
+        var planned = Plan(At(0, 71, 80, runtime), At(2, 72, 80, runtime), At(4, 200, 80, runtime));
+        Assert.AreEqual(4 + 1, planned.Limits.MaxObjects, "the holder, the walker and an item of each");
+        var snapshot = Load(planned);
+        CollectionAssert.AreEquivalent(new[] { 0, 1, 2, 3 }, snapshot.Objects.Select(o => o.Key.SourceIndex).ToArray(), "each once, the one far away not");
+        var walker = snapshot.Objects.Single(o => o.Key.SourceIndex == 2);
+        Assert.AreEqual((AreaScope.Context, ids[2], (Outside + 20) & 0xFFFFFFFF), (walker.Scope, walker.Key.ObjectIdSha256, walker.WorldX!.Value), "a row of its map data, without a body of the plan");
+        Assert.AreEqual(AreaScope.Core, snapshot.Objects.Single(o => o.Key.SourceIndex == 0).Scope, "one that never left the window keeps its scope");
+    }
+
+    private AreaMapPlan Plan(params AreaObjectPlace[] places)
     {
         using var stack = Stack();
-        var result = AreaMapPlans.CreateWindow(stack, WorldCatalog.Open(stack), "test", new(1, 1), radius: 0);
+        var result = AreaMapPlans.CreateWindow(stack, WorldCatalog.Open(stack), "test", new(1, 1), radius: 0, places: places);
         Assert.AreEqual(AreaMapPlanStatus.Ready, result.Status, result.Detail);
         return result.Plan!;
     }

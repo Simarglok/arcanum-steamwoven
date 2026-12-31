@@ -60,6 +60,7 @@ public partial class ViewerToolsApp
         async Task Press(int kind)
         {
             var at = view.ButtonCentreForSelfTest(kind);
+            await FreeVoicesAsync(4);
             move(at); await tap(at);
         }
 

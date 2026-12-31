@@ -207,6 +207,36 @@ public sealed class RealTimeCombatRulesTests
     }
 
     [TestMethod]
+    public void TheTimingOfASwingThatFiresOnIsThatOfItsRewind()
+    {
+        // 432990: a gun is tested three pauses after its hit and hits one pause later, a bow after one pause and three later.
+        Assert.AreEqual(new AttackFireOn(300, 100, 2, 100), RealTimeCombatRules.FireOn(Clip(10, 3, AttackArtWeapon.Pistol)));
+        Assert.AreEqual(new AttackFireOn(300, 100, 2, 100), RealTimeCombatRules.FireOn(Clip(10, 3, AttackArtWeapon.Rifle)));
+        Assert.AreEqual(new AttackFireOn(100, 300, 0, 100), RealTimeCombatRules.FireOn(Clip(10, 3, AttackArtWeapon.Bow)));
+        foreach (var weapon in new[] { AttackArtWeapon.Pistol, AttackArtWeapon.Rifle, AttackArtWeapon.Bow })
+        for (var frames = 1; frames <= 12; frames++)
+        for (var action = 0; action <= frames; action++)
+        {
+            var clip = Clip(frames, action, weapon);
+            var hits = Hits(clip, 2);
+            Assert.AreEqual(RealTimeCombatRules.FireOn(clip) is { } on ? on.TestMs + on.HitMs : null, hits.Count > 1 ? hits[1] - hits[0] : (long?)null, $"{weapon} {frames}/{action}");
+        }
+        Assert.IsNull(RealTimeCombatRules.FireOn(Clip(6, 3, AttackArtWeapon.Pistol)), "two frames after the action frame is the last frame: the swing ends there first");
+        Assert.IsNull(RealTimeCombatRules.FireOn(Clip(10, 3, AttackArtWeapon.Axe)));
+        Assert.IsNull(RealTimeCombatRules.FireOn(Clip(10, 2, AttackArtWeapon.Bow)), "it would go before frame 0");
+    }
+
+    [TestMethod]
+    public void ASwingFiresOnOnlyInRealTimeSuppliedNotBackingOffAndPossible()
+    {
+        Assert.IsTrue(RealTimeCombatRules.FiresOn(false, true, false, true));
+        Assert.IsFalse(RealTimeCombatRules.FiresOn(true, true, false, true));
+        Assert.IsFalse(RealTimeCombatRules.FiresOn(false, false, false, true));
+        Assert.IsFalse(RealTimeCombatRules.FiresOn(false, true, true, true));
+        Assert.IsFalse(RealTimeCombatRules.FiresOn(false, true, false, false));
+    }
+
+    [TestMethod]
     public void AnAttackerThatCannotActEndsItsAttackAndAnEndedOneCannotUpdate()
     {
         var clip = Clip(6, 3);

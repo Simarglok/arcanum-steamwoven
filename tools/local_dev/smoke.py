@@ -193,6 +193,7 @@ STAGE_PASS = {
     "inv-carry": "ARC-DEV-305 native-smoke inv-carry PASS",
     "take-return": "ARC-WORLD-3122 native-smoke take-return PASS",
     "fallen-place": "ARC-WORLD-6786 native-smoke fallen-place PASS",
+    "outside-light": "ARC-RENDER-6805 native-smoke outside-light PASS",
     "hold-hero": "ARC-DEV-304 native-smoke hold-hero PASS",
     "hd-text": "ARC-UI-4283 native-smoke hd-text PASS",
     "interface-fonts": "ARC-UI-6533 native-smoke interface-fonts PASS",
@@ -244,6 +245,7 @@ STAGE_PASS = {
     "trait-body": "ARC-MAGIC-046 native-smoke trait-body PASS",
     "weapon-art": "ARC-RENDER-1544 native-smoke weapon-art PASS",
     "body-styles": "ARC-MAGIC-045 native-smoke body-styles PASS",
+    "object-shadows": "ARC-RENDER-6237 native-smoke object-shadows PASS",
     "perf-menu": "ARC-DEV-367 native-smoke perf-menu PASS",
 }
 # ARC-DEV-1556: a stage whose own PASS line is not the whole check: the lines that must also be in the log. `transfer` reports the
@@ -361,6 +363,8 @@ HERO_STAGES = frozenset({
     "npc-tile",
     "npc-wander",
     "object-art",
+    "object-shadows",
+    "outside-light",
     "pad",
     "pad-choice",
     "pad-covered",
@@ -470,6 +474,7 @@ ALONE_STAGES = frozenset({
     "npc-tile",
     "npc-wander",
     "object-art",
+    "object-shadows",
     "options",
     "pad",
     "pad-choice",
@@ -719,6 +724,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "please-move": _needs(),
     "placement-census": _needs(),  # passes after the other AI stages (ARC-DEV-1187: baseline loads at the stage boundaries, a companion is no NPC row)
     "fallen-place": _needs(debug=True),  # creatures the AI walked die, uses the cave exit and back (ARC-WORLD-6786)
+    "outside-light": _needs(debug=True),  # two landings far from the start and a load each (ARC-RENDER-6805)
     "take-return": _needs(debug=True),  # takes ground items at the Crash Site, uses the cave exit and back (ARC-WORLD-3122)
     "inv-carry": _needs(debug=True),  # a dead body with an item; NONE at the Crash Site was seen
     "hold-hero": _needs(),
@@ -760,6 +766,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "trait-body": _needs(),
     "weapon-art": _needs(),
     "body-styles": _needs(),
+    "object-shadows": _needs(sector=TOWN),  # a lamp near the start; also on the other lit maps
     "perf": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, own=True),  # needs a map exit in the window
     "soak-moves": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, own=True),  # ARC-DEV-3845: the soak's window moves alone, the AI host on, no map unload
     "soak": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, own=True),  # ARC-DEV-1398: windows, quick save/load and map exits in a loop; needs a map exit in the window

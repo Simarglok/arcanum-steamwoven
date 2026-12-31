@@ -116,8 +116,8 @@ public partial class TerrainViewerApp
             // A script of the walk may have asked for a change of place: the hero stays for it, and the arrival below would only pile a second notice on it.
             if (AreaTransferPending) return (from, tiles.Count, "a tile script asked for a change of place");
         }
-        // The level-5 interrupt of the hero's goals (0x424070): its walk ends and stops the route; the spell's own cast run is not the walk's.
-        HeroRunsHost()?.InterruptForHold();
+        // The level-5 interrupt of the hero's goals (0x424070): its walk, or his way to what he acts on, ends and stops the route; the spell's own cast run is not the walk's.
+        HeroRunsHost()?.InterruptForHold(held: false);
         if (!_worldActor.Relocate(chart)) return (from, tiles.Count, $"arrival {last.X},{last.Y} refused by the grid");
         WriteHeroLocation(grid, chart); CentreGameViewOnHolder();
         // The relocation 0x43E770 then notifies the last tile (jump point, tile script, sector script), as for any move.

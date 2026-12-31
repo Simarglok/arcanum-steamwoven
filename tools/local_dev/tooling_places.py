@@ -62,7 +62,7 @@ PLACES: dict[str, tuple[str, ...]] = {
     apt_install area_full_comparator area_metadata area_runner area_validation bar_windows clean_dev copy_hang_reports crash_report daily data_checks entity_lookup_census ffmpeg_build focus_guard follow_main
     foreign_kill_guard gamepad_export_gates gamepad_matrix_authority git_env github_compare github_tests godot_uids grid_authority grid_dev human_dev
     il_compare kit_copies_tidy launcher_bytecode local_audit local_dev log_watchdog memory_state merge_turn merge_turn_order move_sources notices owner_checks perf_correlate port_report qa release render007_dev sdk session_trace smoke smoke_history
-    smoke_pair smoke_verify smoke_waits smoke_zones start_check structure_check temp_folders tidy ui_tool_folders universal_dev viewer_projects viewer_tests windowserver_report world_clock_sync
+    smoke_pair smoke_verify smoke_waits smoke_zones start_check structure_check temp_folders tidy ui_tool_folders universal_dev viewer_projects viewer_tests windows_window windowserver_report world_clock_sync
     world_dev world_runner world_zoom_dev
     """) + _in("steamwoven_ui.checks", """
     idle_centre idle_frames painted_controls ring_centre ring_grain round_centres strip_seams tab_fit
@@ -104,7 +104,7 @@ PLACES: dict[str, tuple[str, ...]] = {
     """) + _in("steamwoven_ui.kit", """
     assemble pack_plan
     """) + _in("steamwoven_ui.maps", """
-    map_backdrop map_cover marker_faces
+    map_backdrop map_buttons map_cover marker_faces
     """) + _in("steamwoven_ui.materials", """
     brass cutouts rag_paper surface_compose
     """) + _in("steamwoven_ui.menus", """
