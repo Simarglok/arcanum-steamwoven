@@ -245,8 +245,7 @@ public partial class TerrainViewerApp : IFateWindowPort
     private bool RightReleaseClosesTarget()
     {
         if (AnotherHasTheTurn || !PickPocketArmed && _pendingOrder is null) return false;
-        // Only the cursor goes: a theft already under way walks on (0x57A1A0 ends no goal).
-        if (PickPocketArmed) { CloseTargetMode(InterfaceMode.SkillTarget); _inventoryStatus = "pick pocket cancelled: right click"; }
+        ClosePickPocketCursor("right click");
         CancelPendingOrder("right click");
         RefreshAreaStatus();
         return true;

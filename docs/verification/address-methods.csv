@@ -698,6 +698,7 @@ Arcanum.TerrainViewer,ClearMessagePaneName,,pending,
 Arcanum.TerrainViewer,ClearWindowsForProgrammaticOpen,,exempt,host
 Arcanum.TerrainViewer,ClickDefaultThrow,,exempt,host
 Arcanum.TerrainViewer,CloseContainer,,pending,
+Arcanum.TerrainViewer,ClosePickPocketCursor,,exempt,host
 Arcanum.TerrainViewer,CritterSummonedHere,,exempt,host
 Arcanum.TerrainViewer,CrouchArt,,exempt,host
 Arcanum.TerrainViewer,DescribeHotkey,,pending,
