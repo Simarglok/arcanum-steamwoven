@@ -38,6 +38,7 @@ public sealed partial class DialogConversation
     private static RumorOffer? ToOffer((int Price, int[] Rumors)? parsed) => parsed is { } p ? new RumorOffer(p.Price, p.Rumors) : null;
 
     /// <summary>The <c>r:</c> reply was picked and its action has run: the rumor is drawn (ledger RMR3, RMR4).</summary>
+    [OriginalFunction(0x418FC0, OriginalFunctionScope.Partial)]
     private void OpenRumor(OfferPlan plan)
     {
         var record = plan.Reply.Record;
@@ -124,6 +125,7 @@ public sealed partial class DialogConversation
     /// Telling the rumor without a price (ledger RMR7, RMR8, RMR9): the NPC's line is the rumor's text, the rumor is written to the PC's logbook (a known one
     /// stays as it is), and the only answer is the PC's class line 1000 with the reply's own response. The effect budget is checked before the write.
     /// </summary>
+    [OriginalFunction(0x4190E0, OriginalFunctionScope.Partial)]
     private void Tell(int rumor)
     {
         if (!PrepareTale(rumor, out var line, out var answer)) return;

@@ -471,6 +471,7 @@ public sealed partial class DialogConversation
     /// says its node's line and ends the talk.
     /// </summary>
     [OriginalFunction(0x416840, OriginalFunctionScope.Partial)]
+    [OriginalFunction(0x4197D0, OriginalFunctionScope.Partial)]
     private void Greet(StepPlan plan, GreetingPlan greeting, string previous)
     {
         var query = new DialogReactionQuery(_request.Participants.Npc, _request.Participants.PlayerCharacter);
