@@ -89,11 +89,12 @@ class AnswerTests(unittest.TestCase):
     def test_the_names_are_the_workflows(self) -> None:
         text = (github_tests.ROOT / github_tests.WORKFLOW).read_text()
         self.assertEqual(set(github_tests.JOBS.values()), set(re.findall(r"^  ([\w-]+):\n    runs-on", text, re.MULTILINE)))
+        text += (github_tests.ROOT / github_tests.DAILY).read_text()
         self.assertLessEqual(github_tests.STEPS, set(re.findall(r"- name: (.+)", text)))
 
     def test_the_daily_jobs_are_the_daily_workflows(self) -> None:  # ARC-DEV-5856
         text = (github_tests.ROOT / github_tests.DAILY).read_text()
-        self.assertEqual({github_tests.job_of(check) for check in ("root-tests", "viewer-tests", "daily-macos")}, set(re.findall(r"^  ([\w-]+):\n    runs-on", text, re.MULTILINE)))
+        self.assertEqual({github_tests.job_of(check) for check in ("root-tests", "viewer-tests", "daily-macos", "windows-window")}, set(re.findall(r"^  ([\w-]+):\n    runs-on", text, re.MULTILINE)))
         self.assertIn("--on daily-macos\n", text)
         self.assertLessEqual(set(tooling_places.ALSO_DAILY), set(tooling_places.PLACES["mac"]))
 
@@ -186,7 +187,8 @@ class DailyTests(unittest.TestCase):  # ARC-DEV-5856
 
     def line(self, hub: Hub, hours: float = 1.0) -> str:
         start = datetime.fromisoformat("2026-12-25T12:00:07Z").timestamp()
-        hub.jobs, hub.logs["9"] = [*hub.jobs[:2], job("tooling-macos", 9)], ends("daily-macos", *self.without)
+        hub.jobs, hub.logs["9"] = [*hub.jobs[:2], job("tooling-macos", 9), job("windows-window", 10)], ends("daily-macos", *self.without)
+        hub.logs["10"] = ends("windows-window", *self.without)
         return "\n".join(github_tests.daily_lines(hub, lambda: start + hours * 3600))
 
     def test_the_last_scheduled_run_is_named_with_its_result_and_age(self) -> None:
@@ -194,7 +196,10 @@ class DailyTests(unittest.TestCase):  # ARC-DEV-5856
         hub.runs = [hub.a_run(7, path=github_tests.DAILY)]
         self.assertRegex(self.line(hub), r"^windows-tests PASS commit aaaaaaaaaa 2026-12-25T12:00:07Z: GitHub run 7, job dotnet: ")
         self.assertRegex(self.line(hub), r"\nmacos-tooling-tests PASS commit aaaaaaaaaa .* job tooling-macos: 10 results$")
-        self.assertEqual(self.line(hub, 48).count("LATE"), 2)
+        self.assertEqual(self.line(hub, 48).count("LATE"), 3)
+        self.assertRegex(self.line(hub), r"\nwindows-window PASS commit aaaaaaaaaa .* job windows-window: 1 result\n")
+        with mock.patch.object(self, "without", ("windows_window: PASS",)):
+            self.assertIn("windows-window FAIL", self.line(hub))
         with mock.patch.object(self, "without", (next(iter(tooling_places.ALSO_DAILY)),)):
             self.assertRegex(self.line(hub), r"windows-tests PASS(.|\n)*macos-tooling-tests FAIL")
         hub.logs["2"] = ""
