@@ -40,6 +40,9 @@ internal sealed class HoverRingPictures : IDisposable
     internal (ImageTexture Texture, AreaDrawCommand Command)? For(AreaHoverRingFrame? frame, AreaDrawCommand ring) =>
         _textures is { } textures && frame?.Drawn is { } picture ? (textures[picture], AreaHoverRingDrawn.Command(ring, frame)) : null;
 
+    /// <summary>The number of the picture a texture shows; -1 for another texture.</summary>
+    internal int PictureOf(ImageTexture? texture) => Array.IndexOf(_textures ?? [], texture);
+
     public void Dispose()
     {
         foreach (var texture in _textures ?? []) texture.Dispose();

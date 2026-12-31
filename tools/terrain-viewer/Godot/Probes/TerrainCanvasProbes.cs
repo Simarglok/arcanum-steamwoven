@@ -24,12 +24,12 @@ internal static class TerrainCanvasProbes
     /// <summary>The ring commands drawn by the current submission (smoke seam), or null for a ring not drawn.</summary>
     internal static (AreaDrawCommand? Under, AreaDrawCommand? Over) AreaRingDrawnForSelfTest(this TerrainCanvas self) => self.Current(ref self._areaRingDrawn);
 
-    /// <summary>The commands of the hover rings the current submission draws by rule, the under one first; none with HD off (ARC-UI-6872).</summary>
-    internal static IReadOnlyList<AreaDrawCommand> AreaRingsByRuleForSelfTest(this TerrainCanvas self)
+    /// <summary>The hover rings the current submission draws by rule, the under one first: command, picture and tint; none with HD off (ARC-UI-6872).</summary>
+    internal static IReadOnlyList<(AreaDrawCommand Command, int Picture, Color Tint)> AreaRingsByRuleForSelfTest(this TerrainCanvas self)
     {
         self.EnsureAreaView();
         return [.. self._areaItems.Take(self._areaActive).Where(item => item is { Visible: true, HdScale: AreaHoverRingDrawn.Scale, Command: { Additive: true, Unlit: true, Identity: null } }
-            && item.FrameTexture?.GetWidth() == AreaHoverRingDrawn.Width * AreaHoverRingDrawn.Scale).Select(item => item.Command!)];
+            && self._ringPictures.PictureOf(item.FrameTexture) >= 0).Select(item => (item.Command!, self._ringPictures.PictureOf(item.FrameTexture), item.Ambient))];
     }
 
     /// <summary>ARC-DEV-335 smoke seams: the lighting with the hero's carried light of the last submission (null: none) and the hero's placement.</summary>

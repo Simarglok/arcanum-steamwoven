@@ -130,7 +130,7 @@ public partial class TerrainCanvas
         }
     }
     internal (AreaDrawCommand? Under, AreaDrawCommand? Over) _areaRingDrawn;
-    private readonly HoverRingPictures _ringPictures = new();
+    internal readonly HoverRingPictures _ringPictures = new();
 
     public void PublishArea(AreaLoadResult area, ActorDiagnosticScenePlan actor, ActorDiagnosticPlacementInput placement, TerrainTextureCache textures)
         => PublishArea(area.Plan, area.Frames, actor, placement, textures);
