@@ -4,6 +4,7 @@ using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Locks;
+using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Party;
 using Arcanum.World;
@@ -86,14 +87,40 @@ public sealed class AreaLiftedPartsTests
     }
 
     [TestMethod]
-    public void OpenCrossed_opens_a_door_at_once_when_the_table_refuses_its_run_and_names_the_opener()
+    [DataRow(RuleMode.Steamwoven, true)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Original, false)]
+    public void A_smashed_or_destroyed_leaf_is_no_shut_door_and_the_next_one_is_used(RuleMode rules, bool destroyed)
     {
         using var d = new Doors();
-        // A start the session refuses (a door a script destroyed starts nothing): the actor must not cross a shut portal, so the door opens at once and the run is reported as not started.
-        Assert.AreEqual(GameSessionDisposition.Changed, d.Session.DestroyMapNpc(d.Session.Version, new(1), DoorA, new(10, 5)).Disposition);
-        Assert.IsFalse(d.Host.Open(d.A, AreaPortalSteps.HeroOpener), "the premise: the table refuses this door's start");
-        var opened = AreaPortalSteps.OpenCrossed(d.Portals, d.Session, d.Host, Advance(new AreaGridStepEvidence(default, Crossing(CardinalTraversalDisposition.Open, d.A.Key, d.B.Key))), "oid:other");
-        Assert.AreEqual((false, true), (opened.Single(o => o.Portal.Entity == DoorA).Started, opened.Single(o => o.Portal.Entity == DoorB).Started));
+        d.Session.SelectRules(rules);
+        var hit = d.Session.DamageObject(d.Session.Version, new(d.Portals.Map, DoorA, new() { Kind = DamageableObjectKind.Portal, Points = 6, Material = ObjectMaterial.Cloth, Window = !destroyed, Openable = d.A.Baseline }), 6);
+        Assert.AreEqual(destroyed ? ObjectBreak.Destroyed : ObjectBreak.WindowBusted, hit.Hit?.Break);
+        var step = Crossing(CardinalTraversalDisposition.Open, d.A.Key, d.B.Key);
+        Assert.AreEqual(DoorB, d.Host.FirstShut(step, Walker)?.Entity);
+        var opened = AreaPortalSteps.OpenCrossed(d.Portals, d.Session, d.Host, Advance(new AreaGridStepEvidence(default, step)), "oid:other");
+        CollectionAssert.AreEqual(new[] { DoorB }, opened.Select(o => o.Portal.Entity).ToArray());
+        Assert.AreEqual(0, d.Portals.Frame(d.Session, d.A), "the frame of a door that is gone is not written");
+    }
+
+    private sealed class AnyStart : IGoalStartPorts
+    {
+        public bool GatePasses(GoalStartRequest request) => true;
+        public bool Loading => false;
+        public bool IsDestroyed(string owner) => false;
+    }
+
+    [TestMethod]
+    public void OpenCrossed_opens_a_door_at_once_when_the_table_refuses_its_run()
+    {
+        using var d = new Doors();
+        // Every place of the goal table is taken: the actor must not cross a shut portal, so the door opens at once and the run is reported as not started.
+        var taken = 0;
+        while (taken < 10_000 && d.Session.StartGoal(new GoalStartRequest("oid:other" + taken, GoalStarters.Generic, new GoalFrame(GoalType.AnimateDoorOpen, "oid:x")), new AnyStart()).Started) taken++;
+        Assert.IsTrue(taken is > 0 and < 10_000, "the premise: the table is full");
+        var opened = AreaPortalSteps.OpenCrossed(d.Portals, d.Session, d.Host, Advance(new AreaGridStepEvidence(default, Crossing(CardinalTraversalDisposition.Open, d.A.Key))));
+        Assert.AreEqual((DoorA, false), (opened.Single().Portal.Entity, opened.Single().Started));
         Assert.AreEqual(d.A.OpenFrame, d.Portals.Frame(d.Session, d.A), "the refused door stands open");
         Assert.ThrowsExactly<ArgumentNullException>(() => AreaPortalSteps.OpenCrossed(null!, d.Session, d.Host, Advance()));
     }

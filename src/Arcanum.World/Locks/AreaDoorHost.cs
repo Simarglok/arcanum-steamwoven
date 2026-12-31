@@ -93,7 +93,7 @@ public sealed class AreaDoorHost : IAiDoorWorld, IGoalStepHost
         // The leaf it has just used has perhaps left its first frame already; one that somebody else opens is passed over there.
         foreach (var key in step.Portals)
             if (_portals.TryGet(key, out var portal) && RunsOf(portal).FirstOrDefault()?.Top is { Goal: GoalType.AnimateDoorOpen } run && run.Target == walker) return null;
-        return _portals.CrossedClosed(_session, step, open: true).FirstOrDefault(door => DoorValid(door.Entity)) is { } first && !DoorBusy(first.Entity) ? first : null;
+        return _portals.CrossedClosed(_session, step, open: true).FirstOrDefault() is { } first && !DoorBusy(first.Entity) ? first : null;
     }
 
     /// <summary>ARC-AI-4169 (ledger LV4, DN2): whether an opener (the hero too, ARC-AI-4170) stands where its open attempt on the portal counts as leaving a building. Null: never.</summary>
