@@ -508,7 +508,7 @@ public partial class TerrainViewerApp
         _areaRoofDeparture = session.Chart.ToWorld(session.State.CommittedCell);
         // ARC-WORLD-032: a walk to talk does not survive the move (the actor stands in a new grid session).
         CancelTalkApproach("a transfer moved the actor");
-        ConfigureAreaActor(map, map.Chart.ToChart(transfer.Arrival), session.State.Facing);
+        ConfigureAreaActor(map, map.Chart.ToChart(transfer.Arrival), _worldActor.StandingDirection);
         _mapEntered.Clear();
         // ARC-DEV-351 (TG9, RL21, RL24): the relocation's notification runs the arrival cell's script for the hero inside the change of place, where its requests are refused.
         _mapEntered.Enqueue(new(transfer.Arrival, transfer.Arrival, RequestsRefused: true));
@@ -531,7 +531,7 @@ public partial class TerrainViewerApp
         if (transfer.ByTalkScript) CarryMenuSurfacesAcrossLoad();
         var leaving = moveList is null ? LeavingCompanions() : (LeavingCompanions(moveList), MoveList: null);
         LeaveFollowersCombatMode(moveList ?? leaving.MoveList);
-        _mapHandoff = new(_areaSession, transfer.FromMap, transfer.To.Name, session.State.Facing, origin, session.Chart.ToWorld(session.State.CommittedCell), transfer.To.Name,
+        _mapHandoff = new(_areaSession, transfer.FromMap, transfer.To.Name, _worldActor.StandingDirection, origin, session.Chart.ToWorld(session.State.CommittedCell), transfer.To.Name,
             Companions: leaving.Companions, MoveList: leaving.MoveList, ChangeOfPlace: moveList is not null, Bodyless: BodylessFollowers(moveList ?? leaving.MoveList));
         // The destination opens at the arrival: an opening sector of this map (a window move or --area-map-sector) is not its.
         var next = origin with { AreaMapName = transfer.To.Name, AreaMapArrival = new(transfer.Arrival.X, transfer.Arrival.Y), AreaMapSector = null };

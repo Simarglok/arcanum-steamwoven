@@ -76,8 +76,7 @@ public partial class TerrainViewerApp
         if (_worldActor.Session is not AreaGridSession grid || HeroWorldCell() is not { } at || SkillTargetCell(target) is not { } there) return false;
         if (there != at)
         {
-            var octant = DiagnosticGridActor.Octant((NeighborDirection)LineOfFireRules.Rotation(at, there));
-            _worldActor.TurnedFacing = (octant, grid.State.Facing);
+            _worldActor.TurnToward(grid.Chart.ToChart(new(there.X, there.Y)));
             PublishWorldSelection();
         }
         return true;

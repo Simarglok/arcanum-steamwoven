@@ -26,7 +26,7 @@ public partial class ViewerToolsApp
 
     /// <summary>
     /// The native stage "pad-turn" (only when named, with a hero, on a map with a monstrous NPC): a whole turn-based fight with a simulated pad, in both rule modes, normal and fast. The marker goes by cells and the hero to it for the
-    /// points that were told, a way that is too long ends on the last cell they pay for and the turn goes on, the D-pad chooses the foe and the part of the body, A strikes, LB asks and ends the turn, in another's turn A does nothing,
+    /// points that were told, a way that is too long ends on the last cell they pay for and the turn goes on, the D-pad chooses the foe and the part of the body, A strikes, LB held ends the turn, in another's turn A does nothing,
     /// and the foe falls. After them a fight without rounds (<see cref="PadFightWithoutRoundsAsync"/>). ARC_PAD_TURN_CAPTURE=PREFIX (with a window) saves the pictures of the sizes of the handhelds; ARC_PAD_TURN_HD=0 draws them without HD, ARC_PAD_LOOK=150-tv at a size of the text and with the margin of a television.
     /// </summary>
     private async Task RunPadTurnStageAsync()
@@ -87,7 +87,7 @@ public partial class ViewerToolsApp
         // frames: the clock of this stage steps with each frame, and what is waited for goes by that clock or by the frames themselves
         async Task<bool> Until(Func<bool> what, int frames) { for (var i = 0; i < frames && !what(); i++) await Go(1); return what(); }
         async Task MyTurn(string look) => PadTurnRequire(await Until(() => Mine() || Round() is null, 1500), $"{look}: the turn comes to the hero: {State()}");
-        // LB asks while points are left, and opens on "Go on"; a second press that comes at once does nothing, a later one ends the turn.
+        // LB held for a second ends the turn while points are left; let go before, it does nothing. Without points a press ends it.
         async Task End(string look)
         {
             await Go(8);
@@ -95,14 +95,18 @@ public partial class ViewerToolsApp
             if (Round() is null) { if (!HeroInCombatMode) ToggleCombatMode(); await MyTurn(look); await Go(8); }
             PadTurnRequire(Round() is not null, $"{look}: a turn to end: {State()}");
             var (starts, points) = (session.QueryCombatSubturnStarts(), Round()!.ActionPoints);
-            await Press(JoyButton.LeftShoulder);
             if (points > 0)
             {
-                PadTurnRequire(_pad.Layers.Top is PadQuestionPage && _pad.Layers.Focus == PadQuestionPage.Second && session.QueryCombatSubturnStarts() == starts, $"{look}: LB asks and opens on Go on: {State()}");
-                await Go(8);
-                await Picture(look.Replace(' ', '-').ToLowerInvariant() + "-6-question");
-                await Press(JoyButton.LeftShoulder);
+                PadTurnRequire(Texts().Contains("Hold: End the turn", StringComparison.Ordinal), $"{look}: the prompt says that LB is held: {State()}");
+                // A frame of this stage is a twentieth of a second.
+                await Button(JoyButton.LeftShoulder, true); await Go(10);
+                PadTurnRequire(_pad.Layers.Filled(PadTurnPage.EndRow) is > .4 and < .9, $"{look}: the sign fills: {_pad.Layers.Filled(PadTurnPage.EndRow)}");
+                await Picture(look.Replace(' ', '-').ToLowerInvariant() + "-6-hold");
+                await Button(JoyButton.LeftShoulder, false); await Go(24);
+                PadTurnRequire(session.QueryCombatSubturnStarts() == starts && Round()!.ActionPoints == points && _pad.Layers.Top is PadTurnPage && _pad.Layers.Filled(PadTurnPage.EndRow) == 0, $"{look}: LB let go early does nothing: {State()}");
+                await Button(JoyButton.LeftShoulder, true); await Go(20); await Button(JoyButton.LeftShoulder, false);
             }
+            else await Press(JoyButton.LeftShoulder);
             PadTurnRequire(await Until(() => Round() is null || session.QueryCombatSubturnStarts() != starts, 40), $"{look}: LB ended the turn: {State()}");
         }
         try
@@ -290,7 +294,7 @@ public partial class ViewerToolsApp
 
                 // The whole fight: the D-pad to the foe, A as long as it does something, LB; at the end he falls.
                 await Go(8);
-                var (turns, blows, nearer) = (0, 0, 0);
+                var (turns, blows, nearer, faced) = (0, 0, 0, 0);
                 bool Fell() => session.QueryLife(foe.Life).View?.Status is { IsDead: true };
                 // frames: each round is one turn of the hero, and a fight without an end must end the stage
                 for (; Round() is not null && !Fell() && turns < 30; turns++)
@@ -330,9 +334,20 @@ public partial class ViewerToolsApp
                         if (plan is { Order: PadTurnOrder.Act }) blows++;
                         await Go(8);
                         var stood = (Round()?.ActionPoints, count);
+                        var strikes = plan is { Order: PadTurnOrder.Act } && host.Tile(foe.Entity) is not null;
+                        if (strikes) _worldActor.TurnInPlace((Arcanum.Simulation.Combat.LineOfFireRules.Rotation(HeroWorldCell()!.Value, host.Tile(foe.Entity)!.Value) + 4) % 8);
                         await Press(JoyButton.A);
                         PadTurnRequire(await Until(() => Round() is null || Mine() || Round() is { Actor.IsHero: false }, 600), $"{look}: the order ends: {State()}");
                         PadTurnRequire(Round() is not { Actor.IsHero: true } || (Round()!.ActionPoints, session.QueryCombatSubturnStarts()) != stood, $"{look}: an order that was offered is carried out: {plan}, {State()}");
+                        // While it is still his turn the foe has not moved: he looks at him, not back to where he looked before the blow.
+                        if (strikes && Mine() && !Fell() && _worldActor.DownPose is null)
+                        {
+                            await Go(2);
+                            var toward = Arcanum.Simulation.Combat.LineOfFireRules.Rotation(HeroWorldCell()!.Value, host.Tile(foe.Entity)!.Value);
+                            if (faced == 0) await Picture($"{by}-{(fast ? "fast" : "normal")}-9-after-the-blow".ToLowerInvariant());
+                            PadTurnRequire(_worldActor.State.Facing == toward && (int)session.QueryActor().Facing == toward, $"{look}: after the blow he faces {_worldActor.State.Facing} (stored {session.QueryActor().Facing}), the foe is at {toward}: {State()}");
+                            faced++;
+                        }
                         // A walk that was only to go nearer takes neither the turn nor fatigue for points; with the last point the game ends the turn itself.
                         if (plan is { Order: PadTurnOrder.Nearer } && view.Takes < plan.Points)
                             PadTurnRequire(session.QueryCombatSubturnStarts() == count && session.QueryHeroLife()!.Status.Fatigue >= fatigue - 3, $"{look}: the turn goes on after a way that was too long: {plan}, {State()}");
@@ -341,6 +356,7 @@ public partial class ViewerToolsApp
                     if (Mine() && !Fell()) await End(look);
                 }
                 PadTurnRequire(Fell() && blows > 0, $"{look}: the foe fell after {turns} turns and {blows} blows: {State()}");
+                GD.Print($"pad-turn {look}: faced the foe after {faced} of {blows} blows");
                 await Go(10);
                 PadTurnRequire(turn.View is null or { AtHero: true }, $"{look}: nobody else is meant after he fell: {State()}");
                 if (Round() is { Actor.IsHero: true, ActionPoints: < 5 }) await End(look);

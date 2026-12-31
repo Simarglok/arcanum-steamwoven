@@ -1,4 +1,5 @@
 using Arcanum.Scripting.Dialog;
+using Arcanum.Simulation.Combat;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static Arcanum.Session.Tests.SessionFixtures;
 
@@ -37,6 +38,19 @@ public sealed class DialogFollowerNamePortTests
         var port = Port(owner, new() { ["virgil"] = (6014, false) });
         Assert.AreEqual(GameSessionDisposition.Changed, owner.WaitParty(owner.Version, "virgil").Disposition);
         Assert.IsFalse(port.HasFollowerNamed(new(Pc, 6014)));
+    }
+
+    [TestMethod]
+    public void A_dead_follower_does_not_count_until_raised()
+    {
+        using var owner = Create();
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, "virgil").Disposition);
+        var port = Port(owner, new() { ["virgil"] = (6014, false) });
+        var life = SessionLifeTarget.Critter("virgil", new LifeFacts(), LifeState.Unharmed);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, life).Disposition);
+        Assert.IsFalse(port.HasFollowerNamed(new(Pc, 6014)));
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.Heal(owner.Version, life, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true }).Disposition);
+        Assert.IsTrue(port.HasFollowerNamed(new(Pc, 6014)));
     }
 
     [TestMethod]

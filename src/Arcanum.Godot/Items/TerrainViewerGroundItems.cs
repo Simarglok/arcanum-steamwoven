@@ -52,6 +52,7 @@ public partial class TerrainViewerApp
             _extraArt = new(stack);
             // ARC-DEV-347: the prototype reader of the created scenery and eye-candy objects (their art and flags are read by prototype number, once).
             _createdPrototypeRead = prototypes.Read; _createdPrototypeNumbers = prototypes.Numbers; _createdPrototypes.Clear();
+            if (Arcanum.Data.Objects.OwnPrototypes.Clashes(prototypes.Read) is { Count: > 0 } held) GD.PrintErr($"own-prototypes clash: installed files hold {string.Join(",", held)}; they are read, our own creatures of these numbers are not there");
         }
         else _extraArtFailure = "content stack did not open";
         GD.Print($"ARC-RENDER-033 extra-art {(_extraArt is null ? "unavailable " + _extraArtFailure : "ready")}");

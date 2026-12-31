@@ -54,6 +54,8 @@ public sealed class HeroAttackGoalsTests
         public CellCoord? AttackApproachTile(string target) => NoApproach ? null : new(Target.X - 1, Target.Y);
         public bool AttackWalkInReach(string target) => StopOnReach && InAttackReach(target);
         public AiAttackSwing? HeroBeginAttack(string target) { Log.Add("swing"); return Unpaid ? null : new AiAttackSwing(300, 200) { NoHit = NoHit }; }
+        public readonly List<string> Turns = [];
+        public void HeroFaceAttack(string target) => Turns.Add(target);
         public bool NoHit;
         public void HeroAttackHit(string target) => Log.Add("hit");
         public bool HeroAttackRepeats(string target) { Log.Add("repeat?"); return Repeat; }
@@ -164,7 +166,20 @@ public sealed class HeroAttackGoalsTests
         var (last, _, _) = Drive(Run(), w);
         Assert.AreEqual(AiRunEnd.Killed, last.End);
         CollectionAssert.AreEqual(new[] { "swing" }, w.Log);
+        Assert.AreEqual(1, w.Turns.Count, "it has turned the hero");
         CollectionAssert.AreEqual(new[] { AiExecutorReason.Unpaid }, w.Ends);
+    }
+
+    [TestMethod]
+    public void AnAttemptAttackOutOfReachTurnsTheHeroAndEnds()
+    {
+        var w = new World { Target = new(20, 10) };
+        var (last, _, _) = Drive(new GoalRun("pc", default, new GoalFrame(GoalType.AttemptAttack, Foe)), w);
+        Assert.AreEqual(AiExecutorReason.AttackBlocked, last.Reason);
+        Assert.AreEqual((0, 1), (w.Log.Count, w.Turns.Count), "no swing, one turn");
+        w = new World { Gone = true };
+        Drive(new GoalRun("pc", default, new GoalFrame(GoalType.AttemptAttack, Foe)), w);
+        Assert.AreEqual(0, w.Turns.Count, "a target that is gone turns nobody");
     }
 
     [TestMethod]

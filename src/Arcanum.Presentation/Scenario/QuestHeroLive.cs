@@ -131,7 +131,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     private void WriteLocation(AreaGridSession grid)
     {
         var world = grid.Chart.ToWorld(grid.State.CommittedCell);
-        var placement = new ActorPlacement(_session.QueryActor().Map, new(checked((int)world.X), checked((int)world.Y)), grid.State.Facing);
+        var placement = new ActorPlacement(_session.QueryActor().Map, new(checked((int)world.X), checked((int)world.Y)), _actor.StandingDirection);
         if (_session.QueryActor() != placement) _session.PlaceActor(_session.Version, placement);
     }
 
@@ -274,6 +274,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     CellCoord? IHeroPorts.AttackApproachTile(string target) => AttackPorts?.AttackApproachTile(target);
     bool IHeroPorts.AttackWalkInReach(string target) => AttackPorts?.AttackWalkInReach(target) ?? false;
     Arcanum.Simulation.Ai.AiAttackSwing? IHeroPorts.HeroBeginAttack(string target) => AttackPorts?.HeroBeginAttack(target);
+    void IHeroPorts.HeroFaceAttack(string target) => AttackPorts?.HeroFaceAttack(target);
     void IHeroPorts.HeroAttackHit(string target) => AttackPorts?.HeroAttackHit(target);
     bool IHeroPorts.HeroAttackRepeats(string target) => AttackPorts?.HeroAttackRepeats(target) ?? false;
     void IHeroPorts.AttackEnds(string target, AiExecutorReason reason) => AttackPorts?.AttackEnds(target, reason);

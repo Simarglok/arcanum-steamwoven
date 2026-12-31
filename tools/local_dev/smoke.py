@@ -192,6 +192,7 @@ STAGE_PASS = {
     "placement-census": "ARC-DEV-308 native-smoke placement-census PASS",
     "inv-carry": "ARC-DEV-305 native-smoke inv-carry PASS",
     "take-return": "ARC-WORLD-3122 native-smoke take-return PASS",
+    "fallen-place": "ARC-WORLD-6786 native-smoke fallen-place PASS",
     "hold-hero": "ARC-DEV-304 native-smoke hold-hero PASS",
     "hd-text": "ARC-UI-4283 native-smoke hd-text PASS",
     "interface-fonts": "ARC-UI-6533 native-smoke interface-fonts PASS",
@@ -215,6 +216,7 @@ STAGE_PASS = {
     "pad-slots": "native-smoke pad-slots PASS",
     "pad-start": "native-smoke pad-start PASS",
     "pad-turn": "native-smoke pad-turn PASS",
+    "pad-covered": "native-smoke pad-covered PASS",
     "pad-target": "native-smoke pad-target PASS",
     "pad-target-menu": "native-smoke pad-target-menu PASS",
     "press-ladder": "native-smoke press-ladder PASS",
@@ -248,6 +250,7 @@ STAGE_PASS = {
 # carried companion after its own PASS line (a NONE line of the follow smoke there means no companion was carried), so the stage
 # counts as run only with both. (ARC-DEV-4527: the visitor's checks and the led NPC's are headless quest scenarios.)
 STAGE_ALSO_PASS = {
+    "ai-follower": ("round-walk native-smoke PASS",),
     "follow-town": ("ARC-WORLD-5873 native-smoke joiner-place PASS", "ARC-COMBAT-6228 native-smoke fallen-home PASS", "ARC-COMBAT-6497 native-smoke raised-home PASS", "ARC-COMBAT-6500 native-smoke refused-raise PASS", "ARC-AI-6761 native-smoke dominated-speaker PASS"),
     "transfer": (
         "ARC-WORLD-037 native-smoke carry PASS",
@@ -327,6 +330,7 @@ HERO_STAGES = frozenset({
     "eat-food",
     "encounters",
     "eye-light",
+    "fallen-place",
     "fidget",
     "fire-order",
     "floaters",
@@ -359,6 +363,7 @@ HERO_STAGES = frozenset({
     "object-art",
     "pad",
     "pad-choice",
+    "pad-covered",
     "pad-map",
     "pad-slots",
     "pad-target",
@@ -468,6 +473,7 @@ ALONE_STAGES = frozenset({
     "options",
     "pad",
     "pad-choice",
+    "pad-covered",
     "pad-map",
     "pad-slots",
     "pad-start",
@@ -712,6 +718,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "npc-throw": _needs(sector=TOWN),
     "please-move": _needs(),
     "placement-census": _needs(),  # passes after the other AI stages (ARC-DEV-1187: baseline loads at the stage boundaries, a companion is no NPC row)
+    "fallen-place": _needs(debug=True),  # creatures the AI walked die, uses the cave exit and back (ARC-WORLD-6786)
     "take-return": _needs(debug=True),  # takes ground items at the Crash Site, uses the cave exit and back (ARC-WORLD-3122)
     "inv-carry": _needs(debug=True),  # a dead body with an item; NONE at the Crash Site was seen
     "hold-hero": _needs(),
@@ -721,6 +728,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "interface-fonts": _needs(),  # no hero: the installed texts and the HD fonts of the eight places (ARC-UI-6533)
     "hd-text": _needs(),  # no hero: the installed texts and the HD text font (ARC-UI-4283)
     "direct-warm": _needs(**_MAIN_ONLY, own=True),  # ARC-RENDER-3095: resizes the window; SKIP without --env ARC_HD_PACK=...
+    "pad-covered": _needs(map=CAVE, only_map=True),  # foes behind a companion and behind the walls of the cave, with a simulated pad; a made critter joins the hero and goes
     "bed-blow": _needs(map=CAVE, only_map=True),  # ARC-COMBAT-2167: a cave NPC seated in a bed, the hero's blow on it; moves the clock
     "bed": _needs(map=CAVE, only_map=True),  # the cave's one scripted bed: the sleep window through it, kind-2 heal; moves the clock
     "created-scenery": _needs(portable=True),

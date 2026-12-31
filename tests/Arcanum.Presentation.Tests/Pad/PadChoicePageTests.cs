@@ -19,7 +19,7 @@ public sealed class PadChoicePageTests
     {
         public readonly List<string> Done = [];
         public readonly PadChoice Choice = new();
-        public bool Open = true, Ground = true, Things = true;
+        public bool Ringed, Open = true, Ground = true, Things = true;
         public bool? Spares;
         public PadTargetWord Word = new("Cast", true);
         public List<(string, string)> Lines = [("Resisted", "35%")];
@@ -29,7 +29,7 @@ public sealed class PadChoicePageTests
         {
             Ground = Ground, Things = Things, Others = Choice.Things.Count > 1 || Choice.Aim.Mark is not null && Things, OnGround = Choice.Aim.Mark is not null, SparesParty = Spares,
         };
-        private PadWorldTarget? Shown() => Choice.Aim.None ? null : new(Choice.Aim.Thing?.Key ?? Key(99), Choice.Aim.Thing?.Name ?? "The ground", Lines, new(930, 460, 60, 130), new(910, 560, 100, 50));
+        private PadWorldTarget? Shown() => Choice.Aim.None ? null : new(Choice.Aim.Thing?.Key ?? Key(99), Choice.Aim.Thing?.Name ?? "The ground", Lines, new(930, 460, 60, 130), new(910, 560, 100, 50)) { Ringed = Ringed };
         public IReadOnlyList<PadBox> KeepInView => [];
         public PadBox Free => new(96, 54, 1728, 912);
         public GlyphFamily Family => GlyphFamily.Xbox;
@@ -157,6 +157,14 @@ public sealed class PadChoicePageTests
         Assert.IsTrue(word.Grey && word.Button == ControllerButtons.None);
         port.Choice.Open([], PadChoiceSide.Other, null, null);
         Assert.IsFalse(page.Can(PadChoicePage.Act, null), "nothing is meant");
+    }
+
+    [TestMethod]
+    public void Where_the_world_draws_the_originals_rings_the_page_draws_none()
+    {
+        var (_, page, _) = Opened(port => port.Ringed = true);
+        Assert.IsFalse(page.Elements().Any(element => element.Kind == PadElementKind.Ring));
+        Assert.IsTrue(page.Elements().Any(element => element.Id == "name"), "the plate stays");
     }
 
     [TestMethod]

@@ -26,7 +26,7 @@ public partial class ViewerToolsApp
             require(_pad.Names is not null && world.Near is { Count: > 0 }, $"{when}: the names lie over the world: {About()}");
             var (names, near) = (_pad.Names!, world.Near!);
             require(near.All(thing => thing.Name == HoverIndex()!.Name(thing.Key) || thing.Name == "Something"), $"{when}: the names are those of the game");
-            require(names.Marked is { } marked && world.Target?.Key == marked && _pad.Canvas!.Marks.Any(mark => mark.Kind == PadMarkKind.Ring), $"{when}: the one in focus is marked: {About()}");
+            require(names.Marked is { } marked && world.Target?.Key == marked && PadRingFault(marked) is null, $"{when}: the one in focus is marked: {(names.Marked is { } key ? PadRingFault(key) : null)} {About()}");
             var shown = names.Elements().Where(element => !element.Hidden).ToArray();
             var hud = world.Hud.Concat(PadWorldPage.HudPlaces).ToArray();
             require(!shown.Any(element => hud.Any(box => Meet(box, element.Box))), $"{when}: nothing covers the HUD: {string.Join(" ", shown.Select(element => $"{element.Id} {element.Box}"))}");

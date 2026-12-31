@@ -201,7 +201,7 @@ public partial class TerrainViewerApp
             // ARC-DEV-137 (MIG13 S6): the critter-state goals time the fall, the get-up and the dying animation by the NPC's ART.
             AnimationClip = NpcAnimationClip,
             // ARC-DEV-118 (MIG9 S5b): a window of the main map reads the sectors its session's cache has loaded, not the window.
-            LoadedSteps = area.Snapshot.Window is not null ? () => _sectorChart?.Steps : null,
+            ShowsWindow = area.Snapshot.Window is not null, LoadedSteps = area.Snapshot.Window is not null ? () => _sectorChart?.Steps : null,
             SectorsTouched = area.Snapshot.Window is not null ? RequestSectorChart : null,
             // ARC-AI-1605 (AW18, VBG9): the hero's and a companion's sight and sound lines start at the rest of the step they are walking (their anchor's offset inside the committed cell).
             ObserverStep = id => id == Arcanum.Simulation.Ai.AiSchedulerRules.Pc

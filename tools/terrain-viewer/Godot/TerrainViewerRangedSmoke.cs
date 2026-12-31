@@ -385,6 +385,7 @@ public partial class ViewerToolsApp
             _thrownLandingsForSelfTest.Clear();
             _lastHeldThrowForSelfTest = null;
             HeroThrowSwingsForSelfTest.Clear();
+            _worldActor.TurnInPlace((HeroOctantToward(pick.Target.Row) + 4) % 8);
             var started = ThrowGameCursorItem(World(pick.Target.Row), pick.Target.Row.Key);
             RequireHeardItemSounds("the throw of an item dragged off the hotkey bar", $"drop {wielded.Entity}");
             // ARC-DEV-182: the throw is goal 37 of the table: its swing plays to the action frame, then the session throws.
@@ -416,6 +417,7 @@ public partial class ViewerToolsApp
                 SpellSmokeTick();
                 WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
             }
+            RequireHeroFaces(pick.Target.Row, "after the throw");
             Require(_projectiles.Count == 0 && _thrownLandingsForSelfTest.Count == 1, $"the flight ended and the weapon landed ({_projectiles.Count} in flight, {_thrownLandingsForSelfTest.Count} landings)");
             SyncAreaGroundBodies();
             var drawn = _groundBodies.ContainsKey(PlacedKey(runtime, wielded.Entity));
@@ -447,6 +449,7 @@ public partial class ViewerToolsApp
             _lastCritterAttackForSelfTest = null;
             CancelAreaAttack(null);
             _attack = new(target, target.Build.Combat!, null);
+            _worldActor.TurnInPlace((HeroOctantToward(target.Row) + 4) % 8);
             StartAttackGoal(_attack);
             AttackSettleForSelfTest();
             Require(_attack is not null && !AttackApproaching && _attack.Player is not null, $"the attack starts without a walk: {_attackNotice}");
@@ -463,8 +466,22 @@ public partial class ViewerToolsApp
             // A critical miss stunned the hero: the goal's own step needs the area clock, so the smoke cuts the stun run (its end node clears the bit) and the next shot can start.
             HeroRunsHost()?.LoseAll("SMOKE_STUN_CUT");
             Require(attacks == 1, $"one hit ran (attacks {attacks}, notice {_attackNotice})");
+            RequireHeroFaces(target.Row, "after the shot");
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             return _lastCritterAttackForSelfTest;
         }
+    }
+
+    // The octant from the hero's tile toward the row's live one, as an act turns him.
+    private int HeroOctantToward(AreaObjectRecord row) =>
+        LineOfFireRules.Rotation(HeroWorldCell()!.Value, LiveWorldCell(row) is var (x, y) ? new CellCoord(checked((int)x), checked((int)y)) : default);
+
+    // With no pose left the hero is drawn facing whom he struck, and the session holds the same direction (a save, a blow from behind).
+    private void RequireHeroFaces(AreaObjectRecord row, string when)
+    {
+        var (toward, drawn, stored) = (HeroOctantToward(row), _worldActor.State.Facing, _areaSession!.QueryActor().Facing);
+        if (_worldActor.AttackPose is not null || drawn != toward || (int)stored != toward)
+            throw new InvalidOperationException($"ARC-COMBAT-6782 smoke: {when} the hero faces {drawn} (stored {stored}, pose {_worldActor.AttackPose}) and not {toward}");
+        GD.Print($"ARC-COMBAT-6782 hero-faces {when} octant={drawn}");
     }
 }

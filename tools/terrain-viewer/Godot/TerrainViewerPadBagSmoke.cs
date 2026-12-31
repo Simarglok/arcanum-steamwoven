@@ -211,7 +211,7 @@ public partial class ViewerToolsApp
         var rows = PadBagState();
         require(_inventoryPanel.Held is null && _arrangeLayout == InventoryArrangeLayout.Vertical, $"{look}: the cursor is empty and the other layout is next: {_inventoryPanel.Held} {_arrangeLayout}");
         layers.SetFocus("bag " + item); await frames(2);
-        await PadStickHeldAsync(PadBagPage.SortAfter + .2, frames);
+        await PadStickHeldAsync(PadLayer.LongHold + .2, frames);
         var columns = PadBagState();
         require(rows != moved && columns != rows && layers.Focus == "bag " + item, $"{look}: the button and the held stick put the bag in order, each in its way: {rows} / {columns} / {layers.Focus}");
         async Task Arrange() { Vector2 at = new(AreaInventoryArtLayout.ArrangeButton.X + 4, AreaInventoryArtLayout.ArrangeButton.Y + 4); area.PressAt(at); area.ReleaseAt(at); await frames(2); }

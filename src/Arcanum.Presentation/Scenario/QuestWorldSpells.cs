@@ -101,7 +101,7 @@ public sealed partial class QuestWorld
             TakingDamage = (victim, attacker) => ScriptHooks.TakingDamageGoesOn(victim, attacker), RaiseScript = (target, healer) => ScriptHooks.RaiseGoesOn(target, healer),
             UseObject = target => ScriptHooks.UseScriptOfCast(target), ViolenceFilter = null, DamageStepApplied = null, DamageStepEnded = WieldAfterSpell, LaunchTrapShot = null, TrapFires = firing => Note(new("trap-fires", firing.Triggerer ?? "none", $"{firing.Run.Script}")), TrapVictimHandled = null, EffectDefinitions = number => AreaSpellCasterHost.EffectDefinition(_effects, number),
             Teleport = new AreaSpellTeleport(() => _worldMap.Data, () => MapNumber, id => id == SessionSpellCaster.Hero ? HeroCell : _ai?.Tile(id), owner.Rules.Travel),
-            ItemScripts = () => Inventory.ItemScripts(owner),
+            ItemScripts = () => Inventory.ItemScripts(owner), Prototypes = ReadPrototypes,
             Summon = made =>
             {
                 made.SummonPrototypes = SummonPrototype;

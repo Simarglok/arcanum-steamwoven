@@ -162,6 +162,8 @@ public interface IHeroPorts
     CellCoord? AttackApproachTile(string target) => null;
     bool AttackWalkInReach(string target) => false;
     AiAttackSwing? HeroBeginAttack(string target) => null;
+    /// <summary>The attempt attack's turn (node 3 of goal 19): the settled hero faces the target at once and goes on facing it.</summary>
+    void HeroFaceAttack(string target) { }
     void HeroAttackHit(string target) { }
     bool HeroAttackRepeats(string target) => false;
     void AttackEnds(string target, AiExecutorReason reason) { }
@@ -710,6 +712,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public CellCoord? AttackApproachTile(string target) => Ports.AttackApproachTile(target);
     public bool AttackWalkInReach(string target) => Ports.AttackWalkInReach(target);
     public AiAttackSwing? HeroBeginAttack(string target) => Ports.HeroBeginAttack(target);
+    public void HeroFaceAttack(string target) => Ports.HeroFaceAttack(target);
     public void HeroAttackHit(string target) => Ports.HeroAttackHit(target);
     public bool HeroAttackRepeats(string target) => Ports.HeroAttackRepeats(target);
     public void AttackEnds(string target, AiExecutorReason reason) => Ports.AttackEnds(target, reason);

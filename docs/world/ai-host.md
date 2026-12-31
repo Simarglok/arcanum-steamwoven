@@ -319,6 +319,7 @@ CL1–CL5, HS9, AW16, SP16, FO7, FO8 and the morale switches act through the rul
 - **Positions.** ARC-DEV-094 (MIG7c): the cell and facing of a map NPC the host walked or turned are its object state (`SessionNpcPlacement`, `GameSessionOwner.RecordNpcPlace`), written at `BeginStep` and the turn and restored by a
   host built for the map; the companions' own overlay does not see them; a talk approach goes to a walked NPC's
   map data's cell. Not saved with the place: the goal run, the animation and the AI tick.
+  A window of the main map takes a recorded place also in a sector it does not hold (`AreaAiScene.ShowsWindow`, [R6786-1](../research/ledger/ARC-WORLD-6786.md)); a place off the map is refused.
 
 ## Tests
 
