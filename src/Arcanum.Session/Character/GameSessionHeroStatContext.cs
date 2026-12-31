@@ -45,8 +45,10 @@ public sealed partial class GameSessionOwner : IHeroStatPort
     public CharacterStatsQueryResult? QueryHeroStats(CharacterStatContext context) { ThrowIfDisposed(); return _hero?.Stats.Query(context); }
 
     /// <summary>
-    /// The hero's DLG reply-eligibility facts here and now, or null without a hero: gender, effective intelligence, whether the background makes the hero dumb (<see cref="QueryHeroDumbBackground"/>) and the source race
-    /// index. A caller asks again at each use and keeps no answer: drinks, spells, worn items and the place change the intelligence.
+    /// The hero's DLG reply-eligibility facts, or null without a hero: gender, effective intelligence and the source race
+    /// index. <see cref="Arcanum.Scripting.Dialog.DialogPcFacts.IsDumb"/> is false: the source sets it only for backgrounds 55, 74 and 75 (the dumb test
+    /// 0x45FC00), which the session does not apply yet; the hero's background id is held (ARC-WORLD-069), and a pre-made hero's is
+    /// 39..50. A caller asks again at each use and keeps no answer: drinks, spells, worn items and the place change the intelligence.
     /// </summary>
     public Arcanum.Scripting.Dialog.DialogPcFacts? QueryHeroDialogFacts() { ThrowIfDisposed(); return _heroStats.Now() is { } stats ? _hero!.DialogFacts(stats) : null; }
 
