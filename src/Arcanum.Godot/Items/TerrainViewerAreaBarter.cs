@@ -61,6 +61,13 @@ public partial class TerrainViewerApp
         GD.Print($"ARC-UI-050 barter data status={_barterData.Value.Status} detail={_barterData.Value.Detail}");
     }
 
+    /// <summary>Waits for the barter data that still load in the background and takes them over.</summary>
+    private void FinishBarterData()
+    {
+        if (_barterData is null && _barterDataTask is { } task) Task.WaitAny(task);
+        AdoptBarterData();
+    }
+
     /// <summary>A `b:` reply ended the conversation (<see cref="Arcanum.Scripting.Dialog.DialogEndKind.BarterWindow"/>): the window opens
     /// with the speaker as merchant once nothing else owns input.</summary>
     private protected void QueueDialogBarter(AreaConversationHost host, (string Entity, int Speaker) merchant)

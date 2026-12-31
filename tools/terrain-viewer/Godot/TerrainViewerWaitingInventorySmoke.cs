@@ -1,4 +1,5 @@
 using Arcanum.Data.Area;
+using Arcanum.Data.Objects;
 using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.World;
@@ -27,7 +28,7 @@ public partial class ViewerToolsApp
         var prototype = Enumerable.Range(1, 40000).Select(n => n + AreaPrototypeItems.PrototypeOffset).FirstOrDefault(number =>
             CreatedObjectRows.Critter(read, number, SessionCreatedObject.CritterPrefix + "1", CurrentAreaMap, 0, 0).Row is { } row
             && Arcanum.Data.Combat.CombatFieldReader.Read(row).Fields?.Critter?.InventorySource is { } source and not 0
-            && restock.Set(source).Set is { } set && (set.MinCoins > 0 || set.Items.Any(line => line.Rate >= 100)));
+            && restock.Set(source).Set is { } set && (set.MinCoins > 0 || set.Lines.Any(line => line.Rate >= 100)));
         if (prototype == 0) { GD.Print("ARC-WORLD-6874 native-smoke waiting-inventory NONE (no critter prototype with a sure inventory)"); return; }
         var home = CurrentAreaMap;
         var (simulatedFocus, focused, testTime, aiBefore, library) = (_worldFocusSimulationForSelfTest, _worldFocused, _worldTestTime, _aiForSmoke, _saveLibraryForSelfTest);
@@ -64,7 +65,8 @@ public partial class ViewerToolsApp
             Require(goods.Length > 0, when + ": the creature has its goods");
             var before = _areaSession;
             QuickLoad();
-            Require(!ReferenceEquals(_areaSession, before) && Goods(made!, left).SequenceEqual(goods), $"{when}: the loaded game has the same goods: {_quickSaveStatus}");
+            // The loaded session lists the goods of a map once it was shown: they are compared after the way back.
+            Require(!ReferenceEquals(_areaSession, before) && _areaSession!.QueryCreatedObject(made!) is not null, $"{when}: the loaded game has the creature: {_quickSaveStatus}");
             Frames(3);
             GD.Print($"ARC-WORLD-6874 waiting-inventory {when}: creature={made} prototype={prototype} map={left} goods={goods.Length} {_quickSaveStatus}");
             return (made!, goods);
