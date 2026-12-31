@@ -1,6 +1,6 @@
 ## ARC-WORLD-6828 — a held button and a trap on the ground just noticed (2026-12-31)
 
-With the mouse, in Steamwoven's rules, unless a step says otherwise. Place: Bessie Toone's mine near Shrouded Hills; six traps lie on its floor, hidden until noticed. Save at the entrance. Whether the hero notices a trap is a roll, so load again until he does; the message line says that a trap was noticed.
+With the mouse, in Steamwoven's rules, unless a step says otherwise. Place: Bessie Toone's mine near Shrouded Hills; four traps that can be noticed lie on its floor, hidden until then. Save at the entrance. Whether the hero notices a trap is a roll, so load again until he does; the message line says that a trap was noticed.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
