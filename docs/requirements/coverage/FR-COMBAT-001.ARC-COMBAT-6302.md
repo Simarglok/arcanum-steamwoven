@@ -1,0 +1,3 @@
+# [FR-COMBAT-001](FR-COMBAT-001.md), ARC-COMBAT-6302
+
+With Shift the hero takes no step to the target of an item, so an item that needs him beside it, or whose spell does not reach, stays unused, and the status line says so; within the spell's range it is used at once as without Shift. In a turn-based round the refused order ends the hero's turn under Original and leaves it under Steamwoven (`RefusedApproachEndsTurn`, [R6302](../../research/ledger/ARC-COMBAT-6302.md)). The gamepad gives an item no such order: the hero walks up. Tests: `HeroItemGoalsTests`, `AreaHeroRunsHostTests` and, on the installed game, `QuestScenarioTurnBasedRealDataTests`. The status does not change.
