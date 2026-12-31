@@ -54,7 +54,9 @@ public sealed class AreaHeroKnockdownTests
         public long Ms;
         public Arcanum.Session.GameSessionOwner? Session => session;
         public bool Settled = true;
-        public AreaKnockdownBody? Body => new(1, profile, Settled, 4, 4);
+        public int Facing = 4;
+        public ActorDiagnosticProfile? Body2;
+        public AreaKnockdownBody? Body => new(1, Body2 ?? profile, Settled, 4, Facing);
         public long Milliseconds => Ms;
         public bool ViolenceFilter => false;
         public Arcanum.Simulation.Goals.GoalRun? DownRun { get; set; }
@@ -191,6 +193,140 @@ public sealed class AreaHeroKnockdownTests
         live.DownRun = null;
         live.Ms += 1; host.Tick();
         Assert.IsTrue(host is { Stage: AreaKnockdownStage.Standing, DyingPending: false }, "a pool still pending here would be left at the hero's next faint");
+    }
+
+    // Ledger R6875-1 to R6875-4 (0x5597C0): the hero's own sheet ends his knock-down and get-up in Original; in Steamwoven both play on.
+    [TestMethod]
+    [DataRow(Arcanum.Session.RuleMode.Original, false)]
+    [DataRow(Arcanum.Session.RuleMode.Original, true)]
+    [DataRow(Arcanum.Session.RuleMode.Steamwoven, false)]
+    public void TheSheetCutsAFallWhereItIsAndAnOrderGetsTheHeroUp(Arcanum.Session.RuleMode mode, bool round)
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        session.SelectRules(mode);
+        var live = new Live(session, Profile(true, true));
+        var host = new AreaHeroKnockdownHost(live);
+        host.Tick();
+        host.ForceDown(true);
+        host.Tick();
+        live.Ms += 150; host.Tick();
+        var frame = host.Pose!.Value.Frame;
+        Assert.AreEqual(AreaKnockdownStage.Falling, host.Stage);
+        live.InTurnBasedRound = round;
+        var cut = mode == Arcanum.Session.RuleMode.Original && !round;
+        Assert.AreEqual(cut, host.InterruptForSheet(), "nothing is cut in Steamwoven, nor in a round on another's subturn");
+        live.InTurnBasedRound = false;
+        host.ForceDown(false);
+        Assert.AreEqual((cut, !cut), (host.FallCut, host.LyingDown), "a cut fall takes orders");
+        live.Ms += 60_000; host.Tick();
+        if (!cut)
+        {
+            Assert.AreEqual(AreaKnockdownStage.Down, host.Stage, "the fall plays on behind the sheet");
+            Assert.AreEqual(HeroOrderRise.Stands, host.RisesForOrder());
+            return;
+        }
+        Assert.AreEqual((AreaKnockdownStage.Falling, ActorDiagnosticAction.FallDown, frame, 0), (host.Stage, host.Pose!.Value.Action, host.Pose.Value.Frame, live.Charges), "he stays on the frame, unasked");
+        // A second knock-down is over at once and leaves him where he is (0x435A90 refuses the fall's art).
+        Assert.IsTrue(host.FellDown);
+        // Another facing turns the pose; another body keeps the frame.
+        live.Facing = 6; live.Body2 = Profile(true, true);
+        live.Ms += 1; host.Tick();
+        Assert.AreEqual((AreaKnockdownStage.Falling, 6, frame), (host.Stage, host.Pose!.Value.Octant, host.Pose.Value.Frame));
+        Assert.AreEqual(HeroOrderRise.Rising, host.RisesForOrder());
+        live.Ms += 1; host.Tick();
+        Assert.AreEqual((AreaKnockdownStage.GettingUp, true, HeroOrderRise.Rising), (host.Stage, host.LyingDown, host.RisesForOrder()), "the order waits for the get-up");
+        live.Ms += 60_000; host.Tick();
+        Assert.AreEqual((AreaKnockdownStage.Standing, false, HeroOrderRise.Stands), (host.Stage, host.LyingDown, host.RisesForOrder()), "and goes on when he stands");
+    }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void AHeroFelledAgainInAnOrdersGetUpRisesFromTheSecondCutToo(bool faint)
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        session.SelectRules(Arcanum.Session.RuleMode.Original);
+        var live = new Live(session, Profile(true, true));
+        var host = new AreaHeroKnockdownHost(live);
+        void Tick(long ms) { live.Ms += ms; host.Tick(); }
+        host.Tick();
+        host.ForceDown(true);
+        Tick(0); Tick(150);
+        Assert.IsTrue(host.InterruptForSheet());
+        Assert.AreEqual(HeroOrderRise.Rising, host.RisesForOrder());
+        Tick(1);
+        Assert.AreEqual(AreaKnockdownStage.GettingUp, host.Stage);
+        if (faint) session.ApplyDamage(session.Version, Arcanum.Session.SessionLifeTarget.Hero, new() { Fatigue = session.QueryHeroLife()!.Status.Fatigue + 3 });
+        else host.ForceDown(true);
+        Tick(1); Tick(150);
+        Assert.AreEqual(AreaKnockdownStage.Falling, host.Stage);
+        Assert.IsTrue(host.InterruptForSheet() && host.FallCut);
+        Tick(1);
+        if (faint)
+        {
+            session.Heal(session.Version, Arcanum.Session.SessionLifeTarget.Hero, new() { Fatigue = 1000 });
+            live.InTurnBasedRound = true;
+            Tick(1);
+            Assert.AreEqual(AreaKnockdownStage.Falling, host.Stage, "the first order's payment does not raise him on another's subturn");
+            live.InTurnBasedRound = false;
+        }
+        else
+        {
+            Assert.IsFalse(host.LyingDown, "he takes the next order");
+            Assert.AreEqual(HeroOrderRise.Rising, host.RisesForOrder());
+        }
+        Tick(1); Tick(60_000);
+        Assert.AreEqual((AreaKnockdownStage.Standing, false), (host.Stage, host.LyingDown));
+    }
+
+    [TestMethod]
+    [DataRow(Arcanum.Session.RuleMode.Original)]
+    [DataRow(Arcanum.Session.RuleMode.Steamwoven)]
+    public void TheSheetEndsTheGetUpStandingAtOnce(Arcanum.Session.RuleMode mode)
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        session.SelectRules(mode);
+        var live = new Live(session, Profile(true, true));
+        var host = new AreaHeroKnockdownHost(live);
+        host.Tick();
+        host.ForceDown(true);
+        host.Tick();
+        live.Ms += 60_000; host.Tick();
+        host.ForceDown(false);
+        live.Ms += 1; host.Tick();
+        Assert.AreEqual(AreaKnockdownStage.GettingUp, host.Stage);
+        var original = mode == Arcanum.Session.RuleMode.Original;
+        Assert.AreEqual(original, host.InterruptForSheet());
+        live.Ms += 1; host.Tick();
+        Assert.AreEqual(original ? (AreaKnockdownStage.Standing, 1) : (AreaKnockdownStage.GettingUp, 0), (host.Stage, live.GotUps));
+    }
+
+    [TestMethod]
+    public void AFaintWhoseFallTheSheetCutGetsUpByItsRecoveryAndADeathLiesAtOnce()
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        session.SelectRules(Arcanum.Session.RuleMode.Original);
+        var live = new Live(session, Profile(true, true));
+        var host = new AreaHeroKnockdownHost(live);
+        void Faint()
+        {
+            host.Tick();
+            session.ApplyDamage(session.Version, Arcanum.Session.SessionLifeTarget.Hero, new() { Fatigue = session.QueryHeroLife()!.Status.Fatigue + 3 });
+            host.Tick();
+            live.Ms += 150; host.Tick();
+            Assert.IsTrue(host.InterruptForSheet() && host.FallCut && host.LyingDown, "an unconscious hero takes no order");
+            live.Ms += 60_000; host.Tick();
+            Assert.AreEqual(AreaKnockdownStage.Falling, host.Stage);
+        }
+        Faint();
+        session.Heal(session.Version, Arcanum.Session.SessionLifeTarget.Hero, new() { Fatigue = 1000 });
+        live.Ms += 1; host.Tick();
+        Assert.AreEqual(AreaKnockdownStage.GettingUp, host.Stage);
+        live.Ms += 60_000; host.Tick();
+        Faint();
+        session.Kill(session.Version, Arcanum.Session.SessionLifeTarget.Hero);
+        live.Ms += 1; host.Tick();
+        Assert.AreEqual((AreaKnockdownStage.Down, false), (host.Stage, host.FallCut));
     }
 
     [TestMethod]

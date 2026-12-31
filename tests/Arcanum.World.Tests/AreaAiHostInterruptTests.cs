@@ -160,6 +160,38 @@ public sealed class AreaAiHostInterruptTests
     }
 
     [TestMethod]
+    public void The_opening_sheet_ends_a_walk_and_a_begun_attack_of_the_shown_NPC_and_leaves_a_spell_attempt_and_the_others()
+    {
+        var (f, host) = Open();
+        using var fixture = f;
+        var walk = Own(host, f.A, GoalType.MoveToTile);
+        var bystander = Own(host, f.B, GoalType.MoveToTile);
+        host.BeginAttack(f.A, AiSchedulerRules.Pc);
+
+        host.InterruptForSheet(f.A);
+
+        Assert.IsFalse(Alive(host, walk), "a walk (priority 2) ends");
+        Assert.IsNull(host.AttackPose(f.A, host.NowMs), "with its end nodes");
+        Assert.IsTrue(Alive(host, bystander), "another NPC walks on");
+        host.PerformAttack(f.A, AiSchedulerRules.Pc);
+        Assert.AreEqual(GoalType.Attack, host.RunOf(f.A)?.Bottom.Goal);
+        host.InterruptForSheet(f.A);
+        Assert.IsNull(host.RunOf(f.A), "an attack (priority 3) ends");
+        var attempt = Own(host, f.A, GoalType.AttemptSpell);
+        host.InterruptForSheet(f.A);
+        Assert.IsTrue(Alive(host, attempt), "a spell attempt (priority 4) goes on");
+    }
+
+    /// <summary>The hero's own sheet interrupts him at level 3 where the original has 4 (0x5597C0): no goal of the table tells the two apart.</summary>
+    [TestMethod]
+    public void Levels_3_and_4_give_the_same_verdict_for_every_goal()
+    {
+        Assert.IsNotEmpty(GoalDescriptors.All);
+        foreach (var goal in GoalDescriptors.All)
+            Assert.AreEqual(GoalInterruptRules.Verdict(goal, AreaAiHost.SheetInterruptLevel), GoalInterruptRules.Verdict(goal, GoalInterruptRules.OrdinaryActions), $"{goal}");
+    }
+
+    [TestMethod]
     public void The_objects_destroy_kills_every_run_with_no_rule_and_runs_their_end_nodes()
     {
         var (f, host) = Open();

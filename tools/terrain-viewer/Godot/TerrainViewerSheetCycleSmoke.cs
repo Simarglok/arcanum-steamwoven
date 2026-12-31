@@ -1,5 +1,9 @@
+using Arcanum.Data.Area;
+using Arcanum.Data.Messages;
 using Arcanum.Presentation;
 using Arcanum.Session;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Navigation;
 using Arcanum.World;
 using Godot;
 
@@ -55,6 +59,8 @@ public partial class ViewerToolsApp
         AreaCharacterSheetArtView? art = null;
         try
         {
+            // The descriptions load beside the map; a sheet opened before they are there has no name to check.
+            for (long until = 0; _hoverNames is null && SmokeWaiting(ref until);) await Frames(1);
             joined = JoinSheetCycleParty(session, 4, Require);
             Require(joined.Count >= 3, $"three speakers of the shown map with a sheet joined (got {joined.Count} of {_companionTemplates.Count} templates)");
             // A fourth one, or the third again, is the stranger.
@@ -66,12 +72,26 @@ public partial class ViewerToolsApp
             var order = session.QueryParty().Followers.Select(follower => follower.Entity).ToArray();
             Require(order.SequenceEqual(joined), "the party's order is the order of joining");
 
+            // The gold line is the NPC's own description (field 0x17), met or not (0x55A240).
+            var renamed = new HashSet<string>();
+            void RequireOwnName(string entity, AreaSpeaker speaker)
+            {
+                var catalog = _hoverNames?.Catalog;
+                Require(catalog is not null, "the description catalogue is loaded");
+                string? Description(int slot) => speaker.Row.EffectiveFields.SingleOrDefault(field => field.Slot == slot && field.Presence == AreaPresence.Value)?.Number is { } number
+                    && catalog!.Find((int)number) is { Message: { } message } ? MesText.Decode(message, AreaHoverIndex.TextProfile).Text : null;
+                var (own, unknown) = (Description(ObjectDisplayName.DescriptionSlot), Description(ObjectDisplayName.CritterUnknownDescriptionSlot));
+                Require(own is { Length: > 0 } && _sheetNpc!.View.Name == own, $"the sheet of {entity} prints its own name: {_sheetNpc!.View.Name}");
+                if (own != unknown) renamed.Add(entity);
+            }
+
             async Task<bool> OpenAsync(string entity)
             {
                 if (SheetOpen) EndSheet();
                 OpenFollowerSheet(entity);
                 await Frames(2);
                 Require(SheetOpen && _sheetNpc?.Entity == entity && _sheetPanel!.ArtMode, "the follower's sheet opened in the original's look");
+                RequireOwnName(entity, SheetFollower(entity)!);
                 if (art is null) { art = _sheetPanel!._artView!; art.SoundRequested += Heard; }
                 return art.CycleShown;
             }
@@ -106,6 +126,7 @@ public partial class ViewerToolsApp
                     var before = sounds;
                     await ClickAsync(At(next), At(next));
                     Require(SheetOpen && _sheetNpc?.Entity == expected && art!.ReadOnly && art.CycleShown, $"the {(next ? "right" : "left")} arrow of {from} opens the sheet of {expected} (got {_sheetNpc?.Entity ?? "none"})");
+                    RequireOwnName(expected, SheetFollower(expected)!);
                     Require(art!.Tab == AreaSheetTab.Skills, "the switched sheet opens on the skills page: " + art.Tab);
                     Require(sounds == before, "the arrows are silent");
                     Require(art!.PointerArtsForSelfTest() == (null, null), "the new sheet's arrow is idle until the pointer moves");
@@ -123,6 +144,35 @@ public partial class ViewerToolsApp
             }
 
             await PadSheetCycleAsync(order, Require);
+
+            // The open interrupts the shown follower (0x5597C0): one ordered to a tile stops, from the menu and from an arrow.
+            void Send(string entity)
+            {
+                var companion = _areaCompanions!.Companions.Single(c => c.Entity == entity);
+                var (follow, at) = (companion.Follow, companion.Grid.State);
+                var given = Enumerable.Range(3, 6).SelectMany(d => new CellCoord[] { new(at.CommittedCell.X + d, at.CommittedCell.Y), new(at.CommittedCell.X - d, at.CommittedCell.Y) }).Any(cell => follow.WalkTo(cell, at.Time));
+                Require(given && follow is { Ordered: true, Route.Status: RouteFollowStatus.Following }, $"{entity} is on its way: {follow.Route.Status}");
+            }
+            bool Ordered(string entity) => _areaCompanions!.Companions.Single(c => c.Entity == entity).Follow.Ordered;
+            var aiBefore = _aiForSmoke;
+            try
+            {
+                // Without an AI host the open ends the companion's walk itself; with one, as in play, the host does.
+                foreach (var ai in new[] { false, true })
+                {
+                    _aiForSmoke = ai;
+                    if (SheetOpen) EndSheet();
+                    Require(AreaAiHostNow() is not null == ai, $"the AI host is {(ai ? "there" : "off")}");
+                    Send(order[0]); Send(order[1]);
+                    OpenFollowerSheet(order[0]);
+                    Require(SheetOpen && !Ordered(order[0]), $"the follower whose sheet opened stops, AI host {ai}");
+                    Require(Ordered(order[1]), $"the other one walks on, AI host {ai}");
+                    Send(order[1]);
+                    await ClickAsync(At(true), At(true));
+                    Require(_sheetNpc?.Entity == order[1] && !Ordered(order[1]), $"the follower the arrow leads to stops, AI host {ai}");
+                }
+            }
+            finally { _aiForSmoke = aiBefore; if (!aiBefore) { RetireAiHost(); _aiHostStamp = null; } }
 
             // 2. A waiting follower is outside the array: no arrows on its sheet, and the others do not come to it.
             Require(session.WaitParty(session.Version, order[1]).Disposition == GameSessionDisposition.Changed, "the second follower waits");
@@ -146,13 +196,15 @@ public partial class ViewerToolsApp
             EndSheet();
             OpenNpcSheet(() => BuildNpcSheet(strangerSpeaker.Row, stranger), stranger);
             Require(SheetOpen && _sheetNpc?.Entity == stranger && !art!.CycleShown, "a stranger's sheet has no arrows");
+            RequireOwnName(stranger, strangerSpeaker);
             EndSheet();
             OpenSheet();
             Require(SheetOpen && _sheetNpc is null && !art!.CycleShown && !art.ReadOnly, "the hero's sheet has no arrows");
             await Frames(1);
             Require(ReadsAsTheDoll(_combatHost!.HeroDollRatings(session)), "the resistances of the hero's sheet are its doll's");
             EndSheet();
-            GD.Print("ARC-UI-3364 native-smoke sheet-cycle PASS " + System.Text.Json.JsonSerializer.Serialize(new { Followers = order.Length, Switches = visited }));
+            Require(renamed.Count > 0, "a speaker whose own name differs from its unknown description was shown");
+            GD.Print("ARC-UI-3364 native-smoke sheet-cycle PASS " + System.Text.Json.JsonSerializer.Serialize(new { Followers = order.Length, Switches = visited, OwnNameDiffers = renamed.Count }));
         }
         finally
         {

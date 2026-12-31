@@ -126,6 +126,84 @@ public sealed class QuestScenarioHeroKnockdownRealDataTests
         scene.Walking();
     }
 
+    /// <summary>Ledger R6875-1 (0x5597C0, 0x426F10): in Original a fall the hero's sheet cut stays on its frame; the next walk order gets him up first and is then carried out.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void A_walk_order_gets_the_hero_up_from_the_fall_its_sheet_cut_and_goes_on()
+    {
+        using var scene = Open();
+        if (scene is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var (world, hero) = (scene.World, scene.Hero);
+        scene.Session.SelectRules(RuleMode.Original);
+        scene.Session.ApplyDamage(scene.Session.Version, SessionLifeTarget.Hero, new LifeDamage { Effects = CriticalHitEffects.Knockdown, HitPoints = 1 });
+        scene.Until(() => hero is { Stage: AreaKnockdownStage.Falling, Pose.Frame: > 1 }, 100, "the fall is under way");
+        var pose = hero.Pose;
+        Assert.IsTrue(hero.InterruptForSheet());
+        scene.Runs.Interrupt(AreaAiHost.SheetInterruptLevel, "sheet");
+        Assert.IsNull(scene.Runs.DownRun, "level 4 ends goal 62");
+        world.Frames(60);
+        Assert.AreEqual((pose, false), (hero.Pose, hero.LyingDown), "he stays on the frame and takes orders");
+        var picked = world.Ai.TimedFidget(new(world.HeroCell.X - 5, world.HeroCell.Y - 5, world.HeroCell.X + 5, world.HeroCell.Y + 5), new AreaTimedFidget());
+        Assert.IsFalse(picked.Candidates.Contains(AiSchedulerRules.Pc), "0x4303D0 asks for the standing art");
+        Assert.AreEqual(HeroRequestOutcome.Done, scene.Walk(scene.Far));
+        var rose = 0;
+        scene.Until(() => !hero.Lying, 200, "the order got the hero up", () =>
+        {
+            if (hero.Pose is { Action: ActorDiagnosticAction.GetUp }) rose++;
+            if (hero.Lying) Assert.AreEqual(scene.Home, world.HeroCell, "no step before he stands");
+        });
+        Assert.IsTrue(rose > 1, $"the get-up played over {rose} frames");
+        scene.Until(() => world.HeroCell == scene.Far, 600, "and the walk went on to its goal");
+    }
+
+    /// <summary>Ledger R6875-3 (0x42E590, 0x423560): in a round the get-up of an order is paid; with too few points and no fatigue to pay with the order ends, the hero stands, and the round goes on.</summary>
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(1, false)]
+    [DataRow(50, true)]
+    public void An_order_that_cannot_pay_the_get_up_ends_and_the_round_goes_on(int fatigue, bool rises)
+    {
+        if (Root() is not { } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        using var world = QuestWorld.Open(root, QuestScenarioWindowWalkRealDataTests.Map, default, sector: new Arcanum.Data.Area.AreaSectorCoordinate(1384, 239));
+        var combat = world.StartRound();
+        var hero = world.StartKnockdown();
+        world.StartAi();
+        world.Frames(2);
+        var (session, at) = (world.Session, world.HeroCell);
+        session.SelectRules(RuleMode.Original);
+        var cell = new[] { new CellCoord(at.X + 2, at.Y), new(at.X - 2, at.Y), new(at.X, at.Y + 2), new(at.X, at.Y - 2) }
+            .First(c => world.Steps.Terrain(new(c.X, c.Y))?.Disposition == Arcanum.Data.Traversal.CardinalTraversalDisposition.Open);
+        var hostile = false;
+        foreach (var prototype in world.WorldData.Encounters.Tables.SelectMany(rows => rows).SelectMany(row => row.Groups).Select(group => group.Prototype).Distinct())
+        {
+            if (session.CreateObject(session.Version, SessionCreatedKind.Critter, prototype, new(world.MapNumber), cell).Object is not { } made) continue;
+            world.SyncCreatedCritters();
+            if (hostile = world.Ai.HostileToHero(made.Entity)) break;
+            session.DestroyCreatedObject(session.Version, made.Entity);
+        }
+        Assert.IsTrue(hostile, "a hostile creature");
+        combat.ToggleTurnBased();
+        combat.ToggleCombatMode();
+        for (var i = 0; i < 2000 && session.QueryCombatRound() is not { Actor.IsHero: true }; i++) world.Frames(1);
+        session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { Effects = CriticalHitEffects.Knockdown });
+        for (var i = 0; i < 100 && hero is not { Stage: AreaKnockdownStage.Falling, Pose.Frame: > 1 }; i++) world.Frames(1);
+        Assert.IsTrue(hero.InterruptForSheet() && hero.FallCut && session.QueryCombatRound() is { Actor.IsHero: true }, "the sheet cut the fall on his own subturn");
+        world.Actions.Runs.Interrupt(AreaAiHost.SheetInterruptLevel, "sheet");
+        session.ConsumeActionPoints(session.Version, SessionCombatant.Hero, session.QueryCombatRound()!.ActionPoints - 3, world.RoundWorldOrNull()!);
+        Assert.AreEqual(3, session.QueryCombatRound()!.ActionPoints);
+        session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { Fatigue = Math.Max(0, session.QueryHeroLife()!.Status.Fatigue - fatigue) });
+        Assert.AreEqual(HeroRequestOutcome.Done, world.Actions.Requests.Apply(new WalkRequest(world.Chart.ToChart(new(at.X - 6, at.Y)), false)).Outcome);
+        var turn = session.QueryCombatRound()!.Turn;
+        var (rose, i2) = (false, 0);
+        for (; i2 < 1500 && session.QueryCombatRound() is { } round && round.Turn < turn + 3; i2++)
+        {
+            session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { HitPoints = 1000 });
+            world.Frames(1);
+            rose |= hero.Stage == AreaKnockdownStage.GettingUp;
+            if (session.QueryCombatRound() is { Actor.IsHero: true } && combat.HeroIdle) combat.EndSubturn();
+        }
+        Assert.IsTrue(i2 < 1500 && !hero.FallCut, $"the round goes on: {session.QueryCombatRound()?.Turn} after {turn}, {hero.Stage}");
+        Assert.AreEqual(rises, rose, "only a paid get-up plays");
+    }
+
     [TestMethod, TestCategory("RealData")]
     public void A_stun_interrupts_the_walk_a_played_stun_lasts_its_animation_and_a_knock_down_drops_a_conscious_hero()
     {

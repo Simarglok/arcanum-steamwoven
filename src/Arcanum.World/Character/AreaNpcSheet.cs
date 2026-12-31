@@ -1,3 +1,4 @@
+using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
 using Arcanum.Data.Magic;
 using Arcanum.Data.Messages;
@@ -33,6 +34,10 @@ public static class AreaNpcSheet
 {
     // The original's stat numbers of the stored base stats (obj_f_critter_stat_base_idx).
     private const int ExperienceStat = 18, GenderStat = 26;
+
+    /// <summary>The name the sheet prints: the NPC's own description, whether the hero has met it or not. The original's sheet asks the name with the shown critter as its own viewer (0x55A240 calls 0x441B60),
+    /// and a critter always knows itself (0x45F970). Null when the description is empty.</summary>
+    public static string? NameOf(AreaObjectRecord row, ObjectDescriptionCatalog? catalog) => AreaHoverIndex.Text(row, catalog, CritterRecognition.Recognized);
 
     /// <summary>The sheet of an NPC, or null when its fields give no admissible sheet.</summary>
     /// <param name="loaded">The NPC's sheet and effects as <see cref="AreaAdvancement.Npc(GameSessionOwner, string, CombatFields, Func{int, Arcanum.Data.Characters.EffectRule})"/> reads them now (ARC-COMBAT-5703: under the effect list and poison the session holds, so the skills page shows the fight's levels); the session's saved record replaces the sheet.</param>

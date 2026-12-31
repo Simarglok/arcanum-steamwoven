@@ -46,6 +46,7 @@ public sealed class AreaHoverOriginalTests
         string Text(CritterRecognition recognition) => MesText.Decode(ObjectDisplayName.Resolve(virgil, names.Catalog!, recognition).Message!, AreaHoverIndex.TextProfile).Text!;
         Assert.AreEqual(Text(CritterRecognition.NotRecognized), index.Name(virgil.Key));
         Assert.AreNotEqual(Text(CritterRecognition.Recognized), index.Name(virgil.Key));
+        Assert.AreEqual(Text(CritterRecognition.Recognized), AreaNpcSheet.NameOf(virgil, names.Catalog), "his sheet prints his own name, met or not");
         Console.WriteLine($"AREA hover PASS: names {loadMs} ms, drawn {drawn.Length}, click-through {drawn.Count(AreaHoverIndex.ClickThrough)}, pickable {index.Bodies.Count}, all named. Not original cursor parity.");
     }
 }
