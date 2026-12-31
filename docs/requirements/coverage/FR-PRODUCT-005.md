@@ -14,7 +14,7 @@ The Windows 11 x64 build: `./arcanum package win` (ARC-DEV-048) — export on th
 
 Installation from the offline GOG installer without Windows (ARC-DEV-074) was checked on macOS with the 1.0.7.4 installer.
 
-The first Play on an installation without `data/proto` builds the prototype files (ARC-DEV-069) and the map aggregates (ARC-DEV-082); the code does not depend on the OS (the .NET file API); checked on macOS, not run on Windows.
+The first Play on an installation without `data/proto` builds the prototype files (ARC-DEV-069) and the map aggregates (ARC-DEV-082); the code does not depend on the OS (the .NET file API); checked on macOS; nobody has reported a check of this step on Windows.
 
 The Steam depot import (ARC-DEV-3515) was checked by synthetic tests on macOS only.
 
@@ -24,7 +24,7 @@ Published builds (ARC-DEV-6398): a green night, or `./arcanum release` by hand, 
 
 ## Left
 
-The Windows build was never run on Windows, and Linux and handhelds are not packaged ([#1174](https://github.com/Simarglok/arcanum-steamwoven/issues/1174)); the owner's checks of the icon and of a real Steam download are [#3469](https://github.com/Simarglok/arcanum-steamwoven/issues/3469) and [#3516](https://github.com/Simarglok/arcanum-steamwoven/issues/3516). macOS stability: [#3541](https://github.com/Simarglok/arcanum-steamwoven/issues/3541).
+The Windows build has run on one Windows 11 device, a handheld PC (owner, 2026-12-30): the game started, the launcher's button updated it to a newer build, full screen worked, and the Crash Site, its cave and turn-based fights were played with the gamepad. Not reported from there: how the game folder was found, the first-start files, saving and loading, Smart App Control; a current build on another PC. An early build refused its first map on Windows 11 on 2026-10-29 because the installation had no prototype files ([prototype extraction](../../research/prototype-extraction.md)); the first Play builds them since ARC-DEV-069. Linux and handhelds have no package of their own ([#1174](https://github.com/Simarglok/arcanum-steamwoven/issues/1174)); the owner's checks of the icon and of a real Steam download are [#3469](https://github.com/Simarglok/arcanum-steamwoven/issues/3469) and [#3516](https://github.com/Simarglok/arcanum-steamwoven/issues/3516). macOS stability: [#3541](https://github.com/Simarglok/arcanum-steamwoven/issues/3541).
 
 The .NET 10 and Godot 4.8 moves are [#3853](https://github.com/Simarglok/arcanum-steamwoven/issues/3853) and [#3864](https://github.com/Simarglok/arcanum-steamwoven/issues/3864).
 
