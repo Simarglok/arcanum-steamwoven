@@ -215,6 +215,12 @@ the largest of the worn items' light sizes, each shrinking with its effective po
   lists it: its light comes from its own row (`ObjectLightReader.CritterPrimary`), for the created critters the AI host runs that are neither destroyed nor switched off (`AreaAiHost.CreatedLit`), and stands by the mover's pose, dead or alive; one in the
   party is lit as a companion. A recalculated light replaces it as any NPC's. In the installed data the scripts 30098 and 30121 and one monster generator make such critters; no summon and no random encounter does (an encounter row's basic number 27336 is file
   27356, which has no light). The stage `critter-light` makes one, kills it and destroys it (`created-critter-light`; `ARC_CREATED_LIGHT_CAPTURE`, a path prefix, saves a view).
+- **A creature whose first cell is outside the window (ARC-RENDER-6805, [ledger R6805](../research/ledger/ARC-RENDER-6805.md)).** The window's plan holds the lights of the rows of its nine sectors. A creature of the rows around them that has a body here (`AreaOutsideBodies`) or
+  is led by the hero is lit from its own row, as a created one, and a wisp among them glows (`AreaOutsideLights`); one that stays outside gives neither, its recalculated light included. The stage `outside-light` walks one of each into a window and loads
+  (`ARC_OUTSIDE_LIGHT_CAPTURE`, a path prefix, saves views).
+- **A creature that is gone (ARC-RENDER-6816, [ledger R6816](../research/ledger/ARC-RENDER-6816.md)).** The lights of a creature of the window's own rows go out when it is destroyed or switched off in play or moved to another map, and come back when it is
+  switched on (`AreaDarkCreatures`, `AreaObjectTargets.CreatureLightOut`); only the creatures that have a light are asked, and only when what decides who stands was written, so the map's lights are not bound again. One that its map data stores switched off
+  keeps its light, as in the original (R6816-1, R6816-5).
 - **Not drawn yet:** shadows; the NPC's light after the other callers of the recalculation (a barter, give or loot that moves a worn light item).
 
 ### Live light of a lit eye candy (ARC-MAGIC-1229, FR-LIGHT-011, ledger IW2–IW6)
@@ -237,7 +243,7 @@ and writes the slot back as no light when the run ends ([IW2–IW5](../research/
   the prototype (the disc's own saturated tone, radius 130 px, strength 0.9, lift 20 px), so every wisp on every map has it. It is **not** part of the Legacy carried lattice and not a saved light: only the relit look
   (`AreaRelight`, which is on exactly when HD is on, ARC-RENDER-2076, ARC-UI-2174) gets it, as extra lights appended to the carried lights of the relit upload (`TerrainViewerApp.WispRelitLights`, `TerrainCanvas.SetAreaRelitExtra`), in the same
   32-light list with the view-culling rule. A wisp's light stands at its row's T0 cell and offsets, and at the pose of the AI host's mover or the companion group once it moved (`AreaWispGlows.Place` over
-  `AreaCritterLights.Stand`, LT10); a dead or gone critter (read from the AI host; with no host built the row stays as the map has it) and a companion on another map have none; only core-scope rows count, as for the critters' lights. Legacy (HD off) is pixel-identical (smoke check: Legacy with the glow on and off differs by 0 pixels).
+  `AreaCritterLights.Stand`, LT10); a dead or gone critter (read from the AI host; with no host built the row stays as the map has it) and a companion on another map have none; the rows are those of the window's own sectors and those of the creatures from outside it (below), as for the critters' lights. Legacy (HD off) is pixel-identical (smoke check: Legacy with the glow on and off differs by 0 pixels).
   `ARC_RELIGHT_WISPS=off` and `ARC_RELIGHT_WISP_STRENGTH` (a factor, default 1) are tuning switches. Not ready: a wisp made at run time has no map row and no glow.
 - **After a load (ARC-MAGIC-1280).** The original writes the live light back into the object's fields at the save (LT11) and the sector load builds it again (LT4);
   Steamwoven saves the overlay runs ([saved runs](../architecture/saved-runs.md#overlay-runs-arc-magic-1280): the goals section holds the maintained Illuminate's looping eye candy

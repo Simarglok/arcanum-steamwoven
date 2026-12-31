@@ -51,7 +51,7 @@ internal static class AreaMapLoadOperation
         lap.Step("plan");
         // ARC-DATA-037: the map patch is applied under the session's data rules (Steamwoven by default).
         var data = arguments.DataRules ?? Arcanum.Data.Fixes.DataFixProfile.Steamwoven;
-        var created = centre is { } around ? AreaMapPlans.CreateWindow(stack, catalog, mapName, new(checked((int)around.X), checked((int)around.Y)), data: data)
+        var created = centre is { } around ? AreaMapPlans.CreateWindow(stack, catalog, mapName, new(checked((int)around.X), checked((int)around.Y)), data: data, places: arguments.AreaMapPlaces)
             : AreaMapPlans.Create(stack, catalog, mapName, data, surround);
         if (created.Status != AreaMapPlanStatus.Ready) throw new InvalidOperationException("AREA_MAP_PLAN_" + created.Status.ToString().ToUpperInvariant());
         var mapPlan = created.Plan!;

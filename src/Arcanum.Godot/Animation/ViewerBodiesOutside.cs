@@ -17,6 +17,9 @@ internal sealed partial class ViewerBodies
     /// <summary>The rows of those creatures the last sync of the ground bodies named; none while that sync was another window's.</summary>
     internal IEnumerable<AreaObjectRecord> OutsideRows => _client.AreaOverlay is { } shown && ReferenceEquals(_outsideOf?.Target, shown.Frames) ? _outside!.Named.Select(one => one.Row) : [];
 
+    /// <summary>How many they are; it only grows while a window is shown, so what was made of them is made again when it changes.</summary>
+    internal int OutsideCount => _client.AreaOverlay is { } shown && ReferenceEquals(_outsideOf?.Target, shown.Frames) ? _outside!.Named.Count : 0;
+
     /// <summary>Adds those bodies to <paramref name="bodies"/>. The art of each is read once per shown window. Returns whether one is new.</summary>
     internal bool AddOutsideBodies(AreaLoadResult area, GameSessionOwner session, Dictionary<AreaObjectKey, AreaDrawCommand> bodies)
     {

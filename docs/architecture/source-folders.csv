@@ -38,6 +38,7 @@ World,AreaCreationEditor.cs,Character
 World,AreaCritterArtFiles.cs,Animation
 World,AreaCritterFlags.cs,Objects
 World,AreaCritterLights.cs,Lighting
+World,AreaDarkCreatures.cs,Lighting
 World,AreaDeathCharges.cs,Combat
 World,AreaDefaultThrow.cs,Combat
 World,AreaDialog*.cs,Dialog
@@ -55,6 +56,7 @@ World,AreaFallenPoses.cs,Animation
 World,AreaFlatBodies.cs,Animation
 World,AreaOpenGroundMap.cs,Travel
 World,AreaOutsideBodies.cs,Animation
+World,AreaOutsideLights.cs,Lighting
 World,AreaOverlayPartRules.cs,Animation
 World,AreaPartOrder.cs,Animation
 World,AreaFireBurner.cs,Combat
@@ -158,6 +160,7 @@ World,AreaRandomSeed.cs,Randomness
 World,AreaReactionFacts.cs,Reaction
 World,AreaReading.cs,Story
 World,AreaRealSteps.cs,Clock
+World,AreaRecordedPlaces.cs,Maps
 World,AreaReputations.cs,Reputation
 World,AreaResidency.cs,Residency
 World,AreaResidentFrames.cs,Rendering
