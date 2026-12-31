@@ -52,7 +52,7 @@ themselves, and what a talk then brings is compared with the installed script. N
 | Perriman Smythe | 1646 | 2265 | | Jormund | 1381 | 3095 |
 | Tollo Underhill | 1647 | 2275 | | | | |
 
-The dog (2911, raise 3091) is not among the 13 and belongs to the companions' slice (#6925). Perriman and Sebastian were run as followers at the Crash Site, because frames in the centre of Tarant fail ([#6929](https://github.com/Simarglok/arcanum-steamwoven/issues/6929)).
+The dog (2911, raise 3091) is not among the 13 and belongs to the companions' slice (#6925). Perriman and Sebastian were run as followers at the Crash Site, because frames in the centre of Tarant failed when they were run ([#6929](https://github.com/Simarglok/arcanum-steamwoven/issues/6929), fixed since).
 
 ## Refused raises
 
@@ -68,7 +68,7 @@ A refused raise shows message 605 and the body stays dead. Each was tried twice,
 | A city woman of Caladon 2419, at (102641, 116868) | flag and raise script 2421 | 2419:1, a window |
 | A second 2419, at (102570, 116852) | raise script 2421 alone | 2419:1, a window |
 | A third woman of Caladon, no dialog | raise script 2421 (she has the flag against Reanimate only) | not run: she has nothing to say |
-| The receptionist 1059, centre of Tarant | flag | not run: #6929. The flag is read from the data. |
+| The receptionist 1059, centre of Tarant | flag | not run (#6929, fixed since). The flag is read from the data. |
 | Vollinger | raise script 2273 | general line |
 
 Over all maps 46 NPCs carry the flag that refuses Resurrect (critter flag 0x1000000, their prototype's counted), 35 of them the one that refuses Reanimate too (0x800000). Seven of the 46 have a dialog, those with "flag" above. Of the raise scripts in the data

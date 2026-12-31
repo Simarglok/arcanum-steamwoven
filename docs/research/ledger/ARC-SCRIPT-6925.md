@@ -57,7 +57,7 @@ Each has its issue: Loghaire's mark (#6933), Virgil's thanks and his return afte
   Sebastian (rumour 2139), Perriman (2209, by day). Flag 2091 takes Arronax's invulnerability off.
 - Every companion joins by a set-up and not by his story talk, with a hero of level 50 who shares his alignment and is liked. Neither death has a killer.
 - Weldo Rubin lives alone: he stays behind for the hero's alignment. For Gorgoth the beasts of the Void are dead but two.
-- Perriman comes with the hero to another place: at his own in Tarant a hidden critter stops the frame (#6929).
+- Perriman comes with the hero to another place: at his own in Tarant a hidden critter stopped the frame before #6929 was fixed.
 - Virgil after Caladon has flag 2449 and dialog 1712 set by hand. The way there is read, not run: script 2023 sends him away with that dialog and the first heartbeat script
   3092, which has him killed by script 3093 in the cellar of map 5023. He does not follow the hero then, so that death keeps dialog 1712; the row begins with him raised.
 - Each time one stays behind the reason is checked: the full party, for Weldo Rubin the alignment.

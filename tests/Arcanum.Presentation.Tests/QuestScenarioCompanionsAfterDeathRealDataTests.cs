@@ -46,7 +46,7 @@ public sealed class QuestScenarioCompanionsAfterDeathRealDataTests
         public bool NoOffer { get; init; }
         /// <summary>The hero's alignment it stays behind for: nobody else stands on its map who could fill the party.</summary>
         public int? Alone { get; init; }
-        /// <summary>It came with the hero to the place X, Y from another window of the main map. Perriman's own place in Tarant stops the frame (#6929).</summary>
+        /// <summary>It came with the hero to the place X, Y from another window of the main map. Perriman's own place in Tarant stopped the frame before #6929 was fixed.</summary>
         public bool Away { get; init; }
         /// <summary>What sets the stage of the story: the flags, and the rest by hand.</summary>
         public int[] Flags { get; init; } = [];

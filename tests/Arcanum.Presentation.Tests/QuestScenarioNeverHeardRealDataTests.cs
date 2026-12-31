@@ -37,7 +37,7 @@ public sealed class QuestScenarioNeverHeardRealDataTests
     public void The_spirit_of_a_companion_with_a_raise_only_says_the_general_line(string? map, int x, int y, int talk, int dying, int raised)
     {
         if (Root() is not { } root) return;
-        // Two whose town is the centre of Tarant (#6929) follow the hero at the Crash Site instead.
+        // Two whose town is the centre of Tarant, which stopped the frame before #6929 was fixed, follow the hero at the Crash Site instead.
         using var world = QuestWorld.Open(root, map ?? Main, map is null ? CrashSite : new CellCoord(x + 2, y), premade: "human-male");
         world.MakeCaster();
         foreach (var flag in new[] { 1050, 2616, 2158 }) world.SetFlag(flag, true); // the stages in which King Loghaire and Waromon appear
