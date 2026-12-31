@@ -28,7 +28,7 @@ internal static class AreaAiEmptyScene
         // Nothing flies: a shot or a throw lands at once, and no object takes a shot meant for a critter.
         LaunchThrown = null, LaunchShot = null, LaunchShotAtObject = null, ObjectTarget = null, ObjectStruck = (_, _, _, _, _) => { },
         // The hero stands idle in real time, wears nothing the scene knows and is not pushed.
-        HeroIdle = () => true, HeroRotation = () => null, HeroWorn = () => null, HeroItemCondition = _ => null, HeroPush = null, HeroCombatMode = () => SessionCombatModeContext.RealTime,
+        HeroIdle = () => true, HeroFallCut = () => false, HeroRotation = () => null, HeroWorn = () => null, HeroItemCondition = _ => null, HeroPush = null, HeroCombatMode = () => SessionCombatModeContext.RealTime,
         HeroTurnBased = () => false, FightMayBegin = () => true, HeroAutoAttack = () => false, FastTurnBased = () => false, NextTurnDecides = () => { }, ObserverStep = _ => null,
         // No window is open.
         ConversationPartner = () => null, HeroSwitchedOff = () => false, ConversationEnded = _ => { }, LootWindowOpen = () => false,

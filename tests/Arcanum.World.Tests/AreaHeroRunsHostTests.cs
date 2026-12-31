@@ -37,8 +37,8 @@ public sealed class AreaHeroRunsHostTests
         public bool HeroStandsUp => StandsUp;
         public bool MayWait = true;
         public bool HeroStateMayWait(bool getUp) => MayWait;
-        public bool Rises;
-        public bool HeroRisesForOrder() => Rises;
+        public HeroOrderRise Rises;
+        public HeroOrderRise HeroRisesForOrder() => Rises;
         public int DyingEnds;
         public void HeroDyingEnded() => DyingEnds++;
         public bool Walking(CellCoord destination) => Following == destination;
@@ -2085,14 +2085,25 @@ public sealed class AreaHeroRunsHostTests
     public void AnOrderInACutFallWaitsForTheGetUp()
     {
         using var f = new Fixture();
-        f.Feet.Rises = true;
+        f.Feet.Rises = HeroOrderRise.Rising;
         f.Host.Walk(Goal, false);
         f.Run(400);
         Assert.IsNotNull(f.Host.WalkRun, "the order stays on the table");
         Assert.AreEqual(0, f.Feet.Steps.Count + f.Feet.Plans.Count);
-        f.Feet.Rises = false;
+        f.Feet.Rises = HeroOrderRise.Stands;
         f.Run(400);
         Assert.IsTrue(f.Feet.Steps.Count > 0, "the hero stands and walks");
+    }
+
+    [TestMethod]
+    public void AnOrderWhoseGetUpIsRefusedEnds()
+    {
+        using var f = new Fixture();
+        f.Feet.Rises = HeroOrderRise.Refused;
+        f.Host.Walk(Goal, false);
+        f.Run(400);
+        Assert.IsNull(f.Host.WalkRun, "a run that waited on would hold the round for ever");
+        Assert.AreEqual(0, f.Feet.Steps.Count);
     }
 
     [TestMethod]

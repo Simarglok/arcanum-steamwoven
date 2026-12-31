@@ -54,7 +54,9 @@ public sealed class AreaHeroKnockdownTests
         public long Ms;
         public Arcanum.Session.GameSessionOwner? Session => session;
         public bool Settled = true;
-        public AreaKnockdownBody? Body => new(1, profile, Settled, 4, 4);
+        public int Facing = 4;
+        public ActorDiagnosticProfile? Body2;
+        public AreaKnockdownBody? Body => new(1, Body2 ?? profile, Settled, 4, Facing);
         public long Milliseconds => Ms;
         public bool ViolenceFilter => false;
         public Arcanum.Simulation.Goals.GoalRun? DownRun { get; set; }
@@ -220,17 +222,21 @@ public sealed class AreaHeroKnockdownTests
         if (!cut)
         {
             Assert.AreEqual(AreaKnockdownStage.Down, host.Stage, "the fall plays on behind the sheet");
-            Assert.IsFalse(host.RisesForOrder());
+            Assert.AreEqual(HeroOrderRise.Stands, host.RisesForOrder());
             return;
         }
         Assert.AreEqual((AreaKnockdownStage.Falling, ActorDiagnosticAction.FallDown, frame, 0), (host.Stage, host.Pose!.Value.Action, host.Pose.Value.Frame, live.Charges), "he stays on the frame, unasked");
         // A second knock-down is over at once and leaves him where he is (0x435A90 refuses the fall's art).
         Assert.IsTrue(host.FellDown);
-        Assert.IsTrue(host.RisesForOrder());
+        // Another facing turns the pose; another body keeps the frame.
+        live.Facing = 6; live.Body2 = Profile(true, true);
         live.Ms += 1; host.Tick();
-        Assert.AreEqual((AreaKnockdownStage.GettingUp, true, true), (host.Stage, host.LyingDown, host.RisesForOrder()), "the order waits for the get-up");
+        Assert.AreEqual((AreaKnockdownStage.Falling, 6, frame), (host.Stage, host.Pose!.Value.Octant, host.Pose.Value.Frame));
+        Assert.AreEqual(HeroOrderRise.Rising, host.RisesForOrder());
+        live.Ms += 1; host.Tick();
+        Assert.AreEqual((AreaKnockdownStage.GettingUp, true, HeroOrderRise.Rising), (host.Stage, host.LyingDown, host.RisesForOrder()), "the order waits for the get-up");
         live.Ms += 60_000; host.Tick();
-        Assert.AreEqual((AreaKnockdownStage.Standing, false, false), (host.Stage, host.LyingDown, host.RisesForOrder()), "and goes on when he stands");
+        Assert.AreEqual((AreaKnockdownStage.Standing, false, HeroOrderRise.Stands), (host.Stage, host.LyingDown, host.RisesForOrder()), "and goes on when he stands");
     }
 
     [TestMethod]

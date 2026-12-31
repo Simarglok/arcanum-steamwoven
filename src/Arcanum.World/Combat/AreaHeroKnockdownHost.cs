@@ -71,6 +71,8 @@ public sealed class AreaHeroKnockdownHost
 
     // An order found the hero in a cut fall and waits until it stands.
     private bool _risesForOrder;
+    // The facing of the last step in a cut fall.
+    private int? _cutFacing;
 
     public AreaHeroKnockdownHost(IHeroKnockdownLive live) => _live = live ?? throw new ArgumentNullException(nameof(live));
 
@@ -122,18 +124,28 @@ public sealed class AreaHeroKnockdownHost
             || _live.InTurnBasedRound && _live.Session.QueryCombatRound() is not { Actor.IsHero: true }) return false;
         _forcedDown = false;
         if (_knockdown.Stage == AreaKnockdownStage.Falling) _knockdown.Hold();
-        else if (_knockdown.Stage == AreaKnockdownStage.GettingUp || FellDown && !status.IsUnconscious) { _knockdown.Rebase(false, null); _live.GotUp(); }
+        else if (_knockdown.Stage == AreaKnockdownStage.GettingUp || FellDown && !status.IsUnconscious) StandAtOnce();
         else return true;
         LogStage(status, _live.Body?.Profile, FallCut ? "cut by the sheet" : "stood up by the sheet");
         return true;
     }
 
-    /// <summary>Whether an order's run waits for the hero of a cut fall to stand: the original's order nodes push the get-up when the fall's art shows (0x426F10), and the order goes on after it.</summary>
-    public bool RisesForOrder()
+    /// <summary>
+    /// What an order's run finds: the original's order nodes push the get-up when the fall's art shows (0x426F10), and the order goes on after it. A get-up that may not begin (0x42E590: not the hero's subturn, not active, or its action
+    /// points unpaid) ends the whole run, and its end node writes the standing art (ledger R6875-3).
+    /// </summary>
+    public HeroOrderRise RisesForOrder()
     {
-        if (FallCut) { _knockdown.LetRise(); _risesForOrder = true; }
-        return _risesForOrder;
+        if (FallCut && !_risesForOrder)
+        {
+            if (!MayGetUp()) { StandAtOnce(); return HeroOrderRise.Refused; }
+            _risesForOrder = true;
+            _knockdown.LetRise();
+        }
+        return _risesForOrder ? HeroOrderRise.Rising : HeroOrderRise.Stands;
     }
+
+    private void StandAtOnce() { _knockdown.Rebase(false, null); _risesForOrder = false; _live.GotUp(); }
 
     /// <summary>
     /// Whether the hero's fall or get-up can go on playing, so a knock-down or get-up run may keep waiting for it: an AREA map with a hero drawn, and for the get-up a hero that is active and, in a turn-based round,
@@ -189,7 +201,7 @@ public sealed class AreaHeroKnockdownHost
             _ms = now;
             if (down) LogStage(status, profile, "rebase");
         }
-        else if (!ReferenceEquals(_for.Profile, profile) && _knockdown.Lying)
+        else if (!ReferenceEquals(_for.Profile, profile) && _knockdown.Lying && !FallCut)
             // Another body (its ARTs read, armour changed): the lying hero keeps its stage on the new body's last fall frame.
             _knockdown.Rebase(down || _knockdown.Stage != AreaKnockdownStage.GettingUp, fall);
         _for = (session.Version.Owner, body.Generation, profile);
@@ -216,6 +228,9 @@ public sealed class AreaHeroKnockdownHost
         _ms = now;
         var settled = body.Settled;
         if (!_knockdown.Lying && down && settled) _octant = body.Facing;
+        // A turn of the hero in a cut fall (goal 53, 0x42C440) turns the art it shows.
+        if (FallCut && _cutFacing is { } facing && facing != body.StandingFacing) _octant = body.StandingFacing;
+        _cutFacing = FallCut ? body.StandingFacing : null;
         var wasLying = _knockdown.Lying;
         var stage = _knockdown.Stage;
         // Ledger R6321-1 (0x4B58C0): the raise writes the standing art first: no get-up plays and no action points are paid.
@@ -223,7 +238,8 @@ public sealed class AreaHeroKnockdownHost
         if (DiedInFall(status) && (wasLying || settled)) _knockdown.Rebase(true, fall);
         // A faint gets up by its recovery (UC2), whatever cut its fall.
         if (status.IsUnconscious) _knockdown.LetRise();
-        _knockdown.Tick(elapsed, down, settled, MayGetUp, fall, getUp);
+        // The order that gets a cut fall up has paid for it already.
+        _knockdown.Tick(elapsed, down, settled, _risesForOrder && FallCut ? () => true : MayGetUp, fall, getUp);
         if (!wasLying && down) _live.StopHeroForKnockdown();
         if (_knockdown.Stage is AreaKnockdownStage.Standing or AreaKnockdownStage.Down) _risesForOrder = false;
         if (_knockdown.Stage != stage) LogStage(status, profile, "tick");

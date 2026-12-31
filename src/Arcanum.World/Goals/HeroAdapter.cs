@@ -145,7 +145,7 @@ public interface IHeroPorts
     bool HeroFellDown => false;
     bool HeroStandsUp => true;
     /// <summary>An order's run waits for a hero that gets up from a cut fall.</summary>
-    bool HeroRisesForOrder() => false;
+    HeroOrderRise HeroRisesForOrder() => HeroOrderRise.Stands;
     bool HeroStateMayWait(bool getUp) => false;
     void HeroDyingEnded() { }
     void IdleRestart(GoalHandle ending) { }
@@ -715,7 +715,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public void HeroFalls(bool on) => Ports.HeroFalls(on);
     public bool HeroFellDown => Ports.HeroFellDown;
     public bool HeroStandsUp => Ports.HeroStandsUp;
-    public bool HeroRisesForOrder() => Ports.HeroRisesForOrder();
+    public HeroOrderRise HeroRisesForOrder() => Ports.HeroRisesForOrder();
     public bool HeroStateMayWait(bool getUp) => Ports.HeroStateMayWait(getUp);
     public void HeroDyingEnded() => Ports.HeroDyingEnded();
     public void IdleRestart(GoalHandle ending) => Ports.IdleRestart(ending);

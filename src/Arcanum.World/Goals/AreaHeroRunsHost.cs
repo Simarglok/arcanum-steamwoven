@@ -40,7 +40,7 @@ public interface IAreaHeroRunsViewer
     /// <summary>ARC-DEV-189: the hero stands on its feet (the get-up has played, or nothing lies).</summary>
     bool HeroStandsUp { get; }
     /// <summary>The hero lies in a fall its sheet cut: the order's run waits while it gets up (<see cref="AreaHeroKnockdownHost.RisesForOrder"/>).</summary>
-    bool HeroRisesForOrder() => false;
+    HeroOrderRise HeroRisesForOrder() => HeroOrderRise.Stands;
     /// <summary>The walk's end node: stops the route that follows <paramref name="destination"/> or the step the walk gave it (nothing when it follows another goal or none).</summary>
     void StopWalking(CellCoord destination, string why);
     /// <summary><see cref="StopWalking"/> for a far walk stopped under way (<see cref="IAiHeroWalkWorld.StopRoute"/>): no window move hands the far goal on afterwards.</summary>
@@ -984,7 +984,11 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         }
         if (!IsHeroWalk(run) && !IsHeroTalk(run) && !IsHeroUse(run) && !IsHeroPickup(run) && !IsHeroAttack(run) && !IsHeroThrow(run) && !IsHeroCast(run) && !IsHeroSkill(run) && !IsHeroItemUse(run)) return SessionGoalStepAnswer.End;
         // 0x426F10, ledger R6875-1: an order given to a hero in a cut fall gets it up first and then goes on.
-        if (_viewer.HeroRisesForOrder()) return SessionGoalStepAnswer.After(AiExecutorRules.HeroRoutePollMs);
+        switch (_viewer.HeroRisesForOrder())
+        {
+            case HeroOrderRise.Rising: return SessionGoalStepAnswer.After(AiExecutorRules.HeroRoutePollMs);
+            case HeroOrderRise.Refused: return EndRefusedOrder(run);
+        }
         Steps++;
         // ARC-DEV-149 (MIG13 S10b-2b): the walk is stepped by the table's nodes over the hero ports (goals 3 and 4 plan, goal 5 takes the steps on the hero's body); a far goal is handed to the route follower, and the run
         // lives while the route follows it.
@@ -1000,6 +1004,15 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         if ((IsHeroUse(run) || IsHeroPickup(run) || IsHeroItemUse(run)) && stepped.Answer.NextDelayMs is null && stepped.Step?.Reason == AiExecutorReason.WindowEndsRun && run.Bottom.Target is { } behind) _viewer.HeroClickWindowEnds(run.Bottom.Goal, behind);
         if (stepped.Answer.NextDelayMs is null && stepped.Step?.Reason == AiExecutorReason.StepHeld) TellHeld(run);
         return stepped.Answer;
+    }
+
+    // 0x423560: a refused begin of the pushed get-up kills the order's run with its end nodes.
+    private SessionGoalStepAnswer EndRefusedOrder(GoalRun run)
+    {
+        RouteEnds++; _restartAfterStep = true;
+        if (IsHeroAttack(run) && run.Bottom.Target is { } attacked) _viewer.AttackEnds(attacked, AiExecutorReason.ActionRefused);
+        EndNodes(new(run, GoalEndKind.Killed, [], 0), "ROUTE_STOPPED_BY_GOAL_END");
+        return SessionGoalStepAnswer.End;
     }
 
     private void TellHeld(GoalRun run)
