@@ -1597,7 +1597,7 @@ public sealed class AreaConversationState : IDialogStateQueryPort, IDialogComman
     internal SessionReactionResult BeginReaction(int speaker) =>
         _session.BeginReactionConversation(_session.Version, _entities[speaker], NpcFactsFor(speaker));
 
-    /// <summary>The talk opened: the hero and the speaker are hidden no more (0x567460, ledger ST4).</summary>
+    /// <summary>The talk opened: the hero and the speaker are hidden no more (ledger ST4, R6945-1).</summary>
     internal void EndConcealment(int speaker) => _session.EndConcealmentForDialog(_session.Version, _entities[speaker]);
 
     /// <summary>ARC-WORLD-043: closes the speaker's reaction conversation slot; the value moves to the remembered slot.</summary>

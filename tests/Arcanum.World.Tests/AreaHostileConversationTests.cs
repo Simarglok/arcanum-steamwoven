@@ -109,6 +109,9 @@ public sealed class AreaHostileConversationTests
         using var f = AreaReactionConversationTests.Fixture.Create(greetingEnds ? "{1}{g:9 fl 2}{}{}{}{}{}" + "{2}{Go away.}{}{}{}{}{}" : Dialog, npc: true, hero: true);
         var session = f.Session;
         if (greetingEnds) f.Host.GreetingTexts = new AreaGreetingTexts(AreaGreetingTextsStatus.Ready, GeneratedDialogFiles.Create(new MesFile?[GeneratedDialogFiles.Count]), new MesFile?[4], "synthetic");
+        // A greeting reads the NPC's stored stats: the invented NPC of the AI host's tests lends its fields, the speaker keeps its own script slots.
+        using var stats = AreaAiHostRebindTests.Open();
+        var speaker = f.Speaker with { Row = f.Speaker.Row with { EffectiveFields = [.. stats.RowB.EffectiveFields.Where(field => field.Slot != 31), .. f.Speaker.Row.EffectiveFields.Where(field => field.Slot == 31)] } };
         // The speaker is hidden because it follows the hidden hero; the hostile answer is forced.
         foreach (var npc in new[] { f.Entity, follower })
             Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, npc).Disposition, npc);
@@ -120,7 +123,7 @@ public sealed class AreaHostileConversationTests
         var hiddenWhenAsked = false;
         f.Host.NpcHostile = _ => { hiddenWhenAsked = all.All(session.IsConcealed); return hostile; };
 
-        var start = f.Host.Begin(f.Speaker);
+        var start = f.Host.Begin(speaker);
 
         Assert.AreEqual(AreaConversationStartStatus.Started, start.Status, start.Detail);
         Assert.IsTrue(hiddenWhenAsked, "the hostile answer is asked while everybody is still hidden");
