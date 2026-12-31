@@ -15,7 +15,7 @@ import unittest
 from unittest.mock import patch
 from tools.local_dev import gamepad_export_gates as gates
 from tools.local_dev import run_queue
-from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
+from tools.local_dev.hang_guard import HANG_GUARD_SECONDS, started_popen
 
 HEAD = 'a' * 40
 
@@ -219,10 +219,11 @@ class GamepadGateProcessGroupTests(unittest.TestCase):
         return code, log
 
     def test_timed_out_gate_ends_the_grandchild(self):
-        with patch.object(gates, 'GATE_BUDGET_SECONDS', 5):  # the limit this test checks, not a hang guard
+        # The limit this test checks, not a hang guard; it begins once the grandchild runs.
+        with patch.object(gates, 'GATE_BUDGET_SECONDS', 1), patch.object(gates.subprocess, 'Popen', started_popen(self.marker)):
             code, log = self.gate('sleeps')
         self.assertEqual(code, 124)
-        self.assertIn(b'GAMEPAD_GATE_TIMEOUT_5s', log)
+        self.assertIn(b'GAMEPAD_GATE_TIMEOUT_1s', log)
 
     def test_killed_child_gate_ends_the_grandchild(self):
         self.assertEqual(self.gate('killed')[0], -signal.SIGKILL)
