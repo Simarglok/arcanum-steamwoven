@@ -18,7 +18,8 @@ public partial class ViewerToolsApp
     // carried session records it there. Then, when the arrival map has a jump point, walk onto it by a ground click.
     // ARC-WORLD-038 (with a session): F7 next to the exit and F8 a step away come back to the saved cell on this map; after
     // a transfer to another map (and its jump smoke), F8 loads the saved map again with the actor on the saved cell. Uses a
-    // temporary slot.
+    // temporary slot. The hero is saved off its tile's centre (ledger WO10): the change of map stands it on the centre, the load of the other map's
+    // save at the saved offset.
     private async Task RunAreaMapTransferSmokeAsync()
     {
         var simulatedFocus = _worldFocusSimulationForSelfTest; var focused = _worldFocused; var testTime = _worldTestTime;
@@ -43,6 +44,7 @@ public partial class ViewerToolsApp
             {
                 quickDirectory = ViewerAutomatedStorage.TempFolder("arc-world-038-");
                 _saveLibraryForSelfTest = new(quickDirectory);
+                StandHeroOffCentreForSmoke(SavedHeroOffset);
                 QuickKey(Key.F7);
                 if (_quickSaveStatus?.StartsWith("F7 quick saved", StringComparison.Ordinal) != true) throw new InvalidOperationException("AREA_MAP_QUICK_SAVE " + _quickSaveStatus);
                 saved = true;
@@ -56,6 +58,7 @@ public partial class ViewerToolsApp
             if (transfers.Pending is not { } pending) throw new InvalidOperationException("AREA_MAP_TRANSFER_USE_NOT_ACCEPTED " + _areaUseStatus);
             // An item on the game cursor goes back before the old map goes, with its drop sound (ARC-UI-6493).
             var heldAtExit = _areaSession is { } leaving ? HoldForPutBackSounds(leaving) : null;
+            StandHeroOffCentreForSmoke(LeavingHeroOffset); // the use's end centred it: the arrival below is what must
             AreaSmokeFrame();
             if (heldAtExit is not null) RequireHeardItemSounds("an exit with an item on the game cursor", $"drop {heldAtExit}");
             GD.Print($"ARC-UI-6493 put back at an exit: {heldAtExit ?? "not driven (nothing to lift)"} sameMap={pending.SameMap}");
@@ -70,6 +73,7 @@ public partial class ViewerToolsApp
             var at = arrived.Chart.ToWorld(arrived.State.CommittedCell);
             if (at != pending.Arrival) throw new InvalidOperationException($"AREA_MAP_TRANSFER_ARRIVAL {at} {pending.Arrival}");
             RequireViewRests("an exit to " + (pending.SameMap ? "the same map" : "another map"));
+            RequireHeroOffset("a change of map", (0, 0));
             if (session is not null && (!ReferenceEquals(_areaSession, session) || _areaSession.QueryActor().Map.RuntimeMap != pending.To.Runtime
                 || _areaSession.QueryActor().Cell.X != pending.Arrival.X || _areaSession.QueryActor().Cell.Y != pending.Arrival.Y))
                 throw new InvalidOperationException("AREA_MAP_TRANSFER_SESSION_NOT_CARRIED");
@@ -119,6 +123,9 @@ public partial class ViewerToolsApp
                     || _areaSession is null || ReferenceEquals(_areaSession, carried) || _areaSession.QueryActor().Map.RuntimeMap != map.RuntimeMap
                     || _areaSession.QueryActor().Cell.X != map.Chart.ToWorld(near).X || _areaSession.QueryActor().Cell.Y != map.Chart.ToWorld(near).Y)
                     throw new InvalidOperationException($"AREA_MAP_QUICK_LOAD_OTHER_MAP map={_readyMapName} status={_quickSaveStatus} use={_areaUseStatus}");
+                RequireHeroOffset("a load of another map's save", SavedHeroOffset);
+                GD.Print($"ARC-DEV-5816 native-smoke hero-offset-map PASS offset={_worldActor.Rest} from={pending.To.Name} to={from}");
+                StandHeroOffCentreForSmoke((0, 0)); // the stages after this one start on the centre
                 // ARC-WORLD-037: a companion the follow smoke joined comes back with the save.
                 if (_smokeCompanion is { } joined && _areaCompanions?.Companions.Any(c => c.Entity == joined) != true)
                     throw new InvalidOperationException("AREA_MAP_QUICK_LOAD_COMPANION_MISSING " + _areaCompanions?.Status());
@@ -151,6 +158,24 @@ public partial class ViewerToolsApp
             _saveLibraryForSelfTest = null; _quickKeys.Reset();
             if (quickDirectory is not null) try { System.IO.Directory.Delete(quickDirectory, recursive: true); } catch (System.IO.IOException) { }
         }
+    }
+
+    // Two different places inside the tile, so that a check names the one that came back.
+    private static readonly (int X, int Y) SavedHeroOffset = (17, -9), LeavingHeroOffset = (-13, 6);
+
+    private void StandHeroOffCentreForSmoke((int X, int Y) offset)
+    {
+        _worldActor.OffCentreStand = (offset, null);
+        PublishWorldSelection();
+    }
+
+    // The hero stands at the offset inside its tile, and its body is drawn and lit there.
+    private void RequireHeroOffset(string after, (int X, int Y) offset)
+    {
+        var drawn = (_readyActorInput!.InstanceOffsetX, _readyActorInput.InstanceOffsetY);
+        if (_worldActor.Rest == offset && drawn == (offset.X, offset.Y)) return;
+        GD.Print($"ARC-DEV-5816 hero-offset smoke FAIL: after {after} the hero stands at {_worldActor.Rest} and is drawn at {drawn}, not at {offset}");
+        throw new InvalidOperationException("AREA_HERO_OFFSET_SMOKE_FAILED");
     }
 
     // ARC-DEV-204 (B16, SM13): a script's fade-and-teleport on the shown map (the flags 0x6: the fade-out and the fade-in), made from the transfer

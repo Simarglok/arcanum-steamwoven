@@ -2499,7 +2499,7 @@ and layout (below), the other windows the project's.
   stages run on the published scene. Known difference: the menu's own music is played through the start scene's session, so it starts when the start map is
   loaded (at New Game) and the main window is silent before; a follow-up is needed to play it without a scene. Smoke: the `menu` stage checks the
   held choices as above, then loads of another map that fail over a scene (`failed-load-over-scene`, ARC-UI-6272: the load window in play and in the main menu, Last Save, the
-  running game whole with a follower, then a load that succeeds), loads that fail before a scene (`failed-load-before-scene`: a damaged save, a map that does not load), and Last Save pressed while
+  running game whole with a follower and the hero off its tile's centre, then a load that succeeds), loads that fail before a scene (`failed-load-before-scene`: a damaged save, a map that does not load), and Last Save pressed while
   no scene stands (`last-save-before-scene`).
 - **Original look (ARC-UI-058,** [plan](../ui/original-windows.md#main-menu-done-arc-ui-058),
   [ledger MW1–MW6](../research/ledger/ui-audio.md#menu-window-art-arc-ui-058); `AreaMenuArtLayout`, `AreaArtFont`, `AreaMenuArtView`):

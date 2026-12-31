@@ -256,6 +256,7 @@ STAGE_ALSO_PASS = {
         "ARC-WORLD-037 native-smoke carry PASS",
         "ARC-WORLD-5873 native-smoke joiner-place PASS",
         "ARC-WORLD-6380 native-smoke casting-companion PASS",
+        "ARC-DEV-5816 native-smoke hero-offset-map PASS",
     ),
     "follower-home": (
         "ARC-COMBAT-5673 native-smoke visitor-stun PASS",
