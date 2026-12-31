@@ -189,31 +189,39 @@ public sealed partial class AreaAiHost
         return beds.Occupancy.Occupant(bed) is { } occupant && occupant != Pc ? occupant : null;
     }
 
-    // An attack that does not fly sends its event before the check (0x4B3170), so a sleeper it takes out of the bed is awake to the check (ARC-COMBAT-6470). Whether it is a backstab was settled while it slept (the context builder 0x4B2210).
-    private SessionNpcAttack WokenBeforeCheck(string attacker, string target, SessionNpcAttack attack)
+    // The attack event of a blow that does not fly comes before the check and the damage (0x4B3170), and its turn of an idle victim to the attacker is finished by the interrupt of the fall or the death (0x42C650), so a critter that
+    // one blow fells lies facing its attacker. The event itself is handled after the strike here, when the felled one turns no more; the backstab was settled before the turn (0x4B2210).
+    private void TurnBeforeCheck(string attacker, string target)
     {
-        if (target == Pc || !Sleeping(target) || attack.AttackerWorn?.GetValueOrDefault(Arcanum.Simulation.Equipment.EquipmentSlot.Weapon)?.MissileArt is not null) return attack;
-        var asleep = WhileAsleep(attack.Backstab);
-        if (!EventWakes(attacker, target)) return attack;
-        return NpcAttackOf(attacker, target, attack.Flight) is { } awake ? awake with { Backstab = asleep } : attack;
+        if (target != Pc && HostilityRules.AttackEvent(this, attacker, target, AttackEventFlags.None).TurnsVictim) StartTurn(target, attacker);
     }
 
-    /// <summary>The same for the hero's blow that does not fly at the critter <paramref name="target"/>: a sleeper the attack event takes out of its bed is up before the check, and what decides the backstab (<paramref name="backstab"/>) is returned as it was while it slept.</summary>
+    // An attack that does not fly and has its ammunition sends its event before the check (0x4B3170), so a sleeper it takes out of the bed is awake to the check (ARC-COMBAT-6470). Whether it is a backstab was settled while it slept (the context builder 0x4B2210).
+    private SessionNpcAttack WokenBeforeCheck(string attacker, string target, SessionNpcAttack attack)
+    {
+        if (target == Pc || attack.AttackerWorn?.GetValueOrDefault(Arcanum.Simulation.Equipment.EquipmentSlot.Weapon)?.MissileArt is not null || NpcShotSupply.Lacks(_session, attack)) return attack;
+        var before = Settled(attack.Backstab);
+        if (Sleeping(target) && EventWakes(attacker, target) && NpcAttackOf(attacker, target, attack.Flight) is { } awake) attack = awake;
+        TurnBeforeCheck(attacker, target);
+        return attack with { Backstab = before };
+    }
+
+    /// <summary>The same for the hero's blow that does not fly at the critter <paramref name="target"/>: a sleeper the attack event takes out of its bed is up before the check, an idle victim has turned to the hero, and what decides the backstab (<paramref name="backstab"/>) is returned as it was before both.</summary>
     public SessionBackstabFacts? WokenBeforeHeroCheck(string target, SessionBackstabFacts? backstab)
     {
-        if (!Sleeping(target)) return backstab;
-        var asleep = WhileAsleep(backstab);
-        EventWakes(Pc, target);
-        return asleep;
+        var before = Settled(backstab);
+        if (Sleeping(target)) EventWakes(Pc, target);
+        TurnBeforeCheck(Pc, target);
+        return before;
     }
 
     private bool EventWakes(string attacker, string target) => HostilityRules.AttackEvent(this, attacker, target, AttackEventFlags.None).WakesVictim && WakeFromBed(target);
 
-    private static SessionBackstabFacts? WhileAsleep(SessionBackstabFacts? facts)
+    private static SessionBackstabFacts? Settled(SessionBackstabFacts? facts)
     {
         if (facts is null) return null;
-        var perceives = facts.TargetPerceivesAttacker();
-        return facts with { TargetPerceivesAttacker = () => perceives };
+        var (faces, perceives) = (facts.TargetFacesAttacker(), facts.TargetPerceivesAttacker());
+        return new(() => faces, () => perceives);
     }
 
     // SWB17 (0x4AD0B0, 0x4AD140): looks for a bed at the night standpoint and, when there is none or its occupant is not the NPC, at the day standpoint; when neither holds the NPC it does nothing, else the unseat.

@@ -80,7 +80,7 @@ public sealed class AreaCreatedCritterArtTests
             Assert.IsTrue(load.Pose!.FlipX);
             Assert.AreEqual(4 - 1 - 1, load.Pose.HotX, "width - hotX - 1");
             Assert.AreEqual(7, load.Pose.Key.Group, "rotation 1 draws group 7");
-            Assert.IsTrue(load.Visual!.Mirrored, "the visual is a map NPC's: mirrored for a facing of 1 to 3, with the unmirrored hotspot");
+            Assert.IsTrue(load.Visual!.Mirrored, "the visual is a map NPC's: mirrored for a facing of 1 to 3, with the hotspot its file names");
             Assert.AreEqual(1, load.Visual.HotX);
             Assert.AreEqual((1, 7), (load.Visual.NominalFacing, load.Visual.SourceGroup), "source group 8 - 1");
         });

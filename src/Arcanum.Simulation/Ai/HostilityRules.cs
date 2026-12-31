@@ -24,6 +24,9 @@ public static class HostilityRules
     /// <summary>A decoy fools an NPC of intelligence below 5; a smart NPC refuses it as a target.</summary>
     public const int DecoyIntelligence = 5;
 
+    /// <summary>The name number (object field 22, the internal name) that makes a critter the decoy (0x4AF800, 0x4AB990, 0x4AB460, 0x4AABE0, 0x4A9650).</summary>
+    public const int DecoyName = 6719;
+
     /// <summary>A surrendered NPC rolls to calm down at this hit-point percent or more, on 1 in <see cref="SurrenderCalmSides"/>.</summary>
     public const int SurrenderCalmHealth = 80, SurrenderCalmSides = 500;
 

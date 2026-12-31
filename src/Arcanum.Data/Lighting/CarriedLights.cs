@@ -24,6 +24,9 @@ public static class CarriedLightRules
     /// <summary>The light ART number every carried light uses (LT12).</summary>
     public const int ArtNumber = 1;
 
+    /// <summary>The ART id of a carried light: frame 0, rotation 0.</summary>
+    public const uint ArtId = (9u << 28) | ((uint)ArtNumber << 19);
+
     /// <summary>The colour of a carried light of a size (LT12): extra large (244, 255, 255), large (255, 214, 172), medium
     /// (236, 138, 85), small (167, 88, 58); a critter without a worn light has none.</summary>
     [OriginalFunction(0x45FA70, OriginalFunctionScope.Partial)]
@@ -63,6 +66,6 @@ public static class CarriedLightRules
         if (carried.Size == CarriedLightSize.None || !Enum.IsDefined(carried.Size)) throw new ArgumentException("A carried light needs a size.", nameof(carried));
         var sector = new AreaSectorCoordinate(carried.X >> 6, carried.Y >> 6).Packed;
         return new StationaryLight(sector, -1, carried.X, carried.Y, carried.OffsetX, carried.OffsetY, StationaryLightFlags.None,
-            (9u << 28) | ((uint)ArtNumber << 19), Color(carried.Size), "carried") { SourceKind = LightSourceKind.Fire };
+            ArtId, Color(carried.Size), "carried") { SourceKind = LightSourceKind.Fire };
     }
 }

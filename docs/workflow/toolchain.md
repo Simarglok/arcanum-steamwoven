@@ -488,6 +488,7 @@ history held about 500 runs of such copies of one template).
   | H13 cursors | `ARC_AREA_CURSOR_CAPTURE=PATH.png` | `hover` (hero, main map); the cursor art sheet composed from the game's art (the framebuffer holds no cursors): one row per art, its frames left to right, a red cross on each hot point; prints `cursor sheet NONE` without the game folder | `PATH.png` |
   | H14 hidden-interface compact UI | `ARC_AREA_LIFE_CAPTURE=PREFIX` | `life` (hero, main map); the bars off, only the compact life panel | `PREFIX-compact.png` |
   | Explosive Decoy | `ARC_AREA_DECOY_CAPTURE=PREFIX` | `created-critter` (hero, main map); the thrown item on the ground, the decoy among three people, its blast, what is left | `PREFIX-item.png`, `PREFIX-decoy.png`, `PREFIX-blast.png`, `PREFIX-spent.png` |
+  | Illuminated Decoy | `ARC_AREA_LIT_DECOY_CAPTURE=PREFIX` | `created-critter` (hero, main map), at a night hour; the item on the ground, the decoy as a companion with its light, the same after a walk | `PREFIX-item.png`, `PREFIX-decoy.png`, `PREFIX-walked.png` |
   | G04 See Contents (mode 4) | `ARC_AREA_CONTENTS_CAPTURE=PATH.png` | `item-aim` (hero, `--sector 1409,1314`, the town); the Identify-container step; nothing saved, silently, when the town has no container or the window is not in the art look (run with `ARC_AREA_WINDOW_ART=legacy`) | `PATH.png` |
   | G10 NPC character sheet of the dialog | `ARC_AREA_SHEET_CAPTURE=PATH.png` | `map` (hero, main map; not together with `bar`, which reads the same variable as a folder) | `PATH-npc.png`, `PATH-npc-spells.png`, `PATH-npc-schemes.png` |
   | M02 single-player menu, M03 new-game menu | `ARC_AREA_MENU_CAPTURE=PATH.png` | `menu` (`--main-menu`, main map) | `PATH.png` (main window), `PATH-before.png`, `PATH-single.png`, `PATH-newgame.png` |
@@ -972,8 +973,9 @@ severity in its docstring; `fail` fails, `warn` is named only:
 | `repeated-refused-talk` | warn | 3 | the same `dialog start refused` reason for one script |
 | `dialog-without-node` | fail | 1 | a dialog window opened with phase Ended or Failed |
 | `swallowed-host-error` | warn | 1 | an error of a host (a script, a sink, a notice) the session caught and went on from: one hit per hook, place in the session, kind of error and method that threw |
+| `engine-fence-timeout` | fail | 1 | the engine error `timeout waiting for fence`: Godot's Metal driver went on without the GPU, so pictures and textures after it cannot be trusted (#6722) |
 
-The lines of the last rule come from `SessionHostErrors` in `src/Arcanum.Session`, the one helper of the session's catches around a
+The lines of `swallowed-host-error` come from `SessionHostErrors` in `src/Arcanum.Session`, the one helper of the session's catches around a
 host's call: the answer of the call is the same as without it, only the log line `ARC-DEV-5903 host-error hook=... in=... error=... at=...
 message=...` is added. A host may refuse by throwing, so a hit is read before it is called a defect. `SessionHostErrorTests` fails
 for a new catch in the session that can take a host's plain bug and does not use the helper. The tests print the same lines into
@@ -985,7 +987,10 @@ their output, and `./arcanum smoke data-checks` lists them ([the regular run](co
 The smoke runner applies the rules to the log of every step: each hit is printed as `watchdog: STEP: ...` after the step and
 again in the summary, and a fail hit turns a passed step into a failure (exit 4, reason `log watchdog: RULE xN`). A rule that
 hits on clean main is lowered to `warn` in `WARN_ONLY` with its issue until the defect is fixed. The playtest triage runs it
-on every owner log ([triage](owner-checks.md#triage-both-channels-together)). Tests: `python3 -B -m unittest tools.local_dev.test_log_watchdog`.
+on every owner log ([triage](owner-checks.md#triage-both-channels-together)). A step whose only fail hits are
+`engine-fence-timeout` runs once more (a loaded GPU may cause one): the summary names both runs, and a second hit fails the step. A single
+stage that `--retry` runs by itself is not repeated for it. When a stage of the step fails too, the step fails, no stage of that
+process counts as passed for `verify-pr`, and the failure is never called order-dependent. Tests: `python3 -B -m unittest tools.local_dev.test_log_watchdog`.
 
 **Whole-session counters in a report (ARC-DEV-4315).** A Ctrl+B report's `log.txt` holds only the last 120 s, and the full
 `godot.log` rotates away, so a pattern from earlier in the session was invisible to the watchdog. The viewer therefore runs the
@@ -997,7 +1002,8 @@ twice. One source of truth: `tools/local_dev/log_watchdog_rules.json` holds the 
 Python rules read it and the viewer embeds it. Drift is prevented by `log_watchdog_vectors.json` (synthetic sessions with the
 expected rule, severity and count), which `test_log_watchdog.py` and the viewer's `SessionWatchdogTests` both judge, and by a
 test that the section row the viewer writes is the row the Python parser reads. A new rule needs its JSON entry, its Python check
-and its `SessionWatchdog` counter (a test fails for a rule without one) and a vector. The counters reset like the Python rules
+and its `SessionWatchdog` counter (a test fails for a rule without one) and a vector. A rule over the engine's own errors, which the
+game's counters do not see, goes into `LOG_RULES` of `log_watchdog.py` instead and not into the JSON (ARC-DEV-6725). The counters reset like the Python rules
 (a process start or a built AI host); a save load does not reset them (the limit above). The vectors compare the set of rule, severity
 and count; the game counts `dialog-without-node` as one row (the first line's detail), the Python rule lists one hit per line.
 
@@ -1551,6 +1557,14 @@ test places the pointer. The hotkey bar smoke checks
 the gate: a mouse move parsed as the system's while slot 2 shows its hint keeps the hint (without the gate this fails
 every time; with it the cast stage passed 6 of 6 and the bar stage 4 of 4).
 
+The gate keeps the machine's key events out in the same way ([#6778](https://github.com/Simarglok/arcanum-steamwoven/issues/6778)): a key
+event passes only with the test device, so a test that parses a key through `Input.ParseInputEvent` sets `AutomatedPointerGate.TestDevice`
+(events pushed into the viewport do not pass the gate). A key takes the pad out of hand, and the next press of a test's pad then only takes it back:
+one key during `Carry` of the stage `pad` lost exactly one press of the D-pad. Whether a key was behind the failure of 2026-12-30 is not known, since
+its log is gone; the step now names each change of the device in hand when a press moves nothing. The stage parses a key as the machine's and
+checks that the next press counts. The state of the keys that Godot keeps (`Input.IsKeyPressed`: Shift, Ctrl, Alt, the arrows) is set before the gate and is
+not filtered. In play this loss needs the mouse or a key, by the rule of [the device in hand](../input/controller-schemes.md).
+
 The bar smoke's first button hover (the Character button, `ARC-UI-018 bar smoke FAIL hover: '' frame 0` once in a rolling
 run, ARC-UI-3108) no longer trusts the hover state read right after the move: it waits up to 30 more frames, pushing the same
 motion again (nudged by a pixel and back), and prints `ARC-UI-3108 bar smoke Character hover seen after N extra frames`.
@@ -1857,7 +1871,7 @@ machines for every push to `main` and to a task branch (`ARC-*`, `arc-*`), `ubun
 | `dotnet` | `root-tests` | locked restore, build and `TestCategory!=RealData` tests of the root solution, with FFmpeg installed |
 | `dotnet-viewer` | `viewer-tests` | the same for `tests/Arcanum.TerrainViewer.Tests`, the third project of the [viewer tests gate](#viewer-tests-gate-arc-dev-4303) |
 | `dotnet-viewer`, after it | `headless-self-test` | build, import and `--self-test` of the viewer with the pinned Godot, headless |
-| `tooling` | `docs`, `tooling` | `tools/docs_check.py`; the `dat_probe.py` and `oracle.py` self-tests; 94 modules of `run_tests.py`, with ImageMagick installed |
+| `tooling` | `docs`, `tooling` | `tools/docs_check.py`; the `dat_probe.py` and `oracle.py` self-tests; the `tooling` modules of `run_tests.py`, with ImageMagick installed |
 | `tooling-ui` | `tooling-ui` | 36 modules of `tools/steamwoven_ui`, so that both tooling jobs take about as long |
 
 A failure in a job makes every check of that job red, and `github-tests` names the step.
@@ -1921,6 +1935,10 @@ a checkout has CRLF line ends (`ReplaceLineEndings` on a repository text a test 
 The logs of a public repository can be read by anyone, so a workflow has only the `push` trigger (`daily.yml` only a daily `schedule`), `contents: read`, no secret, GitHub's own runners and
 actions pinned to a commit hash. A download has a fixed version and its SHA-256 checked in the next line (Godot), Python packages come only through the
 `requirements.lock` files with their hashes, .NET packages through the lock files; FFmpeg and ImageMagick are the signed packages of the runner's Ubuntu.
+`tools/local_dev/apt_install.py` installs those two (ARC-DEV-6662). In 119 runs of 2026-12-30 the FFmpeg step took 14 s in the median and 27 s at the 90th percentile,
+but once 594 s, and the day before it twice used up the job: the runner's first mirror (Azure's; some runners have EC2's) then gives 20 to 130 KB/s for 66 MB. So a download has 60 s, then 90 s without
+that first mirror, then 90 s from the whole list again; after that, or when `ffmpeg`, `ffprobe` or `magick` is missing, the job fails at that step within 6 minutes
+and no test skips itself unseen. `github-tests` then has no answer about the commit: `gh run rerun ID --failed`.
 A step runs only the commands `tools.local_dev.test_github_compare` lists; it
 fails for a workflow file that breaks one of these. Never print the environment in a step.
 
@@ -2769,6 +2787,7 @@ Original inputs remain read-only and local. Set only the inputs needed for the s
 | Prototype builder | `ARCANUM_EXE` and `ARCANUM_GAME_ROOT` (the installed game folder; inconclusive without it); the comparison also `ARCANUM_ORIGINAL_PROTO` (a folder of the 1,423 files the original wrote); `ARCANUM_PROTO_OUT` writes the built files for a look (refused inside a git repository) | Executable project, `FullyQualifiedName~PrototypeBuilderRealData`, `TestCategory=OriginalExe`; about one minute in Release (`-c Release`: Debug is several times slower), the builds run in parallel; [contract](../project/components/Arcanum.Executable.md#the-prototype-builder) |
 | Rest of a walk at a tile's centre (ARC-WORLD-5747) | `DAT_ROOT` = the installed game folder | World project, `FullyQualifiedName~WalkRestAtCentreRealDataTests&TestCategory=RealData` (seconds); the pixel offsets the installed walk and run ARTs of the hero's bodies leave at the first seven centres of a path; numbers only; a failure means the ARTs changed: update [ledger R5747-1](../research/ledger/ARC-WORLD-5747.md) |
 | Attack ART census (ARC-COMBAT-1932) | `DAT_ROOT` = the installed game folder | World project, `FullyQualifiedName~AttackArtCensusRealDataTests&TestCategory=RealData` (seconds); the installed critter, monster and unique NPC body ARTs by the attack animations (20, 21, throw 14) their files name, per weapon slot; names only; a failure means the counts changed: update [ledger VCG11](../research/ledger/combat.md) |
+| Mirrored body census (ARC-RENDER-6807) | `DAT_ROOT` = the installed game folder | World project, `FullyQualifiedName~AreaMirroredBodyCensusRealDataTests&TestCategory=RealData` (seconds); how far the mirrored hot spot lies from the one the file names, over the installed stand ARTs and over the NPCs the maps draw in a facing of 1 to 3 (ledger R6807-2, R6807-3) |
 | NPC art armour part census (ARC-SCRIPT-2351) | `DAT_ROOT` = the installed game folder | World tests, `FullyQualifiedName~AreaBodyArmorArtCensusTests&TestCategory=RealData` (about 3 min); the installed NPC rows by the armour part of their stored art against the body armour their map data lists; a failure prints the changed counts to paste into the test; [ledger AR8](../research/ledger/scripts.md#get-armor-and-the-group-in-list-conditions-arc-script-2326) |
 | Script trigger refusal baseline (ARC-DEV-2816, epic [#2814](https://github.com/Simarglok/arcanum-steamwoven/issues/2814); ARC-SCRIPT-3524, epic [#3523](https://github.com/Simarglok/arcanum-steamwoven/issues/3523)) | `DAT_ROOT` = the installed game folder; `ARC_SCRIPT_REFUSAL_BASELINE_WRITE` = a file the current rows are written to (to refresh the baseline) | World tests, `FullyQualifiedName~Installed_script_contexts_with_a_line_outside_the_set&TestCategory=RealData` (a few seconds once built); the census of [every run context](../research/script-trigger-conditions.md#7-the-run-context-census-arc-script-3524) of the whole installed data (prototypes, every map's sectors and mobiles, templates, dialog return lines, slides, and the targets of call script, call in, call at and change script), each read from its line against the set of the host that runs it; the contexts refused are pinned in `tests/Arcanum.World.Tests/ScriptTriggerRefusalBaseline.txt` (kind, script, line, first refusal) with their count in `MaxFailingLineContexts` (0 since ARC-SCRIPT-2835 admitted the weapons' thrown runs) ([#2835](https://github.com/Simarglok/arcanum-steamwoven/issues/2835) and the slices of [#3523](https://github.com/Simarglok/arcanum-steamwoven/issues/3523) lower it); `ARC_SCRIPT_CONTEXT_CENSUS` = a file the numbers are written to; a context refused that the file does not name, or admitted now while the file names it, fails the test: fix the host or add the row with its gap issue, remove rows a fix frees. Its run half is `QuestScenarioScriptTriggersRealDataTests` (headless, `DAT_ROOT`, ARC-DEV-4734, in place of the smoke stage `script-triggers`; Virgil's opening heartbeat and talk are `QuestScenarioOpeningTalkRealDataTests`): the start window's tile scripts the placed set admits (up to twelve scripts for the hero, four of them for one NPC) and the written items' use scripts must run, none Refused, EffectsRejected or ContentUnavailable; [conditions TQ1–TQ28](../research/script-trigger-conditions.md) |
 | Headless quest scenario, Shrouded Hills (ARC-SCRIPT-4149, epic [#4147](https://github.com/Simarglok/arcanum-steamwoven/issues/4147)) | `DAT_ROOT` = the installed game folder | Presentation tests, `FullyQualifiedName~QuestScenarioShroudedHillsRealDataTests&TestCategory=RealData` (about 150 s, up to 5 min on a busy Mac: the chain runs with 16 seeds; one of them `Name~seed 04`); [quest scenarios](quest-scenarios.md): ids only, one step per defect of the play check |

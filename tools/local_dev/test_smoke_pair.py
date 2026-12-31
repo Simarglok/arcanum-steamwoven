@@ -18,6 +18,7 @@ import unittest
 from unittest.mock import patch
 
 from tools.local_dev import run_queue, smoke, smoke_pair
+from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
 
 LONG = run_queue.HEAVY_SECONDS + 30
 
@@ -315,7 +316,7 @@ class PairRunTests(QueueCase):
 
     def driver(self) -> subprocess.Popen:
         """A smoke of three long steps in a process of its own; returns when two of them run."""
-        parts = [self.step(name, 60) for name in ("one", "two", "three")]
+        parts = [self.step(name, 2 * HANG_GUARD_SECONDS) for name in ("one", "two", "three")]
         program = ("import sys\nfrom unittest.mock import patch\nfrom tools.local_dev import smoke, smoke_pair\n"
                    f"steps = [smoke.Step(n, 'window', c, expect='^go', estimate=20.0) for n, c in {[(s.name, s.command) for s in parts]!r}]\n"
                    "say = lambda line: print(line, flush=True)\n"
@@ -327,7 +328,7 @@ class PairRunTests(QueueCase):
         self.until(lambda: len(self.events()) == 2, "two steps to run")
         return child
 
-    def until(self, done, what: str, seconds: float = 40.0) -> None:
+    def until(self, done, what: str, seconds: float = HANG_GUARD_SECONDS) -> None:
         limit = time.monotonic() + seconds
         while not done():
             self.assertLess(time.monotonic(), limit, f"waited too long for {what}")
@@ -341,7 +342,7 @@ class PairRunTests(QueueCase):
         child = self.driver()
         pids = [item["childPid"] for item in self.live()]
         child.send_signal(signal.SIGTERM)
-        out, _ = child.communicate(timeout=40)
+        out, _ = child.communicate(timeout=HANG_GUARD_SECONDS)
         self.assertEqual(child.returncode, 128 + signal.SIGTERM, out)
         self.assertEqual(self.live(), [])
         for pid in pids:

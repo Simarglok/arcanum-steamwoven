@@ -63,7 +63,10 @@ public sealed class SchematicRealDataTests
         int[] Stored(int number) => [.. SchematicCatalog.ParseAlternatives(System.Text.Encoding.Latin1.GetString(rules!.Find(number + (int)SchematicLine.Product)!.Bytes.Span)).Alternatives!.Bases];
         CollectionAssert.AreEqual(new[] { 15176, 15176, 15176 }, Stored(5040));
         CollectionAssert.AreEqual(new[] { 15212, 15212, 15212 }, catalog.Read(5040).Record!.Product.Bases.ToArray());
-        CollectionAssert.AreEqual(new[] { 5040 }, records.Where(r => !r.Product.Bases.SequenceEqual(Stored(r.Number))).Select(r => r.Number).ToArray());
+        // DF9: the Illuminated Decoy's schematic named the same twin.
+        CollectionAssert.AreEqual(new[] { 15176, 15176, 15176 }, Stored(5050));
+        CollectionAssert.AreEqual(new[] { 15170, 15170, 15170 }, catalog.Read(5050).Record!.Product.Bases.ToArray());
+        CollectionAssert.AreEqual(new[] { 5040, 5050 }, records.Where(r => !r.Product.Bases.SequenceEqual(Stored(r.Number))).Select(r => r.Number).ToArray());
     }
 
     private static int? NoPrototype(int prototype) => null;

@@ -14,10 +14,10 @@ import unittest
 from unittest.mock import patch
 
 from tools.local_dev import merge_turn, run_queue
+from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
 
 REPO = Path(__file__).resolve().parents[2]
 TAKE = "import sys; sys.path.insert(0, sys.argv[1]); from tools.local_dev import merge_turn; sys.exit(merge_turn.take(sys.argv[2]))"
-GUARD_SECONDS = 60.0  # a wait for something that must happen, not a measure
 
 
 class MergeTurnTests(unittest.TestCase):
@@ -79,7 +79,7 @@ class MergeTurnTests(unittest.TestCase):
         return [item["checkout"] for item in self.state()["waiting"]]
 
     def until(self, check) -> None:
-        deadline = time.monotonic() + GUARD_SECONDS
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while not check():
             self.assertLess(time.monotonic(), deadline, "it never happened")
             time.sleep(0.02)
@@ -102,10 +102,10 @@ class MergeTurnTests(unittest.TestCase):
         self.assertIn("held by ARC-DEV-97 (lane-a) [this checkout]", shown)
         self.assertLess(shown.index("waiting 1. ARC-DEV-98"), shown.index("waiting 2. ARC-DEV-99"))
         self.assertIn("given back; held by ARC-DEV-98 (lane-b)", self.back("a"))
-        self.assertEqual(second.wait(GUARD_SECONDS), 0)
+        self.assertEqual(second.wait(HANG_GUARD_SECONDS), 0)
         self.assertIsNone(third.poll())
         self.back("b")
-        self.assertEqual(third.wait(GUARD_SECONDS), 0)
+        self.assertEqual(third.wait(HANG_GUARD_SECONDS), 0)
         self.assertIn("free", self.back("c"))
         self.assertEqual(merge_turn.status(self.lanes["a"]), ["merge turn: free"])
 
@@ -114,10 +114,10 @@ class MergeTurnTests(unittest.TestCase):
         self.until(lambda: self.holder() is not None and len(self.line()) == 1)
         first = next(name for name, lane in self.lanes.items() if lane == self.holder())
         other = "b" if first == "a" else "a"
-        self.assertEqual(children[first].wait(GUARD_SECONDS), 0)
+        self.assertEqual(children[first].wait(HANG_GUARD_SECONDS), 0)
         self.assertIsNone(children[other].poll())
         self.back(first)
-        self.assertEqual(children[other].wait(GUARD_SECONDS), 0)
+        self.assertEqual(children[other].wait(HANG_GUARD_SECONDS), 0)
         self.assertEqual(self.holder(), self.lanes[other])
 
     def test_a_silent_holder_loses_the_turn_and_is_told(self) -> None:
@@ -197,7 +197,7 @@ class MergeTurnTests(unittest.TestCase):
         self.assertEqual(self.line(), [self.lanes["b"], self.lanes["c"]])
         self.end(again)
         self.back("a")
-        self.assertEqual(third.wait(GUARD_SECONDS), 0)  # the free turn does not wait for a dead command
+        self.assertEqual(third.wait(HANG_GUARD_SECONDS), 0)  # the free turn does not wait for a dead command
         self.assertEqual(self.line(), [self.lanes["b"]])
         self.edit(lambda state: state["waiting"][0].update(seen=time.time() - merge_turn.SILENT_SECONDS - 1))
         self.refuse("c")
@@ -208,7 +208,7 @@ class MergeTurnTests(unittest.TestCase):
         child = self.start("b")
         self.until(lambda: self.line() == [self.lanes["b"]])
         self.assertIn("left the line", self.back("b"))
-        self.assertEqual(child.wait(GUARD_SECONDS), 1)
+        self.assertEqual(child.wait(HANG_GUARD_SECONDS), 1)
         self.assertEqual(self.line(), [])
         self.assertIn("not held by this checkout; held by ARC-DEV-97", self.back("b"))
 
@@ -233,7 +233,7 @@ class MergeTurnTests(unittest.TestCase):
             self.take("a")
 
     def test_the_launcher_has_the_command(self) -> None:
-        done = subprocess.run([sys.executable, "-B", str(REPO / "arcanum"), "merge-turn"], capture_output=True, text=True, timeout=GUARD_SECONDS)
+        done = subprocess.run([sys.executable, "-B", str(REPO / "arcanum"), "merge-turn"], capture_output=True, text=True, timeout=HANG_GUARD_SECONDS)
         self.assertEqual((done.returncode, done.stdout.strip()), (0, "merge turn: free"), done.stderr)
 
 

@@ -167,8 +167,10 @@ public sealed class AreaShopSession : IDisposable
     /// and asked at each line and at each item-script run of the opening regeneration (ARC-SCRIPT-3242); null or no content: no line is said (the gate's refusals then print nothing, as the dialog's window does without texts).</param>
     /// <param name="npcName">ARC-SCRIPT-2811 (ledger NM3): the merchant's name as a line's <c>@npcname@</c> prints it, its description taken as a recognized NPC (<see cref="AreaDialogNames.NpcNameSource"/>; the window's <paramref name="merchantName"/> is the
     /// not-yet-met description); null: the window's name.</param>
+    /// <param name="artExists">Whether a critter art id's file exists, which the wear test of the merchant's figure asks last; null: only the art's parts are tested.</param>
     public static AreaShopSession? Open(GameSessionOwner owner, AreaShopMap map, AreaBarterData data, Func<string, SessionItemKind, string> name,
-        string merchantName, out string? refused, Func<int, EffectRule?>? effects = null, Func<ScriptContent?>? scriptContent = null, Func<AreaObjectRecord, string?>? npcName = null)
+        string merchantName, out string? refused, Func<int, EffectRule?>? effects = null, Func<ScriptContent?>? scriptContent = null, Func<AreaObjectRecord, string?>? npcName = null,
+        Func<uint, bool>? artExists = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(map);
@@ -183,11 +185,13 @@ public sealed class AreaShopSession : IDisposable
         var forgot = owner.ForgetReaction(owner.Version, map.Merchant);
         if (forgot.Disposition == GameSessionDisposition.Rejected) { refused = $"the merchant did not forget the PC ({forgot.Failure})"; return null; }
         var inventory = new AreaInventoryHost([map.Inventory], prototypeFields: data.Prototype);
-        var restock = new AreaRestockHost(owner, inventory, data, NoScreen.Instance);
+        var restock = new AreaRestockHost(owner, inventory, data, NoScreen.Instance, artExists);
         // ARC-SCRIPT-3242 (exe 0x463E20 → 0x4617F0 → 0x461810 / 0x466640): the regeneration of the merchant and its container runs the created items' get (4) and insert-item (21) scripts and the clear's remove-item scripts (28), with the holder as the triggerer. The shop
         // map is the actor's map and the only map the host reads rows of, so its inventory map is the host's (the content is asked when a script runs; no shown map's use host exists before the game starts, see the limits in docs/world/inventory-runtime.md).
         var itemScripts = scriptContent is null ? null : AreaItemScriptHost.Lazy(owner, [map.Inventory], scriptContent, effects);
-        var world = new AreaEventWorld(() => null, () => null, restock: () => restock, itemScripts: () => itemScripts);
+        var combat = new AreaCombatHost(inventory, data.Prototype, () => owner);
+        var world = new AreaEventWorld(() => combat, () => null, restock: () => restock, itemScripts: () => itemScripts);
+        AreaShopWearer.Describe(owner, inventory, combat, world);
         var merchantRegeneration = owner.RegenerateInventory(owner.Version, map.Merchant, world);
         if (merchantRegeneration.Disposition == GameSessionDisposition.Rejected) { refused = $"the merchant's inventory did not regenerate ({merchantRegeneration.Failure})"; return null; }
         var row = map.MerchantRow;

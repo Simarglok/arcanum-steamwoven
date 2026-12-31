@@ -30,7 +30,7 @@ public partial class TerrainViewerApp
     /// <summary>A left press the world's click handler takes stamps the button (the poll's first record) when the button is really down.</summary>
     private protected void NoteLeftPress()
     {
-        _pressFromInput = false;
+        _pressFromInput = false; HeroAdapter.HeldTraps.NewPress();
         // Only a button that is down can be held: a press fed in with no button state behind it (a smoke's, an event with no real button) is released at once and has no repeats.
         _leftStampMs = LeftButtonDown ? HeldClockMs : null;
     }

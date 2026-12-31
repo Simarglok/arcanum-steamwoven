@@ -244,6 +244,8 @@ public partial class TerrainViewerApp
         lap?.Step("critters");
         _unseenBodies.Clear();
         AddCreatedCritterBodies(area, frames, bodies, only);
+        // A creature that lies when its body is first read is posed by the next sync of the fallen bodies.
+        if (_bodies.AddOutsideBodies(area, session, bodies)) _fallen.RecheckFallenBodies();
         _groundBodies = bodies; _groundOnly = only;
         // A placed item without a row of this map is named and picked under its own key.
         if (_hoverIndex is { } index && ReferenceEquals(_hoverIndexArea, area)) { foreach (var placed in only.Values) index.Admit(placed.Item3, placed.Item1); foreach (var unseen in _unseenBodies.Values) index.Admit(unseen.Row); }

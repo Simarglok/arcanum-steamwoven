@@ -59,6 +59,7 @@ public partial class TerrainViewerApp : IObjectPressPort
         DropWorldClick("ignored (a choice of a target or a cast is open)"); RefreshReadyStatus();
         return true;
     }
+    void IObjectPressPort.NewOrder() => HeroAdapter.Ordered(repeat: false);
     void IObjectPressPort.EndDoorWalk() => CancelPortalApproach("another click replaced it", keepArmed: true);
     bool IObjectPressPort.AnotherHasTheTurn => HeroCombat.AnotherHasTheTurn;
     void IObjectPressPort.WaitForTurn() => HeroTurnAwaited(false);
