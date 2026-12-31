@@ -161,7 +161,7 @@ public partial class ViewerToolsApp
             RefreshAreaStatus();
             Require(GetSelfTestSnapshot().Hud.Contains("M spells", StringComparison.Ordinal), "the status line shows the spell state");
 
-            _UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = true, Position = point });
+            SmokeRightClick(point);
             Require(_spellTargeting is null && !TargetModeOpen(InterfaceMode.SpellTarget) && _interfaceWindows.Stack.Depth == 1 && TargetsMatchStack,
                 $"a right click closes the cursor and leaves mode 1: {StackText()}");
             InventoryKey(Key.M);
@@ -221,7 +221,7 @@ public partial class ViewerToolsApp
                 AreaSmokeClick(point);
                 Require(_spellCasts == casts + 1 && _spellGoal is not null, "the click cast from the weapon: " + _spellNotice);
                 var frames = PlayOut();
-                _UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = true, Position = point });
+                SmokeRightClick(point);
                 Require(_spellTargeting is null, "a right click closes the weapon's cursor");
                 // ARC-UI-022: the weapon's spell on entry 1 (key 2): the wielded weapon goes straight to the activation (0x57C080).
                 Require(session.AssignHotkey(session.Version, 1, HotkeyEntry.ForItemSpell(wielded.Entity, spellNumber)).Disposition == GameSessionDisposition.Changed,

@@ -262,6 +262,8 @@ public partial class TerrainViewerApp
             else _spellPane.Show(AreaSpellCasting.Known(_areaSession, _spellData?.Data), DiagnosticWeaponPane());
         }
         if (_spellTargeting is not null && (!SpellMapActive || TargetsDroppedByModal || ConversationOpen)) CancelSpellTargeting("a window opened or the map changed");
+        // The palette, which no longer sends a key's cancel ahead, drops the other cursors as it drops the spell's.
+        if (TargetsDroppedByModal && TargetCursorOpen) { CloseTargetCursor("a window opened"); RefreshAreaStatus(); }
         // Another map, actor or session rebuilds the host, which ends the goal through its own host first; no host ends it too.
         if (_spellGoal is not null && SpellCasterNow() is null) CancelSpellCast("the map changed");
         HeroCast.Tick();
@@ -349,6 +351,7 @@ public partial class TerrainViewerApp
         // ARC-MAGIC-1128 (SU3): the inventory bit opens the caster's inventory before the cursor's tests; the cursor then stands over the window.
         var inventory = active && record.Data.Enabled && SpellUiRules.TargetsInventory(begin);
         if (inventory && !OpenInventoryForSpell()) { RefreshAreaStatus(); return false; }
+        if (active && record.Data.Enabled && !inventory) CloseTargetCursor("a spell was chosen"); // 0x57BC70 leaves any open mode before the action points are asked
         var activation = SpellUiRules.Activate(active, record.Data.Enabled, begin, record.Resist.Aggressive, alt, shift, owner.QueryActionPointCheck(SessionCombatant.Hero, TurnBasedRules.CastSpellCost));
         // ARC-MAGIC-1128: the quick cast at the hero (Shift) would skip the pick's area test, which refuses the hero for an inventory spell (it is no item in an inventory): the cursor opens instead.
         if (inventory && activation.Kind == SpellActivationKind.CastAtPlayer) activation = new(SpellActivationKind.Target, activation.Mask);

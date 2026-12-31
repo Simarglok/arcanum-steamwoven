@@ -173,6 +173,9 @@ public partial class AreaFollowerPortraits : CanvasLayer
     /// spell, a skill or an item in the target modes, FP6).</summary>
     public event Action<string>? PortraitClicked;
 
+    /// <summary>The right button was released on a portrait with no menu open: the strip leaves that release to the game view too (RB4). One that closes the open menu is the strip's own.</summary>
+    public event Action? PortraitRightReleased;
+
     /// <summary>ARC-UI-1281 (ledger HK26, callback 0x56A9D0, strip message type 1, code 2): the pointer entered a follower's portrait button while no
     /// order menu is open; the viewer's handler adds the dialog test (0x567400) and runs the examine.</summary>
     public event Action<string>? PortraitHovered;
@@ -366,6 +369,7 @@ public partial class AreaFollowerPortraits : CanvasLayer
             if (_inert) return;
             if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false } release) return;
             if (_menu.Visible) { CloseMenu(); return; }
+            PortraitRightReleased?.Invoke();
             if (new Rect2(Vector2.Zero, button.Size).HasPoint(release.Position)) OpenMenu(entity);
         };
         // ARC-UI-1281 (HK26): entering a portrait with no menu open is the follower's hover; leaving it clears (0x550720).

@@ -875,21 +875,14 @@ public partial class TerrainViewerApp
             _rightPressTaken = true;
             WorldObservation(() => WorldRouteClick(ctrlClick.Position, true, ctrlClick.AltPressed, ctrlClick.ShiftPressed));
         }
-        // ARC-MAGIC-015: a right press closes the spell's targeting cursor (0x57BFF0).
-        else if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } && (_spellTargeting is not null || _itemAiming is not null || DisarmArmed))
-        {
-            _rightPressTaken = true;
-            // ARC-DEV-365: the same right press cancels the item cursor (IA5, IA6).
-            WorldObservation(() => { CancelSpellTargeting("right click"); CancelArmedLockpicks("right click"); CancelDisarm("right click"); RefreshAreaStatus(); });
-        }
         else if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }) _rightPressTaken = false;
-        // ARC-COMBAT-022: the right release leaves combat mode or concealment, unless its press was taken above.
+        // ARC-COMBAT-022: the right release closes an open target cursor, else leaves combat mode or concealment, unless its press was taken above.
         else if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false } rightRelease)
         {
             if (_rightPressTaken || _rightPressPoppedWindow) { _rightPressTaken = false; _rightPressPoppedWindow = false; }
             // ARC-DEV-280 (0x56AC47): a mouse release that no menu button takes closes the follower order menu (the original's left or right release).
             else if (_followerPortraits is { MenuShown: true } openMenu) openMenu.CloseMenu();
-            else WorldObservation(() => { WorldRightRelease(rightRelease.Position); GameCursorRightRelease(); });
+            else WorldObservation(() => { if (!WorldRightRelease(rightRelease.Position)) GameCursorRightRelease(); });
         }
     }
     /// <summary>The guards a world left press passes (ARC-UI-005 hover shows the same answer).</summary>
@@ -1093,14 +1086,12 @@ public partial class TerrainViewerApp
         if (input is InputEventKey { Pressed: true, Echo: false } pressedKey)
         {
             _hud?.SetNotice(null);
-            // A bare modifier is not a key press that cancels a pending walk order (ARC-WORLD-046).
+            // No key closes a target cursor (R6906-3, R6910-2); a window or another cursor that a key opens does. A bare modifier does not close a follower's menu either.
             static bool Modifier(Key key) => key is Key.Shift or Key.Ctrl or Key.Alt or Key.Meta or Key.Capslock;
             // ARC-DEV-111 (SA51): Escape is no target mode's key (it opens the menu, which leaves the mode as it is).
             if (!Modifier(pressedKey.Keycode) && !Modifier(pressedKey.PhysicalKeycode) && pressedKey.Keycode != Key.Escape && pressedKey.PhysicalKeycode != Key.Escape
                 && !MainMenuOpen && !SaveListOpen)
             {
-                if (!AnotherHasTheTurn) CancelPendingOrder("a key was pressed"); // R6892-2: on another's turn no key reaches the target cursor.
-                CancelArmedLockpicks("a key was pressed");
                 _followerPortraits?.CloseMenu();
                 // Disarms an F1–F6 whose release was lost (a modifier held, a window that took it); a bare F1–F6 in an open world
                 // re-arms in RouteOrderKey below.

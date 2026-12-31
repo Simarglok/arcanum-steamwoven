@@ -20,7 +20,7 @@ namespace Arcanum.TerrainViewer;
 public partial class TerrainViewerApp
 {
     private protected string _combatModeNotice = "R toggles combat mode, a right click leaves it";
-    // A right press the world took (a macOS Ctrl+click, closing the spell cursor): its release does nothing more.
+    // A right press the world took (a macOS Ctrl+click): its release does nothing more.
     private bool _rightPressTaken;
     // ARC-DEV-201: the right press closed a window on a bar, so its release is no game-view release.
     private bool _rightPressPoppedWindow;
@@ -50,17 +50,20 @@ public partial class TerrainViewerApp
     private protected string UnderAttackLine() => (_gameBarContent?.Texts ?? AreaGameBarTexts.Project("no game bar")).Text(AreaGameBarTexts.UnderAttackMessage);
 
     /// <summary>
-    /// The game view's mouse right release under the world press's guards: an armed targeting (spell, lockpicks, pick pocket, a follower's walk or attack order or its open menu) takes no release.
+    /// The game view's mouse right release under the world press's guards: it closes an open target cursor and does nothing else (<see cref="RightReleaseClosesTarget"/>, then true); a follower's open menu takes no release.
+    /// A cursor over the inventory window keeps the world's gate closed; the release beside the window closes it all the same.
     /// The rest is <see cref="AreaHeroCombatHost.RightRelease"/>.
     /// </summary>
-    private protected void WorldRightRelease(Vector2 screen)
+    private protected bool WorldRightRelease(Vector2 screen)
     {
-        if (!CombatModeActive || _areaSession is null) return;
-        if (!WorldClickInputOpen || AreaTransferPending) return;
-        if (_spellTargeting is not null || ItemTargetOpen || PickPocketArmed || DisarmArmed || _pendingOrder is not null
-            || _followerPortraits is { MenuShown: true }) return;
+        if (!CombatModeActive || _areaSession is null) return false;
+        if (TargetOverInventory && _worldFocused && !PanelOutsideStackOpen && RightReleaseClosesTarget()) return true;
+        if (!WorldClickInputOpen || AreaTransferPending) return false;
+        if (RightReleaseClosesTarget()) return true;
+        if (TargetCursorOpen || _followerPortraits is { MenuShown: true }) return false;
         var chart = _canvas is null ? default : _canvas.GetGlobalTransformWithCanvas().AffineInverse() * screen;
         HeroCombat.RightRelease(_canvas is null ? null : AreaCellPicking.Pick(new(chart.X, chart.Y)), ToggleCombatMode);
+        return false;
     }
 
     private protected bool LeaveCombatModeForDialog() => HeroCombat.LeaveForDialog();

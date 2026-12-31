@@ -95,7 +95,7 @@ public partial class ViewerToolsApp
             Require(!DisarmArmed && PickPocketArmed && _hotkeyNotice == "hotkey smoke: pick pocket: press an NPC", $"the pick pocket's button replaced the disarm cursor: {_hotkeyNotice}");
             ActivateHotkey(hotkey, "smoke");
             Require(DisarmArmed && !PickPocketArmed, "the disarm cursor replaced the pick pocket's");
-            CancelDisarm("the smoke's right press");
+            SmokeRightClick(GetViewport().GetVisibleRect().Size / 2);
             Require(!DisarmArmed && !TargetModeOpen(InterfaceMode.SkillTarget) && TargetsMatchStack, "the right press cancelled the cursor");
 
             // 3. The trap known: a fated press removes it in one revision.

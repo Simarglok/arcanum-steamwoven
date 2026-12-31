@@ -93,6 +93,12 @@ public partial class TerrainViewerApp
         try { _heroRunsHost.Last?.EndSkill("ROUTE_STOPPED_BY_SKILL_END"); }
         catch (ObjectDisposedException) { /* a replaced session */ }
         _pickPocketPending = null; _pickPocketTrying = false;
+        ClosePickPocketCursor(why);
+    }
+
+    /// <summary>Only the armed skill's cursor goes: a theft already under way walks on (0x57A1A0 ends no goal).</summary>
+    private void ClosePickPocketCursor(string why)
+    {
         if (!PickPocketArmed) return;
         CloseTargetMode(InterfaceMode.SkillTarget);
         _inventoryStatus = "pick pocket cancelled: " + why;

@@ -797,8 +797,8 @@ public partial class AreaInventoryGridArea : Control
         // steal window a theft or a plant attempt; ARC-UI-064: in the barter window a buy or a sale. ARC-UI-052: it uses an item only in the
         // player's own window (mode 0, IW5).
         // ARC-MAGIC-1337 (ledger IW44b): the original's right-release code (0x573850, subtype 3) never asks which interface mode is on top, so with the spell or
-        // item cursor over the window an item under the pointer is used or moved as with no cursor, and the cursor stays. A release on no item is not read
-        // (the unconsumed event may reach the game view's cancel, VC58): it keeps the project's cancel of the cursor.
+        // item cursor over the window an item under the pointer is used or moved as with no cursor, and the cursor stays. A release on no item is not
+        // consumed and reaches the game view, which closes the cursor on the hero's turn (R6910-1).
         void NoItem() { if (TargetPicking) Callable.From(() => PickCancelled?.Invoke()).CallDeferred(); }
         // ARC-UI-1765: the right release is the inventory modes' (IW36, modes 0 to 3); the service windows (5 and 6) ignore it.
         if (ServiceLook) { NoItem(); return; }
