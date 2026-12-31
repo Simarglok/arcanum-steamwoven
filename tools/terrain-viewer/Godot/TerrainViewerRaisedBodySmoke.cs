@@ -115,7 +115,7 @@ public partial class ViewerToolsApp
             }
             Arcanum.Data.Area.AreaObjectKey? Blood(CellCoord at) => _readyArea!.Snapshot.Objects.FirstOrDefault(o => o.Type == 3 && o.WorldX == at.X && o.WorldY == at.Y
                 && o.EffectiveFields.Any(f => f.Slot == 0 && f.Number is { } art && AreaUseScriptHost.IsPoolArt(unchecked((uint)art))))?.Key;
-            bool BloodGone(Arcanum.Data.Area.AreaObjectKey pool) => ObjectTargets()!.Gone(session).Contains(pool);
+            bool BloodGone(Arcanum.Data.Area.AreaObjectKey? pool) => pool is { } of && ObjectTargets()!.Gone(session).Contains(of);
             bool Lies(Arcanum.Data.Area.AreaObjectKey of) => _fallenBodies.ContainsKey(of) || TryBodyVisual(Command(of).Visual, out var visual) && WeaponArtRules.AnimationOf(visual.RawArt) == AreaFallenPoses.FallDown;
             // The cells a mover that does not pass living critters (combat mode) finds held.
             bool Holds() => PcOverlay.Pc()?.Occupied.Contains(((AreaGridSession)_worldActor.Session!).Chart.ToChart(new(cell.X, cell.Y))) == true;
@@ -125,7 +125,7 @@ public partial class ViewerToolsApp
                 Require(!_fallenBodies.ContainsKey(key) && !Lies(key) && command.Phase == 4 && (command.MapX, command.MapY) == (cell.X, cell.Y), $"{when}: it is drawn standing, upright, on {cell}: phase {command.Phase} on {command.MapX},{command.MapY}");
                 AreaAiHostNow();
                 Require(Holds(), $"{when}: it holds its cell in combat mode");
-                Require(BloodGone(blood!) && !BloodGone(otherBlood!), $"{when}: the blood under it is gone, the other body's is not");
+                Require(BloodGone(blood) && !BloodGone(otherBlood), $"{when}: the blood under it is gone, the other body's is not");
             }
             async Task Show(string name)
             {
