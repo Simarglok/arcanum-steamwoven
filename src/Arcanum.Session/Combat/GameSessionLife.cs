@@ -140,7 +140,20 @@ internal sealed class LifeDomain
 
     /// <summary>The same for a critter; its first change makes its record. The caller has checked the records' budget.</summary>
     internal void ChangeCritterHealth(string critter, LifeState now, long? diedAtMs = null) =>
-        _critters[critter] = new(now, diedAtMs ?? (_critters.TryGetValue(critter, out var known) ? known.DeathTimeMs : null));
+        Write(critter, new(now, diedAtMs ?? (_critters.TryGetValue(critter, out var known) ? known.DeathTimeMs : null)));
+
+    private void Write(string critter, SessionLifeRecord record)
+    {
+        var dead = Killed(critter);
+        _critters[critter] = record;
+        if (Killed(critter) != dead) CritterDeathWrites++;
+    }
+
+    /// <summary>Whether the critter's record has it dead by its damage.</summary>
+    internal bool Killed(string critter) => _critters.TryGetValue(critter, out var record) && record.State.HitPointDamage >= LifeLimits.DeathHitPointDamage;
+
+    /// <summary>Counts how often a critter died or came back to life by its record (<see cref="Killed"/>), each after it is written; other damage does not move it.</summary>
+    internal long CritterDeathWrites { get; private set; }
 
     /// <summary>The same for the hero or a critter, whichever the target is.</summary>
     internal void ChangeHealth(SessionLifeTarget target, LifeState now, long? diedAtMs = null)
@@ -150,7 +163,7 @@ internal sealed class LifeDomain
     }
 
     /// <summary>A critter without a record keeps the state it was loaded with from now on.</summary>
-    internal void KeepLoadedHealth(string critter, LifeState loaded) => _critters[critter] = new(loaded, null);
+    internal void KeepLoadedHealth(string critter, LifeState loaded) => Write(critter, new(loaded, null));
 
     /// <summary>The death of a critter is final (its dying script let it die): the time is written. Nothing without a record.</summary>
     internal void CritterDied(string critter, long atMs)
