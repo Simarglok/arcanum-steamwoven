@@ -31,7 +31,7 @@ public static class AreaItemNames
         ObjectDisplayName.ItemComplexitySlot => item.MagickTechComplexity,
         ObjectDisplayName.DescriptionSlot => kind.Description,
         ObjectDisplayName.ItemUnknownDescriptionSlot => tracked is { UnknownDescription: > 0 } own ? own.UnknownDescription : item.UnknownDescription,
-        ObjectDisplayName.KeyIdSlot => item.KeyId,
+        ObjectDisplayName.KeyIdSlot => tracked?.KeyId ?? item.KeyId,
         _ => null,
     };
 

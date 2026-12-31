@@ -91,6 +91,8 @@ public sealed partial class GameSessionOwner
                 throw new ArgumentOutOfRangeException(nameof(creation));
         }
         _inventory.Weigh(creation.Entity, creation.Weight);
+        // A new ring takes the loose keys of the critter that gets it (0x466AA0). No key is made from a prototype (InventoryDomain.MadeAdmitted), and a generator's copy of one stays loose, so the caller's new item always stands.
+        if (creation is { Kind.Type: SessionItemType.KeyRing, Place: SessionCreatePlace.HeroList or SessionCreatePlace.NpcList }) FoldKeys(creation.Holder ?? SessionEventKinds.PlayerEntity, item.Entity);
         return item;
     }
 

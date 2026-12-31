@@ -242,7 +242,7 @@ public sealed partial class GameSessionOwner
 
     /// <summary>
     /// ARC-WORLD-5752: whether the body of a companion away from <paramref name="home"/> can go now with nothing lost: the attached home seed lists it, no destroy script (point 2) of its own has to be asked (the script host does not read the row of a fallen
-    /// companion here) and every item of its map data can have a ground record. The record is the hero's (a save restores it only with one) and holds no key ring, so a body that holds one of its map data waits until it is taken (no installed NPC does).
+    /// companion here) and every item of its map data can have a ground record. The record is the hero's (a save restores it only with one).
     /// </summary>
     private bool CanLayAway(SessionMapId home, string entity)
     {
@@ -251,7 +251,7 @@ public sealed partial class GameSessionOwner
         var row = seed.Holders[entity];
         return _inventory.Current(seed, row, item => DroppedCell(home, seed, item), added: false).All(item => DestroyedWithBody(seed.Items[item.Entity].Facts) || _hero is not null && item.Facts.Kind.Type switch
         {
-            SessionItemType.Gold or SessionItemType.Key => true,
+            SessionItemType.Gold => true,
             SessionItemType.Ammo => AmmoOf(item.Entity, item.Facts) is not null,
             var type => InventoryDomain.Admitted(type),
         });

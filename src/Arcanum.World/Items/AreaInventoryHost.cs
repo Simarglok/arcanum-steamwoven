@@ -1400,7 +1400,7 @@ public sealed class AreaInventoryHost
         GameSessionFailure.ItemNotDroppable => "the item cannot be dropped, so it cannot change hands",
         GameSessionFailure.ItemScriptUnsupported => "the item runs a script on this transfer that is not supported here",
         GameSessionFailure.HolderScriptUnsupported => "the body runs a use script (not supported here)",
-        GameSessionFailure.ItemTypeUnsupported => "gold, key rings and keys without a hero's ring are not modelled",
+        GameSessionFailure.ItemTypeUnsupported => "this kind of item is not modelled here",
         GameSessionFailure.KeyRingFull => "the key ring is full",
         GameSessionFailure.WornItemUnsupported => "worn items are not modelled",
         GameSessionFailure.ItemNotAvailable => "the item is no longer there",

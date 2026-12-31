@@ -81,7 +81,7 @@ public static class AreaLootMoves
     {
         if (host.NpcGridInsertCheck?.Invoke(holder) is not { } critter)
             return item => session.QueryHolderRoom(holder, item) ? SessionInsertVerdict.Accepted : SessionInsertVerdict.NoRoom;
-        return item => item.Facts.Kind.Type == SessionItemType.Key && (session.QueryHolderItems(holder) ?? []).Any(held => held.Facts.Kind.Type == SessionItemType.KeyRing)
+        return item => item.Facts.Kind.Type == SessionItemType.Key && session.HoldsKeyRing(holder)
             ? SessionInsertVerdict.Accepted : critter(item);
     }
 

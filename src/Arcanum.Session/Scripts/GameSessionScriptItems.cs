@@ -230,15 +230,10 @@ public sealed partial class GameSessionOwner
         }
         else
         {
-            // The hero's list takes the types its lists admit; a key goes onto the key ring when the hero holds one and it has room.
+            // The hero's list takes the types its lists admit; a key goes onto the ring the hero holds, a ring takes the loose keys.
             var type = item.Kind.Type;
-            if (type == SessionItemType.Key)
-            {
-                if (!HeroHoldsKeyRing) return new(item, "transfer item: a key goes only onto the hero's key ring", GameSessionFailure.ItemTypeUnsupported);
-                if (item.KeyId is not { } key || !SessionStoryLimits.IsKey(key)) return new(item, $"transfer item: the key {item.Entity} has no valid key number", GameSessionFailure.InvalidItem);
-                if (_story.HeroKeys.Count >= SessionStoryLimits.MaxKeys) return new(item, "transfer item: the hero's key ring is full", GameSessionFailure.KeyRingFull);
-            }
-            else if (!InventoryDomain.Admitted(type)) return new(item, $"transfer item: a {type} is not modelled", GameSessionFailure.ItemTypeUnsupported);
+            if (KeyFoldRefusal(SessionEventKinds.PlayerEntity, item.Entity, type) is not GameSessionFailure.None and var unfolded) return new(item, $"transfer item: the {type} {item.Entity} cannot fold ({unfolded})", unfolded);
+            if (!InventoryDomain.Admitted(type)) return new(item, $"transfer item: a {type} is not modelled", GameSessionFailure.ItemTypeUnsupported);
             else if (type == SessionItemType.Ammo && QueryHolderItems(from!)?.FirstOrDefault(listed => listed.Entity == item.Entity) is { } listedAmmo && AmmoOf(item.Entity, listedAmmo.Facts) is null)
                 return new(item, $"transfer item: the ammunition {item.Entity} has no type or units", GameSessionFailure.InvalidItem);
         }
@@ -265,8 +260,7 @@ public sealed partial class GameSessionOwner
         if (HolderHasScript(to, kind, SessionScriptPoint.Transfer)) return No("the new holder has a transfer script", GameSessionFailure.HolderScriptUnsupported);
         if (item.ScriptPoints.Any(point => point is SessionScriptPoint.InsertItem or SessionScriptPoint.RemoveItem)) return No("the item has an insert-item or remove-item script", GameSessionFailure.ItemScriptUnsupported);
         if (HasItemRuns(item.Entity)) return No("the item is the source of a running spell", GameSessionFailure.ItemEffectUnsupported);
-        // A key or key ring that enters an NPC's list folds into its ring (KY2, 0x466A00, 0x466AA0), which is not modelled; a container's list takes it as any item.
-        if (item.Kind.Type is SessionItemType.Gold or SessionItemType.Ammo || kind == SessionHolderKind.Npc && item.Kind.Type is SessionItemType.Key or SessionItemType.KeyRing)
+        if (item.Kind.Type is SessionItemType.Gold or SessionItemType.Ammo)
             return No($"a {item.Kind.Type} is not modelled", GameSessionFailure.ItemTypeUnsupported);
         var dry = DryRunTransfer(from, to, item.Entity, itemScripts, insertCheck);
         return dry.Disposition == GameSessionDisposition.Rejected && dry.Failure is not (GameSessionFailure.BudgetExceeded or GameSessionFailure.InsertRefused)
@@ -285,7 +279,7 @@ public sealed partial class GameSessionOwner
         var facts = _inventory.Worn(from, item, seeded ? _inventory.WithAmmo(item, seed.Items[item].Facts) : _inventory.AddedFacts(added));
         // The row that holds the item's flag: the giver's seed, or for an item given or moved to it the map it came from.
         if (HolderItemNoDrop(ItemRows(item, seed), new(item, facts))) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, null, null, Version);
-        if (HolderMoveBudget(from, to, kind, item, worn: false) is { } full) return RejectItem(full);
+        if (HolderMoveBudget(from, to, kind, item, facts.Kind.Type, worn: false) is { } full) return RejectItem(full);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);
         // 0x466510 refuses a holder with no free place for the item: it stays where it is and the script goes on.
         if (!QueryHolderRoom(to, new(item, facts))) return RejectItem(GameSessionFailure.InsertRefused, SessionInsertVerdict.NoRoom);

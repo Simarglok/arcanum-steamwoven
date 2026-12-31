@@ -29,7 +29,7 @@ public sealed partial class GameSessionOwner
         ArgumentNullException.ThrowIfNull(insertCheck);
         if (_hero is null || !Enum.IsDefined(kind.Type)) return RejectItem(GameSessionFailure.InvalidItem);
         if (!IsCurrent(expected)) return RejectItem(GameSessionFailure.StaleVersion);
-        if (kind.Type == SessionItemType.Ammo && ammo is null || !InventoryDomain.Admitted(kind.Type) || kind.Type == SessionItemType.Gold) return RejectItem(GameSessionFailure.ItemTypeUnsupported);
+        if (kind.Type == SessionItemType.Ammo && ammo is null || !InventoryDomain.MadeAdmitted(kind.Type)) return RejectItem(GameSessionFailure.ItemTypeUnsupported);
         if (ammo is { } given && (kind.Type != SessionItemType.Ammo || given.AmmoType is < 0 or >= SessionAmmoRecord.AmmoTypes || given.Units < 0)) return RejectItem(GameSessionFailure.InvalidAmmo);
         if (NextObjectEntity(SessionObjectOrigin.Made) is not { } entity) return RejectItem(GameSessionFailure.BudgetExceeded);
         if (_revision == long.MaxValue) return RejectItem(GameSessionFailure.RevisionExhausted);

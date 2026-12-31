@@ -86,10 +86,10 @@ public sealed class GeneratorItemCopyTests
         var before = View(owner, Generator).Items.Select(item => item.Entity).ToArray();
         var copy = owner.RunGenerator(owner.Version, Run()).Made.Single();
         var items = View(owner, copy.Entity).Items;
-        // The key is not copied (the lists admit no key); every other item is, in the generator's order, as a new made item.
-        CollectionAssert.AreEqual(new[] { Sword, Gold, Arrows, Bread, Mail }, items.Select(item => item.Facts.Kind).ToArray());
+        // Every item is copied, in the generator's order, as a new made item.
+        CollectionAssert.AreEqual(new[] { Sword, Gold, Arrows, Bread, Key, Mail }, items.Select(item => item.Facts.Kind).ToArray());
         Assert.IsTrue(items.All(item => item.Entity.StartsWith("made:", StringComparison.Ordinal)), "new identities");
-        Assert.AreEqual(5, items.Select(item => item.Entity).Distinct().Count());
+        Assert.AreEqual(6, items.Select(item => item.Entity).Distinct().Count());
         CollectionAssert.AreEqual(before, View(owner, Generator).Items.Select(item => item.Entity).ToArray(), "the generator keeps its own items");
         Assert.AreEqual(1, View(owner, Bystander).Items.Count, "no other holder is touched");
     }
@@ -175,9 +175,9 @@ public sealed class GeneratorItemCopyTests
         var made = owner.RunGenerator(owner.Version, Run(cap: 3, options: GeneratorSettings.ByDay | GeneratorSettings.Group)).Made;
         Assert.AreEqual(3, made.Count);
         var all = made.SelectMany(copy => View(owner, copy.Entity).Items).ToArray();
-        Assert.AreEqual(15, all.Select(item => item.Entity).Distinct().Count());
+        Assert.AreEqual(18, all.Select(item => item.Entity).Distinct().Count());
         Assert.AreEqual(3, all.Count(item => item.Facts.Kind == Gold && item.Facts.Quantity == 25));
-        Assert.AreEqual(15, owner.QueryNpcInventory(made[0].Entity).Count + owner.QueryNpcInventory(made[1].Entity).Count + owner.QueryNpcInventory(made[2].Entity).Count);
+        Assert.AreEqual(18, owner.QueryNpcInventory(made[0].Entity).Count + owner.QueryNpcInventory(made[1].Entity).Count + owner.QueryNpcInventory(made[2].Entity).Count);
     }
 
     [TestMethod]
@@ -207,12 +207,12 @@ public sealed class GeneratorItemCopyTests
         using var owner = Owner();
         var generator = View(owner, Generator).Items.Single(item => item.Facts.Kind == Gold);
         var first = owner.RunGenerator(owner.Version, Run(slot: 6)).Made.Single();
-        Assert.AreEqual(5, View(owner, first.Entity).Items.Count);
+        Assert.AreEqual(6, View(owner, first.Entity).Items.Count);
         // The generator's own pile is destroyed (the durability deletion): later copies do not get it.
         Assert.AreEqual(GameSessionFailure.None, owner.RemoveItemFromNpc(owner.Version, Generator, generator.Entity).Failure);
         var second = owner.RunGenerator(owner.Version, Run(slot: 7)).Made.Single();
         Assert.IsFalse(View(owner, second.Entity).Items.Any(item => item.Facts.Kind == Gold));
-        Assert.AreEqual(4, View(owner, second.Entity).Items.Count);
+        Assert.AreEqual(5, View(owner, second.Entity).Items.Count);
     }
 
     [TestMethod]
@@ -269,7 +269,7 @@ public sealed class GeneratorItemCopyTests
         using var owner = Owner();
         Assert.AreEqual(GameSessionDisposition.Changed, owner.SpendItemCharge(owner.Version, "g-sword", 5).Disposition);
         var copy = owner.RunGenerator(owner.Version, Run()).Made.Single();
-        Assert.AreEqual(5, View(owner, copy.Entity).Items.Count);
+        Assert.AreEqual(6, View(owner, copy.Entity).Items.Count);
         // A second copy of the same generator copies the same records: every copy has its own record, none is shared.
         var second = owner.RunGenerator(owner.Version, Run(slot: 6)).Made.Single();
         var swords = new[] { copy, second }.Select(made => View(owner, made.Entity).Items.Single(item => item.Facts.Kind == Sword).Entity).ToArray();
@@ -284,7 +284,7 @@ public sealed class GeneratorItemCopyTests
     {
         using var owner = Owner();
         var copy = owner.RunGenerator(owner.Version, Run()).Made.Single();
-        Assert.AreEqual(5, owner.QueryNpcInventory(copy.Entity).Count);
+        Assert.AreEqual(6, owner.QueryNpcInventory(copy.Entity).Count);
         Assert.AreEqual(GameSessionFailure.None, owner.DestroyCreatedObject(owner.Version, copy.Entity).Failure);
         Assert.AreEqual(0, owner.QueryNpcInventory(copy.Entity).Count);
         Assert.IsNull(owner.QueryNpcWorn(copy.Entity));

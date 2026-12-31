@@ -16,7 +16,7 @@ public sealed class AreaItemWindowLinesTests
 {
     private static readonly Func<int, string> Labels = AreaGameBarTexts.Project("test").Text;
     private static Func<int, string> Ammo => type => new[] { "Arrow", "Bullet", "Battery", "Fuel" }[type];
-    private static readonly SessionItemViewer Viewer = new(40, [SkillTraining.None, SkillTraining.Expert, SkillTraining.None, SkillTraining.None], 3);
+    private static readonly SessionItemViewer Viewer = new(40, [SkillTraining.None, SkillTraining.Expert, SkillTraining.None, SkillTraining.None]);
 
     private static CombatObjectFields Common(int type, int points = 0, uint art = 0) =>
         new(type, 1000, 0, 0, 0, 0, 0, points, 0, 0, 4, [0, 0, 0, 0, 0], art);

@@ -48,7 +48,7 @@ public sealed partial class GameSessionOwner
             return RejectItem(GameSessionFailure.InvalidItem);
         if (!IsCurrent(expected)) return RejectItem(GameSessionFailure.StaleVersion);
         if (!KnownNpc(npc)) return RejectItem(GameSessionFailure.UnknownHolder);
-        if (!InventoryDomain.Admitted(kind.Type)) return RejectItem(GameSessionFailure.ItemTypeUnsupported);
+        if (!InventoryDomain.MadeAdmitted(kind.Type)) return RejectItem(GameSessionFailure.ItemTypeUnsupported);
         if ((kind.Type == SessionItemType.Ammo) != ammo.HasValue || ammo is { } given && (given.AmmoType is < 0 or >= SessionAmmoRecord.AmmoTypes || given.Units < 0))
             return RejectItem(GameSessionFailure.InvalidAmmo);
         if (ammo is { } units && NpcStacks(npc).Where(pair => pair.Prototype == kind.Prototype).Select(pair => pair.Stack).Cast<SessionAmmoRecord?>().FirstOrDefault() is { } stack)
