@@ -86,7 +86,7 @@ public sealed class WandererCensusRealDataTests
         {
             if (AreaNpcRouteReader.Read(Row(item, Effective)) is not { Status: AreaNpcRouteStatus.Ready, Route: { } route }) continue;
             census.Routes++;
-            // ARC-WORLD-6844: the forced step would put such an NPC on the map's corner.
+            // The forced step would put such an NPC on the map's corner (ledger R6844-2).
             if (route.StandpointDay is { X: 0, Y: 0 } || route.StandpointNight is { X: 0, Y: 0 }) census.NoPlace++;
             var wanders = (route.NpcFlags & 0x1000) != 0; var dark = (route.NpcFlags & 0x2000) != 0;
             if (!wanders && !dark) continue;
