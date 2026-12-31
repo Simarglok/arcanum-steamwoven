@@ -11,15 +11,16 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
 
 1. **Checks and records.** Load the skill `arc-checks` (`.claude/skills/arc-checks/SKILL.md`) and do its sections "While you
    write" and "Before the review". Docs-only: `python3 -B tools/docs_check.py` is all.
-2. **Commit** named files, the task code first in the subject, on a branch named `ARC-TYPE-N-slug` (GitHub tests no other name).
+2. **Commit** named files, the task code first in the subject, on a branch named `ARC-TYPE-N-slug` (GitHub tests no other
+   name), and push: GitHub tests while the review reads.
 3. **Review** of the exact base and head, by the [review model](../../../docs/workflow/tasks.md#review-model): in Orca one
    [review worker](../../../docs/workflow/orca.md#review-worker), else the `arc-reviewer` subagent. Repair the findings and send
    the new head to the same reviewer, also for an optional suggestion you took. A real defect or missing check you do not repair
    becomes an [issue](../../../docs/workflow/tasks.md#backlog-in-github-issues) with its parent epic.
-4. **PR** as `Simarglok` ([identity](../../../AGENTS.md#github-identity)): push, then `gh pr create --body-file FILE`, the file
+4. **PR** as `Simarglok` ([identity](../../../AGENTS.md#github-identity)): push the reviewed head, then `gh pr create --body-file FILE`, the file
    in your session's scratch folder. The body has `Closes #N`, the checks with their results and, for docs-only, "docs-only, no
    checks run except docs_check". Before any other number stands no closing word: write `Found (open): #M`. Then
-   `gh pr view P --json title,closingIssuesReferences` lists only your issue. A slice of a stack that merges one PR at a time
+   `gh pr view P --json title,closingIssuesReferences` lists only your issue. Set the [workspace card](../../../docs/workflow/orca.md#the-workspace-card) to `in-review`. A slice of a stack that merges one PR at a time
    follows [stacked PRs](../../../docs/workflow/tasks.md#stacked-prs) here and in steps 5 to 7.
 5. **A look the owner must choose** and a PR the owner asked to review stop here: report the PR as open and not done.
 6. **Merge turn and final head.** Docs-only: no turn; merge `origin/main`, `docs_check`, push, `verify-pr`. Else:
@@ -39,8 +40,8 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
    Refused or unclear: read the PR's state first, never repeat blindly or add a force option. When auto mode refuses, tell the
    coordinator and work around nothing.
 8. **Close.** The issue is closed; name the issues it unblocks. Close the task's
-   [archive statuses](../../../docs/workflow/tasks.md#review-publication-and-merge), update the
-   [workspace card](../../../docs/workflow/orca.md#the-workspace-card), release the review worker
+   [archive statuses](../../../docs/workflow/tasks.md#review-publication-and-merge), set the card to
+   `completed`, release the review worker
    (`orca orchestration worker-release --dispatch ID`), then:
    ```sh
    ./arcanum tidy --apply --strict                      # exit 1 names what stays: move it or name it in the report

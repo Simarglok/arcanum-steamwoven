@@ -787,7 +787,7 @@ one full run of the checks, one [merge turn](#merge-turn) and one PR. HD interfa
   runs), a trial group of eight included, without asking the owner again.
 
 **Each task** keeps its issue, code, worker, branch, tests and independent review, and follows
-"one result, at most three components" for itself. It runs only the build and its own tests, and shows a visible
+"one result, at most three components" for itself. It runs only the build and its own tests (with the data classes and smoke stages that read what it changed), and shows a visible
 change as always. It ends when its branch is pushed, reviewed and, where the owner must choose a look, accepted.
 It opens no PR and takes no merge turn; it is not done until the joined PR has merged.
 

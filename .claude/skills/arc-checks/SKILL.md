@@ -16,10 +16,10 @@ section: `arc-finish` (a task that merges alone) or the joining worker (`arc-gro
 | Only `*.md` | `docs_check` | `docs_check`, `verify-pr` (it says whether the diff is docs-only) |
 | Tools, scripts, launcher | the tool's own test modules, `docs_check` | GitHub, `mac-tests`, `verify-pr` |
 | Code in `src/`, `tests/` | build, own tests, guard tests | the same, and the smoke `--auto` selects |
-| A rule several callers share | also the whole test project, not a filter | the same |
+| A rule several callers share | also the whole test projects of the layers that call it, in one ticket, although GitHub runs them too | the same |
 | Client or smoke code | also the build of the tools project | the same |
-| What reads original data | also the data classes that read it | the same, and `data-checks` |
-| Walking or clicks on the world | also `--stages map` and the windowed self-test | the same, both again |
+| What reads original data | also the data classes that read it | the same, `data-checks` (`verify-pr` does not ask for it) and your data classes it leaves out |
+| The hero's walking or clicks on the world | also `--stages map` and the windowed self-test | the same, both again |
 | Camera, view, drawing | also the windowed self-test and the stage that shows it | the same |
 | A function `./arcanum oracle --help` lists | also `./arcanum oracle --function ADDR`; commit its receipts | the same |
 
@@ -56,9 +56,9 @@ A visible change also needs its [composite](../../../docs/workflow/tasks.md#revi
    ```sh
    ./arcanum run --kind dotnet -- dotnet build tools/terrain-viewer/Godot/Arcanum.TerrainViewer.Tools.csproj -v q --nologo
    ```
-3. A test that guards something is seen red once: plant the fault, run, restore, **build again**, run. After a planted
-   fault or a failed build `--no-build` tests the wrong code. Do it while no other run of this checkout is going. When auto mode refuses
-   the step, stop there, tell the coordinator and work around nothing.
+3. A test that guards something is seen red once: commit, plant the fault, run (red), restore the file from the commit, **build
+   again**, run (green), and say so in the report. After a planted fault or a failed build `--no-build` tests the wrong code. Do it
+   while no other run of this checkout is going. When auto mode refuses the step, stop there, tell the coordinator and work around nothing.
 4. Tooling: `python3 -B tools/local_dev/run_tests.py MODULE...`, ends in `LOCAL_DEV TESTS PASS`. A new test module gets its
    place in `tools/local_dev/tooling_places.py`.
 
@@ -77,16 +77,18 @@ A visible change also needs its [composite](../../../docs/workflow/tasks.md#revi
    ./arcanum run --kind dotnet -- dotnet test tests/Arcanum.Session.Tests -v q --nologo --logger "console;verbosity=minimal" --filter "FullyQualifiedName~Verification|FullyQualifiedName~Architecture"
    ```
    `structure_check` does not see a missing row of `address-methods.csv`; the last command does. No comment begins with a task code.
-4. Data tests: search `tests/` for the classes, files and object kinds of your diff and run those classes by name, each
-   ticket under 5 minutes, never all `RealData` of a project in one process:
+4. Data tests: search `tests/` for the classes, files and object kinds of your diff and run the classes that would notice your change,
+   by name, each ticket under 5 minutes, never all `RealData` of a project in one process. Set `DAT_ROOT` in the same
+   shell call; without it the tests skip and the run still says PASS:
    ```sh
    export DAT_ROOT="$(python3 -B -c 'import os; from tools.local_dev.data_checks import data_root; print(data_root(os.environ))')"
-   ./arcanum run --kind dotnet -- dotnet test tests/<project> -v q --nologo --logger "console;verbosity=minimal" --filter "TestCategory=RealData&FullyQualifiedName~<class>"
+   ./arcanum run --kind dotnet -- dotnet test tests/<project> -v q --nologo --logger "console;verbosity=minimal" --filter "TestCategory=RealData&(FullyQualifiedName~<class>|FullyQualifiedName~<class>)"
    ```
    A class that reads `ARC_AREA_*` or `ARC_CAVE_*` skips itself with `DAT_ROOT` alone: `python3 -B -m tools.local_dev.data_checks --area`.
    Other inputs: [opt-in original data](../../../docs/workflow/toolchain.md#opt-in-original-data).
 5. Smoke stages that read what you changed: search `tools/terrain-viewer`, then
    `./arcanum smoke pr --stages A,B`; ends in `SMOKE PASS`. `--dry-run` shows the plan and refuses an unknown stage.
+   When no stage reads your change, run none and say so.
    The windowed self-test is `./arcanum smoke self-test`, about 2 minutes; `--headless` compares no pixels.
 
 ## The final head

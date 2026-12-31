@@ -18,16 +18,15 @@ A task that merges alone: `arc-finish`.
 3. **Look.** A visible change has its composite in the
    [image archive](../../../docs/workflow/tasks.md#review-publication-and-merge). A look the owner must choose goes to the
    coordinator now; the task is not ready before the answer.
-4. **Commit** named files, the task code first in the subject.
+4. **Commit** named files, the task code first in the subject, and push (`git push -u origin HEAD`): GitHub tests while the review reads.
 5. **Review.** Start one [review worker](../../../docs/workflow/orca.md#review-worker) on the exact base and head; the base of a
-   stack slice is the branch below. Agent and effort: [review model](../../../docs/workflow/tasks.md#review-model). End the turn
+   stack slice is the branch below; another task's branch you merged in is named in the brief of the review and in your report. Agent and effort: [review model](../../../docs/workflow/tasks.md#review-model). End the turn
    and wait for its report.
-6. **Findings.** Repair them, run the tests they touch and the guard tests again, commit, and send the new head to the same
+6. **Findings.** Repair them, run the tests they touch and the guard tests again, commit, push, and send the new head to the same
    review worker, also for an optional suggestion you took. A real defect or missing check you do not repair becomes an
    [issue](../../../docs/workflow/tasks.md#backlog-in-github-issues) with its parent epic.
-7. **Push**, then read GitHub's result for exactly this head, 5 to 10 minutes, one blocking command:
+7. **GitHub's result** for exactly the last head, 5 to 10 minutes, one blocking command:
    ```sh
-   git push -u origin HEAD
    ./arcanum smoke github-tests     # GITHUB-TESTS PASS <head>
    ```
    Red: repair it and go back to step 6. `no run of this commit`: check step 1 and that the push arrived.
