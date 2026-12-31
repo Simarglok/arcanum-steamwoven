@@ -1938,8 +1938,8 @@ gh run download RUN --name windows-window --dir FOLDER # report.txt (each state,
 ```
 
 `windows_window.py -- ARGUMENT...` gives the arguments to every start of the game, for a trial on a branch. **Not covered**: a real graphics card (the machine
-draws with a software renderer), a second monitor, a scale other than 100 %, "Fullscreen" (exclusive) and the separate rendering thread
-([#6655](https://github.com/Simarglok/arcanum-steamwoven/issues/6655)).
+draws with a software renderer), a second monitor, a scale other than 100 %, and "Fullscreen" (exclusive). The start with Play
+has the separate rendering thread switched on: the game must refuse it with OpenGL and stay in its process (ARC-RENDER-6655).
 
 ## Godot script ids (ARC-DEV-3837)
 

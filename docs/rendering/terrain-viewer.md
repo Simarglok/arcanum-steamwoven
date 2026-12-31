@@ -219,8 +219,19 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   drawables in native memory every frame ([measurement](../research/memory-growth-4590.md),
   [cost of the safe thread](../research/render-thread-cost-4700.md)). The game does not restart, the help of the line says so, and the
   stored value stays (not rewritten), so it applies again on another platform or driver. A macOS start on another driver (for example
-  `--rendering-driver opengl3`, which the engine consumes) restarts with that rendering method and driver named, so the restarted
+  `--rendering-driver vulkan`, which the engine consumes) restarts with that rendering method and driver named, so the restarted
   process does not fall back to Metal.
+  **OpenGL, so every ordinary start on Windows (ARC-RENDER-6655):** the setting is not applied either; the line's help says so and the choice is kept.
+  Godot 4.7.2 crashes there in an empty project with one label too, by two faults of its own (GitHub's Windows machine, 2026-12-31):
+
+  | Driver | End of the restarted game | Cause, read in the engine's 4.7.2 source |
+  | --- | --- | --- |
+  | `opengl3_angle` (Godot's fallback without a usable OpenGL 3.3) | exit code 0xC0000005 after 0.2 s, no window; last line "Error initializing GLAD." | `EGLManager::release_current` does not clear the window it remembers, so `window_make_current` on the rendering thread does nothing and that thread has no OpenGL. Repaired in Godot d912eb5533, in 4.8 |
+  | `opengl3` (a card's own driver; here Mesa's llvmpipe installed as the system's OpenGL driver) | exit code 0xC000001D, a window for about a second; last line "Index p_index = 0 is out of bounds (size() = 0)" | the text server writes new letters into the image that the rendering thread is still uploading ([the same race on Metal](../research/godot-glyph-atlas-thread-4591.md) only logs an error). Reported with an RTX 4070 Ti in [godot#126109](https://github.com/godotengine/godot/issues/126109), open on 2026-12-31 and seen there on 4.8 too |
+
+  So Godot 4.8 ([#3864](https://github.com/Simarglok/arcanum-steamwoven/issues/3864)) alone does not lift this. Not tried by us: a real card on Windows. With
+  `--rendering-method mobile --rendering-driver d3d12` the separate thread ran for 45 s there; no launcher choice leads to that driver. On macOS
+  `opengl3` ended a 200-frame trial without a crash and ANGLE crashed; the race is the engine's, not the system's, so both are refused.
 - **Install from GOG installer…** (ARC-DEV-074, [research](../workflow/packaging.md) option A) is for a player
   without Windows who has the GOG offline installer (`setup_arcanum_….exe`, Inno Setup 5.6.2, one file). It first looks for
   the free `innoextract` tool (zlib licence; `PATH`, then `/opt/homebrew/bin`, `/usr/local/bin`, `/opt/local/bin`,

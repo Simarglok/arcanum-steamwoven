@@ -18,23 +18,14 @@ public sealed class RenderThreadRestartTests
     }
 
     [TestMethod]
-    public void The_setting_is_refused_with_Metal_on_macOS_and_with_ANGLE_and_says_which()
+    public void The_setting_is_refused_with_Metal_on_macOS_and_with_OpenGL_and_says_which()
     {
         StringAssert.Contains(RenderThreadRestart.Refusal(macOS: true, "metal"), "Metal");
-        StringAssert.Contains(RenderThreadRestart.Refusal(macOS: false, "opengl3_angle"), "ANGLE");
-        StringAssert.Contains(RenderThreadRestart.Refusal(macOS: true, "opengl3_angle"), "ANGLE", "the engine's fault is ANGLE's on every system");
-        foreach (var driver in new[] { "opengl3", "d3d12", "vulkan", "metal", null })
-            Assert.IsNull(RenderThreadRestart.Refusal(macOS: false, driver), driver);
-        Assert.IsNull(RenderThreadRestart.Refusal(macOS: true, "vulkan"), "another driver keeps the setting");
-        Assert.IsNull(RenderThreadRestart.Refusal(macOS: true, null));
-    }
-
-    [TestMethod]
-    public void On_Windows_ANGLE_has_no_child_and_OpenGL_has_one()
-    {
-        Assert.IsNull(RenderThreadRestart.Child(true, false, false, macOS: false, "gl_compatibility", "opengl3_angle", [], [], projectPath: null));
-        CollectionAssert.AreEqual(new[] { "--render-thread", "separate", "--", RenderThreadRestart.Flag },
-            RenderThreadRestart.Child(true, false, false, macOS: false, "gl_compatibility", "opengl3", [], [], projectPath: null));
+        foreach (var driver in new[] { "opengl3", "opengl3_angle", "opengl3_es" })
+            foreach (var macOS in new[] { false, true })
+                StringAssert.Contains(RenderThreadRestart.Refusal(macOS, driver), "OpenGL", $"ARC-RENDER-6655: the engine's faults are {driver}'s on every system");
+        foreach (var driver in new[] { "d3d12", "vulkan", "metal", null }) Assert.IsNull(RenderThreadRestart.Refusal(macOS: false, driver), driver);
+        foreach (var driver in new[] { "vulkan", null }) Assert.IsNull(RenderThreadRestart.Refusal(macOS: true, driver), driver);
     }
 
     [TestMethod]
@@ -49,13 +40,15 @@ public sealed class RenderThreadRestartTests
             RenderThreadRestart.Arguments(["--scene", "Main.tscn", "--"], ["--launcher", "--debug-mode", RenderThreadRestart.Flag], "/p"));
 
     [TestMethod]
-    public void On_macOS_the_child_keeps_an_overridden_driver_and_Metal_has_no_child()
+    public void On_macOS_the_child_keeps_an_overridden_driver_and_Metal_and_OpenGL_have_no_child()
     {
         // The engine consumed --rendering-method and --rendering-driver: they are not among its arguments.
         CollectionAssert.AreEqual(
-            new[] { "--render-thread", "separate", "--rendering-method", "gl_compatibility", "--rendering-driver", "opengl3", "--", RenderThreadRestart.Flag },
-            RenderThreadRestart.Child(true, false, false, macOS: true, "gl_compatibility", "opengl3", [], [], projectPath: null));
+            new[] { "--render-thread", "separate", "--rendering-method", "mobile", "--rendering-driver", "vulkan", "--", RenderThreadRestart.Flag },
+            RenderThreadRestart.Child(true, false, false, macOS: true, "mobile", "vulkan", [], [], projectPath: null));
         Assert.IsNull(RenderThreadRestart.Child(true, false, false, macOS: true, "mobile", "metal", [], [], projectPath: null), "plain Metal");
+        foreach (var driver in new[] { "opengl3", "opengl3_angle" })
+            Assert.IsNull(RenderThreadRestart.Child(true, false, false, macOS: false, "gl_compatibility", driver, [], [], projectPath: null), driver);
         CollectionAssert.AreEqual(new[] { "--render-thread", "separate", "--", RenderThreadRestart.Flag },
             RenderThreadRestart.Child(true, false, false, macOS: false, "forward_plus", "d3d12", [], [], projectPath: null), "other platforms as before");
     }

@@ -12,13 +12,13 @@ public static class RenderThreadRestart
 
     /// <summary>ARC-DEV-4696, ARC-RENDER-6655: why the setting is not applied here, in the player's words; null where it is. On macOS with the
     /// Metal driver the engine's separate rendering thread leaves Metal command buffers and drawables in native memory every frame (#4590).
-    /// With ANGLE (the driver Windows falls back to when the graphics card has no usable OpenGL 3.3) Godot 4.7 never makes the drawing context current on
-    /// that thread and crashes before its window opens; Godot 4.8 repairs it. The game then keeps the default model; the stored value is not
-    /// rewritten. <paramref name="driver"/> is the engine's rendering driver name.</summary>
+    /// With OpenGL, which every Windows computer draws with, Godot 4.7 crashes on that thread: with ANGLE (<c>opengl3_angle</c>) before a window
+    /// opens, with the card's own OpenGL (<c>opengl3</c>) when new letters are drawn (docs/rendering/terrain-viewer.md). The game then keeps the
+    /// default model; the stored value is not rewritten. <paramref name="driver"/> is the engine's rendering driver name.</summary>
     public static string? Refusal(bool macOS, string? driver) => driver switch
     {
         "metal" when macOS => "Not applied on a Mac with Metal, where it leaks memory; the choice is kept.",
-        "opengl3_angle" => "Not applied with this computer's graphics driver (ANGLE), where the game would not start; the choice is kept.",
+        "opengl3" or "opengl3_angle" or "opengl3_es" => "Not applied where the game draws with OpenGL, as on Windows: it would crash there; the choice is kept.",
         _ => null,
     };
 

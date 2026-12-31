@@ -224,7 +224,7 @@ class Check:
         self.covers("a first start")
         self.stop()
 
-        # The separate rendering thread is on and refused with this machine's ANGLE: a game that restarted for it would end here by itself (#6655).
+        # The separate rendering thread is on and refused with OpenGL: a game that restarted for it would end here by itself (#6655).
         folder = self.work / "synthetic-game"
         game_folder(folder)
         self.settings.write_text("launcher=" + json.dumps({"schema": 1, "gameRoot": str(folder), "gameSource": "other", "showAtStart": True,
