@@ -203,7 +203,8 @@ public static class HostilityRules
     /// for this NPC, else the distance; +1000 when unconscious; stable). Per candidate: when perceived (heard at Silent for a
     /// concealed one, else Normal, then seen), a concealed PC is remembered, a kill-on-sight candidate is the target (c), and for
     /// an NPC fighting, fleeing or surrendered, its valid danger source is the target when the NPC protects the candidate (or is a
-    /// guard and the source a leaderless monster), is not upset by it and perceives it (e). Then, perceived or not, a dead NPC the
+    /// guard and the source a leaderless monster), is not upset by it and perceives it (e); in Steamwoven the source of a fleeing or
+    /// surrendered candidate must have fought it (<see cref="CombatAnomalyProfile.FrightenedBystanderCallsHelp"/>). Then, perceived or not, a dead NPC the
     /// scanner protects hands over its valid, perceived focus (f, avenge 0x4AE450). With nothing found the NPC turns toward the
     /// last concealed PC it perceived.
     /// Test seam: play reaches the same scan through <see cref="DangerUpdate"/> and <see cref="Validate"/>.
@@ -247,10 +248,17 @@ public static class HostilityRules
         var danger = world.Danger(ally.Id);
         if (Check(world, npc, danger.Source, true, profile) != TargetValidity.Valid || danger.State == DangerState.None) return null;
         var source = Get(world, danger.Source!);
+        if (danger.State != DangerState.CombatFocus && !profile.FrightenedBystanderCallsHelp && !Fought(world, source, ally, danger)) return null;
         if (Protect(world, npc, ally) == Protection.No && !(npc.Guard && source.Monstrous && source.Leader is null)) return null;
         if (Upset(world, npc, source, npc.Leader, profile) != UpsetReason.None) return null;
         return Perceives(world, npc, source) && AnswersLoner(world, npc, source, profile, noBlow) ? source.Id : null;
     }
+
+    // Whether the source of an ally's fear has fought that ally (ledger R6772-4, Steamwoven): it hit the ally last, stands on its enemy list or fights it now.
+    // A bystander that the witness rule sent fleeing from somebody else's fight has none of the three.
+    private static bool Fought(IHostilityWorld world, HostilityCritter source, HostilityCritter ally, HostilityDanger danger) =>
+        danger.HitBy == source.Id || danger.Enemies.Contains(source.Id)
+        || source.Kind == HostilityKind.Npc && world.Danger(source.Id) is { State: DangerState.CombatFocus } fight && fight.Focus == ally.Id;
 
     // Avenge (0x4AE450): a dead NPC's focus, valid for the scanner, when the scanner protects the dead NPC.
     [OriginalFunction(0x4AE450, OriginalFunctionScope.Partial)]

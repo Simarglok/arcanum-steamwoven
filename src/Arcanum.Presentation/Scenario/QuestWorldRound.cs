@@ -121,7 +121,7 @@ public sealed partial class QuestWorld
         public void WriteHeroLocation(CellCoord cell)
         {
             var at = Cells.Chart.ToWorld(cell);
-            var placement = new ActorPlacement(new(world.MapNumber), new(checked((int)at.X), checked((int)at.Y)), Cells.State.Facing);
+            var placement = new ActorPlacement(new(world.MapNumber), new(checked((int)at.X), checked((int)at.Y)), world.Hero.StandingDirection);
             if (world.Session.QueryActor() is { } held && held != placement && held.Map == placement.Map) world.Session.PlaceActor(world.Session.Version, placement);
         }
         public void Charged(string what, int cost, AreaHeroCharge charge) => world.Charges.Add((what, cost, charge));

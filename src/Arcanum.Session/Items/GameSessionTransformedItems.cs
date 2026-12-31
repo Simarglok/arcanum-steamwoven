@@ -31,4 +31,12 @@ public sealed partial class GameSessionOwner
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, made, item, new(_identity, _revision));
     }
+
+    /// <summary>The death charge of a created creature is used up: it is of prototype file <paramref name="spent"/> from now on. One revision; false for a creature the session does not hold.</summary>
+    internal bool SpendDeathCharge(string creature, int spent)
+    {
+        if (_revision == long.MaxValue || !_inventory.Objects.ChangeCreatedPrototype(creature, spent)) return false;
+        Revise();
+        return true;
+    }
 }

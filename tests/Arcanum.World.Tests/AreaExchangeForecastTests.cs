@@ -51,4 +51,14 @@ public sealed partial class AreaLootMovesTests
         Assert.AreEqual(new AreaExchangeForecast(SessionInsertVerdict.Accepted, Joins: true), Ahead(loot, Chest, pile));
         Assert.IsNotNull(Ahead(loot, Chest, "ring").Place);
     }
+
+    [TestMethod]
+    public void A_key_gets_a_place_and_joins_the_ring_the_hero_holds()
+    {
+        using var loot = OpenWith(new(SessionItemType.Key, 7003, 5600, 100));
+        Unburden(loot);
+        Assert.AreEqual((false, true), (Ahead(loot, Chest, "ring").Joins, Ahead(loot, Chest, "ring").Place is not null), "no ring");
+        Assert.AreEqual(GameSessionDisposition.Changed, loot.Session.CreateItemForHero(loot.Session.Version, new(SessionItemType.KeyRing, 7004, 5600, 100), _ => SessionInsertVerdict.Accepted).Disposition);
+        Assert.AreEqual(new AreaExchangeForecast(SessionInsertVerdict.Accepted, Joins: true), Ahead(loot, Chest, "ring"));
+    }
 }

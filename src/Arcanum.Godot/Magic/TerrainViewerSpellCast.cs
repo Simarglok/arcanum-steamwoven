@@ -98,7 +98,7 @@ public partial class TerrainViewerApp
             // The hero's effect tables (effect.mes, the module's gameeffect.mes); a rule the session refuses is none.
             EffectDefinitions = number => AreaSpellCasterHost.EffectDefinition(_areaEffectRules, number),
             ItemScripts = () => _inventoryHost?.ItemScripts(owner),
-            Summon = WireSummon,
+            Summon = WireSummon, Prototypes = () => _createdPrototypeRead,
         });
         _spellCasters.Set(owner, made); _castMaps.SetHost(owner, map); _spellLogSeen = 0;
         GD.Print($"ARC-MAGIC-015 cast-host map={runtimeMap} records={records.Length} item-triggers=on");

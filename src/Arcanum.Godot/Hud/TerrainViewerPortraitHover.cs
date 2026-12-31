@@ -35,8 +35,7 @@ public partial class TerrainViewerApp
         _portraitHoverKey = key; _maintainMark.Clear();
         _portraitAllows = ExamineAllows(row);
         if (_gameBarPanel is { Visible: true } && _hoverIndex is { } index && index.Contains(key)) { _hoverWindowKey = null; SyncHoverWindow(key); }
-        // 0x43C270: the highlight, whatever the script answered.
-        if (_canvas is not null && _hoverIndex is { } rows && rows.Contains(key) && AreaHoverWindow.Highlighted(rows.Row(key))) _canvas.AreaHighlight = key;
+        _hoverRing.SyncHighlight();
         _hoverStamp = null;
     }
 
@@ -47,7 +46,7 @@ public partial class TerrainViewerApp
         _portraitHoverKey = null; _portraitAllows = null;
         _hoverWindowKey = null;
         LeaveHoverWindow();
-        if (_canvas is not null && _hoverKey is null) _canvas.AreaHighlight = null;
+        _hoverRing.SyncHighlight();
         _hoverStamp = null;
     }
 }

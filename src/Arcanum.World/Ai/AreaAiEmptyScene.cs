@@ -19,7 +19,7 @@ internal static class AreaAiEmptyScene
     {
         RuntimeMap = map, Chart = chart, Steps = steps, Npcs = npcs, Combat = combat, HeroCell = heroCell, Shared = Shared, LedOut = [],
         // The map is loaded whole, and the map list holds only it.
-        LoadedSteps = null, SectorsTouched = null, MapListed = listed => listed == map, Homecomings = [], ScriptTeleports = [],
+        ShowsWindow = false, LoadedSteps = null, SectorsTouched = null, MapListed = listed => listed == map, Homecomings = [], ScriptTeleports = [],
         // Nothing lies, stands or is drawn on the map; without a line of fire map an NPC neither sees nor hears.
         Beds = null, Traps = () => null, LineOfFire = () => null, DropMap = () => null, Screen = () => null, TileScriptOn = _ => false, CellLight = _ => AttackRules.MaxLightLevel,
         ObjectFacts = _ => null, ObjectAttackTarget = _ => null, PickLockTarget = _ => null, TargetTrapClass = _ => TrapClass.None,

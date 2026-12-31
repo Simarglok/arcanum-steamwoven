@@ -24,6 +24,8 @@ public partial class ViewerToolsApp
         panel.PressLineForSelfTest(LauncherPage.Hd, LauncherLineId.HdEffects);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         require(panel.Shows(page) && panel._view.Row(new(LauncherSpot.Line, Line: new(LauncherLineId.Glow))) is not null, "the line of the page HD opens it");
+        require(Line(LauncherLineId.Glow).Chosen == 1 && Line(LauncherLineId.Animation).Chosen == 1 && Line(LauncherLineId.Boiling) is { Refused: "", Value: "100 %" }, "the glow and the animation are on by default");
+        await Take(LauncherLineId.Glow, 0);
         require(panel._view._aside is { Visible: false, Strip: not { Visible: true } } && Line(LauncherLineId.GlowStrength).Refused == "Needs the glow On." && Line(LauncherLineId.SmoothLevels).Refused.Length > 0 && Line(LauncherLineId.GroundLight).Refused == "",
             "no sample without a kit; the lines of a glow that is off take no choice");
         await Take(LauncherLineId.Glow, 1);
@@ -32,13 +34,16 @@ public partial class ViewerToolsApp
         foreach (var (id, at, next) in new (LauncherLineId, int, Func<HdEffects, HdEffects>)[]
                  {
                      (LauncherLineId.GlowStrength, 2, e => e with { Strength = StripGlowStrength.Strong }), (LauncherLineId.GlowLamps, 0, e => e with { Lamps = false }), (LauncherLineId.GlowHealth, 0, e => e with { HealthColumn = false }),
-                     (LauncherLineId.GlowFatigue, 0, e => e with { FatigueColumn = false }), (LauncherLineId.SmoothLevels, 0, e => e with { SmoothLevels = false }), (LauncherLineId.GroundLight, 1, e => e with { GroundLight = RelitLook.Softer }),
+                     (LauncherLineId.GlowFatigue, 0, e => e with { FatigueColumn = false }), (LauncherLineId.SmoothLevels, 0, e => e with { SmoothLevels = false }), (LauncherLineId.Liquid, 1, e => e with { Liquid = 25 }),
+                     (LauncherLineId.Boiling, 6, e => e with { Boiling = 150 }), (LauncherLineId.LampFlicker, 0, e => e with { LampFlicker = 0 }), (LauncherLineId.Current, 3, e => e with { Current = 75 }), (LauncherLineId.Animation, 0, e => e with { Animation = false }),
+                     (LauncherLineId.GroundLight, 1, e => e with { GroundLight = RelitLook.Softer }),
                      (LauncherLineId.ObjectLight, 2, e => e with { ObjectLight = RelitLook.Brighter }), (LauncherLineId.PeopleLight, 1, e => e with { PeopleLight = RelitLook.Softer }),
                  })
         {
             await Take(id, at); expected = next(expected);
             require(Stored() == expected && Line(id).Chosen == at && StripGlow.Effects == expected, $"{id} is saved at once and shown: {Stored()}");
         }
+        require(Line(LauncherLineId.Liquid).Refused == "Needs the animation On.", "a strip that stands still takes no strength of a movement");
         require(System.IO.File.ReadAllText(settingsPath).Contains("strip glow strength=strong", StringComparison.Ordinal), "the lines are in the one settings file");
         await LauncherFitsForSelfTest(panel, "the HD effects", require, pages: [page]);
         await LauncherFoldersForSelfTest(require);
@@ -76,7 +81,8 @@ public partial class ViewerToolsApp
         }
         async Task Effects(HdEffects effects) { _gameSettings = _gameSettings with { HdEffects = effects }; panel.HdForSelfTest(true); if (panel._view._aside.Strip is { Visible: true } sample) { sample._turn = 0; sample.Turn(atOnce: true); } await Frames(6); }
         byte[] Sample() { using var image = panel._view._aside.Strip!._picture.GetTexture().GetImage(); return image.GetData(); }
-        var glow = HdEffects.Defaults with { Glow = true };
+        var glow = HdEffects.Defaults with { Animation = false };
+        var time = 0.0;
         try
         {
             foreach (var wanted in folder is { Length: > 0 } ? new Vector2I[] { new(1280, 800), new(1920, 1080) } : [new(1280, 800)])
@@ -87,7 +93,7 @@ public partial class ViewerToolsApp
                 panel.Open(LauncherPage.Play);
                 panel.HdForSelfTest(false);
                 await Shot("hd-off");
-                await Effects(HdEffects.Defaults);
+                await Effects(HdEffects.Defaults with { Glow = false });
                 panel.Open(LauncherPage.HdEffects);
                 require(panel.PageShown == LauncherPage.HdEffects, "the page opens");
                 if (SteamwovenKitStore.Root is null) { require(panel._view._aside.Strip is not { Visible: true }, "no sample without a kit"); await Shot("effects-no-kit"); continue; }
@@ -97,7 +103,7 @@ public partial class ViewerToolsApp
                 var (sample, box) = (panel._view._aside.Strip!.GetGlobalRect(), panel._view._aside.GetGlobalRect());
                 require(sample.Size.Y > 100 && box.Encloses(sample) && ((Control)panel._view.FindChild("DetailsPanel", true, false)).GetGlobalRect().Encloses(box), $"the sample is whole beside the list at {wanted}: {sample} in {box}");
                 for (long until = 0; InterfaceHd.DirectPending > 0 && SmokeWaiting(ref until);) await Frames(1);
-                await Effects(HdEffects.Defaults);
+                await Effects(HdEffects.Defaults with { Glow = false });
                 var off = Sample();
                 await Shot("effects-off");
                 double before = 0;
@@ -111,6 +117,35 @@ public partial class ViewerToolsApp
                 }
                 await Effects(glow with { Lamps = false, HealthColumn = false, FatigueColumn = false });
                 require(Sample().AsSpan().SequenceEqual(off), "a glow with no part on is the strip without light");
+                // The moving sample, at a clock of the check's own: it moves, and one round shows a gain with a new lamp and a column that runs out.
+                StripGlow.Clock = () => time;
+                await Effects(HdEffects.Defaults);
+                var still = Sample();
+                await Frames(3);
+                require(Sample().AsSpan().SequenceEqual(still), "the same time is the same sample");
+                time += 1.3;
+                await Frames(3);
+                require(!Sample().AsSpan().SequenceEqual(still), "the sample moves");
+                await Shot("effects-alive");
+                if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_STRIP_FRAMES") is { Length: > 0 } clip && wanted.X == 1920)
+                {
+                    // One round of the sample, stepped by hand at 20 frames a second.
+                    System.IO.Directory.CreateDirectory(clip);
+                    var stepped = panel._view._aside.Strip!;
+                    Node[] nodes = [stepped, stepped._health, stepped._fatigue];
+                    await Effects(HdEffects.Defaults);
+                    for (var frame = 0; frame < 232; frame++)
+                    {
+                        foreach (var node in nodes) { node._Process(0.05); node.SetProcess(false); }
+                        time += 0.05;
+                        await Frames(2);
+                        using var image = GetViewport().GetTexture().GetImage();
+                        using var part = image.GetRegion(new Rect2I((Vector2I)stepped.GetGlobalRect().Position.Round(), (Vector2I)stepped.GetGlobalRect().Size.Round()));
+                        require(part.SavePng(System.IO.Path.Combine(clip, $"sample-{frame:000}.png")) == Error.Ok, "a frame of the sample is saved");
+                    }
+                    stepped.SetProcess(true);
+                }
+                StripGlow.Clock = null;
                 // A game folder that became ready while the tab is open (the end of an install): the next state of the screen brings the sample.
                 var strip = panel._view._aside.Strip!;
                 strip.Show(null);
@@ -122,6 +157,7 @@ public partial class ViewerToolsApp
         }
         finally
         {
+            StripGlow.Clock = null;
             (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize) = scale;
             _gameSettings = saved with { HdInterface = !saved.HdInterface };
             panel.Open(LauncherPage.Play);

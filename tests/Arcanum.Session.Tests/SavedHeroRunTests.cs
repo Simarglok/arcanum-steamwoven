@@ -83,6 +83,25 @@ public sealed class SavedHeroRunTests
     }
 
     [TestMethod]
+    [DataRow(GoalType.MoveToTile, GoalType.OpenDoor)]
+    [DataRow(GoalType.MoveToTile, GoalType.AttemptOpenDoor)]
+    [DataRow(GoalType.Talk, GoalType.OpenDoor)]
+    public void A_walk_that_opens_a_door_on_its_way_is_saved_as_the_walk_before_the_door(GoalType bottom, GoalType door)
+    {
+        using var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
+        var here = owner.QueryActor().Cell;
+        var next = new CellCoord(here.X + 1, here.Y);
+        var walk = new GoalFrame(GoalType.MoveToTile, tile: new CellCoord(here.X + 4, here.Y)) { Node = 6, Path = [next] };
+        var step = new GoalFrame(GoalType.AttemptMove, tile: walk.Tile) { Path = [next] };
+        GoalFrame[] frames = bottom == GoalType.Talk ? [new(GoalType.Talk, "atk:npc:a"), new(GoalType.MoveNear, "atk:npc:a"), walk, step] : [walk, step];
+        var handle = Started(owner, frames[0], bottom == GoalType.Talk ? GoalStarters.Generic : GoalStarters.Walk);
+        Assert.AreEqual(SessionGoalFailure.None, owner.ReplaceGoalFrames(handle, [.. frames, new GoalFrame(door, "oid:door")]));
+        using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
+        CollectionAssert.AreEqual(frames.Select(f => f.Goal).ToArray(), restored.QueryGoals()[handle.Slot]?.Frames.Select(f => f.Goal).ToArray());
+        Assert.IsTrue(restored.QueryGoals()[handle.Slot]!.PathFlags.HasFlag(GoalPathFlags.Replan));
+    }
+
+    [TestMethod]
     public void A_fidget_run_of_the_hero_or_an_npc_is_saved_and_one_naming_a_target_is_not()
     {
         // ARC-COMBAT-4099 (ATB34, SV2).

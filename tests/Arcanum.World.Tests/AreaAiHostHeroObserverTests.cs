@@ -117,6 +117,21 @@ public sealed class AreaAiHostHeroObserverTests
     }
 
     [TestMethod]
+    public void A_foe_behind_other_bodies_is_seen_by_a_hero_who_turns_to_it_unless_it_prowls()
+    {
+        var (f, host) = Setup(() => AwayFromNpc);
+        using var _ = f;
+        Assert.IsTrue(host.HeroSees(f.A), "an attack turns the hero to its target first");
+        Assert.IsNull(host.HeroSees("nobody"));
+        Write(f, f.A, SessionObjectFlagField.Critter, ProwlingCritterFlag);
+        Assert.IsNull(host.HeroSees(f.A), "one that prowls is not given away");
+        var (g, blind) = Setup(() => TowardNpc);
+        using var __ = g;
+        Write(g, Pc, SessionObjectFlagField.Critter, SleepingCritterFlag);
+        Assert.IsFalse(blind.HeroSees(g.A), "a hero who sees nothing");
+    }
+
+    [TestMethod]
     public void The_hero_stops_for_a_prowling_target_and_for_itself_and_a_scene_without_a_line_of_fire_map_stops_both()
     {
         var (f, host) = Setup(() => TowardNpc);

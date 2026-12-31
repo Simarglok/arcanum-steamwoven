@@ -27,7 +27,7 @@ public sealed class ViewerSettingsConfigTests
 
     private static readonly AreaGameSettings Chosen = new(2, true, false)
     {
-        FastTurnBased = true, Floats = 0, FloatSpeed = 9, CombatTaunts = false, AutoSwitchWeapons = true, FollowerSkills = false, ViolenceFilter = true, Brightness = 5, TextDuration = 3, HdInterface = true, HdScreen = HdScreen.Original, HdEffects = new() { Glow = true, Strength = StripGlowStrength.Strong, Lamps = false, HealthColumn = false, FatigueColumn = false, SmoothLevels = false, GroundLight = RelitLook.Brighter, ObjectLight = RelitLook.Softer, PeopleLight = RelitLook.Brighter }, HdPackSource = HdPackSourceMode.Custom, HdPackPath = "/Volumes/Packs/HD pack",
+        FastTurnBased = true, Floats = 0, FloatSpeed = 9, CombatTaunts = false, AutoSwitchWeapons = true, FollowerSkills = false, ViolenceFilter = true, Brightness = 5, TextDuration = 3, HdInterface = true, HdScreen = HdScreen.Original, HdEffects = new() { Glow = false, Animation = false, Liquid = 25, Boiling = 150, LampFlicker = 0, Current = 125, Strength = StripGlowStrength.Strong, Lamps = false, HealthColumn = false, FatigueColumn = false, SmoothLevels = false, GroundLight = RelitLook.Brighter, ObjectLight = RelitLook.Softer, PeopleLight = RelitLook.Brighter }, HdPackSource = HdPackSourceMode.Custom, HdPackPath = "/Volumes/Packs/HD pack",
         Control = ControlChoice.Original, CombatModeChosen = true, Prompts = PromptStyle.SteamDeck,
     };
 
@@ -94,7 +94,7 @@ public sealed class ViewerSettingsConfigTests
     public void The_game_settings_round_trip_as_lines_and_a_missing_file_reads_the_defaults()
     {
         var text = ArcanumConfig.Format(ViewerSettingsConfig.GameChanges(Chosen).Select(change => new ArcanumConfigEntry(change.Name, change.Value!)));
-        Assert.AreEqual("difficulty=2\nturn-based=1\nfast turn-based=1\nauto attack=0\ntext floaters=0\nfloat speed=9\ncombat taunts=0\nauto switch=1\nfollower skills=0\nviolence filter=1\nbrightness=5\ntext duration=3\nhd=1\nhd screen=original\nworld zoom=auto\nstrip glow=1\nstrip glow strength=strong\nstrip glow lamps=0\nstrip glow health=0\nstrip glow fatigue=0\nstrip glow smooth=0\nhd light ground=c\nhd light objects=b\nhd light people=c\nhd pack=custom\nhd pack path=/Volumes/Packs/HD pack\ncombat mode chosen=1\ncontrols=original\nprompt style=steamdeck\n"
+        Assert.AreEqual("difficulty=2\nturn-based=1\nfast turn-based=1\nauto attack=0\ntext floaters=0\nfloat speed=9\ncombat taunts=0\nauto switch=1\nfollower skills=0\nviolence filter=1\nbrightness=5\ntext duration=3\nhd=1\nhd screen=original\nworld zoom=auto\nstrip glow=0\nstrip glow strength=strong\nstrip glow lamps=0\nstrip glow health=0\nstrip glow fatigue=0\nstrip glow smooth=0\nstrip animation=0\nstrip liquid=25\nstrip boiling=150\nstrip lamp flicker=0\nstrip line current=125\nhd light ground=c\nhd light objects=b\nhd light people=c\nhd pack=custom\nhd pack path=/Volumes/Packs/HD pack\ncombat mode chosen=1\ncontrols=original\nprompt style=steamdeck\n"
             + "pad pause=1\npad holds=hold\npad gait=tilt\nanswers wait=quarter\nnear slots=always\npad text=normal\npad margin=screen\nleft stick deadzone=5\nleft stick sensitivity=5\nright stick deadzone=5\nright stick sensitivity=5\n", text);
         var read = Lines(text);
         Assert.AreEqual(Chosen, ViewerSettingsConfig.ReadGame(read));
@@ -251,12 +251,23 @@ public sealed class ViewerSettingsConfigTests
     public void The_effects_of_HD_keep_the_old_switch_and_read_anything_else_as_their_defaults()
     {
         Assert.AreEqual(HdEffects.Defaults, ViewerSettingsConfig.ReadGame(Lines("")).HdEffects);
-        Assert.IsTrue(HdEffects.Defaults is { Glow: false, Strength: StripGlowStrength.Medium, Lamps: true, HealthColumn: true, FatigueColumn: true, SmoothLevels: true,
+        Assert.IsTrue(HdEffects.Defaults is { Glow: true, Animation: true, Liquid: 100, Boiling: 100, LampFlicker: 100, Current: 100, Strength: StripGlowStrength.Medium, Lamps: true, HealthColumn: true, FatigueColumn: true, SmoothLevels: true,
             GroundLight: RelitLook.OriginalLike, ObjectLight: RelitLook.OriginalLike, PeopleLight: RelitLook.OriginalLike }, "the looks the owner accepted");
         Assert.AreEqual(HdEffects.Defaults with { Glow = true }, ViewerSettingsConfig.ReadGame(Lines("strip glow=1\n")).HdEffects, "a file of the build before the tab");
         Assert.AreEqual(HdEffects.Defaults, ViewerSettingsConfig.ReadGame(Lines("strip glow=yes\nstrip glow strength=2\nstrip glow lamps=\nstrip glow smooth=no\nhd light ground=d\nhd light people=1\n")).HdEffects);
         Assert.AreEqual(HdEffects.Defaults with { Strength = StripGlowStrength.Weak, GroundLight = RelitLook.Softer, PeopleLight = RelitLook.Brighter },
             ViewerSettingsConfig.ReadGame(Lines("strip glow strength=weak\nhd light ground=b\nhd light people=C\n")).HdEffects);
+    }
+
+    [TestMethod]
+    public void A_file_older_than_the_moving_strip_gets_the_glow_once_and_a_later_choice_stays()
+    {
+        HdEffects Read(string lines) => ViewerSettingsConfig.ReadGame(Lines(lines)).HdEffects;
+        Assert.AreEqual(HdEffects.Defaults with { Strength = StripGlowStrength.Strong }, Read("strip glow=0\nstrip glow strength=strong\n"), "every save of the older build wrote its off");
+        Assert.AreEqual(HdEffects.Defaults with { Glow = false }, Read("strip glow=0\nstrip animation=1\n"), "the player's choice");
+        Assert.AreEqual(HdEffects.Defaults with { Animation = false, Liquid = 0, Boiling = 150, LampFlicker = 25, Current = 75 },
+            Read("strip glow=1\nstrip animation=0\nstrip liquid=0\nstrip boiling=150\nstrip lamp flicker=25\nstrip line current=75\n"));
+        Assert.AreEqual(HdEffects.Defaults, Read("strip animation=1\nstrip liquid=30\nstrip boiling=175\nstrip lamp flicker=-25\nstrip line current=much\n"), "only the offered strengths");
     }
 
     [TestMethod]

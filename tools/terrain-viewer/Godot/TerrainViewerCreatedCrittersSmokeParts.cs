@@ -213,6 +213,7 @@ public partial class ViewerToolsApp
             Require(AreaAiHostNow() is { } standing && !standing.Knows(made.Entity) && !standing.RunCompanions.Contains(made.Entity) && standing.Scene.Npcs.All(n => n.Entity != made.Entity), "the standing AI host dropped it");
             await CreatedCritterSizeAsync(session, cell, read, extra, area, () => Settle(6), Require);
             await CreatedCritterArrowAsync(session, new(hero.Cell.X, hero.Cell.Y), read, () => Settle(6), Require);
+            await ExplosiveDecoyGoesOffAsync(session, new(hero.Cell.X, hero.Cell.Y), found.Number, () => Settle(6), Require);
             GD.Print("ARC-DEV-370 native-smoke created-critter PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = area.Snapshot.RuntimeMap, Prototype = found.Number, Art = $"0x{found.Art:X8}" }));
         }
         finally

@@ -73,7 +73,7 @@ public partial class TerrainViewerApp
     private protected void BeginMapStream(AreaGridSession session, AreaStepCell cell, AreaSectorCoordinate sector)
     {
         var origin = _arguments!;
-        var handoff = new MapTransferHandoff(_areaSession, CurrentAreaMap, _readyMapName!, session.State.Facing, origin, cell, _readyMapName!,
+        var handoff = new MapTransferHandoff(_areaSession, CurrentAreaMap, _readyMapName!, _worldActor.StandingDirection, origin, cell, _readyMapName!,
             Kind: MapHandoffKind.Stream);
         _mapHandoff = handoff;
         var next = AreaMapWindow.Load(origin, sector, cell);
@@ -155,7 +155,7 @@ public partial class TerrainViewerApp
                 RefreshAreaStatus();
                 return;
             }
-            at = now; facing = walking.State.Facing;
+            at = now; facing = _worldActor.StandingDirection;
             if (ReferenceEquals(_worldRouteSession, walking) && _worldRoute is { Status: RouteFollowStatus.Following or RouteFollowStatus.Arrived } route
                 && route.Target is { } target)
             {

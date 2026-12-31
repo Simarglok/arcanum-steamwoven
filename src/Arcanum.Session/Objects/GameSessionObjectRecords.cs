@@ -189,6 +189,15 @@ internal sealed class ObjectRecords
         return true;
     }
 
+    /// <summary>The created object is of another prototype from now on, with everything else kept (a creature whose death charge went off); false when there is none.</summary>
+    internal bool ChangeCreatedPrototype(string entity, int prototype)
+    {
+        if (!_createdByEntity.TryGetValue(entity, out var held)) return false;
+        _created[_created.FindIndex(made => made.Entity == entity)] = _createdByEntity[entity] = held with { Prototype = prototype };
+        CreatedGeneration++;
+        return true;
+    }
+
     /// <summary>ARC-DEV-347: removes a created object's record; false when there is none.</summary>
     internal bool RemoveCreated(string entity)
     {

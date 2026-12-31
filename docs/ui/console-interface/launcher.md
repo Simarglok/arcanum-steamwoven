@@ -94,7 +94,7 @@ Every part of the launcher on `main` at e833868f8 and its place. The place is th
 | HD archives: folder, what was found, Choose folder… or Change…, Forget | HD, "HD archives". What is only in the cloud, not whole or for another build is named in this line |
 | The installed HD does not fit this build; the last HD install was cut off (both found when the screen opens) | A sentence on the first page with "Install HD…" |
 | How an HD install ended | The help of the line after it; a failure is a sentence on the first page |
-| Tab HD effects: nine rows, sample, Back to defaults | The page "HD effects" below HD |
+| Tab HD effects: nine rows, sample, Back to defaults | The page "HD effects" below HD; since ARC-UI-6780 also "Animation" and the strengths of the liquid, the boiling, the lamps and the line, and the sample goes through a gain of experience and emptying columns in 11.6 s |
 | Tab HD fonts: nine rows with samples, Back to defaults | The page "HD fonts" below HD |
 | Show this screen at every start | Advanced, "Show this screen: When needed, At every start" |
 | Skip the three start-up movies | Game, "Start-up movies: Play, Skip" |

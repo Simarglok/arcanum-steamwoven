@@ -42,7 +42,7 @@ The quantity window asks in barter and for junk piles, a worn item can be staked
 
 ## Left
 
-The HD town maps of Bates Mansion Lev 2 and Tulla Interior - Main Floor show black roofs over their rooms ([#6765](https://github.com/Simarglok/arcanum-steamwoven/issues/6765)); the other 112 are whole (ARC-UI-6762).
+All 114 HD town maps of the Arcanum module draw at least 98 % of what the original's tiles draw; two interiors are captured without their roofs ([ARC-RENDER-6765](../../rendering/hd-world-town-map.md#rooms-under-closed-roofs-arc-render-6765)).
 
 The follower panel forgets after a restart whether it was hidden and how far it was scrolled (no issue, FP2).
 

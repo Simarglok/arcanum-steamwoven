@@ -76,7 +76,7 @@ internal static class SessionFixtures
     // and recorded lighting (scheme 1 at 15:00), with an empty party and inventory, no hero, no roll from seed 0 and no life record.
     internal const string LightingTail = ",\"lighting\":{\"schemeId\":1,\"hour\":15}}";
     internal const string GoldenJson =
-        "{\"format\":\"arcanum-steamwoven-session\",\"schemaVersion\":116," +
+        "{\"format\":\"arcanum-steamwoven-session\",\"schemaVersion\":117," +
         "\"world\":\"11111111-1111-1111-1111-111111111111\",\"module\":\"22222222-2222-2222-2222-222222222222\",\"revision\":2," +
         "\"clock\":{\"schemaVersion\":1,\"policyId\":\"steamwoven-normalized-clock-v1\"," +
         "\"sourceRevision\":\"9bd80511f8663a41a25a20a701959e394e0065e4ffc68a8dc69fe19c23678d52\"," +
@@ -90,7 +90,23 @@ internal static class SessionFixtures
 
     internal const string QuelledRumors = ",\"quelledRumors\":[]";
     internal const string NoReputations = ",\"reputations\":[]";
-    internal const string EmptyStory = ",\"story\":{\"quests\":[],\"globalQuests\":[],\"rumors\":[],\"quelledRumors\":[],\"knownAreas\":[],\"lastArea\":0" + NoReputations + NoStoryState + NoTownMaps + NoTownMapCells + NoHeroKeys + NoKillLog + NoTownNotes + NoMapNotes + "}";
+    /// <summary>The text as schema 116 had it, before a key ring was an item: a key list in the story, no rings and no key number of an item. For a text without rings and keys.</summary>
+    internal static string BeforeKeyRings(this string text) => text.Replace("\"schemaVersion\":117", "\"schemaVersion\":116", StringComparison.Ordinal).Replace(",\"keyRings\":[]", "", StringComparison.Ordinal)
+        .Replace(",\"keyId\":null", "", StringComparison.Ordinal).Replace(",\"killLog\":", ",\"heroKeys\":[],\"killLog\":", StringComparison.Ordinal);
+
+    internal static readonly SessionItemKind RingKind = new(SessionItemType.KeyRing, 13081, 4800, 13061);
+
+    /// <summary>The hero gets a key ring with these numbers; the ring's entity.</summary>
+    internal static string GiveRing(GameSessionOwner owner, params int[] keys)
+    {
+        var made = owner.CreateItemForHero(owner.Version, RingKind, _ => SessionInsertVerdict.Accepted);
+        if (made is not { Disposition: GameSessionDisposition.Changed, Item: { } ring }) throw new InvalidOperationException("RING_" + made.Failure);
+        foreach (var key in keys)
+            if (owner.AddHeroKey(owner.Version, key).Disposition != GameSessionDisposition.Changed) throw new InvalidOperationException("RING_KEY");
+        return ring;
+    }
+
+    internal const string EmptyStory = ",\"story\":{\"quests\":[],\"globalQuests\":[],\"rumors\":[],\"quelledRumors\":[],\"knownAreas\":[],\"lastArea\":0" + NoReputations + NoStoryState + NoTownMaps + NoTownMapCells + NoKillLog + NoTownNotes + NoMapNotes + "}";
     // ARC-SCRIPT-019: the story-state number of a new game.
     internal const string NoStoryState = ",\"storyState\":0";
     // ARC-DEV-205 (schema 71): no town map revealed whole.
@@ -98,7 +114,6 @@ internal static class SessionFixtures
     // ARC-WORLD-122 (schema 75): no cell walked into on any town map.
     internal const string NoTownMapCells = ",\"townMapCells\":[]";
     // ARC-UI-081 (schema 77): no key in the PC's key ring.
-    internal const string NoHeroKeys = ",\"heroKeys\":[]";
     // ARC-UI-082 (schema 78): the PC's kill log of a new game (no kill, six empty slots, no injury).
     internal const string NoKillLog = ",\"killLog\":{\"total\":0,\"records\":[[0,0],[0,0],[0,0],[0,0],[0,0],[0,0]],\"injuries\":[]}";
     // ARC-UI-104 (schema 80): no note on any town map.
@@ -107,7 +122,7 @@ internal static class SessionFixtures
     internal const string NoMapNotes = ",\"mapNotes\":[]";
     internal const string EmptyParty = ",\"party\":{\"followers\":[],\"others\":[],\"npcLed\":[]}";
     internal const string NoHero = ",\"hero\":null";
-    internal const string EmptyInventory = ",\"inventory\":{\"gold\":0,\"kit\":[],\"pc\":[],\"made\":[],\"npcs\":[],\"placed\":[],\"ammo\":[],\"given\":[],\"piles\":[],\"scriptSlots\":[],\"weights\":[],\"identified\":[],\"lastDiscardedMade\":0,\"grid\":[],\"generated\":[],\"npcWorn\":[],\"itemFields\":[],\"holderSlots\":[],\"lastDrops\":[],\"npcBodyArt\":[],\"npcWornLight\":[]},\"objects\":{\"junkPiles\":[],\"bloodPools\":[],\"lastJunkNumber\":0,\"lastPoolNumber\":0,\"state\":[],\"links\":[],\"created\":[],\"lastCreatedNumber\":0}";
+    internal const string EmptyInventory = ",\"inventory\":{\"gold\":0,\"kit\":[],\"pc\":[],\"made\":[],\"npcs\":[],\"placed\":[],\"ammo\":[],\"given\":[],\"piles\":[],\"scriptSlots\":[],\"weights\":[],\"identified\":[],\"lastDiscardedMade\":0,\"grid\":[],\"generated\":[],\"npcWorn\":[],\"itemFields\":[],\"holderSlots\":[],\"lastDrops\":[],\"npcBodyArt\":[],\"npcWornLight\":[],\"keyRings\":[]},\"objects\":{\"junkPiles\":[],\"bloodPools\":[],\"lastJunkNumber\":0,\"lastPoolNumber\":0,\"state\":[],\"links\":[],\"created\":[],\"lastCreatedNumber\":0}";
     internal const string FreshRandom = ",\"random\":{\"seed\":\"0000000000000000\",\"draws\":0}";
     internal const string NoLife = ",\"life\":{\"hero\":null,\"critters\":[]}";
     internal const string NoReactions = ",\"reactions\":{\"records\":[]}";

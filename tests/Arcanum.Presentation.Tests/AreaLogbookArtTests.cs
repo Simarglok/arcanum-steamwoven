@@ -295,6 +295,7 @@ public sealed class AreaLogbookArtTests
     public void The_keys_tab_lists_the_key_numbers_in_stored_order_with_names_and_no_date_line()
     {
         using var session = HeroSession();
+        Assert.AreEqual(GameSessionDisposition.Changed, session.CreateItemForHero(session.Version, new(SessionItemType.KeyRing, 13081, 4800, 13061), _ => SessionInsertVerdict.Accepted).Disposition);
         foreach (var key in new[] { 30, 4, 30, 99 }) Assert.AreEqual(GameSessionDisposition.Changed, session.AddHeroKey(session.Version, key).Disposition);
         var texts = LogbookTexts.Create(true, keys: Mes("{4}{Cellar key}{30}{Master's key}"));
         var view = AreaLogbook.Build(session, texts, AreaLogbookTab.Keys, MesTextProfile.Windows1252).View!;

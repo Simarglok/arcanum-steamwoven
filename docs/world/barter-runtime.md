@@ -355,7 +355,7 @@ dialog start), [BW6](../research/ledger/ui-audio.md#barter-window-art-arc-ui-064
 
 - **Container loot window limits** (ARC-WORLD-101): a container with an unlock script does not open; a trapped one meets its trap
   first (ARC-WORLD-110, [trap state](trap-state-runtime.md#viewer-arc-world-110)) and stays shut when the trap is spotted or goes off,
-  or without a cast host; a locked container opens when the hero's key list holds its key (ARC-WORLD-123: a key item bought or looted folds into the list); the refusal text is the viewer's, not the
+  or without a cast host; a locked container opens when a key or key ring of the hero or its followers fits ([key items](inventory-runtime.md#key-items-arc-world-123)); the refusal text is the viewer's, not the
   `inven_ui.mes` line; the facing turn and the sight test of the admission are not made; the open frame is recorded but not drawn and no
   open or close animation plays; a body's loot plays no sound 3007; the map data's own junk piles do not dissolve when their window
   closes (only the session's do); the steal mode (3) and the second container view (4) do not exist in the viewer.
@@ -370,8 +370,8 @@ dialog start), [BW6](../research/ledger/ui-audio.md#barter-window-art-arc-ui-064
   basic skills do not hold: 0, so a firearm scores −1 unless the NPC's sheet was levelled), reads no NPC effects, spells or art (never
   transformed, magick-allergic or unique), and the viewer builds an NPC's combat values (its attack's weapon, its armour class, its
   worn items a critical reads) from its map data's items and their map-data slots, cached per NPC: the session's record is not read
-  there yet, so a re-dressed NPC fights as its map data dressed it (a later combat slice). Lines whose prototype is gold, a key or a key ring are skipped (the
-  session's lists do not admit them), as are lines the host has no prototype for and lines past the holder's full list
+  there yet, so a re-dressed NPC fights as its map data dressed it (a later combat slice). Lines whose prototype is gold or a key are skipped (the
+  session's lists do not admit a made one; a key ring is made like any item), as are lines the host has no prototype for and lines past the holder's full list
   (`SessionRestockRegeneration.Skipped`). A roll refused by an exhausted generator (2^63 − 1 draws) throws out of the pass after the
   clear (not guarded).
 - **Substitute container limits** (ARC-WORLD-090): the host finds the container from the T0 data (the NPC's leader handle and field

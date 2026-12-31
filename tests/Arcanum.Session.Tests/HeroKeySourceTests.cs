@@ -6,7 +6,7 @@ using static Arcanum.Session.Tests.SessionFixtures;
 namespace Arcanum.Session.Tests;
 
 /// <summary>
-/// ARC-WORLD-123 (ledger KY1–KY4): a key item the hero takes is folded into the key list (0x466640 → 0x466A00 → 0x466A50) and the list
+/// ARC-WORLD-123 (ledger KY1–KY4): a key item the hero takes is folded into the ring it holds (0x466640 → 0x466A00 → 0x466A50) and the ring
 /// feeds the open attempt (0x4AEB70, 0x4AED80 → 0x463370). Entities, prototypes and key numbers are invented.
 /// </summary>
 [TestClass]
@@ -36,12 +36,13 @@ public sealed class HeroKeySourceTests
             new("key-g", KeyFacts(9108, 8), null),
         ]);
 
-    private static GameSessionOwner Hero(GameSessionLimits? limits = null, int background = SessionBackgrounds.None)
+    private static GameSessionOwner Hero(GameSessionLimits? limits = null, int background = SessionBackgrounds.None, params int[] ring)
     {
         var result = GameSessionOwner.Create(Descriptor(limits) with { Hero = HeroStateTests.HalfElf() with { Background = background } });
         Assert.AreEqual(GameSessionFailure.None, result.Failure);
         var owner = result.Owner!;
         Assert.AreEqual(GameSessionDisposition.Changed, owner.AttachMapInventory(Exterior, Seed()).Disposition);
+        GiveRing(owner, ring);
         return owner;
     }
 
@@ -49,15 +50,18 @@ public sealed class HeroKeySourceTests
     {
         Assert.AreEqual((GameSessionDisposition.Changed, GameSessionFailure.None, item, (SessionInsertVerdict?)SessionInsertVerdict.Accepted),
             (result.Disposition, result.Failure, result.Item, result.Verdict));
-        Assert.AreEqual(new GameSessionVersion(owner.Identity, revision), owner.Version, "one revision");
+        Assert.AreEqual(After(owner, revision), owner.Version, "one revision");
         Assert.AreEqual(owner.Version, result.Version);
     }
 
     private static void Refused(InventoryMutationResult result, GameSessionOwner owner, GameSessionFailure failure, long revision)
     {
         Assert.AreEqual((GameSessionDisposition.Rejected, failure, (string?)null), (result.Disposition, result.Failure, result.Item));
-        Assert.AreEqual(new GameSessionVersion(owner.Identity, revision), owner.Version);
+        Assert.AreEqual(After(owner, revision), owner.Version);
     }
+
+    // The hero's ring took a revision of its own first.
+    private static GameSessionVersion After(GameSessionOwner owner, long revision) => new(owner.Identity, revision + owner.QueryMadeItems().Count);
 
     [TestMethod]
     public void A_key_picked_up_goes_onto_the_ring_in_order_and_leaves_the_ground_and_the_list()
@@ -139,18 +143,17 @@ public sealed class HeroKeySourceTests
     {
         using var owner = Hero();
         for (var i = 0; i < SessionStoryLimits.MaxKeys; i++) Assert.AreEqual(GameSessionDisposition.Changed, owner.AddHeroKey(owner.Version, i).Disposition);
-        var revision = owner.Version.Revision;
-        Refused(owner.PickUpItem(owner.Version, "key-a", Accept), owner, GameSessionFailure.KeyRingFull, revision);
+        Refused(owner.PickUpItem(owner.Version, "key-a", Accept), owner, GameSessionFailure.KeyRingFull, SessionStoryLimits.MaxKeys);
         Assert.IsTrue(owner.QueryMapInventory(Exterior)!.Ground.Any(g => g.Item.Entity == "key-a"));
         Assert.AreEqual(SessionStoryLimits.MaxKeys, owner.QueryHeroKeys()!.Count);
     }
 
     [TestMethod]
-    public void A_session_without_a_hero_holds_no_ring_and_refuses_the_key_as_before()
+    public void A_session_without_a_hero_holds_no_ring_and_the_key_stays_an_item()
     {
         using var owner = Create();
         Assert.AreEqual(GameSessionDisposition.Changed, owner.AttachMapInventory(Exterior, Seed()).Disposition);
-        Refused(owner.PickUpItem(owner.Version, "key-a", Accept), owner, GameSessionFailure.ItemTypeUnsupported, 0);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.PickUpItem(owner.Version, "key-a", Accept).Disposition);
         Assert.IsNull(owner.QueryHeroKeys());
         Assert.AreEqual(OpenAttempt.Locked, owner.AttemptOpen(new(Exterior, "sector:1:7"), new(OpenableKind.Portal, LockRules.LockedBit, 12, 0), false));
     }

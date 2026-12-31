@@ -187,6 +187,9 @@ public sealed class PadWorldPageTests
         Assert.AreEqual(2, marks.Count(mark => mark.Kind == PadMarkKind.Ring), "light on dark");
         Assert.IsFalse(marks.Any(mark => mark.Kind == PadMarkKind.Cover), "the world stays in view");
         Assert.IsFalse(marks.Any(mark => mark.Text.EndsWith('…')), "nothing is cut: " + string.Join("|", marks.Select(mark => mark.Text)));
+        port.Target = port.Target with { Ringed = true };
+        Assert.IsNull(Part(port, "mark"), "where the world draws the original's rings the pad draws none");
+        Assert.AreEqual("Virgil", Part(port, "name")!.Text);
     }
 
     [TestMethod]

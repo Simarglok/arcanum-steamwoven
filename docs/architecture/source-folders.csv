@@ -37,6 +37,7 @@ World,AreaCreationEditor.cs,Character
 World,AreaCritterArtFiles.cs,Animation
 World,AreaCritterFlags.cs,Objects
 World,AreaCritterLights.cs,Lighting
+World,AreaDeathCharges.cs,Combat
 World,AreaDefaultThrow.cs,Combat
 World,AreaDialog*.cs,Dialog
 World,AreaDoorHost.cs,Locks
@@ -235,6 +236,7 @@ World,GoalStepper.cs,Goals
 World,GridActorMath.cs,Movement
 World,GridInputQueue.cs,Movement
 World,HdPresentation.cs,Hd
+World,HeldStickWalk.cs,Goals
 World,HeroAdapter.cs,Goals
 World,HeroBody.cs,Animation
 World,HeroRequests.cs,Goals
@@ -260,6 +262,7 @@ World,SectorTerrain.cs,Residency
 World,ShownCastMap.cs,Magic
 World,SizedFilter.cs,Maps
 World,StaticSceneryScenePlan.cs,Maps
+World,StickDoorPush.cs,Locks
 World,TerrainCachePolicy.cs,Rendering
 World,TerrainLoad*.cs,Maps
 World,TerrainScenePlan.cs,Maps
@@ -535,6 +538,8 @@ Godot,AreaInventory*.cs,Items
 Godot,AreaItemServicePanel.cs,Items
 Godot,AreaKit*.cs,Hd
 Godot,AreaLifeBars.cs,Hud
+Godot,AreaLineCurrentView.cs,Hud
+Godot,AreaLiquidView.cs,Hud
 Godot,AreaLogbook*.cs,Story
 Godot,AreaMainMenuPanel.cs,Menus
 Godot,AreaMaintainBarView.cs,Magic

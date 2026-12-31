@@ -329,7 +329,7 @@ public sealed class HostilityRulesTests
         world.Add("bandit", HostilityKind.Npc, 6);
         world.Sees("wolf", "sheep");
         world.Squares["wolf"] = ["sheep"];
-        world.Dangers["sheep"] = new(DangerState.Flee, "bandit", null, null, []);
+        world.Dangers["sheep"] = new(DangerState.Flee, "bandit", null, "bandit", []);
         Assert.IsNull(HostilityRules.FindTarget(world, "wolf", Steamwoven).Target, "no protection");
         world.Same("wolf", "sheep");
         Assert.IsNull(HostilityRules.FindTarget(world, "wolf", Steamwoven).Target, "the source is not perceived");
@@ -387,7 +387,7 @@ public sealed class HostilityRulesTests
         world.Sees("wolf", "sheep");
         world.Same("wolf", "sheep");
         world.Squares["wolf"] = ["sheep"];
-        world.Dangers["sheep"] = new(DangerState.Flee, "beast", null, null, []);
+        world.Dangers["sheep"] = new(DangerState.Flee, "beast", null, "beast", []);
         world.Add("lamb", HostilityKind.Npc, 2);
         world.Sees("wolf", "lamb");
         world.Same("wolf", "lamb");
@@ -398,6 +398,121 @@ public sealed class HostilityRulesTests
         Assert.AreEqual(1, world.BlowsAsked, "one scan asks once for a foe of two allies");
         world.NoBlow.Clear();
         Assert.AreEqual(new ScanResult("beast", ScanStep.AllyHelp, KillOnSight.No, null), HostilityRules.FindTarget(world, "wolf", Steamwoven));
+    }
+
+    // A guard, a townsman of its origin and the hero's companion, who fights a robber nobody protects; the guard sees all of them.
+    private static World Robbery(HostilityDanger townsman)
+    {
+        var world = new World();
+        world.Add("guard", HostilityKind.Npc, 0, n => n with { Guard = true, Origin = 3 });
+        world.Add("townsman", HostilityKind.Npc, 1, n => n with { Origin = 3 });
+        world.Add("pc", HostilityKind.Pc, 4);
+        world.Add("companion", HostilityKind.Npc, 3, n => n with { Leader = "pc", PcLeader = "pc" });
+        world.Add("robber", HostilityKind.Npc, 5);
+        foreach (var id in new[] { "townsman", "pc", "companion", "robber" }) world.Sees("guard", id);
+        world.Squares["guard"] = ["townsman"];
+        world.Dangers["townsman"] = townsman;
+        world.Dangers["companion"] = Fighting("robber");
+        return world;
+    }
+
+    /// <summary>Ledger R6772-4: a townsman frightened by somebody else's fight calls the guard in the Original setting alone.</summary>
+    [TestMethod]
+    [DataRow(DangerState.Flee)]
+    [DataRow(DangerState.Surrender)]
+    public void AFrightenedBystanderCallsTheGuardOnlyInTheOriginalSetting(DangerState state)
+    {
+        var world = Robbery(new(state, "companion", null, null, []));
+        Assert.AreEqual(new ScanResult(null, ScanStep.None, KillOnSight.No, null), HostilityRules.FindTarget(world, "guard", Steamwoven), "the companion never fought the townsman");
+        Assert.AreEqual(new ScanResult("companion", ScanStep.AllyHelp, KillOnSight.No, null), HostilityRules.FindTarget(world, "guard", Original));
+        Assert.AreEqual("companion", HostilityRules.FindTarget(world, "guard", Steamwoven with { FrightenedBystanderCallsHelp = true }).Target, "the switch alone decides");
+
+        // Another's blow is not the companion's.
+        world.Dangers["townsman"] = new(state, "companion", null, "robber", ["robber"]);
+        Assert.IsNull(HostilityRules.FindTarget(world, "guard", Steamwoven).Target, "the robber hit the townsman");
+        Assert.AreEqual("companion", HostilityRules.FindTarget(world, "guard", Original).Target);
+    }
+
+    [TestMethod]
+    [DataRow(DangerState.Flee)]
+    [DataRow(DangerState.Surrender)]
+    public void AnAllyCallsTheGuardAgainstTheOneWhoHitItLastInBothSettings(DangerState state) =>
+        CallsInBoth(Robbery(new(state, "companion", null, "companion", [])));
+
+    [TestMethod]
+    [DataRow(DangerState.Flee)]
+    [DataRow(DangerState.Surrender)]
+    public void AnAllyCallsTheGuardAgainstAnEnemyOfItsListInBothSettings(DangerState state) =>
+        CallsInBoth(Robbery(new(state, "companion", null, "robber", ["robber", "companion"])));
+
+    [TestMethod]
+    [DataRow(DangerState.Flee)]
+    [DataRow(DangerState.Surrender)]
+    public void AnAllyCallsTheGuardAgainstTheOneWhoFightsItInBothSettings(DangerState state)
+    {
+        var world = Robbery(new(state, "companion", null, null, []));
+        world.Dangers["companion"] = Fighting("townsman");
+        CallsInBoth(world);
+
+        // A focus kept in another state is no fight.
+        world.Dangers["companion"] = new(DangerState.Surrender, "robber", "townsman", null, []);
+        Assert.IsNull(HostilityRules.FindTarget(world, "guard", Steamwoven).Target);
+        Assert.AreEqual("companion", HostilityRules.FindTarget(world, "guard", Original).Target);
+    }
+
+    [TestMethod]
+    public void AnAllyThatFightsCallsTheGuardWhoeverBeganInBothSettings() => CallsInBoth(Robbery(Fighting("companion")));
+
+    private static void CallsInBoth(World world)
+    {
+        foreach (var profile in new[] { Steamwoven, Original })
+            Assert.AreEqual(new ScanResult("companion", ScanStep.AllyHelp, KillOnSight.No, null), HostilityRules.FindTarget(world, "guard", profile), profile.Name);
+    }
+
+    /// <summary>The rule asks who fought whom, never who the source is: any follower of the hero's party, however it came into it, and the hero himself.</summary>
+    [TestMethod]
+    [DataRow("a companion that can be talked to", false, false, "pc")]
+    [DataRow("a second companion beside it", false, false, "pc")]
+    [DataRow("a summoned or raised creature", true, false, "pc")]
+    [DataRow("a dominated creature", false, true, "pc")]
+    [DataRow("a follower of a follower", false, false, "companion")]
+    [DataRow("the hero", false, false, null)]
+    public void ABystanderCallsNobodyAgainstAnyMemberOfTheParty(string who, bool monstrous, bool controlled, string? leader)
+    {
+        foreach (var state in new[] { DangerState.Flee, DangerState.Surrender })
+        {
+            var world = Robbery(new(state, "member", null, null, []));
+            world.Add("member", leader is null ? HostilityKind.Pc : HostilityKind.Npc, 3,
+                n => n with { Monstrous = monstrous, MindControlled = controlled, Leader = leader, PcLeader = leader is null ? null : "pc" });
+            world.Sees("guard", "member");
+            if (leader is not null) world.Dangers["member"] = Fighting("robber");
+            world.Squares["guard"] = ["townsman", "companion", "member"];
+            Assert.IsNull(HostilityRules.FindTarget(world, "guard", Steamwoven).Target, $"{who}, {state}: it only fought a robber");
+            Assert.AreEqual(leader is null ? null : "member", HostilityRules.FindTarget(world, "guard", Original).Target, $"{who}, {state}: the leaderless hero is spared by HS9 alone");
+            world.Dangers["townsman"] = new(state, "member", null, "member", []);
+            Assert.AreEqual("member", HostilityRules.FindTarget(world, "guard", Steamwoven).Target, $"{who}, {state}: it hit the townsman");
+        }
+    }
+
+    /// <summary>The hero himself as the source: the leaderless guard's upset spares him in the Original setting (HS9), in Steamwoven he must have fought the ally.</summary>
+    [TestMethod]
+    public void TheHeroIsTheGuardsTargetOnlyForAnAllyHeFought()
+    {
+        var world = Robbery(new(DangerState.Surrender, "pc", null, null, []));
+        Assert.IsNull(HostilityRules.FindTarget(world, "guard", Steamwoven).Target, "he only fought a robber beside the townsman");
+        Assert.IsNull(HostilityRules.FindTarget(world, "guard", Original).Target);
+        world.Dangers["townsman"] = new(DangerState.Surrender, "pc", null, "pc", ["pc", "companion"]);
+        Assert.AreEqual(new ScanResult("pc", ScanStep.AllyHelp, KillOnSight.No, null), HostilityRules.FindTarget(world, "guard", Steamwoven), "he attacked or robbed the townsman");
+        Assert.IsNull(HostilityRules.FindTarget(world, "guard", Original).Target, "HS9");
+
+        // A guard with a leader of its own has no missing leader to confuse: only the switch tells the settings apart.
+        world.Add("captain", HostilityKind.Npc, 9);
+        world.Edit("guard", n => n with { Leader = "captain" });
+        Assert.AreEqual("pc", HostilityRules.FindTarget(world, "guard", Original).Target);
+        Assert.AreEqual("pc", HostilityRules.FindTarget(world, "guard", Steamwoven).Target);
+        world.Dangers["townsman"] = new(DangerState.Surrender, "pc", null, null, []);
+        Assert.AreEqual("pc", HostilityRules.FindTarget(world, "guard", Original).Target);
+        Assert.IsNull(HostilityRules.FindTarget(world, "guard", Steamwoven).Target);
     }
 
     [TestMethod]

@@ -13,6 +13,12 @@ public static class StripGlow
     /// <summary>A new level is reached on a way, not at once.</summary>
     public static bool Smooth => On && Effects.SmoothLevels;
 
+    /// <summary>The lit parts move. (ARC-UI-6780)</summary>
+    public static bool Alive => On && Effects.Animation;
+
+    /// <summary>The seconds the moving strip is drawn at; null: the time of the frames. A check sets it to draw the same picture again.</summary>
+    internal static Func<double>? Clock { get; set; }
+
     public static HdEffects Effects { get; private set; } = HdEffects.Defaults;
 
     /// <summary>Raised on the main thread after a setting changed.</summary>
@@ -31,9 +37,9 @@ public static class StripGlow
 /// <summary>
 /// The light of the columns and the burning tubes on the kit's strip (<see cref="StripGlowRules"/>): a shader on the view that draws the strip raises each pixel by the light that falls on it times the pixel's own colour (the blue of the fatigue column raises blue alone, up to a limit), so
 /// brass, glass and grain show in the light and black stays black. Nothing lies over the strip: what stands on it (numbers, icons, buttons, rings, the message window's text) is drawn by other views and is not lit.
-/// The vials' own views have it too, for the empty glass over the liquid; the liquid itself keeps its pixels. The shader's numbers are written only when one of them changed; without light the view has no shader. (ARC-UI-5807)
+/// The vials' own views have it too, for the empty glass over the liquid; the liquid itself keeps its pixels (a living one is a view of its own over the glass, <see cref="AreaLiquidView"/>). The shader's numbers are written only when one of them changed; without light the view has no shader. (ARC-UI-5807)
 /// </summary>
-internal sealed class AreaStripGlow(CanvasItem strip)
+internal sealed class AreaStripGlow
 {
     private const string Code = """
         shader_type canvas_item;
@@ -100,14 +106,37 @@ internal sealed class AreaStripGlow(CanvasItem strip)
         }
         """;
 
-    private readonly CanvasItem _strip = strip;
+    private readonly CanvasItem _strip;
     private readonly double[] _levels = new double[2];
     private readonly float[] _tubes = new float[StripGlowRules.Tubes.Count];
     private (float R, float G, float B) _health = StripGlowRules.Health;
     private (Vector2 Origin, float Unit)? _place;
     private ShaderMaterial? _material;
     private Shader? _shader;
-    private readonly List<(CanvasItem View, ShaderMaterial Material)> _vials = [];
+    private readonly List<(AreaVialGauge View, ShaderMaterial Material)> _vials = [];
+    // The lights as the shader has them at rest, and what the movement makes of each; the tubes' own are in _tubes.
+    private Vector3 _healthLight;
+    private float _fatigueLight;
+    private static readonly StringName HealthLightName = "health_light", FatigueLightName = "fatigue_light", TubeLightName = "tube_light";
+
+    public AreaStripGlow(CanvasItem strip)
+    {
+        _strip = strip;
+        strip.AddChild(Life);
+        Life.Beat += Move;
+    }
+
+    /// <summary>The beat of the moving parts. (ARC-UI-6780)</summary>
+    internal AreaStripLife Life { get; } = new();
+
+    /// <summary>The parts move: the kit's strip is drawn and the settings ask for it.</summary>
+    internal bool Alive => StripGlow.Alive && _place is { Unit: > 0 };
+
+    /// <summary>Whether the parts move has changed, or where the strip lies.</summary>
+    internal event Action? Turned;
+
+    /// <summary>Where the strip lies, for the parts that move on it.</summary>
+    internal (Vector2 Origin, float Unit) At => _place ?? (Vector2.Zero, 1);
     private Transform2D[] _vialsAt = [];
 
     /// <summary>How often the shader's numbers were written, for the self-test: it stands still at rest.</summary>
@@ -122,6 +151,7 @@ internal sealed class AreaStripGlow(CanvasItem strip)
         if (_place == place) return;
         _place = place;
         Write();
+        Turned?.Invoke();
     }
 
     /// <summary>The heights of the two liquids as drawn, in units.</summary>
@@ -134,20 +164,44 @@ internal sealed class AreaStripGlow(CanvasItem strip)
     }
 
     /// <summary>How far each tube burns, 0 to 1.</summary>
-    internal void Tubes(IReadOnlyList<LevelGlide> tubes)
+    internal void Tubes(IReadOnlyList<float> tubes)
     {
         var changed = false;
         for (var i = 0; i < _tubes.Length; i++)
         {
-            var burns = (float)tubes[i].Shown;
+            var burns = tubes[i];
             changed |= _tubes[i] != burns;
             _tubes[i] = burns;
         }
-        if (changed) Write();
+        if (!changed) return;
+        // The flicker of a moving strip writes the lamps' numbers alone, and nothing while the lamps give no light.
+        if (!Alive || _burning != (StripGlow.Effects.Lamps && _tubes.Any(burns => burns > 0)) || _burning && _strip.Material is null) Write();
+        else if (_burning) _material!.SetShaderParameter(TubeLightName, _tubes);
+    }
+
+    private bool _burning;
+
+    // The columns' light at this moment.
+    private void Move(double now, double _)
+    {
+        var (parts, factors) = (StripGlow.Effects, new double[2]);
+        for (var i = 0; i < _vials.Count && i < 2; i++)
+        {
+            if (!GodotObject.IsInstanceValid(_vials[i].View)) return;
+            var boil = StripMotionRules.Boil(_vials[i].View.Level / LifeBarRules.GaugeHeight);
+            factors[i] = StripMotionRules.ColumnLight(now, i, boil, parts.Liquid, parts.Boiling);
+            _vials[i].View.Beat(now, factors[i], boil * parts.Boiling / 100, parts.Liquid / 100.0);
+        }
+        if (_strip.Material is null) return;
+        foreach (var material in _vials.Select(vial => vial.Material).Append(_material!))
+        {
+            material.SetShaderParameter(HealthLightName, _healthLight * (float)factors[0]);
+            material.SetShaderParameter(FatigueLightName, _fatigueLight * (float)factors[1]);
+        }
     }
 
     /// <summary>The views that draw the vials' glass and liquid; told again when they have moved.</summary>
-    internal void Vials(params IReadOnlyList<CanvasItem> views)
+    internal void Vials(params IReadOnlyList<AreaVialGauge> views)
     {
         var at = views.Select(view => view.GetGlobalTransformWithCanvas()).ToArray();
         if (_vials.Select(vial => vial.View).SequenceEqual(views) && _vialsAt.SequenceEqual(at)) return;
@@ -156,7 +210,6 @@ internal sealed class AreaStripGlow(CanvasItem strip)
         foreach (var view in views)
         {
             var material = new ShaderMaterial { Shader = _shader ??= new Shader { Code = Code } };
-            material.SetShaderParameter("liquid_kept", true);
             _vials.Add((view, material));
         }
         Write();
@@ -166,9 +219,11 @@ internal sealed class AreaStripGlow(CanvasItem strip)
     internal void Write()
     {
         Writes++;
+        Life.Runs = Alive;
+        foreach (var (view, _) in _vials) if (GodotObject.IsInstanceValid(view)) view.Live(Alive);
         var parts = StripGlow.Effects;
         double[] levels = [parts.HealthColumn ? _levels[0] : 0, parts.FatigueColumn ? _levels[1] : 0];
-        var burning = parts.Lamps && _tubes.Any(burns => burns > 0);
+        var burning = _burning = parts.Lamps && _tubes.Any(burns => burns > 0);
         if (!StripGlow.On || _place is not { Unit: > 0 } place || levels.All(level => level <= 0) && !burning)
         {
             _strip.Material = null;
@@ -183,6 +238,7 @@ internal sealed class AreaStripGlow(CanvasItem strip)
         var liquids = new[] { StripGlowRules.Liquid(AreaGameBarLayout.HealthGauge, levels[0] > 0 && _health == StripGlowRules.Poisoned ? levels[0] + LifeBarRules.GaugeLip : levels[0]), StripGlowRules.Liquid(AreaGameBarLayout.FatigueGauge, levels[1]) };
         var health = liquids[0] is null ? Vector3.Zero : new Vector3(_health.R, _health.G, _health.B) * gain;
         var fatigue = liquids[1] is null ? 0 : gain * StripGlowRules.FatigueGain;
+        (_healthLight, _fatigueLight) = (health, fatigue);
         var columns = Vectors(liquids.Select(liquid => liquid is { } lit ? Device(lit) : Vector4.Zero));
         var shape = new Vector4(StripGlowRules.ColumnSoft, StripGlowRules.ColumnReach, StripGlowRules.TubeSoft, StripGlowRules.TubeReach);
         foreach (var material in _vials.Select(vial => vial.Material).Append(_material))
@@ -201,10 +257,13 @@ internal sealed class AreaStripGlow(CanvasItem strip)
         {
             if (!GodotObject.IsInstanceValid(view)) continue;
             var device = view.GetGlobalTransformWithCanvas();
+            material.SetShaderParameter("liquid_kept", !Alive);
             material.SetShaderParameter("origin", device.Origin);
             material.SetShaderParameter("view_scale", device.Scale.X);
             view.Material = material;
         }
+        // The light of this moment, not a frame of the still one.
+        if (Alive) Move(StripMotionRules.Place(Life.Now), 0);
     }
 
     private static Godot.Collections.Array<Vector4> Vectors(IEnumerable<Vector4> values) => [.. values];

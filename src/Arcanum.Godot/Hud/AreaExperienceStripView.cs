@@ -20,7 +20,34 @@ public partial class AreaExperienceStripView : Control
     private readonly LevelGlide[] _burning = [.. StripGlowRules.Tubes.Select(_ => new LevelGlide())];
 
     /// <summary>The light the burning sections throw on the strip. (ARC-UI-5807)</summary>
-    internal AreaStripGlow? Glow { get; set; }
+    internal AreaStripGlow? Glow { get; init; }
+
+    // A moving strip: the way of the line and the lamps, the shader that dims each lamp and ends the line where it stands now, and the light over the line. (ARC-UI-6780)
+    private readonly StripLineRun _run = new();
+    private readonly AreaLineCurrentView _current = new();
+    private readonly float[] _lamps = new float[StripGlowRules.Tubes.Count];
+    private ShaderMaterial? _living;
+    private bool Alive => _living is not null;
+    private const float LineFrom = 216, LineLength = 372;
+    private static readonly StringName LampName = "lamp", EndName = "line_end", OriginName = "origin", UnitName = "unit";
+    private const string LivingCode = """
+        shader_type canvas_item;
+        uniform vec2 origin = vec2(0.0);          // the strip's corner and the device pixels a unit
+        uniform float unit = 1.0;
+        uniform float lamp[10];                   // how bright each lamp burns, about 1
+        uniform float line_end = 0.0;             // device pixels
+        varying vec2 at;
+        void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 0.0, 1.0)).xy; }
+        void fragment() {
+            vec2 place = (at - origin) / unit;
+            if (place.y >= 46.9) COLOR.a *= clamp(line_end - at.x + 0.5, 0.0, 1.0);
+            else {
+                float burns = lamp[clamp(int((place.x - 211.0) / 38.2), 0, 9)];
+                COLOR = vec4(COLOR.rgb * max(burns, 1.0) + max(burns - 1.0, 0.0) * vec3(0.5, 0.35, 0.2), COLOR.a * min(burns, 1.0));
+            }
+        }
+        """;
+    private static Shader? _livingShader;
 
     private Transform2D _drawnDevice;
     private IReadOnlyDictionary<int, (Texture2D Texture, SteamwovenKitDraw Draw)>? _kit;
@@ -35,6 +62,7 @@ public partial class AreaExperienceStripView : Control
             _kit = value;
             // As the kit's strip: the baked pixels are the device pixels, or the parts are scaled smoothly.
             TextureFilter = value is null ? TextureFilterEnum.ParentNode : value.Values.All(item => item.Draw.Exact) ? TextureFilterEnum.Nearest : TextureFilterEnum.Linear;
+            Turn();
             QueueRedraw();
         }
     }
@@ -54,10 +82,13 @@ public partial class AreaExperienceStripView : Control
         // ARC-UI-3060: the code-drawn remainder piece follows the HD option and the device scale.
         SetNotifyTransform(true);
         SetProcess(_burning.Any(section => section.Moving));
+        AddChild(_current);
+        Turn();
     }
 
     public override void _EnterTree()
     {
+        if (Glow is not null) { Glow.Life.Beat += Beat; Glow.Turned += Turn; }
         InterfaceHd.Changed += QueueRedraw;
         StripGlow.Changed += BurnAtOnce;
         GetViewport().SizeChanged += QueueRedraw; // the stretch (a window resize) moves the device pixel grid without moving the strip's own transform
@@ -65,6 +96,7 @@ public partial class AreaExperienceStripView : Control
 
     public override void _ExitTree()
     {
+        if (Glow is not null) { Glow.Life.Beat -= Beat; Glow.Turned -= Turn; }
         InterfaceHd.Changed -= QueueRedraw;
         StripGlow.Changed -= BurnAtOnce;
         if (GetViewport() is { } viewport) viewport.SizeChanged -= QueueRedraw;
@@ -80,15 +112,73 @@ public partial class AreaExperienceStripView : Control
     {
         if (_progress == progress && ReferenceEquals(_art, art) && !atOnce) return;
         _progress = progress; _art = art;
+        _run.To(progress, atOnce || !Alive);
         Burn(atOnce);
         QueueRedraw();
     }
 
-    private void BurnAtOnce() { Burn(true); QueueRedraw(); }
+    private void BurnAtOnce() { Turn(); _run.To(_progress, true); Burn(true); QueueRedraw(); }
+
+    // The strip began or ceased to move, or lies elsewhere.
+    private void Turn()
+    {
+        var alive = Glow is { Alive: true } && _kit is not null;
+        if (alive != Alive)
+        {
+            Material = _living = alive ? new ShaderMaterial { Shader = _livingShader ??= new Shader { Code = LivingCode } } : null;
+            _run.To(_progress, true);
+            _current.Visible = false;
+            Burn(true);
+            QueueRedraw();
+        }
+        if (_living is null) return;
+        _living.SetShaderParameter(OriginName, Glow!.At.Origin);
+        _living.SetShaderParameter(UnitName, Glow.At.Unit);
+        Shine(StripMotionRules.Place(Glow.Life.Now), 0); // the first picture has its lamps and its line too
+    }
+
+    /// <summary>The way of the line and the lamps, for the self-test.</summary>
+    internal StripLineRun Run => _run;
+
+    // One frame of the moving strip.
+    private void Beat(double now, double delta)
+    {
+        if (!Alive || !IsVisibleInTree()) return;
+        var (lamps, drawn) = (_run.Lamps, _burning.Count(section => section.Shown > 0));
+        _run.Step(delta);
+        foreach (var section in _burning) section.Step(delta);
+        if (lamps != _run.Lamps) Burn(false);
+        Shine(now, delta);
+        if (lamps != _run.Lamps || drawn != _burning.Count(section => section.Shown > 0)) QueueRedraw();
+    }
+
+    // Gives the shaders the lamps and the line as they stand.
+    private void Shine(double now, double delta)
+    {
+        var parts = StripGlow.Effects;
+        for (var i = 0; i < _lamps.Length; i++)
+            _lamps[i] = (float)(_burning[i].Shown * StripMotionRules.Strike(_run.Struck(i), parts.LampFlicker) * StripMotionRules.Lamp(now, i, parts.LampFlicker));
+        _living!.SetShaderParameter(LampName, _lamps);
+        var end = LineFrom + LineLength * (float)_run.Line / 100;
+        // At rest the line ends on the pixel where the still one ends.
+        if (!_run.Growing) end = LineFrom + AreaExperienceStripLayout.CutWidth((int)LineLength, (int)_run.Line);
+        var (origin, unit) = Glow!.At;
+        var device = origin.X + end * unit;
+        _living.SetShaderParameter(EndName, _run.Growing ? device : MathF.Round(device));
+        _current.Beat(now, delta, _run, LineFrom, end, LineFrom + LineLength, unit, parts.Current);
+        Glow.Tubes(_lamps);
+    }
 
     private void Burn(bool atOnce)
     {
         var whole = AreaExperienceStripLayout.Pieces(_progress).Where(piece => piece.WidthPercent >= 100).Select(piece => piece.Art).ToHashSet();
+        if (Alive)
+        {
+            // A new lamp is there at once and its blinking dims it; one that goes out fades.
+            for (var i = 0; i < _burning.Length; i++) _burning[i].To(i < _run.Lamps ? 1 : 0, atOnce || i < _run.Lamps || !StripGlow.Smooth);
+            SetProcess(false);
+            return;
+        }
         for (var i = 0; i < _burning.Length; i++) _burning[i].To(whole.Contains(AreaExperienceStripLayout.Rows[i].Art) ? 1 : 0, atOnce || !StripGlow.Smooth);
         Burning();
     }
@@ -96,7 +186,7 @@ public partial class AreaExperienceStripView : Control
     private void Burning()
     {
         SetProcess(_burning.Any(section => section.Moving));
-        Glow?.Tubes(_burning);
+        Glow?.Tubes([.. _burning.Select(section => (float)section.Shown)]);
     }
 
     public override void _Process(double delta)
@@ -110,6 +200,7 @@ public partial class AreaExperienceStripView : Control
     {
         var drawn = new List<(AreaExperiencePiece, int)>();
         CodeRectsForSelfTest = 0;
+        if (Alive) { DrawLiving(drawn); DrawnForSelfTest = drawn; return; }
         // The sections that burn out.
         for (var i = 0; i < _burning.Length; i++)
             if (_burning[i] is { Target: 0, Moving: true } && _kit?.TryGetValue(AreaExperienceStripLayout.Rows[i].Art, out var old) == true) DrawKit(old, i);
@@ -157,13 +248,30 @@ public partial class AreaExperienceStripView : Control
         DrawnForSelfTest = drawn;
     }
 
+    // Every burning section whole and the line in its full length: the shader dims the one and ends the other.
+    private void DrawLiving(List<(AreaExperiencePiece, int)> drawn)
+    {
+        foreach (var (row, i) in AreaExperienceStripLayout.Rows.SkipLast(1).Select((row, i) => (row, i)))
+        {
+            if (_burning[i].Shown <= 0 || !_kit!.TryGetValue(row.Art, out var lit)) continue;
+            DrawKit(lit, i, 1);
+            drawn.Add((new(row.Art, row.X, row.Y, 100), _art.TryGetValue(row.Art, out var own) && own.Length > 0 ? own[0].GetWidth() : 0));
+        }
+        var line = AreaExperienceStripLayout.Rows[^1];
+        if (!_art.TryGetValue(line.Art, out var frames) || frames.Length == 0) return;
+        if (AreaThinBarDraw.Active) CodeRectsForSelfTest += AreaThinBarDraw.Draw(this, line.Art, line.X, line.Y, (int)LineLength);
+        else DrawTextureRectRegion(frames[0], new Rect2(line.X, line.Y, LineLength, frames[0].GetHeight()), new Rect2(0, 0, LineLength, frames[0].GetHeight()));
+        _drawnDevice = AreaThinBarDraw.Device(this);
+        drawn.Add((new(line.Art, line.X, line.Y, (int)_run.Line), AreaExperienceStripLayout.CutWidth((int)LineLength, (int)_run.Line)));
+    }
+
     // A section of the kit, as strong as it burns.
-    private void DrawKit((Texture2D Texture, SteamwovenKitDraw Draw) lit, int section)
+    private void DrawKit((Texture2D Texture, SteamwovenKitDraw Draw) lit, int section, float? burns = null)
     {
         DrawSetTransformMatrix(GetGlobalTransformWithCanvas().AffineInverse());
         var rect = Rect(lit.Draw.Rect);
         if (AreaSourceProbe.On) AreaSourceProbe.Kit(this, rect, lit.Draw.PartId);
-        DrawTextureRect(lit.Texture, rect, false, new Color(1, 1, 1, (float)_burning[section].Shown));
+        DrawTextureRect(lit.Texture, rect, false, new Color(1, 1, 1, burns ?? (float)_burning[section].Shown));
         DrawSetTransformMatrix(Transform2D.Identity);
     }
 

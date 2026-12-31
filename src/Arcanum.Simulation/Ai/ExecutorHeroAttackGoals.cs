@@ -58,6 +58,8 @@ public static partial class AiExecutorRules
         switch (goal.Node)
         {
             case 1:
+                // The turn comes before the reach test (0x42C0F0, then 0x429960): an attack from out of reach has turned the hero too.
+                if (world.AttackTarget(target) is not null && world.HeroSettled) world.HeroFaceAttack(target);
                 if (world.AttackTarget(target) is null || !world.InAttackReach(target)) { world.AttackEnds(target, AiExecutorReason.AttackBlocked); return End(AiExecutorReason.AttackBlocked); }
                 if (!world.HeroSettled) return new(Move.Wait, Node: 1, Delay: HeroRoutePollMs);
                 if (world.HeroBeginAttack(target) is not { } swing) { world.AttackEnds(target, AiExecutorReason.Unpaid); return new(Move.Kill, Reason: AiExecutorReason.Unpaid); }

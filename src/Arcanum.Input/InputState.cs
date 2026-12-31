@@ -70,6 +70,7 @@ public sealed class InputStateReducer
     private bool _armed = true;
     private bool _neutralSeen;
     private bool _requiresActiveNeutral;
+    private bool _sticksMustRest = true;
     private double _gamepadMotionSeconds;
     private bool _gamepadStickQualified;
     private double _mouseMotionSeconds;
@@ -86,15 +87,21 @@ public sealed class InputStateReducer
     }
     public void Disconnect(int id) { _activationCandidates.Remove(id); if (_activeDevice == id) { _activeDevice = null; Quarantine(); } }
     #pragma warning disable IDE0060 // kept (ARC-DEV-3397): the focus event keeps its shape; both focus changes quarantine for now
-    public void FocusChanged(bool focused) => Quarantine();
+    public void FocusChanged(bool focused) => Quarantine(sticksGoOn: true);
     #pragma warning restore IDE0060
     public void Reset() => Quarantine();
-    public void Quarantine()
+    /// <summary>Nothing held counts until it was at rest. With <paramref name="sticksGoOn"/> a stick still pushed goes on as soon as the buttons, keys and triggers rest: the frame was broken by the game (a map window moved, a window
+    /// closed), not by the player or the device. An earlier quarantine that waits for the sticks keeps waiting for them.</summary>
+    public void Quarantine(bool sticksGoOn = false)
     {
+        _sticksMustRest = !sticksGoOn || !_armed && _sticksMustRest;
         _held.Clear(); _armed = false; _neutralSeen = false; _gamepadMotionSeconds = 0; _gamepadStickQualified = false;
         _physicalHeld = default; _lastNeutralFrame = -1;
         _mouseMotionSeconds = 0; _mouseLogicalDistance = 0; _requiresActiveNeutral = _activeDevice is not null;
     }
+    /// <summary>The quarantine that lasts waits for the sticks too.</summary>
+    public bool SticksMustRest => !_armed && _sticksMustRest;
+
     public void EndFrame()
     {
         if (_activeDevice is not null || _activationCandidates.Count == 0) return;
@@ -103,7 +110,7 @@ public sealed class InputStateReducer
 
     public IntentFrame Reduce(RawInputFrame raw, InputContext context, string provenance = "LIVE OS EVENT (not physical usability proof)")
     {
-        if (!raw.Focused || !raw.Connected || (context.WorldZoomEnabled && (!ValidTrigger(raw.LeftTrigger) || !ValidTrigger(raw.RightTrigger)))) { Quarantine(); return Empty(provenance); }
+        if (!raw.Focused || !raw.Connected || (context.WorldZoomEnabled && (!ValidTrigger(raw.LeftTrigger) || !ValidTrigger(raw.RightTrigger)))) { Quarantine(sticksGoOn: !raw.Focused && raw.Connected); return Empty(provenance); }
         if (context.ExplicitGamepadBindingsEnabled && (!Finite(raw.LeftStick) || !Finite(raw.RightStick))) { Quarantine(); return Empty(provenance); }
         var isJoy = raw.DeviceId >= 0;
         if (isJoy && _activeDevice is null)
@@ -142,7 +149,7 @@ public sealed class InputStateReducer
                 if (_lastNeutralFrame >= 0 && raw.FrameObservationId != _lastNeutralFrame + 1) _neutralSeen = false;
                 _lastNeutralFrame = raw.FrameObservationId;
             }
-            if (!AnyLevel(raw, left, right, context))
+            if (!(SticksMustRest ? AnyLevel(raw, left, right, context) : AnyLevel(raw, default, default, context)))
             {
                 if (_neutralSeen) { _armed = true; _requiresActiveNeutral = false; } else _neutralSeen = true;
             }
@@ -233,6 +240,8 @@ public sealed class InputStateReducer
     private static bool Meaningful(RawInputFrame r, InputContext c) => Digital(r) || (c.ExplicitGamepadBindingsEnabled && r.ControllerButtons != default) || TriggerHeld(r, c) || Vec2.CircularDeadzone(r.LeftStick, c.ActorDeadzone).Length >= .25 || Vec2.CircularDeadzone(r.RightStick, c.CameraDeadzone).Length >= .25;
     public static bool HasAnyLevel(RawInputFrame raw, InputContext context) => AnyLevel(raw,
         Vec2.CircularDeadzone(raw.LeftStick, context.ActorDeadzone), Vec2.CircularDeadzone(raw.RightStick, context.CameraDeadzone), context);
+    /// <summary>Whether something is held that must rest before the world listens again: everything, or everything but the sticks (<see cref="SticksMustRest"/>).</summary>
+    public bool MustRest(RawInputFrame raw, InputContext context) => SticksMustRest ? HasAnyLevel(raw, context) : AnyLevel(raw, default, default, context);
     private static bool AnyLevel(RawInputFrame r, Vec2 left, Vec2 right, InputContext context) => Digital(r) || (context.ExplicitGamepadBindingsEnabled && r.ControllerButtons != default) || TriggerHeld(r, context) || left.Length > 0 || right.Length > 0
         || r.KeyboardActorHeld || r.KeyboardCameraHeld || r.KeyboardActor.Length > 0 || r.KeyboardCamera.Length > 0;
     private static bool Finite(Vec2 vector) => double.IsFinite(vector.X) && double.IsFinite(vector.Y);

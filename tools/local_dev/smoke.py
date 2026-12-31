@@ -167,6 +167,8 @@ STAGE_PASS = {
     "npc-tile": "ARC-DEV-206 native-smoke npc-tile PASS",
     "npc-wander": "ARC-AI-1313 native-smoke npc-wander PASS",
     "door-close": "ARC-DEV-138 native-smoke door-close PASS",
+    "stick-door": "native-smoke stick-door PASS",
+    "stick-door-inside": "native-smoke stick-door-inside PASS",
     "tile-ghost": "ARC-DEV-298 native-smoke tile-ghost PASS",
     "surround": "ARC-RENDER-3179 native-smoke surround PASS",
     "container-click": "ARC-DEV-299 native-smoke container-click PASS",
@@ -190,12 +192,14 @@ STAGE_PASS = {
     "placement-census": "ARC-DEV-308 native-smoke placement-census PASS",
     "inv-carry": "ARC-DEV-305 native-smoke inv-carry PASS",
     "take-return": "ARC-WORLD-3122 native-smoke take-return PASS",
+    "fallen-place": "ARC-WORLD-6786 native-smoke fallen-place PASS",
     "hold-hero": "ARC-DEV-304 native-smoke hold-hero PASS",
     "hd-text": "ARC-UI-4283 native-smoke hd-text PASS",
     "interface-fonts": "ARC-UI-6533 native-smoke interface-fonts PASS",
     "pad": "ARC-GPAD-6639 native-smoke pad PASS",
     "pad-map": "native-smoke pad-map PASS",
     "pad-town": "native-smoke pad-town PASS",
+    "stick-walk": "native-smoke stick-walk PASS",
     "direct-warm": "ARC-RENDER-3095 native-smoke direct-warm PASS",
     "sleep": "ARC-WORLD-1160 native-smoke sleep PASS",
     "bed": "ARC-WORLD-1162 native-smoke bed PASS",
@@ -212,6 +216,7 @@ STAGE_PASS = {
     "pad-slots": "native-smoke pad-slots PASS",
     "pad-start": "native-smoke pad-start PASS",
     "pad-turn": "native-smoke pad-turn PASS",
+    "pad-covered": "native-smoke pad-covered PASS",
     "pad-target": "native-smoke pad-target PASS",
     "pad-target-menu": "native-smoke pad-target-menu PASS",
     "press-ladder": "native-smoke press-ladder PASS",
@@ -245,6 +250,7 @@ STAGE_PASS = {
 # carried companion after its own PASS line (a NONE line of the follow smoke there means no companion was carried), so the stage
 # counts as run only with both. (ARC-DEV-4527: the visitor's checks and the led NPC's are headless quest scenarios.)
 STAGE_ALSO_PASS = {
+    "ai-follower": ("round-walk native-smoke PASS",),
     "follow-town": ("ARC-WORLD-5873 native-smoke joiner-place PASS", "ARC-COMBAT-6228 native-smoke fallen-home PASS", "ARC-COMBAT-6497 native-smoke raised-home PASS", "ARC-COMBAT-6500 native-smoke refused-raise PASS", "ARC-AI-6761 native-smoke dominated-speaker PASS"),
     "transfer": (
         "ARC-WORLD-037 native-smoke carry PASS",
@@ -324,6 +330,7 @@ HERO_STAGES = frozenset({
     "eat-food",
     "encounters",
     "eye-light",
+    "fallen-place",
     "fidget",
     "fire-order",
     "floaters",
@@ -356,6 +363,7 @@ HERO_STAGES = frozenset({
     "object-art",
     "pad",
     "pad-choice",
+    "pad-covered",
     "pad-map",
     "pad-slots",
     "pad-target",
@@ -382,6 +390,9 @@ HERO_STAGES = frozenset({
     "slot-use",
     "soak",
     "soak-moves",
+    "stick-door",
+    "stick-door-inside",
+    "stick-walk",
     "stream",
     "stun-stand",
     "summon-flash",
@@ -462,6 +473,7 @@ ALONE_STAGES = frozenset({
     "options",
     "pad",
     "pad-choice",
+    "pad-covered",
     "pad-map",
     "pad-slots",
     "pad-start",
@@ -490,6 +502,8 @@ ALONE_STAGES = frozenset({
     "slot-use",
     "soak",
     "soak-moves",
+    "stick-door",
+    "stick-door-inside",
     "stun-stand",
     "summon-flash",
     "summon-undead",
@@ -507,11 +521,12 @@ ALONE_STAGES = frozenset({
     "worn-light",
     "wreck",
 })
-# ARC-DEV-5513: stages that leave the first window (`dead-window` with the hero dead) and are dispatched among the LATE ones, which move the
+# ARC-DEV-5513: stages that leave the first window (`dead-window` with the hero dead, `stick-walk` by a window move) and are dispatched among the LATE ones, which move the
 # window themselves (`dead-window` prints NONE after `stream`) or need a living hero (`worldmap`): never in one process with those. Beside
 # `map` they go with the ALONE_STAGES, else into a process of their own.
 AWAY_STAGES = frozenset({
     "dead-window",
+    "stick-walk",
     "teleport-follow",
 })
 LATE_STAGES = frozenset({
@@ -568,6 +583,7 @@ RUINS = "elven ruins"
 SEWERS = "tarant sewers-02"  # a container with two items (`junk`) and a ladder (`press-ladder`)
 LIGHT_MAP = "tulla interior - battle - conveyance"  # an NPC there carries a light (`critter-light`; NONE on the main map, town, ruins, cave)
 GUARD_MAP = "tarant-city hall downstairs"  # guards and notify NPCs within 10 tiles of containers and doors (`guard-witness`)
+INN = "roseborough inn2"  # shut doors that are not locked (`stick-door-inside`)
 SCENE_MAP = "crematorium-lev 1"  # a map that is not the start map: `scene` offers a new game only there
 
 
@@ -664,6 +680,8 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "report": _needs(portable=True),
     "hover": _needs(),
     "door-close": _needs(sector=TOWN, only_sector=True),
+    "stick-door": _needs(sector=TOWN, only_sector=True),  # the gamepad's stick at a door of the town; places the hero and walks a few steps
+    "stick-door-inside": _needs(map=INN, not_maps=(MAIN_MAP, SCENE_MAP, LIGHT_MAP)),  # the same at a door of an interior
     "dead-window": _needs(**_MAIN_ONLY, only_sector=True),  # ends with the hero dead in a moved window; NONE after `stream` (the viewer runs it after the cheap stages, ARC-DEV-5513)
     "follower-far": _needs(**_MAIN_ONLY, debug=True),
     "teleport-follow": _needs(**_MAIN_ONLY),
@@ -682,6 +700,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "pad-target": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the same targets with a simulated pad; kills one NPC
     "pad-target-menu": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the menu of a target there; traps a chest, attacks one NPC
     "pad-town": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the map of the town with a simulated pad; walks a few steps
+    "stick-walk": _needs(**_MAIN_ONLY),  # the left stick held through the bushes and over a window move; leaves the hero far away
     "press-ladder": _needs(map=SEWERS),  # an exit that is a ladder
     "door-talk": _needs(**_MAIN_ONLY, sector=DOORS, only_sector=True, own=True),  # ARC-SCRIPT-3934: ends with the conversation closed and the hero moved
     "scenery-use": _needs(**_MAIN_ONLY, sector=SCENERY, only_sector=True, own=True),  # ARC-SCRIPT-3930: ends with the conversation closed and the hero moved
@@ -699,6 +718,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "npc-throw": _needs(sector=TOWN),
     "please-move": _needs(),
     "placement-census": _needs(),  # passes after the other AI stages (ARC-DEV-1187: baseline loads at the stage boundaries, a companion is no NPC row)
+    "fallen-place": _needs(debug=True),  # creatures the AI walked die, uses the cave exit and back (ARC-WORLD-6786)
     "take-return": _needs(debug=True),  # takes ground items at the Crash Site, uses the cave exit and back (ARC-WORLD-3122)
     "inv-carry": _needs(debug=True),  # a dead body with an item; NONE at the Crash Site was seen
     "hold-hero": _needs(),
@@ -708,6 +728,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "interface-fonts": _needs(),  # no hero: the installed texts and the HD fonts of the eight places (ARC-UI-6533)
     "hd-text": _needs(),  # no hero: the installed texts and the HD text font (ARC-UI-4283)
     "direct-warm": _needs(**_MAIN_ONLY, own=True),  # ARC-RENDER-3095: resizes the window; SKIP without --env ARC_HD_PACK=...
+    "pad-covered": _needs(map=CAVE, only_map=True),  # foes behind a companion and behind the walls of the cave, with a simulated pad; a made critter joins the hero and goes
     "bed-blow": _needs(map=CAVE, only_map=True),  # ARC-COMBAT-2167: a cave NPC seated in a bed, the hero's blow on it; moves the clock
     "bed": _needs(map=CAVE, only_map=True),  # the cave's one scripted bed: the sleep window through it, kind-2 heal; moves the clock
     "created-scenery": _needs(portable=True),

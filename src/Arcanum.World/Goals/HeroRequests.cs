@@ -36,6 +36,9 @@ public sealed record ReleaseWalkRequest : HeroRequest;
 /// </summary>
 public sealed record ObjectClickRequest(string Target, bool Alt = false, bool Shift = false) : HeroRequest;
 
+/// <summary>The hero opens the shut door before him (its session entity): the goal 11 that the original's walk pushes at a closed door on its next step (0x4284F0), started on its own, with no approach. An open door stays open.</summary>
+public sealed record OpenDoorRequest(string Door) : HeroRequest;
+
 /// <summary>The hero turns toward a tile through the rotate starter 0x433440 (goal 53). <paramref name="Toward"/> is a cell of the shown map's chart, as the hero's own cell in
 /// <see cref="HeroFacts"/>; a caller that holds a world cell (a speaker, a float line's listener) builds the request with <see cref="TowardWorld"/> (ARC-UI-4173).</summary>
 public sealed record FaceRequest(CellCoord Toward) : HeroRequest
@@ -164,6 +167,8 @@ public interface IHeroActions
     bool StartTalk(string target, bool run, bool noWalk) => false;
     /// <summary>ARC-DEV-174: starts the hero's use goal 38 (<paramref name="container"/>: 81) at <paramref name="target"/>, running when <paramref name="run"/>, with the no-walk flag 0x100 when <paramref name="noWalk"/> (the click had Shift, ARC-COMBAT-1948) and always with run flag 0x4000; false when the movement gate or a run's refusal stopped it.</summary>
     bool StartUse(string target, bool container, bool run, bool noWalk) => false;
+    /// <summary>Starts the hero's door goal 11 at <paramref name="door"/>; false when the movement gate or a run's refusal stopped it.</summary>
+    bool StartOpenDoor(string door) => false;
     /// <summary>ARC-DEV-175: starts the hero's pickup goal 15 at <paramref name="target"/> (an item on the ground), running when <paramref name="run"/>, with the no-walk flag 0x100 when <paramref name="noWalk"/> (the click had Shift, ARC-COMBAT-1948); false when the movement gate or a run's refusal stopped it.</summary>
     bool StartPickup(string target, bool run, bool noWalk) => false;
     /// <summary>ARC-DEV-181: starts the hero's attack goal 18 at <paramref name="target"/> (a creature, or with Alt a door, container, scenery object or wall), running when <paramref name="run"/>; false when the movement gate or a run's refusal stopped it.</summary>
@@ -208,6 +213,7 @@ public sealed class HeroRequestHost
             StopRequest stop => Stop(stop),
             FaceRequest face => Face(face),
             ReleaseWalkRequest => Release(),
+            OpenDoorRequest open => new(_hero.StartOpenDoor(open.Door) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused),
             ObjectClickRequest click => ObjectClick(click),
             ThrowRequest throwAt => Throw(throwAt),
             CastRequest cast => Cast(cast),

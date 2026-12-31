@@ -268,7 +268,8 @@ internal sealed class ViewerHeroThrow(ViewerScene scene, IHeroThrowPort client, 
         if (!replay && !_client.ChargeHeroAction(owner.QueryHeroThrowCost(), "throw")) { _held.SetHeldThrowNotice(_client.TurnBasedNotice ?? "the throw was refused"); _client.RefreshAreaStatus(); return null; }
         var attack = owner.QueryHeroAttack();
         var clip = HeroThrowClip.Of(art, _scene.Actor.Profile.Attack!, rateTable, attack?.Speed, attack?.WeaponSpeed);
-        var octant = HeroThrowOctant(session, tile);
+        _scene.Actor.TurnToward(session.Chart.ToChart(new(tile.X, tile.Y))); // 0x42C390, node 4 of goal 37: the facing stays after the throw
+        var octant = _scene.Actor.StandingFacing;
         _held._gameCursorItem = null;
         _throwSwing = new HeroThrowSwing(held, tile, new AreaAttackPlayer(clip, _client.WorldMilliseconds()), action, octant);
         _scene.Actor.AttackPose = (action, octant, 0);
@@ -276,11 +277,6 @@ internal sealed class ViewerHeroThrow(ViewerScene scene, IHeroThrowPort client, 
         _client.PublishWorldSelection();
         return HeroThrowClip.Swing(clip);
     }
-
-    /// <summary>The hero's facing octant for a throw at <paramref name="tile"/>: toward the tile, else the facing it has.</summary>
-    private int HeroThrowOctant(AreaGridSession session, CellCoord tile) =>
-        AreaCombatHost.Facing(session.State.CommittedCell, session.Chart.ToChart(new(tile.X, tile.Y))) is { } facing ? DiagnosticGridActor.Octant(facing)
-            : DiagnosticGridActor.RenderState(session.State).Facing;
 
     /// <summary>The held throws' swing effects the viewer asked (smoke seam): the thrown weapon's prototype and whether its kind-1 entry played.</summary>
     internal readonly List<(int Prototype, bool Played)> HeroThrowSwingsForSelfTest = [];
@@ -409,7 +405,7 @@ internal sealed class ViewerHeroThrow(ViewerScene scene, IHeroThrowPort client, 
         // after the refusals above (a refused script or an attack out of ammunition ends before the swing).
         if (thrownWeapon is { } swung)
             SelfTestLists.Record(HeroThrowSwingsForSelfTest, (swung, _client.SpellCasterNow() is { } caster && caster.WeaponAttackEffect(SessionSpellCaster.Hero, WeaponHitEffectRules.Swing, swung,
-                _throwSwing is { } swinging && swinging.Held.Item == held.Item ? swinging.Octant : _scene.Actor.Session is AreaGridSession gridNow ? HeroThrowOctant(gridNow, tile) : 0)));
+                _throwSwing is { } swinging && swinging.Held.Item == held.Item ? swinging.Octant : _scene.Actor.StandingFacing)));
         var (art, unfaced) = HeldThrowArt(held.Item, wearable);
         var hit = thrown.Hit;
         _client.Flights.LaunchHeroThrow(ask, thrown, art, unfaced, thrownWeapon);
