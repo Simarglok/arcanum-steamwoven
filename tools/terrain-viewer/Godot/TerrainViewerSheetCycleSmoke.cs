@@ -136,7 +136,7 @@ public partial class ViewerToolsApp
 
             await PadSheetCycleAsync(order, Require);
 
-            // ARC-UI-6868: the open interrupts the shown follower (0x5597C0): one ordered to a tile stops, from the menu and from an arrow.
+            // The open interrupts the shown follower (0x5597C0): one ordered to a tile stops, from the menu and from an arrow.
             void Send(string entity)
             {
                 var companion = _areaCompanions!.Companions.Single(c => c.Entity == entity);
