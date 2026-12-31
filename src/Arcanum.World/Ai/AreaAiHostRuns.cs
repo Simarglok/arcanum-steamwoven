@@ -104,6 +104,7 @@ public sealed partial class AreaAiHost
         BreakHeldJumps();
         SettleMovers();
         ObserveLeaves();
+        RestartFollowerTicks();
         LookForFoes();
         ObserveRound();
         GoalStepClosed();
