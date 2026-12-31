@@ -115,9 +115,14 @@ public partial class TerrainViewerApp
         AdoptSpellData();
         var key = ((GameSessionOwner?)editor.Draft, editor.Draft.Version.Revision, _spellData); // a new draft starts at the same revision
         if (_editorSpellEntryKey != key) { _editorSpellEntries.Clear(); _editorSpellEntryKey = key; }
-        if (_editorSpellEntries.TryGetValue(spell, out var known)) return known;
-        var data = _spellData?.Data;
-        return _editorSpellEntries[spell] = AreaHoverDescriptions.SpellHint(spell, AreaHoverDescriptions.SpellRow(editor.Draft, data, spell), data, _editorBarTexts);
+        if (!_editorSpellEntries.TryGetValue(spell, out var hint))
+        {
+            var data = _spellData?.Data;
+            _editorSpellEntries[spell] = hint = AreaHoverDescriptions.SpellHint(spell, AreaHoverDescriptions.SpellRow(editor.Draft, data, spell), data, _editorBarTexts);
+        }
+        // The draft has no map to cast on; its effects are the ones its background was made with.
+        return SpellRecordsNow() is not { } records || spell >= records.Length ? hint
+            : hint with { Amount = SpellAmountText.Headline(SessionSpellCaster.ForecastAmounts(editor.Draft, records[spell], number => AreaSpellCasterHost.EffectDefinition(MainMenuNewCharacter().Effects, number))) };
     }
 
     private void CloseCharacterEditor()

@@ -23,14 +23,33 @@ internal static class SpellEffectText
 
     public static IEnumerable<(string Name, string Value)> Lines(SpellAmountForecast forecast)
     {
-        foreach (var same in forecast.Effects.GroupBy(part => part.Kind == EffectAttributeKind.Resistance ? part with { Attribute = 0 } : part))
+        foreach (var same in Together(forecast))
             // Three names and a number are wider than the panel.
             foreach (var pair in same.Chunk(2))
-                yield return (same.Key.Kind == EffectAttributeKind.Resistance ? "Resists " + string.Join(", ", pair.Select(part => Resistances[part.Attribute])) : Name(same.Key), Value(same.Key));
-        if (forecast.Unarmed is { } blow)
-            yield return (blow.Type switch { DamageType.Fire => "Unarmed fire damage", DamageType.Fatigue => "Unarmed fatigue damage", _ => "Unarmed damage" }, Signed(blow.Points));
+                yield return (Name(pair), Value(same.Key));
+        if (Unarmed(forecast) is { } blow) yield return blow;
         if (forecast.OthersSpeed != 0) yield return ("Speed of all others", Signed(forecast.OthersSpeed));
     }
+
+    /// <summary>The effect that says most of the spell: the one that moves the most values, of equals the first gain. The choice does not change with the aptitude.</summary>
+    public static string Headline(SpellAmountForecast forecast)
+    {
+        var groups = Together(forecast).Select(group => group.ToArray()).ToArray();
+        if (groups.Length == 0) return Unarmed(forecast) is { } blow ? $"{blow.Name}: {blow.Value}" : string.Empty;
+        var most = groups.Max(group => group.Length);
+        var told = groups.Where(group => group.Length == most).ToArray();
+        var one = told.FirstOrDefault(group => group[0] is { Operator: EffectChangeOperator.Minimum } or { Operator: not EffectChangeOperator.Maximum, Most: > 0 }) ?? told[0];
+        // The line is short: the sign of the most is that of the number before it.
+        return $"{(one.Length > 2 ? "Resistances" : Name(one))}: {Value(one[0]).Replace("(max +", "(max ", StringComparison.Ordinal)}";
+    }
+
+    private static IEnumerable<IGrouping<SpellEffectPart, SpellEffectPart>> Together(SpellAmountForecast forecast) =>
+        forecast.Effects.GroupBy(part => part.Kind == EffectAttributeKind.Resistance ? part with { Attribute = 0 } : part);
+
+    private static (string Name, string Value)? Unarmed(SpellAmountForecast forecast) => forecast.Unarmed is { } blow
+        ? (blow.Type switch { DamageType.Fire => "Unarmed fire damage", DamageType.Fatigue => "Unarmed fatigue damage", _ => "Unarmed damage" }, Signed(blow.Points)) : null;
+
+    private static string Name(SpellEffectPart[] same) => same[0].Kind == EffectAttributeKind.Resistance ? "Resists " + string.Join(", ", same.Select(part => Resistances[part.Attribute])) : Name(same[0]);
 
     private static string Name(SpellEffectPart part) => (part.Kind switch
     {

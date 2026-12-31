@@ -2157,7 +2157,7 @@ white for the known spells, gold / yellow for the next one and grey above it (al
 above it greyed. A + (art 647) sits over the next spell's icon below five known spells and a − (art 648) over the highest known one when it is
 above the editor's snapshot. There is no college header, points line or mastery mark. The pointer over a tab writes the college's hint
 (its large icon, name and description; PROJECT: the type 9 layout is not read), over a spell, the + or the − the spell hint the hotkey bar
-shows (icon, name, willpower, cost, description). A tab, + and − act when released over themselves (PROJECT); + and − go through the session's
+shows (icon, name, willpower, cost, description, in Steamwoven also [what it does now](../world/spell-amounts.md#the-mouse-hint)). A tab, + and − act when released over themselves (PROJECT); + and − go through the session's
 point pool (spell book lane) and a refusal to the message window. From `src/Arcanum.Presentation/AreaCharacterSheetSpells.cs` and
 `Godot/AreaCharacterSheetSpellsView.cs`; without the page's arts (80 icons, 16 tabs, arts 31 and 28) the diagnostic spells page stays. The
 icons' grey is the usual luminance (the exe's weights are F0).

@@ -291,6 +291,8 @@ public sealed class AreaMessageLogTests
             Of(AreaMessageLayout.Draw(new(AreaMessageKind.SkillHint, "Repair", Detail: "Fix.") { Value = "Points: 3" })));
         Assert.AreEqual("447 False: (290, 504, 291, 19) Title 'Spark' | (290, 528, 291, 18) Text 'Minimum willpower: 6' | (290, 528, 291, 18) Text right 'Fatigue cost: 5' | (290, 546, 291, 36) Text 'Zap.'",
             Of(AreaMessageLayout.Draw(new(AreaMessageKind.SpellHint, "Spark", "Minimum willpower: 6", "Zap.") { Icon = 447, Value = "Fatigue cost: 5" })));
+        Assert.AreEqual("447 False: (290, 504, 291, 19) Title 'Spark' | (290, 528, 291, 18) Text '' | (290, 528, 291, 18) Text right '' | (290, 546, 291, 36) Text 'Zap.' | (290, 504, 291, 19) Text right Red 'Damage: 15 (max 40)'",
+            Of(AreaMessageLayout.Draw(new(AreaMessageKind.SpellHint, "Spark", Detail: "Zap.") { Icon = 447, Amount = "Damage: 15 (max 40)" })), "what the spell does stands where a weapon's speed does");
         Assert.AreEqual("391 False: (290, 504, 291, 19) Title Magick 'Sword'",
             Of(AreaMessageLayout.Draw(new(AreaMessageKind.Item, "Sword") { Icon = 391, TitleColour = AreaMessageColour.Magick })));
         Assert.AreEqual("- False: (290, 504, 291, 19) Title 'Rock'", Of(AreaMessageLayout.Draw(new(AreaMessageKind.Item, "Rock"))));

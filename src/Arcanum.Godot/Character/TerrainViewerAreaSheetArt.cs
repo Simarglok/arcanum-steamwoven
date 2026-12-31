@@ -71,16 +71,19 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-UI-077: the spells page's hover entry for a spell 0..79: the spell hint the hotkey bar shows (the college's icon, the name, the
     /// minimum willpower, the cost with the maintenance, the description), or null without the game bar's texts (the page then writes the name).</summary>
-    private AreaMessageEntry? SheetSpellEntry(int spell)
+    private protected AreaMessageEntry? SheetSpellEntry(int spell)
     {
         if (_gameBarContent is not { } content || _areaSession is null) return null;
         AdoptSpellData();
-        // The hover writes the entry again on every pointer move (ML2): it is built once a spell and session revision.
+        // The hover writes the entry again on every pointer move (ML2): its texts are built once a spell and session revision. The amount is asked each time: the ground under the hero moves it without a revision.
         var key = (_areaSession.Version.Revision, _spellData);
         if (_sheetSpellEntryKey != key) { _sheetSpellEntries.Clear(); _sheetSpellEntryKey = key; }
-        if (_sheetSpellEntries.TryGetValue(spell, out var known)) return known;
-        var data = _spellData?.Data;
-        return _sheetSpellEntries[spell] = AreaHoverDescriptions.SpellHint(spell, AreaHoverDescriptions.SpellRow(_areaSession, data, spell), data, content.Texts);
+        if (!_sheetSpellEntries.TryGetValue(spell, out var hint))
+        {
+            var data = _spellData?.Data;
+            _sheetSpellEntries[spell] = hint = AreaHoverDescriptions.SpellHint(spell, AreaHoverDescriptions.SpellRow(_areaSession, data, spell), data, content.Texts);
+        }
+        return hint with { Amount = SpellAmountText.Headline(SpellCasterNow()?.ForecastAmounts(spell)) };
     }
 
     private readonly Dictionary<int, AreaMessageEntry> _sheetSpellEntries = [];

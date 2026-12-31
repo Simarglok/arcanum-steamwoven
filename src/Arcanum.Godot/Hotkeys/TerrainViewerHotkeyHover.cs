@@ -40,7 +40,7 @@ public partial class TerrainViewerApp
 
     /// <summary>0x550150 for <paramref name="entry"/>: the skill or spell hint is posted (shown only in the message mode and when no entry
     /// was stored in the last 3 s), the item window drawn; in a pane mode the name goes into the pane's text area.</summary>
-    private void DescribeHotkey(GameSessionOwner session, HotkeyEntry entry, bool dragged)
+    private protected void DescribeHotkey(GameSessionOwner session, HotkeyEntry entry, bool dragged)
     {
         if (!HotkeysActive || _gameBarContent is not { } content) return;
         var hover = AreaHoverDescriptions.Dispatch(entry, dragged);
@@ -57,7 +57,8 @@ public partial class TerrainViewerApp
         var data = _spellData?.Data;
         var hint = hover.Kind == AreaHotkeyHoverKind.Skill
             ? AreaHoverDescriptions.SkillHint(_skillTexts?.Texts, content.Texts, hover.Index)
-            : AreaHoverDescriptions.SpellHint(hover.Index, AreaHoverDescriptions.SpellRow(session, data, hover.Index), data, content.Texts);
+            : AreaHoverDescriptions.SpellHint(hover.Index, AreaHoverDescriptions.SpellRow(session, data, hover.Index), data, content.Texts)
+                with { Amount = SpellAmountText.Headline(SpellCasterNow()?.ForecastAmounts(hover.Index, entry.Kind == HotkeyKind.ItemSpell ? entry.Item : null)) };
         PostMessage(hint, hover.Kind == AreaHotkeyHoverKind.Skill ? "skill hint" : "spell hint", ofPointer: true);
     }
 

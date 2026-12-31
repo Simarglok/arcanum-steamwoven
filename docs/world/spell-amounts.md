@@ -39,6 +39,23 @@ How many spells can be kept up (intelligence / 4) stands on the page above the k
 the bracket when it is the most already; a line for each effect; no line for save, resistance or reach. The question answers reach and
 radius all the same. Two resistances with the same number share a line, since three are wider than the panel.
 
+### The mouse hint
+
+The hint of a spell in the message window has room for one line of this (ARC-UI-6921, `SpellAmountText.Headline`): red, at the right end of
+the title's line, where a weapon's speed stands. It is the same in every place that shows the hint: a hotkey, a recent action, the maintain bar,
+the character sheet and the character editor (the draft hero). Each asks anew at every hover, since the ground under the hero moves his
+aptitude without a revision of the session.
+
+1. The first harm or healing of the cast, else that of the upkeep with its period; a kill is the word "Kills".
+2. Else the effect that moves the most values by the same number ("Resistances" for three or more), of equals the first gain, so the choice
+   does not change with the aptitude: Shield of Protection "Resistances: +33 (max 50)", Body of Stone "Resists damage: at least 50".
+3. Nothing for a spell that raises the dead or brings a creature, and for one without a number: its description tells it.
+
+What stands on the page of the gamepad only: further effects, the share of the difficulty, creatures. A hotkey of a held item's spell asks for
+that item. The panes of the bar (spells, weapon's spells) write only a name, as in the original. The Original rules tell no number.
+`SpellHintFitRealDataTests` holds in the original's fonts, and the smoke stage `cast` in both looks, that no number touches the name beside it;
+the closest is Shield of Protection. `ARC_SPELL_HINT_CAPTURE=PREFIX` (an `--env` of that stage) saves the hints of six spells.
+
 ## The eighty spells
 
 What each tells for a caster of aptitude 50, neither a dwarf nor a master, with the installed data. The cost is fatigue, then each

@@ -61,6 +61,34 @@ public sealed class SpellAmountTextTests
         Assert.IsEmpty(SpellAmountText.Lines(null, _ => null));
     }
 
+    [TestMethod]
+    public void The_hint_tells_harm_or_healing_and_a_kill_in_one_word()
+    {
+        static string Of(int period, params (SpellAmountTime Time, bool Heals, int Type, int Min, int Max, int Flags)[] parts) => SpellAmountText.Headline(new([.. parts.Select(part =>
+            SpellAmountRules.Of(new(part.Type, part.Min, part.Max, part.Flags), part.Heals, new("mage", SpellObjectFacts.PcType, 50))! with { Time = part.Time })], period, GameDifficulty.Easy) { Effects = [Stat(0, EffectChangeOperator.Add, 4)] });
+        Assert.AreEqual("Damage: 21 (max 40)", Of(0, (SpellAmountTime.AtOnce, false, 0, 3, 40, Scaled)), "Harm: neither the difficulty nor a second effect");
+        Assert.AreEqual("Poison: 32 (max 50)", Of(10, (SpellAmountTime.AtOnce, false, 1, 15, 50, Scaled), (SpellAmountTime.AtOnce, false, 4, 2, 8, Scaled), (SpellAmountTime.Upkeep, false, 1, 15, 50, Scaled)), "Poison Vapours: the cast alone");
+        Assert.AreEqual("Heals: 4 (max 7), each 10 s", Of(10, (SpellAmountTime.Upkeep, true, 0, 1, 7, Scaled)), "Regenerate heals only while it is kept up");
+        Assert.AreEqual("Kills", Of(0, (SpellAmountTime.AtOnce, false, 2, 30000, 30000, 0)), "Disintegrate");
+        Assert.AreEqual("", Of(10, (SpellAmountTime.AtOnce, true, 0, 0, 0, SpellDamageFlags.Full | SpellDamageFlags.Raise), (SpellAmountTime.AtOnce, true, 1, 32000, 32000, 0)), "one that raises has its description");
+        Assert.AreEqual("", SpellAmountText.Headline(null));
+        Assert.AreEqual("", SpellAmountText.Headline(new([], 10, GameDifficulty.Normal) { Summons = new(1, 2) }), "a creature is no number");
+    }
+
+    [TestMethod]
+    public void The_hint_tells_the_effect_that_moves_the_most_values_and_then_the_first_gain()
+    {
+        static string Of(params SpellEffectPart[] parts) => SpellAmountText.Headline(new([], 10, GameDifficulty.Normal) { Effects = [.. parts] });
+        SpellEffectPart[] Shield(int now) => [Stat(10, EffectChangeOperator.Add, 10), .. Enumerable.Range(0, 3).Select(which => Resists(which, EffectChangeOperator.Add, now, 50))];
+        Assert.AreEqual("Resistances: +33 (max 50)", Of(Shield(33)), "Shield of Protection");
+        Assert.AreEqual("Resistances: +50", Of(Shield(50)), "at the most there is no bracket, and it is the same value");
+        Assert.AreEqual("Resistances: 0 (max 50)", Of(Shield(0)));
+        Assert.AreEqual("Resists damage: -33 (max -50)", Of(Resists(0, EffectChangeOperator.Add, -33, -50), Stat(0, EffectChangeOperator.Add, -5)), "Weaken");
+        Assert.AreEqual("Resists damage: at least 50", Of(Stat(11, EffectChangeOperator.Add, -5), Resists(0, EffectChangeOperator.Minimum, 50, 50), Stat(0, EffectChangeOperator.Add, 10)), "Body of Stone: a gain before the lost speed");
+        Assert.AreEqual("Damage bonus: no more than 1", Of(Stat(9, EffectChangeOperator.Maximum, 1)), "Polymorph");
+        Assert.AreEqual("Unarmed damage: +2", SpellAmountText.Headline(new([], 10, GameDifficulty.Normal) { Unarmed = (DamageType.Normal, 2) }), "Hardened Hands");
+    }
+
     private static string Effects(params SpellEffectPart[] parts) => Joined(SpellAmountText.Lines(new([], 10, GameDifficulty.Normal) { Effects = [.. parts] }, _ => null));
     private static string Joined(IEnumerable<(string Name, string Value)> lines) => string.Join(" | ", lines.Select(line => $"{line.Name}: {line.Value}"));
     private static SpellEffectPart Resists(int which, EffectChangeOperator by, int now, int most) => new(EffectAttributeKind.Resistance, which, by, now, most);

@@ -118,6 +118,7 @@ public partial class ViewerToolsApp
             hovers.Add($"spell texts={log.DrawnTextsForSelfTest()}");
             Hover(away);
             Require(log.ShownKindForSelfTest() != AreaMessageKind.SpellHint, "leaving slot 2 takes the hint away");
+            await SpellHintAmountsAsync(session, log, Frames, Require);
             // A skill-bar button's entry: its skill's hint; in the spells pane's mode only its name, in the pane's text area.
             Require(session.AssignHotkey(session.Version, 4, HotkeyEntry.ForSkill(SkillBarButton.Prowling)).Disposition == GameSessionDisposition.Changed, "prowling goes on entry 4");
             await Frames(2);
