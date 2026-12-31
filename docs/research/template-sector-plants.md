@@ -27,7 +27,7 @@ one with gameplay effect.
   only the questions and addresses (step 6). The verdicts are in the
   [ledger](ledger/scripts.md#template-sector-scripts-arc-res-073), rows PG1–PG10.
 - **Data**: the owner's unchanged installation through the content stack in the documented mount order, read with the
-  public functions of `tools/research/terrain_template_probe.py` (removed, at commit `e68cd81c8`: [removed probes](method.md#removed-probes); stack, sector framing, map survey) in a session script
+  public functions of `terrain_template_probe.py` (removed, at commit `e68cd81c8`: [removed probes](method.md#removed-probes); stack, sector framing, map survey) in a session script
   that is not committed; the counts below are its output. Script lines were read with the project's SCR layout
   (`ScrProgram`, 64-byte header, 132-byte lines) and type names from the [SCR census](scr-census.md). Prototype names come
   from `mes/description.mes` (a prototype's description number is its basic number). No payload, record or listing is

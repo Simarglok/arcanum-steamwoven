@@ -20,7 +20,7 @@ Behaviour comes from the retail executable (`Arcanum.exe` 1.0.7.4, SHA-256
 independently, by a second reader that saw only the questions
 ([method step 6](original-executable-check.md)). The rows and verdicts are in the
 [ledger](ledger/world.md#main-map-streaming-arc-data-030). Local observations
-come from the read-only `tools/research/terrain_template_probe.py` helpers (removed, at commit `e68cd81c8`: [removed probes](method.md#removed-probes)) on the owner's
+come from the read-only `terrain_template_probe.py` helpers (removed, at commit `e68cd81c8`: [removed probes](method.md#removed-probes)) on the owner's
 installation and are counts and coordinates only.
 
 ## How the game keeps sectors

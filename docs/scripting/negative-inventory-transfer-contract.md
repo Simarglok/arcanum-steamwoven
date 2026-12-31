@@ -385,12 +385,12 @@ or a missing runtime implementation prerequisite for accepting this document.
 Use Python3.10+ and [canonical toolchain](../workflow/toolchain.md). Existing
 worksheets may be rechecked without changing them.
 `dialog_state_probe.py` left `tools/` with ARC-DEV-6166; it is in git at commit `e68cd81c8`:
-run its commands in a checkout of that commit ([removed probes](../research/method.md#removed-probes)).
+`$PROBES` in its commands is that commit's `tools/research` ([removed probes](../research/method.md#removed-probes)).
 
 ```sh
 python3 -B tools/research/dat_probe.py --self-test
-python3 -B tools/research/dialog_state_probe.py --self-test
-python3 -B tools/research/dialog_state_probe.py --scripts "$LOCAL_SCRIPTS" --dialogs "$LOCAL_DIALOGS"
+python3 -B "$PROBES/dialog_state_probe.py" --self-test
+python3 -B "$PROBES/dialog_state_probe.py" --scripts "$LOCAL_SCRIPTS" --dialogs "$LOCAL_DIALOGS"
 git diff --check
 ```
 

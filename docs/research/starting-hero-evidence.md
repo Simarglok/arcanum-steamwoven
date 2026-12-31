@@ -19,7 +19,7 @@ The three evidence levels are those of
   the executable) unless a row of the
   [original verification ledger](original-verification-ledger.md) is cited.
 - **Local observation**: read on the owner's unchanged installation with
-  [`tools/research/starting_hero_probe.py`](https://github.com/Simarglok/arcanum-steamwoven/blob/e68cd81c8eb722f4c5afce6259f96141953a5089/tools/research/starting_hero_probe.py)
+  [`starting_hero_probe.py`](https://github.com/Simarglok/arcanum-steamwoven/blob/e68cd81c8eb722f4c5afce6259f96141953a5089/tools/research/starting_hero_probe.py)
   (below). Only numbers, identifiers, engine keywords, counts and SHA-256
   digests are recorded; no original text, names or payload bytes are in this
   repository.
@@ -32,11 +32,11 @@ is cited: nothing here was run in the original game.
 ### The probe
 
 `starting_hero_probe.py` left `tools/` with ARC-DEV-6166; it is in git at commit `e68cd81c8`:
-run its commands in a checkout of that commit ([removed probes](method.md#removed-probes)).
+`$PROBES` in its commands is that commit's `tools/research` ([removed probes](method.md#removed-probes)).
 
 ```bash
-python3 -B tools/research/starting_hero_probe.py --self-test
-python3 -B tools/research/starting_hero_probe.py --game-root /path/to/Arcanum
+python3 -B "$PROBES/starting_hero_probe.py" --self-test
+python3 -B "$PROBES/starting_hero_probe.py" --game-root /path/to/Arcanum
 ```
 
 The self-test uses invented inputs only (41 checks: C `atoi`/`strtok`

@@ -44,7 +44,7 @@ correctness, source authenticity, or reuse permission.
 
 ## Read-only corpus and selection
 
-The harness is `tools/research/Arcanum.ArtProbe` (removed, at commit `e68cd81c8`:
+The harness is `Arcanum.ArtProbe` (removed, at commit `e68cd81c8`:
 [removed probes](method.md#removed-probes)). It opens each DAT through the
 merged `Arcanum.Data` `DatArchive` reader; no new DAT parser is introduced. It
 reads index metadata to aggregate `.art` entries, then reads at most 48 eligible
@@ -118,7 +118,8 @@ name.
 
 The following commands are parameterized so no installation path is committed.
 They require the repository-local SDK selected by `global.json` and a lawful,
-unchanged local `DAT_ROOT`, and run in a checkout of commit `e68cd81c8`:
+unchanged local `DAT_ROOT`;
+`$PROBES` is the `tools/research` of commit `e68cd81c8` ([removed probes](method.md#removed-probes)):
 
 ```sh
 export DOTNET_ROOT="$(python3 -B tools/local_dev/sdk.py)"
@@ -126,11 +127,11 @@ export PATH="$DOTNET_ROOT:$PATH"
 
 dotnet restore --locked-mode
 dotnet build --no-restore
-dotnet restore tools/research/Arcanum.ArtProbe/Arcanum.ArtProbe.csproj
-dotnet build tools/research/Arcanum.ArtProbe/Arcanum.ArtProbe.csproj --no-restore
-dotnet run --project tools/research/Arcanum.ArtProbe/Arcanum.ArtProbe.csproj --no-build -- --self-test
+dotnet restore "$PROBES/Arcanum.ArtProbe/Arcanum.ArtProbe.csproj"
+dotnet build "$PROBES/Arcanum.ArtProbe/Arcanum.ArtProbe.csproj" --no-restore
+dotnet run --project "$PROBES/Arcanum.ArtProbe/Arcanum.ArtProbe.csproj" --no-build -- --self-test
 
-dotnet run --project tools/research/Arcanum.ArtProbe/Arcanum.ArtProbe.csproj --no-build -- \
+dotnet run --project "$PROBES/Arcanum.ArtProbe/Arcanum.ArtProbe.csproj" --no-build -- \
   --archive base1:"$DAT_ROOT/arcanum1.dat" \
   --archive base2:"$DAT_ROOT/arcanum2.dat" \
   --archive base3:"$DAT_ROOT/arcanum3.dat" \

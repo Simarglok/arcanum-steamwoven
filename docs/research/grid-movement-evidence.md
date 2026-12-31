@@ -109,10 +109,10 @@ Exact task/run/session/workspace/head/time/command/result logs are retained in
 ignored task-local storage and the native review handoff, outside sealed bundles.
 
 The worksheet `grid_movement_probe.py` left `tools/` with ARC-DEV-6166; it is in git at commit `e68cd81c8`:
-run its commands in a checkout of that commit ([removed probes](method.md#removed-probes)).
+`$PROBES` in its commands is that commit's `tools/research` ([removed probes](method.md#removed-probes)).
 
 ```sh
-python3 -B tools/research/grid_movement_probe.py --self-test
+python3 -B "$PROBES/grid_movement_probe.py" --self-test
 git diff --check
 ```
 

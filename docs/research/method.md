@@ -12,13 +12,15 @@ ARC-DEV-6166 deleted 13 probes whose findings are recorded: `area_topology_probe
 `game_clock_policy_probe.py` (with `game_clock_policy_cases.json`), `grid_movement_probe.py`, `starting_hero_probe.py`,
 `terrain_template_probe.py`, and the programs `Arcanum.ActorVisualProbe`, `Arcanum.ArtProbe`, `Arcanum.ContentProbe`,
 `Arcanum.DialogProbe`, `Arcanum.NpcDialogProbe`, `Arcanum.StaticSceneryProbe` and `Arcanum.TerrainProbe`. All were in `tools/research`
-and are in git at commit `e68cd81c8`. To repeat a measurement, check that commit out beside your worktree and run the
-commands of the evidence page there:
+and are in git at commit `e68cd81c8`. To repeat a measurement, check that commit out into a folder of your own, set `PROBES`
+and run the commands of the evidence page:
 
 ```sh
-git worktree add --detach .claude/worktrees/old-probes e68cd81c8
-cd .claude/worktrees/old-probes
+git worktree add --detach "$OLD_CHECKOUT" e68cd81c8
+PROBES="$OLD_CHECKOUT/tools/research"
 ```
+
+Remove that worktree afterwards (`git worktree remove`).
 
 `Arcanum.CrashSiteProbe`, `dat_probe.py` and `audio_resource_probe.py` stay in `tools/research`.
 

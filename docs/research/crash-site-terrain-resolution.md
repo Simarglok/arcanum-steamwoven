@@ -159,15 +159,15 @@ The following command was run against the frozen module and one explicitly
 chosen local resource archive. Paths are supplied by the operator and are not
 recorded here.
 `Arcanum.TerrainProbe` left `tools/` with ARC-DEV-6166; it is in git at commit `e68cd81c8`:
-run its commands in a checkout of that commit ([removed probes](method.md#removed-probes)).
+`$PROBES` in its commands is that commit's `tools/research` ([removed probes](method.md#removed-probes)).
 
 ```text
 export DOTNET_ROOT="$(python3 -B tools/local_dev/sdk.py)"
 export PATH="$DOTNET_ROOT:$PATH"
-dotnet restore tools/research/Arcanum.TerrainProbe/Arcanum.TerrainProbe.csproj --locked-mode
-dotnet build tools/research/Arcanum.TerrainProbe/Arcanum.TerrainProbe.csproj --no-restore
-dotnet run --project tools/research/Arcanum.TerrainProbe/Arcanum.TerrainProbe.csproj --no-build -- --self-test
-dotnet run --project tools/research/Arcanum.TerrainProbe/Arcanum.TerrainProbe.csproj --no-build -- --module <frozen-module.dat> --resource <explicit-resource.dat> [--inventory <read-only-installed-archive> ...] [--loose-root <read-only-art-root> ...]
+dotnet restore "$PROBES/Arcanum.TerrainProbe/Arcanum.TerrainProbe.csproj" --locked-mode
+dotnet build "$PROBES/Arcanum.TerrainProbe/Arcanum.TerrainProbe.csproj" --no-restore
+dotnet run --project "$PROBES/Arcanum.TerrainProbe/Arcanum.TerrainProbe.csproj" --no-build -- --self-test
+dotnet run --project "$PROBES/Arcanum.TerrainProbe/Arcanum.TerrainProbe.csproj" --no-build -- --module <frozen-module.dat> --resource <explicit-resource.dat> [--inventory <read-only-installed-archive> ...] [--loose-root <read-only-art-root> ...]
 ```
 
 The executed real-data run used the explicit base archive `arcanum2.dat` and

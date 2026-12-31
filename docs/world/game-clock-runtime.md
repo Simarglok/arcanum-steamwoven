@@ -278,8 +278,8 @@ also **outside**, not fake production PASS or failed mandatory component accepta
 The [96-case worksheet](https://github.com/Simarglok/arcanum-steamwoven/blob/e68cd81c8eb722f4c5afce6259f96141953a5089/tools/research/game_clock_policy_cases.json) and its
 [self-test](https://github.com/Simarglok/arcanum-steamwoven/blob/e68cd81c8eb722f4c5afce6259f96141953a5089/tools/research/game_clock_policy_probe.py) still establish only
 **table conformance** and include these unimplemented proposals.
-Both left `tools/` with ARC-DEV-6166; it is in git at commit `e68cd81c8`:
-run its commands in a checkout of that commit ([removed probes](../research/method.md#removed-probes)).
+Both left `tools/` with ARC-DEV-6166 and are in git at commit `e68cd81c8`
+([removed probes](../research/method.md#removed-probes)); the self-test is `python3 -B "$PROBES/game_clock_policy_probe.py" --self-test`.
 
 Run from root using the [pinned toolchain](../workflow/toolchain.md):
 

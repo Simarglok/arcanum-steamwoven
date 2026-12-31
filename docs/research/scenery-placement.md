@@ -86,7 +86,7 @@ inference is made for a record whose offset is absent or prototype-derived.
 
 ## Synthetic overlap comparison
 
-`tools/research/Arcanum.StaticSceneryProbe` (removed, at commit `e68cd81c8`:
+`Arcanum.StaticSceneryProbe` (removed, at commit `e68cd81c8`:
 [removed probes](method.md#removed-probes)) creates public in-memory 8-bpp ART
 fixtures, decodes them through `Arcanum.Data.ArtDecoder`, and draws only into an
 in-memory synthetic canvas. It neither opens original data nor writes an image.
@@ -182,7 +182,7 @@ Use the project-pinned SDK where available. The current local focused evidence
 used installed SDK 8.0.131 from a scratch working directory because pinned SDK
 8.0.425 is unavailable; no repository or global SDK configuration was changed.
 `Arcanum.StaticSceneryProbe` left `tools/` with ARC-DEV-6166; it is in git at commit `e68cd81c8`:
-run its commands in a checkout of that commit ([removed probes](method.md#removed-probes)).
+`$PROBES` in its commands is that commit's `tools/research` ([removed probes](method.md#removed-probes)).
 
 ```text
 dotnet restore tools/research/Arcanum.CrashSiteProbe/Arcanum.CrashSiteProbe.csproj --locked-mode
@@ -191,9 +191,9 @@ dotnet run --project tools/research/Arcanum.CrashSiteProbe/Arcanum.CrashSiteProb
 dotnet run --project tools/research/Arcanum.CrashSiteProbe/Arcanum.CrashSiteProbe.csproj --no-build -- \
   --module <bounded-module> --prototype-root <bounded-prototype-directory> --resource <explicit-resource>
 
-dotnet restore tools/research/Arcanum.StaticSceneryProbe/Arcanum.StaticSceneryProbe.csproj --locked-mode
-dotnet build tools/research/Arcanum.StaticSceneryProbe/Arcanum.StaticSceneryProbe.csproj --no-restore
-dotnet run --project tools/research/Arcanum.StaticSceneryProbe/Arcanum.StaticSceneryProbe.csproj --no-build -- --self-test
+dotnet restore "$PROBES/Arcanum.StaticSceneryProbe/Arcanum.StaticSceneryProbe.csproj" --locked-mode
+dotnet build "$PROBES/Arcanum.StaticSceneryProbe/Arcanum.StaticSceneryProbe.csproj" --no-restore
+dotnet run --project "$PROBES/Arcanum.StaticSceneryProbe/Arcanum.StaticSceneryProbe.csproj" --no-build -- --self-test
 ```
 
 The first original-data command requires the recorded identities and performs
