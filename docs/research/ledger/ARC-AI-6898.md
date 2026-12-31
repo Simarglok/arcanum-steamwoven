@@ -16,4 +16,5 @@
 
 The comment draw 0x4AE9E0 and the summon choice 0x4ABC70 take the direct array; they are left as they were.
 
-**Cost.** The two readers of the AI pass build the tree once per question. The tree of an NPC that leads nobody is one lookup; the hero's is one lookup for each member.
+**Cost.** The two readers of the AI pass build the tree once per question, with no cache. Measured on the M4 Pro (Release, a hero with one companion who leads one NPC, 20,000 calls): the tree itself takes 0.9 us,
+for an NPC that leads nobody 0.3 to 0.7 us; with the look-up of each follower 11.9 us against 11.5 us for the direct list, in a heal pass of about 41 us.
