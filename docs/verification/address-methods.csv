@@ -539,6 +539,7 @@ Arcanum.Simulation,HeroUseItem,,pending,
 Arcanum.Simulation,HeroUseItemOnTile,,pending,
 Arcanum.Simulation,HolderFreeSlot,,exempt,host
 Arcanum.Simulation,HolderMagicWeight,,pending,
+Arcanum.Simulation,HoldsBodyArmor,,exempt,reference
 Arcanum.Simulation,HoverFrame,,pending,
 Arcanum.Simulation,InAttackReach,,pending,
 Arcanum.Simulation,InReach,,pending,

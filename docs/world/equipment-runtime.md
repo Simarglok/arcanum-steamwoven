@@ -116,11 +116,12 @@ mismatched facts, a callback that moved the session. Over the shown map's script
 with item spells is wielded with its mark and its wear spells, and a marked one leaves its slot after its unwear, as in the original (0x464AE0, 0x464C80;
 [R6351-1](../research/ledger/ARC-MAGIC-6351.md)). **Project policy** without the hosts: a chosen item with a move script (no script host) or with item spells (no
 executors, or ones that do not know the item) is not wielded, its step names it and the call goes on; without a script host the slot keeps what it
-held when the call began (a failing item taken off at the start goes back on). The two starts of a new game run before either host exists.
+held when the call began (a failing item taken off at the start goes back on). A pre-made hero's start and a new character's
+start without a shop run before either host exists; the start from the opening shop has the shop's script host and no executors.
 
-ARC-UI-036: `GameSessionOwner.WieldStartBest(expected, items, artCheck, insertCheck)` is the new character's start (the original's
+ARC-UI-036: `GameSessionOwner.WieldStartBest(expected, items, artCheck, insertCheck, scripts)` is the new character's start (the original's
 menu close 0x5412E0 with the best-items flag, [ledger OS5](../research/ledger/character.md#opening-shop-arc-ui-036)): the same plan,
-refusals, policy and single revision, but only the weapon slot (1004) and then the body-armour slot (1006), each only when it is
+refusals and policy (a single revision without a script host, one move at a time with one), but only the weapon slot (1004) and then the body-armour slot (1006), each only when it is
 empty. `GameSessionOwner.CheckHeroWear(item, slot, artCheck)` answers the wear rules above for an item the hero need not hold, with the hero's
 worn items (the opening shop's kit asks it for the clothes it made, OS3).
 

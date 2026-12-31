@@ -302,13 +302,14 @@ public sealed class AreaNewCharacter
     /// </summary>
     /// <param name="others">ARC-UI-038: the wear facts of a held item that is not a kit item (a ware bought in the opening shop); null: none.</param>
     /// <param name="artExists">ARC-RENDER-5417: whether a critter art id's file exists; null: only the art's parts are tested.</param>
+    /// <param name="scripts">Runs the item scripts of what is wielded (the shop's host; the Barbarian background's armour has wield scripts); null: an item with a move script is left in the pack.</param>
     public static string? WieldStart(GameSessionOwner owner, IReadOnlyList<SessionWearableItem?> wear, Func<string, SessionWearableItem?>? others = null,
-        Func<uint, bool>? artExists = null)
+        Func<uint, bool>? artExists = null, ISessionItemScriptHost? scripts = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(wear);
         var worn = owner.WieldStartBest(owner.Version, entity => AreaStartingHero.KitIndex(entity) is { } index ? index < wear.Count ? wear[index] : null : others?.Invoke(entity),
-            AreaHeroWearArt.Wield(owner, artExists), _ => SessionInsertVerdict.Accepted);
+            AreaHeroWearArt.Wield(owner, artExists), _ => SessionInsertVerdict.Accepted, scripts);
         return worn.Disposition == GameSessionDisposition.Rejected ? $"the start's best items were refused ({worn.Failure})" : null;
     }
 
