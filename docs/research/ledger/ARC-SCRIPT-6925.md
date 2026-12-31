@@ -1,7 +1,7 @@
 # The companions after their death: spirit, raise, offer (ARC-SCRIPT-6925)
 
 Source: the installed scripts and dialogs, read by the kit's own readers, and one opt-in scenario over a table, `QuestScenarioCompanionsAfterDeathRealDataTests` (`DAT_ROOT`; 26 rows for the 24 companions of #6919, Virgil in three
-states). Nothing new was read in the executable: the raise 0x4B58C0 with its follow check is [R6500-1](ARC-COMBAT-6500.md), the float of a line FL4 in [scripts](scripts.md). Steamwoven rules. Ids only.
+states; since ARC-SCRIPT-6934 his three rows run in both rule modes). Nothing new was read in the executable: the raise 0x4B58C0 with its follow check is [R6500-1](ARC-COMBAT-6500.md), the float of a line FL4 in [scripts](scripts.md). Steamwoven rules; Virgil's rows below are the installed behaviour, which is now that of the Original rules ([what Steamwoven does](ARC-SCRIPT-6934.md)). Ids only.
 
 **What each row does.** The companion joins, dies in the party (its dying script gives it the dialog script of the dead), Conjure Spirit is cast and it is talked to twice; Resurrect is cast with room in the party, it follows, says its
 thanks and has its own dialog again; it dies again and is raised when the hero may lead no more, so it stays behind and shows the offer; the reply is refused, the next talk begins at the second node; with room it joins, and
@@ -49,7 +49,7 @@ said. "b" is: the same, but it keeps the dialog of the dead, and the thanks come
 
 ## Doubtful in the original, to be split by rule mode
 
-Each has its issue: Loghaire's mark (#6933), Virgil's thanks and his return after Caladon (#6934), the slips of Magnus, Raven, Waromon, Dante and Torian Kel (#6935).
+Each has its issue: Loghaire's mark (#6933), Virgil's thanks and his return after Caladon ([split by ARC-SCRIPT-6934](ARC-SCRIPT-6934.md)), the slips of Magnus, Raven, Waromon, Dante and Torian Kel (#6935).
 
 ## How the stages are set
 

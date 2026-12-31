@@ -63,7 +63,9 @@ public sealed class QuestScenarioCompanionsAfterDeathRealDataTests
         public bool QuestsComeBack { get; init; }
         /// <summary>One of the three of the Void whose deaths are counted together.</summary>
         public bool Counted { get; init; }
-        public override string ToString() => $"{Name} {Talk}";
+        /// <summary>The rules it is played under: the words Virgil has after his death differ (<see cref="Arcanum.Scripting.Scr.ScrRuleProfile.RaisedVirgilLosesHisWords"/>).</summary>
+        public RuleMode Rules { get; init; } = RuleMode.Steamwoven;
+        public override string ToString() => $"{Name} {Talk} {Rules}";
     }
 
     // The offer of the scripts made after the pattern with lines 20, 25 and 34.
@@ -73,9 +75,12 @@ public sealed class QuestScenarioCompanionsAfterDeathRealDataTests
 
     public static readonly Companion[] Companions =
     [
-        Pattern(new("Virgil", Main, 92959, 82594, 1324, 1849, 30) { Spirit = 20, Leave = (QuestHeardKind.Line, 30) }),
+        Pattern(new("Virgil", Main, 92959, 82594, 1324, 1849, 34) { Spirit = 20, Leave = (QuestHeardKind.Line, 34) }),
+        Pattern(new("Virgil", Main, 92959, 82594, 1324, 1849, 30) { Spirit = 20, Leave = (QuestHeardKind.Line, 30), Rules = RuleMode.Original }),
         Pattern(new("Virgil, embittered", Main, 92959, 82594, 1324, 1841, 35) { Spirit = 20, Then = 1842, Flags = [2444] }) with { Again = 26, ReplyAgain = 27 },
-        Pattern(new("Virgil after Caladon", Main, 92959, 82594, 1712, 1849, 30) { Spirit = 20, Leave = (QuestHeardKind.Line, 30), First = 1324, Then = 1324, Flags = [2449] }),
+        Pattern(new("Virgil, embittered", Main, 92959, 82594, 1324, 1841, 35) { Spirit = 20, Then = 1842, Flags = [2444], Rules = RuleMode.Original }) with { Again = 26, ReplyAgain = 27 },
+        Pattern(new("Virgil after Caladon", Main, 92959, 82594, 1712, 1847, 34) { Spirit = 20, First = 1324, Flags = [2449] }),
+        Pattern(new("Virgil after Caladon", Main, 92959, 82594, 1712, 1849, 30) { Spirit = 20, Leave = (QuestHeardKind.Line, 30), First = 1324, Then = 1324, Flags = [2449], Rules = RuleMode.Original }),
         new("Magnus", Main, 62115, 65641, 1046, 1869, 17) { Spirit = 16, Again = 1, ReplyAgain = 2, Mark = 1021, Flags = [2462], Slides = (34, 33), ThanksLater = true },
         Pattern(new("Gar", Main, 62025, 65646, 1605, 1837, 30) { Spirit = 20 }) with { Again = 21, ReplyAgain = 22 },
         Pattern(new("Dante", Main, 70134, 92108, 1013, 2461, 34) { Spirit = 20, Leave = (QuestHeardKind.Window, 25), ThanksLater = true }),
@@ -110,6 +115,7 @@ public sealed class QuestScenarioCompanionsAfterDeathRealDataTests
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
         var of = Companions[row];
         using var world = QuestWorld.Open(root, of.Map, new CellCoord(of.X + 2, of.Y), premade: "human-male");
+        world.UseRules(of.Rules);
         world.UseSpells();
         world.MakeCaster(50);
         foreach (var flag in of.Flags) world.SetFlag(flag, true);
@@ -219,6 +225,55 @@ public sealed class QuestScenarioCompanionsAfterDeathRealDataTests
             foreach (var (slide, expected) in new[] { (slides.Living, !ofTheDead), (slides.Dead, ofTheDead) })
                 if (slide != 0) Assert.AreEqual(expected, shown.Contains(slide), $"ending slide {slide}, {when}: {string.Join(",", shown)}");
         }
+    }
+
+    /// <summary>
+    /// Virgil raised in the party fights before the first talk, and the game is saved and loaded before it. Under Steamwoven the thanks are still said and then he has the dialog of his present self; under Original the fight gives him that
+    /// dialog at once. Who died under the Original rules (or in a save from before Steamwoven's repair) has the dead Virgil's first script whatever his self is, and gets the right dialog after the thanks too.
+    /// </summary>
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(RuleMode.Steamwoven, RuleMode.Steamwoven, 0, 1849, 34, 1324)]
+    [DataRow(RuleMode.Steamwoven, RuleMode.Steamwoven, 2444, 1841, 35, 1842)]
+    [DataRow(RuleMode.Steamwoven, RuleMode.Steamwoven, 2449, 1847, 34, 1712)]
+    [DataRow(RuleMode.Original, RuleMode.Steamwoven, 2449, 1849, 34, 1712)]
+    [DataRow(RuleMode.Original, RuleMode.Original, 0, 1849, 0, 1324)]
+    [DataRow(RuleMode.Original, RuleMode.Original, 2444, 1841, 0, 1842)]
+    [DataRow(RuleMode.Original, RuleMode.Original, 2449, 1849, 0, 1712)]
+    public void Virgils_thanks_outlast_a_fight_and_a_save_only_in_Steamwoven(RuleMode death, RuleMode talk, int flag, int after, int thanks, int then)
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        using var world = QuestWorld.Open(root, Main, new CellCoord(92961, 82594), premade: "human-male");
+        world.UseRules(death);
+        world.UseSpells();
+        world.MakeCaster(50);
+        if (flag != 0) world.SetFlag(flag, true);
+        world.NpcsAct = false;
+        world.StartAi();
+        var npc = world.EntityOf(1324);
+        world.Session.RaisedFollowers.Bind(world.Ai.RaisedFacts, world.Ai.RaisedRefused);
+        world.Frames(5);
+        world.EndTalk();
+        world.AgreeWith(npc);
+        world.Befriend(npc);
+        Assert.IsNull(world.JoinWillingly(npc), "it joins");
+        Assert.IsTrue(world.Slay(npc, null), "dead");
+        Assert.AreEqual(after, Dialog(), "the dialog of the dead");
+        world.UseRules(talk);
+        Assert.IsNull(world.Raise(npc), "raised");
+        Assert.IsTrue(world.Session.QueryCompanion(npc).LedByPc, "back in the party");
+
+        world.Use.RunDangerPoint(ScrPoint.EnterCombat, npc, null, world.Session.Rules.Scripts);
+        Assert.AreEqual(thanks == 0 ? then : after, Dialog(), "after the fight began");
+        world.SaveAndLoad();
+        Assert.AreEqual(thanks == 0 ? then : after, Dialog(), "loaded");
+        if (thanks != 0) Assert.AreEqual(new QuestHeard(QuestHeardKind.Line, after, thanks), world.Ask(npc), "the thanks");
+        Assert.AreEqual(then, Dialog(), "the dialog of his present self");
+        Assert.AreEqual(then, world.Ask(npc).Script, "the next talk");
+        world.EndTalk();
+        world.Use.RunDangerPoint(ScrPoint.EnterCombat, npc, null, world.Session.Rules.Scripts);
+        Assert.AreEqual(then, Dialog(), "a later fight");
+
+        int Dialog() => world.Use.Slot(new(world.MapNumber, npc), ScrPoint.Dialog)?.Script ?? 0;
     }
 
     // The beasts of the Void hunt the hero and his company from the first moment: the scene is held without them.

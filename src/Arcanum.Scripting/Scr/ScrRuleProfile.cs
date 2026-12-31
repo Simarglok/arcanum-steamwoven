@@ -87,13 +87,20 @@ public sealed record ScrRuleProfile
     /// </summary>
     public bool FarCompanionMissesHisWord { get; init; }
 
+    /// <summary>
+    /// Virgil's scripts after his death in the party (ledger R6934): his thanks name a line his dialog lacks, so one space is floated; after Caladon he gets the words of his first self and that self's dialog, while the script written for
+    /// his later self is given by nobody; and a fight before the talk takes the thanks or the offer to return away. Steamwoven says the thanks, gives the later self its own words and dialog, and lets the talk outlast a fight
+    /// (<see cref="ScrRepairs"/>).
+    /// </summary>
+    public bool RaisedVirgilLosesHisWords { get; init; }
+
     /// <summary>Recorded fixes; the default setting.</summary>
     public static readonly ScrRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail behaviour.</summary>
     public static readonly ScrRuleProfile Original = new() { Name = "original", GlobalFlagWriteSpills = true, TileScriptChangesDiscarded = true, CallDelayWraps = true,
         VicinityListCapped = true, CreatedItemsUnbounded = true, HelmetUnwieldKeepsEffect = true,
-        CreatureRunTileNeverRuns = true, DialogEndStoreOverwritesFirstLine = true, TileVicinityKeepsEntryOrder = true, FarCompanionMissesHisWord = true };
+        CreatureRunTileNeverRuns = true, DialogEndStoreOverwritesFirstLine = true, TileVicinityKeepsEntryOrder = true, FarCompanionMissesHisWord = true, RaisedVirgilLosesHisWords = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<ScrRuleProfile> All { get; } = new[] { Steamwoven, Original };
