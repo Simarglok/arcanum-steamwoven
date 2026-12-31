@@ -308,6 +308,7 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
     [DataRow(13u, DisplayName = "Shrouded Hills seed 13")]
     [DataRow(14u, DisplayName = "Shrouded Hills seed 14")]
     [DataRow(15u, DisplayName = "Shrouded Hills seed 15")]
+    [DataRow(TalkWaits, DisplayName = "Shrouded Hills, the payment talk waits for Doc")]
     [DataRow(TownsmanRuns, DisplayName = "Shrouded Hills, a townsman runs from Virgil")]
     public void The_Shrouded_Hills_chain_runs_with_any_rolls(uint seed)
     {

@@ -14,13 +14,16 @@ it rarer in the original than here. Goes on from [HS3-HS9, VB2-11, VBG3](npc-ai.
 How rare it is. The headless kit played the robbery with seeds 0 to 15 and watched whom a guard took as its target, up to 900 frames after the last robber fell (one survey on 2026-12-30; the committed `QuestScenarioRobberyGuardsRealDataTests` repeats four pairs of seed and party under
 Steamwoven rules, and seed 4 with Virgil was red there without the rule):
 
+Measured before ARC-WORLD-6794:
+
 | Rules | Virgil | Sogg Mead Mug | both |
 | --- | --- | --- | --- |
 | Original | 0 of 16 | 2 of 16 (seeds 0 and 9; with seed 9 a guard then took the hero too) | 0 of 16 |
 | Steamwoven with this rule | 0 of 16 | 0 of 16 | 0 of 16 |
 
 Before the rule the issue's chain met it under Steamwoven rules with 1 seed of 16 (seed 4, Virgil). Since ARC-WORLD-6794 the hero waits at a shut door for its first frames, which
-moves the rolls: seeds 0 to 15 no longer bring it, and of the seeds 80 to 479 only 303 does (Virgil), which the scenarios now use. It needs a townsman within 8 tiles who notices the struck robber, a companion whose blow is the first he notices, and later a calm guard who
+moves the rolls: of the seeds 0 to 479 only 303 brings it (Virgil), which the scenarios now use, and with Sogg
+no guard turns on him under the Original rules with seeds 0 and 9 any more. It needs a townsman within 8 tiles who notices the struck robber, a companion whose blow is the first he notices, and later a calm guard who
 perceives both him and the companion, with the hero within 30 tiles.
 
 The townsman of script 1823 has no fixed place: two of them walk rounds of waypoints from the map data (objects at (90236, 84179) and (90236, 84182)), and both rounds pass the bank's front at (90247, 84185) and (90244, 84184). The guards of
