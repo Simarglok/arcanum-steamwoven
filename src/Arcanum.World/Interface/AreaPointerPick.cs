@@ -34,9 +34,11 @@ public static class AreaPointerPick
         if (session is null || map is null) return found;
         if (found is { } body)
         {
-            // Asked first, as nearly every body stands unhidden and is no wall; what else the test refuses (destroyed, switched off) the view does not pick.
-            if (map.IdOf(body) is not { } id || (AreaObjectFlags.Of(session, id, 0u) & SpellTargetObject.DontDraw) == 0 && !((mask & NotAWall) != 0 && map.Row(id)?.Type == AreaHoverIndex.WallType)) return found;
-            if (map.Object(id) is not { } candidate || Accepts(session, map, candidate, mask)) return found;
+            if (map.IdOf(body) is not { } id) return found;
+            // Nearly every body stands unhidden and is no wall; what else the test refuses (destroyed, switched off) the view does not pick.
+            var hidden = (AreaObjectFlags.Of(session, id, 0u) & SpellTargetObject.DontDraw) != 0;
+            if (!hidden && (mask & NotAWall) == 0) return found;
+            if (map.Object(id) is not { } candidate || !hidden && candidate.Type != AreaHoverIndex.WallType || Accepts(session, map, candidate, mask)) return found;
         }
         if (tile is not { } at) return null;
         foreach (var listed in map.ObjectsAt(at, SpellUiRules.PickTileTypes))
