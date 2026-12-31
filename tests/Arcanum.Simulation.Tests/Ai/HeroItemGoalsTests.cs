@@ -17,6 +17,8 @@ public sealed class HeroItemGoalsTests
         public CellCoord Hero = new(10, 10), There = new(10, 11);
         public CellCoord? Approach;
         public bool Walks;
+        public HashSet<CellCoord> WalledFrom = [];
+        public bool StepTowardClear(string target) => !WalledFrom.Contains(Hero);
         public readonly List<string> Log = [];
         public readonly List<int> Untested = [];
 
@@ -93,6 +95,21 @@ public sealed class HeroItemGoalsTests
         Assert.AreEqual(GoalType.UseItem, frames[0].Goal);
         Assert.AreEqual(AiExecutorRules.HeroItemUseRange, frames[0].Range, "node 1 writes the range");
         Assert.IsTrue(frames.Any(f => f.Goal == GoalType.MoveNear && f.Range == AiExecutorRules.HeroItemUseRange && f.Target == Target), "goal 8 under goal 39");
+    }
+
+    [TestMethod]
+    public void AnObjectBesideTheHeroWithAWallBetweenIsUsedFromAClearCellOrNotAtAll()
+    {
+        // The range test (0x425130, ledger R6350) asks the first step too.
+        foreach (var approach in new CellCoord?[] { new(11, 11), null, new(10, 10) })
+        {
+            var w = new World { WalledFrom = { new(10, 10) }, Walks = true, Approach = approach };
+            GoalRun? run = OnObject();
+            for (var i = 0; i < 40 && run is not null; i++) run = AiExecutorRules.StepHeroWalk(run, w).Run;
+            Assert.IsNull(run, "the order ended");
+            var reached = approach == new CellCoord(11, 11);
+            Assert.AreEqual((reached ? approach!.Value : new(10, 10), reached ? $"use {Item} on {Target}" : ""), (w.Hero, string.Join("; ", w.Log)));
+        }
     }
 
     [TestMethod]
