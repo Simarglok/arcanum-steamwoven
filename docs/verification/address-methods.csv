@@ -707,6 +707,7 @@ Arcanum.TerrainViewer,DyingPending,,pending,
 Arcanum.TerrainViewer,Edit,,exempt,host
 Arcanum.TerrainViewer,EncounterSiteNow,,exempt,host
 Arcanum.TerrainViewer,EndDialogForHotkey,,exempt,host
+Arcanum.TerrainViewer,EndHeroFallForSheet,,exempt,host
 Arcanum.TerrainViewer,EndMapNote,,exempt,host
 Arcanum.TerrainViewer,EndSpellRunsLeavingMap,,pending,
 Arcanum.TerrainViewer,Entered,ViewerMaintainBar,pending,
@@ -1054,7 +1055,8 @@ Arcanum.World,InReach,,pending,
 Arcanum.World,Interrupt,,pending,
 Arcanum.World,InterruptForHold,AreaAiHost,pending,
 Arcanum.World,InterruptForHold,AreaHeroRunsHost,pending,
-Arcanum.World,InterruptForSheet,,exempt,host
+Arcanum.World,InterruptForSheet,AreaAiHost,exempt,host
+Arcanum.World,InterruptForSheet,AreaHeroKnockdownHost,exempt,host
 Arcanum.World,InterruptForTalk,,exempt,host
 Arcanum.World,InterruptGoals,,exempt,host
 Arcanum.World,Interrupted,,exempt,host
@@ -1224,6 +1226,7 @@ Arcanum.World,RestartBroken,,exempt,host
 Arcanum.World,RestartHeroIdle,,exempt,host
 Arcanum.World,RestartRespawned,,exempt,host
 Arcanum.World,RightRelease,,pending,
+Arcanum.World,RisesForOrder,,exempt,reference
 Arcanum.World,RollAnyItemPickup,,exempt,host
 Arcanum.World,Rotation,,pending,
 Arcanum.World,RumorKnown,,exempt,host
