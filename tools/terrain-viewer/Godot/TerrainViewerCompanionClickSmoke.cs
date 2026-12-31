@@ -395,6 +395,9 @@ public partial class ViewerToolsApp
             // 14. The rows of his menu on another participant's turn (R6892-1 to R6892-3).
             await PortraitRowsOnAnothersTurnAsync(session, follower, () => ClickPortraitAsync(MouseButton.Right), item => ReleaseAtAsync(portraits.MenuItemCentreForSelfTest(item), MouseButton.Left), Fact);
 
+            // 15. The portraits come back when the mouse takes over from the gamepad, in a fight by turns and after it.
+            await PortraitsAfterPadFightAsync(session, follower, Fact);
+
             var summary = string.Join("; ", facts);
             GD.Print("ARC-DEV-263 companion-click " + summary);
             if (failures.Count > 0)
