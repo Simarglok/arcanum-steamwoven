@@ -8,7 +8,7 @@ using static Arcanum.World.Tests.AreaAiHostRebindTests;
 namespace Arcanum.World.Tests;
 
 /// <summary>
-/// ARC-AI-6929: whom the AI's square lists (0x4AE4E0 over 0x440B40: nobody destroyed or switched off, the dead ones too) and what an NPC without combat values does to the scan of another. Invented map, no original data.
+/// Whom the AI's square lists (0x4AE4E0 over 0x440B40: nobody destroyed or switched off, the dead ones too) and what an NPC without combat values does to the scan of another (ARC-AI-6929). Invented map, no original data.
 /// </summary>
 [TestClass]
 public sealed class AreaAiSquare6929Tests
