@@ -90,8 +90,11 @@ public partial class ViewerToolsApp
             AttackSettleForSelfTest();
             var walked = AttackApproaching;
             var attackFrames = 0; var frames = 0; var maxAttacks = 0;
+            var free = true;
             for (; frames < 20000 && !session.QueryNpcKilled(target.Holder.Entity); frames++)
             {
+                // The walk and the fight run faster than their sounds, so the voices are waited for at every step.
+                if (free) free = await FreeVoicesAsync(4);
                 _areaSmokeTime++; SmokeTickHeroRuns();
                 WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(default) }, .05, true, SimulationTime.At(_areaSmokeTime, 20));
                 if (_worldActor.State.Action == ActorDiagnosticAction.Attack) attackFrames++;
