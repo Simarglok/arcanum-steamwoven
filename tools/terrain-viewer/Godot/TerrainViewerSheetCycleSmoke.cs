@@ -1,3 +1,5 @@
+using Arcanum.Data.Area;
+using Arcanum.Data.Messages;
 using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.World;
@@ -66,12 +68,26 @@ public partial class ViewerToolsApp
             var order = session.QueryParty().Followers.Select(follower => follower.Entity).ToArray();
             Require(order.SequenceEqual(joined), "the party's order is the order of joining");
 
+            // The gold line is the NPC's own description (field 0x17), met or not (0x55A240).
+            var renamed = new HashSet<string>();
+            void RequireOwnName(string entity, AreaSpeaker speaker)
+            {
+                var catalog = _hoverNames?.Catalog;
+                Require(catalog is not null, "the description catalogue is loaded");
+                string? Description(int slot) => speaker.Row.EffectiveFields.SingleOrDefault(field => field.Slot == slot && field.Presence == AreaPresence.Value)?.Number is { } number
+                    && catalog!.Find((int)number) is { Message: { } message } ? MesText.Decode(message, AreaHoverIndex.TextProfile).Text : null;
+                var (own, unknown) = (Description(ObjectDisplayName.DescriptionSlot), Description(ObjectDisplayName.CritterUnknownDescriptionSlot));
+                Require(own is { Length: > 0 } && _sheetNpc!.View.Name == own, $"the sheet of {entity} prints its own name: {_sheetNpc!.View.Name}");
+                if (own != unknown) renamed.Add(entity);
+            }
+
             async Task<bool> OpenAsync(string entity)
             {
                 if (SheetOpen) EndSheet();
                 OpenFollowerSheet(entity);
                 await Frames(2);
                 Require(SheetOpen && _sheetNpc?.Entity == entity && _sheetPanel!.ArtMode, "the follower's sheet opened in the original's look");
+                RequireOwnName(entity, SheetFollower(entity)!);
                 if (art is null) { art = _sheetPanel!._artView!; art.SoundRequested += Heard; }
                 return art.CycleShown;
             }
@@ -97,6 +113,7 @@ public partial class ViewerToolsApp
                     var before = sounds;
                     await ClickAsync(At(next), At(next));
                     Require(SheetOpen && _sheetNpc?.Entity == expected && art!.ReadOnly && art.CycleShown, $"the {(next ? "right" : "left")} arrow of {from} opens the sheet of {expected} (got {_sheetNpc?.Entity ?? "none"})");
+                    RequireOwnName(expected, SheetFollower(expected)!);
                     Require(art!.Tab == AreaSheetTab.Skills, "the switched sheet opens on the skills page: " + art.Tab);
                     Require(sounds == before, "the arrows are silent");
                     Require(art!.PointerArtsForSelfTest() == (null, null), "the new sheet's arrow is idle until the pointer moves");
@@ -137,11 +154,12 @@ public partial class ViewerToolsApp
             EndSheet();
             OpenNpcSheet(() => BuildNpcSheet(strangerSpeaker.Row, stranger), stranger);
             Require(SheetOpen && _sheetNpc?.Entity == stranger && !art!.CycleShown, "a stranger's sheet has no arrows");
+            RequireOwnName(stranger, strangerSpeaker);
             EndSheet();
             OpenSheet();
             Require(SheetOpen && _sheetNpc is null && !art!.CycleShown && !art.ReadOnly, "the hero's sheet has no arrows");
             EndSheet();
-            GD.Print("ARC-UI-3364 native-smoke sheet-cycle PASS " + System.Text.Json.JsonSerializer.Serialize(new { Followers = order.Length, Switches = visited }));
+            GD.Print("ARC-UI-3364 native-smoke sheet-cycle PASS " + System.Text.Json.JsonSerializer.Serialize(new { Followers = order.Length, Switches = visited, OwnNameDiffers = renamed.Count }));
         }
         finally
         {
