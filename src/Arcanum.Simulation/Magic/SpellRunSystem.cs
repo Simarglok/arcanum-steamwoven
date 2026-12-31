@@ -645,13 +645,18 @@ public sealed class SpellRunSystem
             if (run.Parent?.Id == obj || run.Source?.Id == obj) ClearSource(run.Id);
     }
 
+    /// <summary>ARC-MAGIC-6856: which runs (by slot) an object's ending may touch: the original ends them at the moment of the death, the raise, the faint or the Dispel; a host that tells an ending later names the runs that stood then. All of them unless set.</summary>
+    public Func<int, bool> Stood { get; set; } = _ => true;
+
+    private SpellRun[] StandingRuns() => [.. Table.Runs.Where(run => Stood(run.Id))];
+
     /// <summary>Ends by event every magic run whose source is <paramref name="obj"/> and that has no item triggers or has a
     /// maintenance period (0x457450: the caster fainted).</summary>
     [OriginalFunction(0x457450, OriginalFunctionScope.Full)]
     public void Demaintain(string obj)
     {
         ArgumentNullException.ThrowIfNull(obj);
-        foreach (var run in Table.Runs.ToArray())
+        foreach (var run in StandingRuns())
         {
             if (run.Source?.Id != obj) continue;
             var record = _host.Record(run.Spell);
@@ -671,15 +676,15 @@ public sealed class SpellRunSystem
     public void ObjectGone(string obj, int processing = -1)
     {
         ArgumentNullException.ThrowIfNull(obj);
-        foreach (var listed in Table.Runs.ToArray())
+        foreach (var listed in StandingRuns())
             if (listed.Id != processing && Table[listed.Id] is { } held && (held.Flags & SpellRunFlags.Active) != 0 && _host.SummonedListHolds(held, obj)) EndByEvent(held.Id);
-        foreach (var run in Table.Runs.ToArray())
+        foreach (var run in StandingRuns())
         {
             if (run.Id == processing) continue;
             if (run.Parent?.Id == obj) EndByEvent(run.Id);
             else if (run.Source?.Id == obj) ClearSource(run.Id);
         }
-        foreach (var run in Table.Runs.ToArray())
+        foreach (var run in StandingRuns())
             if (run.Id != processing && (run.Flags & SpellRunFlags.Active) != 0 && run.Target?.Id == obj) EndByEvent(run.Id);
     }
 
@@ -696,9 +701,9 @@ public sealed class SpellRunSystem
         ArgumentNullException.ThrowIfNull(obj);
         // The original returns at once for no run being processed (-1): the component always has one.
         if (processing < 0) return;
-        foreach (var run in Table.Runs.ToArray())
+        foreach (var run in StandingRuns())
             if (run.Id != processing && run.Source?.Id == obj && !_host.Record(run.Spell).Technology) EndByEvent(run.Id);
-        foreach (var listed in Table.Runs.ToArray())
+        foreach (var listed in StandingRuns())
         {
             if (Table[listed.Id] is not { } run || (run.Flags & SpellRunFlags.Active) == 0 || run.Id == processing || _host.Record(run.Spell).Technology) continue;
             if (run.Target?.Id == obj) EndByEvent(run.Id);

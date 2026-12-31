@@ -129,7 +129,7 @@ public sealed partial class SessionSpellCaster
         if (destroyed.Disposition == GameSessionDisposition.NoChange) return true;
         if (destroyed.Disposition != GameSessionDisposition.Changed) return false;
         foreach (var message in destroyed.Messages) _log.Add(new(SpellCastEventKind.ItemScriptLine, run, message.Kind, entity, message.Script) { Text = message.Text });
-        _goneObjects.Add((SessionSpellRunActionKind.ObjectGone, entity, run));
+        _goneObjects.Add((SessionSpellRunActionKind.ObjectGone, entity, run, _owner.SpellRunStarts));
         _log.Add(new(SpellCastEventKind.SummonDestroyed, run, destroyed.Object?.Prototype ?? 0, entity));
         return true;
     }

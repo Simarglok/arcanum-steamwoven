@@ -28,7 +28,7 @@ public sealed partial class SessionSpellCaster
     {
         if (target.Object is not { } obj) return SpellComponentOutcome.None;
         // The original's guard (0x5B0BA4) is the run being processed: it is the one run the endings leave alone (Dweomer Shield, sourced by the very object it dispels, must not end itself).
-        if (_goneObjects.Count < MaxPendingRunEnds) _goneObjects.Add((SessionSpellRunActionKind.Dispel, obj.Id, run.Id));
+        if (_goneObjects.Count < MaxPendingRunEnds) _goneObjects.Add((SessionSpellRunActionKind.Dispel, obj.Id, run.Id, _owner.SpellRunStarts));
         DispelObject(run, obj.Id);
         return SpellComponentOutcome.None;
     }
