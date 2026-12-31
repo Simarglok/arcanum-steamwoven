@@ -318,8 +318,10 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   `LauncherMonitors.Find` looks by name; of several with one name it takes the one at the stored place, else with the
   stored number, else the first. A monitor without a name is found by its place only, so making another
   monitor the primary one loses such a choice. The engine gives no names: on
-  macOS they come from `NSScreen`, in the engine's order; elsewhere the list says "Monitor N"
-  ([#5796](https://github.com/Simarglok/arcanum-steamwoven/issues/5796)). The macOS name is in the
+  macOS they come from `NSScreen`, in the engine's order; on Windows (ARC-UI-5796) from `QueryDisplayConfig` and
+  `DisplayConfigGetDeviceInfo` (`LauncherWindowsCalls`), tied to the engine's screen by the monitor's desktop rectangle and device
+  (`LauncherWindowsMonitors.Names`), with "Built-in display" for a built-in panel without a name. Elsewhere, and when a call
+  fails, the list says "Monitor N". The macOS name is in the
   system's language, so after a language change a built-in display has to be chosen again.
   The choice is stored at once and Play moves the window; every start does so before the window mode: a window goes to the middle of
   the usable area and is made smaller if it does not fit. A window that is already fullscreen (Play, Reset) leaves fullscreen, waits up to 5 s for the end of
