@@ -30,15 +30,18 @@ public sealed partial class AreaAiHost
     /// <summary>
     /// ARC-COMBAT-4135: the companion group's list changed (a free speaker's first join in map mode, a mind-controlled NPC once its body is built, a leave). The host goes on and no run of any other
     /// critter is touched (the original ends none at a join, ledger ATB37): a joiner leaves the host's NPCs (its own runs were interrupted by its join's concealment call) and its mover goes, since
-    /// the group draws its body; one that left the group is an NPC of the host again on its recorded place. <paramref name="now"/> is the scene of the moment. Returns the NPCs that came back (the caller schedules their ticks).
+    /// the group draws its body; one that left the group is an NPC of the host again on its recorded place. <paramref name="now"/> is the scene of the moment. Returns how many need a tick, which the caller schedules: the NPCs that came back
+    /// and the members that entered without one (a follower back from beyond the window, whose heartbeat ended there, ARC-WORLD-6822).
     /// </summary>
     public int Regroup(AreaAiScene now)
     {
         ArgumentNullException.ThrowIfNull(now);
         var followers = (now.Shared.Followers?.Npcs ?? []).ToDictionary(n => n.Entity, StringComparer.Ordinal);
         var back = new HashSet<string>(StringComparer.Ordinal);
+        var unticked = 0;
         foreach (var entity in followers.Keys.Where(e => !_followers.ContainsKey(e)).ToArray())
         {
+            if (_session.QueryAiTick(entity) is null) unticked++;
             if (_npcs.Remove(entity)) { EndHeldFidget(entity, GoalInterruptRules.MaxLevel); _inserted.Remove(entity); }
             _npcLeaders.Remove(entity); _ledOutRows.Remove(entity); Movers.Remove(entity);
         }
@@ -55,7 +58,7 @@ public sealed partial class AreaAiHost
         back.UnionWith(TakeLedOut(now.Npcs, now.LedOut));
         _scene = _scene with { LedOut = now.LedOut, Shared = _scene.Shared with { Followers = now.Shared.Followers } };
         if (back.Count > 0) RestorePlaces(back);
-        return back.Count;
+        return back.Count + unticked;
     }
 
     // The body of a companion the map's data has: without a row in the window it is found, drawn and placed by its companion cell, and none of the host's. A created critter's row is on every window.
