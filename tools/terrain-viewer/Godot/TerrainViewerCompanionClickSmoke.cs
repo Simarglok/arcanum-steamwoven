@@ -434,7 +434,7 @@ public partial class ViewerToolsApp
             await OrderLineSmokePartAsync(follower, CompanionName(companion), Fact);
 
             // 14. The rows of his menu on another participant's turn (R6892-1 to R6892-3).
-            await PortraitRowsOnAnothersTurnAsync(session, follower, () => ClickPortraitAsync(MouseButton.Right), item => ReleaseAtAsync(portraits.MenuItemCentreForSelfTest(item), MouseButton.Left), () => ClickPortraitAsync(MouseButton.Right), Fact);
+            await PortraitRowsOnAnothersTurnAsync(session, map, follower, () => ClickPortraitAsync(MouseButton.Right), item => ReleaseAtAsync(portraits.MenuItemCentreForSelfTest(item), MouseButton.Left), () => ClickPortraitAsync(MouseButton.Right), Fact);
 
             // 15. The portraits come back when the mouse takes over from the gamepad, in a fight by turns and after it.
             await PortraitsAfterPadFightAsync(session, follower, Fact);

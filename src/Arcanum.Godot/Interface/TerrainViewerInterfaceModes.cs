@@ -250,7 +250,7 @@ public partial class TerrainViewerApp : IFateWindowPort
         CancelPendingOrder(why);
     }
 
-    private bool TargetCursorOpen => _spellTargeting is not null || ItemTargetOpen || PickPocketArmed || DisarmArmed || _pendingOrder is not null;
+    private protected bool TargetCursorOpen => _spellTargeting is not null || ItemTargetOpen || PickPocketArmed || DisarmArmed || _pendingOrder is not null;
 
     /// <summary>R6906-1, R6906-2, R6910-1: the right release closes the target cursor of a spell (0x57BFF0), a skill (0x57A1A0), an item or armed lockpicks (0x571C80) or a follower's order (0x56B280) and does
     /// nothing else. While another participant has the turn the game view drops the release and the cursor stays. True when it closed one.</summary>
