@@ -60,7 +60,7 @@ public partial class ViewerToolsApp
         var settings = _worldSettings; var session = _worldActor.Session; var gate = _worldGate.IsOpen;
         var check = (CheckButton)_worldPanel!.FindChild("PassabilityOverlay", true, false)!;
         Require(!check.Disabled && !check.ButtonPressed && check.Text == "Show passability (read-only)", "checkbox available and OFF");
-        var scroll = _worldPanel.FindChildren("*", "ScrollContainer", true, false).OfType<ScrollContainer>().Single();
+        var scroll = _worldPanel.Descendants<ScrollContainer>().Single();
         scroll.EnsureControlVisible(check); await NextFrameAsync(); scroll.EnsureControlVisible(check); await NextFrameAsync();
         var point = check.GetGlobalRect().GetCenter();
         viewport.PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = point });
@@ -89,7 +89,7 @@ public partial class ViewerToolsApp
         Require(layer.GetParent() == _canvas && layer.GetGlobalTransformWithCanvas() == _canvas!.GetGlobalTransformWithCanvas(), "overlay shares the canvas transform (no double scaling)");
         int OriginX() => layer.Overlay?.OriginX ?? throw new InvalidOperationException("ARC-RENDER-008 overlay: not bound");
         Vector2 Center(CellCoord cell) => PassabilityOverlayLayer.Center(cell, OriginX());
-        Require(OriginX() == (mode == "crash-site-area" ? 40 : 0), "AREA diamonds share the terrain tile origin (ARC-RENDER-011)");
+        Require(OriginX() == (mode == "area" ? 40 : 0), "AREA diamonds share the terrain tile origin (ARC-RENDER-011)");
         Require(Center(_worldActor.Session!.State.CommittedCell) == new Vector2((float)WorldAnchor.X, (float)WorldAnchor.Y),
             "overlay cell center is the actor's projected anchor");
         var samples = new List<string>();
@@ -191,7 +191,7 @@ public partial class ViewerToolsApp
         foreach (var (cell, kind) in kinds) { Require(_overlayLayer.Overlay == cached && cached.TryGet(cell, out var r) && r.Kind == kind, "Fit changed classification"); }
         Require(cached.AssessCalls >= before, "assessment counter regressed");
 
-        // 4. Read-only: the same stick timeline gives identical movement events with the overlay ON and OFF.
+        // 4. Read-only (the diagnostic world only: in an area the goal table steps the hero and the grid takes no stick): the same stick timeline gives identical movement events with the overlay ON and OFF.
         string Trace(bool overlayOn)
         {
             _passabilityOverlayOn = overlayOn; SyncPassabilityOverlay();
@@ -215,11 +215,14 @@ public partial class ViewerToolsApp
             return string.Join("|", events.Select(e => $"{e.Kind}@{e.Time.Value.Numerator}/{e.Time.Value.Denominator}:{e.Key.From.X},{e.Key.From.Y}>{e.Key.To.X},{e.Key.To.Y}"))
                 + $" cell={_worldActor.Session!.State.CommittedCell} phase={_worldActor.Session.State.Phase} frame={_worldActor.CurrentFrame}";
         }
-        var offTrace = Trace(false);
-        Require(_overlayLayer.Overlay is null, "OFF trace had an overlay");
-        var onTrace = Trace(true);
-        Require(_overlayLayer.Overlay is { AssessCalls: > 0 }, "ON trace never assessed");
-        Require(offTrace == onTrace && offTrace.Contains("StepStarted", StringComparison.Ordinal), $"overlay changed movement: off={offTrace} on={onTrace}");
+        if (_worldActor.Session is not AreaGridSession)
+        {
+            var offTrace = Trace(false);
+            Require(_overlayLayer.Overlay is null, "OFF trace had an overlay");
+            var onTrace = Trace(true);
+            Require(_overlayLayer.Overlay is { AssessCalls: > 0 }, "ON trace never assessed");
+            Require(offTrace == onTrace && offTrace.Contains("StepStarted", StringComparison.Ordinal), $"overlay changed movement: off={offTrace} on={onTrace}");
+        }
 
         // Restore a live-duration session, OFF overlay and the default zoom for later matrices.
         _passabilityOverlayOn = false; SyncPassabilityOverlay();
@@ -228,7 +231,7 @@ public partial class ViewerToolsApp
         else _worldActor.Configure(((DiagnosticGridSession)live).Snapshot, _worldTestTime!.Value);
         _worldGridInput = new(); RetireWorldLifecycle(); ReleaseSimulatedPadForSelfTest(); PublishWorldSelection();
         SetPreferredWorldZoom(2); _overlayPanelState = null;
-        GD.Print($"ARC-RENDER-008 overlay matrix PASS mode={mode} off-at-launch/zero-off-assessment/F3-inert/click-controller-keyboard single toggles/display-only/geometry/literal blocked-open-outside/fit/paired traces; rasters={(graphical ? string.Join(",", samples) + " edge " + edgeSample : "NOT_VERIFIED headless")}");
+        GD.Print($"ARC-RENDER-008 overlay matrix PASS mode={mode} off-at-launch/zero-off-assessment/F3-inert/click-controller-keyboard single toggles/display-only/geometry/literal blocked-open-outside/fit{(_worldActor.Session is AreaGridSession ? "" : "/paired traces")}; rasters={(graphical ? string.Join(",", samples) + " edge " + edgeSample : "NOT_VERIFIED headless")}");
     }
 
     internal void SetPassabilityOverlayForSelfTest(bool on) { RequireExplicitTest(); SetPassabilityOverlay(on); }

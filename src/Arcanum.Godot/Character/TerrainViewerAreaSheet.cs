@@ -32,11 +32,14 @@ public partial class TerrainViewerApp
     private protected bool SheetOpen => WindowOpen(InterfaceMode.Character);
     private protected bool SheetActive => _areaSession is not null && _readyMode == TerrainViewerMode.Area;
 
+    // Which of the hero's worn items count as identified, for the resistance lines of its sheet.
+    private protected Func<Arcanum.Simulation.Equipment.EquipmentSlot, bool> HeroWornIdentified(GameSessionOwner session) => _combatHost?.HeroIdentified(session) ?? AreaWornIdentity.Marked(session);
+
     private protected void OpenSheet()
     {
         if (!SheetActive || !WindowCanOpen(InterfaceMode.Character)) return;
         AdoptSkillTexts(); AdoptSpellData();
-        var build = AreaCharacterSheet.Build(_areaSession!);
+        var build = AreaCharacterSheet.Build(_areaSession!, HeroWornIdentified(_areaSession!));
         if (build.View is not { } view)
         {
             _sheetStatus = build.Refusal == AreaSheetRefusal.NoHero
@@ -93,6 +96,7 @@ public partial class TerrainViewerApp
             _areaSession.CloseHeroEditor();
             return;
         }
+        EndHeroFallForSheet();
         _sheetStamp = (ObjectMark.Of(_areaSession!), _areaSession!.Version.Revision); _sheetStatus = null;
         GD.Print($"ARC-UI-007 sheet open level={view.Level} unspent={view.UnspentPoints} next={view.ToNextLevel?.ToString() ?? "none"}");
         RefreshReadyStatus();
@@ -126,7 +130,7 @@ public partial class TerrainViewerApp
         var stamp = (ObjectMark.Of(_areaSession!), _areaSession!.Version.Revision);
         if (Equals(stamp, _sheetStamp)) return;
         _sheetStamp = stamp;
-        if (AreaCharacterSheet.Build(_areaSession!).View is { } view)
+        if (AreaCharacterSheet.Build(_areaSession!, HeroWornIdentified(_areaSession!)).View is { } view)
         {
             // Defensive: the open sheet owns every key, so no quick load or map change replaces the session under it; should a
             // session's editor be closed anyway, the open sheet opens it again.
@@ -190,7 +194,7 @@ public partial class TerrainViewerApp
         AdoptSpellData();
         _sheetCollege = college;
         if (_sheetNpc is { } npc) { _sheetPanel!.Render(npc.View, npc.Skills, NpcSpells(), npc.Stats, npc.Tech, NpcSchemes()); return; }
-        if (AreaCharacterSheet.Build(_areaSession!).View is { } view) _sheetPanel!.Render(view, BuildSkillsPage(), BuildSpellsPage(), AreaStatsPage.Build(_areaSession!), AreaTechPage.Build(_areaSession!), BuildSchemesPage());
+        if (AreaCharacterSheet.Build(_areaSession!, HeroWornIdentified(_areaSession!)).View is { } view) _sheetPanel!.Render(view, BuildSkillsPage(), BuildSpellsPage(), AreaStatsPage.Build(_areaSession!), AreaTechPage.Build(_areaSession!), BuildSchemesPage());
     }
 
     /// <summary>A + or − press on a page of the hero's sheet: one call of the session's point pool, its message, and the sheet rebuilt at once.</summary>

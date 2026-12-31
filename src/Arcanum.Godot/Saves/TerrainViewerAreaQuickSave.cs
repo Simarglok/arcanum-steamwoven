@@ -166,11 +166,11 @@ public partial class TerrainViewerApp
         if (_areaSession is not { } session) return null;
         var conversing = ConversationOpen;
         // Also takes the generator-made critters the session holds for the frame into the inventory queue.
-        TakeCreatedInventories(session);
+        TakeCreatedInventories(session, now: true);
         var waiting = AreaQuickSave.SettleHeldWork(session, () =>
         {
             // The inventory of a critter a pass created is generated in the same pass: wielding its gear may run item scripts that leave a hand-up or an award again.
-            SyncItemScriptHandUps(); SyncAreaAwards(); TakeCreatedInventories(session);
+            SyncItemScriptHandUps(); SyncAreaAwards(); TakeCreatedInventories(session, now: true);
             SettleNpcTeleportsForSave();
             SettleTileScriptsForSave();
         }, () => HostHeldScriptWork(session));

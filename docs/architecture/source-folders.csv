@@ -35,6 +35,7 @@ World,AreaContentRoot.cs,Maps
 World,AreaConversation.cs,Dialog
 World,AreaCreated*.cs,Objects
 World,AreaCreationEditor.cs,Character
+World,AreaCreationGround.cs,Character
 World,AreaCritterArtFiles.cs,Animation
 World,AreaCritterFlags.cs,Objects
 World,AreaCritterLights.cs,Lighting
@@ -54,6 +55,7 @@ World,AreaEyeCandyPlaces.cs,Animation
 World,AreaEyeCandyLights.cs,Lighting
 World,AreaFallenPoses.cs,Animation
 World,AreaFlatBodies.cs,Animation
+World,AreaInnateEffects.cs,Character
 World,AreaOpenGroundMap.cs,Travel
 World,AreaOutsideBodies.cs,Animation
 World,AreaOutsideLights.cs,Lighting
@@ -230,6 +232,7 @@ World,AreaWindowJumpTraps.cs,Traps
 World,AreaWindowRouteSteer.cs,Navigation
 World,AreaWispGlows.cs,Lighting
 World,AreaWorldMap.cs,Travel
+World,AreaWornIdentity.cs,Combat
 World,AreaWrittenCritterFields.cs,Character
 World,CrashSiteProfile.cs,Maps
 World,DiagnosticActorMotion.cs,Movement
@@ -250,6 +253,7 @@ World,HeldPressTraps.cs,Locks
 World,HeldStickWalk.cs,Goals
 World,HeroAdapter.cs,Goals
 World,HeroBody.cs,Animation
+World,HeroOrderRise.cs,Goals
 World,HeroRequests.cs,Goals
 World,IAreaAiFollowers.cs,Ai
 World,IAreaEventObjects.cs,Events
@@ -274,6 +278,7 @@ World,ShownCastMap.cs,Magic
 World,SizedFilter.cs,Maps
 World,StaticSceneryScenePlan.cs,Maps
 World,StickDoorPush.cs,Locks
+World,StickSilence.cs,Goals
 World,TerrainCachePolicy.cs,Rendering
 World,TerrainLoad*.cs,Maps
 World,TerrainScenePlan.cs,Maps
@@ -369,6 +374,7 @@ Session,GameSessionHeroOffset.cs,Movement
 Session,GameSessionHeroParty.cs,Party
 Session,GameSessionHeroPointRewield.cs,Equipment
 Session,GameSessionHeroStatContext.cs,Character
+Session,HeroStatDomain.cs,Character
 Session,GameSessionHeroThrow*.cs,Combat
 Session,GameSessionHeroWieldScripts.cs,Equipment
 Session,GameSessionHitScripts.cs,Combat
@@ -504,6 +510,7 @@ Session,SessionSpell*.cs,Magic
 Session,SessionSpellCasterTrap*.cs,Traps
 Session,SessionThrow*.cs,Combat
 Session,SessionTraitArt.cs,Magic
+Session,SoundDomain.cs,Sound
 Session,SoundRuleProfile.cs,Sound
 Session,SpellRunDomain*.cs,Magic
 Session,StaleGoldHandles.cs,Items
@@ -515,6 +522,8 @@ Session,HolderStocks.cs,Items
 Session,NpcShotSupply.cs,Combat
 Session,Steam*.cs,Launcher
 Session,Story.cs,Story
+Session,TicksWithoutSector.cs,Residency
+Godot,AlwaysRunSettingsStore.cs,Settings
 Godot,AreaActionPointGaugeView.cs,Hud
 Godot,AreaArt*.cs,Interface
 Godot,AreaBar*.cs,Hud
@@ -591,9 +600,12 @@ Godot,AreaWorldMap*.cs,Travel
 Godot,AutomatedPointerGate.cs,Diagnostics
 Godot,BarTurnKeys.cs,Input
 Godot,BugReportLogger.cs,Diagnostics
+Godot,ChildNodes.cs,Rendering
+Godot,ConnectedPads.cs,Pad
 Godot,Diagnostic*.cs,Settings
 Godot,DirectFrameWarm.cs,Hd
 Godot,FateWindow.cs,Character
+Godot,GameSettingsStore.cs,Settings
 Godot,Hd*.cs,Hd
 Godot,HeldImage.cs,Rendering
 Godot,HeroKitTables.cs,Items

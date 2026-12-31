@@ -318,8 +318,10 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   `LauncherMonitors.Find` looks by name; of several with one name it takes the one at the stored place, else with the
   stored number, else the first. A monitor without a name is found by its place only, so making another
   monitor the primary one loses such a choice. The engine gives no names: on
-  macOS they come from `NSScreen`, in the engine's order; elsewhere the list says "Monitor N"
-  ([#5796](https://github.com/Simarglok/arcanum-steamwoven/issues/5796)). The macOS name is in the
+  macOS they come from `NSScreen`, in the engine's order; on Windows (ARC-UI-5796) from `QueryDisplayConfig` and
+  `DisplayConfigGetDeviceInfo` (`LauncherWindowsCalls`), tied to the engine's screen by the monitor's desktop rectangle and device
+  (`LauncherWindowsMonitors.Names`), with "Built-in display" for a built-in panel without a name. Elsewhere, and when a call
+  fails, the list says "Monitor N". The macOS name is in the
   system's language, so after a language change a built-in display has to be chosen again.
   The choice is stored at once and Play moves the window; every start does so before the window mode: a window goes to the middle of
   the usable area and is made smaller if it does not fit. A window that is already fullscreen (Play, Reset) leaves fullscreen, waits up to 5 s for the end of
@@ -1981,10 +1983,10 @@ area (exterior, cave and `--area-map`). It shows what the original sheet of the 
 - the eight derived stats (carry weight, damage bonus, AC adjustment, speed, heal rate, poison recovery, reaction
   modifier, max followers) at their effective value; max followers is the party rules' value (`QueryHeroPartySide`), with
   the follower the stat getter (0x4B0490, ledger AP4) adds at Persuasion training Expert or Master (ARC-COMBAT-5702);
-- the five resistances (normal, magick, fire, poison, electrical) clamped to 0..95: worn armour and the constitution
-  bonus to poison `5 × (CN − 4)` only. **Partial:** the session has no base resistance field, effect changes of
-  resistances (a half-orc's +10 poison, a half-ogre's +10 normal) are inert in the session, and every worn item counts as
-  identified.
+- the five resistances (normal, magick, fire, poison, electrical) in the display form of the original (0x43D6D0, ledger
+  [R6865-1](../research/ledger/ARC-UI-6865.md)), which the armour rating of the inventory's doll reads too: the stored
+  values, the worn armour, the constitution's bonus to poison `5 × (CN − 4)` and the effects, 0 to 95. A magickal item
+  that is not identified adds only its plain part.
 
 The sheet opens from the world only (no palette, dialog, inventory window or UI focus), never for a dead hero (the
 original refuses it) and only with `--hero` (without a hero the status line says so). Like the inventory window it is
@@ -2179,14 +2181,14 @@ the creation editor keeps its draft's snapshot until the game starts).
 **NPC sheet (ARC-UI-088, ledger [CHW24](../research/ledger/character.md#character-sheet-original-look-arc-ui-075)):** the dialog reply action c-e ends the talk and
 opens the speaker's character sheet in the original's mode 2 (`Godot/TerrainViewerAreaNpcSheet.cs`, `src/Arcanum.World/Character/AreaNpcSheet.cs`): the same window over the NPC's
 values (name, level, points, experience to the next level from its stored experience, the eight stats with the colour of its effects, the stats and derived stats as
-the fight reads them, `GameSessionOwner.Levelled`, ARC-COMBAT-5647, stored resistances with the constitution bonus under the NPC's effect list (the session's, else the map data's; the Magick line shows the `resistmagic` changes too, ARC-UI-1145), hit points and fatigue from its life, skills under the same effect list and poison (ARC-COMBAT-5703), spell book and tech degrees), no +
+the fight reads them, `GameSessionOwner.Levelled`, ARC-COMBAT-5647, the resistances in the same display form as the hero's, with the armour the NPC wears now and no limit of 0 to 95 for a monstrous one (ledger [R6865-1](../research/ledger/ARC-UI-6865.md)), under its effect list (the session's, else the map data's), hit points and fatigue from its life, skills under the same effect list and poison (ARC-COMBAT-5703), spell book and tech degrees), no +
 or − on any page (`ReadOnly` of the art view and pages), the next spell grey, no editor snapshot, no pause; a monstrous NPC shows no race or gender. The sheet is the
 talk's moment: the session's later changes do not rebuild it. A release in the close rectangle or `C` closes it, the dialog does not resume, and the next `C`
 opens the hero's sheet. The scheme page is built (ARC-UI-1742, below): the NPC's scheme name shows and the list scrolls, the rows answer nothing (ALP7). The portrait slot is built (ARC-UI-1791, CHW25): a follower the hero leads shows its stored portrait, any other NPC its icon (critter flags, else its race), the hero's slot is its portrait and the age line stands under the race and gender for the hero only. The follower arrows are built
 (ARC-UI-3364, ledger CHW28): arts 827 and 828 beside the portrait and name block when the hero leads the shown NPC and has another follower in his array; a release opens the sheet of the previous or next one on the skills page,
 without a sound; over the kit's background they are the kit faces `plate.followercycleleft` / `plate.followercycleright` (the arts' own frames when a face is missing). In the places of the skills page's absent + and − the original shows the plain domes its page art 29 paints; the kit's page sheet has black
-sockets there, so the viewer cuts the eight domes out of the page's own art and puts each on its socket (ARC-UI-5500, `AreaSheetPlainDomes`; no kit part); the slots of the technology and spells pages are empty in the original too. Not built: the NPC's worn
-armour in its resistances; the item windows `ii` and `ri` of the same reply family stay blocked. Known gaps: a stat's colour counts every effect of the NPC (the
+sockets there, so the viewer cuts the eight domes out of the page's own art and puts each on its socket (ARC-UI-5500, `AreaSheetPlainDomes`; no kit part); the slots of the technology and spells pages are empty in the original too. Not built:
+the item windows `ii` and `ri` of the same reply family stay blocked. Known gaps: a stat's colour counts every effect of the NPC (the
 hero's excludes its innate race, background, class and gender causes, which the session's NPC record does not keep); the experience to the next level uses the
 experience stored in the map file against the session's level (a follower the session levelled after the file was written shows an inflated figure); the
 spell hover texts read the hero's spell book; without the player's game folder the plain fallback panel draws its + and − inert; a stored primary stat above the
@@ -2209,7 +2211,7 @@ list keeps its place while the sheet stays open. The NPC sheet (mode 2) names th
 The creation editor (window 14) shows the same tab in the original look (ARC-UI-1792, ALP8): a release on a row writes the scheme into the draft hero (`AreaCreationEditor.PressScheme`), the choice is kept in `AreaNewCharacter.Scheme` and written into the started session by `ApplyChoices` (no cost, no points spent: the original ran its scheme before the editor, so it counts from the next level step); the diagnostic panel of an editor without the game's art keeps the NOT READY note. The age line and the race icon are built since ARC-UI-1791 (the creation editor's sheet gets the age line when the draft stores one). Native smoke: the sheet art stage (`--stages map`), the
 item-aim stage (NPC page) and the menu stage (the creation editor's page) print `PASS` lines for the page.
 
-**Not yet in the original's look:** the age is the stored base (no effect on stat 25 is modelled), the NPC icon reads the race the sheet names with no effects (the clash rule of an NPC portrait, 0x4CEB80, is built, ARC-UI-2444: an NPC that stores the PC's own portrait shows the catalogue's next or previous one in the follower frames, the hover, this sheet and the item windows); a button takes the pointer on its rectangle, not on its opaque pixels. The creation editor (window 14) in the diagnostic look (its art did not read) shows the schemes tab's NOT READY note. Without a game folder (the synthetic self-tests) or when an art does not read, the whole sheet is the diagnostic panel above.
+**Not yet in the original's look:** the NPC icon reads the race the sheet names with no effects (the clash rule of an NPC portrait, 0x4CEB80, is built, ARC-UI-2444: an NPC that stores the PC's own portrait shows the catalogue's next or previous one in the follower frames, the hover, this sheet and the item windows); a button takes the pointer on its rectangle, not on its opaque pixels. The creation editor (window 14) in the diagnostic look (its art did not read) shows the schemes tab's NOT READY note. Without a game folder (the synthetic self-tests) or when an art does not read, the whole sheet is the diagnostic panel above.
 Native smoke: `./arcanum smoke pr --stages map --map "elven ruins" --hero elf-female` prints `ARC-UI-075 native-smoke sheet art PASS`
 (`ARC_AREA_SHEET_CAPTURE=PATH.png` saves readbacks `PATH-skills.png`, `PATH-tech.png`, `PATH-spells.png`).
 
@@ -2994,23 +2996,27 @@ Accept starts the game, its Back returns to the editor.
 
 - **The kit** (`AreaOpeningKit.Make`, `OpeningKitRules`, OS3, OS4), made from the editor's draft each time the shop opens: the money
   and items of the background the character holds (block 0, 400 gold installed, when no background button was pressed: the shop
-  reads the PC's field), then the clothes for its gender and armour size (men 8065, 8049, 8069; women 8134, 8133, 8135), kept
+  reads the PC's field), then the clothes for its gender and armour size (men 8065, 8049, 8069; women 8134, 8133, 8135), unless one
+  of the background's items is body armour, worn or not and whether or not the race can wear it (five installed backgrounds), kept
   when the draft's wear check allows them in the body-armour slot (`GameSessionOwner.CheckHeroWear`; the art lookup answered
   yes, as the viewer's start answers it), else the size's jacket (8118, 8110, 8126); then crude lockpicks (15178) for any
   pick-locks points and bandages (15179) for any heal points the editor bought. An item whose prototype is missing is skipped,
-  as the original's failed creation; an item with a get or insert-item script, which the transfer to the PC runs, refuses the
-  shop with the reason, as a pre-made kit refuses it. The items keep their prototypes' item flags (the original marks the
-  background's items identified, OS4: not modelled). The generic start reads the prototype files the kit can make once
+  as the original's failed creation; the ammunition entries of one prototype are one item with all their units (ARC-WORLD-6857, ledger AM1;
+  installed only background 71, five entries of 10 bullets); an item with a get or insert-item script, which the transfer to the PC runs, refuses the
+  shop with the reason, as a pre-made kit refuses it. The background's items start identified (OS4,
+  `SessionHeroKitItem.Identified`, the session's identified mark; ARC-WORLD-6851), so the magickal ones of backgrounds 3 and 5 have
+  their own names and prices; the clothes, lockpicks and bandages are not marked. The generic start reads the prototype files the kit can make once
   (`AreaHeroLoad.KitPrototypes`: every background's items, the clothes, jackets, lockpicks and bandages).
 - **The window** lists the kit: the gold, each item's name (the game's text when the names loaded) with its prototype, the
   clothes chosen and the items skipped; Back (left) and Accept (right), the controller's rows Accept and Back. No letters;
   Return accepts, Escape goes back (CM5, MM6).
 - **Accept** (or Return) starts the game with the kit: the session's hero is the new character with the kit's gold and items
   (`AreaNewCharacter.StartHero`, the kit's tables with it), the window's choices and the editor's presses are applied, then the
-  start wields the best weapon and the best body armour, each only into an empty slot (`AreaNewCharacter.WieldStart`,
+  start wields the best weapon and the best body armour (its wield scripts run by the shop's item script host, as the armour of
+  backgrounds 57 and 58 has some; without a shop such an item stays in the pack), each only into an empty slot (`AreaNewCharacter.WieldStart`,
   `GameSessionOwner.WieldStartBest`, the original's 0x5412E0, OS5; the art lookup and insert check answered yes); no other
-  slot, unlike a pre-made hero's start, which wields every slot (WB1–WB8). The suit is worn unless it has a move script or item
-  spells (then it stays in the pack, as the best-items policy keeps such an item).
+  slot, unlike a pre-made hero's start, which wields every slot (WB1–WB8). An item with item spells
+  stays in the pack, as the best-items policy keeps it.
 - **Back** (or Escape) returns to the editor with the same draft: every point spent before the shop can still be taken back
   down to the character's start (the original reopens the editor on the snapshot it took when the character was made, CM4, OS6;
   owner decision 2026-10-28: points stay free until the game starts, in both rule modes). The kit goes; the next opening makes

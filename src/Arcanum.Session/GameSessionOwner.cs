@@ -66,6 +66,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     private readonly SessionCore _core;
     private readonly FlightDomain _flights;
     private readonly CarryDomain _carry;
+    private readonly HeroStatDomain _heroStats;
     private readonly ObjectFlagDomain _writtenFlags;
     private readonly SpellRunDomain _spells;
     private readonly DropPlacement _drops;
@@ -98,7 +99,8 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         _core = new(revision, this) { Actor = actor, Random = random, Rules = rules, Difficulty = difficulty };
         _flights = new(_core, this);
         RaisedFollowers = new(_core, party, reactions, limits.MaxReactionRecords, this);
-        _carry = new(_core, hero, inventory, life, this);
+        _heroStats = new(_core, clock, hero, life, this);
+        _carry = new(_core, hero, inventory, _heroStats, this);
         _writtenFlags = new(_core, maps);
         _spells = new(_core, clock, events, inventory, this);
         _drops = new(_core, inventory, this);
@@ -143,19 +145,10 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
                 definition.UnspentPoints, definition.Alignment, definition.RaceEffect, definition.GenderEffect, definition.Experience,
                 definition.Advancement, definition.InnateSkills, background: definition.Background,
                 backgroundDescription: definition.BackgroundDescription, playerName: definition.PlayerName, portrait: definition.Portrait, age: definition.Age);
-            var kit = definition.Kit?.ToArray();
-            if (hero is null || definition.Gold < 0 || kit is null || kit.Length > limits.MaxPcItems)
-                return Rejected(GameSessionFailure.InvalidHero);
+            if (hero is null || definition.Gold < 0 || !inventory.StartWithKit(definition.Kit, limits)) return Rejected(GameSessionFailure.InvalidHero);
             // A new PC's level set runs its scheme over the starting points (ARC-WORLD-036).
             if (CreationScheme(hero, descriptor.AutoLevel) is { } outcome)
                 hero.Apply(AdvancementDomain.WithSheet(hero.State, outcome.Sheet, hero.State.Experience));
-            for (var index = 0; index < kit.Length; index++)
-            {
-                if (kit[index] is not { } item || !Enum.IsDefined(item.Kind.Type) || !InventoryDomain.StartAdmitted(item.Kind.Type))
-                    return Rejected(GameSessionFailure.InvalidHero);
-                if (!item.Weight.IsValid) return Rejected(GameSessionFailure.InvalidHero);
-                inventory.StartWithItem(new(HeroDomain.KitEntity(index), item.Kind), item.Weight);
-            }
             inventory.StartWithGold(definition.Gold);
         }
         var clock = GameClockOwner.Bootstrap(descriptor.Clock);
@@ -802,24 +795,6 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
 
     /// <summary>The player character's saved fields, or null for a session started without one.</summary>
     public SessionHeroState? QueryHero() { ThrowIfDisposed(); return _hero?.State; }
-
-    /// <summary>
-    /// The hero's stats under <paramref name="context"/> (base and effective values, derived stats, applied innate effects),
-    /// or null without a hero. An out-of-range context is the character owner's typed failure.
-    /// </summary>
-    public CharacterStatsQueryResult? QueryHeroStats(CharacterStatContext context)
-    {
-        ThrowIfDisposed();
-        return _hero?.Stats.Query(context);
-    }
-
-    /// <summary>
-    /// The hero's DLG reply-eligibility facts, or null without a hero: gender, effective intelligence and the source race
-    /// index. <see cref="DialogPcFacts.IsDumb"/> is false: the source sets it only for backgrounds 55, 74 and 75 (the dumb test
-    /// 0x45FC00), which the session does not apply yet; the hero's background id is held (ARC-WORLD-069), and a pre-made hero's is
-    /// 39..50.
-    /// </summary>
-    public DialogPcFacts? QueryHeroDialogFacts() { ThrowIfDisposed(); return _hero?.DialogFacts(); }
 
     /// <summary>The PC's gold: the hero's starting coins, 0 without a hero. Gold pickup and spending are not modelled.</summary>
     public int QueryGold() { ThrowIfDisposed(); return _inventory.Gold; }

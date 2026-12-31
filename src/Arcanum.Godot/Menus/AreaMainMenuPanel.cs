@@ -291,7 +291,7 @@ public partial class AreaMainMenuPanel : CanvasLayer
         art |= shopWindow;
         // ARC-UI-034: the editor window is the creation sheet above the backdrop (the quit box never opens before play).
         _panel.Visible = !art && (menu.Window != AreaMenuWindow.CharacterEditor || quitPanel);
-        foreach (var child in _buttons.GetChildren()) { _buttons.RemoveChild(child); child.QueueFree(); }
+        foreach (var child in _buttons.ChildList()) { _buttons.RemoveChild(child); child.QueueFree(); }
         RenderControls(menu);
         var shown = menu.Shown;
         // The quit box (ARC-UI-012): the original's yes/no box with its fixed letters; the project's button texts.
@@ -363,7 +363,7 @@ public partial class AreaMainMenuPanel : CanvasLayer
     private void RenderCreation(AreaMainMenu? menu, bool creating)
     {
         // The background text stays the window's own child (never orphaned); the rows and buttons are rebuilt around it.
-        foreach (var child in _creation.GetChildren()) { if (child == _creationText) continue; _creation.RemoveChild(child); child.QueueFree(); }
+        foreach (var child in _creation.ChildList()) { if (child == _creationText) continue; _creation.RemoveChild(child); child.QueueFree(); }
         _creation.Visible = creating;
         if (!creating || menu?.Creation is not { } creation) return;
         var text = creation.BackgroundText();
@@ -425,7 +425,7 @@ public partial class AreaMainMenuPanel : CanvasLayer
     /// row (0 Accept, 1 Back) is highlighted.</summary>
     private void RenderShop(AreaMainMenu? menu, bool shopping, string text)
     {
-        foreach (var child in _shop.GetChildren()) { if (child == _shopText) continue; _shop.RemoveChild(child); child.QueueFree(); }
+        foreach (var child in _shop.ChildList()) { if (child == _shopText) continue; _shop.RemoveChild(child); child.QueueFree(); }
         _shop.Visible = shopping;
         _shopText.Text = shopping ? text : "";
         if (!shopping || menu is null) return;
@@ -453,7 +453,7 @@ public partial class AreaMainMenuPanel : CanvasLayer
     /// <summary>ARC-UI-013: the options window's controls of the shown page (none in other windows).</summary>
     private void RenderControls(AreaMainMenu menu)
     {
-        foreach (var child in _controls.GetChildren()) { _controls.RemoveChild(child); child.QueueFree(); }
+        foreach (var child in _controls.ChildList()) { _controls.RemoveChild(child); child.QueueFree(); }
         _controls.Visible = menu.Window == AreaMenuWindow.Options && !menu.QuitPending && !_optionsArt;
         if (!_controls.Visible) return;
         var controls = menu.Controls;
@@ -480,8 +480,8 @@ public partial class AreaMainMenuPanel : CanvasLayer
     public void CloseView()
     {
         Hide(); _panel.Visible = true; _dialog.Close(); _modal.Visible = _dialogScreen.Visible = false; _art.CloseView(); _premadeArt.CloseView(); _newCharacterArt.CloseView(); _shopArt.CloseView(); _noteScreen.Visible = false; _artNote.SetText("", NoteColour); _message.StandUnder(null); _message.Reset(); _optionsArt = false; _sides.Clear();
-        foreach (var child in _buttons.GetChildren()) { _buttons.RemoveChild(child); child.QueueFree(); }
-        foreach (var child in _controls.GetChildren()) { _controls.RemoveChild(child); child.QueueFree(); }
+        foreach (var child in _buttons.ChildList()) { _buttons.RemoveChild(child); child.QueueFree(); }
+        foreach (var child in _controls.ChildList()) { _controls.RemoveChild(child); child.QueueFree(); }
         RenderCreation(null, false);
         RenderShop(null, false, "");
         GetViewport().GuiReleaseFocus();

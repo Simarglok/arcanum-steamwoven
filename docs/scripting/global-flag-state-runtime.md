@@ -185,8 +185,10 @@ Run the pinned SDK process-local [root checks](../workflow/toolchain.md), plus:
 
 ```sh
 "$DOTNET" test tests/Arcanum.Scripting.Tests/Arcanum.Scripting.Tests.csproj --no-build --filter "FullyQualifiedName~GlobalFlags"
-python3 -B tools/research/dialog_state_probe.py --self-test
 ```
+
+The worksheet self-test `dialog_state_probe.py` listed here before left `tools/` with ARC-DEV-6166; it is in git at
+commit `e68cd81c8` ([removed probes](../research/method.md#removed-probes)).
 
 Mandatory headless checks include root locked restore/build/synthetic tests and
 `dat_probe.py --self-test`. Local-only / CI_NOT_REQUIRED applies to this bounded

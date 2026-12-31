@@ -27,13 +27,14 @@ public sealed partial class GameSessionOwner
     }
 
     /// <summary>
-    /// ARC-UI-1791: the hero's age as the effective stat getter (0x4B0490, stat 25) gives it: the stored base age under the range the getter clamps to (0x4B0FC0, 0x4B0FD0: 20 to 1000).
-    /// The session models no effect on stat 25, so the stored age is the base. Null without a hero or when the session has not read the age (<see cref="QueryHeroStoredAge"/>).
+    /// ARC-UI-1791: the hero's age as the effective stat getter (0x4B0490, stat 25) gives it: the stored age under the changes of the effect list (0x4EA690),
+    /// the innate effects of the race and gender first, then clamped to the stat's range (0x4B0FC0, 0x4B0FD0: 20 to 1000). A new elf stores 20 and is 200 years old. Null without a hero or when the session has not read the age (<see cref="QueryHeroStoredAge"/>).
     /// </summary>
     public int? QueryHeroEffectiveAge()
     {
         ThrowIfDisposed();
-        return _hero is { } hero && hero.State.Age is { } age && CharacterStatRules.StoredRange(hero.State.Race, 25) is { } range ? Math.Clamp(age, range.Minimum, range.Maximum) : null;
+        return _hero is { } hero && hero.State.Age is { } age && CharacterStatRules.StoredRange(hero.State.Race, 25) is { } range
+            ? Math.Clamp(EffectModifiers.Apply(age, EffectDomain.StatChanges(_effects.Entries, _effects.Definitions, 25, HeroInnateRules())), range.Minimum, range.Maximum) : null;
     }
 
     /// <summary>Stores resistance <paramref name="index"/> of the hero's array as the indexed write does: the value is kept as it is, unclamped.</summary>
@@ -134,7 +135,7 @@ public sealed partial class GameSessionOwner
     /// gender 0, effect 0x14A (gender cause), through 0x4E9F70; each moves the hero's damage by the change of its maximums as every effect step does (<c>PrepareEffects</c>, current hit points and fatigue stay, never below no damage). The hero's
     /// race, gender, innate stat effects and innate skill changes are the state's, and its character owner is built from them, so the owner is built again from the new state and the durable entries are applied to it again, and the
     /// effects of the old race leave with it. The rules of the effects are the ones attached with <see cref="AttachInnateEffects"/> (their stat changes and, as at the hero's creation, their basic and tech skill changes; ARC-MAGIC-1700: their resistance changes are read from the rules at each question, <c>HeroEffectResistances</c>, so
-    /// a swap moves the hero's resistances with the entry; ARC-MAGIC-1723: their special changes (maximum hit points and fatigue, reaction, good and bad reaction, experience gain) are read over the innate entries too, and each step of the swap moves the damage by them; the age change of an innate effect is not modelled for the hero). Refused, in order: no hero (<see cref="GameSessionFailure.InvalidHero"/>), a gender outside 0..1 or a race outside the character rules' ten (the table's 11 has none:
+    /// a swap moves the hero's resistances with the entry; ARC-MAGIC-1723: their special changes (maximum hit points and fatigue, reaction, good and bad reaction, experience gain) are read over the innate entries too, and each step of the swap moves the damage by them; the age change of an innate effect is read by <see cref="QueryHeroEffectiveAge"/>). Refused, in order: no hero (<see cref="GameSessionFailure.InvalidHero"/>), a gender outside 0..1 or a race outside the character rules' ten (the table's 11 has none:
     /// <see cref="GameSessionFailure.InvalidChangeKey"/>), the rule of the effect to add not attached (<see cref="GameSessionFailure.EffectsUnavailable"/>), a stored stat the new race's ranges do not admit or more skill changes than a
     /// cause holds (<see cref="GameSessionFailure.InvalidHero"/>), a durable effect, blessing or curse whose number is the new innate effect's, the life rules or the event budget (<see cref="GameSessionFailure.InvalidEffect"/>,
     /// <see cref="GameSessionFailure.EventBudgetExceeded"/>), the version, the revision. Nothing is written for a refusal.

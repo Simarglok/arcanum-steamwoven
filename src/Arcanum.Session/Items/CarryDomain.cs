@@ -5,12 +5,9 @@ using Arcanum.Simulation.Items;
 
 namespace Arcanum.Session;
 
-/// <summary>What the weights ask the rest of the session: what the hero's stats depend on now, and what the hero holds.</summary>
+/// <summary>What the weights ask the rest of the session: what the hero holds.</summary>
 internal interface ICarryPort
 {
-    /// <summary>What a query of the hero's stats reads from the session and the world, under this poison level and these legs.</summary>
-    CharacterStatContext HeroStatContext(int poisonLevel, bool crippledLegs);
-
     /// <summary>The hero's held items in list order.</summary>
     IEnumerable<(string Entity, SessionItemKind Kind)> HeroHeld();
 }
@@ -19,12 +16,12 @@ internal interface ICarryPort
 /// What an item weighs and what the hero carries: the weight facts of the session's objects, the host's facts by prototype for those it creates, and the hero's load with the insert check's
 /// weight part. The rest of the session calls it through GameSessionCarry.cs. What follows from a changed load (levels, effects, the drain) is decided in the session.
 /// </summary>
-internal sealed class CarryDomain(SessionCore core, HeroDomain? hero, InventoryDomain inventory, LifeDomain life, ICarryPort session)
+internal sealed class CarryDomain(SessionCore core, HeroDomain? hero, InventoryDomain inventory, HeroStatDomain stats, ICarryPort session)
 {
     private readonly SessionCore _core = core;
     private readonly HeroDomain? _hero = hero;
     private readonly InventoryDomain _inventory = inventory;
-    private readonly LifeDomain _life = life;
+    private readonly HeroStatDomain _stats = stats;
     private readonly ICarryPort _session = session;
 
     private Func<int, SessionItemWeight?>? _itemWeights;
@@ -63,11 +60,7 @@ internal sealed class CarryDomain(SessionCore core, HeroDomain? hero, InventoryD
     // products are made, TC3).
     internal (int Weight, int CarryWeight, int Aptitude)? HeroCarryFacts(IReadOnlyDictionary<string, int?>? after)
     {
-        if (_hero is null) return null;
-        var life = _life.Hero?.State ?? LifeState.Unharmed;
-        var stats = _hero.Stats.Query(_session.HeroStatContext(Math.Clamp(life.PoisonLevel, 0, CharacterStatRules.MaxPoisonLevel),
-            life.Conditions.HasFlag(LifeConditions.CrippledLegsBoth))).Snapshot;
-        if (stats is null) return null;
+        if (_stats.Now() is not { } stats) return null;
         var aptitude = Math.Clamp(stats.GetEffective(CharacterStat.MagickTechAptitude), EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude);
         var held = _session.HeroHeld().Select(item => (Item: Carried(item.Entity, item.Kind.Type), Left: after is not null && after.TryGetValue(item.Entity, out var left) ? left : -1))
             .Where(pair => pair.Left is not null).Select(pair => pair.Left is >= 0 and var units ? pair.Item with { Quantity = units } : pair.Item);

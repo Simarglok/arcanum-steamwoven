@@ -180,7 +180,12 @@ public sealed class AreaNewCharacter
     /// entry with no changes, as the original's effect list does. ARC-UI-034: then the character editor's <see cref="Presses"/>, replayed
     /// in order. Null on success, else why the session refused it.
     /// </summary>
-    public string? Apply(GameSessionOwner owner, Func<int, EffectRule?> effects) => ApplyChoices(owner, effects) ?? Replay(owner);
+    public string? Apply(GameSessionOwner owner, Func<int, EffectRule?> effects)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        // The presses were made on the creation's ground, whatever map the started game shows: they are replayed there, or a purchase the editor allowed could be refused.
+        return owner.WithHeroOn(AreaCreationGround.Ground, () => ApplyChoices(owner, effects) ?? Replay(owner));
+    }
 
     /// <summary>ARC-UI-034: the presses of the character editor (window 14) that changed the character, in order.</summary>
     public IReadOnlyList<AreaCreationPress> Presses => _presses;
@@ -197,12 +202,14 @@ public sealed class AreaNewCharacter
 
     /// <summary>
     /// The window's choices on <paramref name="owner"/> as <see cref="Apply"/> sets them, without the editor's presses: the name,
-    /// the auto-level scheme (ARC-UI-1792) and the background (the draft session the editor works on is made with this).
+    /// the auto-level scheme (ARC-UI-1792) and the background, whose damage is cleared (<see cref="StartWhole"/>; the draft session the editor works on is made with this).
     /// </summary>
     public string? ApplyChoices(GameSessionOwner owner, Func<int, EffectRule?> effects)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(effects);
+        // The race's and gender's rules come first: the editor's sheet shows the age and the resistances under them.
+        AreaInnateEffects.Attach(owner, effects);
         // ARC-UI-033: a name that passes Accept's check goes into the player-name field (0x10E) first, as the original's Accept stores
         // it; the default name, which the check refuses, is never stored.
         if (CharacterNameRules.Accept(Name, DefaultName) is { Accepted: true, Name: var accepted }
@@ -215,7 +222,20 @@ public sealed class AreaNewCharacter
         if (Chosen is not { } choice) return null;
         var effect = effects(choice.Effect) is { } rule ? SessionEffectDefinition.FromRule(rule) : new SessionEffectDefinition(choice.Effect, []);
         var set = owner.SetHeroBackground(owner.Version, choice, effect);
-        return set.Disposition == GameSessionDisposition.Rejected ? $"the background {choice.Background} was refused ({set.Failure})" : null;
+        return set.Disposition == GameSessionDisposition.Rejected ? $"the background {choice.Background} was refused ({set.Failure})" : StartWhole(owner);
+    }
+
+    /// <summary>
+    /// A new character starts whole: the damage the background's effect left when it raised a maximum (0x4E9F70) goes. The original sets hit-point
+    /// and fatigue damage to 0 when the character editor opens in creation mode and again when it closes (ledger CM3); no press of the editor adds
+    /// damage, so clearing once before the presses covers both. The original's second pass through the window (mode 3, CM1) clears nothing: a slip,
+    /// fixed in both rule modes.
+    /// </summary>
+    private static string? StartWhole(GameSessionOwner owner)
+    {
+        if (owner.QueryLife(SessionLifeTarget.Hero).View?.Record.State is not { } state) return "the new character's health does not read";
+        var healed = owner.Heal(owner.Version, SessionLifeTarget.Hero, new() { HitPoints = state.HitPointDamage, Fatigue = state.FatigueDamage });
+        return healed.Disposition == GameSessionDisposition.Rejected ? $"the new character's health was refused ({healed.Failure})" : null;
     }
 
     /// <summary>ARC-UI-034: the editor's presses on the started session, inside an editor of its own opened on the same sheet the draft's
@@ -289,13 +309,14 @@ public sealed class AreaNewCharacter
     /// </summary>
     /// <param name="others">ARC-UI-038: the wear facts of a held item that is not a kit item (a ware bought in the opening shop); null: none.</param>
     /// <param name="artExists">ARC-RENDER-5417: whether a critter art id's file exists; null: only the art's parts are tested.</param>
+    /// <param name="scripts">Runs the item scripts of what is wielded (the shop's host; the Barbarian background's armour has wield scripts); null: an item with a move script is left in the pack.</param>
     public static string? WieldStart(GameSessionOwner owner, IReadOnlyList<SessionWearableItem?> wear, Func<string, SessionWearableItem?>? others = null,
-        Func<uint, bool>? artExists = null)
+        Func<uint, bool>? artExists = null, ISessionItemScriptHost? scripts = null)
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(wear);
         var worn = owner.WieldStartBest(owner.Version, entity => AreaStartingHero.KitIndex(entity) is { } index ? index < wear.Count ? wear[index] : null : others?.Invoke(entity),
-            AreaHeroWearArt.Wield(owner, artExists), _ => SessionInsertVerdict.Accepted);
+            AreaHeroWearArt.Wield(owner, artExists), _ => SessionInsertVerdict.Accepted, scripts);
         return worn.Disposition == GameSessionDisposition.Rejected ? $"the start's best items were refused ({worn.Failure})" : null;
     }
 

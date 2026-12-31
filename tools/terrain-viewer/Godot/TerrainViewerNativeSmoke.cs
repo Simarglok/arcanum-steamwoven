@@ -331,6 +331,8 @@ public partial class ViewerToolsApp
                 if (_readyMapName is not null && only?.Contains("fallen-place") == true) { await ReturnToSmokeBaselineWindowAsync("fallen-place"); await RunAreaFallenPlaceSmokeAsync(); }
                 // Only when named (with --debug-mode and --hero), creatures that give light walk into a window that does not hold their first cells.
                 if (_readyMapName is not null && only?.Contains("outside-light") == true) { await ReturnToSmokeBaselineWindowAsync("outside-light"); await RunAreaOutsideLightSmokeAsync(); }
+                // Only when named (with --hero, a main-map window with an exit), a creature made in the frame of a map exit keeps its goods and lets the game be saved on the other map.
+                if (_readyMapName is not null && only?.Contains("waiting-inventory") == true) { await ReturnToSmokeBaselineWindowAsync("waiting-inventory"); await RunAreaWaitingInventorySmokeAsync(); }
                 // ARC-RENDER-027: only when named, every map of the catalogue in turn (last: it leaves the last map shown).
                 if (only?.Contains("census") == true) await RunAreaMapCensusAsync();
                 stageClock.Finish();

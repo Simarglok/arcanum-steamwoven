@@ -31,12 +31,16 @@ public sealed class AreaHeroRunsHostTests
         // ARC-COMBAT-1741: how many more steps the stun nodes play before the stun ends (0: no stunned ART, the stun ends at its first step).
         public int StunPlays, StunSteps;
         public SessionGoalStepAnswer? StepHeroStun(GoalRun run) { StunSteps++; return StunPlays-- > 0 ? SessionGoalStepAnswer.After(100) : null; }
+        public bool LosesStun;
+        public bool HeroLosesStun() => LosesStun;
         public bool Forced, FellDown, StandsUp;
         public void HeroFalls(bool on) => Forced = on;
         public bool HeroFellDown => FellDown;
         public bool HeroStandsUp => StandsUp;
         public bool MayWait = true;
         public bool HeroStateMayWait(bool getUp) => MayWait;
+        public HeroOrderRise Rises;
+        public HeroOrderRise HeroRisesForOrder() => Rises;
         public int DyingEnds;
         public void HeroDyingEnded() => DyingEnds++;
         public bool Walking(CellCoord destination) => Following == destination;
@@ -2046,6 +2050,18 @@ public sealed class AreaHeroRunsHostTests
         Assert.AreEqual(1, f.Feet.StunEnds);
     }
 
+    // Ledger R6881-1: a stun lost on a lying hero ends at its first step with its bit, and none of its nodes plays.
+    [TestMethod]
+    public void AStunLostOnALyingHeroEndsAtItsFirstStep()
+    {
+        using var f = new Fixture();
+        (f.Feet.StunPlays, f.Feet.LosesStun) = (3, true);
+        Assert.IsTrue(f.Session.StartGoal(new("pc", GoalStarters.Stun, AiExecutorRules.StunFrame(8)), new StunPorts()).Started);
+        f.Run(120);
+        Assert.IsNull(f.Host.StunRun);
+        Assert.AreEqual((0, 1), (f.Feet.StunSteps, f.Feet.StunEnds));
+    }
+
     [TestMethod]
     public void ACutStunStillRunsItsEndNode()
     {
@@ -2076,6 +2092,32 @@ public sealed class AreaHeroRunsHostTests
         f.Run(200);
         Assert.IsNull(f.Host.DownRun, "the run ends when the hero lies");
         Assert.IsFalse(f.Feet.Forced, "the forced fall is released: an unconscious hero stays down by its life state, a conscious one gets up");
+    }
+
+    // Ledger R6875-1 (0x426F10): a walk ordered in a cut fall takes no step until the hero stands, then goes on.
+    [TestMethod]
+    public void AnOrderInACutFallWaitsForTheGetUp()
+    {
+        using var f = new Fixture();
+        f.Feet.Rises = HeroOrderRise.Rising;
+        f.Host.Walk(Goal, false);
+        f.Run(400);
+        Assert.IsNotNull(f.Host.WalkRun, "the order stays on the table");
+        Assert.AreEqual(0, f.Feet.Steps.Count + f.Feet.Plans.Count);
+        f.Feet.Rises = HeroOrderRise.Stands;
+        f.Run(400);
+        Assert.IsTrue(f.Feet.Steps.Count > 0, "the hero stands and walks");
+    }
+
+    [TestMethod]
+    public void AnOrderWhoseGetUpIsRefusedEnds()
+    {
+        using var f = new Fixture();
+        f.Feet.Rises = HeroOrderRise.Refused;
+        f.Host.Walk(Goal, false);
+        f.Run(400);
+        Assert.IsNull(f.Host.WalkRun, "a run that waited on would hold the round for ever");
+        Assert.AreEqual(0, f.Feet.Steps.Count);
     }
 
     [TestMethod]

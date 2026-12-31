@@ -284,6 +284,8 @@ public sealed class AreaCompanion
     public bool RunRefused { get; internal set; }
     /// <summary>ARC-COMBAT-5726: whether the follow decision's walk runs now; in the Original setting a companion that becomes overloaded then runs on until this run ends.</summary>
     internal bool FollowRunning { get; set; }
+    /// <summary>A script sent it out of the loaded window (<see cref="AreaCompanionGroup.SendBeyond"/>): the session has its place, and the group is built again without it.</summary>
+    public bool Beyond { get; internal set; }
     // The leader's step last compared, and the answer: a Speed is read once a step.
     private (ActiveSegment Step, bool Outpaced)? _leaderStep;
     /// <summary>Whether this companion's walk does not keep up with the step its leader takes (a stride up to a quarter longer still does); null while the leader stands.</summary>
@@ -368,9 +370,23 @@ public sealed class AreaCompanionGroup
     }
 
     public SessionMapId Map => _map;
-    /// <summary>Companions whose home is this map and who stand on another one, or whose recorded placement here cannot
+    /// <summary>Companions whose home is this map and who stand on another one or, led by the hero, outside the loaded window, or whose recorded placement here cannot
     /// be read: their T0 record is not in the world here (not drawn, picked, talked to or blocking).</summary>
     public IReadOnlySet<AreaObjectKey> Absent => _absent;
+
+    // The absent ones that stood on this map outside the loaded window when the group was built, by their map rows.
+    private IReadOnlyDictionary<AreaObjectKey, string> _outside = new Dictionary<AreaObjectKey, string>();
+
+    /// <summary>The map rows that are none of the AI host's now: the companions' and the <see cref="Absent"/> ones, without the row of one outside the loaded window whom the hero leads no more since the
+    /// group was built. The viewer asks its AI host before it builds the group again, and the host takes a leaver back only in the scene that first names him no follower.</summary>
+    public HashSet<AreaObjectKey> HeldRows(GameSessionOwner session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return [.. _companions.Select(c => c.Key), .. _absent.Where(key => !_outside.TryGetValue(key, out var entity) || !IsTheMaps(entity))];
+
+        bool IsTheMaps(string entity) => session.QueryCompanion(entity).Standing == CompanionStanding.Free
+            && !AreaUseScriptHost.Destroyed(session, Map.RuntimeMap, entity) && !AreaCompanionPlacement.StandsElsewhere(session, Map, entity);
+    }
     /// <summary>Companions the session places here that could not stand on this map's chart (cell not admitted, outside the
     /// chart, unreadable or missing placement).</summary>
     public IReadOnlyList<string> Skipped { get; private init; } = [];
@@ -386,7 +402,7 @@ public sealed class AreaCompanionGroup
     {
         ArgumentNullException.ThrowIfNull(templates); ArgumentNullException.ThrowIfNull(steps);
         ArgumentNullException.ThrowIfNull(chart); ArgumentNullException.ThrowIfNull(session);
-        var list = new List<AreaCompanion>(); var skipped = new List<string>(); var absent = new HashSet<AreaObjectKey>(); var away = new List<string>();
+        var list = new List<AreaCompanion>(); var skipped = new List<string>(); var absent = new HashSet<AreaObjectKey>(); var away = new List<string>(); var outside = new Dictionary<AreaObjectKey, string>();
         AreaCompanionGroup? group = null;
         foreach (var template in templates)
         {
@@ -417,7 +433,13 @@ public sealed class AreaCompanionGroup
             // A refused write leaves only the record out: it stands there all the same, and the group's next record tries again.
             if (joined is not null) AreaCompanionPlacement.SeedFromNpcPlace(session, template, map);
             if ((where.Placement ?? joined) is { } placed) { start = Chart(chart, placed.World.X, placed.World.Y); facing = placed.Facing; }
-            if (!Admitted(steps, chart, start)) { skipped.Add(entity + " cell not admitted"); continue; }
+            if (!Admitted(steps, chart, start))
+            {
+                skipped.Add(entity + " cell not admitted");
+                // One the hero leads that stands outside the loaded window: its map row, when this window has it, is no body of anyone. A free one is the AI host's, whose mover takes the row there.
+                if (map == template.Home && !template.Created && session.QueryCompanion(entity).Standing != CompanionStanding.Free) { absent.Add(template.Key); outside[template.Key] = entity; }
+                continue;
+            }
             var index = list.Count;
             // Every companion and route source reads the group's live overlay at assessment time.
             AreaOccupancy Admission() => Windows(group!.WithExtra(group.OccupancyFor(index, leader: true)));
@@ -459,7 +481,7 @@ public sealed class AreaCompanionGroup
             companion.Follow.Route.NewPieceOn = (from, direction) => AreaOccupancyRules.PieceHolds(Planning().Pieces, from, direction);
             list.Add(companion);
         }
-        group = new(steps, chart, map, list.ToArray(), absent, away.AsReadOnly()) { Skipped = skipped.AsReadOnly() };
+        group = new(steps, chart, map, list.ToArray(), absent, away.AsReadOnly()) { Skipped = skipped.AsReadOnly(), _outside = outside };
         group.Refresh(session);
         return group;
     }
@@ -555,7 +577,7 @@ public sealed class AreaCompanionGroup
     public bool EndWalkOnTrap(string entity) =>
         _companions.FirstOrDefault(c => c.Entity == entity) is { } companion && companion.Follow.EndWalkOnTrap(companion.Grid.State.Time);
 
-    /// <summary>The start of a turn-based round ends the companion's own walk, which is no run of the goal table (ledger TH6): its goal stops, a started step still ends at its cell centre as the hero's
+    /// <summary>The start of a turn-based round, and the opening of the companion's character sheet (under the same stop reason), end the companion's own walk, which is no run of the goal table (ledger TH6): its goal stops, a started step still ends at its cell centre as the hero's
     /// and the NPCs' do, and after the round the follow decision begins anew.</summary>
     public void EndWalk(string entity)
     {
@@ -591,6 +613,33 @@ public sealed class AreaCompanionGroup
         companion.Jumps++;
         return true;
     }
+
+    /// <summary>
+    /// A script's move of the companion <paramref name="entity"/> alone to a place of this map outside the loaded window (0x43E770 moves the object and tests no place): its walk ends and the session records it on the world cell
+    /// <paramref name="world"/> with its facing and no pixel offset. Its body here stands for no one from then on (<see cref="AreaCompanion.Beyond"/>), so the host builds the group again. False for a companion not here or a refused record.
+    /// </summary>
+    public bool SendBeyond(GameSessionOwner session, string entity, CellCoord world)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        if (_companions.FirstOrDefault(c => c.Entity == entity) is not { } companion) return false;
+        var template = companion.Template;
+        // The record is written on its stored cell too: away from the window nothing else says where it stands.
+        IReadOnlyList<MapChangeEdit> edits = template.Created ? Arrive(template, _map, _map, world, companion.Facing)
+            : [.. AreaCompanionPlacement.Edits(entity, template.Home, template.HomeWorld, _map, world, companion.Facing), companion.MapOffset == (0, 0) ? NoOffset(template, _map) : OffsetEdit(template, _map, (0, 0))];
+        if (session.ApplyChanges(session.Version, null, edits).Disposition == GameSessionDisposition.Rejected) return false;
+        companion.Follow.Interrupt(companion.Grid.State.Time);
+        companion.Beyond = true;
+        SentBeyond?.Invoke(entity, companion.NextAiTick);
+        return true;
+    }
+
+    /// <summary>Told of a companion that <see cref="SendBeyond"/> took out of the window, with its next AI pass (null: none was scheduled).</summary>
+    internal Action<string, SimulationTime?>? SentBeyond { get; set; }
+
+    /// <summary>Whether this map's loaded window holds the world cell.</summary>
+    internal bool Shows(CellCoord world) => Admitted(_steps, _chart, Chart(_chart, world.X, world.Y));
+
+    internal CellCoord WorldOf(CellCoord cell) => WorldCell(_chart, cell);
 
     // ARC-WORLD-075: the session's rule switch SegmentEndCritterEndsWalk, read at each drive.
     private bool _segmentEndCritter;
@@ -683,7 +732,9 @@ public sealed class AreaCompanionGroup
     }
 
     // Whether the companion's AI pass is due (none scheduled: yes). A host clock that went back (a fresh actor session) leaves a tick further away than any delay: it is due now.
-    private static bool AiPassDue(AreaCompanion companion, SimulationTime now) => companion.NextAiTick is not { } due || now.Value >= due.Value
+    private static bool AiPassDue(AreaCompanion companion, SimulationTime now) => companion.NextAiTick is not { } due || PassDue(due, now);
+
+    internal static bool PassDue(SimulationTime due, SimulationTime now) => now.Value >= due.Value
         || due.Value > now.Value + ExactScalar.Create(AreaCompanionLoyalty.MaxAiTickDelayMs, 1000);
 
     // What the follow decision asks of this companion at the frame, with its leader's movement.
@@ -816,6 +867,7 @@ public sealed class AreaCompanionGroup
 
     private IReadOnlyList<MapChangeEdit> Stay(AreaCompanion companion)
     {
+        if (companion.Beyond) return []; // its record is where it was sent
         var state = companion.Grid.State; var world = _chart.ToWorld(state.CommittedCell);
         var edits = AreaCompanionPlacement.Edits(companion.Template, _map, new(checked((int)world.X), checked((int)world.Y)), state.Facing);
         return [.. edits, companion.MapOffset == (0, 0) && companion.Rest == (0, 0) ? NoOffset(companion.Template, _map) : OffsetEdit(companion.Template, _map, companion.Rest)];

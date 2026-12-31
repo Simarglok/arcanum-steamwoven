@@ -36,7 +36,7 @@ public sealed partial class GameSessionOwner
         if (_hero is { } hero)
         {
             var rules = EffectDomain.Innate(hero.State).Select(entry => accepted.GetValueOrDefault(entry.Number)).OfType<SessionEffectDefinition>().ToArray();
-            var facts = LifeDomain.HeroFacts(hero.Stats, hero.State, _life.Hero!.Value.State, 0, _effects.Maximum(EffectSpecial.MaxHitPoints, rules), _effects.Maximum(EffectSpecial.MaxFatigue, rules));
+            var facts = _heroStats.Facts(hero.Stats, hero.State, _life.Hero!.Value.State, 0, _effects.Maximum(EffectSpecial.MaxHitPoints, rules), _effects.Maximum(EffectSpecial.MaxFatigue, rules));
             if (!EffectDomain.Bounded(_effects.Entries, _effects.Definitions, innate: rules) || !LifeRules.IsValid(facts)) throw new ArgumentException("The rules carry the hero's effects past their bounds.", nameof(definitions));
         }
         _innateEffects.Clear();

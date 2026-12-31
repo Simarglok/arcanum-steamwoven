@@ -365,6 +365,26 @@ public sealed partial class AreaShopMerchantTests
     }
 
     [TestMethod]
+    public void The_start_from_the_shop_wields_a_kit_item_with_a_wield_script_when_the_shop_has_a_script_source()
+    {
+        WithScripts(content =>
+        {
+            foreach (var scripted in new[] { true, false })
+            {
+                var map = Shop();
+                var owner = Session(map);
+                owner.AttachItemScripts(prototype => prototype == KitSword ? [new(SessionScriptPoint.WieldOn, InsertScript, 0, 0)] : null);
+                using var shop = AreaShopSession.Open(owner, map, Data(), (entity, _) => entity, "Smith", out var refused, scriptContent: scripted ? () => content : null)
+                    ?? throw new AssertFailedException(refused ?? "refused");
+                var sword = SessionEquipmentFacts.Wearable(new(SessionItemType.Weapon, KitSword, 4100, 34100), Weapon(KitSword, 50))! with { ScriptPoints = [SessionScriptPoint.WieldOn] };
+                Assert.IsNull(shop.Start([sword], new(1), new(500, 600)));
+                Assert.AreEqual(scripted ? "kit:1" : null, owner.QueryEquipment().Worn.SingleOrDefault()?.Entity);
+            }
+            return 0;
+        });
+    }
+
+    [TestMethod]
     public void The_shop_open_regeneration_without_a_script_source_skips_a_ware_that_carries_scripts_and_a_plain_shop_asks_for_none()
     {
         WithScripts(content =>

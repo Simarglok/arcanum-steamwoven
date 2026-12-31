@@ -6,10 +6,12 @@ namespace Arcanum.Session;
 /// <summary>
 /// ARC-MAGIC-031 (FR-CHAR-020, the wiring of the ARC-MAGIC-028 inputs): what the world says about the place the hero stands on, which the stat getter 0x4B0490 reads under the critter: the aptitude
 /// adjustment of the sector it stands in, and whether its tile is outdoor and whether its name carries the nature flag. All three are neutral (0, false, false) where the sector cannot be locked.
+/// <paramref name="Known"/> is false in the default value, which is the answer while the host cannot say where the hero stands (no area shown yet).
 /// </summary>
-public readonly record struct SessionHeroGround(int SectorAptitudeAdjustment = 0, bool OutdoorTile = false, bool NatureTile = false, bool WaterTile = false);
+public readonly record struct SessionHeroGround(int SectorAptitudeAdjustment = 0, bool OutdoorTile = false, bool NatureTile = false, bool WaterTile = false, bool Known = true);
 
-public sealed partial class GameSessionOwner
+/// <summary>The names by which the host and the rest of the session reach the hero's effective stats. Each only passes on to <see cref="HeroStatDomain"/>, which says what the call does.</summary>
+public sealed partial class GameSessionOwner : IHeroStatPort
 {
     /// <summary>ARC-SKILLS-4006: the light level below which background 68 counts as dark (0x4DCE10 compared as a byte below 0x80).</summary>
     public const int DarkLightBelow = 128;
@@ -18,36 +20,38 @@ public sealed partial class GameSessionOwner
     /// ARC-MAGIC-031: the viewer's answer for the hero's ground (<see cref="SessionHeroGround"/>) at the hero's cell now; null (the default) is the neutral ground. Not saved: the viewer attaches it
     /// wherever it takes a session, as <see cref="DyingScript"/>.
     /// </summary>
-    public Func<SessionHeroGround>? HeroGround { get; set; }
+    public Func<SessionHeroGround>? HeroGround { get => _heroStats.Ground; set => _heroStats.AskGround(value); }
 
     /// <summary>
-    /// ARC-SKILLS-4006 (background 68, 0x4DCE10): the light level 0..255 at the hero's cell now, from the viewer's lighting; null (the default) is full light. Read only while the hero has background 68
-    /// (see <see cref="HeroStatContext"/>), so no other hero pays for it. Not saved.
+    /// ARC-SKILLS-4006 (background 68, 0x4DCE10): the light level 0..255 at the hero's cell now, from the viewer's lighting; null (the default) is full light. Read only while the hero has background 68,
+    /// so no other hero pays for it. Not saved.
     /// </summary>
-    public Func<int>? HeroLight { get; set; }
+    public Func<int>? HeroLight { get => _heroStats.Light; set => _heroStats.AskLight(value); }
+
+    /// <summary>The hero stands on this ground until the host attaches its own (<see cref="HeroGround"/>).</summary>
+    public void PlaceHeroOn(SessionHeroGround ground) { ThrowIfDisposed(); _heroStats.AskGround(() => ground); }
+
+    /// <inheritdoc cref="HeroStatDomain.On{T}"/>
+    public T WithHeroOn<T>(SessionHeroGround ground, Func<T> work) { ThrowIfDisposed(); ArgumentNullException.ThrowIfNull(work); return _heroStats.On(ground, work); }
+
+    /// <summary>The stat context of the hero's place now under this poison level and these legs (ledger AQ1–AQ8, BG6). The game asks <see cref="QueryHeroStats()"/>, which has it.</summary>
+    public CharacterStatContext HeroStatContext(int poisonLevel = 0, bool crippledLegs = false) { ThrowIfDisposed(); return _heroStats.Context(poisonLevel, crippledLegs); }
+
+    /// <summary>The hero's stats here and now, as the original's getter gives them to every reader: under its poison, crippled legs, background, ground, hour, light and effects. Null without a hero.</summary>
+    public CharacterStatsSnapshot? QueryHeroStats() { ThrowIfDisposed(); return _heroStats.Now(); }
+
+    /// <summary>The hero's stats under a <paramref name="context"/> of the caller's own (base and effective values, derived stats, applied effects), or null without a hero: a what-if question. A reader of
+    /// the hero's stats as they are asks <see cref="QueryHeroStats()"/>. An out-of-range context is the character owner's typed failure.</summary>
+    public CharacterStatsQueryResult? QueryHeroStats(CharacterStatContext context) { ThrowIfDisposed(); return _hero?.Stats.Query(context); }
 
     /// <summary>
-    /// ARC-MAGIC-031: the stat context a query of the hero's stats reads, from what the session and the world hold: the life state's poison level and crippled legs (<paramref name="poisonLevel"/>,
-    /// <paramref name="crippledLegs"/>, which the caller reads from the life record it holds), the sector aptitude adjustment and the two tile facts of <see cref="HeroGround"/> (the adjustment is
-    /// kept within the owner's bound ±100), the hero's background block, the game hour from the session clock, and the speed change of Tempus Fugit (<see cref="HeroTempusFugitShift"/>, ARC-MAGIC-056). The caller's stat query then moves aptitude by the sector and magick points by the
-    /// Day, Night, Sky and Nature Mage backgrounds, as the original's getter does (ledger AQ1–AQ8).
+    /// The hero's DLG reply-eligibility facts, or null without a hero: gender, effective intelligence and the source race
+    /// index. <see cref="Arcanum.Scripting.Dialog.DialogPcFacts.IsDumb"/> is false: the source sets it only for backgrounds 55, 74 and 75 (the dumb test
+    /// 0x45FC00), which the session does not apply yet; the hero's background id is held (ARC-WORLD-069), and a pre-made hero's is
+    /// 39..50.
     /// </summary>
-    public CharacterStatContext HeroStatContext(int poisonLevel = 0, bool crippledLegs = false)
-    {
-        ThrowIfDisposed();
-        var ground = HeroGround?.Invoke() ?? default;
-        var background = _hero?.State.Background ?? SessionBackgrounds.None;
-        var dark = background == CharacterStatRules.DarkBackground && HeroLight is { } light && light() < DarkLightBelow;
-        return new(Math.Clamp(ground.SectorAptitudeAdjustment, -100, 100), poisonLevel, crippledLegs, background, _clock.QueryClockSnapshot().Hour,
-            ground.OutdoorTile, ground.NatureTile, HeroTempusFugitShift(), ground.WaterTile, dark);
-    }
+    public Arcanum.Scripting.Dialog.DialogPcFacts? QueryHeroDialogFacts() { ThrowIfDisposed(); return _heroStats.Now() is { } stats ? _hero!.DialogFacts(stats) : null; }
 
-    /// <summary>The hero's effective stat with its life's poison and crippled legs (the cast host's and the maintain bar's reading);
-    /// null without a hero.</summary>
-    internal int? HeroEffectiveStat(CharacterStat stat)
-    {
-        if (QueryHeroLife() is not { } life) return null;
-        var state = life.Record.State;
-        return QueryHeroStats(HeroStatContext(Math.Clamp(state.PoisonLevel, 0, CharacterStatRules.MaxPoisonLevel), state.Conditions.HasFlag(LifeConditions.CrippledLegsBoth)))?.Snapshot?.GetEffective(stat);
-    }
+    /// <summary>The hero's effective stat here and now; null without a hero.</summary>
+    internal int? HeroEffectiveStat(CharacterStat stat) => QueryHeroStats()?.GetEffective(stat);
 }

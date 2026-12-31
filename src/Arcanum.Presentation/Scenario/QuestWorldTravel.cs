@@ -85,7 +85,8 @@ public sealed partial class QuestWorld
     {
         var change = AreaMapChange.ProcessNpc(Live, Ai, map => map == MapNumber || _transfers?.Destinations.ContainsKey(map) == true,
             run => Note(new("change-of-place", run.Request?.Entity ?? "hero", run.Status.ToString())));
-        if ((change.Kind == AreaMapChange.NpcChangeKind.Homecoming || change is { Kind: AreaMapChange.NpcChangeKind.DepartedByScript, GroupBody: true }) && BindCompanions()) _aiStale = true;
+        if (change.LeftWindow) _bodies.Group?.Record(Session);
+        if ((change.LeftWindow || change.Kind == AreaMapChange.NpcChangeKind.Homecoming || change is { Kind: AreaMapChange.NpcChangeKind.DepartedByScript, GroupBody: true }) && BindCompanions()) _aiStale = true;
         return change;
     }
 

@@ -175,6 +175,18 @@ public sealed class DiagnosticGridActorTests
     }
 
     [TestMethod]
+    public void AQueueAtItsCapacityRefusesTheNextIntentAndKeepsWhatItHas()
+    {
+        using var fixture = new GridWireFixture();
+        var session = new DiagnosticGridSession(fixture.Snapshot, SimulationTime.At(0), StepDuration.Of(8), new MovementLimits(inputs: 2));
+        var queue = new GridInputQueue();
+        queue.Observe(session, SimulationTime.At(10), ActorIntent.Toward(NeighborDirection.YPlus));
+        queue.Observe(session, SimulationTime.At(10), ActorIntent.Toward(NeighborDirection.XPlus));
+        Assert.AreEqual("GRID_OBSERVATION_CAPACITY", Assert.Throws<InvalidOperationException>(() => queue.Observe(session, SimulationTime.At(11), ActorIntent.Neutral)).Message);
+        Assert.AreEqual((SimulationTime.At(10), 2), (queue.Newest!.Value, queue.CompleteThrough(SimulationTime.At(11)).Single().Entries.Count));
+    }
+
+    [TestMethod]
     public void SmokeStageCountsFromWhatTheWorldHasSeen()
     {
         // The measured case: the stage before left the count at 13, the load between the stages put the session at 27.598 s and a quarantine followed at 27.625 s.

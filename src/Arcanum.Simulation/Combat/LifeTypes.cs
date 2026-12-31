@@ -135,6 +135,14 @@ public sealed record LifeFacts
     /// <summary>The critter's race, whose stat ranges cut a stat an effect changes (ARC-WORLD-1144: the session re-reads an NPC's strength, constitution and willpower under its effect list; the life
     /// formulas themselves do not read it). Human for a critter whose host does not say.</summary>
     public CharacterRace Race { get; init; } = CharacterRace.Human;
+    /// <summary>
+    /// The same critter where the condition of its background is the other way round (indoors for outdoors, light for dark), or null: then these facts are all there is. While a critter would still be alive
+    /// (awake) there, the place alone took it to 0, and it keeps 1 hit point (fatigue) here (<see cref="LifeRules.HitPoints"/>, <see cref="LifeRules.Fatigue"/>), unless <see cref="PlaceKills"/>. Only the two
+    /// maxima are read from it.
+    /// </summary>
+    public LifeFacts? Elsewhere { get; init; }
+    /// <summary>The place alone may take the critter to 0 (<see cref="CombatAnomalyProfile.PlaceChangeKills"/>).</summary>
+    public bool PlaceKills { get; init; }
 }
 
 /// <summary>
@@ -143,7 +151,14 @@ public sealed record LifeFacts
 /// (the source's predicates; a destroyed or switched-off object is the host's).
 /// </summary>
 public sealed record LifeStatus(int MaxHitPoints, int HitPoints, int MaxFatigue, int Fatigue, bool IsDead, bool IsUnconscious,
-    bool IsActive);
+    bool IsActive)
+{
+    /// <summary>
+    /// The critter reads as dead by its place alone (<see cref="LifeFacts.PlaceKills"/>), which nothing processes: no fall, no death, no end of the game (0x45DA20 and the dying goal have the damage step as
+    /// their only starter). It can do nothing until the place changes back.
+    /// </summary>
+    public bool DeadOnlyHere { get; init; }
+}
 
 /// <summary>
 /// One damage packet for the life state (the source's damage step after resistances, difficulty and the critical

@@ -4,6 +4,7 @@ using Arcanum.Presentation.Scenario;
 using Arcanum.Session;
 using Arcanum.Simulation;
 using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
@@ -313,6 +314,60 @@ public sealed class HeroForcedFirstStepTests
             Assert.IsTrue(longest <= 6, $"{rules}, wall at {wall}: he stands {longest * 50} ms");
             Assert.AreEqual(f.Trail.Count, f.Trail.Distinct().Count(), "no cell twice");
         }
+    }
+
+    // The stick's walk is a straight one; a click that only sent it elsewhere would stay so and stand before the wall.
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void AClickUnderAHeldStickIsAWalkOfItsOwnRoundAnObstacle(RuleMode rules)
+    {
+        using var f = new Fixture(rules, (0, 0), wall: new(14, 10), timing: Timing(12, 6));
+        var requests = new HeroRequestHost(f.Live.Adapter);
+        f.Live.Adapter.Stick.Heard(new(1, 0), 1);
+        requests.Apply(new WalkRequest(new(18, 10), Ctrl: false, Held: true, Runs: true));
+        f.Live.StickHeld = true;
+        f.Run(4);
+        var steered = f.Live.Runs.WalkRun;
+        requests.Apply(new WalkRequest(new(18, 10), Ctrl: false));
+        Assert.IsTrue(!f.Live.StickHeld && f.Live.Adapter.Stick.Silent, "the stick is silent");
+        Assert.AreNotSame(steered, f.Live.Runs.WalkRun, "the same tile, another walk");
+        Assert.IsFalse(f.Live.Runs.WalkRunning, "a click without the run keys walks");
+        f.Run(400);
+        Assert.AreEqual(new CellCoord(18, 10), f.At, string.Join(" ", f.Trail));
+
+        f.Live.Adapter.Stick.Heard(default, 0); f.Live.Adapter.Stick.Heard(new(-1, 0), 1);
+        requests.Apply(new WalkRequest(new(10, 10), Ctrl: false, Held: true, Runs: false));
+        f.Live.StickHeld = true;
+        requests.Apply(new WalkRequest(new(20, 10), Ctrl: false, Repeat: true));
+        Assert.IsTrue(f.Live.StickHeld && !f.Live.Adapter.Stick.Silent, "a repeat of the held mouse button is no new order");
+    }
+
+    [TestMethod]
+    public void AClickOfAStunnedHeroUnderAHeldStickEndsNeitherTheStunNorTheHold()
+    {
+        using var f = new Fixture(RuleMode.Steamwoven, (0, 0));
+        f.Live.Adapter.Stick.Heard(new(1, 0), 1);
+        f.Live.StickHeld = true;
+        f.Session.ApplyDamage(f.Session.Version, SessionLifeTarget.Hero, new LifeDamage { Effects = CriticalHitEffects.Stun });
+        Assert.IsNotNull(f.Live.Runs.StunRun, "he is stunned");
+        Assert.AreNotEqual(HeroRequestOutcome.Done, new HeroRequestHost(f.Live.Adapter).Apply(new WalkRequest(new(18, 10), Ctrl: false)).Outcome);
+        Assert.IsTrue(f.Live.Runs.StunRun is not null && f.Live.StickHeld && !f.Live.Adapter.Stick.Silent, "the stun goes on, and the press gave no order");
+    }
+
+    // The button is held on a thing, so each repeat asks for it anew, while the stick turns slowly.
+    [TestMethod]
+    public void ARepeatOfTheMouseButtonDoesNotMoveTheAngleATurnOfTheSilentStickCountsFrom()
+    {
+        using var f = new Fixture(RuleMode.Steamwoven, (0, 0));
+        var adapter = f.Live.Adapter;
+        bool Hears(double degrees) => adapter.Stick.Heard(new(Math.Cos(degrees * Math.PI / 180), Math.Sin(degrees * Math.PI / 180)), 1) != default;
+        Assert.IsTrue(Hears(0));
+        f.Live.StickHeld = true;
+        adapter.EndSteering();
+        adapter.Ordered(repeat: true);
+        for (var degrees = 10; degrees <= 40; degrees += 10) { Assert.IsFalse(Hears(degrees), $"{degrees}"); adapter.EndSteering(); }
+        Assert.IsTrue(Hears(46));
     }
 
     [TestMethod]

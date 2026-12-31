@@ -118,6 +118,15 @@ public sealed class AreaHoverTests
     }
 
     [TestMethod]
+    public void AnNpcsSheetPrintsItsOwnDescriptionMetOrNot()
+    {
+        var npc = Row(1, 16, 0, Field(ObjectDisplayName.DescriptionSlot, 102), Field(ObjectDisplayName.CritterUnknownDescriptionSlot, 101));
+        var index = new AreaHoverIndex([npc], [Body(1)], Catalog) { Recognition = row => AreaHoverIndex.RecognitionFrom(row, _ => null) };
+        Assert.AreEqual("Synthetic Stranger", index.Name(npc.Key), "the hero has not met it");
+        Assert.AreEqual("Synthetic Hermit", AreaNpcSheet.NameOf(npc, Catalog), "the sheet asks the NPC about itself (0x55A240, 0x45F970)");
+    }
+
+    [TestMethod]
     public void AnItemOfTheMapIsNamedByItsOwnDescriptionOnceTheSessionMarkedItIdentified()
     {
         AreaObjectRecord Item(int index, int complexity, int flags) => Row(index, 14, 0, Field(ObjectDisplayName.DescriptionSlot, 102), Field(ObjectDisplayName.ItemUnknownDescriptionSlot, 101),

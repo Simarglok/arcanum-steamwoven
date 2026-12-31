@@ -67,7 +67,7 @@ the saved timing. The new danger bit CHECK_WEAPON (`DangerFlags.CheckWeapon`, NP
 | ID | Original 1.0.7.4 (switch on) | Steamwoven | Switch |
 | --- | --- | --- | --- |
 | CL5 | The gate's blindness, crippling and stun recoveries write back the critter flags read before the pass's combat scripts, undoing a change those scripts made in the same pass (latent). | Each write clears only its own bits of the current flags. | `CombatAnomalyProfile.GateRecoveryWritesStaleFlags` |
-| OQ2 | AI ticks are not saved; a load wakes every NPC again. | Saved ticks restore with their timing. | `GameEventQueueProfile.RebuildOnLoad` |
+| OQ2 | AI ticks are not saved; a load wakes every NPC again. | Saved ticks restore with their timing; on a map with a sector cache they end when it opens, and the fold of a sector gives the next one ([R6846-5](../research/ledger/ARC-WORLD-6846.md)). | `GameEventQueueProfile.RebuildOnLoad` |
 
 CL1 (a stunned NPC never acts, also on the pass that clears the stun) and CL2 (the full re-wield clears "check weapon" too)
 follow the original in both settings; P5 (the combat scripts on every pass) is kept.

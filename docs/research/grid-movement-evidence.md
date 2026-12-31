@@ -5,7 +5,7 @@
 **Project policy/status**: one source-specification candidate, not production
 movement or real-data admission. The [grid movement runtime](../world/grid-movement-runtime.md)
 holds the ratified P1–P8 policy; its independently authored
-[synthetic worksheet](../../tools/research/grid_movement_probe.py) exercises
+[synthetic worksheet](https://github.com/Simarglok/arcanum-steamwoven/blob/e68cd81c8eb722f4c5afce6259f96141953a5089/tools/research/grid_movement_probe.py) exercises
 exact/rational examples.
 Original runtime, source-to-original fidelity and UX comfort are **NOT_VERIFIED**.
 
@@ -108,8 +108,11 @@ frozen head** is mandatory; this implementation record is not a review verdict.
 Exact task/run/session/workspace/head/time/command/result logs are retained in
 ignored task-local storage and the native review handoff, outside sealed bundles.
 
+The worksheet `grid_movement_probe.py` left `tools/` with ARC-DEV-6166; it is in git at commit `e68cd81c8`:
+`$PROBES` in its commands is that commit's `tools/research` ([removed probes](method.md#removed-probes)).
+
 ```sh
-python3 -B tools/research/grid_movement_probe.py --self-test
+python3 -B "$PROBES/grid_movement_probe.py" --self-test
 git diff --check
 ```
 

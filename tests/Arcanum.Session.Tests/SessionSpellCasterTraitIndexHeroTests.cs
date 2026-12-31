@@ -54,7 +54,7 @@ public sealed partial class SessionSpellCasterTraitIndexTests
         Assert.AreEqual(40, owner.QueryHeroStoredResistance(0));
         Assert.AreEqual(-200, owner.QueryHeroStoredResistance(4), "the stored array keeps the value unclamped");
         // The sheet: the stored value is the base under the worn armour (none here) and the effects, cut to 0..95 (the poison bonus of constitution 4 is 0).
-        var (damage, magic) = owner.QueryHeroSheetResistances(EquipmentResistances.None, 4);
+        var (damage, magic) = owner.QueryHeroDisplayResistances(_ => true, 4);
         Assert.AreEqual((40, 50, 0, 0), (damage.Normal, damage.Fire, damage.Electrical, damage.Poison));
         Assert.AreEqual(0, magic);
         // The save of a spell reads the stored magic resistance (no effect changes it here).
@@ -64,7 +64,7 @@ public sealed partial class SessionSpellCasterTraitIndexTests
         var stale = owner.Version;
         Assert.AreEqual(GameSessionDisposition.Changed, owner.WriteHeroResistance(stale, 2, 7).Disposition);
         Assert.AreEqual(GameSessionDisposition.Changed, owner.WriteHeroResistance(owner.Version, 3, 9).Disposition);
-        var sheet = owner.QueryHeroSheetResistances(EquipmentResistances.None, 4).Damage;
+        var sheet = owner.QueryHeroDisplayResistances(_ => true, 4).Damage;
         Assert.AreEqual((7, 9), (sheet.Electrical, sheet.Poison), "index 2 is electrical and 3 is poison");
         Assert.AreEqual(GameSessionFailure.StaleVersion, owner.WriteHeroResistance(stale, 2, 8).Failure);
         Assert.AreEqual(GameSessionFailure.InvalidChangeKey, owner.WriteHeroResistance(owner.Version, 5, 1).Failure);

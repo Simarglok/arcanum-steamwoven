@@ -43,13 +43,40 @@ public static class SessionHeroLimits
 
 /// <summary>
 /// One item of the hero's starting kit: its saved kind (type, prototype wire number, numeric name class, description
-/// number). Only types a transfer admits are kit items (weapon, armour, food, scroll, written, generic); gold is
+/// number). Only types a transfer admits are kit items (weapon, ammunition, armour, food, scroll, written, generic); gold is
 /// <see cref="SessionHeroDefinition.Gold"/>, not an item.
 /// </summary>
 public sealed record SessionHeroKitItem(SessionItemKind Kind)
 {
     /// <summary>ARC-WORLD-085: the item's weight facts (its prototype's in a pre-made hero's kit); none weighs 0.</summary>
     public SessionItemWeight Weight { get; init; }
+
+    /// <summary>The item starts identified (item flag 0x1), as the original marks what a new character's background gives (0x4C26F0); the session keeps it as
+    /// its identified mark (<see cref="GameSessionOwner.QueryItemIdentified"/>).</summary>
+    public bool Identified { get; init; }
+
+    /// <summary>The units of an ammunition item; null for any other.</summary>
+    public SessionKitAmmunition? Ammunition { get; init; }
+
+    /// <summary>An item enters the kit as the original's insertion puts it into the hero's list (ledger AM1): ammunition grows the
+    /// pile of its prototype that is there, anything else comes last. False, with the kit as it was, for a pile past an int.</summary>
+    public static bool Add(List<SessionHeroKitItem> kit, SessionHeroKitItem item)
+    {
+        ArgumentNullException.ThrowIfNull(kit);
+        ArgumentNullException.ThrowIfNull(item);
+        var at = item.Ammunition is null ? -1 : kit.FindIndex(held => held.Ammunition is not null && held.Kind.Prototype == item.Kind.Prototype);
+        if (at < 0) { kit.Add(item); return true; }
+        var (pile, units) = (kit[at].Ammunition!.Value, item.Ammunition!.Value.Units);
+        if ((long)pile.Units + units > int.MaxValue) return false;
+        kit[at] = kit[at] with { Ammunition = pile with { Units = pile.Units + units } };
+        return true;
+    }
+}
+
+/// <summary>The ammunition type (0..3, <see cref="SessionAmmoRecord"/>) and the units of a kit's ammunition pile.</summary>
+public readonly record struct SessionKitAmmunition(int AmmoType, int Units)
+{
+    public bool IsValid => AmmoType is >= 0 and < SessionAmmoRecord.AmmoTypes && Units >= 0;
 }
 
 /// <summary>
@@ -306,9 +333,8 @@ internal sealed class HeroDomain
     }
 
     /// <summary>The DLG reply-eligibility facts of this hero (see <see cref="GameSessionOwner.QueryHeroDialogFacts"/>).</summary>
-    internal DialogPcFacts DialogFacts()
+    internal DialogPcFacts DialogFacts(CharacterStatsSnapshot snapshot)
     {
-        var snapshot = Stats.Query(new(0)).Snapshot!;
         var gender = State.Gender == CharacterGender.Female ? DialogPcGender.Female : DialogPcGender.Male;
         return new(gender, snapshot.GetEffective(CharacterStat.Intelligence), false, SourceRace(State.Race));
     }

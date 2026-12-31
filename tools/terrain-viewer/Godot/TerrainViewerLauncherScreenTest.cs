@@ -178,7 +178,7 @@ public partial class ViewerToolsApp
     {
         show(); await stage.Frames(4);
         require(stage.Focus is { Spot: LauncherSpot.Play } && stage.Page.CanPlay, "a game that is ready: the focus is on Play: " + stage.Focus);
-        var facts = stage.Panel._view.FindChild("Facts", true, false).GetChildren().OfType<HBoxContainer>().Select(row => ((Label)row.GetChild(0)).Text).ToArray();
+        var facts = stage.Panel._view.FindChild("Facts", true, false).ChildList().OfType<HBoxContainer>().Select(row => ((Label)row.GetChild(0)).Text).ToArray();
         require(facts.SequenceEqual(["Build", "HD", "Rules", "Window", "Game folder"]), "beside it stands what Play starts: " + string.Join(", ", facts));
         await stage.Press(JoyButton.A);
         require(stage.Asked.SequenceEqual(["play"]), "one A plays: " + string.Join(", ", stage.Asked));
@@ -301,7 +301,7 @@ public partial class ViewerToolsApp
         await stage.Press(JoyButton.B);
         require(panel.PageShown == LauncherPage.Game && stage.Focus is { Line.Id: LauncherLineId.SteamCopy }, "B leads back to the line that opened them: " + stage.Focus);
         // The signs at the ends of the pages are the pad's or the keys', and keep their places.
-        string Sides() => string.Join(' ', view.FindChild("Tabs", true, false).GetChildren().OfType<PanelContainer>().Select(sign => (sign.Modulate.A > 0 ? "" : "no ") + ((Label)sign.FindChildren("*", nameof(Label), true, false)[0]).Text));
+        string Sides() => string.Join(' ', view.FindChild("Tabs", true, false).ChildList().OfType<PanelContainer>().Select(sign => (sign.Modulate.A > 0 ? "" : "no ") + sign.Descendants<Label>()[0].Text));
         require(Sides() == "LB RB", "LB and RB stand beside the pages: " + Sides());
         panel.Open(LauncherPage.Advanced); await stage.Frames();
         require(Sides() == "LB no RB", "nothing after the last page: " + Sides());
@@ -482,7 +482,7 @@ public partial class ViewerToolsApp
         if (page.Page == LauncherPage.Play)
             require(view.Rows.Count(row => row.Key.Spot == LauncherSpot.Sentence) == page.Sentences.Count && view.Row(new(LauncherSpot.Play)) is not null == page.CanPlay, $"the sentences and Play are drawn ({at})");
         var (tall, screen) = (LetterHeight(), new Rect2(Vector2.Zero, size).GrowIndividual(-(float)panel.Look.Side * scale + 1, panel.Look.Television ? -54 * scale + 1 : 0, -(float)panel.Look.Side * scale + 1, panel.Look.Television ? -54 * scale + 1 : 0));
-        foreach (var label in view.FindChildren("*", nameof(Label), true, false).OfType<Label>().Where(label => label.IsVisibleInTree() && label.Text.Trim().Length > 0))
+        foreach (var label in view.Descendants<Label>().Where(label => label.IsVisibleInTree() && label.Text.Trim().Length > 0))
         {
             var (needs, rect) = (label.GetMinimumSize(), label.GetGlobalRect());
             require(needs.X <= label.Size.X + 1 && needs.Y <= label.Size.Y + 1, $"'{label.Text}' is not cut: needs {needs}, has {label.Size} ({at})");
@@ -505,7 +505,7 @@ public partial class ViewerToolsApp
         // The parts that stand beside each other on one line.
         Rect2 Ink(string name, bool right) { var label = (Label)view.FindChild(name, true, false); var (rect, width) = (label.GetGlobalRect(), label.GetMinimumSize().X); return new(right ? rect.End.X - width : rect.Position.X, rect.Position.Y, width, rect.Size.Y); }
         require(((Control)view.FindChild("Tabs", true, false)).GetGlobalRect().End.X < Ink("Title", true).Position.X, $"the pages leave the title free ({at})");
-        var first = view.FindChild("Prompts", true, false).GetChildren().OfType<Control>().FirstOrDefault();
+        var first = view.FindChild("Prompts", true, false).ChildList().OfType<Control>().FirstOrDefault();
         require(first is null || first.GetGlobalRect().Position.X > ((Control)view.FindChild("BuildInfo", true, false)).GetGlobalRect().End.X, $"the prompts leave the name of the build free ({at})");
 
         static ScrollContainer? Above(Node node) { for (var up = node.GetParent(); up is not null; up = up.GetParent()) if (up is ScrollContainer scroll) return scroll; return null; }
@@ -515,7 +515,7 @@ public partial class ViewerToolsApp
     private static float LetterHeight()
     {
         var text = TextServerManager.GetPrimaryInterface();
-        var font = ThemeDB.FallbackFont.GetRids()[0];
+        var font = ThemeDB.FallbackFont.FindVariation(new());
         var size = new Vector2I(100, 0);
         float Edge(char letter, bool bottom)
         {

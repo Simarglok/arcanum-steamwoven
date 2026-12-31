@@ -132,6 +132,8 @@ public partial class TerrainViewerApp
 
     private protected void ProcessNpcChangeOfPlace(AreaAiHost host)
     {
+        // A script may send the critter it made to another map in the same run: it gets its goods first (ARC-WORLD-6874).
+        if (host.NpcChangeOfPlaceWaits) TakeCreatedInventories(host.Session, now: true);
         // ARC-DEV-4418: the decision is Arcanum.World's AreaMapChange.ProcessNpc (the quest kit pings the same); the viewer binds the group and refreshes after it.
         var change = AreaMapChange.ProcessNpc(MapLive(), host, MapListedNow, LogChangeOfPlace);
         var request = change.Request;
@@ -149,6 +151,7 @@ public partial class TerrainViewerApp
                 return;
             case AreaMapChange.NpcChangeKind.PlacedByScript:
                 GD.Print($"ARC-WORLD-1837 script-teleport-done npc={request!.Entity} cell={request.Destination.X},{request.Destination.Y} placed={change.Placed}");
+                if (change.LeftWindow) RebindAreaCompanions("a companion was sent out of the window");
                 RefreshAreaStatus();
                 return;
             case AreaMapChange.NpcChangeKind.Homecoming:

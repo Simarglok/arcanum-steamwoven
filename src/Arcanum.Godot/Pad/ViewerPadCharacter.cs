@@ -35,7 +35,7 @@ internal sealed class ViewerPadCharacter(IViewerPadSheetHost client, PadMeasure 
     private object? Revision => !creation ? client.SheetStamp : Editor is { } editor ? PadHeroPages.StampOf(editor.Draft) : null;
 
     public object? Stamp => Revision is { } revision ? (revision, Person, client.SheetTexts, client.SheetSkillTexts, client.SheetSpells) : null;
-    public PadHeroPages? Hero => Person is not null ? null : !creation ? client.SheetPages : Editor is { } editor ? PadHeroPages.Of(editor.Draft, Texts, client.SheetSkillTexts) : null;
+    public PadHeroPages? Hero => Person is not null ? null : !creation ? client.SheetPages : Editor is { } editor ? PadHeroPages.Of(editor.Draft, Texts, client.SheetSkillTexts, AreaWornIdentity.Marked(editor.Draft)) : null;
     public PointChange? Point(AdvancementTrack track, int index, bool spend) => Person is not null ? null : creation ? Editor?.Draft.QueryHeroPoint(track, index, spend) : client.SheetPoint(track, index, spend);
     public AreaNpcSheetPages? Person => creation ? null : client.SheetPerson;
     public AreaCharacterSheetTexts Texts => client.SheetTexts;

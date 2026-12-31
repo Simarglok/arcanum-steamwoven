@@ -29,9 +29,6 @@ public partial class TerrainViewerApp
     {
         if (_createdPrototypeRead is not { } read || _inventoryHost is not { } inventory) return;
         var critters = CreatedCrittersOf(session, read);
-        // ARC-DEV-371: the hero left the map these critters were made on: the original's encounter creatures are destroyed when their sector is no longer loaded, and a map change unloads them all.
-        if (_createdCrittersMap != 0 && _createdCrittersMap != CurrentAreaMap && _createdCritters.Of(session) is not null)
-            DestroyEncounterCritters(session, new SessionMapId(_createdCrittersMap), "left-map");
         var revision = session.Version.Revision;
         if (revision == _createdCrittersRevision && ReferenceEquals(_createdCrittersHost, ObjectMark.Of(host)) && _createdCrittersMap == CurrentAreaMap) return;
         _createdCrittersRevision = revision; _createdCrittersHost = ObjectMark.Of(host); _createdCrittersMap = CurrentAreaMap;
@@ -67,7 +64,7 @@ public partial class TerrainViewerApp
 
     // ARC-DEV-386 (E1-c4, OM16, RK14): the critters a script created whose inventory is not generated yet. The original's create finish runs the restock body at once (a living NPC with an inventory source and
     // no PC leader gets its goods); the viewer queues the entity from the script's callback and generates from the frame (the restock host needs the barter data, which loads in the background, and the
-    // call is the session's, never made from inside a run's callback). A critter the session no longer holds, or one of a map left, is dropped; a save takes it before it captures, or is refused (ARC-SCRIPT-3613).
+    // call is the session's, never made from inside a run's callback). A critter the session no longer holds is dropped; a save takes it before it captures, or is refused (ARC-SCRIPT-3613), and a change of map of the hero or an NPC takes it before anyone leaves (ARC-WORLD-6874).
     private protected readonly SortedSet<string> _createdInventoryPending = new(StringComparer.Ordinal);
 
     private ObjectMark? _createdInventorySession;
@@ -82,8 +79,9 @@ public partial class TerrainViewerApp
         if (beforeLeader) _createdInventoryBeforeLeader.Add(entity);
     }
 
-    /// <summary>Generates the inventory of each queued created critter once the restock host is ready (the barter data loaded or failed); one regeneration per critter, logged.</summary>
-    private void TakeCreatedInventories(GameSessionOwner session)
+    /// <summary>Generates the inventory of each queued created critter once the restock host is ready (the barter data loaded or failed); one regeneration per critter, logged. <paramref name="now"/>: what follows
+    /// cannot wait for a later frame (a save, the hero or a critter leaves the map), so barter data that still load are waited for when a critter is queued.</summary>
+    private void TakeCreatedInventories(GameSessionOwner session, bool now = false)
     {
         // A replaced session (a load) has none of the queued critters: the queue and the results belong to one session.
         if (!ReferenceEquals(_createdInventorySession, ObjectMark.Of(session))) { _createdInventorySession = ObjectMark.Of(session); _createdInventoryPending.Clear(); _createdInventoryBeforeLeader.Clear(); _createdInventoryDone.Clear(); }
@@ -93,6 +91,7 @@ public partial class TerrainViewerApp
             _createdInventoryPending.Add(generated);
             if (session.QueryCreatedObject(generated) is { } made) GD.Print($"ARC-WORLD-1157 generator-made entity={generated} map={made.Map.RuntimeMap} cell={made.Cell.X},{made.Cell.Y} slot={session.QueryGeneratorCopy(generated)?.ToString() ?? "-"}");
         }
+        if (now && _createdInventoryPending.Count > 0) FinishBarterData();
         if (_createdInventoryPending.Count == 0 || RestockHostNow() is not { } restock || _inventoryHost is not { } inventory || _createdPrototypeRead is not { } read) return;
         // The resolver answers the restock host for a critter created since the last sync.
         var map = new SessionMapId(CurrentAreaMap);
@@ -131,17 +130,6 @@ public partial class TerrainViewerApp
             var destroyed = session.DestroyCreatedObject(session.Version, gone, scripts: _inventoryHost?.ItemScripts(session));
             PostScriptLines(destroyed.Messages);
             GD.Print($"ARC-DEV-371 encounter-creature-destroyed entity={gone} disposition={destroyed.Disposition} failure={destroyed.Failure}");
-        }
-    }
-
-    /// <summary>The critters of <paramref name="map"/> that carry the encounter flag are destroyed in the session.</summary>
-    private void DestroyEncounterCritters(GameSessionOwner session, SessionMapId map, string why)
-    {
-        foreach (var made in session.QueryCreatedObjects(map).Where(o => o.Kind == SessionCreatedKind.Critter && (session.QueryObjectFlags(o.Entity).CritterSet & SessionCreatedObject.EncounterCritterFlag) != 0).ToArray())
-        {
-            var destroyed = session.DestroyCreatedObject(session.Version, made.Entity, scripts: _inventoryHost?.ItemScripts(session));
-            PostScriptLines(destroyed.Messages);
-            GD.Print($"ARC-DEV-371 encounter-creature-destroyed entity={made.Entity} why={why} disposition={destroyed.Disposition} failure={destroyed.Failure}");
         }
     }
 
@@ -239,8 +227,7 @@ public partial class TerrainViewerApp
         // Not yet part of the group: nothing to record for it, and nothing to rebuild when none is wanted and none was built.
         _createdCompanionLooked = wanted;
         if (wanted.Item3.Length == 0 && looked0 is null) return;
-        RecordAreaCompanions("created companions changed");
-        BindAreaCompanions();
+        RebindAreaCompanions("created companions changed");
     }
 
     /// <summary>The companion templates of the created critters of the shown map that are in the party, each with the frames its body draws (see <see cref="SyncCreatedCompanions"/>). Empty until the art, the prototypes
@@ -267,7 +254,7 @@ public partial class TerrainViewerApp
     private IReadOnlyList<AreaAiNpc> MapNpcs()
     {
         if (_areaSession is not { } session || _inventoryHost?.Maps.FirstOrDefault(m => m.RuntimeMap == CurrentAreaMap) is not { } map) return [];
-        var companions = (_areaCompanions?.Companions.Select(c => c.Key) ?? []).Concat(_areaCompanions?.Absent ?? new HashSet<AreaObjectKey>()).ToHashSet();
+        var companions = _areaCompanions?.HeldRows(session) ?? [];
         return [.. WorldAssembly.AiRoster(session, map, companions), .. _createdPrototypeRead is { } read ? CreatedCrittersOf(session, read).Npcs(new SessionMapId(CurrentAreaMap)) : []];
     }
 

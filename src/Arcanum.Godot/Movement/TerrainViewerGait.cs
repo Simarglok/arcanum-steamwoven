@@ -49,8 +49,6 @@ public partial class TerrainViewerApp
     /// <summary>The stick (a project input): the default gait, without Ctrl.</summary>
     private void SetStickGait() => SetWorldGait(EffectiveAlwaysRun(false) ? MovementGait.Run : MovementGait.Walk, "stick");
 
-    private protected bool _stickHeld;
-
     private void SetWorldGait(MovementGait gait, string origin)
     {
         if (_worldGait != gait || _gaitOrigin != origin) GD.Print($"ARC-WORLD-020 gait={gait} via={origin}");
@@ -94,21 +92,4 @@ public partial class TerrainViewerApp
         + $"current gait {_worldGait} ({_gaitOrigin}){StealthSummary()}{(_prowlNotice is null ? "" : " | " + _prowlNotice)}";
 
     private string GaitHudStatus() => $"Gait: {GaitSummary()} | Hero body: {_heroBodyStatus}";
-}
-
-/// <summary>The Always Run option (ARC-WORLD-020): the original's <c>always run</c> line (0 or 1, default 0) of the one settings file
-/// (ARC-UI-1130, <see cref="ViewerSettingsConfig"/>, once <c>user://always_run_v1.json</c>). <c>ALWAYS_RUN_TEST_PATH</c> names a settings file
-/// for tests; an automated run without it has no file at all.</summary>
-public sealed class AlwaysRunSettingsStore
-{
-    public const string TestVariable = "ALWAYS_RUN_TEST_PATH";
-    private readonly string? _path;
-
-    public AlwaysRunSettingsStore(bool automated) => _path = ViewerSettingsFile.Choose(TestVariable, automated);
-
-    public bool Persistent => _path is not null;
-
-    public bool Load() => _path is not null && ViewerSettingsConfig.ReadAlwaysRun(ArcanumConfig.Read(_path));
-
-    public bool Save(bool value) => _path is not null && ArcanumConfig.Save(_path, ViewerSettingsConfig.AlwaysRunChanges(value)) == ArcanumConfigSaveStatus.Saved;
 }

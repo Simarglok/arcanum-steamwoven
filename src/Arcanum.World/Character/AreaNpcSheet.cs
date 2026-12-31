@@ -1,3 +1,4 @@
+using Arcanum.Data.Area;
 using Arcanum.Data.Combat;
 using Arcanum.Data.Magic;
 using Arcanum.Data.Messages;
@@ -26,20 +27,25 @@ public sealed record AreaNpcSheetPages(string Entity, AreaCharacterSheetView Vie
 /// <summary>
 /// ARC-UI-088: builds an NPC's sheet from what the viewer has of it: its stored fields (<see cref="CombatFields"/>: the name's critter record,
 /// experience, alignment, gender, stored resistances), its sheet as the session saved it or its map data loads it (level, points, stats, skills,
-/// spell book, degrees; <see cref="AreaAdvancement.Npc"/>) with its effects' changes, and its life. Every mismatch with the original's sheet
-/// (the worn armour's resistances, the portrait) is listed in the ledger (CHW24). Godot-free.
+/// spell book, degrees; <see cref="AreaAdvancement.Npc"/>) with its effects' changes, and its life. What the original's
+/// sheet of an NPC shows is in the ledger (CHW24). Godot-free.
 /// </summary>
 public static class AreaNpcSheet
 {
     // The original's stat numbers of the stored base stats (obj_f_critter_stat_base_idx).
     private const int ExperienceStat = 18, GenderStat = 26;
 
+    /// <summary>The name the sheet prints: the NPC's own description, whether the hero has met it or not. The original's sheet asks the name with the shown critter as its own viewer (0x55A240 calls 0x441B60),
+    /// and a critter always knows itself (0x45F970). Null when the description is empty.</summary>
+    public static string? NameOf(AreaObjectRecord row, ObjectDescriptionCatalog? catalog) => AreaHoverIndex.Text(row, catalog, CritterRecognition.Recognized);
+
     /// <summary>The sheet of an NPC, or null when its fields give no admissible sheet.</summary>
     /// <param name="loaded">The NPC's sheet and effects as <see cref="AreaAdvancement.Npc(GameSessionOwner, string, CombatFields, Func{int, Arcanum.Data.Characters.EffectRule})"/> reads them now (ARC-COMBAT-5703: under the effect list and poison the session holds, so the skills page shows the fight's levels); the session's saved record replaces the sheet.</param>
     /// <param name="life">The NPC's current and maximum hit points and fatigue (null: its hit and fatigue points show 0).</param>
+    /// <param name="worn">The items the NPC wears now (<see cref="AreaCombatHost.Worn(GameSessionOwner, string)"/>), which the resistance lines count; null when no host lists it.</param>
     /// <param name="storedPortrait">ARC-UI-1791: the NPC's stored portrait number (null none); the slot shows it only when the local PC leads the NPC, else the icon (ledger CHW25).</param>
     public static AreaNpcSheetPages? Build(GameSessionOwner session, string name, CombatFields fields, (SessionNpcAdvancement Loaded, AdvancementModifiers Modifiers) loaded,
-        AreaLife? life, SkillTexts? skillTexts, MesTextProfile profile, int? storedPortrait = null)
+        AreaLife? life, IReadOnlyList<AreaNpcWornItem>? worn, SkillTexts? skillTexts, MesTextProfile profile, int? storedPortrait = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(fields);
@@ -57,7 +63,10 @@ public static class AreaNpcSheet
         var table = session.Experience?.Levels;
         // ARC-COMBAT-5647: the stat lines are the fight's own read (the original has one stat getter, 0x4B0490): the saved sheet under the session's effect list, else the stored one, with every change of a derived stat
         // (encumbrance's speed), in the NPC's life state now (poison, crippled legs), sector and Tempus Fugit's change. A critter the combat cannot build keeps its sheet under the loaded changes.
-        var fighter = SessionCritterCombat.From(entity, fields).Combat is { } built ? session.Levelled(built) : null;
+        // A worn item the combat refuses leaves the NPC without its armour, never without its other lines.
+        worn ??= [];
+        var fighter = (SessionCritterCombat.FromWorn(entity, fields, worn.Select(item => KeyValuePair.Create(item.Slot, item.Fields))).Combat ?? SessionCritterCombat.From(entity, fields).Combat) is { } built
+            ? session.Levelled(built) : null;
         var state = fighter is null ? default : session.QueryLife(fighter.Target).View?.Record.State ?? fighter.Loaded;
         var stats = fighter?.Stats(state);
         int Effective(CharacterStat stat) => stats?.GetEffective(stat) ?? AutoLevelRules.EffectiveStat(sheet, modifiers, stat);
@@ -78,16 +87,15 @@ public static class AreaNpcSheet
         var aptitude = stats?.GetEffective(CharacterStat.MagickTechAptitude) ?? AutoLevelRules.DerivedStat(sheet, modifiers, CharacterStat.MagickTechAptitude, sectorAptitude: session.NpcSectorAptitude?.Invoke(entity) ?? 0);
         // ARC-COMBAT-5721 (0x55EC90, ledger CS7, AP5): the value the follow checks read, the NPC's effect list over its stored alignment.
         var alignment = AreaAiHost.AlignmentUnder(critter, fighter is null ? null : session.QueryNpcEffects(fighter.Target));
-        // The stored resistances (normal, fire, electrical, poison, magic) and the constitution bonus, as 0x43D6D0 shows them; the worn armour of an NPC is not read (CHW24).
+        // The resistances in their display form (0x43D6D0), the same read as the doll's armour rating, 0 to 95 but for a monstrous NPC. A critter the combat cannot build shows its stored ones
+        // (normal, fire, electrical, poison, magic) with the constitution bonus.
         var resist = fields.Object.Resistances;
-        int Resist(int index) => index < resist.Count ? resist[index] : 0;
-        // ARC-UI-1145: under the NPC's effect list as the combat reads it (the session's, else the map data's when the host gave the rules, GameSessionOwner.WithNpcEffects): the resistance
-        // changes. The poison bonus reads the sheet's own effective constitution, the one its Constitution row shows. A critter the combat cannot build keeps the stored lines.
-        var constitution = Effective(CharacterStat.Constitution);
+        int Resist(int index) => index < resist.Count ? Math.Clamp(resist[index], -CombatantRules.MaxValue, CombatantRules.MaxValue) : 0;
         var (shown, magick) = fighter is not null
-            ? fighter.SheetResistances(constitution, Resist(4))
-            : (CombatantRules.Resistances(new(Resist(0), Resist(3), Resist(2), Resist(1)), EquipmentResistances.None, constitution, sheet.Monstrous), Resist(4));
-        AreaSheetValue Resistance(string label, int value) => new(label, Math.Clamp(value, 0, AreaCharacterSheet.MaxResistance));
+            ? fighter.DisplayResistances(state, Resist(4), AreaWornIdentity.Of(session, worn))
+            : (CombatantRules.Resistances(new(Resist(0), Resist(3), Resist(2), Resist(1)), EquipmentResistances.None, Effective(CharacterStat.Constitution), sheet.Monstrous),
+                CombatantRules.MagicResistance(Resist(4), 0, sheet.Monstrous, []));
+        AreaSheetValue Resistance(string label, int value) => new(label, value);
         var resistances = new[]
         {
             Resistance("Normal", shown.Normal), Resistance("Magick", magick), Resistance("Fire", shown.Fire),

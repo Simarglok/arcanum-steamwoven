@@ -12,7 +12,7 @@ namespace Arcanum.Session;
 /// The host builds it from the item's data, for an original item with <see cref="SessionEquipmentFacts.FromCombatFields"/> or, with
 /// the facts the best-item choice reads too, <see cref="SessionEquipmentFacts.Wearable"/>. <see cref="Worth"/>,
 /// <see cref="IdentifiedFlag"/>, <see cref="Throwable"/> and <see cref="Weight"/> (the item's effective weight) are read only by
-/// <see cref="GameSessionOwner.EquipBest"/> (ARC-WORLD-034); <see cref="UseArt"/> only by the host's body art (ARC-WORLD-112) and art check (ARC-RENDER-5417).
+/// <see cref="GameSessionOwner.EquipBest"/> (ARC-WORLD-034), the flag beside the session's own mark (<see cref="GameSessionOwner.QueryItemIdentified"/>); <see cref="UseArt"/> only by the host's body art (ARC-WORLD-112) and art check (ARC-RENDER-5417).
 /// </summary>
 public sealed record SessionWearableItem(SessionItemKind Kind, IReadOnlyList<int> ScriptPoints, bool HasItemSpells, EquipmentItem Item)
 {
@@ -641,7 +641,7 @@ public sealed partial class GameSessionOwner
     private SessionItemFacts CarriedFacts(string entity, int complexity = 0) => new(HeldKind(entity)!.Value, 0, complexity, -1, null, []);
 
     private int HeroAptitude() =>
-        Math.Clamp(_hero!.Stats.Query(HeroStatContext()).Snapshot!.GetEffective(CharacterStat.MagickTechAptitude), EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude);
+        Math.Clamp(_heroStats.Now()!.GetEffective(CharacterStat.MagickTechAptitude), EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude);
 
     /// <summary>The hero as a wearer: race, gender, aptitude, the crippled arms of its life state, (ARC-WORLD-069) the Magick Allergy
     /// background and (ARC-MAGIC-5530, EQ1) whether its spell flags hold a polymorph or a "body of" form, which wears nothing. The hero has no unique art.</summary>

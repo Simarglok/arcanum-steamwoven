@@ -348,13 +348,15 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
 
     /// <summary>
     /// ARC-DEV-359 (E1-c, TM4): the critters the session created on this host's map, as the host runs them: a critter new to the host joins its NPCs (stands where the session recorded it, else on its
-    /// creation cell, as a host built for it would put it) and gets its heartbeat chain, the delayed first tick a created NPC gets (<see cref="SessionAiTickStart.Delayed"/>, no sector gate: a chain starts at creation);
+    /// creation cell, as a host built for it would put it) and gets its heartbeat chain, the delayed first tick a created NPC gets (<see cref="SessionAiTickStart.Delayed"/>, a chain starts at creation, which loads the sector it stands in; one found at the first sync in a sector that is not loaded waits for its fold);
     /// a critter this host ran that the list no longer holds (the session destroyed it) is dropped: its goal runs end at the highest level, its mover goes and it is no NPC of the host; one that joined the party leaves the NPCs the same way with its runs going on. A row of another
     /// map is skipped. Called whenever the session's created critters change (the viewer's frame, a load); a list with nothing new and nothing gone changes nothing. Answers the critters added.
     /// </summary>
     public int SyncCreated(IReadOnlyList<AreaAiNpc> created)
     {
         ArgumentNullException.ThrowIfNull(created);
+        var met = !_createdSynced;
+        _createdSynced = true;
         // A created critter that joined the party is run as a follower (Rebind takes followers out of the NPCs): it is no NPC of this list.
         var wanted = created.Where(npc => npc.Row.Key.RuntimeMap == _scene.RuntimeMap && !_followers.ContainsKey(npc.Entity)).GroupBy(npc => npc.Entity, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
         var changed = false;
@@ -384,9 +386,14 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         }
         foreach (var entity in _createdUnticked.ToArray())
         {
-            if (!_created.Contains(entity) || _session.QueryAiTick(entity) is not null || Life(entity) is null) { _createdUnticked.Remove(entity); continue; }
+            // One this host finds at its start (a load, a return) in a sector that is not loaded waits for the fold as a map NPC does (ScheduleTicks): its tick would find no sector and destroy an encounter creature (ledger R6846-5).
+            if (!_created.Contains(entity) || _session.QueryAiTick(entity) is not null || Life(entity) is null || met && !SectorLoaded(entity)) { _createdUnticked.Remove(entity); continue; }
             var result = _session.ScheduleAiTick(_session.Version, new SessionAiTickRequest { Entity = entity, Start = SessionAiTickStart.Delayed, DistanceToPc = DistanceToPc(entity) });
-            if (result.Disposition != GameSessionDisposition.Rejected) _createdUnticked.Remove(entity);
+            // Refused inside an event pass: the next sync asks again.
+            if (result.Disposition == GameSessionDisposition.Rejected) continue;
+            // One made in play loads its sector by being put there, and the fold's immediate tick takes the place of this one (0x442260, ledger R6846-5).
+            if (!SectorLoaded(entity) && Tile(entity) is { } at) TouchArrival(at);
+            _createdUnticked.Remove(entity);
         }
         return added.Count;
     }
@@ -431,6 +438,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
         && (_session.QueryObjectFlags(npc).Critter(unchecked((int)(Fields(npc)?.Critter?.Flags ?? 0))) & SessionCreatedObject.EncounterCritterFlag) != 0;
 
     private readonly List<string> _destroyedCreated = [];
+
+    // Whether the created critters were synced before: those of the first sync were there before this host.
+    private bool _createdSynced;
 
     /// <summary>ARC-DEV-371: the created critters an AI tick destroyed since the last call (an encounter creature left without a next tick), in order; the caller destroys them in the session
     /// (<see cref="GameSessionOwner.DestroyCreatedObject"/>), after which <see cref="SyncCreated"/> drops them.</summary>

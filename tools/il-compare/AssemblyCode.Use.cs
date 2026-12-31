@@ -104,7 +104,7 @@ internal sealed partial class AssemblyCode
     public string ParameterName(MethodDefinitionHandle method, int number) => _md.GetMethodDefinition(method).GetParameters().Select(_md.GetParameter).Where(p => p.SequenceNumber == number).Select(p => S(p.Name)).FirstOrDefault() ?? $"parameter {number}";
 
     /// <summary>The members of a type that others can use: its methods, properties, fields and events, and as one without a name each interface it extends.</summary>
-    /// <param name="given">For what a class is given: with its constructors, and without static methods, which hold nothing.</param>
+    /// <param name="given">For what a class is given: with its constructors, and static methods that make one of it by their name with <see cref="Making"/>.</param>
     /// <param name="opened">Private methods and fields that others use all the same: a planned cut would have to open them.</param>
     public IEnumerable<OpenMember> Open(string name, bool given, (IReadOnlySet<MethodDefinitionHandle> Methods, IReadOnlySet<string> Fields)? opened = null)
     {
@@ -142,7 +142,6 @@ internal sealed partial class AssemblyCode
             if (Closed(h) && !(special && closed) || _attributes[h].Any(a => _names.Member(_md.GetCustomAttribute(a).Constructor).Contains("CompilerGeneratedAttribute", StringComparison.Ordinal)) || (method.Attributes & MethodAttributes.SpecialName) != 0 && !(special && given)) continue;
             var signature = method.DecodeSignature(_names, null);
             var makes = given && !signature.Header.IsInstance && signature.ReturnType.TrimEnd('&') is var made && (made == name || made.StartsWith($"{name}<", StringComparison.Ordinal));
-            if (given && !signature.Header.IsInstance && !makes) continue;
             yield return new(special ? "constructor" : makes ? $"{Making}{S(method.Name)}" : S(method.Name), false, true, [.. signature.ParameterTypes.SelectMany((p, i) => Typed(ParameterName(h, i + 1), p, method.GetGenericParameters()))],
                 [.. signature.ParameterTypes.Where(p => p.EndsWith('&')).Prepend(signature.ReturnType).SelectMany(p => Typed("", p, method.GetGenericParameters())).Select(p => p.Item2)], At: new(this, h));
         }

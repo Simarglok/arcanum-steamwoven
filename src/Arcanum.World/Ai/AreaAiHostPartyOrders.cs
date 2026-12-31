@@ -300,7 +300,7 @@ public sealed partial class AreaAiHost
     // The effective charisma of a critter this host can read: the hero's, or an NPC's under its effects in its life state (any life status: the getters 0x4B0490 → 0x4B0740 test the object type and the stat only).
     private int? CharismaOf(string critter)
     {
-        if (critter == Pc) return _session.QueryHeroStats(new(0))?.Snapshot?.GetEffective(CharacterStat.Charisma);
+        if (critter == Pc) return _session.QueryHeroStats()?.GetEffective(CharacterStat.Charisma);
         return Build(critter) is { } build && LifeState(critter) is { } state ? build.EffectiveStat(CharacterStat.Charisma, state) : null;
     }
 

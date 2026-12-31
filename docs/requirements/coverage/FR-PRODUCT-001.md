@@ -24,7 +24,7 @@ Status raised by ARC-RES-5366: the viewer is the host now.
 
 ## Left
 
-The launcher names monitors on macOS only; elsewhere the list says "Monitor N" ([#5796](https://github.com/Simarglok/arcanum-steamwoven/issues/5796)).
+The launcher names monitors on macOS and Windows (ARC-UI-5796, `LauncherWindowsMonitorsTests`); elsewhere the list says "Monitor N". Two real monitors on Windows are a step of the owner's recheck list.
 
 Smoothness at fractional scales is [#3025](https://github.com/Simarglok/arcanum-steamwoven/issues/3025); readability on a real handheld screen is [#1174](https://github.com/Simarglok/arcanum-steamwoven/issues/1174); the kit parts of the Steamwoven interface still missing are the epics [#3544](https://github.com/Simarglok/arcanum-steamwoven/issues/3544), [#3545](https://github.com/Simarglok/arcanum-steamwoven/issues/3545) and [#3546](https://github.com/Simarglok/arcanum-steamwoven/issues/3546).
 

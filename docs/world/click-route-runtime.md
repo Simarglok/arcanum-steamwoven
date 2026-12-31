@@ -382,23 +382,20 @@ client answers through `IObjectPressPort`, each branch beside what it does.
 - Picking: `tests/Arcanum.World.Tests/AreaCellPickingTests.cs` (diamond
   centre against `TerrainGeometry`, inside/outside each edge, the actor foot anchor
   on the left vertex, non-finite and far points).
-- Native synthetic AREA probe (`ARC_AREA_GRID_PROBE=1`, see the
+- Viewer self-test, stage `AreaGrid` (every run, also headless; see the
   [area viewer](../rendering/area-viewer.md)): `ARC-WORLD-007 AREA route
-  synthetic PASS` over the strict owner fixture: a detour around the blocker at
+  synthetic PASS` over the strict owner fixture, the walk stepped by the goal table: a detour around the blocker at
   (5,1) from an off-centre click, a new click mid-step (the started step completes),
-  the same goal kept, a stick takeover in the route's own direction, a click observed
-  just before a stick release (no route step is cancelled), the palette stop
+  the same goal kept, a stick takeover (he walks the stick's way and stands when it is let go), the palette stop
   (step ends at its centre, a click under the palette is ignored), an occupied goal
-  (since ARC-WORLD-073 the straight retry `ROUTE_STRAIGHT_RETRY` whose first step the source refuses, so the route
-  stops `ROUTE_STEP_DENIED` with no step; the probe expected the older `ROUTE_NOT_FOUND` until ARC-INPUT-004, hidden
-  behind its earlier palette-chord failure), and native dispatch (a ground click through
-  `SubViewport.PushInput` sets the goal, a HUD click does not).
+  (the first step is refused, the walk ends with no step), native dispatch (a ground click through
+  `SubViewport.PushInput` sets the goal, a HUD click does not) and the gait.
 - Original data (development Mac, 2026-10-16, local check, not a sealed gate): in the
   running `area` viewer a click inside the (3,3) diamond planned
   `ROUTE_LOCAL_SEARCH` and the actor arrived at (3,3) in one segment.
 - Export: literal task `ARC-WORLD-007` in the closed terrain endpoint with exactly the
-  ARC-RENDER-007 gate set; the route matrix runs inside its source and exported
-  `area-grid` probes. `./arcanum area` then preferred the current ARC-WORLD-007 build over
+  ARC-RENDER-007 gate set; the walks run inside its source and exported
+  `area-grid` gates. `./arcanum area` then preferred the current ARC-WORLD-007 build over
   older AREA builds (since ARC-RENDER-028 it is map mode on the main world map).
 
 ## Original check (ARC-WORLD-060)

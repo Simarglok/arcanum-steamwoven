@@ -30,9 +30,9 @@ public static partial class TerrainViewerSelfTest
                     throw new InvalidOperationException("STREAM_FAILURE_DETAIL " + detail);
                 GD.Print("ARC-RENDER-1355 self-test PASS failure detail names the exception and its stack");
             }
+            // The stage alone; the full self-test runs it too.
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_GRID_PROBE") == "1")
             {
-                if (DisplayServer.GetName() == "headless") throw new InvalidOperationException("AREA_GRID_NATIVE_REQUIRED");
                 Stage("AreaGrid");
                 await AssertAreaGridAsync(host);
                 host.GetTree().Quit(0);
@@ -165,6 +165,8 @@ public static partial class TerrainViewerSelfTest
             if (DisplayServer.GetName() != "headless") { Stage("AreaOwner"); await AssertAreaOwnerAsync(host); }
             Stage("AreaCompositionMatrix");
             await AssertAreaCompositionMatrixAsync(host);
+            Stage("AreaGrid");
+            await AssertAreaGridAsync(host);
             Stage("AreaLighting");
             await AssertAreaLightingAsync(host);
             Stage("AreaRingSwap");
@@ -204,6 +206,11 @@ public static partial class TerrainViewerSelfTest
             await AssertAreaSheetAsync(host);
             Stage("AreaLogbook");
             await AssertAreaLogbookAsync(host);
+            Stage("ChildNodes");
+            AssertChildNodesGiveTheEnginesLists();
+            Stage("EngineArrays");
+            AssertConnectedPadsFollowTheSignal();
+            AssertFontGlyphsAreTheEngines();
             Stage("KeptTexts");
             await AssertKeptTextsFollowTheHdSwitchAsync(host);
             Stage("DialogBoxButtons");

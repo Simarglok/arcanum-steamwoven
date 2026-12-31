@@ -263,11 +263,11 @@ internal sealed class AdvancementDomain(SessionAutoLevelRules? rules)
     /// <summary>
     /// The changes the hero's purchases and skill levels read: the stat changes of every effect its character owner holds
     /// (innate ones included), the skill changes of its race and gender effects (ARC-SKILLS-002) and of its durable effects, the
-    /// maxima changes of its durable effects, and its poison level.
+    /// maxima changes of its durable effects, and the place it stands in with its poison level (<see cref="HeroStatDomain.Context(LifeState)"/>).
     /// </summary>
-    internal static AdvancementModifiers HeroModifiers(HeroDomain hero, EffectDomain effects, int poisonLevel, IEnumerable<SessionEffectDefinition>? innate = null)
+    internal static AdvancementModifiers HeroModifiers(HeroDomain hero, EffectDomain effects, CharacterStatContext place, IEnumerable<SessionEffectDefinition>? innate = null)
     {
-        var applied = hero.Stats.Query(new(0)).Snapshot!.AppliedEffects;
+        var applied = hero.Stats.Query(place).Snapshot!.AppliedEffects;
         var changes = effects.Entries.SelectMany(entry => effects.Definitions[entry.Number].Changes).ToArray();
         SkillModifier[] Skills(EffectAttributeKind kind, bool tech) =>
         [
@@ -277,7 +277,7 @@ internal sealed class AdvancementDomain(SessionAutoLevelRules? rules)
         ];
         return new([.. applied.SelectMany(effect => effect.Definition.Modifiers)], [.. Skills(EffectAttributeKind.BasicSkill, false)],
             [.. Skills(EffectAttributeKind.TechSkill, true)], effects.Maximum(EffectSpecial.MaxHitPoints, innate), effects.Maximum(EffectSpecial.MaxFatigue, innate),
-            poisonLevel);
+            place.PoisonLevel) { Place = place };
     }
 
     // NPC records are valid, unique, in ordinal order and within the caller's budget.
@@ -568,7 +568,7 @@ public sealed partial class GameSessionOwner
     internal static AutoLevelOutcome? CreationScheme(HeroDomain hero, SessionAutoLevelRules? rules)
     {
         if (rules?.Scheme(hero.State.Advancement.AutoLevelScheme) is not { } scheme) return null;
-        var modifiers = AdvancementDomain.HeroModifiers(hero, new EffectDomain(), 0);
+        var modifiers = AdvancementDomain.HeroModifiers(hero, new EffectDomain(), new(0));
         var outcome = AutoLevelRules.Apply(AdvancementDomain.HeroSheet(hero.State), modifiers, scheme, null, npc: false, rules.SpellWillpower);
         return AdvancementDomain.HeroBounded(outcome.Sheet) ? outcome : null;
     }

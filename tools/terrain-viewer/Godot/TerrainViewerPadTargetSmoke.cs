@@ -204,6 +204,22 @@ public partial class ViewerToolsApp
             Require(before == 0 && world.Target is not null && ActorCell() != origin, "walking brings a target again");
             done.Add("stick");
 
+            // The press of A while the stick is held: the hero goes to the talker, and a stick that is let go does not take that way from him.
+            talker = await Find("talker", o => o.Key == talker.Key);
+            void Tilt(Vec2 way) { TickAreaClock(_talkSmokeHostMs += 100); WorldFrameForSelfTest(new(-1, default), new[] { StickLevel(way) }, .1, true, SimulationTime.At(++_areaSmokeTime)); }
+            for (var i = 0; i < 3; i++) Tilt(default);
+            Tilt(new(1, 0));
+            Require(_stickHeld, "the stick steers him before the press");
+            var pressed = ((IViewerPadWorldPort)this).PressByKey(talker.Key, default);
+            Require(pressed == ObjectPressOutcome.Taken && !_stickHeld && ShownHeroRunsHost?.TalkRun is not null, $"the press takes him from the stick: {pressed}, held {_stickHeld}, {_conversationNotice}");
+            Tilt(new(1, 0));
+            Require(!_stickHeld && (ShownHeroRunsHost?.TalkRun is not null || ConversationOpen), "the stick is silent: " + _conversationNotice);
+            Tilt(default);
+            Require(ShownHeroRunsHost?.TalkRun is not null || ConversationOpen, "the stick let go leaves him his way: " + _conversationNotice);
+            AreaSmokeFramesUntilConversation(400);
+            Require(ConversationOpen && _conversationSpeaker?.Row.Key == talker.Key, "and he talks: " + _conversationNotice);
+            Settle(); done.Add("press under the stick");
+
             // Talk.
             talker = await Find("talker", o => o.Key == talker.Key);
             await Press(JoyButton.A);

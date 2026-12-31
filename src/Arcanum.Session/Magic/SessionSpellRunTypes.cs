@@ -30,7 +30,12 @@ public enum SessionSpellRunActionKind
 
 /// <summary>One action: its kind and the run it names (for <see cref="SessionSpellRunActionKind.ObjectGone"/> and <see cref="SessionSpellRunActionKind.Dispel"/>, the run being processed, left alone; -1 none), or the object for <see cref="SessionSpellRunActionKind.Demaintain"/> and
 /// <see cref="SessionSpellRunActionKind.ClearSources"/>.</summary>
-public sealed record SessionSpellRunAction(SessionSpellRunActionKind Kind, int Run = -1, string? Object = null);
+public sealed record SessionSpellRunAction(SessionSpellRunActionKind Kind, int Run = -1, string? Object = null)
+{
+    /// <summary>How many runs the session had started when the ending was called for (<see cref="GameSessionOwner.SpellRunStarts"/>). The original ends the runs at that moment, so an ending told later
+    /// (<see cref="SessionSpellRunActionKind.ObjectGone"/>, <see cref="SessionSpellRunActionKind.Demaintain"/>, <see cref="SessionSpellRunActionKind.Dispel"/>, <see cref="SessionSpellRunActionKind.EndByEvent"/>) leaves a run started since alone. The default touches every run.</summary>
+    public long Starts { get; init; } = long.MaxValue;
+}
 
 /// <summary>A spell-run change: the disposition, the failure, the creation's answer (a start) and the rules' notes for the
 /// host, and the version.</summary>

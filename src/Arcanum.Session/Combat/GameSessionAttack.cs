@@ -340,13 +340,26 @@ public sealed class SessionCritterCombat
     public int SaveMagicResistance(int stored) => SpellResistanceRules.ResistanceUnderEffects(stored, _laid.Resistances.Magic, Monstrous);
 
     /// <summary>
-    /// ARC-UI-1145 (ledger CHW24): the five resistance lines of the NPC's character sheet (the resistance function as the sheet reads it): the stored resistances, the poison bonus of <paramref name="constitution"/> (the sheet's own effective constitution, so the lines agree with the Constitution row)
-    /// and the changes of the effect list it was handed out with (<see cref="WithEffects"/>), clamped like the combat's resistances; the sheet reads no worn armour for an NPC. The Magick line is
-    /// <paramref name="storedMagic"/> (the fifth stored resistance) under the <c>resistmagic</c> changes (the sheet shows them; the save reads the stored value, <see cref="SaveMagicResistance"/>).
+    /// The five resistances of the NPC in their display form (0x43D6D0 with its identified-only argument, ledger EQ8, CS6), which the lines of its character sheet and the armour rating of its doll
+    /// (<see cref="DollValues"/>) both read: the stored resistances, the worn items' adjustments without the magic ones of a magickal item that is not <paramref name="identified"/> (by wear slot), the
+    /// poison bonus of the effective constitution and the changes of the effect list it was handed out with (<see cref="WithEffects"/>), 0 to 95 unless the NPC is monstrous. The magic one starts from
+    /// <paramref name="storedMagic"/> (the fifth stored resistance; a save reads that value without the armour, <see cref="SaveMagicResistance"/>). <paramref name="wornNow"/> as in <see cref="AttackValues"/>.
     /// </summary>
-    public (DamageResistances Damage, int Magic) SheetResistances(int constitution, int storedMagic) =>
-        (CombatantRules.Resistances(_storedResistances, EquipmentResistances.None, constitution, Monstrous, _laid.Resistances),
-            CombatantRules.MagicResistance(storedMagic, 0, Monstrous, _laid.Resistances.Magic));
+    public (DamageResistances Damage, int Magic) DisplayResistances(LifeState state, int storedMagic, Func<EquipmentSlot, bool> identified, IEnumerable<EquipmentSlot>? wornNow = null)
+    {
+        ArgumentNullException.ThrowIfNull(identified);
+        var snapshot = _stats.Query(StatContext(state)).Snapshot!;
+        return DisplayResistances(snapshot, DisplayedEquipment(snapshot, identified, wornNow), storedMagic);
+    }
+
+    private (DamageResistances Damage, int Magic) DisplayResistances(CharacterStatsSnapshot snapshot, EquipmentCombat displayed, int storedMagic) =>
+        (CombatantRules.Resistances(_storedResistances, displayed.Resistances, snapshot.GetEffective(CharacterStat.Constitution), Monstrous, _laid.Resistances),
+            CombatantRules.MagicResistance(storedMagic, displayed.Resistances.Magic, Monstrous, _laid.Resistances.Magic));
+
+    // The worn items' values in the display form, each magic adjustment scaled by the wearer's aptitude.
+    private EquipmentCombat DisplayedEquipment(CharacterStatsSnapshot snapshot, Func<EquipmentSlot, bool> identified, IEnumerable<EquipmentSlot>? wornNow) =>
+        EquipmentRules.Evaluate(_worn.Where(pair => wornNow?.Contains(pair.Key) ?? true).ToDictionary(pair => pair.Key, pair => EquipmentRules.Displayed(pair.Value, identified(pair.Key))),
+            Math.Clamp(snapshot.GetEffective(CharacterStat.MagickTechAptitude), EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude), SkillTraining.None);
 
     /// <summary>
     /// Builds the values of the NPC <paramref name="entity"/> from its fields and the fields of the items it carries
@@ -625,22 +638,16 @@ public sealed class SessionCritterCombat
     {
         ArgumentNullException.ThrowIfNull(identified);
         var values = AttackValues(status, state, profile, wornNow);
-        var worn = wornNow is null ? _worn : _worn.Where(pair => wornNow.Contains(pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value);
         var snapshot = _stats.Query(StatContext(state)).Snapshot!;
-        var aptitude = Math.Clamp(snapshot.GetEffective(CharacterStat.MagickTechAptitude), EquipmentLimits.MinAptitude, EquipmentLimits.MaxAptitude);
         var effectiveness = AttackRules.AttackEffectiveness(values.Skill, values.SkillLevel, values.Combatant.ExtraordinaryIntelligence, isPc: false,
             GameDifficulty.Normal, targetMagneticInversion: false);
         var damage = DollRatings.Damage(values.Weapon, values.Combatant.DamageBonus, values.Skill, effectiveness);
-        // A magickal item that is not identified shows none of its magic adjustments (an item of a neutral or technological complexity always shows them).
-        EquipmentItem Shown(EquipmentItem item, bool known) => known || item.MagickTechComplexity <= 0 || item.Armor is not { } armor ? item
-            : item with { Armor = armor with { MagicAcAdjustment = 0, MagicResistances = EquipmentResistances.None } };
-        var equipment = EquipmentRules.Evaluate(worn.ToDictionary(pair => pair.Key, pair => Shown(pair.Value, identified(pair.Key))), aptitude, SkillTraining.None);
+        var equipment = DisplayedEquipment(snapshot, identified, wornNow);
         var armorClass = AttackRules.ArmorClass(_baseArmorClass, equipment.ArmorClassAdjustment, snapshot.GetEffective(CharacterStat.AcAdjustment),
             value => snapshot.ApplyEffects(CharacterStat.AcAdjustment, value), profile);
-        var resistances = CombatantRules.Resistances(_storedResistances, equipment.Resistances, snapshot.GetEffective(CharacterStat.Constitution), Monstrous, _laid.Resistances);
-        var magic = CombatantRules.MagicResistance(storedMagicResistance, equipment.Resistances.Magic, Monstrous, _laid.Resistances.Magic);
+        var (resistances, magic) = DisplayResistances(snapshot, equipment, storedMagicResistance);
         var armour = DollRatings.Armour(armorClass, resistances.Normal, resistances.Fire, resistances.Electrical, resistances.Poison, magic);
-        return new(damage, armour, worn.ContainsKey(EquipmentSlot.Weapon) && DollRatings.TooHeavy(values.Weapon.MinimumStrength, values.Combatant.Strength))
+        return new(damage, armour, _worn.ContainsKey(EquipmentSlot.Weapon) && (wornNow?.Contains(EquipmentSlot.Weapon) ?? true) && DollRatings.TooHeavy(values.Weapon.MinimumStrength, values.Combatant.Strength))
         {
             WeaponMinimumStrength = values.Weapon.MinimumStrength, Detail = new(effectiveness, DollRatings.Ranges(values.Weapon, values.Combatant.DamageBonus, values.Skill), armorClass, resistances.Normal, resistances.Fire, resistances.Electrical, resistances.Poison, magic),
         };
@@ -937,8 +944,7 @@ public sealed partial class GameSessionOwner
     }
 
     // The stats an attack reads of the hero in the life state <paramref name="state"/>.
-    private CharacterStatsSnapshot HeroAttackStats(LifeState state) =>
-        _hero!.Stats.Query(new(0, state.PoisonLevel, state.Conditions.HasFlag(LifeConditions.CrippledLegsBoth), SpeedShift: HeroTempusFugitShift())).Snapshot!;
+    private CharacterStatsSnapshot HeroAttackStats(LifeState state) => _heroStats.In(state);
 
     /// <summary>ARC-RENDER-3362: the perception of <see cref="QueryHeroAttack"/>'s combatant, or null for a session without a hero. The AI asks for it with every look at
     /// the hero, many times a frame, and needs none of the rest of the attack (skills, equipment, resistances).</summary>

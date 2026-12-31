@@ -225,12 +225,11 @@ internal sealed partial class InventoryDomain
     internal static bool Admitted(SessionItemType type) => type is not SessionItemType.Gold;
 
     /// <summary>What a starting kit holds: no key and no key ring either (no pre-made hero starts with one, ledger KY5).</summary>
-    internal static bool StartAdmitted(SessionItemType type) => KitAdmitted(type) && type is not (SessionItemType.Key or SessionItemType.KeyRing);
+    internal static bool StartAdmitted(SessionItemType type) => Admitted(type) && type is not (SessionItemType.Key or SessionItemType.KeyRing);
 
     /// <summary>What the session makes from a prototype alone: no key, whose number only a placed one has (no installed script, inventory source or schematic makes a key).</summary>
     internal static bool MadeAdmitted(SessionItemType type) => Admitted(type) && type != SessionItemType.Key;
 
-    /// <summary>A starting kit or a save's kit holds no ammunition: a kit item carries no unit count (no pre-made hero starts with
-    /// ammunition).</summary>
-    internal static bool KitAdmitted(SessionItemType type) => Admitted(type) && type != SessionItemType.Ammo;
+    /// <summary>What the session creates on the ground from a kind alone: no ammunition, whose units the kind does not name.</summary>
+    internal static bool CreatedAdmitted(SessionItemType type) => Admitted(type) && type != SessionItemType.Ammo;
 }

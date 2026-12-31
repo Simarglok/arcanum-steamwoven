@@ -299,7 +299,7 @@ public partial class ViewerToolsApp
             await SettleVisualAsync();
             Require(_canvas.VisualProfile == VisualProfile.Hd && HdStaysSaved(), "two H presses came back to HD");
             var visual = (Label)_worldPanel!.FindChild("PaletteVisual", true, false)!;
-            var action = _worldPanel.FindChildren("*", "Button", true, false).OfType<Button>().Single(b => b.Text == "HD Off/On (H)");
+            var action = _worldPanel.Descendants<Button>().Single(b => b.Text == "HD Off/On (H)");
             Require(action.Visible, "the palette offers the action in a run that may switch");
             action.EmitSignal(BaseButton.SignalName.Pressed);
             Require(_canvas.VisualProfile == VisualProfile.Legacy && !_gameSettings.HdInterface && HdStaysSaved(), "the palette action switched to Legacy for this run, the saved value stays On");
@@ -386,8 +386,8 @@ public partial class ViewerToolsApp
         PressH(); QuickKey(Key.H);
         Require(RequestVisualToggle("self-test") == VisualRequestOutcome.NoOp, "a request to switch is refused");
         ToggleWorldSettings();
-        var action = _worldPanel!.FindChildren("*", "Button", true, false).OfType<Button>().Single(b => b.Text == "HD Off/On (H)");
-        Require(!action.Visible && ((Label)_worldPanel.FindChild("PaletteVisual", true, false)!).Text == "Visual: Original, HD is off in the launcher.", "the palette offers no switch and says why");
+        var action = _worldPanel!.Descendants<Button>().Single(b => b.Text == "HD Off/On (H)");
+        Require(!action.Visible && ((Label)_worldPanel!.FindChild("PaletteVisual", true, false)!).Text == "Visual: Original, HD is off in the launcher.", "the palette offers no switch and says why");
         ToggleWorldSettings();
         Require(_canvas.VisualGeneration == generation && _canvas.VisualProfile == VisualProfile.Legacy && !_gameSettings.HdInterface, "nothing changed the look");
         GD.Print("ARC-UI-6534 HD Off is final: H, the request and the palette do nothing");

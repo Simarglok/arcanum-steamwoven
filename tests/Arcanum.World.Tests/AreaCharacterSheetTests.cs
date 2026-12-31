@@ -43,7 +43,7 @@ public sealed class AreaCharacterSheetTests
 
     private static AreaCharacterSheetView Sheet(GameSessionOwner session)
     {
-        var build = AreaCharacterSheet.Build(session);
+        var build = AreaCharacterSheet.Build(session, _ => true);
         Assert.AreEqual(AreaSheetRefusal.None, build.Refusal);
         return build.View!;
     }
@@ -210,15 +210,38 @@ public sealed class AreaCharacterSheetTests
             "normal 120 and poison 80 + 20 clamp at 95");
     }
 
+    /// <summary>The display form of 0x43D6D0: the hero's lines leave out the magic part of a magickal item that is not identified, as its doll does.</summary>
+    [TestMethod]
+    public void The_magic_of_an_unidentified_armour_is_left_out_of_the_resistance_lines()
+    {
+        using var session = Start(Definition(), Rules());
+        var mail = new EquipmentItem
+        {
+            Kind = EquipmentItemKind.Armor, MagickTechComplexity = 100,
+            Armor = new EquipmentArmor { Coverage = ArmorCoverage.Torso, Sizes = ArmorSizes.Medium, Resistances = new(20, 1, 2, 3, 4), MagicResistances = new(30, 30, 30, 30, 30) },
+        };
+        Assert.AreEqual(GameSessionFailure.None, session.Equip(session.Version, "kit:2", EquipmentSlot.Armor, new(session.QueryHeroKit()[1].Kind, [], false, mail),
+            (_, _) => true, _ => SessionInsertVerdict.Accepted).Failure);
+        int[] Lines(Func<EquipmentSlot, bool> identified) => [.. AreaCharacterSheet.Build(session, identified).View!.Resistances.Select(line => line.Value)];
+        int[] Doll(Func<EquipmentSlot, bool> identified) =>
+            session.QueryHeroDollRatings(identified)!.Detail is { } detail ? [detail.Normal, detail.Magic, detail.Fire, detail.Poison, detail.Electrical] : [];
+        CollectionAssert.AreEqual(new[] { 20, 4, 1, 23, 2 }, Lines(_ => false), "normal, magick, fire, poison (with 5 x (8 - 4)), electrical");
+        CollectionAssert.AreEqual(Lines(_ => false), Lines(AreaWornIdentity.Marked(session)), "the session marks nothing");
+        var known = Lines(_ => true);
+        for (var i = 0; i < known.Length; i++) Assert.IsTrue(known[i] > Lines(_ => false)[i], $"line {i} has the magic part");
+        CollectionAssert.AreEqual(Doll(_ => false), Lines(_ => false));
+        CollectionAssert.AreEqual(Doll(_ => true), known);
+    }
+
     [TestMethod]
     public void No_hero_and_a_dead_hero_are_refused()
     {
         using var plain = Start(null);
-        Assert.AreEqual(new AreaCharacterSheetBuild(AreaSheetRefusal.NoHero, null), AreaCharacterSheet.Build(plain));
+        Assert.AreEqual(new AreaCharacterSheetBuild(AreaSheetRefusal.NoHero, null), AreaCharacterSheet.Build(plain, _ => true));
         using var session = Start(Definition(), Rules());
         Assert.AreEqual(AreaSheetRefusal.None, AreaCharacterSheet.Refusal(session));
         Assert.AreEqual(GameSessionDisposition.Changed, session.Kill(session.Version, SessionLifeTarget.Hero).Disposition);
-        Assert.AreEqual(new AreaCharacterSheetBuild(AreaSheetRefusal.Dead, null), AreaCharacterSheet.Build(session));
+        Assert.AreEqual(new AreaCharacterSheetBuild(AreaSheetRefusal.Dead, null), AreaCharacterSheet.Build(session, _ => true));
     }
 
     [TestMethod]

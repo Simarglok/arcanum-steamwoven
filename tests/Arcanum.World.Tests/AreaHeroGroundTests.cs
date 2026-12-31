@@ -33,7 +33,7 @@ public sealed class AreaHeroGroundTests
         Assert.AreEqual(new(40, true, true), AreaHeroGround.Resolve(new(1749 * 64 + 3, 1512 * 64 + 63), aptitude, art, tiles), "outdoor tile with the n flag in a +40 sector");
         Assert.AreEqual(new(40, true, false), AreaHeroGround.Resolve(new(1749 * 64 + 4, 1512 * 64 + 63), aptitude, art, tiles), "outdoor, no n flag");
         Assert.AreEqual(new(-20, false, true), AreaHeroGround.Resolve(new(969 * 64, 1024 * 64), aptitude, art, tiles), "an indoor tile with the n flag in a -20 sector");
-        Assert.AreEqual(new(40, false, false), AreaHeroGround.Resolve(new(1749 * 64 + 5, 1512 * 64), aptitude, art, tiles), "a cell with no tile: neither fact, the sector's adjustment stays");
+        Assert.AreEqual(new(40, Known: false), AreaHeroGround.Resolve(new(1749 * 64 + 5, 1512 * 64), aptitude, art, tiles), "a cell with no tile: neither fact, the sector's adjustment stays");
         Assert.AreEqual(default, AreaHeroGround.Resolve(new(5, 5), aptitude, art, tiles), "outside every indexed sector: neutral");
         Assert.AreEqual(new(40, true, false), AreaHeroGround.Resolve(new(1749 * 64 + 3, 1512 * 64 + 63), aptitude, art, null), "no tile-name table: outdoor by the art, never nature");
     }
@@ -121,7 +121,7 @@ public sealed class AreaHeroGroundTests
         Assert.AreEqual(new CellCoord(92934, 82561), AreaHeroGround.WorldCell(exterior, new(6, 1)));
         // The ground of the cell's sector: world (92934, 82561) lies in sector (1452, 1290), the exterior's base sector.
         var aptitude = new Dictionary<(long X, long Y), int> { [(1452, 1290)] = 40 };
-        Assert.AreEqual(new Arcanum.Session.SessionHeroGround(40), AreaHeroGround.Resolve(AreaHeroGround.WorldCell(exterior, new(6, 1))!.Value, aptitude, new Dictionary<(long X, long Y), uint>(), null));
+        Assert.AreEqual(new Arcanum.Session.SessionHeroGround(40, Known: false), AreaHeroGround.Resolve(AreaHeroGround.WorldCell(exterior, new(6, 1))!.Value, aptitude, new Dictionary<(long X, long Y), uint>(), null));
         Assert.AreEqual(default, AreaHeroGround.Resolve(new(6, 1), aptitude, new Dictionary<(long X, long Y), uint>(), null), "the chart cell read as a world cell would miss it");
         Assert.IsNull(AreaHeroGround.WorldCell(new AreaChart(1L << 40, 0, new(0, 0), "FAR"), new(1, 1)));
         Assert.IsNull(AreaHeroGround.WorldCell(exterior, new(-100000, 0)), "a negative world cell");

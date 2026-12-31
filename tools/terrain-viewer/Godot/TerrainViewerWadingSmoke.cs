@@ -39,7 +39,7 @@ public partial class ViewerToolsApp
             var map = mapMode is { Area: { } loaded, AreaStepSnapshot: { } steps } ? new AreaMapRuntime(loaded.Snapshot, steps, loaded.Plan.Chart) : _areaTransitions!.Current;
             var home = ((AreaGridSession)_worldActor.Session!).State.CommittedCell;
             bool Wet(CellCoord chart) => AreaHeroGround.WorldCell(map.Chart, chart) is { } cell && AreaHeroGround.Sinkable(area.Snapshot, cell, names) == true;
-            AreaDrawCommand? Hero() => _canvas!.GetChildren().OfType<AreaDrawItem>().FirstOrDefault(i => i.Visible && i.Actor is not null)?.Command;
+            AreaDrawCommand? Hero() => _canvas!.ChildList().OfType<AreaDrawItem>().FirstOrDefault(i => i.Visible && i.Actor is not null)?.Command;
             void Sunk(AreaDrawCommand? body, bool wet, string who)
             {
                 Require(body?.Hot is not null, $"{who} is drawn");

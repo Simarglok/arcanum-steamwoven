@@ -84,6 +84,8 @@ public sealed class AreaAiFollowers(AreaCompanionGroup group, Func<AreaCompanion
 
     public bool Push(string entity, CellCoord cell) => now()?.JumpTo(entity, chart.ToChart(new(cell.X, cell.Y)), keepOffset: true) == true;
 
+    public bool SendBeyond(GameSessionOwner session, string entity, CellCoord cell) => now()?.SendBeyond(session, entity, cell) == true;
+
     public bool BreakJump(string entity) => now() is { } group && group.Companions.FirstOrDefault(c => c.Entity == entity)?.Grid is { Jumping: true } grid && group.JumpTo(entity, grid.State.CommittedCell);
 
     public void EndWalk(string entity) => now()?.EndWalk(entity);

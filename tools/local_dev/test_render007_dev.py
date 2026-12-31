@@ -15,7 +15,7 @@ class Render007DevTests(unittest.TestCase):
     def test_motion_oracle_is_frozen_and_matches_the_native_probe_literals(self):
         oracle = runpy.run_path(str(Path(__file__).resolve().parents[1] / "terrain-viewer/Godot/tools/area_motion_oracle.py"))["oracle"]()
         probe = (Path(__file__).resolve().parents[1] / "terrain-viewer/Godot/TerrainViewerAreaGridTest.cs").read_text()
-        self.assertIn("f5b26e1784a392e4ed6b299090912e6c7b800a16ad005880c5b95fe018b40f9e", probe)
+        self.assertIn("54abe9e34094dfc5d032287b7c8f35a988cc5401804996ca9ddbd53e07d35475", probe)
         self.assertIn("new TerrainRect({},{},{},{})".format(*oracle["canopyRect"]), probe)
         for view in oracle["views"]:
             self.assertIn('Placement("{}", new TerrainRect({},{},{},{}))'.format(view["name"], *view["actorRect"]), probe)

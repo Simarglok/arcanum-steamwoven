@@ -113,6 +113,8 @@ public sealed record AreaAiScene
     /// <summary>ARC-WORLD-099: whether the hero runs no animation (its walk or attack, which count in the original's animations-complete
     /// test).</summary>
     public required Func<bool> HeroIdle { get; init; }
+    /// <summary>The hero stays in a fall his sheet cut (<see cref="AreaHeroKnockdownHost.FallCut"/>): conscious, he still shows the fall's art, so no fidget picks him.</summary>
+    public required Func<bool> HeroFallCut { get; init; }
     /// <summary>ARC-WORLD-102: the shown map's cast host (the hero's casts go through it too), or null while the spell data or the
     /// map's magic world is missing: the NPCs then know no spell.</summary>
     public required Func<SessionSpellCaster?> Spells { get; init; }

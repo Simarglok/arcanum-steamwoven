@@ -227,6 +227,17 @@ public sealed record CombatAnomalyProfile
     public bool SeatedWandererWanders { get; init; }
 
     /// <summary>
+    /// R6844-3 (doubtful behaviour, owner rule 2026-12-27): the first tick after a sector came back (0x4AD200) puts a leaderless NPC on its waypoint or standpoint unless its own combat mode is on, which an NPC enters with its
+    /// first blow; so one that hunts the hero and has not struck yet vanishes from beside him when he comes back from another map. Steamwoven leaves an NPC with a living combat focus where it is, as one that has struck.
+    /// </summary>
+    public bool HunterGoesHome { get; init; }
+
+    /// <summary>
+    /// R6844-4 (doubtful behaviour, owner rule 2026-12-27): the same tick asks only whether the NPC is dead, so one that lies unconscious is put on its waypoint or standpoint too. Steamwoven leaves it where it fell.
+    /// </summary>
+    public bool UnconsciousGoesHome { get; init; }
+
+    /// <summary>
     /// SP11 (owner decision 2026-10-20; ARC-WORLD-088): the AI list cache keeps, per critter, only the list requested when its slot
     /// was taken, frozen until an inventory change, an exhausted listed item, a reset or round-robin reuse, and builds every other list
     /// afresh (see <see cref="Ai.AiListCache.Request"/>). Steamwoven builds each list fresh on every request.
@@ -352,6 +363,19 @@ public sealed record CombatAnomalyProfile
     /// Steamwoven asks the main run: a glow is nothing a critter does.</summary>
     public bool OverlayHidesRun { get; init; }
 
+    /// <summary>
+    /// Ledger BG6 (0x4B0490, 0x43D5A0, 0x45D670), doubtful behaviour: the backgrounds 66 to 68 move strength and willpower with the ground and the light, the current hit points and fatigue are the maximum less
+    /// the damage at every read, and nothing asks why the maximum fell. So a badly wounded or tired hero is dead or faints by walking through a door or by a lamp going out. Under this switch the game keeps
+    /// that. Steamwoven lets only damage do it: a hero the place alone takes to 0 keeps 1 (<see cref="LifeFacts.Elsewhere"/>).
+    /// </summary>
+    public bool PlaceChangeKills { get; init; }
+
+    /// <summary>
+    /// A conscious hero knocked down is asked for his get-up once, 200 ms after the fall, in a round and in real time (ledger R6878-1 to R6878-3, 0x42E590): when it is refused (a hero who cannot act; in a round another's subturn or action points he cannot pay)
+    /// he stands at once, with no animation and for nothing. A stun that finds him in the fall asks for the same get-up and is lost with its refusal; one in the 200 ms after it interrupts the get-up, so he stands and is stunned (ledger R6881-1, R6881-2). Original keeps it; in Steamwoven the stun lasts, and he gets up as soon as he can act, in a round on his own subturn for 5 action points. The owner's rule for doubtful behaviour of 2026-12-27.
+    /// </summary>
+    public bool RefusedGetUpStands { get; init; }
+
     /// <summary>The original with every recorded D2 fix; the default setting.</summary>
     public static readonly CombatAnomalyProfile Steamwoven = new() { Name = "steamwoven" };
 
@@ -359,6 +383,7 @@ public sealed record CombatAnomalyProfile
     public static readonly CombatAnomalyProfile Original = new()
     {
         Name = "original",
+        PlaceChangeKills = true,
         InvocationModifierCountedTwice = true,
         ArmorClassEffectsCountedTwice = true,
         CriticalSelfHitRolledTwice = true,
@@ -383,6 +408,8 @@ public sealed record CombatAnomalyProfile
         EndStepRechargesPendingCost = true,
         SpreadOutSetsNoFlee = true,
         SeatedWandererWanders = true,
+        HunterGoesHome = true,
+        UnconsciousGoesHome = true,
         AiListCacheKeepsFirstList = true,
         GrenadeIgnoresPcsInBlast = true,
         HealFatigueRungForOthers = true,
@@ -412,6 +439,7 @@ public sealed record CombatAnomalyProfile
         HeldWalkerOpensDoor = true,
         ProjectileWades = true,
         OverlayHidesRun = true,
+        RefusedGetUpStands = true,
     };
 
     /// <summary>Both settings, default first.</summary>

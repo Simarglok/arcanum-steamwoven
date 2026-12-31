@@ -17,13 +17,6 @@ internal sealed partial class InventoryDomain
         if (_weights.GetValueOrDefault(entity).KeyId != key) _listedFactWrites++;
     }
 
-    /// <summary>A new hero begins with an item of its kit.</summary>
-    internal void StartWithItem(SessionKitItem item, SessionItemWeight facts)
-    {
-        Add(item);
-        Weigh(item.Entity, facts);
-    }
-
     /// <summary>An item of a map's data leaves its place: no seed shows it any more, and it weighs what its map row says wherever it goes.</summary>
     internal void TakeFromMap(string entity, SessionItemWeight facts)
     {

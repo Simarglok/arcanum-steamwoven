@@ -45,10 +45,11 @@ public partial class ViewerToolsApp
                     await Look(thing.Identity!.Value, chart.ToChart(new(thing.MapX, thing.MapY)), $"thing-{things++}");
                 }
                 if (drowned is not { } it || _combatHost?.Build(session, area.Snapshot.RuntimeMap, it.Npc.Entity).Combat?.Target is not { } target) return true;
-                it.Host.Movers.Restore(it.Npc.Entity, it.Npc.Row.Key, it.Npc.Origin, it.World, NeighborDirection.XPlus);
-                PublishWorldSelection();
                 // One clock from here on: the stages before may have left this one ahead of the cast clock, and a jump after the kill would shorten the goal of dying but not the fall that is drawn.
                 TickAreaClock(_talkSmokeHostMs = Math.Max(_talkSmokeHostMs, _spellSmokeHostMs) + 50);
+                // Only now into the water: that pass ran the NPC's first AI tick, which sends one that stands off its place home, however far that is (ledger R6844-2).
+                it.Host.Movers.Restore(it.Npc.Entity, it.Npc.Row.Key, it.Npc.Origin, it.World, NeighborDirection.XPlus);
+                PublishWorldSelection();
                 var killed = session.ApplyDamage(session.Version, target, new LifeDamage { HitPoints = 5000 });
                 require(killed.Outcome is { } blow && blow.Events.HasFlag(LifeEvents.Died), "the NPC in the water dies: " + killed.Failure);
                 PublishWorldSelection();

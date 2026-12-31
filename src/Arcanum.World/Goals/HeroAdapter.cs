@@ -89,8 +89,8 @@ public interface IHeroLive
     bool Entangled { get; }
     /// <summary>A hold refuses the hero's step start (paralysis, stone, and entangled in Steamwoven).</summary>
     bool StepsHeld { get; }
-    /// <summary>The stick is held (a held walk repeats).</summary>
-    bool StickHeld { get; }
+    /// <summary>The stick is held (a held walk repeats); an order of the player ends that (<see cref="StickSilence"/>).</summary>
+    bool StickHeld { get; set; }
     /// <summary>The viewer's attack goes on (it holds a pending turn back).</summary>
     bool Attacking { get; }
     /// <summary>A spell goal runs (its priority 4 shows in the hero's facts).</summary>
@@ -144,6 +144,10 @@ public interface IHeroPorts
     void HeroFalls(bool on) { }
     bool HeroFellDown => false;
     bool HeroStandsUp => true;
+    /// <summary>An order's run waits for a hero that gets up from a cut fall.</summary>
+    HeroOrderRise HeroRisesForOrder() => HeroOrderRise.Stands;
+    /// <summary>A stun is lost on a conscious hero in his fall, who stands up.</summary>
+    bool HeroLosesStun() => false;
     bool HeroStateMayWait(bool getUp) => false;
     void HeroDyingEnded() { }
     void IdleRestart(GoalHandle ending) { }
@@ -435,6 +439,22 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
 
     public void Ordered(bool repeat) => HeldTraps.Ordered(repeat);
 
+    /// <summary>The gamepad's stick after an order of the player.</summary>
+    public StickSilence Stick { get; } = new();
+
+    public void EndSteering()
+    {
+        // A hero who cannot act is given no order, and his stun is no run of the stick; an attempt at a spell lets nothing take its place.
+        if (_live.Session is not null && !_live.Acting || Runs?.HighestPriority > 3) return;
+        // A repeat of a held mouse button is the same order still: a turn of the stick counts from where it was at the press.
+        if (HeldTraps.Repeats && Stick.Silent) return;
+        Stick.Order(_live.StickHeld);
+        if (!_live.StickHeld) return;
+        // What the stick made of him, a walk or the use of a door, ends as a run. The order is not a retarget of that walk, which would keep the straight way and the gait of the stick, and a round does not turn it away.
+        Runs?.Interrupt(GoalInterruptRules.OrdinaryActions, "ROUTE_STOPPED_BY_STICK");
+        _live.StickHeld = false;
+    }
+
     /// <summary>Whether a repeat of a held press leaves the thing alone because its trap was noticed during the hold.</summary>
     public bool HeldPressStops(string entity) => _live.Session?.Rules.Navigation.HeldPressSpringsNoticedTrap != true && HeldTraps.Noticed(entity);
 
@@ -713,6 +733,8 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public void HeroFalls(bool on) => Ports.HeroFalls(on);
     public bool HeroFellDown => Ports.HeroFellDown;
     public bool HeroStandsUp => Ports.HeroStandsUp;
+    public HeroOrderRise HeroRisesForOrder() => Ports.HeroRisesForOrder();
+    public bool HeroLosesStun() => Ports.HeroLosesStun();
     public bool HeroStateMayWait(bool getUp) => Ports.HeroStateMayWait(getUp);
     public void HeroDyingEnded() => Ports.HeroDyingEnded();
     public void IdleRestart(GoalHandle ending) => Ports.IdleRestart(ending);

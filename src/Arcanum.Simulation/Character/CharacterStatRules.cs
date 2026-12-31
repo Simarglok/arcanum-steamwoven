@@ -168,6 +168,18 @@ internal static class CharacterStatRules
         return stat == CharacterStat.Strength ? SituationalBackgroundPoints : -SituationalBackgroundPoints;
     }
 
+    /// <summary>
+    /// The place on the other side of the background's condition (66: indoors for outdoors, 67: land for water, 68: light for dark), or null for a background that moves no primary stat: the two are all
+    /// that the ground, the hour and the light can make of a maximum of hit points or fatigue.
+    /// </summary>
+    public static CharacterStatContext? OtherPlace(CharacterStatContext context) => context.Background switch
+    {
+        OutdoorsmanBackground => context with { OutdoorTile = !context.OutdoorTile },
+        WaterBackground => context with { WaterTile = !context.WaterTile },
+        DarkBackground => context with { DarkLight = !context.DarkLight },
+        _ => null,
+    };
+
     /// <summary>The speed change of Tempus Fugit that holders gain and every other critter loses (stat getter 0x4B0490, ledger XR6).</summary>
     public const int TempusFugitSpeed = 10;
 

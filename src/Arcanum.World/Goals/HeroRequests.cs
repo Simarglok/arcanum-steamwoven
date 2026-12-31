@@ -152,6 +152,8 @@ public interface IHeroActions
     bool SetWalkTarget(CellCoord tile, bool run, bool held, bool slows);
     /// <summary>An order is about to be given: by a repeat of the held mouse button (<paramref name="repeat"/>), or by a new decision of the player.</summary>
     void Ordered(bool repeat) { }
+    /// <summary>An order of the player that sends the hero, or stops him, is about to be given: a stick that steers him ends its walk and is silent (<see cref="StickSilence"/>).</summary>
+    void EndSteering() { }
     /// <summary>Interrupts the hero's runs at level 3 (its walk, its approach intents, its attack); the caller has checked that none refuses.</summary>
     void InterruptOrdinary(string why);
     /// <summary>Starts goal 53, turning the hero to <paramref name="rotation"/> 45 degrees at a time.</summary>
@@ -236,6 +238,8 @@ public sealed class HeroRequestHost
         if (request.Shift) return new(HeroRequestOutcome.Ignored);
         var run = request.Runs ?? _hero.Options().Runs(request.Ctrl);
         _hero.Ordered(request.Repeat);
+        // The stick's own walk is Held, a repeat of the mouse button Held or Repeat.
+        if (request is { Held: false, Repeat: false }) _hero.EndSteering();
         return new(_hero.SetWalkTarget(request.Tile, run, request.Held, slows: request.Runs == false) ? HeroRequestOutcome.Done : HeroRequestOutcome.Unchanged, run);
     }
 
@@ -248,6 +252,7 @@ public sealed class HeroRequestHost
         if (!HeroInputRules.RightReleaseTailOf(facts.HighestRunPriority, facts.Cell, request.Pointer, facts.Facing, facts.Active, facts.InRound, facts.IsCurrentParticipant).Interrupted)
             return new(HeroRequestOutcome.Refused);
         var interrupted = facts.HighestRunPriority > 0;
+        _hero.EndSteering();
         if (interrupted) _hero.InterruptOrdinary("right release");
         // ARC-COMBAT-4100 (ATB32, ATB35): the idle restart follows every interrupt that was not refused, one with nothing to end included, before the pointer is read.
         var restarted = _hero.IdleRestart();
@@ -265,6 +270,7 @@ public sealed class HeroRequestHost
     {
         // The starter 0x435450 asks the start gate (its cost holds no player character back) and for no main run: the hero's own action, a walk of the round too, gives way to the level-3 interrupt.
         if (!_hero.Facts().Active) return new(HeroRequestOutcome.Ignored);
+        _hero.EndSteering();
         // The starter takes the always-run rule, and without Shift the item cursor (0x571CB0) turns running on after it. The original misses the right Ctrl there, with Always Run and Num Lock both on: ledger R6718-1.
         var run = !request.Skill && !request.Shift || _hero.Options().Runs(request.Ctrl);
         return new(_hero.StartUseItem(request.Item, request.Target, run, request.Shift && !request.Skill, request.Skill) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused, run);
@@ -274,12 +280,14 @@ public sealed class HeroRequestHost
     {
         // The starter 0x4355F0: as the use on a target.
         if (!_hero.Facts().Active) return new(HeroRequestOutcome.Ignored);
+        _hero.EndSteering();
         return new(_hero.StartUseItemOnTile(request.Item, request.Tile, _hero.Options().Runs(request.Ctrl)) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused);
     }
 
     private HeroRequestResult Lockpick(LockpickRequest request)
     {
         if (!_hero.Facts().Active) return new(HeroRequestOutcome.Ignored);
+        _hero.EndSteering();
         var run = _hero.Options().Runs(request.Ctrl);
         return new(_hero.StartLockpick(request.Portal, request.Item, run) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused, run);
     }
@@ -289,6 +297,7 @@ public sealed class HeroRequestHost
         // The skill starter's gate 0x4348E0 (GT141): a thief that can act; in a round only the critter whose turn it is.
         var facts = _hero.Facts();
         if (!facts.Active) return new(HeroRequestOutcome.Ignored);
+        _hero.EndSteering();
         var run = _hero.Options().Runs(request.Ctrl);
         return new(_hero.StartPickPocket(request.Victim, request.Item, request.Plant, run) ? HeroRequestOutcome.Done : HeroRequestOutcome.Refused, run);
     }
@@ -305,6 +314,8 @@ public sealed class HeroRequestHost
         var facts = _hero.Facts();
         // TT2: a hero that cannot act puts the item back (the viewer does that).
         if (!facts.Active) return new(HeroRequestOutcome.Ignored);
+        _hero.EndSteering();
+        facts = _hero.Facts();
         var context = _hero.StartContext(HeroClickGoal.None, null, request.Item, request.Pressed);
         if (request.Pressed is null)
         {
@@ -332,6 +343,8 @@ public sealed class HeroRequestHost
         if (decision.Goal == HeroClickGoal.Immediate)
             return new(_hero.ImmediateAction(request.Target) == HeroImmediateResult.Moved ? HeroRequestOutcome.Done : HeroRequestOutcome.Ignored, Click: decision.Goal);
         if (decision.Goal is not (HeroClickGoal.Talk or HeroClickGoal.UseObject or HeroClickGoal.UseContainer or HeroClickGoal.Pickup or HeroClickGoal.Attack or HeroClickGoal.AttemptAttack)) return new(HeroRequestOutcome.Ignored, Click: decision.Goal);
+        // Before the facts: in a round the walk of the stick, a main run, would turn the press away.
+        _hero.EndSteering();
         var facts = _hero.Facts();
         // GS27: after the decision, running is turned on (refused at encumbrance 4 by the walk itself); Shift sets the no-walk flag 0x100 instead (the attempt attack 19, ARC-DEV-270), and no run.
         // ARC-AI-1137 (GT122): the talk goal follows the same rule (the Shift branch replaces the running call).

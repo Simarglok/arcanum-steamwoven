@@ -453,7 +453,7 @@ history held about 500 runs of such copies of one template).
   so a teardown crash cannot fail it); the note stays for the record of the flake.
 - **Targets of the combat stages (ARC-DEV-089).** The stages that fight an NPC (`attack` in `map`, `cast`, `ai`) do not take the
   map's weakest NPC blindly: they take the first one (weakest first, at most 24 tried) the hero can stand next to and, with the hero placed there,
-  see (`AreaSmokeFightableStartAsync`: a roof-covered or walled-in NPC is skipped), and print `NO-TARGET` when none is, which the battery tolerates (so a regression that hides every target shows only in a `--stages` run, which reports the stage as not run; a limit). A stage
+  see (`AreaSmokeFightableStartAsync`: a roof-covered or walled-in NPC is skipped; `attack` also skips one the hero has no way to and `cast` one it has no line of fire to, and each fails when it sees some but reaches none), and print `NO-TARGET` when none is, which the battery tolerates (so a regression that hides every target shows only in a `--stages` run, which reports the stage as not run; a limit). A stage
   whose content is the Crash Site's (`wreck`, `altar`: Virgil's home and a script tile) prints `NONE` in any other window, not a failure; asked for with
   `--stages` on such a window the runner reports it as not run. `ai-follower` takes the first speaker of the map that can heal with the skill and fight (not undead, mechanical, invulnerable or nigh-invulnerable: the original's heal skill check and danger setter refuse those, ARC-DEV-129) and prints `NO-FOLLOWER` when there is none (the unlit mine `bessietoonesmine-fixed` has only an undead, invulnerable speaker), which a `--stages` run reports as not run. Its last part (ARC-AI-1622) force-joins the first living NPC without a dialog script that has combat values (what Dominate Will does) and requires it to be a group companion the AI host runs that walks up to the hero; it prints `ARC-AI-1622 native-smoke ai-led-npc NONE` when the map has no such NPC. The AI stages put the hero's life back at their end, a dead hero resurrected, so a stage after them never starts with a dead hero. The viewer's `HoverPointAsync` scans only the screen rectangle of the body (its T0 command and the moving command drawn for it).
 - **The Crash Site smoke** is the viewer's pinned Crash Site exterior regression (`--mode area` without
@@ -598,9 +598,11 @@ a budget or a regression gate. Other optimisations are shown with it: run before
   `--zones`; the step's timeout and estimate follow it). Before each cycle a full collection runs and the counters are read (the same reading as the
   viewer's resource line, below); at the end the stage prints `ARC-DEV-2279 soak summary: ...` (each counter's first and last reading after the first
   120 s, the change, the maximum and the largest rise) and fails when a counter grew past its allowance (`ViewerSoakLimits` in
-  `src/Arcanum.Presentation/ViewerSoak.cs`: live .NET heap 19 MiB, Godot static memory 2 MiB, video memory 12 MiB, working set 190 MiB, objects,
+  `src/Arcanum.Presentation/ViewerSoak.cs`: live .NET heap 19 MiB, Godot static memory 2 MiB, video memory 12 MiB, working set 253 MiB, objects,
   resources, nodes and orphan nodes 2, threads 8, open files 4; derived from a measured run, [soak
-  allowances](mac-crash-forensics.md#soak-allowances-arc-dev-2734); the texture counter is not judged, #3333). Limits: the counters of this stage are read
+  allowances](mac-crash-forensics.md#soak-allowances-arc-dev-2734); the texture counter is not judged, #3333; video memory is judged on its
+  [floors of 90 s](mac-crash-forensics.md#video-memory-between-two-levels-arc-dev-6403), the working set on its
+  [floors of 120 s](mac-crash-forensics.md#working-set-that-jumps-arc-dev-6883)). Limits: the counters of this stage are read
   once a cycle, after the two map loads, so what a window move retains only until the next map unload is not seen here, and the AI host is off, as in
   every native smoke; `soak-moves` covers both. The zone runs only when named: a
   diff never selects it and `complete` (the daily build) leaves it out. A headless run prints `NONE`. The viewer's own log carries the resource line
@@ -1188,7 +1190,7 @@ median time outside the stages (`outsideStagesSeconds`) of the passing runs of 3
 | `main-menu-launcher-menu` | 10.8 | `launcher`, `menu` | starts without inputs; Play ends in the main menu, where `menu` runs, so `menu` alone was a second run of the same check |
 | `main` | 8.6 | `map`, `resources`, `transfer`, `stream`, `cast` and the others the viewer runs beside `map` | the viewer runs these beside `map`; ends in a moved window |
 | `main-alone` | 12.3 | the 37 stages the viewer runs only without `map`, `critter-fall`, `fidget`, `dead-window`, `teleport-follow` | the viewer skips most of them beside `map` |
-| `main-debug` | 8.2 | `debug-travel`, `fallen-place`, `follower-far`, `inv-carry`, `outside-light`, `take-return` | debug mode |
+| `main-debug` | 8.2 | `debug-travel`, `fallen-place`, `follower-far`, `inv-carry`, `outside-light`, `take-return`, `waiting-inventory` | debug mode |
 | `town` | 8.6 | `door-close`, `stick-door`, `indoor-fade`, `roof-walls`, `sheet-cycle`, `npc-shot`, `item-aim`, `npc-throw`, `fire-order`, `talk-teleport`, `follow-town`, `wading`, `press-key`, `pad-target`, `pad-target-menu`, `pad-choice`, `pad-slots` | start sector |
 | `wild` | 7.2 | `plants`, `sleep`, `encounters` | start sector |
 | `shrine` | 8.9 | `altar`, `npc-tile`, `npc-wander` | start sector |
@@ -1211,7 +1213,7 @@ median time outside the stages (`outsideStagesSeconds`) of the passing runs of 3
 - **What the reasons that did not hold were.** "Moves the clock", "replaces the session", "leaves state behind", "fails in a longer
   list" are older than the baseline load at each stage boundary (ARC-DEV-1187, ARC-DEV-5001), which puts the session and its clock
   back. "Moves the window" holds, so the viewer now undoes it: before `dead-window`, `debug-travel`, `follower-far`,
-  `teleport-follow`, `talk-teleport`, `follow-town`, `inv-carry`, `take-return`, `fallen-place` and `outside-light` it loads the baseline save if the first window is no longer
+  `teleport-follow`, `talk-teleport`, `follow-town`, `inv-carry`, `take-return`, `fallen-place`, `outside-light` and `waiting-inventory` it loads the baseline save if the first window is no longer
   shown (`ReturnToSmokeBaselineWindowAsync`, line `ARC-DEV-5513 stage-return before NAME`, about 1.2 s; a return that fails fails
   the run). `fire-order` finds the same fireplaces in the town window, one sector away.
 - **The return does not cover every stage.** `transfer`, `stream`, `movies`, `npc-shot`, `worldmap` and the others of `LATE_STAGES` move
@@ -2035,7 +2037,8 @@ python3 -B tools/docs_check.py
 `tools/docs_check.py` (ARC-DEV-406) needs only Python and the tracked files: it fails on a relative Markdown link whose file
 or heading does not exist, on a `docs/...` path that code, tests, tables or a page name and that does not exist, and on a page
 under `docs/` that no page links to or that has no text (ARC-DEV-6508), and on a row of the [owner checks](owner-checks.md) with a bad step id, a missing column or an
-unknown status (ARC-DEV-2186); `--self-test` runs it on a synthetic tree. A change that moves, renames or deletes a
+unknown status (ARC-DEV-2186), and on a line of a page that names the source reconstruction, by the list the root test
+`NoTrackedFileNamesTheReconstruction` reads too (`tools/reconstruction_names.json`, ARC-DEV-6831); `--self-test` runs it on a synthetic tree. A change that moves, renames or deletes a
 page runs it and fixes every finding in the same PR.
 
 The `OriginalExe` tests are part of the solution run and stay inconclusive without
@@ -2824,7 +2827,7 @@ Original inputs remain read-only and local. Set only the inputs needed for the s
 | Bed census (ARC-WORLD-1162) | `DAT_ROOT` = the installed game folder | World project, `FullyQualifiedName~BedCensusRealData&TestCategory=RealData` (about 1 min); the placed beds of the 80 whole maps with their use scripts, pinned (191, 19 scripted), and the main map's, read sector by sector (ARC-WORLD-1262: 275 beds, 32 scripted, 1556 NPC rows with a route, 150 on a bed); [sleep window](../world/sleep-window-runtime.md#the-bed-arc-world-1162-ledger-swb1-swb3-swb5-swb14swb16) |
 | Whole-map plans (ARC-DATA-1435) | `DAT_ROOT` = the installed game folder; `ARC_PINS_WRITE=1` rewrites the pins file | Data project, `FullyQualifiedName~AreaMapPlansRealDataTests&TestCategory=RealData` (under a minute); every interior publishes a complete snapshot with the [pinned counts](#real-data-pins-arc-data-1435) |
 | DAT R1 | `DAT_ROOT`, eight documented candidates | Data project, `FullyQualifiedName~DatArchiveTests&TestCategory=RealData`; [DAT API/evidence](../project/components/Arcanum.Data.md) |
-| Resource precedence | `DAT_ROOT` = the installed game folder (with `modules/` and `data/`) | Data project, `FullyQualifiedName~ContentStackRealData&TestCategory=RealData`; probe `tools/research/Arcanum.ContentProbe` (`--self-test`, `--game-root`); [research/API](../research/content-precedence.md) |
+| Resource precedence | `DAT_ROOT` = the installed game folder (with `modules/` and `data/`) | Data project, `FullyQualifiedName~ContentStackRealData&TestCategory=RealData`; the probe `Arcanum.ContentProbe` is in git at commit `e68cd81c8` ([removed probes](../research/method.md#removed-probes)); [research/API](../research/content-precedence.md) |
 | GOG installer unpack (ARC-DEV-074) | `ARC_GOG_INSTALLER` = the GOG offline installer; `innoextract` installed (`PATH` or a Homebrew folder); unpacks into a temporary folder, about 1.2 GB | Session project, `FullyQualifiedName~GogInstallerUnpackerTests&TestCategory=RealData`; [research](packaging.md) |
 | Steam depot import (ARC-DEV-3515) | `ARC_STEAM_SOURCE` = a downloaded depot or an installed game folder; copies about 1.2 GB into a temporary folder | Session project, `FullyQualifiedName~SteamDepotImporterTests&TestCategory=RealData` |
 | Map aggregate builder (ARC-DEV-082) | `ARCANUM_EXE` and `ARCANUM_GAME_ROOT` (an installation with the module and the prototype files); the comparison also `ARCANUM_ORIGINAL_MAPS` (the aggregates the original wrote, such as `modules/Arcanum/maps`); `ARCANUM_AGGREGATE_OUT` writes the built files for a look | Executable project, `FullyQualifiedName~MapAggregateBuilderRealData`, `TestCategory=OriginalExe`, `-c Release` (about 10 s); [contract](../project/components/Arcanum.Executable.md#the-map-aggregate-builder) |
@@ -3309,8 +3312,8 @@ the exact semantics.
 | Switch | Value | Read in | Effect |
 | --- | --- | --- | --- |
 | `ARC_AREA_*_CAPTURE` and `ARC_*_CAPTURE` (the smoke captures listed below) | a path (file, prefix or folder as the smoke part says) | the smoke part named in its comment | the smoke part saves its screenshot there; ignored paths only, the pictures are never committed |
-| `ARC_AREA_*_PROBE` | `1` | `TerrainViewerSelfTest.cs` | an extra self-test probe: `ADMISSION`, `COMPOSITION`, `INDEX`, `NEAREST`, `OWNER`, `STABILITY`; `ARC_WORLD_MAIN_SETTINGS_PROBE` the same for the main settings |
-| `ARC_AREA_REPORT`, `ARC_AREA_GRID_REPORT`, `ARC_DEFERRED_CALL_REPORT`, `ARC_DESTROY_PATH_REPORT`, `ARC_DESTROY_POINT_REPORT`, `ARC_FOLLOWER_TELEPORT_REPORT`, `ARC_GROUP_FOCUS_REPORT`, `ARC_HELD_STATE_REPORT` | a file path | the area index/admission/grid tests and the real-data census tests (`tests/Arcanum.World.Tests`) | the test writes its census or report there |
+| `ARC_AREA_*_PROBE` | `1` | `TerrainViewerSelfTest.cs` | an extra self-test probe: `ADMISSION`, `COMPOSITION`, `GRID` (the stage `AreaGrid` alone; every self-test runs it), `INDEX`, `NEAREST`, `OWNER`, `STABILITY`; `ARC_WORLD_MAIN_SETTINGS_PROBE` the same for the main settings |
+| `ARC_AREA_REPORT`, `ARC_DEFERRED_CALL_REPORT`, `ARC_DESTROY_PATH_REPORT`, `ARC_DESTROY_POINT_REPORT`, `ARC_FOLLOWER_TELEPORT_REPORT`, `ARC_GROUP_FOCUS_REPORT`, `ARC_HELD_STATE_REPORT` | a file path | the area index/admission tests and the real-data census tests (`tests/Arcanum.World.Tests`) | the test writes its census or report there |
 | `ARC_BUG_REPORT_CAPTURE` | a folder | `TerrainViewerBugReportSmokeParts.cs` | the bug-report smoke recursively copies the whole written report into it, overwriting files (the run's own folder is deleted at exit) |
 | `ARC_SAVE_HD_VERIFY` | `1` (with `ARC_HD_PACK`) | save list and main menu smoke parts | the save window's part runs with the HD interface on, never persisted; `tools/local_dev/smoke.py` sets it itself in the complete HD checks (`HD_SWITCHES`) |
 | `ARC_SMOKE_THROW_SEED` | an unsigned integer | `TerrainViewerAttackSmoke.cs` | the throw smoke's random seed instead of its fixed one |

@@ -69,6 +69,7 @@ public partial class ViewerToolsApp
     {
         var session = _areaSession!; var map = _mapTransfers!.Map; var from = _mapWindowCentre;
         require(from is not null, $"{_readyMapName} is shown as a window");
+        var sent = await FollowerSentAloneAsync(session, map.RuntimeMap, require);
         for (long until = 0; !InventoryActive && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         OpenInventory();
         require(WindowOpen(InterfaceMode.Inventory), $"the inventory opened: {StackText()}");
@@ -101,7 +102,48 @@ public partial class ViewerToolsApp
         MainMenuCommand(() => { _mainMenu!.Back(); return AreaMenuCommand.Nothing; });
         EndMainMenu("the beyond-window step is done");
         require(!AnyWindowOpen && !MainMenuOpen, $"the menu closed: {StackText()}");
-        return new { Script = TalkTeleportOnKnaTha, From = from, To = to, Arrival = arrival, OptionsScreenKept = true, FadedIn = true };
+        return new { Script = TalkTeleportOnKnaTha, From = from, To = to, Arrival = arrival, FollowerSent = sent, OptionsScreenKept = true, FadedIn = true };
+    }
+
+    /// <summary>The same script takes a follower alone: his body leaves the shown window, the session has him on the script's cell while he waits there, and once he follows again he is stood beside the hero.</summary>
+    private async Task<object> FollowerSentAloneAsync(GameSessionOwner session, int runtimeMap, Action<bool, string> require)
+    {
+        bool GroupHolds(string entity) => _areaCompanions?.Companions.Any(c => c.Entity == entity) == true;
+        // The AI host the script teleport asks is off in a smoke run: on for this step only.
+        _aiForSmoke = true;
+        try
+        {
+            var host = AreaAiHostNow();
+            require(host is not null, "the AI host of the shown map");
+            var who = host!.Scene.Npcs.Select(n => n.Entity).FirstOrDefault(n => host.Tile(n) is not null && !session.QueryNpcDeadByLife(n) && session.QueryCompanion(n).Standing == CompanionStanding.Free);
+            require(who is not null, "somebody lives near the way in");
+            require(session.ForceJoinParty(session.Version, who!).Disposition == GameSessionDisposition.Changed, $"{who} joined");
+            for (long until = 0; !GroupHolds(who!) && SmokeWaiting(ref until);) { AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+            require(GroupHolds(who!), $"{who} has a body of the group");
+            var npc = new SessionScriptRole(new SessionMapId(runtimeMap), who!);
+            require(_conversationHost!.RunCall(new(TalkTeleportOnKnaTha, 0, npc, npc), out var detail), $"script {TalkTeleportOnKnaTha} ran for him: {detail}");
+            // He waits there, or the catch-up brings him back within the frame that sends him.
+            require(session.WaitParty(session.Version, who!).Disposition == GameSessionDisposition.Changed, "he was told to wait");
+            // A smoke's own frames leave out the ping of an NPC's change of place, so it is asked here.
+            for (long until = 0; GroupHolds(who!) && SmokeWaiting(ref until);) { ProcessNpcChangeOfPlace(AreaAiHostNow()!); AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+            var place = AreaCompanionPlacement.Where(session, new(runtimeMap), who!).Placement?.World;
+            var grid = (AreaGridSession)_worldActor.Session!;
+            require(!GroupHolds(who!) && place is { } cell && !grid.Chart.Contains(grid.Chart.ToChart(new(cell.X, cell.Y))), $"his body left the window, the session has him on {place}");
+            require(_areaCompanions!.Absent.Any(key => "oid:" + key.ObjectIdSha256 == who), "and his map row in the shown window is no second body of him");
+            // Freed there he is the map's again. The AI host is asked first, over the group from before, as each frame of play asks it.
+            require(session.LeaveParty(session.Version, who!, new PartyLeave(Force: true)).Disposition == GameSessionDisposition.Changed, "he left the hero there");
+            _ = AreaAiHostNow();
+            AreaSmokeFrame();
+            require(AreaAiHostNow()!.Scene.Npcs.Any(n => n.Entity == who) && AreaAiHostNow()!.Tile(who!) is { } free && place is { } sentTo && (free.X, free.Y) == (sentTo.X, sentTo.Y), $"the AI host has him on {place}: {AreaAiHostNow()!.Tile(who!)}");
+            require(session.ForceJoinParty(session.Version, who!).Disposition == GameSessionDisposition.Changed, "he follows again");
+            for (long until = 0; !GroupHolds(who!) && SmokeWaiting(ref until);) { AreaSmokeFrame(); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); }
+            grid = (AreaGridSession)_worldActor.Session!;
+            var body = _areaCompanions?.Companions.FirstOrDefault(c => c.Entity == who);
+            require(body is not null && Arcanum.Simulation.Party.FollowDistanceRules.Distance(body.Grid.State.CommittedCell, grid.State.CommittedCell) <= 1, $"he is back beside the hero: {body?.Grid.State.CommittedCell} {grid.State.CommittedCell}");
+            require(session.LeaveParty(session.Version, who!, new PartyLeave(Force: true)).Disposition == GameSessionDisposition.Changed, "he left the party");
+            return new { Who = who, Sent = place };
+        }
+        finally { _aiForSmoke = false; RetireAiHost(); _aiHostStamp = null; }
     }
 
     /// <summary>

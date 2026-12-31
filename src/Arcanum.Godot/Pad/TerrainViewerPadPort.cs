@@ -70,7 +70,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     void IViewerPadPagesHost.ChooseLogbookTab(AreaLogbookTab tab) => SelectLogbookTab(tab);
     private GameSessionOwner? PadSheetSession => SheetOpen ? _areaSession : null;
     object? IViewerPadSheetHost.SheetStamp => PadSheetSession is { } session ? PadHeroPages.StampOf(session) : null;
-    PadHeroPages? IViewerPadSheetHost.SheetPages => PadSheetSession is { } session ? PadHeroPages.Of(session, _sheetArtContent?.Texts ?? NoSheetTexts, _skillTexts?.Texts) : null;
+    PadHeroPages? IViewerPadSheetHost.SheetPages => PadSheetSession is { } session ? PadHeroPages.Of(session, _sheetArtContent?.Texts ?? NoSheetTexts, _skillTexts?.Texts, HeroWornIdentified(session)) : null;
     PointChange? IViewerPadSheetHost.SheetPoint(AdvancementTrack track, int index, bool spend) => PadSheetSession?.QueryHeroPoint(track, index, spend);
     AreaSpellsPageView? IViewerPadSheetHost.SheetCollege(int college)
     {

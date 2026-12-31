@@ -78,11 +78,7 @@ public partial class TerrainViewerApp
     {
         if (_scrollLimitForSelfTest is { } fixedDistance) return fixedDistance;
         if (_areaSession is not { } session) return 0;
-        var life = session.QueryHeroLife();
-        if (life is null) return 0;
-        var state = life.Record.State;
-        var stats = session.QueryHeroStats(session.HeroStatContext(state.PoisonLevel, state.Conditions.HasFlag(Arcanum.Simulation.Combat.LifeConditions.CrippledLegsBoth)));
-        return stats?.Snapshot is { } snapshot ? OriginalScroll.LimitDistance(snapshot.GetEffective(Arcanum.Simulation.Character.CharacterStat.Perception)) : 0;
+        return session.QueryHeroStats() is { } snapshot ? OriginalScroll.LimitDistance(snapshot.GetEffective(Arcanum.Simulation.Character.CharacterStat.Perception)) : 0;
     }
     private protected int? _scrollLimitForSelfTest;
 }

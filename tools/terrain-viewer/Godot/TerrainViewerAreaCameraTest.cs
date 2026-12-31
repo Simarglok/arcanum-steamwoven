@@ -12,16 +12,16 @@ public partial class ViewerToolsApp
     /// <summary>S4: camera/Fit/pan/zoom/persistence on the published AREA app.
     /// Expectations are literal policy facts (envelope center, minimum zoom,
     /// edge reachability), not values read back from the camera's own math.</summary>
-    internal async Task<object> AreaCameraMatrixForSelfTestAsync(TerrainViewerArguments arguments, TerrainLoadResult result)
+    internal async Task AreaCameraMatrixForSelfTestAsync(TerrainViewerArguments arguments, TerrainLoadResult result)
     {
         if (!SelfTestBootstrap || _readyArea is null || _readyMode != TerrainViewerMode.Area)
             throw new InvalidOperationException("AREA_CAMERA_TEST_READY_REQUIRED");
         var simulatedFocus = _worldFocusSimulationForSelfTest;
         _worldFocusSimulationForSelfTest = true;
-        try { return await AreaCameraMatrixScriptAsync(arguments, result); }
+        try { await AreaCameraMatrixScriptAsync(arguments, result); }
         finally { _worldFocusSimulationForSelfTest = simulatedFocus; }
     }
-    private async Task<object> AreaCameraMatrixScriptAsync(TerrainViewerArguments arguments, TerrainLoadResult result)
+    private async Task AreaCameraMatrixScriptAsync(TerrainViewerArguments arguments, TerrainLoadResult result)
     {
         static void Require(bool value, string why) { if (!value) throw new InvalidOperationException("AREA camera: " + why); }
         var none = new RawInputFrame(-1, default);
@@ -105,7 +105,5 @@ public partial class ViewerToolsApp
         checks.Add("palette-zoom-persisted-reinitialized-republished-wheel-inert");
         SetPreferredWorldZoom(2); FlushWorldZoom();
         GD.Print("ARC-RENDER-007 AREA camera synthetic PASS " + string.Join("/", checks) + $" bounds={bounds}");
-        return new { Schema = "arcanum-area-camera-synthetic-v1", Task = "ARC-RENDER-007", Outcome = "PASS",
-            Bounds = new[] { bounds.X, bounds.Y, bounds.Width, bounds.Height }, Checks = checks, Physical = "NOT_VERIFIED" };
     }
 }
