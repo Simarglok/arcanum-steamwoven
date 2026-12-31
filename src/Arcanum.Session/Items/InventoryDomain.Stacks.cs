@@ -26,7 +26,7 @@ internal sealed partial class InventoryDomain
     /// <summary>A new game begins with this much gold.</summary>
     internal void StartWithGold(int coins) => Gold = coins;
 
-    /// <summary>A new hero begins with the items of its kit, kit:1 the first, an ammunition pile with its units. False for a kit no hero can have: too many items, an item of a type or with facts no kit
+    /// <summary>A new hero begins with the items of its kit, kit:1 the first, an ammunition pile with its units, what the background gave identified. False for a kit no hero can have: too many items, an item of a type or with facts no kit
     /// holds, ammunition without its units (or units on another item), a second pile of one prototype (the host folds them, <see cref="SessionHeroKitItem.Add"/>).</summary>
     internal bool StartWithKit(IReadOnlyList<SessionHeroKitItem>? kit, GameSessionLimits limits)
     {
@@ -42,6 +42,7 @@ internal sealed partial class InventoryDomain
             }
             Add(new SessionKitItem(entity, item.Kind));
             Weigh(entity, item.Weight);
+            if (item.Identified) Identify(entity);
         }
         return true;
     }

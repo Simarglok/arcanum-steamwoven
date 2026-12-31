@@ -3001,8 +3001,9 @@ Accept starts the game, its Back returns to the editor.
   pick-locks points and bandages (15179) for any heal points the editor bought. An item whose prototype is missing is skipped,
   as the original's failed creation; the ammunition entries of one prototype are one item with all their units (ARC-WORLD-6857, ledger AM1;
   installed only background 71, five entries of 10 bullets); an item with a get or insert-item script, which the transfer to the PC runs, refuses the
-  shop with the reason, as a pre-made kit refuses it. The items keep their prototypes' item flags (the original marks the
-  background's items identified, OS4: not modelled). The generic start reads the prototype files the kit can make once
+  shop with the reason, as a pre-made kit refuses it. The background's items start identified (OS4,
+  `SessionHeroKitItem.Identified`, the session's identified mark; ARC-WORLD-6851), so the magickal ones of backgrounds 3 and 5 have
+  their own names and prices; the clothes, lockpicks and bandages are not marked. The generic start reads the prototype files the kit can make once
   (`AreaHeroLoad.KitPrototypes`: every background's items, the clothes, jackets, lockpicks and bandages).
 - **The window** lists the kit: the gold, each item's name (the game's text when the names loaded) with its prototype, the
   clothes chosen and the items skipped; Back (left) and Accept (right), the controller's rows Accept and Back. No letters;
