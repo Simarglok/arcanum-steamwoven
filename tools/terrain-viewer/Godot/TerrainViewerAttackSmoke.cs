@@ -91,6 +91,7 @@ public partial class ViewerToolsApp
             var walked = AttackApproaching;
             var attackFrames = 0; var frames = 0; var maxAttacks = 0;
             var free = true;
+            // frames: steps of the stage's own clock, one an iteration; only the wait for the voices is real time
             for (; frames < 20000 && !session.QueryNpcKilled(target.Holder.Entity); frames++)
             {
                 // The walk and the fight run faster than their sounds, so the voices are waited for at every step.
