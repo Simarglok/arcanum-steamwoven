@@ -94,6 +94,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     }
     AreaMessageLog IViewerPadSpellsHost.MessageLog => _messageLog;
     SpellData? IViewerPadSpellsHost.SpellData { get { AdoptSpellData(); return _spellData?.Data; } }
+    SessionSpellCaster? IViewerPadSpellsHost.SpellCaster => SpellCasterNow();
     int IViewerPadSpellsHost.SpellCollege { get => _spellCollege; set => ChooseSpellCollege(value); }
     AreaWeaponSpellPane? IViewerPadSpellsHost.HeldSpells => WeaponPaneNow();
     string IViewerPadSpellsHost.ItemName(string item) => ItemAimHost.NameOf(item);

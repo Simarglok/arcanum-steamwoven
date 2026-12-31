@@ -40,6 +40,8 @@ public sealed class PadSpellsPageTests
         public PadHeldSpells? Held { get; set; }
         public string? Description(int spell) => $"Text of {spell}.";
         public string Picture(int spell) => $"icon {spell}";
+        public Func<int, bool, SpellAmountForecast?> Tells { get; set; } = (_, _) => null;
+        public SpellAmountForecast? Amounts(int spell, bool held) => Tells(spell, held);
         public int CastPoints => 4;
         public bool Locked { get; set; }
         public string? Cast(int spell) { Asked.Add($"cast {spell}, page {(Game.Pane ? "open" : "closed")}"); return Refuses; }
@@ -230,6 +232,32 @@ public sealed class PadSpellsPageTests
     }
 
     [TestMethod]
+    public void A_spell_tells_what_it_does_now_also_one_not_learned_and_one_of_the_held_thing()
+    {
+        SpellAmountForecast Harm(int now) => new([new(false, 0, SpellAmountWhole.None, now, now, 3, 40)], 0, Arcanum.Simulation.Combat.GameDifficulty.Normal);
+        var play = new Play(mage =>
+        {
+            mage.Tells = (spell, held) => held ? Harm(9) : spell is 15 or 19 ? Harm(21) : null;
+            mage.Held = new("Staff", "3 charges", [new(0, 55, "Own", true, "icon 55"), new(1, 56, "By itself", false, "icon 56")]);
+        });
+        string[] Facts() => [.. play.Page.Elements().Where(element => element.Id.StartsWith("fact ", StringComparison.Ordinal)).Select(element => element.Text + (element.Detail.Length > 0 ? ": " + element.Detail : ""))];
+        void At(string focus) { play.Stack.SetFocus(focus); play.Pad.Wait(.02); }
+        At("spell 15");
+        CollectionAssert.IsSubsetOf(new[] { "Damage: 21 of 3 to 40", SpellAmountText.Resistance }, Facts());
+        play.Mage.Tells = (spell, held) => Harm(held ? 9 : 14);
+        CollectionAssert.Contains(Facts(), "Damage: 14 of 3 to 40", "the open page asks anew each time it is drawn");
+        play.Mage.Tells = (spell, held) => held ? Harm(9) : spell is 15 or 19 ? Harm(21) : null;
+        At("spell 19");
+        CollectionAssert.AreEqual(new[] { "Not learned: learn it on the page Character", "Damage: 21 of 3 to 40", SpellAmountText.Resistance }, Facts().Take(3).ToArray());
+        At("spell 16");
+        Assert.IsFalse(Facts().Any(fact => fact.StartsWith("Damage", StringComparison.Ordinal)));
+        At("held 0");
+        CollectionAssert.AreEqual(new[] { "Left: 3 charges", "Damage: 9 of 3 to 40", SpellAmountText.Resistance, "In a turn: 4 points" }, Facts());
+        At("held 1");
+        CollectionAssert.AreEqual(new[] { "Left: 3 charges" }, Facts(), "one that acts by itself is not cast from here");
+    }
+
+    [TestMethod]
     public void A_does_nothing_at_a_spell_that_is_not_learned_and_the_page_says_where_it_is_learned()
     {
         var play = new Play().Press(DpadDown, DpadDown);
@@ -328,10 +356,12 @@ public sealed class PadSpellsPageTests
         using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
         var data = SpellData.Open(stack, SpellRecordMode.LikeOriginal, Arcanum.Data.Fixes.DataFixProfile.Original).Data!;
         var (faults, texts) = (new List<string>(), 0);
+        // The hard game has the most lines, and the caster's aptitude the widest numbers.
+        var caster = new SpellRunObject("mage", SpellObjectFacts.PcType, 99);
         foreach (var rank in new[] { 0, SpellBookRules.Ranks })
             for (var college = 0; college < SpellBookRules.Colleges; college++)
             {
-                var play = new Play(mage => { (mage.Data, mage.College, mage.Mastered) = (data, college, rank > 0); mage.Ranks[college] = rank; });
+                var play = new Play(mage => { (mage.Data, mage.College, mage.Mastered) = (data, college, rank > 0); mage.Ranks[college] = rank; mage.Tells = (spell, _) => SpellAmountForecast.Of(SessionSpellRecords.Translate(data.Records[spell]), caster, Arcanum.Simulation.Combat.GameDifficulty.Hard); });
                 for (var kept = 0; rank > 0 && kept < SpellBookRules.Ranks; kept++) play.Mage.Keep(kept, college * SpellBookRules.Ranks + kept);
                 foreach (var focus in Enumerable.Range(college * SpellBookRules.Ranks, SpellBookRules.Ranks).Select(spell => $"spell {spell}").Append($"college {college}"))
                 {

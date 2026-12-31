@@ -742,6 +742,7 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
   When the game refuses without a message of its own, the pad tells why beside the prompts.
 - **A on a kept-up spell** ends it (`StopMaintainSlot`, the click on its place of the bar) and asks nothing. The heading tells how many of the open places are taken; one whose end was asked already is dim.
 - **In the turn of another** nothing is cast, ended or chosen, as on the bar.
+- **What it does now** (ARC-GPAD-6920): the explanation tells the amount a spell harms or heals with the hero's aptitude of this moment, and its range (`SpellAmountText`, [how it is counted](../world/spell-damage-heal.md#the-amount-before-the-cast-arc-gpad-6920)), also for a spell not learned and one the held thing casts. The page asks each time it is drawn. Under the Original rules it tells nothing.
 - **Check:** the stage `pad` plays it in both rule modes with HD on and off; `PadSpellsPageTests` without Godot, one of them with `DAT_ROOT` over every installed name and explanation.
 
 #### The map of the town, and the notes (ARC-GPAD-6621)

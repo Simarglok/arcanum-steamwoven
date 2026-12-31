@@ -119,6 +119,29 @@ duties:
 - **Raise.** A raise first asks the target's raise script (point 0x12), the host's port. The original runs that script even
   when the target's flags refuse the raise, and either refusal stops it. Since ARC-MAGIC-1167 the spell caster asks the raise script (`SessionSpellCaster.RaiseScript`, `AreaUseScriptHost.RunRaise`, ledger RZ1-RZ3) before the life step, because the script's effects commit to the session, and hands the answer to the session's heal as a plain port; the healer is the triggerer, the extra object (the healer's wielded weapon) is none. Since ARC-MAGIC-1838 a refused raise (flags or script) logs message 605 for the player and the resisted effect (eye candy entry 387, no run) on the target (`SessionSpellCaster.RaiseRefusedFeedback`, ledger RZ3).
 
+## The amount before the cast (ARC-GPAD-6920)
+
+`SessionSpellCaster.ForecastAmounts` tells how much a spell of the hero harms or heals when it is cast now. The original tells
+no such number, so it answers nothing under the Original rules (`InterfaceRuleProfile.ActionChancesHidden`).
+
+- **One scale.** `SpellAmountRules.Of` asks `SpellDamageRules.Scale`, the function both components use: one number for a
+  `Scaled` component, else the range of the roll. Beside it stands the range over all casters. Nothing is drawn, spent or changed.
+- **The aptitude** is the one a cast would capture at that moment, so the answer is worked out anew for each question. For a spell
+  of a held item it is the holder's too, not the item's: the run's creation (0x455C30) stores stat 16 of the run's parent, and the
+  item's power only decides whether the item may be used. "Spell at maximum" armed counts as 100, but not for an item's spell,
+  which takes no fate.
+- **When and on whom.** `SpellAmountForecast.Of` gives each component its time (BEGIN and CALLBACK at once, MAINTAIN with each
+  upkeep, END and END_CALLBACK at the end) and says whether its action gathers an area. A component that waits for an event of an
+  item (`ItemTriggers:`) is left out, because no press starts it.
+- **In words, not as a number:** the full and the death flag, a raise, and an amount from 10000 up, by which the data means "all of
+  it" (Disintegrate 30000, the cures of all poison 32000). The installed Quench Life (59) has neither flag: it is a scaled 50 to 100.
+- **Nothing** is told for a Damage component without an amount (Disarm, Stun), nor for a spell that harms by other means: a
+  summoned creature, a wall, an effect, a push.
+- **What it leaves out:** the target's resistance and saving throw. The difficulty's share of hit-point damage (DH6) is told beside the number.
+
+`SpellAmountText` (Presentation) has the words for every screen; the gamepad's page of spells shows them. `SessionSpellAmountTests`
+compares the answer with the cast, one test over every installed component (`DAT_ROOT`).
+
 ## Data fix DF4
 
 - **Defect.** Record 221's Damage component writes `Dmg_Flags:` twice. The original reads each key once, so it loses the

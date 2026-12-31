@@ -1,8 +1,10 @@
+using Arcanum.Data.Characters;
 using Arcanum.Data.Magic;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Magic;
@@ -88,6 +90,7 @@ public partial class ViewerToolsApp
                     await press(JoyButton.B);
                 }
                 else require(false, look + ": a spell is kept up");
+                await PadSpellAmountsAsync(look, mode, require, frames, press, State);
                 await PadHeldSpellsAsync(look, known, require, press, Rest, Rows, Down, State);
             }
             GD.Print($"ARC-GPAD-6612 pad spells PASS spell={known}");
@@ -97,6 +100,31 @@ public partial class ViewerToolsApp
             CancelTargetModes("pad smoke"); CloseOtherInterfaceWindows(); _spellPane?.HidePane();
             session.SelectRules(rules); (_gameSettings, _spellCollege) = (settings, college); SyncInterfaceHd();
         }
+    }
+
+    // Harm and Minor Healing tell what they do now, by the caster's aptitude at the moment the page is drawn; the Original rules tell nothing.
+    private async Task PadSpellAmountsAsync(string look, RuleMode mode, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<string> state)
+    {
+        const int effect = 399;
+        var session = _areaSession!;
+        string[] Told() => [.. _pad.Layers.Top.Elements().Where(element => element.Id.StartsWith("fact ", StringComparison.Ordinal)).Select(element => $"{element.Text} {element.Detail}".TrimEnd())];
+        int Aptitude() => SpellCasterNow()!.Facts(SessionSpellCaster.Hero)!.Aptitude;
+        await PadGoToAsync(PadTab.Spells, require, press);
+        foreach (var (spell, name, min, max) in new[] { (55, "Damage", 3, 40), (60, "Heals", 5, 30) })
+        {
+            string Line() => $"{name} {min + (max - min) * Math.Max(0, Aptitude()) / 100} of {min} to {max}";
+            _pad.Layers.SetFocus($"college {spell / SpellBookRules.Ranks}"); await frames(2);
+            _pad.Layers.SetFocus($"spell {spell}"); await frames(2);
+            require(_pad.Layers.Focus == $"spell {spell}", $"{look}: the page shows spell {spell}: {state()}");
+            if (mode == RuleMode.Original) { require(!Told().Any(line => line.StartsWith(name, StringComparison.Ordinal) || line == SpellAmountText.Resistance), $"{look}: the page tells no amount: {string.Join(", ", Told())}"); continue; }
+            var before = Line();
+            require(Told().Contains(before) && Told().Contains(SpellAmountText.Resistance) == (name == "Damage"), $"{look}: '{before}' is told: {string.Join(", ", Told())}");
+            var change = Aptitude() > 40 ? -30 : 40 - Aptitude() + 10;
+            require(session.AddHeroEffect(session.Version, new(effect, [new EffectChange(EffectAttributeKind.Stat, 16, EffectChangeOperator.Add, change)]), EffectCause.Spell).Disposition == GameSessionDisposition.Changed, look + ": his aptitude changes");
+            try { await frames(2); require(Line() != before && Told().Contains(Line()), $"{look}: with the page open it is '{Line()}' then: {string.Join(", ", Told())}"); }
+            finally { session.RemoveHeroEffect(session.Version, effect); }
+        }
+        await press(JoyButton.B);
     }
 
     // The weapon in the hand is lent two spells: one at a person and one at a thing in the bag.
@@ -156,6 +184,16 @@ public partial class ViewerToolsApp
             await save("spells");
             await press(JoyButton.DpadDown);
             await save("spells-not-learned");
+            foreach (var (spell, name) in new[] { (55, "harm"), (60, "heal"), (34, "kill"), (11, "upkeep") })
+            {
+                _pad.Layers.SetFocus($"college {spell / SpellBookRules.Ranks}"); await frames(2);
+                _pad.Layers.SetFocus($"spell {spell}"); await frames(2);
+                await save("spells-" + name);
+                var rules = session.Rules.Mode;
+                session.SelectRules(RuleMode.Original); await frames(2);
+                await save($"spells-{name}-original");
+                session.SelectRules(rules); await frames(2);
+            }
             await press(JoyButton.B);
         }
         finally

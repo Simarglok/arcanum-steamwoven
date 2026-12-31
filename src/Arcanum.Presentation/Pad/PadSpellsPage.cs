@@ -1,4 +1,5 @@
 using Arcanum.Input;
+using Arcanum.Session;
 using Arcanum.Simulation.Hotkeys;
 using Arcanum.World;
 
@@ -34,6 +35,8 @@ public interface IPadSpellsPort
     /// <summary>What a spell tells of itself, by its number; null when the game has no text for it.</summary>
     string? Description(int spell);
     string Picture(int spell);
+    /// <summary>How much a spell harms or heals when it is cast now, of the hero's own or of the held thing; null when there is nothing to tell.</summary>
+    SpellAmountForecast? Amounts(int spell, bool held);
     /// <summary>What a cast costs in a round.</summary>
     int CastPoints { get; }
     /// <summary>The turn of another: nothing is cast, ended or chosen.</summary>
@@ -157,6 +160,7 @@ public sealed class PadSpellsPage(IPadSpellsPort spells, PadPageFrame frame, Fun
             var known = spell.State == AreaSpellState.Known;
             (title, from, text) = (spell.Name, $"{book.Colleges[book.College].Name}, spell {spell.Rank} of {AreaSpellsPage.Ranks}", spell.Description);
             if (!known) facts.Add(("Not learned", "learn it on the page Character"));
+            facts.AddRange(SpellAmountText.Lines(spells.Amounts(number, held: false)));
             if (spell.Cost is { } cost) facts.Add(("Cost", $"{cost} fatigue"));
             if (spell.MaintainCost is { } keep) facts.Add(("While kept up", spell.MaintainPeriod == 1 ? $"{keep} each second" : $"{keep} in {spell.MaintainPeriod} seconds"));
             if (known) facts.Add(("In a turn", $"{spells.CastPoints} points"));
@@ -168,7 +172,11 @@ public sealed class PadSpellsPage(IPadSpellsPort spells, PadPageFrame frame, Fun
         {
             (title, from, text) = (own.Name, thing.Name, spells.Description(own.Spell));
             facts.Add(("Left", thing.Charges));
-            if (own.Activates) facts.Add(("In a turn", $"{spells.CastPoints} points"));
+            if (own.Activates)
+            {
+                facts.AddRange(SpellAmountText.Lines(spells.Amounts(own.Spell, held: true)));
+                facts.Add(("In a turn", $"{spells.CastPoints} points"));
+            }
         }
         else if (Number(now, College) is not null)
         {

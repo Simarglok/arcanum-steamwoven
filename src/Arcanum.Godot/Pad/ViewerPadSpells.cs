@@ -17,6 +17,8 @@ internal interface IViewerPadSpellsHost
 {
     /// <summary>The records and texts of the spells; null until they are read.</summary>
     SpellData? SpellData { get; }
+    /// <summary>The host of the casts; null until there is a map with a hero.</summary>
+    SessionSpellCaster? SpellCaster { get; }
     /// <summary>The college the pane of spells remembers; it is kept in the save.</summary>
     int SpellCollege { get; set; }
     /// <summary>The spells of the weapon in the hero's hand, whether its pane is open or not; null without a weapon.</summary>
@@ -75,6 +77,7 @@ internal sealed class ViewerPadSpells(ViewerScene scene, IViewerPadSpellsHost cl
         ? new(client.ItemName(pane.Item), pane.Gauge, [.. pane.Buttons.Select(button => new PadHeldSpell(button.Slot, button.Spell, button.Name, button.Activates, Picture(button.Spell)))]) : null;
 
     public string? Description(int spell) => spell is >= 0 and < SpellRecord.CollegeSpells ? client.SpellData?.Texts.Description(spell) : null;
+    public SpellAmountForecast? Amounts(int spell, bool held) => client.SpellCaster?.ForecastAmounts(spell, held);
     // The pane shows no spell that is technological, and only a spell of magic takes a place among the kept-up ones.
     public string Picture(int spell) => Icon + MagickWeaponPaneRules.SpellIcon(spell, technological: false).ToString(CultureInfo.InvariantCulture);
     private string Name(int spell) => AreaSpellsPage.SpellName(client.SpellData, spell);
