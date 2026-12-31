@@ -4,6 +4,7 @@ using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation;
 using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
@@ -166,6 +167,8 @@ public interface IHeroPorts
     /// <summary>The attempt attack's turn (node 3 of goal 19): the settled hero faces the target at once and goes on facing it.</summary>
     void HeroFaceAttack(string target) { }
     void HeroAttackHit(string target) { }
+    AttackFireOn? HeroFireOnTiming(string target) => null;
+    bool HeroFiresOn(string target) => false;
     bool HeroAttackRepeats(string target) => false;
     void AttackEnds(string target, AiExecutorReason reason) { }
     void HeroClickNoWalkEnds(GoalType goal, string target) { }
@@ -760,6 +763,8 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public AiAttackSwing? HeroBeginAttack(string target) => Ports.HeroBeginAttack(target);
     public void HeroFaceAttack(string target) => Ports.HeroFaceAttack(target);
     public void HeroAttackHit(string target) => Ports.HeroAttackHit(target);
+    public AttackFireOn? HeroFireOnTiming(string target) => Ports.HeroFireOnTiming(target);
+    public bool HeroFiresOn(string target) => Ports.HeroFiresOn(target);
     public bool HeroAttackRepeats(string target) => Ports.HeroAttackRepeats(target);
     public void AttackEnds(string target, AiExecutorReason reason) => Ports.AttackEnds(target, reason);
     public void HeroClickNoWalkEnds(GoalType goal, string target) => Ports.HeroClickNoWalkEnds(goal, target);

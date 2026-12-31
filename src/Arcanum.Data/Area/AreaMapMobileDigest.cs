@@ -1,15 +1,19 @@
+using System.Globalization;
 using Arcanum.Data.Maps;
 
 namespace Arcanum.Data.Area;
 
 /// <summary>ARC-WORLD-4984: what a map plan takes from the map's mobile objects (<see cref="WorldCatalog.ReadMobiles(WorldMap)"/>): their count and
 /// source, and for each object its location, type, prototype number, own identity and the identity its parent slot names, the two identities as
-/// numbers that are equal exactly when the identities are. Nothing else of the parsed objects is kept.</summary>
+/// numbers that are equal exactly when the identities are, and for an NPC the head of its identity, by which a recorded place names it. Nothing else of the parsed objects is kept.</summary>
 internal sealed class AreaMapMobileDigest
 {
     /// <summary>One mobile object: <see cref="Parent"/> is the number of the identity its parent slot's fingerprint names when another object of the
     /// file has that identity, else -1 (then no object of the file is its parent).</summary>
-    internal readonly record struct Fact(WorldLocation? Location, int Type, int? Prototype, int Id, int Parent);
+    internal readonly record struct Fact(WorldLocation? Location, int Type, int? Prototype, int Id, int Parent, ulong NpcHead = 0);
+
+    /// <summary>The first 64 bits of an identity (SHA-256 in hexadecimal digits); 0 for a string that is none.</summary>
+    internal static ulong Head(string sha256) => sha256.Length >= 16 && ulong.TryParse(sha256.AsSpan(0, 16), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var head) ? head : 0;
 
     private AreaMapMobileDigest(WorldMobileSource source, Fact[] facts) { Source = source; Facts = facts; }
 
@@ -26,7 +30,7 @@ internal sealed class AreaMapMobileDigest
         {
             var item = mobiles.Objects[index];
             var parent = item.Fields.TryGetValue(AreaDataOwner.ItemParentSlot, out var slot) && slot.Fingerprint is { } parentId && ids.TryGetValue(parentId, out var number) ? number : -1;
-            facts[index] = new(item.Location, item.Type, item.PrototypeNumber, ids[item.OwnIdSha256], parent);
+            facts[index] = new(item.Location, item.Type, item.PrototypeNumber, ids[item.OwnIdSha256], parent, item.Type == AreaNpcRouteReader.NpcType ? Head(item.OwnIdSha256) : 0);
         }
         return new(mobiles.Source, facts);
     }
@@ -38,7 +42,7 @@ internal sealed class AreaMapMobileDigest
 /// the identity the plan records for that input), and is kept only when the file's identity is the same before and after the read it was made
 /// from; a file written, replaced or renamed over has another identity and is read again. Only a catalogue under the default options and a
 /// loose aggregate are memoized; an aggregate in an archive and the editor's <c>.mob</c> files are read every time, as before.
-/// <para>Retained memory: one <see cref="AreaMapMobileDigest.Fact"/> (48 bytes) per mobile object, at most <see cref="MaxEntries"/> files, held
+/// <para>Retained memory: one <see cref="AreaMapMobileDigest.Fact"/> (56 bytes) per mobile object, at most <see cref="MaxEntries"/> files, held
 /// by this static table for the life of the process, the least recently used dropped first; <see cref="AreaMapPlans.ForgetMobileDigests"/>
 /// empties it. Thread-safe: the load worker and any other planner share it under one lock; a digest is immutable.</para>
 /// </summary>

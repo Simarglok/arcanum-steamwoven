@@ -68,11 +68,19 @@ public static partial class AiExecutorRules
                 return Next(2, Math.Max(swing.ActionFrameMs, 1)) with { Top = goal with { RestMs = Math.Max(swing.RestMs, 0) } };
             case 2:
                 world.HeroAttackHit(target);
+                if (world.HeroFireOnTiming(target) is { } next) return new(Move.Next, 4, Delay: next.TestMs, Reason: AiExecutorReason.AttackHit);
                 return new(Move.Next, 3, Delay: Math.Max(goal.RestMs, 1), Reason: AiExecutorReason.AttackHit);
+            case 4:
+                // 0x432990: a pistol, rifle or bow fires on within the swing, with a hit step of its own; else the swing plays to its end.
+                return FireOnNode(goal, world.HeroFireOnTiming(target), () => world.HeroFiresOn(target));
             default:
                 if (world.HeroAttackRepeats(target))
                     return new(Move.Replace, Frame: new GoalFrame(GoalType.Attack, target, range: goal.Range, sound: goal.Sound), Delay: RealTimeCombatRules.RepeatDelayMs);
                 return new(Move.Pop);
         }
     }
+
+    // Node 4 of goal 19 (ours; the original's step 0x432990 does it between two frames): the shot is repeated (node 2 again) or the rest of the animation plays. A restored run has no swing, so it plays out.
+    private static Transition FireOnNode(GoalFrame goal, AttackFireOn? timing, Func<bool> firesOn) =>
+        timing is { } next && firesOn() ? new(Move.Wait, 2, Delay: Math.Max(next.HitMs, 1)) : Next(3, Math.Max(goal.RestMs - (timing?.TestMs ?? 0), 1));
 }

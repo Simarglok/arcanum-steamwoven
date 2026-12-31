@@ -1178,7 +1178,7 @@ waiting against about 3 hours with a heavy lane and two short lanes. The owner a
 
 ### Steps of a full set (ARC-DEV-5513)
 
-A full set (`--zones core`) is 122 stages in 24 viewer processes; it was 40. (The `complete` run lists its stages without `map` and
+A full set (`--zones core`) is 123 stages in 24 viewer processes; it was 40. (The `complete` run lists its stages without `map` and
 `resources` and with the heavy zones: there `dead-window` and `teleport-follow` are the step `stages-main-alone` and the other stages of
 the two `main` rows share `stages-main`.) `STAGE_NEEDS` decides the grouping. The start is the
 median time outside the stages (`outsideStagesSeconds`) of the passing runs of 36 hours to 2026-12-24, on the base before the merge.
@@ -1188,7 +1188,7 @@ median time outside the stages (`outsideStagesSeconds`) of the passing runs of 3
 | `main-menu-launcher-menu` | 10.8 | `launcher`, `menu` | starts without inputs; Play ends in the main menu, where `menu` runs, so `menu` alone was a second run of the same check |
 | `main` | 8.6 | `map`, `resources`, `transfer`, `stream`, `cast` and the others the viewer runs beside `map` | the viewer runs these beside `map`; ends in a moved window |
 | `main-alone` | 12.3 | the 37 stages the viewer runs only without `map`, `critter-fall`, `fidget`, `dead-window`, `teleport-follow` | the viewer skips most of them beside `map` |
-| `main-debug` | 8.2 | `debug-travel`, `fallen-place`, `follower-far`, `inv-carry`, `take-return` | debug mode |
+| `main-debug` | 8.2 | `debug-travel`, `fallen-place`, `follower-far`, `inv-carry`, `outside-light`, `take-return` | debug mode |
 | `town` | 8.6 | `door-close`, `stick-door`, `indoor-fade`, `roof-walls`, `sheet-cycle`, `npc-shot`, `item-aim`, `npc-throw`, `fire-order`, `talk-teleport`, `follow-town`, `wading`, `press-key`, `pad-target`, `pad-target-menu`, `pad-choice`, `pad-slots` | start sector |
 | `wild` | 7.2 | `plants`, `sleep`, `encounters` | start sector |
 | `shrine` | 8.9 | `altar`, `npc-tile`, `npc-wander` | start sector |
@@ -1211,7 +1211,7 @@ median time outside the stages (`outsideStagesSeconds`) of the passing runs of 3
 - **What the reasons that did not hold were.** "Moves the clock", "replaces the session", "leaves state behind", "fails in a longer
   list" are older than the baseline load at each stage boundary (ARC-DEV-1187, ARC-DEV-5001), which puts the session and its clock
   back. "Moves the window" holds, so the viewer now undoes it: before `dead-window`, `debug-travel`, `follower-far`,
-  `teleport-follow`, `talk-teleport`, `follow-town`, `inv-carry`, `take-return` and `fallen-place` it loads the baseline save if the first window is no longer
+  `teleport-follow`, `talk-teleport`, `follow-town`, `inv-carry`, `take-return`, `fallen-place` and `outside-light` it loads the baseline save if the first window is no longer
   shown (`ReturnToSmokeBaselineWindowAsync`, line `ARC-DEV-5513 stage-return before NAME`, about 1.2 s; a return that fails fails
   the run). `fire-order` finds the same fireplaces in the town window, one sector away.
 - **The return does not cover every stage.** `transfer`, `stream`, `movies`, `npc-shot`, `worldmap` and the others of `LATE_STAGES` move
@@ -1923,16 +1923,16 @@ A test that hangs is stopped after 3 minutes without a finished test and named (
 packages an earlier run left.
 
 **Limits** ([GitHub's page](https://docs.github.com/en/actions/reference/limits), read 2026-12-25): a free account has 20 jobs at once, so five runs of four jobs (put a new part into one of the four), and 500 MB for artifacts; whether
-the latter holds for a public repository the page does not say. The workflow uploads no artifact: the failing tests are in the logs, which do not count against that storage
+the latter holds for a public repository the page does not say. `tests.yml` uploads no artifact: the failing tests are in the logs, which do not count against that storage
 and stay 90 days. On 2026-12-25 37 runs had started by 17:34, with 3 to 23 s of waiting for a runner.
 
 **Once a day** (ARC-DEV-5856): `.github/workflows/daily.yml` runs, by a schedule and for `main`, the .NET tests on `windows-latest`, because Windows is a
-player's system and the run is too long for every push, and the nine tooling modules above on `macos-latest`. It counts for no merge; `./arcanum daily` names the last
-results (`windows-tests` and `macos-tooling-tests`, each `PASS|FAIL|NONE`, and `LATE` when it is older than 30 hours: GitHub stops the schedules of a repository without activity). A red one becomes an issue. Besides the skips the tests name themselves, a test
+player's system and the run is too long for every push, the [window of the exported Windows game](#the-window-of-the-windows-game-arc-dev-6656), and the nine tooling modules above on `macos-latest`. It counts for no merge; `./arcanum daily` names the last
+results (`windows-tests`, `windows-window` and `macos-tooling-tests`, each `PASS|FAIL|NONE`, and `LATE` when it is older than 30 hours: GitHub stops the schedules of a repository without activity). A red one becomes an issue. Besides the skips the tests name themselves, a test
 there meets three differences: a file we hold open cannot be rewritten, replaced or deleted (close it first; an archive under an open `ContentStack` never changes),
 a checkout has CRLF line ends (`ReplaceLineEndings` on a repository text a test compares), and `/opt/...` is not a full path.
 
-The logs of a public repository can be read by anyone, so a workflow has only the `push` trigger (`daily.yml` only a daily `schedule`), `contents: read`, no secret, GitHub's own runners and
+The logs of a public repository can be read by anyone, so a workflow has only the `push` trigger (`daily.yml` only a daily `schedule` and a start by hand without inputs), `contents: read`, no secret, GitHub's own runners and
 actions pinned to a commit hash. A download has a fixed version and its SHA-256 checked in the next line (Godot), Python packages come only through the
 `requirements.lock` files with their hashes, .NET packages through the lock files; FFmpeg and ImageMagick are the signed packages of the runner's Ubuntu.
 `tools/local_dev/apt_install.py` installs those two (ARC-DEV-6662). In 119 runs of 2026-12-30 the FFmpeg step took 14 s in the median and 27 s at the 90th percentile,
@@ -1941,6 +1941,23 @@ that first mirror, then 90 s from the whole list again; after that, or when `ffm
 and no test skips itself unseen. `github-tests` then has no answer about the commit: `gh run rerun ID --failed`.
 A step runs only the commands `tools.local_dev.test_github_compare` lists; it
 fails for a workflow file that breaks one of these. Never print the environment in a step.
+
+### The window of the Windows game (ARC-DEV-6656)
+
+The job `windows-window` of `daily.yml` exports the player's Windows game (`tools/local_dev/windows_export.py`: the package's preset, icon and text
+fonts) and looks at its window from outside (`tools/local_dev/windows_window.py`) on a screen of 1920x1080, with no original data: the launcher gets a
+folder with the original's file names and nothing of it inside. It fails when the window has a title bar, does not reach every edge of the screen, is not in front
+or has the taskbar above it at one of these moments: a first start, the way back from a window with F11 in the launcher, Play after Escape made it
+a window (once the main menu is open), and the return from another program with Alt+Tab. A state may take 45 s to come and must still be there 2 s later. A game that ends by itself fails too.
+
+```sh
+gh workflow run daily.yml --ref BRANCH                 # the whole daily workflow for a branch; `./arcanum daily` reads only the scheduled runs of main
+gh run download RUN --name windows-window --dir FOLDER # report.txt (each state, the exit code) and the game's logs, kept 14 days, without full paths
+```
+
+`windows_window.py -- ARGUMENT...` gives the arguments to every start of the game, for a trial on a branch. **Not covered**: a real graphics card (the machine
+draws with a software renderer), a second monitor, a scale other than 100 %, "Fullscreen" (exclusive) and the separate rendering thread
+([#6655](https://github.com/Simarglok/arcanum-steamwoven/issues/6655)).
 
 ## Godot script ids (ARC-DEV-3837)
 
@@ -2017,7 +2034,7 @@ python3 -B tools/docs_check.py
 
 `tools/docs_check.py` (ARC-DEV-406) needs only Python and the tracked files: it fails on a relative Markdown link whose file
 or heading does not exist, on a `docs/...` path that code, tests, tables or a page name and that does not exist, and on a page
-under `docs/` that no page links to, and on a row of the [owner checks](owner-checks.md) with a bad step id, a missing column or an
+under `docs/` that no page links to or that has no text (ARC-DEV-6508), and on a row of the [owner checks](owner-checks.md) with a bad step id, a missing column or an
 unknown status (ARC-DEV-2186); `--self-test` runs it on a synthetic tree. A change that moves, renames or deletes a
 page runs it and fixes every finding in the same PR.
 

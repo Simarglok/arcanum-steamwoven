@@ -91,11 +91,12 @@ public partial class ViewerToolsApp
             }
 
             // Ledger BP11: a hero raised in the middle of its death leaves its pool of blood, and none at a later faint.
-            void RaiseInTheFall()
+            async Task RaiseInTheFall()
             {
                 int Pools() => session.QueryBloodPools(new SessionMapId(CurrentAreaMap)).Count(p => p.Critter == SessionEventKinds.PlayerEntity);
                 void Step() { Frame(); SyncAreaInventory(); }
                 Step();
+                await FreeVoicesAsync(4);
                 var pools = Pools();
                 var cries = _cuePlays.GetValueOrDefault("hero dying");
                 Require(session.Kill(session.Version, SessionLifeTarget.Hero).Outcome is { } blow && blow.Events.HasFlag(LifeEvents.Died), "the standing hero is killed");
@@ -166,7 +167,7 @@ public partial class ViewerToolsApp
             Require(HeroWalkGoal == far && _worldRouteClick != "ignored (the hero is down)", $"the standing hero takes a press again: {_worldRouteClick}");
             HeroRunsHost()?.Interrupt(Arcanum.Simulation.Goals.GoalInterruptRules.OrdinaryActions, "SMOKE_DONE"); StopWorldRoute("SMOKE_DONE");
             // First: the game clock stands still here, so a second death of the hero has the time of the first and counts as seen.
-            RaiseInTheFall();
+            await RaiseInTheFall();
             await KillInTheFall();
             GD.Print($"ARC-COMBAT-021 native-smoke knockdown PASS map={_readyMapName ?? "crash-site"} rose={rose}");
         }

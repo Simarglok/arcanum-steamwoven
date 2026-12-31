@@ -14,7 +14,7 @@ public partial class ViewerToolsApp
     // cells die where they stand, the hero uses the exit to another map and the exit back, and each body is drawn once, lying, on the cell it died on.
     // It lies in the facing it fell with, drawn from the group and mirrored as that facing asks, each time the bodies are looked at.
     // Two creatures whose first cells are outside the window of the way back are led into it; one lives. They are drawn, picked and lit there after the way back, after a quick save and load, and after the window moved to
-    // hold their first cells and back again.
+    // hold their first cells and back again. So is a dead one from beyond the sectors next to those windows.
     // ARC_FALLEN_PLACE_CAPTURE (a path prefix) saves the view around the first body at the death and after the way back; the pictures stay local.
     private async Task RunAreaFallenPlaceSmokeAsync()
     {
@@ -45,7 +45,7 @@ public partial class ViewerToolsApp
             var hudWas = _hud?.Visible ?? false;
             if (_hud is not null) _hud.Visible = false;
             Look(at);
-            for (var i = 0; i < 3; i++) { _canvas!.SetAreaMovingBodies(AreaMovingCommands()); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); }
+            for (var i = 0; i < 40; i++) { _canvas!.SetAreaMovingBodies(AreaMovingCommands()); await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); }
             using var image = GetViewport().GetTexture().GetImage();
             if (_hud is not null) _hud.Visible = hudWas;
             _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
@@ -75,6 +75,21 @@ public partial class ViewerToolsApp
             Require(AreaAiHostNow() is not null, "the AI host runs");
             Frames(100);
             var host = AreaAiHostNow()!;
+            GameSessionSaveSlot early = new(System.IO.Path.Combine(saves, "early.json"));
+            Require(early.Write(session.Capture()).Saved, "the game before the fights is saved");
+            // One from three sectors to the south, seen from a window one to the south, comes as far as the sector next to the start's: no window from here on holds its first cell or the sectors next to it, so only the recorded place
+            // brings it there. It is killed with the rest.
+            var (startX, startY) = (_mapWindowCentre.Value.X, _mapWindowCentre.Value.Y);
+            await Moved("the window to the south", startX, startY + 1);
+            var stranger = host.Scene.Npcs.Where(n => n.Origin.Y >> 6 == startY + 3 && Math.Abs((n.Origin.X >> 6) - startX) <= 1 && !session.QueryNpcDeadByLife(n.Entity)).OrderBy(n => n.Origin.Y).ThenBy(n => n.Entity, StringComparer.Ordinal).FirstOrDefault();
+            Require(stranger is not null, "a living creature stands three sectors to the south");
+            while (host.Tile(stranger!.Entity) is { } at && at.Y >= (startY + 2) * 64 - 8) host.BeginCritterUntestedStep(stranger.Entity, new(at.X, at.Y - 1), true);
+            await Moved("the start again", startX, startY);
+            // It goes on to the nearest ground the hero can reach, so that the body lies in the open.
+            var open = (AreaGridSession)_worldActor.Session!; var came = host.Tile(stranger.Entity)!.Value;
+            var ground = SmokeReachable(open).Order.Select(c => open.Chart.ToWorld(c)).Where(w => w.Y <= came.Y).OrderBy(w => Math.Max(Math.Abs(w.X - came.X), Math.Abs(w.Y - came.Y))).First();
+            while (host.Tile(stranger.Entity) is { } at && (at.X != ground.X || at.Y != ground.Y))
+                host.BeginCritterUntestedStep(stranger.Entity, new(at.X + Math.Sign(ground.X - at.X), at.Y + Math.Sign(ground.Y - at.Y)), true);
             // Every creature the AI walked off its first cell by itself, and one led two sectors to the east, past the window of the way out of the cave.
             var led = host.Scene.Npcs.Where(n => n.Origin.X >> 6 == _mapWindowCentre.Value.X && n.Origin.X < (_mapWindowCentre.Value.X + 1) * 64 - 4 && !session.QueryNpcDeadByLife(n.Entity) && NpcT0Body(n.Row.Key) is not null)
                 .OrderByDescending(n => n.Origin.X).First();
@@ -151,17 +166,25 @@ public partial class ViewerToolsApp
                 Require(HoverIndex()!.Name(row.Key) is { Length: > 0 }, $"{when}: {entity} is named");
                 if (session.QueryNpcDeadByLife(entity)) Require(PressedInventoryTarget(row.Key) is { } target && target.Entity == entity, $"{when}: a press on {entity} searches it");
             }
-            async Task Moved(string when, long sectorX)
+            async Task Moved(string when, long sectorX, long? toY = null)
             {
-                var grid = (AreaGridSession)_worldActor.Session!; var moves = _mapWindowMoves; var centre = _mapWindowCentre!.Value;
-                var far = SmokeReachable(grid).Order.Where(c => grid.Chart.ToWorld(c) is var w && w.X >> 6 == sectorX && w.Y >> 6 == centre.Y && Beyond(centre, w) >= StreamMargin + 1).Select(c => (CellCoord?)c).FirstOrDefault();
-                Require(far is not null, $"{when}: a cell of sector {sectorX},{centre.Y} is reachable from {grid.Chart.ToWorld(grid.State.CommittedCell)}");
+                var grid = (AreaGridSession)_worldActor.Session!; var moves = _mapWindowMoves; var centre = _mapWindowCentre!.Value; var sectorY = toY ?? centre.Y;
+                var far = SmokeReachable(grid).Order.Where(c => grid.Chart.ToWorld(c) is var w && w.X >> 6 == sectorX && w.Y >> 6 == sectorY && Beyond(centre, w) >= StreamMargin + 1).Select(c => (CellCoord?)c).FirstOrDefault();
+                Require(far is not null, $"{when}: a cell of sector {sectorX},{sectorY} is reachable from {grid.Chart.ToWorld(grid.State.CommittedCell)}");
                 AreaSmokePlace(new AreaMapRuntime(_readyArea!.Snapshot, grid.Snapshot, grid.Chart), far!.Value);
                 _mapStreamSmokeActive = true;
                 AreaSmokeFrame();
                 for (long until = 0; MapStreamInFlight && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 _mapStreamSmokeActive = streams;
-                Require(_mapWindowMoves == moves + 1 && _mapWindowCentre!.Value.X == sectorX, $"{when}: the window moved to sector {sectorX}: {_mapWindowCentre} {_mapStreamStatus}");
+                Require(_mapWindowMoves == moves + 1 && _mapWindowCentre!.Value.X == sectorX && _mapWindowCentre.Value.Y == sectorY, $"{when}: the window moved to sector {sectorX},{sectorY}: {_mapWindowCentre} {_mapStreamStatus}");
+                Frames(5);
+            }
+            async Task LoadedGame(string when, GameSessionSaveSlot slot)
+            {
+                Require(LoadGame(slot, "Smoke load "), $"{when} loads: {_quickSaveStatus}");
+                if (_mapHandoff is not null) await (_lastLoad ?? Task.CompletedTask);
+                Require(_mapHandoff is null && !ReferenceEquals(_areaSession, session), $"{when} is there: {_quickSaveStatus}");
+                session = _areaSession!;
                 Frames(5);
             }
             var before = Lie("at the death");
@@ -178,11 +201,13 @@ public partial class ViewerToolsApp
             await Show("back-guest", AreaAiHostNow()!.Tile(guest.Entity)!.Value);
             var fallen = guests[1].Entity;
             await Show("back-outside", died[fallen]);
+            await Show("back-stranger", died[stranger.Entity]);
             var after = Lie("after the way back");
             Require(outside && after.FromOutside > 0, $"the window of the way back leaves out the cell the led creature died on ({outside}) and draws a dead one whose first cell is outside it ({after})");
             Lives("after the way back", fromOutside: true);
             await Picked("after the way back", fallen);
             await Picked("after the way back", guest.Entity);
+            await Picked("after the way back", stranger.Entity);
             _saveLibraryForSelfTest = new(saves);
             QuickSave(); QuickLoad();
             Require(_areaSession is { } loaded && !ReferenceEquals(loaded, session), "the quick load gave a new session: " + _quickSaveStatus);
@@ -191,6 +216,7 @@ public partial class ViewerToolsApp
             Require(Lie("after a load") == after, "a load draws the same bodies");
             Lives("after a load", fromOutside: true);
             await Picked("after a load", fallen);
+            await Picked("after a load", stranger.Entity);
             var west = _mapWindowCentre!.Value.X;
             await Moved("the window to the east", west + 1);
             var east = Lie("after the window moved to the east");
@@ -198,7 +224,18 @@ public partial class ViewerToolsApp
             await Moved("the window to the west", west);
             Require(Lie("after the window moved back") == after, "the window moved back draws the same bodies");
             Lives("after the window moved back", fromOutside: true);
-            GD.Print($"ARC-WORLD-6786 native-smoke fallen-place PASS bodies={died.Count} turned={turned} drawn={before.Drawn}/{after.Drawn}/{east.Drawn} fromOutside={before.FromOutside}/{after.FromOutside}/{east.FromOutside} led={led.Origin.X},{led.Origin.Y}->{died[led.Entity].X},{died[led.Entity].Y} outsideWindow={outside}");
+            // A load that finds the save's cell in the shown window keeps that window, unless a creature of the save stands in it that the window knows nothing of: a game from before the fights is played here, then the one with them comes back.
+            GameSessionSaveSlot far = new(System.IO.Path.Combine(saves, "far.json"));
+            QuickSave();
+            Require(far.Write(_areaSession!.Capture()).Saved, "the game with the far creature is saved");
+            await LoadedGame("the game from before", early);
+            if (_mapWindowCentre!.Value.X == west) await Moved("the game from before, to the east", west + 1);
+            await Moved("the game from before, back", west, startY);
+            Require(!_inventoryHost!.Map(home)!.TryGetRow(stranger.Entity, out _), "the window of the game from before knows nothing of the far creature");
+            await LoadedGame("the game with the far creature", far);
+            Require(Lie("after a load over another game") == after, "the load over another game draws the same bodies");
+            await Picked("after a load over another game", stranger.Entity);
+            GD.Print($"ARC-WORLD-6786 native-smoke fallen-place PASS bodies={died.Count} turned={turned} drawn={before.Drawn}/{after.Drawn}/{east.Drawn} fromOutside={before.FromOutside}/{after.FromOutside}/{east.FromOutside} led={led.Origin.X},{led.Origin.Y}->{died[led.Entity].X},{died[led.Entity].Y} stranger={stranger.Origin.X},{stranger.Origin.Y}->{died[stranger.Entity].X},{died[stranger.Entity].Y} outsideWindow={outside}");
         }
         finally
         {
