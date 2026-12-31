@@ -1406,7 +1406,7 @@ public partial class ViewerToolsApp
         var rules = session.Rules.Mode;
         static void Shift(bool down)
         {
-            Godot.Input.ParseInputEvent(new InputEventKey { Keycode = Key.Shift, PhysicalKeycode = Key.Shift, Pressed = down, ShiftPressed = down });
+            Godot.Input.ParseInputEvent(new InputEventKey { Device = AutomatedPointerGate.TestDevice, Keycode = Key.Shift, PhysicalKeycode = Key.Shift, Pressed = down, ShiftPressed = down });
             Godot.Input.FlushBufferedEvents();
         }
         async Task State(string name, bool shift, RuleMode mode, int art)

@@ -21,6 +21,7 @@ from unittest import mock
 
 from tools import docs_check
 from tools.local_dev import daily, package, run_queue, smoke
+from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
 
 REPO = Path(__file__).resolve().parents[2]
 SMOKE_PASS = """SMOKE settings folder /tmp/arcanum-smoke-x
@@ -592,7 +593,7 @@ class DailyTests(unittest.TestCase):
             if log.stem == daily.EXPORT_GATES:
                 game.append({"since": 1.0, "until": None})
                 if quits:  # on and off again inside the step: only a read during it can see this game
-                    self.assertTrue(read_while_on.wait(30), "the mode is read while the step runs")
+                    self.assertTrue(read_while_on.wait(HANG_GUARD_SECONDS), "the mode is read while the step runs")
                     game.clear()
             return self.runner(command, cwd, environment, log, minutes)
         with mock.patch.object(daily.run_queue, "playing_state", side_effect=state), \
@@ -659,7 +660,7 @@ class DailyTests(unittest.TestCase):
         with mock.patch.object(daily.run_queue, "playing_state", side_effect=state), \
                 mock.patch.object(daily, "PLAYING_POLL_SECONDS", 0.01):
             with daily.playing_watch() as seen:
-                self.assertTrue(read.wait(30))
+                self.assertTrue(read.wait(HANG_GUARD_SECONDS))
         self.assertFalse(seen.is_set())
         self.assertLessEqual(set(daily.STOP_SIGNALS), masks[0])
         self.assertEqual(signal.pthread_sigmask(signal.SIG_BLOCK, []), before)
@@ -871,7 +872,7 @@ class StepProcessTests(unittest.TestCase):
         return [sys.executable, "-B", str(self.script), mode, str(self.ready), str(REPO)]
 
     def wait_ready(self, child: subprocess.Popen[bytes]) -> None:
-        deadline = time.monotonic() + 120
+        deadline = time.monotonic() + 2 * HANG_GUARD_SECONDS
         while not self.ready.is_file():
             if child.poll() is not None or time.monotonic() > deadline:
                 self.fail("the fake step did not get ready: " + self.log.read_text(errors="replace"))
@@ -918,7 +919,7 @@ class StepProcessTests(unittest.TestCase):
 
         def stop(child: subprocess.Popen[bytes]) -> int:
             signal.raise_signal(signal.SIGTERM)
-            return child.wait(60)
+            return child.wait(HANG_GUARD_SECONDS)
         with self.assertRaisesRegex(package.PackageError, "stopped by signal"):
             self.run_until_ready("wrapper", stop)
         self.assert_gone()

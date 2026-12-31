@@ -13,6 +13,7 @@ import unittest
 from unittest import mock
 
 from tools.local_dev import daily, run_queue, smoke, sleep_state
+from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
 
 ZONE = timezone(timedelta(hours=4))
 
@@ -177,7 +178,7 @@ class WatchTests(unittest.TestCase):
             return answer
 
         watch = sleep_state.Watch(clock=lambda: 0.0, awake=awake, interval=0.01)
-        self.assertTrue(seen.wait(30))
+        self.assertTrue(seen.wait(HANG_GUARD_SECONDS))
         self.assertIsNotNone(watch.finish(at("04:00:00"), at("05:00:00"), lambda: None))
 
 

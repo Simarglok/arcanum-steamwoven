@@ -32,6 +32,8 @@ internal interface IHeroItemsPort : IInventoryWindowPort
 {
     /// <summary>The open window is drawn again with the text in its status line.</summary>
     void ShowStatus(string? holder, string text);
+    /// <summary>The player reads how the hero's own repair ended.</summary>
+    void TellRepair(SessionRepairResult result);
     /// <summary>A wear the player asked for, with the art test of the hero's body.</summary>
     EquipmentMutationResult HeroWear(GameSessionOwner session, string item, EquipmentSlot slot, SessionWearableItem wearable, ISessionItemTriggers? triggers);
     /// <summary>What the item window says of an item; null when it says nothing.</summary>
@@ -87,6 +89,7 @@ internal sealed class ViewerHeroItems(ViewerScene scene, IHeroItemsPort client) 
         {
             var result = LastRepair = session.RepairWithSkill(session.Version, item, baseline);
             Answers.Note(result);
+            _client.TellRepair(result);
             message = result.Disposition == GameSessionDisposition.Rejected ? $"not repaired: {result.Failure}"
                 : (result.Repair == Arcanum.Simulation.Items.ItemRepairStatus.NothingToRepair ? "nothing to repair"
                     : result.Amount > 0 ? $"repaired {result.Amount} hit point(s)" : "the repair restored nothing")

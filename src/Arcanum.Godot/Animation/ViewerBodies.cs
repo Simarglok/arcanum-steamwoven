@@ -371,8 +371,8 @@ internal sealed partial class ViewerBodies(ViewerScene scene, IBodiesPort client
     internal bool HeroHasCrouchArt() => _scene.Session is not { } session || _client.ExtraArt()?.HeroHasCrouchArt(session) != false;
 
     /// <summary>The pose of a fallen body, read from the art archives kept open for the bodies.</summary>
-    internal AreaFallenLoad ReadFallenPose(AreaLoadResult area, AreaVisualRecord visual, int animation) =>
-        AreaFallenPoses.Load(visual, area.ArtSources.GetValueOrDefault(visual.Entry.Source), animation, _bodyArchives);
+    internal AreaFallenLoad ReadFallenPose(AreaLoadResult area, AreaVisualRecord visual, int animation, Arcanum.Simulation.Movement.NeighborDirection facing) =>
+        AreaFallenPoses.Load(visual, area.ArtSources.GetValueOrDefault(visual.Entry.Source), animation, _bodyArchives, facing);
 
     /// <summary>The stand body of a critter art id, read from the same archives: a monster's, a redressed or a created critter's.</summary>
     internal AreaCreatedCritterArtLoad ReadCritterArt(uint art, AreaLoadResult area, AreaExtraArt extra) => AreaCreatedCritterArt.Load(art, area.ArtSources, extra.MappedName, _bodyArchives);

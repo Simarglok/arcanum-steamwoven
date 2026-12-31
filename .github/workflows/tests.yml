@@ -34,7 +34,8 @@ jobs:
         with:
           global-json-file: global.json
       - name: Install FFmpeg
-        run: sudo apt-get update -q && sudo apt-get install -q -y --no-install-recommends ffmpeg
+        timeout-minutes: 6
+        run: python3 -B tools/local_dev/apt_install.py --package ffmpeg
       - name: Restore
         run: dotnet restore Arcanum.Steamwoven.sln --locked-mode -v q
       - name: Build
@@ -92,7 +93,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Install ImageMagick
-        run: sudo apt-get update -q && sudo apt-get install -q -y --no-install-recommends imagemagick
+        timeout-minutes: 6
+        run: python3 -B tools/local_dev/apt_install.py --package imagemagick
       - name: Documentation check
         run: python3 -B tools/docs_check.py --self-test && python3 -B tools/docs_check.py
       - name: Probe self-test
@@ -110,6 +112,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install ImageMagick
-        run: sudo apt-get update -q && sudo apt-get install -q -y --no-install-recommends imagemagick
+        timeout-minutes: 6
+        run: python3 -B tools/local_dev/apt_install.py --package imagemagick
       - name: Tooling tests
         run: python3 -B tools/local_dev/run_tests.py --on tooling-ui

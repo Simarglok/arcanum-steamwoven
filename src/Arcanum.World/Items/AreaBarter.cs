@@ -509,7 +509,8 @@ public sealed class AreaBarter
     /// <see cref="Sell"/> (price 0 puts it back outside a follower's window, the price is capped at the merchant's coins; the quote and its refusal phrase are the hover's), then <see cref="GameSessionOwner.BarterSellWorn"/>. The wear test comes first
     /// (<see cref="MerchantWearRefusal"/>; ARC-UI-2570: <paramref name="triggers"/> runs an item's spells, the hero's unwear and remove and the merchant's pickup and wear): a refusal is silent (empty text, nothing changes). The item goes to the merchant itself even when a substitute container is the shown object.
     /// </summary>
-    public AreaBarterTrade SellOnSlot(string entity, EquipmentSlot slot, SessionWearableItem wearable, ISessionItemTriggers? triggers = null)
+    /// <param name="scripts">The item script host of the session's hero (<see cref="AreaHeroDoll.Scripts"/>); null: the inventory host's own, which the shop before a new game has not.</param>
+    public AreaBarterTrade SellOnSlot(string entity, EquipmentSlot slot, SessionWearableItem wearable, ISessionItemTriggers? triggers = null, ISessionItemScriptHost? scripts = null)
     {
         var view = View();
         var line = view.Hero.FirstOrDefault(item => item.Entity == entity);
@@ -527,7 +528,7 @@ public sealed class AreaBarter
         var map = HolderMap();
         var result = _session.BarterSellWorn(_session.Version, Merchant.Entity, entity, slot, wearable, price, line.Kind,
             _inventory.NpcSlotInsertCheck?.Invoke(Merchant.Entity) ?? AreaInventoryHost.DiagnosticInsertCheck,
-            identify: !Merchant.Follower, scripts: _inventory.ItemScripts(_session), npcWearer: _inventory.NpcWearer?.Invoke(map, Merchant.Entity), triggers: triggers);
+            identify: !Merchant.Follower, scripts: scripts ?? _inventory.ItemScripts(_session), npcWearer: _inventory.NpcWearer?.Invoke(map, Merchant.Entity), triggers: triggers);
         // A slot the merchant's list shows filled goes back silently (the original never swaps an NPC's slot); the other refusals print as a grid sale's do.
         if (result.Disposition != GameSessionDisposition.Changed && result.Item is null && result.Failure == GameSessionFailure.InvalidEquipment) return Refused("");
         return Settle(TradeDirection.PcSells, line with { Quote = line.Quote with { Price = price } }, result, quote);

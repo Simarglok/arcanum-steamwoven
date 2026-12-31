@@ -18,6 +18,7 @@ import urllib.error
 import urllib.request
 
 from . import owner_checks, qa
+from .hang_guard import HANG_GUARD_SECONDS
 
 REPO = Path(__file__).resolve().parents[2]
 LIST = """# List
@@ -441,7 +442,7 @@ class PageActiveTests(unittest.TestCase):
             path.write_text(stub + script + main, encoding="utf-8")
             engine = javascript()
             self.assertIsNotNone(engine, "macOS without jsc or node")
-            done = subprocess.run([engine, str(path)], capture_output=True, text=True, timeout=60)
+            done = subprocess.run([engine, str(path)], capture_output=True, text=True, timeout=HANG_GUARD_SECONDS)
         self.assertEqual(0, done.returncode, done.stdout + done.stderr)
         self.assertTrue(done.stdout.startswith("["), done.stdout + done.stderr)
         return json.loads(done.stdout)
@@ -512,7 +513,7 @@ class ServerTests(unittest.TestCase):
             data = json.dumps(body).encode()
             headers["Content-Type"] = "application/json"
         try:
-            with self.opener.open(urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", data=data, headers=headers), timeout=10) as reply:
+            with self.opener.open(urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", data=data, headers=headers), timeout=HANG_GUARD_SECONDS) as reply:
                 text = reply.read().decode()
                 return reply.status, json.loads(text) if "json" in reply.headers["Content-Type"] else text
         except urllib.error.HTTPError as error:
@@ -524,10 +525,10 @@ class ServerTests(unittest.TestCase):
 
     def test_the_page_needs_the_token_and_a_local_host(self) -> None:
         with self.assertRaises(urllib.error.HTTPError) as caught:
-            self.opener.open(f"http://127.0.0.1:{self.port}/", timeout=10)
+            self.opener.open(f"http://127.0.0.1:{self.port}/", timeout=HANG_GUARD_SECONDS)
         caught.exception.close()
         self.assertEqual(403, caught.exception.code)
-        with self.opener.open(self.url, timeout=10) as reply:
+        with self.opener.open(self.url, timeout=HANG_GUARD_SECONDS) as reply:
             status, page = reply.status, reply.read().decode()
         self.assertEqual(200, status)
         self.assertIn(self.token, page)
@@ -559,7 +560,7 @@ class ServerTests(unittest.TestCase):
         self.assertFalse(self.app.store.active_path.exists())
         request = urllib.request.Request(f"http://127.0.0.1:{self.port}/api/active", data=b'{"step":"ARC-UI-200#1"}', method="POST")
         with self.assertRaises(urllib.error.HTTPError) as caught:
-            self.opener.open(request, timeout=10)
+            self.opener.open(request, timeout=HANG_GUARD_SECONDS)
         caught.exception.close()
         self.assertEqual(403, caught.exception.code)                                   # no token header, no write
         self.assertFalse(self.app.store.active_path.exists())
@@ -567,7 +568,7 @@ class ServerTests(unittest.TestCase):
     def test_a_post_needs_the_header_and_is_size_limited(self) -> None:
         request = urllib.request.Request(f"http://127.0.0.1:{self.port}/api/result?t={self.token}", data=b"{}", method="POST")
         with self.assertRaises(urllib.error.HTTPError) as caught:
-            self.opener.open(request, timeout=10)
+            self.opener.open(request, timeout=HANG_GUARD_SECONDS)
         caught.exception.close()
         self.assertEqual(403, caught.exception.code)                 # the URL token never authorises a POST
         self.assertEqual(413, self.call("/api/result", {"pad": "x" * (qa.MAX_BODY + 1)})[0])
@@ -774,10 +775,10 @@ class OverlayTests(unittest.TestCase):
 class CommandTests(unittest.TestCase):
     def run_qa(self, *arguments: str, data: Path, reports: Path) -> subprocess.CompletedProcess:
         return subprocess.run([sys.executable, "-B", str(REPO / "arcanum"), "qa", *arguments, "--no-fetch", "--ref", "HEAD",
-                               "--data-dir", str(data), "--reports-dir", str(reports)], capture_output=True, text=True, timeout=120)
+                               "--data-dir", str(data), "--reports-dir", str(reports)], capture_output=True, text=True, timeout=2 * HANG_GUARD_SECONDS)
 
     def test_help_and_dry_run_write_nothing(self) -> None:
-        helped = subprocess.run([sys.executable, "-B", str(REPO / "arcanum"), "qa", "--help"], capture_output=True, text=True, timeout=60)
+        helped = subprocess.run([sys.executable, "-B", str(REPO / "arcanum"), "qa", "--help"], capture_output=True, text=True, timeout=HANG_GUARD_SECONDS)
         self.assertEqual(0, helped.returncode)
         for flag in ("--dry-run", "--check", "--no-open", "--data-dir", "sync"):
             self.assertIn(flag, helped.stdout)
