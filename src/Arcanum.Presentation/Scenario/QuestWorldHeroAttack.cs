@@ -128,7 +128,7 @@ public sealed partial class QuestWorld
             return null;
         }
 
-        public bool AttackWalkInReach(string target) => Goal(target) is { } goal && AreaHeroAttackSteps.WalkInReach(Live, world.Session, Grid, goal, out _);
+        public bool AttackWalkInReach(string target, CellCoord cell) => Goal(target) is { } goal && AreaHeroAttackSteps.WalkInReach(Live, world.Session, Grid, goal, cell, out _);
 
         public void HeroFaceAttack(string target)
         {

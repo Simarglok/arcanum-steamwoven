@@ -36,6 +36,8 @@ public interface IHeroLive
     bool EnteredTileWaits => false;
     /// <summary>ARC-COMBAT-5524: the hero notices an unknown trap on the chart cell <paramref name="cell"/> (the walk's trap check, which stops the walk).</summary>
     bool NoticesTrap(CellCoord cell) => false;
+    /// <summary>Whether a trap object that <paramref name="noticed"/> names keeps the hero off the world cell <paramref name="next"/> (<see cref="AreaTraps.HoldsHeroBack"/>).</summary>
+    bool TrapHoldsBack(CellCoord next, Func<string, bool> noticed) => false;
     /// <summary>ARC-COMBAT-5524: the round's next participant decides now (<see cref="AreaHeroCombatHost.StepNextTurn"/>).</summary>
     void NextTurnDecides() { }
     /// <summary>The hero's turn of a round ends now (<see cref="AreaHeroCombatHost.EndTurnOfRefusedOrder"/>).</summary>
@@ -159,7 +161,7 @@ public interface IHeroPorts
     bool AttackPossible(string target) => false;
     bool InAttackReach(string target) => false;
     CellCoord? AttackApproachTile(string target) => null;
-    bool AttackWalkInReach(string target) => false;
+    bool AttackWalkInReach(string target, CellCoord cell) => false;
     AiAttackSwing? HeroBeginAttack(string target) => null;
     /// <summary>The attempt attack's turn (node 3 of goal 19): the settled hero faces the target at once and goes on facing it.</summary>
     void HeroFaceAttack(string target) { }
@@ -442,6 +444,10 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
             && _live.Session?.QueryGoals().MainRunOf(AreaHeroRunsHost.Hero) is { Bottom.Goal: not (GoalType.OpenDoor or GoalType.AttemptOpenDoor) };
     }
 
+    /// <summary>Whether the hero's walk ends before the world cell <paramref name="next"/>: a repeat of the held button gave the order and the trap on that cell was noticed during the hold. The cells beside it stop nothing, so the button
+    /// leads him on as soon as it points another way.</summary>
+    public bool HeldWalkStopsBefore(CellCoord next) => HeldTraps.Repeats && _live.TrapHoldsBack(next, HeldPressStops);
+
     public bool SetWalkTarget(CellCoord tile, bool run, bool held, bool slows)
     {
         if (Grid is not { } grid || _live.RouteOf(grid) is not { } route) return false;
@@ -609,6 +615,8 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     // The grid refuses what the terrain, the occupants and the round's action points refuse; the Original setting also ends a walk before a segment's last step onto a living critter (LR5).
     public AiStepBlock StepBlocked(CellCoord from, CellCoord next, bool lastOfSegment)
     {
+        // No step is given, so he does not stir at the held button's repeats; a jump that passes the trap by meets none.
+        if (HeldWalkStopsBefore(next) && !(_live.Session?.Rules.Combat.WindowJumpPassesTraps == true && WindowOn(from, next))) return AiStepBlock.CannotStart;
         // ARC-MAGIC-5460 (ledger CPB2): a created piece that came onto the planned step; Original walks on through it (the grid's StepPassesPieces).
         if (Grid is { } body && _live.Session?.Rules.Navigation.PlannedStepPassesNewPieces != true && AiExecutorRules.Distance(from, next) == 1 && body.Occupancy?.Invoke()?.Pieces is { Count: > 0 } pieces
             && AreaOccupancyRules.PieceHolds(pieces, Chart(body, from), RoutePlanner.Toward(Chart(body, from), Chart(body, next)))) return AiStepBlock.Replan;
@@ -736,6 +744,9 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public bool WaitsAtDoor(CellCoord cell, NeighborDirection way) =>
         Runs?.FollowsRoute == true && Grid is { } grid && ClosedDoorOn(_live.RouteSource(grid), cell, RoutePlanner.Neighbor(cell, way)) is not null;
 
+    /// <summary>What ends the far walk of the hero on <paramref name="cell"/> (<see cref="RouteFollower.EndsWalk"/>): a clear shot at what he walks to attack, as it ends a walk of the table's own steps.</summary>
+    public string? RouteEnds(CellCoord cell) => Runs?.RouteTarget is { } target && Ports.AttackWalkInReach(target, cell) ? "ROUTE_CLEAR_SHOT" : null;
+
     public string? ClosedDoorOnRoute(CellCoord destination)
     {
         if (Grid is not { } grid || !Walking(destination) || _live.FollowedRoute is not { } route) return null;
@@ -748,7 +759,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     public bool AttackPossible(string target) => Ports.AttackPossible(target);
     public bool InAttackReach(string target) => Ports.InAttackReach(target);
     public CellCoord? AttackApproachTile(string target) => Ports.AttackApproachTile(target);
-    public bool AttackWalkInReach(string target) => Ports.AttackWalkInReach(target);
+    public bool AttackWalkInReach(string target) => Grid is { } grid && Ports.AttackWalkInReach(target, grid.State.CommittedCell);
     public AiAttackSwing? HeroBeginAttack(string target) => Ports.HeroBeginAttack(target);
     public void HeroFaceAttack(string target) => Ports.HeroFaceAttack(target);
     public void HeroAttackHit(string target) => Ports.HeroAttackHit(target);

@@ -538,7 +538,7 @@ public static partial class AiExecutorRules
             : NoWalkRefused(goal, state, world);
     }
 
-    // The one question whether a hold ends the walk now (ledger R6267): asked before each step, near or far. A walk with run flag 0x100 is refused for that flag first.
+    // The one question whether a hold ends the walk now (ledger R6267): asked before each step, near or far, in both rule modes by the owner's decision of 2026-12-31; the original asks before a planned path's first step alone. A walk with run flag 0x100 is refused for that flag first.
     private static bool HoldEndsWalk(HeroWalkState state, IAiHeroWalkWorld world) => world.StepsHeld && (state.Flags & GoalRunFlags.NoWalk) == 0;
 
     // The tile under way is walked to its end: the held body lies nowhere, so it settles.

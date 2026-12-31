@@ -86,7 +86,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
         var grid = Grid;
         return _route = new RouteFollower(Source(grid), corridorLimits: new RouteCorridorLimits(), corridorAllowed: () => _session.Rules.Navigation.FarClickDoesNotMove != true, straightRetry: true,
             segmentEndCritterEndsWalk: () => _session.Rules.Navigation.SegmentEndCritterEndsWalk == true, replanOnDenial: true,
-            refusedStepEndsWalk: () => _session.Rules.Navigation.RefusedStepEndsWalk == true && Runs.Approaching != true) { Held = () => StepsHeld, WaitsBefore = (cell, way) => Adapter.WaitsAtDoor(cell, way), NewPieceOn = (from, direction) => AreaOccupancyRules.PieceHolds(grid.Occupancy?.Invoke()?.Pieces, from, direction) };
+            refusedStepEndsWalk: () => _session.Rules.Navigation.RefusedStepEndsWalk == true && Runs.Approaching != true) { Held = () => StepsHeld, WaitsBefore = (cell, way) => Adapter.WaitsAtDoor(cell, way), EndsWalk = (cell, _) => Adapter.RouteEnds(cell), NewPieceOn = (from, direction) => AreaOccupancyRules.PieceHolds(grid.Occupancy?.Invoke()?.Pieces, from, direction) };
     }
 
     /// <summary>One frame of the hero's body, as the viewer's world frame spends it: the route drives the grid actor to the frame's time, and the committed cell is written as the hero's location.</summary>
@@ -156,6 +156,9 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     /// <summary>The chart cells on which the hero notices a trap (a scenario's set-up).</summary>
     public HashSet<CellCoord> NoticedTraps { get; } = [];
     public bool NoticesTrap(CellCoord cell) => NoticedTraps.Contains(cell);
+    /// <summary>The trap object's entity on a world cell, as the scenario sets it up.</summary>
+    internal Func<CellCoord, string?>? KnownTrapOn { get; set; }
+    public bool TrapHoldsBack(CellCoord next, Func<string, bool> noticed) => KnownTrapOn?.Invoke(next) is { } trap && noticed(trap);
     public void NextTurnDecides() => Round?.Invoke()?.StepNextTurn();
     public void EndHeroTurn() => Round?.Invoke()?.EndTurnOfRefusedOrder();
     public IAreaHeroPush? Push { get; internal set; }
@@ -274,7 +277,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     bool IHeroPorts.AttackPossible(string target) => AttackPorts?.AttackPossible(target) ?? false;
     bool IHeroPorts.InAttackReach(string target) => AttackPorts?.InAttackReach(target) ?? false;
     CellCoord? IHeroPorts.AttackApproachTile(string target) => AttackPorts?.AttackApproachTile(target);
-    bool IHeroPorts.AttackWalkInReach(string target) => AttackPorts?.AttackWalkInReach(target) ?? false;
+    bool IHeroPorts.AttackWalkInReach(string target, CellCoord cell) => AttackPorts?.AttackWalkInReach(target, cell) ?? false;
     Arcanum.Simulation.Ai.AiAttackSwing? IHeroPorts.HeroBeginAttack(string target) => AttackPorts?.HeroBeginAttack(target);
     void IHeroPorts.HeroFaceAttack(string target) => AttackPorts?.HeroFaceAttack(target);
     void IHeroPorts.HeroAttackHit(string target) => AttackPorts?.HeroAttackHit(target);

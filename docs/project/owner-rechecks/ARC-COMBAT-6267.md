@@ -1,6 +1,6 @@
 ## ARC-COMBAT-6267 — a paralysed or stoned hero does not walk on afterwards (2026-12-31)
 
-A hero who was paralysed or turned to stone on his way went on to the old place by himself when the spell ended. Now his order is over: he stands until you give a new one.
+A hero who was paralysed or turned to stone on his way went on to the old place by himself when the spell ended. Now his order is over: he stands until you give a new one, in both rule modes, as you decided on 2026-12-31.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

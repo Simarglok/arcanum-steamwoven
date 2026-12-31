@@ -135,7 +135,7 @@ public partial class TerrainViewerApp
         public bool AttackPossible(string target) => app.HeroAttackPossible(target);
         public bool InAttackReach(string target) => app.HeroInAttackReach(target);
         public CellCoord? AttackApproachTile(string target) => app.HeroAttackApproachTile(target);
-        public bool AttackWalkInReach(string target) => app.HeroAttackWalkInReach(target);
+        public bool AttackWalkInReach(string target, CellCoord cell) => app.HeroAttackWalkInReach(target, cell);
         public AiAttackSwing? HeroBeginAttack(string target) => app.HeroBeginAttack(target);
         public void HeroFaceAttack(string target) => app.HeroFaceAttack(target);
         public void HeroAttackHit(string target) => app.HeroAttackHit(target);
