@@ -253,7 +253,7 @@ def daily_lines(call: Call = github_compare.call, now: Callable[[], float] = tim
         if not listed["workflow_runs"]:
             return [f"{name} NONE: no scheduled run yet" for name in parts]
         last = listed["workflow_runs"][0]
-        run = next(attempts(last["head_sha"], call, DAILY))
+        run = next(one for one in attempts(last["head_sha"], call, DAILY) if one.number == last["id"])  # not a later one started by hand
         hours = (now() - datetime.fromisoformat(last["run_started_at"]).timestamp()) / 3600
         late = f", {hours:.0f} hours ago: the daily run on GitHub is LATE" if hours > DAILY_HOURS else ""
         lines = []

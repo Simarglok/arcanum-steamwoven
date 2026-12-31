@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -36,7 +37,8 @@ class ReportTests(unittest.TestCase):
     def test_no_full_path_stays(self) -> None:
         known = [(r"D:\a\_temp", "<RUNNER_TEMP>"), (r"D:\a\_temp\work", "<work>"), ("", "<unset>")]
         for text, kept in ((r"path=D:\a\_temp\work\synthetic-game", r"path=<work>\synthetic-game"), ("user=d:/a/_TEMP/x", "user=<RUNNER_TEMP>/x"), (r"'D:\\a\\_temp\\x'", r"'<RUNNER_TEMP>\\x'"),
-                           (r"at C:\Users\someone\a.cs:12)", "at <path>)"), (r"\\server\share\x end", "<path> end")):
+                           (r"at C:\Users\someone\a.cs:12)", "at <path>)"), (r"\\server\share\x end", "<path> end"), (r"at C:\Program Files (x86)\dotnet\a.dll end", "at <path> end"),
+                           (r"(C:\Users\Jane Doe\b) end", "(<path>) end")):
             self.assertEqual(without_paths(text, known), kept)
         for text in ("res://main.tscn https://example.org/x", "mode=Fullscreen position=(0, 0) at: init (servers/audio/audio_server.cpp:258)"):
             self.assertEqual(without_paths(text, known), text)
@@ -52,6 +54,17 @@ class ReportTests(unittest.TestCase):
                 windows_window.keep(work, ["ok   a first start"])
             self.assertEqual({path.name: path.read_text(encoding="utf-8") for path in out.iterdir()},
                              {"report.txt": "ok   a first start\n", "play.log": "<work>/a <path>", "user-godot.log": "restarted"})
+
+
+class StopTests(unittest.TestCase):
+    def test_a_game_that_cannot_be_ended_is_a_fault_and_breaks_nothing(self) -> None:
+        process, desktop = mock.Mock(pid=1), mock.Mock()
+        process.poll.return_value, process.wait.side_effect, desktop.game.return_value = None, subprocess.TimeoutExpired("game", 30), None
+        check = windows_window.Check(desktop, Path("work"), [])
+        check.process = process
+        with mock.patch.object(subprocess, "run"), mock.patch("builtins.print"):
+            check.stop()
+        self.assertTrue(check.failed)
 
 
 class ExportTests(unittest.TestCase):

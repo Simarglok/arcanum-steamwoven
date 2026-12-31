@@ -24,7 +24,7 @@ VALUES = {  # what the keys that decide about security may say
 EXPRESSIONS = frozenset(("group: tests-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}",))
 SCHEDULED = "daily.yml"  # ARC-DEV-5856: the one workflow that runs by the clock, or by hand, and by nothing else; it counts for no merge
 # ARC-DEV-6656: what only daily.yml may say besides: the upload of one folder, also after a failed step. Its commands are the ones of COMMANDS.
-UPLOAD = {"if": re.compile(r"always\(\)"), "path": re.compile(r"artifacts/windows-window"), "retention-days": re.compile(r"\d|1[0-4]")}
+UPLOAD = {"if": re.compile(r"always\(\)"), "path": re.compile(r"artifacts/windows-window"), "retention-days": re.compile(r"[1-9]|1[0-4]")}
 UPLOAD_ACTION = "actions/upload-artifact@"
 CRON = re.compile(r"'\d+ \d+ \* \* \*'")  # once a day
 DOWNLOAD = re.compile(r'curl -sSfL --retry \d+ -o ("\$RUNNER_TEMP/[\w.-]+") https://github\.com/[\w./-]+')  # the only form, a line of its own, checked in the next one
@@ -123,7 +123,7 @@ def findings(text: str, name: str = "tests.yml") -> list[str]:
         if key == "uses" and (value or "").lower().startswith(UPLOAD_ACTION):
             if not clock or [entry[:2] for entry in entries[index + 1:index + 5]] != [(indent, "with"), *((indent + 2, name) for name in ("name", "path", "retention-days"))]:
                 found.append("an upload is only the daily file's, with its name, path and days")
-        if key == "if" and not (entries[index + 1][:2] == (indent, "uses") and (entries[index + 1][2] or "").startswith(UPLOAD_ACTION)):
+        if key == "if" and not any(entry[:2] == (indent, "uses") and (entry[2] or "").startswith(UPLOAD_ACTION) for entry in entries[index + 1:index + 2]):
             found.append("only an upload may run after a failed step")
     return found
 
@@ -165,7 +165,7 @@ class WorkflowTests(unittest.TestCase):
         for old, new in (("\n  schedule:\n", "\n  push:\n    branches: [main]\n  schedule:\n"), ("'23 2 * * *'", "'*/5 * * * *'"), ("contents: read", "contents: write"),
                          ("    - cron: '23 2 * * *'\n", "    - cron: '23 2 * * *'\n    - cron: '24 2 * * *'\n"),
                          ("  workflow_dispatch:\n", "  workflow_dispatch:\n    inputs:\n"), ("  workflow_dispatch:\n", "  workflow_run:\n"),
-                         ("path: artifacts/windows-window", "path: ."), ("retention-days: 14", "retention-days: 90"), ("if: always()", "if: failure()"),
+                         ("path: artifacts/windows-window", "path: ."), ("retention-days: 14", "retention-days: 90"), ("retention-days: 14", "retention-days: 0"), ("if: always()", "if: failure()"),
                          ("        run: python3 -B tools/local_dev/windows_window.py", "        if: always()\n        run: python3 -B tools/local_dev/windows_window.py"),
                          ("actions/upload-artifact@", "someone/upload-artifact@")):
             self.assertIn(old, text)

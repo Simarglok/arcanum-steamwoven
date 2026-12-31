@@ -35,6 +35,8 @@ MENU_OPEN = "ARC-UI-011 main menu open"  # the game's log line that says Play ha
 PASS = "windows_window: PASS"  # github_tests.py looks for it in the job's log
 ESCAPE, F11, ENTER, ALT, TAB, NEXT_PAGE, PAGE_BEFORE = 0x1B, 0x7A, 0x0D, 0x12, 0x09, ord("E"), ord("Q")  # the last two: the launcher's own
 Rect = tuple[int, int, int, int]
+# A space or a bracket belongs to the path when a further folder follows it (`Program Files (x86)\\x`); rather too much is taken out than too little.
+UNKNOWN_PATH = re.compile(r"""(?:\b[A-Za-z]:[\\/]|\\\\[\w.?-]+\\)(?:[^\s"'<>|\])]|[ \])](?=[^"'<>|:=\r\n]*[\\/]))*""")
 
 
 @dataclass(frozen=True)
@@ -71,7 +73,7 @@ def without_paths(text: str, known: Iterable[tuple[str, str]] = ()) -> str:
     for folder, name in sorted(known, key=lambda one: -len(one[0])):
         if folder:
             text = re.sub(re.escape(folder).replace(r"\\", "/").replace("/", r"[\\/]+"), lambda _: name, text, flags=re.IGNORECASE)
-    return re.sub(r"""\b[A-Za-z]:[\\/][^\s"'<>|\])]*|\\\\[\w.?-]+\\[^\s"'<>|\])]*""", "<path>", text)
+    return UNKNOWN_PATH.sub("<path>", text)
 
 
 def wait(good: Callable[[], bool], seconds: float = WAIT_SECONDS) -> bool:
@@ -183,8 +185,10 @@ class Check:
         code = self.process.poll()
         if code is None:
             subprocess.run(["taskkill", "/F", "/T", "/PID", str(self.process.pid)], check=False, capture_output=True)
-            self.process.wait(30)
-            self.say(f"{self.log.stem}: the check ended the game")
+            try:
+                self.say(f"{self.log.stem}: the check ended the game, exit code {self.process.wait(30)}")
+            except subprocess.TimeoutExpired:
+                self.fail(f"{self.log.stem}: the game could not be ended")
         else:
             self.fail(f"{self.log.stem}: the game ended by itself, exit code {code} ({code & 0xFFFFFFFF:#x})")
         self.process = None
