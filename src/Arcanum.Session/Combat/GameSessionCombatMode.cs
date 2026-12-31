@@ -194,7 +194,7 @@ public sealed partial class GameSessionOwner
     /// <summary>
     /// The exit gate (the source's 0x4B3D90) for the hero: true out of combat mode or when not
     /// active; false while it attempts an attack or when an active, fighting NPC of <paramref name="exit"/> has the hero or
-    /// one of its followers as combat focus. False without a hero is never returned: without one it is true.
+    /// anybody of its follower tree (0x441260) as combat focus. False without a hero is never returned: without one it is true.
     /// </summary>
     public bool QueryCanExitCombatMode(SessionCombatExit exit)
     {
@@ -351,8 +351,8 @@ public sealed partial class GameSessionOwner
     private bool CanExit(SessionCombatExit exit)
     {
         var status = HeroStatus();
-        var threatened = exit.Threats.Any(threat => threat.Active && threat.Fighting &&
-            (threat.Focus.IsHero || _party.Get(threat.Focus.Entity!).Standing == CompanionStanding.Following));
+        var tree = exit.Threats.Count == 0 ? [] : _followers.TreeOf(SessionEventKinds.PlayerEntity);
+        var threatened = exit.Threats.Any(threat => threat.Active && threat.Fighting && (threat.Focus.IsHero || tree.Contains(threat.Focus.Entity!)));
         return RealTimeCombatRules.CanExitCombatMode(_combat.HeroCombatMode, status.IsActive, exit.AttemptingAttack, threatened);
     }
 

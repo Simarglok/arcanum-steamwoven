@@ -74,7 +74,7 @@ With the option Pad Holds on Toggle one press starts the second and another pres
 | F3 | Stay close |
 | F4 | Spread out |
 | F5 | Back off (stop attacking) |
-| F6 | Follow in the *Steamwoven* rules; nothing in the *Original* rules (the original's preset names nobody) |
+| F6 | Follow in the *Steamwoven* rules; in the *Original* rules the hero says a line that nobody follows (the original's preset names nobody) |
 
 **Mouse**
 

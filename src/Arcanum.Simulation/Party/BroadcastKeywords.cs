@@ -14,6 +14,9 @@ public sealed class BroadcastKeywords
     /// <summary>The number of type names (messages 0 to 13 of the rules file), the fourteen <see cref="CompanionOrderType"/> values.</summary>
     public const int TypeCount = 14;
 
+    /// <summary>The first preset message in <c>mes\broadcast.mes</c> (0x4C3B90): six texts, F1 to F6.</summary>
+    public const int FirstPreset = 500;
+
     private readonly (string Word, CompanionOrderType Type)[] _entries;
 
     public BroadcastKeywords(IEnumerable<(string Word, CompanionOrderType Type)> entries)
@@ -26,6 +29,21 @@ public sealed class BroadcastKeywords
 
     public int Count => _entries.Length;
 
+    /// <summary>The preset texts (messages 500 to 505), as the original copies them; empty when the host read none.</summary>
+    public IReadOnlyList<string> Presets { get; init; } = [];
+
+    /// <summary>
+    /// The text of an order of <paramref name="type"/> to everybody: the preset whose key gives it (<see cref="CompanionOrderRules.Preset"/>; type none is F6 of the Original rules,
+    /// whose installed text names nobody), else (F6 of the Steamwoven rules) <c>#</c> with that same text of F6 when it is a word of the type, or with the first keyword of the type. Empty when the player's file has no such line.
+    /// </summary>
+    public string EverybodyText(CompanionOrderType type)
+    {
+        for (var index = 0; index < CompanionOrderRules.Presets; index++)
+            if (CompanionOrderRules.Preset(index, CompanionOrderRuleProfile.Original).Type == type) return index < Presets.Count ? Presets[index] : "";
+        if (Presets.Count == CompanionOrderRules.Presets && Lookup(Presets[^1]) == type) return "#" + Presets[^1];
+        return _entries.FirstOrDefault(entry => entry.Type == type).Word is { Length: > 0 } word ? "#" + word : "";
+    }
+
     /// <summary>The words with their types, in keyword order.</summary>
     public IReadOnlyList<(string Word, CompanionOrderType Type)> Entries => _entries;
 
@@ -36,7 +54,8 @@ public sealed class BroadcastKeywords
     /// </summary>
     [OriginalFunction(0x4C2C10, OriginalFunctionScope.Partial)]
     [OriginalFunction(0x4C2EB0, OriginalFunctionScope.Full)]
-    public static BroadcastKeywords Build(IReadOnlyList<string> words, IReadOnlyList<string> typeNames, IReadOnlyList<string> keywordTypeNames)
+    public static BroadcastKeywords Build(IReadOnlyList<string> words, IReadOnlyList<string> typeNames, IReadOnlyList<string> keywordTypeNames,
+        IReadOnlyList<string>? presets = null)
     {
         ArgumentNullException.ThrowIfNull(words); ArgumentNullException.ThrowIfNull(typeNames); ArgumentNullException.ThrowIfNull(keywordTypeNames);
         var entries = new List<(string, CompanionOrderType)>(words.Count);
@@ -48,7 +67,7 @@ public sealed class BroadcastKeywords
                     if (string.Equals(keywordTypeNames[i], typeNames[t], StringComparison.OrdinalIgnoreCase)) { type = (CompanionOrderType)t; break; }
             entries.Add((words[i], type));
         }
-        return new(entries);
+        return new(entries) { Presets = presets ?? [] };
     }
 
     /// <summary>

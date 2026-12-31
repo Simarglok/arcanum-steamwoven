@@ -526,6 +526,24 @@ public sealed class AreaInterfaceWindowsTests
     }
 
     [TestMethod]
+    public void The_rows_of_a_followers_menu_act_on_anothers_turn_and_the_target_of_walk_and_attack_waits_for_the_heros()
+    {
+        var windows = new AreaInterfaceWindows();
+        Assert.IsTrue(windows.FollowerMenuRows, "the rows ask for no turn");
+        Assert.IsFalse(windows.FollowerOrderKeys(anotherHasTheTurn: true), "the keys and the typed line do");
+        Assert.AreEqual(AreaTargetOpen.Opened, new Target(windows).OpenOverlay(InterfaceMode.FollowerOrder), "Walk or Attack opens the target cursor");
+        Assert.IsFalse(windows.GameViewActs(anotherHasTheTurn: true), "its press waits");
+        Assert.IsTrue(windows.FollowerMenuRows, "another row may be chosen meanwhile");
+        Assert.IsTrue(windows.IsOpen(InterfaceMode.FollowerOrder) && windows.GameViewActs(anotherHasTheTurn: false), "the cursor is still open on the hero's turn and takes the press");
+        foreach (var window in Windows)
+        {
+            var host = new AreaInterfaceWindows();
+            new Panel(host, window).Open();
+            Assert.IsFalse(host.FollowerMenuRows, $"{window}: the menu is covered");
+        }
+    }
+
+    [TestMethod]
     public void Scrolling_runs_in_modes_0_1_2_3_5_16_and_18_only()
     {
         Assert.IsTrue(new AreaInterfaceWindows().ScrollsView);

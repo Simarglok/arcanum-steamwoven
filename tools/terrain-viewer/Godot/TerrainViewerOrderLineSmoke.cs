@@ -1,5 +1,6 @@
 using Arcanum.Presentation.Hud;
 using Arcanum.Session;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Party;
 using Godot;
 
@@ -39,8 +40,72 @@ public partial class ViewerToolsApp
             if (image.SavePng($"{capture}-order-line-{label}.png") != Error.Ok) GD.Print("ARC-UI-2305 capture not saved: " + label);
         }
         await Frames();
+        // An unconscious hero's F4 reaches the follower as an order of no type, his menu row nobody (0x4C2F00, the sleeping filter 0x4F6840); on his feet again F4 and F3 are obeyed.
+        async Task OrdersOfAnUnconsciousHeroAsync()
+        {
+            var session = _areaSession!;
+            var spread = session.QueryCompanion(follower).SpreadOut;
+            session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { Fatigue = session.QueryHeroLife()!.Status.Fatigue + 3 });
+            var down = session.QueryHeroLife()!.Status.IsUnconscious;
+            var key = spread ? Key.F3 : Key.F4;
+            await Press(key);
+            var byKey = _companionNotice;
+            FollowerMenuChosen(follower, spread ? FollowerMenuItem.StayClose : FollowerMenuItem.SpreadOut);
+            var byMenu = _companionNotice;
+            FollowerMenuChosen(follower, FollowerMenuItem.Wait);
+            var after = session.QueryCompanion(follower);
+            fact("an unconscious hero's key gives the follower no order and his menu rows reach nobody",
+                down && after.SpreadOut == spread && after.Standing == CompanionStanding.Following && byKey?.Contains("None -> NoOrder", StringComparison.Ordinal) == true
+                && byMenu?.Contains("reached no follower", StringComparison.Ordinal) == true, $"down {down} spread {spread}->{after.SpreadOut} {after.Standing} key '{byKey}' menu '{byMenu}'");
+            session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
+            for (long until = 0; (HeroLyingDown || HeroRunsHost() is { DownRun: not null }) && SmokeWaiting(ref until);) await Frames(1);
+            await Press(key);
+            var obeyed = session.QueryCompanion(follower).SpreadOut;
+            await Press(spread ? Key.F4 : Key.F3);
+            fact("on his feet again he is obeyed", obeyed != spread && session.QueryCompanion(follower).SpreadOut == spread, $"spread {spread}->{obeyed}->{session.QueryCompanion(follower).SpreadOut} {_companionNotice}");
+        }
+        // R6895-1, R6895-2: the text of a key and of a menu row stands over the hero, with the sign it begins with in the Original rules only, also when it reaches nobody (F6 of the Original rules).
+        async Task OrdersAreSaidAsync()
+        {
+            var session = _areaSession!;
+            var rules = session.Rules.Mode;
+            var spread = session.QueryCompanion(follower).SpreadOut;
+            var words = _orderVoice.Keywords(_arguments?.ModulePath).Keywords;
+            try
+            {
+                foreach (var mode in new[] { RuleMode.Original, RuleMode.Steamwoven })
+                {
+                    session.SelectRules(mode);
+                    string Shown(string text) => mode == RuleMode.Steamwoven ? text.TrimStart('#') : text;
+                    async Task Said(string what, string expected, Func<Task> order)
+                    {
+                        _floaters?.Bubbles.Clear();
+                        _orderLineLastSent = null;
+                        await order();
+                        await Frames(2);
+                        var drawn = _floaters?.Bubbles.Bubbles.FirstOrDefault(b => b.Owner == HeroFloater)?.Text;
+                        fact($"{mode}: the hero says the order of {what}", expected.Length > 0 && _orderLineLastSent == expected && drawn == expected, $"'{_orderLineLastSent}' drawn '{drawn}' {_companionNotice}");
+                        await Shot($"said-{mode}-{what}".Replace(' ', '-'));
+                    }
+                    foreach (var (key, index) in new[] { (Key.F4, 3), (Key.F3, 2) }) await Said(key.ToString(), Shown(words?.Presets[index] ?? ""), () => Press(key));
+                    await Said("F6", mode == RuleMode.Original ? words?.Presets[5] ?? "" : Shown(words?.EverybodyText(CompanionOrderType.Follow) ?? ""), () => Press(Key.F6));
+                    if (mode == RuleMode.Original) fact("Original: F6 reaches nobody", _companionNotice?.Contains("reached no follower", StringComparison.Ordinal) == true, $"{_companionNotice}");
+                    await Said("a menu row", $"{name} {PortraitOrderLabel(FollowerMenuItem.StayClose)}", () => { FollowerMenuChosen(follower, FollowerMenuItem.StayClose); return Task.CompletedTask; });
+                }
+            }
+            finally
+            {
+                session.SelectRules(rules);
+                if (session.QueryCompanion(follower).SpreadOut != spread) await Press(spread ? Key.F4 : Key.F3);
+                _floaters?.Bubbles.Clear();
+                _orderLineLastSent = null;
+            }
+        }
         await Shot("before");
         fact("the order line is closed at first", !_orderLine.IsOpen && OrderLineViewForSelfTest is null, $"open {_orderLine.IsOpen}");
+
+        await OrdersOfAnUnconsciousHeroAsync();
+        await OrdersAreSaidAsync();
 
         await Press(Key.Enter);
         await Frames();

@@ -1,6 +1,7 @@
 using System.Text;
 using Arcanum.Data.Area;
 using Arcanum.Data.Content;
+using Arcanum.Data.Messages;
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Simulation.Party;
@@ -54,6 +55,28 @@ public sealed class AreaFollowerLineVoiceTests
         Assert.AreEqual(DialogPcGender.Female, f.Host.SayFollowerLine(f.Speaker, Taunt, f.CarriedEntity)!.ListenerGender, "ARC-WORLD-5877: a companion carried from another map: its own");
     }
 
+    // The refusal line 0x413A90 through 0x418780 and 0x416B00: the gd_npc file by the gender pair, the override record's raw text by the listener's gender, a generated line's @pcname@ the listener's name without an observer.
+    [TestMethod]
+    public void A_line_to_an_npc_listener_takes_its_file_override_text_and_name_from_that_listener()
+    {
+        using var f = Fixture.Create();
+        LoyaltyLines generated = new(1800, 1899), overridden = new(1600, 1699);
+        var hero = f.Host.NamesFor(f.Speaker).PcName;
+        var (heroFile, heroTitle) = f.Host.Profile.Pc.Gender == DialogPcGender.Female ? ("m2f", "Madam") : ("m2m", "Sir");
+        Assert.AreEqual($"m2f {hero}", f.Host.SayFollowerLine(f.Speaker, generated, f.FemaleLeaderEntity)!.Text, "no name source: the hero's name stays");
+
+        using var session = ConversationSessionFixture.Create();
+        var uses = new AreaUseScriptHost(session, 1, [], [], null, null) { ObjectName = (row, recognition, _) => $"{AreaConversationState.EntityId(row)}/{recognition}" };
+        f.Host.Scripts.QueryHost = () => uses;
+        string Name(string entity) => $"{entity}/{CritterRecognition.NotRecognized}";
+        Assert.AreEqual($"m2f {Name(f.FemaleLeaderEntity)}", f.Host.SayFollowerLine(f.Speaker, generated, f.FemaleLeaderEntity)!.Text);
+        Assert.AreEqual($"m2m {Name(f.MaleEntity)}", f.Host.SayFollowerLine(f.Speaker, generated, f.MaleEntity)!.Text);
+        Assert.AreEqual("Madam", f.Host.SayFollowerLine(f.Speaker, overridden, f.FemaleLeaderEntity)!.Text);
+        Assert.AreEqual("Sir", f.Host.SayFollowerLine(f.Speaker, overridden, f.MaleEntity)!.Text);
+        Assert.AreEqual($"{heroFile} {hero}", f.Host.SayFollowerLine(f.Speaker, generated)!.Text, "the hero as listener: as before");
+        Assert.AreEqual(heroTitle, f.Host.SayFollowerLine(f.Speaker, overridden)!.Text);
+    }
+
     private sealed class Fixture : IDisposable
     {
         private readonly DirectoryInfo _root;
@@ -77,11 +100,10 @@ public sealed class AreaFollowerLineVoiceTests
                 File.WriteAllBytes(path, bytes);
             }
             // The taunt record 12023 (11999 + 2400 / 100) and the race record 11000 (10999 + 1000 / 1000); the condition field " 42" / " 7" is the voice number.
-            var dlg = Encoding.Latin1.GetBytes("{12023}{Ha}{Ha}{}{ 42}{}{}{11000}{Bah}{Bah}{}{ 7}{}{}");
+            var dlg = Encoding.Latin1.GetBytes("{12023}{Ha}{Ha}{}{ 42}{}{}{11000}{Bah}{Bah}{}{ 7}{}{}{12015}{Sir}{Madam}{}{}{}{}");
             Write("tig.dat", AreaOwnerFixture.Dat());
             Write("modules/Syn.dat", AreaOwnerFixture.Dat(("dlg\\00777talk.dlg", dlg), ("scr\\00777talk.scr", new byte[64])));
-            var lines = new StringBuilder();
-            foreach (var file in new[] { "m2m", "m2f", "f2f", "f2m" }) Write($"modules/Syn/mes/gd_npc_{file}.mes", Encoding.ASCII.GetBytes(lines.ToString()));
+            foreach (var file in new[] { "m2m", "m2f", "f2f", "f2m" }) Write($"modules/Syn/mes/gd_npc_{file}.mes", Encoding.ASCII.GetBytes($"{{1800}}{{{file} @pcname@}}"));
             Write("modules/Syn/rules/gamerep.mes", Encoding.ASCII.GetBytes("{1000}{0 0 0, 5 0 0}"));
             Write("modules/Syn/mes/gamereplog.mes", Encoding.ASCII.GetBytes("{1000}{Name}"));
             Write("modules/Syn/mes/game_rp_npc_m2m.mes", Encoding.ASCII.GetBytes("{1000}{Hero}"));

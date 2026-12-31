@@ -60,7 +60,7 @@ public sealed partial class GameSessionOwner
     {
         var hero = _hero!;
         var previous = hero.State.Alignment;
-        foreach (var entity in _party.Order.ToArray())
+        foreach (var entity in _followers.Hero)
         {
             var record = _party.Records[entity];
             var armed = record with { Loyalty = CompanionLoyaltyRules.ArmAlignment(record.Loyalty, previous, alignment) };

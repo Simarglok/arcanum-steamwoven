@@ -48,6 +48,7 @@ public sealed class DialogTrainerTests
         public DialogGreetingTests.FakeGreeter Greeter { get; } = new(DialogGreetingTests.Facts(), new DialogGreetingSources(Files(), new MesFile?[4], null), [], DialogRuleProfile.Steamwoven, []);
         public bool WithTrainer { get; init; } = true;
         public bool WithGreeter { get; init; } = true;
+        public IDialogSpeechPort? Speech { get; init; }
 
         public DialogConversation Start(string replies, int callerLine = 0, DialogConversationOptions? options = null) =>
             DialogConversation.Start(Read("{10}{Hello.}{}{}{}{}{}" + replies + "{20}{Next node.}{}{}{}{}{}"),
@@ -55,7 +56,7 @@ public sealed class DialogTrainerTests
                     new DialogParticipants(new DialogId(700), new DialogParticipantId(800), new DialogParticipantId(900)),
                     new DialogScriptLine(callerLine), new DialogPcFacts(DialogPcGender.Male, 8, false, 0), new DialogSpeakerNames("Ada", "Bram")),
                 new DialogConversationPorts(Ports, Ports, Owner(), World, Skills: Skills, Gold: Pay, Greeting: WithGreeter ? Greeter : null,
-                    Trainer: WithTrainer ? Trainer : null), options);
+                    Trainer: WithTrainer ? Trainer : null, Speech: Speech), options);
     }
 
     // Reply 11 is the trainer's; "response" 20 is the node after it.
@@ -179,6 +180,29 @@ public sealed class DialogTrainerTests
         Pick(conversation, 1);
         Assert.AreEqual("5000 cls_m2m", conversation.NpcLine!.Text, "the setter refuses the first tier below level 1 (ledger SR1)");
         Assert.AreEqual(0, rig.Skills.Commands.Count + rig.Skills.Probes, "the probe writes nothing here, and a refused one leads to nothing");
+    }
+
+    // 0x413130: the can-speak test stands before the replies of a generated screen as well, the yes to a price included.
+    [TestMethod]
+    [DataRow(0, DisplayName = "the reply that opens the menu")]
+    [DataRow(1, DisplayName = "a skill of the menu")]
+    [DataRow(2, DisplayName = "the yes to the price")]
+    public void A_trainer_that_can_no_longer_speak_takes_no_gold_and_trains_nothing(int answered)
+    {
+        var speech = new DialogSpeechTests.Speech();
+        var rig = new Rig { Speech = speech };
+        rig.Skills.Levels[9] = 2;
+        var conversation = rig.Start(TrainerReply(action: "LF 3 1"), callerLine: 4);
+        for (var i = 0; i < answered; i++) Pick(conversation, 1);
+        var line = conversation.NpcLine;
+        var (effects, probes) = (conversation.Effects.Count, rig.Skills.Probes);
+        speech.Speaks = false;
+        Assert.AreEqual(DialogConversationSelectStatus.Ended, conversation.Select(conversation.Options[0].Token).Status);
+        Assert.AreEqual(new DialogConversationEnd(DialogEndKind.ReturnToScript, new DialogScriptLine(5)), conversation.End);
+        Assert.AreSame(line, conversation.NpcLine, "nothing more is said");
+        Assert.AreEqual((0, 0), (rig.Pay.Moved.Count, rig.Skills.Commands.Count));
+        Assert.AreEqual((effects, probes), (conversation.Effects.Count, rig.Skills.Probes));
+        Assert.AreEqual(answered + 1, speech.Asked.Count, "asked once at each picked reply");
     }
 
     [TestMethod]

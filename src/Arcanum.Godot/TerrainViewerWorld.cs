@@ -1099,7 +1099,7 @@ public partial class TerrainViewerApp
             if (!Modifier(pressedKey.Keycode) && !Modifier(pressedKey.PhysicalKeycode) && pressedKey.Keycode != Key.Escape && pressedKey.PhysicalKeycode != Key.Escape
                 && !MainMenuOpen && !SaveListOpen)
             {
-                CancelPendingOrder("a key was pressed");
+                if (!AnotherHasTheTurn) CancelPendingOrder("a key was pressed"); // R6892-2: on another's turn no key reaches the target cursor.
                 CancelArmedLockpicks("a key was pressed");
                 _followerPortraits?.CloseMenu();
                 // Disarms an F1–F6 whose release was lost (a modifier held, a window that took it); a bare F1–F6 in an open world

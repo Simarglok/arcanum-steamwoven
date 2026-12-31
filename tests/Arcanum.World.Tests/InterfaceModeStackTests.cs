@@ -299,6 +299,7 @@ public sealed class InterfaceModeStackTests
         Assert.IsFalse(InterfaceModes.GameViewActs(InterfaceMode.Game, anotherHasTheTurn: true));
         CollectionAssert.AreEqual(new[] { 0, 1, 2, 3, 16, 18 }, all.Where(m => InterfaceModes.ScrollsGameView(m)).Select(m => (int)m).ToArray());
         Assert.IsFalse(InterfaceModes.FollowerOrderKeys(InterfaceMode.Game, anotherHasTheTurn: true));
+        CollectionAssert.AreEqual(new[] { 0, 1, 2, 16, 18 }, all.Where(InterfaceModes.FollowerMenuRows).Select(m => (int)m).ToArray());
     }
 
     [TestMethod]

@@ -77,7 +77,7 @@ public sealed partial class AreaAiHost
     /// <summary>
     /// The step itself: the follow check of <paramref name="npc"/> against the NPC <paramref name="leader"/> (<see cref="NpcLedConsent"/>); a refusal gives the unforced leave
     /// (<see cref="LeaveUnforced"/>: an extraordinary-charisma leader refuses it, and so does a mind-control controller record, <see cref="MindController"/>: any controller refuses, whoever it is, 0x45DFC0 via 0x459040; the step goes on as if accepted); a leave that went through sets JILTED
-    /// (the session's) and, when the NPC is active and a line callback exists, says the refusal line of its reason (<see cref="CompanionLoyaltyRules.RefusalLines"/>, 0x413A90). Returns the consent, or
+    /// (the session's) and, when the NPC is active and a line callback exists, says the refusal line of its reason to that leader (<see cref="CompanionLoyaltyRules.RefusalLines"/>, 0x413A90; <see cref="AiBarks"/>: the line's file, override text and name and the speaker's turn are the listener's). Returns the consent, or
     /// null when the leader or the NPC could not be read here (nothing ran).
     /// </summary>
     internal FollowConsent? NpcLoyaltyStep(string npc, string leader, bool forced)
@@ -86,7 +86,7 @@ public sealed partial class AreaAiHost
         if (consent == FollowConsent.Accepted) return consent;
         var left = LeaveUnforced(npc, MindController(npc) is not null, jilt: true);
         Trace(npc).Event = $"loyalty: {consent} {(left.Disposition == GameSessionDisposition.Changed ? "left " + leader : "stays (" + left.Failure + ")")}";
-        if (left.Disposition == GameSessionDisposition.Changed && CompanionLoyaltyRules.RefusalLines(consent) is { } lines && FollowerSpeaks is not null && Active(npc)) Speak(npc, lines);
+        if (left.Disposition == GameSessionDisposition.Changed && CompanionLoyaltyRules.RefusalLines(consent) is { } lines) Bark(npc, lines, leader);
         return consent;
     }
 

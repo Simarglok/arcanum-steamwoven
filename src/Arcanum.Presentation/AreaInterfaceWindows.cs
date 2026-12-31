@@ -90,6 +90,9 @@ public sealed class AreaInterfaceWindows : IInterfaceModeObserver
     /// participant's turn.</summary>
     public bool FollowerOrderKeys(bool anotherHasTheTurn) => InterfaceModes.FollowerOrderKeys(Stack.Current, anotherHasTheTurn);
 
+    /// <summary>A row of a follower's portrait menu acts, whoever has the turn (<see cref="InterfaceModes.FollowerMenuRows"/>).</summary>
+    public bool FollowerMenuRows => InterfaceModes.FollowerMenuRows(Stack.Current);
+
     /// <summary>ARC-DEV-111 (SA44): the number row picks a hotkey slot in every mode (the viewer's text fields and its rule-mode choice
     /// decide whether a window lets the key through).</summary>
     public bool HotkeyKeys => true;

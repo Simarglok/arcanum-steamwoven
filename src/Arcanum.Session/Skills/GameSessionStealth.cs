@@ -91,7 +91,7 @@ public sealed partial class GameSessionOwner
     {
         if (ConcealmentNotice is null) return;
         NoteConcealment(critter, concealed);
-        foreach (var entity in FollowerTreeOf(critter)) NoteConcealment(entity, concealed);
+        foreach (var entity in _followers.TreeOf(critter)) NoteConcealment(entity, concealed);
     }
 
     private void TellConcealment()
@@ -137,8 +137,8 @@ public sealed partial class GameSessionOwner
         if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
         var on = !_combat.HeroConcealed;
         // 0x45EE30 forces the state on the PC and its recursive follower list (0x441260): the followers of followers too (ARC-WORLD-2118).
-        if (on) _combat.ConcealHeroWith(MayConceal(SessionEventKinds.PlayerEntity), [.. FollowerTreeOf(SessionEventKinds.PlayerEntity).Where(MayConceal)]);
-        else _combat.RevealHeroWith(FollowerTreeOf(SessionEventKinds.PlayerEntity));
+        if (on) _combat.ConcealHeroWith(MayConceal(SessionEventKinds.PlayerEntity), [.. _followers.TreeOf(SessionEventKinds.PlayerEntity).Where(MayConceal)]);
+        else _combat.RevealHeroWith(_followers.TreeOf(SessionEventKinds.PlayerEntity));
         NoteConcealmentOfGroup(SessionEventKinds.PlayerEntity, on);
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version);
@@ -229,7 +229,7 @@ public sealed partial class GameSessionOwner
         var changed = _combat.HeroConcealed || _combat.Concealed.Contains(entity);
         if (_combat.HeroConcealed)
         {
-            _combat.RevealHeroWith(FollowerTreeOf(SessionEventKinds.PlayerEntity));
+            _combat.RevealHeroWith(_followers.TreeOf(SessionEventKinds.PlayerEntity));
             NoteConcealmentOfGroup(SessionEventKinds.PlayerEntity, false);
         }
         // The partner's own flag is tested after the hero's clear (0x5677AF): a partner in the hero's tree is already up.
@@ -247,7 +247,7 @@ public sealed partial class GameSessionOwner
         // and calls 0x45EE30 with 0 on it only when 0x45EDE0 says the head is concealed (0x4A9816..0x4A982E).
         if (!_combat.HeroConcealed || !victim.IsHero && (victim.Entity is not { } entity || !PcLeads(entity)))
             return false;
-        _combat.RevealHeroWith(FollowerTreeOf(SessionEventKinds.PlayerEntity));
+        _combat.RevealHeroWith(_followers.TreeOf(SessionEventKinds.PlayerEntity));
         NoteConcealmentOfGroup(SessionEventKinds.PlayerEntity, false);
         return true;
     }
@@ -298,7 +298,7 @@ public sealed partial class GameSessionOwner
     // whose chain of leaders reaches the hero, so a critter outside the chain is never added.
     private void SetConcealment(string critter, bool on)
     {
-        foreach (var entity in FollowerTreeOf(critter).Prepend(critter))
+        foreach (var entity in _followers.TreeOf(critter).Prepend(critter))
             if (!on || !PcLeads(entity)) _combat.Reveal(entity); else if (MayConceal(entity)) _combat.Conceal(entity);
         NoteConcealmentOfGroup(critter, on);
     }
@@ -308,7 +308,7 @@ public sealed partial class GameSessionOwner
         SetConcealment(joiner, leader == SessionEventKinds.PlayerEntity ? _combat.HeroConcealed : _combat.Concealed.Contains(leader));
 
     // Whether the critter's leader (0x45DE00) is concealed (0x45EDE0): the hero's flag or an NPC leader's entry.
-    private bool LeaderConcealed(string critter) => LeaderOf(critter) switch
+    private bool LeaderConcealed(string critter) => _followers.LeaderOf(critter) switch
     {
         null => false,
         SessionEventKinds.PlayerEntity => _combat.HeroConcealed,
@@ -320,7 +320,7 @@ public sealed partial class GameSessionOwner
     private void DropConcealmentOfSubtree(string critter)
     {
         _combat.Reveal(critter);
-        foreach (var entity in FollowerTreeOf(critter)) _combat.Reveal(entity);
+        foreach (var entity in _followers.TreeOf(critter)) _combat.Reveal(entity);
     }
 
     // The leave's concealment (0x45E040): a level-5 interrupt of the leaver, concealed or not, then, for a concealed leaver only, 0x45EE30 with 0 on it and its followers. Call before the links change.
@@ -330,6 +330,16 @@ public sealed partial class GameSessionOwner
         DropConcealmentOfSubtree(critter);
         NoteConcealment(critter, null);
         if (concealed) NoteConcealmentOfGroup(critter, false);
+    }
+
+    // The death's forced leave (0x45DA20, 0x45E040): the flags it shares with its leader go, and a concealed one is hidden no more, nor is who follows it. The array is FollowerArrays' matter, the leader stays, and the kill has ended the runs, so no interrupt is told.
+    private void LeaveOnDeath(string entity)
+    {
+        if (_followers.LeaderOf(entity) is null) return;
+        LeaveFlagsOfLeader(entity);
+        if (!_combat.Concealed.Contains(entity)) return;
+        DropConcealmentOfSubtree(entity);
+        foreach (var follower in _followers.TreeOf(entity)) NoteConcealment(follower, false);
     }
 
     private SessionConcealmentState CaptureConcealment() =>

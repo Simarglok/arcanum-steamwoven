@@ -58,8 +58,8 @@ public static class CanSpeakRules
     /// <summary>
     /// ARC-AI-1677: the tail of the can-speak test after <see cref="Head"/> returned null. With the fifth argument 0 (the generic greeting, the talk start) the test asks the combat focus
     /// (2), then the interrupt of the NPC's goals at level 2 (3, which also ends its priority-1 and -2 runs: the caller makes that call only when the focus test passed), then the partner. With the argument 1 (the
-    /// follower lines) it skips the first two and asks only the partner: set and not the asker (4). With one player character only the hero asks, and a follower's partner
-    /// is the hero or none, so a follower line is never refused here.
+    /// follower lines) it skips the first two and asks only the partner: set and not the one the line is for (4). With one player character the partner is the hero or none,
+    /// so a line to the hero is never refused here and a line of the hero's partner to another NPC, or to nobody, always is.
     /// </summary>
     /// <remarks>The tail of 0x4AD800 (the registry row names <see cref="Head"/>), read in the export; flag 0 callers 0x4132A0 and 0x567460, flag 1 callers 0x413A90, 0x413DF0, 0x414490 and their twins.</remarks>
     public static int Tail(in CanSpeakTailFacts facts, bool skipsActivityTests)

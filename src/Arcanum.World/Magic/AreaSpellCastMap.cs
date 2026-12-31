@@ -47,7 +47,6 @@ public sealed class AreaSpellCastMap : ISpellCastMap
     // The rows by their world cell, and each row's stored fields read once.
     private readonly Dictionary<(long X, long Y), List<string>> _cells = [];
     private readonly Dictionary<string, CombatFields?> _fields = new(StringComparer.Ordinal);
-    private readonly List<string> _npcs = [];
     // The ids of the rows in the cell index, by their key.
     private readonly Dictionary<AreaObjectKey, string> _keys = [];
     // ARC-DEV-076: the visiting companions now listed, by their row's key (they stand only where `placed` says, never on a home-map cell).
@@ -105,7 +104,6 @@ public sealed class AreaSpellCastMap : ISpellCastMap
             if (!_cells.TryGetValue((x, y), out var list)) _cells[(x, y)] = list = [];
             list.Add(id);
             _keys[row.Key] = id;
-            if (row.Type == NpcType) _npcs.Add(id);
         }
     }
 
@@ -136,7 +134,7 @@ public sealed class AreaSpellCastMap : ISpellCastMap
         foreach (var (key, entity) in _visitorKeys.ToArray())
             if (!now.Any(visitor => visitor.Entity == entity))
             {
-                _visitorKeys.Remove(key); _rows.Remove(entity); _keys.Remove(key); _npcs.Remove(entity);
+                _visitorKeys.Remove(key); _rows.Remove(entity); _keys.Remove(key);
             }
         foreach (var (entity, row) in now)
         {
@@ -144,7 +142,6 @@ public sealed class AreaSpellCastMap : ISpellCastMap
             _rows[entity] = row;
             _keys[row.Key] = entity;
             _visitorKeys[row.Key] = entity;
-            _npcs.Add(entity);
         }
     }
 
@@ -504,13 +501,13 @@ public sealed class AreaSpellCastMap : ISpellCastMap
 
     public int Direction(SpellLocation from, SpellLocation to) => Direction((long)to.X - from.X, (long)to.Y - from.Y);
 
+    /// <summary>The team of a spell's source (0x4413E0): the hero and its follower tree, those on this map, in the original's order; any other source, an NPC with followers too, is alone.</summary>
+    [OriginalFunction(0x4413E0, OriginalFunctionScope.Partial)]
     public IReadOnlyList<SpellTargetObject> Party(SpellTargetObject source)
     {
         ArgumentNullException.ThrowIfNull(source);
-        if (source.Id != SessionSpellCaster.Hero) return [];
-        SyncVisitors();
-        // ARC-WORLD-2119 (0x4F2D20): the party bits of a spell's area test pass a target whose chain of leaders reaches the PC (0x45DDA0), so followers of followers count.
-        return _npcs.Where(id => _session.QueryPcLeader(id) is not null).Select(Object).OfType<SpellTargetObject>().ToArray();
+        // Not the chain of leaders the area test reads (PcLeader): a waiting or dead companion has a leader and stands in no array.
+        return source.Id == SessionSpellCaster.Hero ? [source, .. _session.QueryFollowerTree(source.Id).Select(Object).OfType<SpellTargetObject>()] : [source];
     }
 
     // ---- ISpellCastMap ----

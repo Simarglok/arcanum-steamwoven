@@ -291,10 +291,10 @@ public sealed partial class GameSessionOwner
         if (record.Flags.HasFlag(DangerFlags.TargetLocked)) _danger.Put(record with { Flags = record.Flags & ~DangerFlags.TargetLocked });
     }
 
-    // The hero entering combat mode allows its followers to attack (the toggle's call 0x4B42B2).
+    // The hero entering combat mode allows its whole follower tree to attack (the toggle's call 0x4B42B2 of 0x4AA580).
     private void AllowFollowersOnCombatModeEntry()
     {
-        foreach (var follower in _party.Order)
+        foreach (var follower in _followers.TreeOf(SessionEventKinds.PlayerEntity))
         {
             var record = _danger.Get(follower);
             if (record.Flags.HasFlag(DangerFlags.NoAttack)) _danger.Put(record with { Flags = record.Flags & ~DangerFlags.NoAttack });
@@ -492,13 +492,13 @@ public sealed partial class GameSessionOwner
             var head = offender.IsHero || owner.PcLeads(offender.Entity!) ? SessionCombatant.Hero : offender;
             AddEnemy(entity, head);
             if (head.IsHero)
-                foreach (var follower in owner.FollowerTreeOf(SessionEventKinds.PlayerEntity)) AddEnemy(entity, SessionCombatant.Critter(follower));
+                foreach (var follower in owner._followers.TreeOf(SessionEventKinds.PlayerEntity)) AddEnemy(entity, SessionCombatant.Critter(follower));
         }
 
         internal void AllowAttacking(SessionCombatant combatant)
         {
             // ARC-WORLD-2119 (0x4AA580, the mirror of 0x4AA4A0): the PC's whole follower tree, or an NPC whose chain of leaders reaches a PC.
-            var npcs = combatant.IsHero ? owner.FollowerTreeOf(SessionEventKinds.PlayerEntity).ToArray()
+            var npcs = combatant.IsHero ? owner._followers.TreeOf(SessionEventKinds.PlayerEntity).ToArray()
                 : owner.PcLeads(combatant.Entity!) ? new[] { combatant.Entity! } : System.Array.Empty<string>();
             foreach (var npc in npcs) Update(npc, record => record with { Flags = record.Flags & ~DangerFlags.NoAttack });
         }

@@ -62,7 +62,7 @@ public static class AreaAiAssembly
     {
         ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(map); ArgumentNullException.ThrowIfNull(group); ArgumentNullException.ThrowIfNull(companions);
         var party = session.QueryParty();
-        return [.. party.Followers.Concat(party.Others.Where(o => o.LedByPc)).Select(f => f.Entity)
+        return [.. party.FollowersWithDead.Concat(party.Others.Where(o => o.LedByPc)).Select(f => f.Entity)
             .Where(f => !group.Contains(f) && (!map.TryGetRow(f, out var r) || !companions.Contains(r.Key) || Beyond(f)) && WorldAssembly.Leads(session, f)).Order(StringComparer.Ordinal)];
 
         // One that stands on this map outside the loaded window: the group keeps its row out of the scene, as that of one on another map, but it is still a live critter of the map.

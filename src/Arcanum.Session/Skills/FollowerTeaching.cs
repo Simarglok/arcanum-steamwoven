@@ -12,12 +12,12 @@ public sealed record SessionTeachingResult(GameSessionDisposition Disposition, G
 internal static class FollowerTeaching
 {
     /// <param name="teacher">The hero's skills; null when the hero is no Educator or there is none.</param>
-    internal static SessionTeachingResult Teach(SessionCore core, PartyDomain party, AdvancementDomain advancement, int maxRecords, SessionSkills? teacher,
+    internal static SessionTeachingResult Teach(SessionCore core, FollowerArrays followers, AdvancementDomain advancement, int maxRecords, SessionSkills? teacher,
         GameSessionVersion expected, SessionNpcAdvancement loaded, AdvancementModifiers modifiers)
     {
         SessionTeachingResult Reject(GameSessionFailure failure) => new(GameSessionDisposition.Rejected, failure, [], null, core.Version);
         if (!AdvancementDomain.Valid(loaded) || !AutoLevelRules.IsValid(modifiers)) return Reject(GameSessionFailure.InvalidAdvancement);
-        if (!party.Order.Contains(loaded.Entity)) return Reject(GameSessionFailure.NotInParty);
+        if (!followers.Hero.Contains(loaded.Entity)) return Reject(GameSessionFailure.NotInParty);
         if (!core.IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
         var record = advancement.SavedOver(loaded);
         var (basic, tech, learned) = (record.Sheet.BasicSkills, record.Sheet.TechSkills, ImmutableArray.CreateBuilder<Skill>());

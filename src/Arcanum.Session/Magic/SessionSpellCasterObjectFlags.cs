@@ -26,6 +26,12 @@ public sealed partial class SessionSpellCaster
     /// <summary>The object field numbers of the object flags (19, 0x13), the spell flags (20, 0x14) and the critter flags (218, 0xDA).</summary>
     public const int ObjectFlagsField = 19, SpellFlagsField = SpellComponentTables.SpellFlagsField, CritterFlagsField = 218;
 
+    /// <summary>The object field number of the NPC flags (280, 0x118).</summary>
+    public const int NpcFlagsField = 280;
+
+    /// <summary>The flags of Familiar (XR10): the mark on the caster among the spell flags (<c>OSF_FAMILIAR</c>), which refuses him a second cast, and the creature's NPC flag (<c>ONF_FAMILIAR</c>).</summary>
+    public const int FamiliarSpellFlag = 0x40000000, FamiliarNpcFlag = 0x8000;
+
     /// <summary>The hold flags (GT145): entangled and stoned among the spell flags, paralysed among the critter flags.</summary>
     public const int EntangledSpellFlag = 0x1000000, StonedSpellFlag = 0x10000, ParalysedCritterFlag = 0x40, SleepingCritterFlag = 0x1000;
 
@@ -51,6 +57,9 @@ public sealed partial class SessionSpellCaster
     /// <summary>ARC-DEV-358: the critter flags with a function of their own: undead, fleeing, blinded (ARC-MAGIC-035, MA-4). Paralysed is the hold above.</summary>
     public const int UndeadCritterFlag = 0x4, FleeingCritterFlag = 0x10, BlindedCritterFlag = 0x80;
 
+    /// <summary><c>OSF_TEMPUS_FUGIT</c>: its holder is fast and everybody else slow (TF1).</summary>
+    public const int TempusFugitSpellFlag = 0x4000000;
+
     /// <summary>ARC-DEV-358 (XR5): the object flags the side effects write: invisible (0x200), translucent (0x40), shrunk (0x80), water walking (0x40000), stoned (0x80000) and don't-draw (0x100).</summary>
     public const int ObjectInvisible = 0x200, ObjectTranslucent = 0x40, ObjectShrunk = 0x80, ObjectWaterWalking = 0x40000, ObjectStoned = 0x80000, ObjectDontDraw = 0x100;
 
@@ -63,6 +72,8 @@ public sealed partial class SessionSpellCaster
         var mask = unchecked((int)data.Flag);
         if (FieldOf(data.Field) is not { } which) return false;
         var id = obj.Id;
+        // The hero has no NPC flags.
+        if (which == SessionObjectFlagField.Npc && id == Hero) return false;
         if (SocialHostMissing(which, mask, id) && IsSocialFlag(which, mask)) return false;
         // A set needs the critter here; a clear needs it here or a change the session already holds for it (the change is kept by the critter's identity, and a run's END may come after
         // its critter left the map; an object the session wrote nothing on and the map does not know is no critter this host may clear a bit on).
@@ -91,6 +102,16 @@ public sealed partial class SessionSpellCaster
         return true;
     }
 
+    // The END gathers the team anew, so it misses the followers of a companion who left the array in between (told to wait, dead). The original leaves them the flag, where it does nothing once the
+    // player holds it no more (0x458A80); here any holder slows everybody else (TF1), so the flag goes with the last run that gives it (ledger ARC-MAGIC-6901).
+    private void ClearLeftTempusFugit(SpellRun ending)
+    {
+        if (_owner.LiveSpellRuns().Runs.Any(r => r.Id != ending.Id && (r.Flags & SpellRunFlags.Active) != 0 && _records(r.Spell) is { } record
+            && (unchecked((int)record.Data.SpellFlagsSet) & TempusFugitSpellFlag) != 0)) return;
+        foreach (var held in _owner.QueryAllObjectFlags().Where(held => (held.Flags.Spell(0) & TempusFugitSpellFlag) != 0))
+            WriteFlag(ending, held.Entity, SessionObjectFlagField.Spell, TempusFugitSpellFlag, false, sideEffect: true);
+    }
+
     // Whether a record holds an eye candy that destroys its object at its end (play flag 0x4).
     private bool DestroysByEyeCandy(int spell) => _records(spell)?.Components.Any(c => c.EyeCandy is { Add: true } eye && (eye.Play & PlayDestroy) != 0) == true;
 
@@ -102,6 +123,7 @@ public sealed partial class SessionSpellCaster
         SpellFlagsField => SessionObjectFlagField.Spell,
         CritterFlagsField => SessionObjectFlagField.Critter,
         ObjectFlagsField => SessionObjectFlagField.Object,
+        NpcFlagsField => SessionObjectFlagField.Npc,
         _ => null,
     };
 
@@ -133,6 +155,7 @@ public sealed partial class SessionSpellCaster
             else if ((mask & WaterWalkingSpellFlag) != 0) WriteFlag(run, id, SessionObjectFlagField.Object, ObjectWaterWalking, on, sideEffect: true);
             else if ((mask & StonedSpellFlag) != 0) WriteFlag(run, id, SessionObjectFlagField.Object, ObjectStoned, on, sideEffect: true);
             // GT146: setting entangled interrupts, at level 6, the critter's runs whose bottom or current goal is 3 or 61 (0x44E4D0); the host does it. Stone interrupts nothing.
+            else if (!on && (mask & TempusFugitSpellFlag) != 0) ClearLeftTempusFugit(run);
             else if (on && (mask & EntangledSpellFlag) != 0) _log.Add(new(SpellCastEventKind.HoldStarted, run.Id, mask, id, FlagDetail(field, true)));
         }
         else if (field == SessionObjectFlagField.Critter)

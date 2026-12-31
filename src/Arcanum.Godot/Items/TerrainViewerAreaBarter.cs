@@ -385,7 +385,7 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// ARC-UI-1120 (BW6, 0x574FD0): a cycle button of a follower's window was released: the window switches to the previous (<paramref name="direction"/> 0)
-    /// or next (1) follower of the PC's follower list, wrapping, skipping the ones that cannot be talked to (<see cref="BarterCycleAccepts"/>); the
+    /// or next (1) follower of the PC's follower list, wrapping, skipping the ones that cannot be talked to (<see cref="AreaFollowerOpening"/>); the
     /// window closes and the other follower's opens through the pending open the dialog's <c>b:</c> reply uses, so the next frame shows it. No other
     /// acceptable follower leaves the window as it is.
     /// </summary>
@@ -394,42 +394,36 @@ public partial class TerrainViewerApp
         if (!BarterOpen || _barter is not { Merchant.Follower: true } barter || !BarterActive || _barterInShop || _barterSession is not { } session || _conversationHost is not { } host) return;
         AdmitCompanionSpeakers();
         var followers = session.QueryParty().Followers.Select(follower => follower.Entity).ToList();
-        var chosen = AreaBarterCycle.Step(followers, barter.Merchant.Entity, direction == 1, entity => BarterCycleSpeaker(host, session, entity) is not null);
+        var chosen = AreaBarterCycle.Step(followers, barter.Merchant.Entity, direction == 1, entity => FollowerSpeaker(host, entity) is { } one && FollowerOpening.Open(session, one, barter.Merchant.Entity));
         GD.Print($"ARC-UI-1120 barter cycle direction={direction} from={barter.Merchant.Entity} to={chosen ?? "-"} followers={followers.Count}");
-        if (chosen is null || BarterCycleSpeaker(host, session, chosen) is not { } speaker) return;
+        if (chosen is null || FollowerSpeaker(host, chosen) is not { } speaker) return;
         EndBarter();
         _barterPending = (ObjectMark.Of(session), host, chosen, speaker.Index);
     }
 
-    /// <summary>ARC-UI-1120 (0x575080): the speaker of a follower the cycle may switch to, or null. The original asks the can-speak test (0x4AD800; its
-    /// head is <see cref="CanSpeakRules.Head"/>, its tail is not modelled), then refuses the critter flags 0x20000008 and accepts a critter whose spell
-    /// flags do not carry bit 0x4000 (summoned); the viewer also asks that the follower is a speaker standing in the world (<see cref="SpeakerPresent"/>).</summary>
-    private AreaSpeaker? BarterCycleSpeaker(AreaConversationHost host, GameSessionOwner session, string entity)
-    {
-        var speaker = host.Speakers.FirstOrDefault(candidate => AreaConversationState.EntityId(candidate.Row) == entity);
-        if (speaker is null || !SpeakerPresent(speaker)) return null;
-        var (critter, spell) = FollowerFlagWords(session, entity);
-        var head = CanSpeakRules.Head(SpeakerCanSpeakFacts(session, speaker, entity));
-        return head is { } answer && answer != CanSpeakRules.Free || (critter & 0x20000008) != 0 || (spell & 0x4000) != 0 ? null : speaker;
-    }
+    /// <summary>The can-open test of a follower's inventory (0x575080), with its flag words.</summary>
+    private AreaFollowerOpening FollowerOpening => _followerOpening ??= new(CanSpeak, () => _combatHost);
+    private AreaFollowerOpening? _followerOpening;
 
-    /// <summary>The critter flags and the spell flags of a follower now: the session's writes over the stored fields.</summary>
-    private (uint Critter, uint Spell) FollowerFlagWords(GameSessionOwner session, string entity)
-    {
-        var fields = _combatHost?.Fields(entity);
-        var written = session.QueryObjectFlags(entity);
-        return (unchecked((uint)written.Critter(unchecked((int)(fields?.Critter?.Flags ?? 0)))),
-            unchecked((uint)written.Spell(unchecked((int)(fields?.Object.SpellFlags ?? 0)))));
-    }
+    /// <summary>The speaker of a follower that stands in the world (<see cref="SpeakerPresent"/>), or null: only such a one is asked the can-open test.</summary>
+    private AreaSpeaker? FollowerSpeaker(AreaConversationHost host, string entity) =>
+        host.Speakers.FirstOrDefault(candidate => AreaConversationState.EntityId(candidate.Row) == entity) is { } speaker && SpeakerPresent(speaker) ? speaker : null;
 
-    /// <summary>ARC-UI-1736 (FP8, FP11): what a follower's order menu draws greyed: Wait for a mind-controlled follower (spell flag 0x8000000), Inventory when the
-    /// can-open test (0x575080, <see cref="BarterCycleSpeaker"/>) fails.</summary>
-    private (bool MindControlled, bool CanOpenInventory) FollowerMenuFacts(string entity)
+    /// <summary>The follower whose inventory window is open; null without one.</summary>
+    private string? ShownFollower => BarterOpen && !_barterInShop && _barter is { Merchant: { Follower: true } shown } ? shown.Entity : null;
+
+    /// <summary>ARC-UI-1736 (FP8, FP11): what a follower's order menu shows greyed: Wait for a mind-controlled follower (spell flag 0x8000000), Inventory when the
+    /// can-open test (<see cref="AreaFollowerOpening"/>) fails. Asking ends no run; <see cref="FollowerMenuDrawn"/> is the drawing of the menu itself.</summary>
+    private (bool MindControlled, bool CanOpenInventory) FollowerMenuFacts(string entity) => FollowerMenuFacts(entity, FollowerOpening.CanOpen);
+
+    /// <summary>The same facts for one drawing of the order menu, which stops the follower in the Original setting (<see cref="AreaFollowerOpening.Drawn"/>).</summary>
+    private (bool MindControlled, bool CanOpenInventory) FollowerMenuDrawn(string entity) => FollowerMenuFacts(entity, FollowerOpening.Drawn);
+
+    private (bool MindControlled, bool CanOpenInventory) FollowerMenuFacts(string entity, Func<GameSessionOwner, AreaSpeaker, string?, bool> test)
     {
         if (_areaSession is not { } session || _conversationHost is not { } host) return (false, false);
         AdmitCompanionSpeakers();
-        var (_, spell) = FollowerFlagWords(session, entity);
-        return ((spell & AreaFollowerPanelRules.MindControlledSpellFlag) != 0, BarterCycleSpeaker(host, session, entity) is not null);
+        return ((FollowerOpening.FlagWords(session, entity).Spell & AreaFollowerPanelRules.MindControlledSpellFlag) != 0, FollowerSpeaker(host, entity) is { } speaker && test(session, speaker, ShownFollower));
     }
 
     /// <summary>ARC-UI-1736 (FP11, 0x56AB09–0x56AB67): the menu's Inventory row opens the follower's barter-style inventory (BW1, mode 1) when the can-open test
@@ -438,7 +432,7 @@ public partial class TerrainViewerApp
     {
         if (_areaSession is not { } session || _conversationHost is not { } host || !BarterActive) return;
         AdmitCompanionSpeakers();
-        if (BarterCycleSpeaker(host, session, entity) is not { } speaker) { _companionNotice = "inventory: the follower cannot be opened now"; RefreshReadyStatus(); return; }
+        if (FollowerSpeaker(host, entity) is not { } speaker || !FollowerOpening.Open(session, speaker, ShownFollower)) { _companionNotice = "inventory: the follower cannot be opened now"; RefreshReadyStatus(); return; }
         GD.Print($"ARC-UI-1736 follower inventory entity={entity}");
         _barterPending = (ObjectMark.Of(session), host, entity, speaker.Index);
     }

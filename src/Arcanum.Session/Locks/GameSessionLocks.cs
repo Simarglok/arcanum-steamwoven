@@ -112,9 +112,9 @@ public sealed partial class GameSessionOwner
         // The original reads the keys only of a lock it met; a lock key of 0 fits none.
         var keys = baseline.LockKey == 0 || !LockRules.IsLocked(flags, hour) ? Array.Empty<int>() : walker switch
         {
-            OpenAttemptWalker.Player or OpenAttemptWalker.LedNpc => LockKeySearch.Find(baseline.LockKey, HeroKeyThings(), LockKeySearch.LivingTree(SessionEventKinds.PlayerEntity, FollowersOf, KilledNpc), QueryHolderItems),
-            OpenAttemptWalker.FreeNpc when (flags & LockRules.AlwaysLockedBit) != 0 && walkerEntity is not null && SessionValidation.Entity(walkerEntity) && (LeaderOf(walkerEntity) ?? walkerEntity) is var holder =>
-                LockKeySearch.Find(baseline.LockKey, [], LockKeySearch.LivingTree(holder, FollowersOf, KilledNpc).Prepend(holder), QueryHolderItems),
+            OpenAttemptWalker.Player or OpenAttemptWalker.LedNpc => LockKeySearch.Find(baseline.LockKey, HeroKeyThings(), _followers.TreeOf(SessionEventKinds.PlayerEntity), QueryHolderItems),
+            OpenAttemptWalker.FreeNpc when (flags & LockRules.AlwaysLockedBit) != 0 && walkerEntity is not null && SessionValidation.Entity(walkerEntity) && (_followers.LeaderOf(walkerEntity) ?? walkerEntity) is var holder =>
+                LockKeySearch.Find(baseline.LockKey, [], _followers.TreeOf(holder).Prepend(holder), QueryHolderItems),
             _ => Array.Empty<int>(),
         };
         return LockRules.Attempt(new(baseline.Kind, flags, hour, walker, scriptRefused,

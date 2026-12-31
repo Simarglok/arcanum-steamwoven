@@ -1022,7 +1022,7 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
     /// ARC-MAGIC-021: the targeting cursor's pick (0x4F28A0, <see cref="SpellUiRules.Pick"/>) for <paramref name="caster"/> as the
     /// local PC: the object the screen pick found under the point (<paramref name="atPoint"/>, a map id, found without the objects
     /// <see cref="PickSpares"/> names), else the objects on <paramref name="tile"/> (null: no tile under the point) in the map's order,
-    /// else the tile, each through <see cref="TestTarget"/>. The caster's followers are the map's party of the caster.
+    /// else the tile, each through <see cref="TestTarget"/>. The caster's followers are its follower tree.
     /// </summary>
     public SpellPick PickTarget(string caster, int spell, ulong mask, string? atPoint, SpellLocation? tile)
     {
@@ -1041,9 +1041,8 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
         return id => _map.Object(id ?? throw new ArgumentNullException(nameof(id))) is { } o && SpellUiRules.PickSpares(mask, o, caster, followers);
     }
 
-    // The follower list of the pick (0x441260): the map's party of the caster, the caster left out.
-    private HashSet<string> Followers(string caster) =>
-        _map.Object(caster) is { } self ? _map.Party(self).Select(o => o.Id).Where(id => id != caster).ToHashSet(StringComparer.Ordinal) : [];
+    // The follower list of the pick (0x441260): the follower tree, without who waits or is dead.
+    private HashSet<string> Followers(string caster) => _owner.QueryFollowerTree(caster).ToHashSet(StringComparer.Ordinal);
 
     // A run whose BEGIN has not run yet: the only one a release frame begins.
     private static bool AwaitsBegin(SpellRun run) => run.Action == SpellRunAction.Begin && (run.Flags & SpellRunFlags.Processed) == 0;

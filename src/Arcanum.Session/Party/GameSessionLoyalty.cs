@@ -102,7 +102,7 @@ public sealed partial class GameSessionOwner
         {
             LeaveConcealment(next.Entity);
             ClearNoAttackOnLeave(next.Entity);
-            ClearTempusFugitOnLeave(next.Entity);
+            _followerFlags.Leave(next.Entity, SessionSpellCaster.Hero);
         }
         Revise();
         return new(GameSessionDisposition.Changed, GameSessionFailure.None, step, Version);
@@ -150,7 +150,7 @@ public sealed partial class GameSessionOwner
     {
         ThrowIfDisposed();
         if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
-        var armed = _party.Order.Select(entity => _party.Records[entity])
+        var armed = _followers.Hero.Select(entity => _party.Records[entity])
             .Select(record => record with { Loyalty = CompanionLoyaltyRules.ArmAlignment(record.Loyalty, previous, current) })
             .Where(record => record != _party.Records[record.Entity]).ToArray();
         if (armed.Length == 0) return NoChange();
