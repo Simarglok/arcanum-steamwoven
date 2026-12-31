@@ -18,7 +18,7 @@ public partial class ViewerToolsApp
         StripGlow.Clock = () => time;
         async Task<Image> At(double at) { time = at; await frames(3); return picture(); }
         async Task Alive(bool alive) { _glowAlive = alive; GlowSettings(true, true); strip.Kit = panel._experience.Kit; await frames(2); }
-        var unit = panel.StripScale;
+        var unit = 0f;
         int Differ(Image a, Image b, Rect2 units)
         {
             var area = new Rect2I((Vector2I)(units.Position * unit).Ceil(), (Vector2I)(units.Size * unit).Floor());
@@ -30,6 +30,8 @@ public partial class ViewerToolsApp
         try
         {
             await Alive(false);
+            // Only now: the HD option was off before, and the strip has another scale with it. (ARC-UI-6803)
+            unit = panel.StripScale;
             GlowShow(panel, strip, new(24, 45, 20, 39, 0), 223, atOnce: true);
             using var still = await At(1);
             using var stillLater = await At(9);

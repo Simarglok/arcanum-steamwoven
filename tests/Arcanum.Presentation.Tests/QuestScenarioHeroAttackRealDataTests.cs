@@ -11,7 +11,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace Arcanum.Presentation.Tests;
 
 /// <summary>
-/// Opt-in ARC-DEV-4761 scenarios (<c>DAT_ROOT</c>, the game folder; viewer rules slice S3): the object, Shift+Alt and wall attack parts of the windowed smoke stage <c>ranged</c> (ARC-COMBAT-008, ARC-COMBAT-1941, ARC-WORLD-065),
+/// Opt-in ARC-DEV-4761 scenarios (<c>DAT_ROOT</c>, the game folder; viewer rules slice S3): the object and Shift+Alt attack parts of the windowed smoke stage <c>ranged</c> (ARC-COMBAT-008, ARC-COMBAT-1941, ARC-WORLD-065) and the wall no click attacks (ARC-COMBAT-6835),
 /// headless in the quest kit's world on the town sector. The click, the goal's steps and the hit are the viewer's own (<see cref="AreaHeroObjectClick"/>, <see cref="AreaHeroAttackSteps"/>, <see cref="AreaHeroBlows"/>).
 /// What stays out: the pointer's pick of the object, the swing's animation and the destroyed object leaving the drawing (the windowed freed-cell leg of the map stage asserts that).
 /// </summary>
@@ -130,23 +130,17 @@ public sealed class QuestScenarioHeroAttackRealDataTests
         Assert.AreEqual(gone ? blocked.Length : 0, freed, $"a removed object blocks no step onto its tile, a standing one still does ({target.Entity} {after.Condition})");
     }
 
-    // ARC-COMBAT-1941: the Alt click on a wall is the attack goal (0x54ED30, the combat table); the hero swings from a cell next to it and the wall takes nothing (OD1), so the hit is the session's wall attack.
+    // No press reaches a wall (ledger R6271-5), so the attack click has no goal for one, even for the hero who stands beside it.
     [TestMethod, TestCategory("RealData")]
-    public void The_alt_click_on_a_wall_attacks_it()
+    public void The_attack_click_takes_no_wall()
     {
         if (Open() is not { } world) return;
-        var walls = world.Area.Snapshot.Objects.Where(row => row.Type == 0 && row.Scope == AreaScope.Core && row.WorldX is not null && row.WorldY is not null)
-            .OrderBy(row => Chebyshev(World(row), world.HeroCell)).ThenBy(row => row.Key.SourceIndex).Take(40).ToArray();
-        var wall = walls.FirstOrDefault(row => StandBy(world, row));
-        Assert.IsNotNull(wall, $"a wall of {walls.Length} with a cell to swing from");
+        var wall = world.Area.Snapshot.Objects.Where(row => row.Type == 0 && row.Scope == AreaScope.Core && row.WorldX is not null && row.WorldY is not null)
+            .OrderBy(row => Chebyshev(World(row), world.HeroCell)).ThenBy(row => row.Key.SourceIndex).Take(40).FirstOrDefault(row => StandBy(world, row));
+        Assert.IsNotNull(wall, "a wall with a cell to swing from");
         world.Frames(3);
-        Assert.AreEqual(AreaHeroObjectClickKind.Attack, world.AttackClick(wall.Key).Kind);
-        var goal = world.HeroAttack;
-        Assert.IsTrue(goal is { Wall: true, NoWalk: false }, "the Alt-click on a wall started the attack goal");
-        var run = world.Actions.Runs.AttackRun;
-        Assert.IsTrue(run is not null && run.Frames.Any(f => f.Goal is GoalType.Attack or GoalType.AttemptAttack), "the wall's attack is a run of the attack goal");
-        for (var frames = 0; frames < 4000 && world.HeroAttack is not null && goal.Attacks == 0; frames++) world.Frames(1);
-        Assert.IsTrue(goal.Attacks > 0, "the hero's swing reached the wall");
+        Assert.AreEqual(AreaHeroObjectClickKind.NotAttack, world.AttackClick(wall.Key).Kind);
+        Assert.IsNull(world.HeroAttack);
     }
 
     // The hero looks away, strikes from where he stands, and goes on looking at what he struck; a save and a load keep it.

@@ -83,8 +83,8 @@ public sealed class LauncherInventoryTests
         ["Skip the three start-up movies"] = () => Has(Game, State(), LauncherLineId.StartupMovies, "Play", "Skip"),
         ["Hold Cmd+Q (Alt+F4) to quit"] = () => Has(Advanced, State(), LauncherLineId.HoldToQuit, "Off", "On"),
         ["Look for a new build at every start"] = () => Has(Advanced, State(), LauncherLineId.LookForBuilds, "Off", "On"),
-        ["Separate rendering thread, and \"not applied on macOS Metal\""] = () => Has(Advanced, State(), LauncherLineId.DrawingThread, "Safe", "Separate")
-            && Line(Advanced, State() with { ThreadIgnored = true }, LauncherLineId.DrawingThread).Help.Contains("Metal", StringComparison.Ordinal),
+        ["Separate rendering thread, and \"not applied\" with Metal on a Mac or with OpenGL"] = () => Has(Advanced, State(), LauncherLineId.DrawingThread, "Safe", "Separate")
+            && Line(Advanced, State() with { ThreadRefusal = RenderThreadRestart.Refusal(macOS: true, "metal") }, LauncherLineId.DrawingThread).Help.Contains("Metal", StringComparison.Ordinal),
         ["Debug mode"] = () => Has(Advanced, State(), LauncherLineId.DebugMode, "Off", "On"),
         ["New build: offer, download, Cancel, Restart now, Try again"] = () => LauncherModel.Work(State() with { Update = Update(LauncherUpdateState.Downloading) }) is { PlayStays: true, CanStop: true, Count: "Downloading: 82 of 214 MB" }
             && Says(State() with { Update = Update(LauncherUpdateState.Ready) }, "is ready", LauncherAsk.RestartBuild) && Says(State() with { Update = Update(LauncherUpdateState.Failed) }, "was not installed", LauncherAsk.DownloadBuild, problem: true),

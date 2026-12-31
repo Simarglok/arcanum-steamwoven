@@ -78,7 +78,7 @@ public partial class TerrainViewerApp
     }
 
     // The frames InventoryArtLook makes textures of, the small ones (the buttons) first: the big ones are the backgrounds, which the interface kit may cover.
-    private static IEnumerable<AreaInterfaceFrame> ItemWindowFrames(AreaInventoryArtContent content) => InventoryLookLoads(content)
+    private static IEnumerable<AreaInterfaceFrame> ItemWindowFrames(AreaInventoryArtContent content) => WindowArtWorker.InventoryLoads(content)
         .SelectMany(load => Arcanum.World.AreaArtButtonFrames.ButtonArts.Contains(load.Number) ? load.Frames : load.Frames.Take(1)).OrderBy(frame => frame.Width * frame.Height);
 
     // The world map's background and continent picture, then its tiles, those the window opens on first and the others outwards (only a full set of redraws is drawn at the window's scale, ARC-UI-3154).

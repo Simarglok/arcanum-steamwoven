@@ -100,7 +100,7 @@ Every part of the launcher on `main` at e833868f8 and its place. The place is th
 | Skip the three start-up movies | Game, "Start-up movies: Play, Skip" |
 | Hold Cmd+Q (Alt+F4) to quit | Advanced, "Hold to quit" |
 | Look for a new build at every start | Advanced, "Look for new builds" |
-| Separate rendering thread, and "not applied on macOS Metal" | Advanced, "Drawing thread: Safe, Separate"; the reason in its help |
+| Separate rendering thread, and "not applied" with Metal on a Mac or with OpenGL | Advanced, "Drawing thread: Safe, Separate"; the reason in its help |
 | Debug mode | Advanced |
 | New build: offer, download, Cancel, Restart now, Try again | A sentence with one button on the first page; the download has the installation's screen |
 | "This is the newest build." | Advanced, "This build" |

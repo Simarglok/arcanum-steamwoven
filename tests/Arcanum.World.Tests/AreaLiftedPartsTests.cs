@@ -4,6 +4,7 @@ using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Locks;
+using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Party;
 using Arcanum.World;
@@ -86,54 +87,99 @@ public sealed class AreaLiftedPartsTests
     }
 
     [TestMethod]
-    public void OpenCrossed_opens_a_door_at_once_when_the_table_refuses_its_run_and_names_the_opener()
+    [DataRow(RuleMode.Steamwoven, true)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Original, false)]
+    public void A_smashed_or_destroyed_leaf_is_no_shut_door_and_the_next_one_is_used(RuleMode rules, bool destroyed)
     {
         using var d = new Doors();
-        // A start the session refuses (a door a script destroyed starts nothing): the actor must not cross a shut portal, so the door opens at once and the run is reported as not started.
-        Assert.AreEqual(GameSessionDisposition.Changed, d.Session.DestroyMapNpc(d.Session.Version, new(1), DoorA, new(10, 5)).Disposition);
-        Assert.IsFalse(d.Host.Open(d.A, AreaPortalSteps.HeroOpener), "the premise: the table refuses this door's start");
-        var opened = AreaPortalSteps.OpenCrossed(d.Portals, d.Session, d.Host, Advance(new AreaGridStepEvidence(default, Crossing(CardinalTraversalDisposition.Open, d.A.Key, d.B.Key))), "oid:other");
-        Assert.AreEqual((false, true), (opened.Single(o => o.Portal.Entity == DoorA).Started, opened.Single(o => o.Portal.Entity == DoorB).Started));
+        d.Session.SelectRules(rules);
+        var hit = d.Session.DamageObject(d.Session.Version, new(d.Portals.Map, DoorA, new() { Kind = DamageableObjectKind.Portal, Points = 6, Material = ObjectMaterial.Cloth, Window = !destroyed, Openable = d.A.Baseline }), 6);
+        Assert.AreEqual(destroyed ? ObjectBreak.Destroyed : ObjectBreak.WindowBusted, hit.Hit?.Break);
+        var step = Crossing(CardinalTraversalDisposition.Open, d.A.Key, d.B.Key);
+        Assert.AreEqual(DoorB, d.Host.FirstShut(step, Walker)?.Entity);
+        var opened = AreaPortalSteps.OpenCrossed(d.Portals, d.Session, d.Host, Advance(new AreaGridStepEvidence(default, step)), "oid:other");
+        CollectionAssert.AreEqual(new[] { DoorB }, opened.Select(o => o.Portal.Entity).ToArray());
+        Assert.AreEqual(0, d.Portals.Frame(d.Session, d.A), "the frame of a door that is gone is not written");
+    }
+
+    private sealed class AnyStart : IGoalStartPorts
+    {
+        public bool GatePasses(GoalStartRequest request) => true;
+        public bool Loading => false;
+        public bool IsDestroyed(string owner) => false;
+    }
+
+    [TestMethod]
+    public void OpenCrossed_opens_a_door_at_once_when_the_table_refuses_its_run()
+    {
+        using var d = new Doors();
+        // Every place of the goal table is taken: the actor must not cross a shut portal, so the door opens at once and the run is reported as not started.
+        var taken = 0;
+        while (taken < 10_000 && d.Session.StartGoal(new GoalStartRequest("oid:other" + taken, GoalStarters.Generic, new GoalFrame(GoalType.AnimateDoorOpen, "oid:x")), new AnyStart()).Started) taken++;
+        Assert.IsTrue(taken is > 0 and < 10_000, "the premise: the table is full");
+        var opened = AreaPortalSteps.OpenCrossed(d.Portals, d.Session, d.Host, Advance(new AreaGridStepEvidence(default, Crossing(CardinalTraversalDisposition.Open, d.A.Key))));
+        Assert.AreEqual((DoorA, false), (opened.Single().Portal.Entity, opened.Single().Started));
         Assert.AreEqual(d.A.OpenFrame, d.Portals.Frame(d.Session, d.A), "the refused door stands open");
         Assert.ThrowsExactly<ArgumentNullException>(() => AreaPortalSteps.OpenCrossed(null!, d.Session, d.Host, Advance()));
     }
 
     [TestMethod]
-    public void OpenForFollower_uses_every_door_first_then_starts_the_runs_and_a_refusing_use_leaves_all_shut()
+    [DataRow(RuleMode.Steamwoven, true)]
+    [DataRow(RuleMode.Original, false)]
+    public void OpenForFollower_uses_the_first_leaf_alone_and_a_refusing_use_leaves_both_shut(RuleMode rules, bool otherOpens)
     {
         using var d = new Doors();
+        d.Session.SelectRules(rules);
         var step = Crossing(CardinalTraversalDisposition.Open, d.A.Key, d.B.Key);
 
         d.Stops = true;
         var refused = AreaPortalSteps.OpenForFollower(d.Portals, d.Session, d.Host, Walker, step);
         Assert.IsFalse(refused.Allowed);
         Assert.AreEqual(0, refused.Opened.Count);
-        CollectionAssert.AreEqual(new[] { Walker + ">" + DoorA }, d.Trap, "the first refusing use ends the check");
+        CollectionAssert.AreEqual(new[] { Walker + ">" + DoorA }, d.Trap);
         Assert.AreEqual((0, 0), (d.Portals.Frame(d.Session, d.A), d.Portals.Frame(d.Session, d.B)), "nothing opened");
         Assert.IsFalse(d.Host.DoorBusy(DoorA));
 
         d.Stops = false; d.Trap.Clear();
         var allowed = AreaPortalSteps.OpenForFollower(d.Portals, d.Session, d.Host, Walker, step);
         Assert.IsTrue(allowed.Allowed);
-        CollectionAssert.AreEqual(new[] { DoorA, DoorB }, allowed.Opened.Select(o => o.Portal.Entity).ToArray());
+        CollectionAssert.AreEqual(otherOpens ? new[] { DoorA, DoorB } : [DoorA], allowed.Opened.Select(o => o.Portal.Entity).ToArray());
         Assert.IsTrue(allowed.Opened.All(o => o.Started));
-        CollectionAssert.AreEqual(new[] { Walker + ">" + DoorA, Walker + ">" + DoorB }, d.Trap);
+        CollectionAssert.AreEqual(new[] { Walker + ">" + DoorA }, d.Trap, "one use, one trap meeting");
     }
 
     [TestMethod]
-    public void OpenForFollower_leaves_a_busy_door_to_its_run_and_lists_none_for_a_step_without_doors()
+    [DataRow(RuleMode.Steamwoven, true)]
+    [DataRow(RuleMode.Original, false)]
+    public void OpenForFollower_leaves_a_busy_door_to_its_run_and_lists_none_for_a_step_without_doors(RuleMode rules, bool otherOpens)
     {
         using var d = new Doors();
+        d.Session.SelectRules(rules);
         var step = Crossing(CardinalTraversalDisposition.Open, d.A.Key, d.B.Key);
         Assert.IsTrue(d.Host.Open(d.A, "oid:other"), "door A is already running");
         var result = AreaPortalSteps.OpenForFollower(d.Portals, d.Session, d.Host, Walker, step);
         Assert.IsTrue(result.Allowed);
-        Assert.AreEqual(DoorB, result.Opened.Single().Portal.Entity, "the busy door is left to its run and is not used again");
-        CollectionAssert.AreEqual(new[] { Walker + ">" + DoorB }, d.Trap);
-        // No door on the step: allowed, nothing opened; a step the walker's own verdict closes lists none (a null-disposition assessment is not an open step).
-        Assert.AreEqual((true, 0), (AreaPortalSteps.OpenForFollower(d.Portals, d.Session, d.Host, Walker, Crossing(CardinalTraversalDisposition.Open)).Allowed,
-            AreaPortalSteps.OpenForFollower(d.Portals, d.Session, d.Host, Walker, Crossing(CardinalTraversalDisposition.Open)).Opened.Count));
+        CollectionAssert.AreEqual(otherOpens ? new[] { DoorB } : [], result.Opened.Select(o => o.Portal.Entity).ToArray());
+        Assert.AreEqual(0, d.Trap.Count, "the first shut leaf has a run, so none is used");
+        // No door on the step: allowed, nothing opened.
+        var none = AreaPortalSteps.OpenForFollower(d.Portals, d.Session, d.Host, Walker, Crossing(CardinalTraversalDisposition.Open));
+        Assert.AreEqual((true, 0), (none.Allowed, none.Opened.Count));
         Assert.ThrowsExactly<ArgumentNullException>(() => AreaPortalSteps.OpenForFollower(d.Portals, null!, d.Host, Walker, step));
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven, 2)]
+    [DataRow(RuleMode.Original, 1)]
+    public void A_body_without_door_goals_opens_one_leaf_in_Original_and_both_in_Steamwoven(RuleMode rules, int opens)
+    {
+        using var d = new Doors();
+        d.Session.SelectRules(rules);
+        var step = Crossing(CardinalTraversalDisposition.Open, d.A.Key, d.B.Key);
+        Assert.AreEqual(opens, AreaPortalSteps.OpenRest(d.Portals, d.Session, d.Host, step, Walker).Count);
+        Assert.AreEqual(0, AreaPortalSteps.OpenRest(d.Portals, d.Session, d.Host, step, Walker).Count, "nothing is left to open");
+        Assert.AreEqual((true, opens == 2, 0), (d.Host.DoorBusy(DoorA), d.Host.DoorBusy(DoorB), d.Trap.Count));
     }
 
     // ---- AreaAiFollowers: the group as the AI host walks it ----

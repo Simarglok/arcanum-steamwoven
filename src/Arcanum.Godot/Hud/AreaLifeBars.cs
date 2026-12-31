@@ -463,7 +463,7 @@ public partial class AreaHoverLifeBars : VBoxContainer
 /// <summary>ARC-UI-057 (ledger CH8, OH7): the hovered critter's bars in the message window, in the bottom strip's own frame: health on the
 /// third line (290, 546) and fatigue on the fourth (290, 564), each 235 px long (its art's width) with its text (<see cref="LifeBarRules.HoverText"/>)
 /// right-aligned on its line; the health bar takes the poisoned colour while the critter is poisoned. The original's bar art (463–466,
-/// 665, 666) is the kit's with the Steamwoven look on (<see cref="KitGauges"/>): the full bar from the left, over it the empty one from the right; without it the viewer's bar colours stand in.</summary>
+/// 665, 666) is drawn as the original does: the full bar from the left, over it the empty one from the right, from the kit with the Steamwoven look on (<see cref="KitGauges"/>), else from the art's own frames (the HD pack's with HD on); without the art the viewer's bar colours stand in.</summary>
 public partial class AreaWindowLifeBars : Control
 {
     /// <summary>ARC-UI-2795 (exe 0x554640): the bar is drawn at its art's own width, 235 (arts 463-466, 665, 666 are 235 × 11), not at its rectangle's 291; the text is right-aligned to the rectangle's right edge (flag 2, 0x550A10), so it stands beside the bar, not on it.</summary>
@@ -477,6 +477,9 @@ public partial class AreaWindowLifeBars : Control
     internal AreaArtLabel _fatigueText = null!;
     private AreaArtFontFace? _font;
     internal readonly AreaKitFaceLayer _kitBars = new() { Name = "KitBars" };
+    // The art's own frames, sampled as everything else the strip draws. (ARC-UI-6793)
+    internal readonly AreaKitFaceLayer _artBars = new(TextureFilterEnum.ParentNode) { Name = "ArtBars" };
+    private Func<int, Texture2D[]?>? _art;
     private (int Health, int Fatigue, bool Poisoned) _percents;
 
     public override void _Ready()
@@ -484,6 +487,7 @@ public partial class AreaWindowLifeBars : Control
         Name = "HoverWindowLifeBars";
         MouseFilter = MouseFilterEnum.Ignore;
         AddChild(_kitBars);
+        AddChild(_artBars);
         (_health, _healthText) = Line("Health", HealthLine);
         (_fatigue, _fatigueText) = Line("Fatigue", FatigueLine);
         Visible = false;
@@ -496,6 +500,14 @@ public partial class AreaWindowLifeBars : Control
         if (_healthText is not null) _healthText.Face = face;
         if (_fatigueText is not null) _fatigueText.Face = face;
     }
+
+    /// <summary>The frames of a bar's art by its number (null: no game art, the plain bars stand in). (ARC-UI-6793)</summary>
+    internal Func<int, Texture2D[]?>? Art { get => _art; set { _art = value; QueueRedraw(); } }
+
+    // Another look or window size takes its own pictures while the pointer rests on the critter.
+    public override void _EnterTree() { InterfaceHd.Changed += QueueRedraw; GetViewport().SizeChanged += QueueRedraw; }
+
+    public override void _ExitTree() { InterfaceHd.Changed -= QueueRedraw; GetViewport().SizeChanged -= QueueRedraw; }
 
     private (AreaLifeBar, AreaArtLabel) Line(string name, (int X, int Y) at)
     {
@@ -528,21 +540,31 @@ public partial class AreaWindowLifeBars : Control
 
     public override void _Draw()
     {
-        var items = new List<AreaKitFaceLayer.Item>();
+        var kit = Bars((art, rect, shown) => AreaKitGauges.Item(art, rect, this, shown));
+        var own = kit.Count > 0 ? [] : Bars((art, rect, shown) => _art?.Invoke(art) is [var frame, ..]
+            ? new(art, frame, rect, new Rect2(shown.From, 0, shown.To - shown.From, KitGauges.HoverBarHeight)) : null);
+        _kitBars.Show(kit);
+        _artBars.Show(own);
+        _health.Visible = _fatigue.Visible = kit.Count + own.Count == 0;
+    }
+
+    // The parts of both bars from one source, or none when it lacks one of them.
+    private List<AreaKitFaceLayer.Item> Bars(Func<int, Rect2, (float From, float To, float Width), AreaKitFaceLayer.Item?> source)
+    {
+        const int width = KitGauges.HoverBarWidth;
+        var parts = new List<AreaKitFaceLayer.Item?>();
         Bar(_percents.Health, HealthLine, _percents.Poisoned ? KitGauges.PoisonedFull : KitGauges.HealthFull, _percents.Poisoned ? KitGauges.PoisonedEmpty : KitGauges.HealthEmpty);
         Bar(_percents.Fatigue, FatigueLine, KitGauges.FatigueFull, KitGauges.FatigueEmpty);
-        _kitBars.Show(items);
-        _health.Visible = _fatigue.Visible = items.Count == 0;
+        return parts.Contains(null) ? [] : [.. parts.OfType<AreaKitFaceLayer.Item>()];
 
         void Bar(int percent, (int X, int Y) at, int full, int empty)
         {
-            var top = at.Y - AreaGameBarLayout.BottomTop;
-            Part(full, 0, LifeBarRules.HoverFill(percent, KitGauges.HoverBarWidth));
-            Part(empty, KitGauges.HoverBarWidth - LifeBarRules.HoverEmpty(percent, KitGauges.HoverBarWidth), KitGauges.HoverBarWidth);
+            Part(full, 0, LifeBarRules.HoverFill(percent, width));
+            Part(empty, width - LifeBarRules.HoverEmpty(percent, width), width);
 
             void Part(int art, int from, int to)
             {
-                if (from < to && AreaKitGauges.Item(art, new Rect2(at.X + from, top, to - from, KitGauges.HoverBarHeight), this, (from, to, KitGauges.HoverBarWidth)) is { } item) items.Add(item);
+                if (from < to) parts.Add(source(art, new Rect2(at.X + from, at.Y - AreaGameBarLayout.BottomTop, to - from, KitGauges.HoverBarHeight), (from, to, width)));
             }
         }
     }

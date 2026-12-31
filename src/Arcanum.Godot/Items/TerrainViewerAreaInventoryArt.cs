@@ -38,9 +38,9 @@ public partial class TerrainViewerApp
         if (_inventoryArtContent.ArtReady)
         {
             InventoryItemIcons();
-            var art = InventoryLookLoads(_inventoryArtContent).ToDictionary(load => load.Number, load => (Texture2D)HotkeyTexture(load.Frames[0]));
+            var art = WindowArtWorker.InventoryLoads(_inventoryArtContent).ToDictionary(load => load.Number, load => (Texture2D)HotkeyTexture(load.Frames[0]));
             // ARC-UI-3370: the buttons keep every frame.
-            var buttons = InventoryLookLoads(_inventoryArtContent).Where(load => AreaArtButtonFrames.ButtonArts.Contains(load.Number)).ToDictionary(load => load.Number,
+            var buttons = WindowArtWorker.InventoryLoads(_inventoryArtContent).Where(load => AreaArtButtonFrames.ButtonArts.Contains(load.Number)).ToDictionary(load => load.Number,
                 load => (IReadOnlyList<Texture2D>)load.Frames.Select((frame, i) => i == 0 ? art[load.Number] : HotkeyTexture(frame)).ToArray());
             _inventoryArtLook = new(art, InventoryItemArt, _inventoryArtContent.Texts)
                 { WornArt = item => InventoryItemArt(item, worn: true), ButtonFrames = buttons, LootReady = _inventoryArtContent.LootArtReady, BarterReady = _inventoryArtContent.BarterArtReady, Fonts = TextFonts() };
@@ -49,10 +49,6 @@ public partial class TerrainViewerApp
         else GD.Print($"ARC-UI-051 inventory art not ready: {_inventoryArtContent.Detail}");
         return _inventoryArtLook;
     }
-
-    /// <summary>The arts the inventory look turns into textures: those that read, each by its first frame (the buttons' by every frame, ARC-UI-3370).</summary>
-    private static IEnumerable<AreaInterfaceArtLoad> InventoryLookLoads(AreaInventoryArtContent content) =>
-        content.Art.Values.Where(load => load.Status == AreaInterfaceArtStatus.Ready && load.Frames.Count > 0);
 
     /// <summary>The item art reader of the current module (ARC-UI-051 drawing, ARC-UI-055 sizes), opened on first use; null without a game
     /// folder (the synthetic self-tests) or when its content stack does not open.</summary>

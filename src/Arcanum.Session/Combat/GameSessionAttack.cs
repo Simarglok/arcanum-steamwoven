@@ -1354,8 +1354,7 @@ public sealed partial class GameSessionOwner
         return KilledNpc(entity);
     }
 
-    private bool KilledNpc(string entity) =>
-        _life.Critters.TryGetValue(entity, out var record) && record.State.HitPointDamage >= LifeLimits.DeathHitPointDamage;
+    private bool KilledNpc(string entity) => _life.Killed(entity);
 
     private SessionAttackResult RejectAttack(GameSessionFailure failure) =>
         new(GameSessionDisposition.Rejected, failure, null, null, null, null, null, GameSessionFailure.None, new(_identity, _revision));

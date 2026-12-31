@@ -1,4 +1,5 @@
 using Arcanum.Presentation;
+using Arcanum.Presentation.Launcher;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.Presentation.Tests;
@@ -18,15 +19,26 @@ public sealed class RenderThreadRestartTests
     }
 
     [TestMethod]
-    public void The_setting_is_ignored_on_macOS_with_Metal_only()
+    public void The_setting_is_refused_with_Metal_on_macOS_and_with_OpenGL_and_says_which()
     {
-        Assert.IsTrue(RenderThreadRestart.Ignored(macOS: true, "metal"));
-        Assert.IsFalse(RenderThreadRestart.Ignored(macOS: true, "vulkan"), "another driver keeps the setting");
-        Assert.IsFalse(RenderThreadRestart.Ignored(macOS: false, "d3d12"));
-        Assert.IsFalse(RenderThreadRestart.Ignored(macOS: false, "vulkan"));
-        Assert.IsFalse(RenderThreadRestart.Ignored(macOS: true, null));
-        StringAssert.Contains(RenderThreadRestart.Label(ignored: true), "not applied on macOS Metal");
-        StringAssert.Contains(RenderThreadRestart.Label(ignored: false), "restarts once");
+        StringAssert.Contains(RenderThreadRestart.Refusal(macOS: true, "metal"), "Metal");
+        foreach (var driver in new[] { "opengl3", "opengl3_angle", "opengl3_es" })
+            foreach (var macOS in new[] { false, true })
+                StringAssert.Contains(RenderThreadRestart.Refusal(macOS, driver), "OpenGL", $"ARC-RENDER-6655: the engine's faults are {driver}'s on every system");
+        foreach (var driver in new[] { "d3d12", "vulkan", "metal", null }) Assert.IsNull(RenderThreadRestart.Refusal(macOS: false, driver), driver);
+        foreach (var driver in new[] { "vulkan", null }) Assert.IsNull(RenderThreadRestart.Refusal(macOS: true, driver), driver);
+    }
+
+    /// <summary>The launcher shows a value's own help before the line's: beside a refusal nothing may promise a restart.</summary>
+    [TestMethod]
+    [DataRow(true, "metal")]
+    [DataRow(false, "opengl3")]
+    public void The_launcher_shows_only_the_refusal_where_the_setting_is_refused(bool macOS, string driver)
+    {
+        var refusal = RenderThreadRestart.Refusal(macOS, driver);
+        LauncherLine Line(string? why) => LauncherModel.Page(LauncherPage.Advanced, Launcher.LauncherKit.State() with { ThreadRefusal = why }).Lines.Single(line => line.Key.Id == LauncherLineId.DrawingThread);
+        foreach (var value in new[] { 0, 1 }) Assert.AreEqual(refusal, Line(refusal).HelpAt(value));
+        StringAssert.Contains(Line(null).HelpAt(1), "restarts once");
     }
 
     [TestMethod]
@@ -41,13 +53,15 @@ public sealed class RenderThreadRestartTests
             RenderThreadRestart.Arguments(["--scene", "Main.tscn", "--"], ["--launcher", "--debug-mode", RenderThreadRestart.Flag], "/p"));
 
     [TestMethod]
-    public void On_macOS_the_child_keeps_an_overridden_driver_and_Metal_has_no_child()
+    public void On_macOS_the_child_keeps_an_overridden_driver_and_Metal_and_OpenGL_have_no_child()
     {
         // The engine consumed --rendering-method and --rendering-driver: they are not among its arguments.
         CollectionAssert.AreEqual(
-            new[] { "--render-thread", "separate", "--rendering-method", "gl_compatibility", "--rendering-driver", "opengl3", "--", RenderThreadRestart.Flag },
-            RenderThreadRestart.Child(true, false, false, macOS: true, "gl_compatibility", "opengl3", [], [], projectPath: null));
+            new[] { "--render-thread", "separate", "--rendering-method", "mobile", "--rendering-driver", "vulkan", "--", RenderThreadRestart.Flag },
+            RenderThreadRestart.Child(true, false, false, macOS: true, "mobile", "vulkan", [], [], projectPath: null));
         Assert.IsNull(RenderThreadRestart.Child(true, false, false, macOS: true, "mobile", "metal", [], [], projectPath: null), "plain Metal");
+        foreach (var driver in new[] { "opengl3", "opengl3_angle" })
+            Assert.IsNull(RenderThreadRestart.Child(true, false, false, macOS: false, "gl_compatibility", driver, [], [], projectPath: null), driver);
         CollectionAssert.AreEqual(new[] { "--render-thread", "separate", "--", RenderThreadRestart.Flag },
             RenderThreadRestart.Child(true, false, false, macOS: false, "forward_plus", "d3d12", [], [], projectPath: null), "other platforms as before");
     }

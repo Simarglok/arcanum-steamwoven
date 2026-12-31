@@ -152,6 +152,78 @@ public sealed class ScriptContentTests
     }
 
     [TestMethod]
+    public void A_script_is_read_and_parsed_once_while_its_file_stays()
+    {
+        Base();
+        File.WriteAllBytes(Path.Combine(_root, "arcanum1.dat"), AreaIdentityTests.Dat(("dlg\\01000base.dlg", Dialog), ("scr\\01000base.scr", Script(5))));
+        Loose("scr/00001loose.scr", Script(1));
+        Loose("scr/00002short.scr", new byte[10]);
+        foreach (var file in new[] { "arcanum1.dat", "scr/00001loose.scr", "scr/00002short.scr" }) Age(file);
+        using var content = Open();
+        var loose = content.Script(1); var packed = content.Script(1000); var refused = content.Script(2);
+        Assert.AreEqual(5u, packed.Program!.InitialLocalFlags);
+        Assert.AreEqual(ScriptContentStatus.Invalid, refused.Status);
+        for (var call = 0; call < 10; call++)
+        {
+            Assert.AreSame(loose.Program, content.Script(1).Program);
+            Assert.AreSame(packed.Program, content.Script(1000).Program);
+            Assert.AreEqual(refused, content.Script(2));
+            Assert.IsTrue(content.VerifySeen());
+        }
+        Assert.AreEqual(new ScriptContentCost(3, 64 + 64 + 10, 3), content.Cost, "each file once");
+
+        Assert.AreEqual(ScriptContentStatus.Read, content.Dialog(1000).Status);
+        Assert.AreEqual(ScriptContentStatus.Read, content.Dialog(1000).Status);
+        Assert.AreEqual((5L, 3L), (content.Cost.Reads, content.Cost.ScriptsParsed), "a dialog is read at each call");
+    }
+
+    [TestMethod]
+    public void A_file_written_just_now_is_compared_by_its_bytes()
+    {
+        Base();
+        Loose("scr/00001now.scr", Script(1));
+        Age("scr/00001now.scr", days: -1); // a time ahead of the clock counts as just written, however slow the test runs
+        using var content = Open();
+        var first = content.Script(1).Program;
+        Assert.AreSame(first, content.Script(1).Program);
+        Assert.IsTrue(content.VerifySeen());
+        Assert.AreEqual((3L, 1L), (content.Cost.Reads, content.Cost.ScriptsParsed), "read at each call, parsed once");
+    }
+
+    [TestMethod]
+    public void A_kept_script_notices_its_file_written_again_replaced_or_gone()
+    {
+        Base();
+        foreach (var number in new[] { 1, 2, 3, 4 }) { Loose($"scr/0000{number}s.scr", Script(1)); Age($"scr/0000{number}s.scr"); }
+        using (var content = Open())
+        {
+            var first = content.Script(1).Program;
+            Loose("scr/00001s.scr", Script(1)); // the same bytes with a new time: read again, not parsed again
+            Assert.AreSame(first, content.Script(1).Program);
+            Assert.AreEqual((2L, 1L), (content.Cost.Reads, content.Cost.ScriptsParsed));
+            Loose("scr/00001s.scr", Script(2)); // the same size
+            Assert.AreEqual(ScriptContentStatus.Changed, content.Script(1).Status);
+            Assert.AreEqual(ScriptContentStatus.Changed, content.Script(1).Status, "still");
+            Assert.IsTrue(content.Changed);
+        }
+        using (var content = Open())
+        {
+            Assert.AreEqual(ScriptContentStatus.Read, content.Script(2).Status);
+            Loose("new.tmp", Script(2)); Age("new.tmp", days: 2);
+            File.Move(Path.Combine(_root, "new.tmp"), Path.Combine(_root, "scr/00002s.scr"), overwrite: true); // an older file put in its place
+            Assert.IsFalse(content.VerifySeen());
+        }
+        using (var content = Open())
+        {
+            Assert.AreEqual(ScriptContentStatus.Read, content.Script(3).Status);
+            File.Delete(Path.Combine(_root, "scr/00003s.scr"));
+            Assert.AreEqual(ScriptContentStatus.Unreadable, content.Script(3).Status);
+        }
+        using var reopened = Open();
+        Assert.AreEqual(2u, reopened.Script(1).Program!.InitialLocalFlags, "a new content reads the files as they are now");
+    }
+
+    [TestMethod]
     public void Over_borrows_the_stack_and_Open_owns_it()
     {
         Base();
@@ -189,6 +261,9 @@ public sealed class ScriptContentTests
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllBytes(path, bytes);
     }
+
+    /// <summary>Makes a file one written long ago, as an installed one: the stamp of a file just written is not trusted.</summary>
+    private void Age(string relative, int days = 1) => File.SetLastWriteTimeUtc(Path.Combine(_root, relative), DateTime.UtcNow.AddDays(-days));
 
     /// <summary>An empty script whose initial local flags tell copies apart.</summary>
     private static byte[] Script(uint flags)

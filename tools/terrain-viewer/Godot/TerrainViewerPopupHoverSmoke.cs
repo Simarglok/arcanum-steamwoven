@@ -96,6 +96,11 @@ public partial class ViewerToolsApp
                 {
                     Require(window!.CombatPanel is not null || portrait.Image is not null || window.Icon is not null, "critter: an image or portrait");
                     Require(HoverLife(key) is not { Life.Health: > 0 } || bars is not null, "critter: a living critter's bars in the popup");
+                    if (bars is not null && HoverLife(key) is { Life: var life })
+                    {
+                        var arts = _messagePopupView!.Bars.ArtsForSelfTest();
+                        Require(arts.SequenceEqual(AreaWindowLifeBarsProbes.ArtsOf(life)), $"critter: the popup's bars are the original's arts: {string.Join(",", arts)} for {life}");
+                    }
                 }
                 else Require(bars is null && portrait.Image is null, "object: no bars and no portrait");
                 await CaptureHudAsync($"{capture}-{label}", frames);

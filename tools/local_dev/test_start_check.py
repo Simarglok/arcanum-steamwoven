@@ -10,7 +10,7 @@ import time
 import unittest
 
 from tools.local_dev import run_queue, start_check
-from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
+from tools.local_dev.hang_guard import GATED_LIMIT, HANG_GUARD_SECONDS, started
 
 REPO = Path(__file__).resolve().parents[2]
 ARCANUM = REPO / "arcanum"
@@ -92,30 +92,34 @@ class WrapperStartTests(unittest.TestCase):
                     "ARCANUM_QUEUE_BUILD_SERVER_SHUTDOWN": "0",
                     run_queue.SLEEP_WATCH_ENV: "0"}  # ARC-DEV-3945: not this Mac's power state
         self.env.pop("ARCANUM_QUEUE_TICKET", None)
+        self.gate = Path(self.temp.name) / "started"
 
     def tearDown(self) -> None:
         self.temp.cleanup()
 
     def run_wrapper(self, code: str, *extra: str, kind: str = "headless",
-                    args: tuple[str, ...] = ()) -> tuple[subprocess.CompletedProcess, float]:
-        # The `--start-within` and `--timeout` numbers of these tests are limits they check, not hang guards.
+                    args: tuple[str, ...] = (), gated: bool = False) -> tuple[subprocess.CompletedProcess, float]:
+        # The `--start-within` and `--timeout` numbers of these tests are limits they check, not hang guards. `gated`: they
+        # begin once the command has made `self.gate`, for a test that needs its output within them.
+        program = ["-c", GATED_LIMIT, str(REPO), str(self.gate)] if gated else []
+        self.gate.unlink(missing_ok=True)
         began = time.monotonic()
-        result = subprocess.run([sys.executable, "-B", str(ARCANUM), "run", "--kind", kind, *extra, "--",
+        result = subprocess.run([sys.executable, "-B", *program, str(ARCANUM), "run", "--kind", kind, *extra, "--",
                                  sys.executable, "-c", code, *args], capture_output=True, text=True, env=self.env,
                                 timeout=2 * HANG_GUARD_SECONDS)
         return result, time.monotonic() - began
 
     def test_a_run_that_started_runs_to_its_end(self) -> None:
-        result, _ = self.run_wrapper(f"import time; print({VIEWER_START!r}, flush=True); time.sleep(1.5); print('done')",
-                                     "--start-within", "1")
+        result, _ = self.run_wrapper(f"import time; print({VIEWER_START!r}, flush=True); {started(self.gate)}; time.sleep(1.5); print('done')",
+                                     "--start-within", "1", gated=True)
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(len(result.stdout.splitlines()), 1)
         self.assertTrue(result.stdout.startswith("PASS exit=0 "))
         self.assertRegex(result.stderr, r"ARCANUM_QUEUE started ticket=\d+ after=\d+s line=ARC-DEV-059 viewer start mode=")
 
     def test_no_start_line_in_time_is_stopped(self) -> None:
-        result, took = self.run_wrapper("import time; print('Godot Engine v4.7.2', flush=True); time.sleep(120)",
-                                        "--start-within", "1")
+        result, took = self.run_wrapper(f"import time; print('Godot Engine v4.7.2', flush=True); {started(self.gate)}; time.sleep(120)",
+                                        "--start-within", "1", gated=True)
         self.assertEqual(result.returncode, start_check.FAILED_START_EXIT, result.stdout)
         self.assertLess(took, HANG_GUARD_SECONDS)
         out = result.stdout.splitlines()
@@ -158,9 +162,10 @@ class WrapperStartTests(unittest.TestCase):
         self.assertIn("ARCANUM_QUEUE started ticket=", result.stderr)
 
     def test_a_start_line_in_a_progress_line_or_without_a_newline_counts(self) -> None:
-        for code in (f"import sys, time; sys.stdout.write('[  1% ] scan\\r'); sys.stdout.flush(); time.sleep(3)",
+        for code in (f"import sys, time; sys.stdout.write('[  1% ] scan\\r'); sys.stdout.flush(); "
+                     f"{started(self.gate)}; time.sleep(3)",
                      f"import sys; sys.stdout.write({VIEWER_START!r})"):
-            result, _ = self.run_wrapper(code, "--start-within", "2", args=("--import",))
+            result, _ = self.run_wrapper(code, "--start-within", "2", args=("--import",), gated=True)
             self.assertEqual(result.returncode, 0, (code, result.stdout))
             self.assertIn("ARCANUM_QUEUE started ticket=", result.stderr, code)
 

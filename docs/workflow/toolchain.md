@@ -318,7 +318,7 @@ history held about 500 runs of such copies of one template).
   the viewer's sources by the tests), the whole map battery (`full`, `map` without `--stages`) that of `map` and
   `resources`; a stage the viewer skipped (silently, as the AI stages without a hero, or with a `NONE`/`SKIP` line)
   makes the step `FAIL exit=3` with `FAIL exit=3 stages not run: ...` and up to three of the log's `NONE`/`SKIP`
-  lines (the missing stages' own first). A stage whose own `PASS` line is not the whole check also needs the lines of `STAGE_ALSO_PASS` (ARC-DEV-1556): `transfer` needs the carried companion's `PASS` after its own, so a run where no companion joined fails it (ARC-WORLD-6380: and that of the companion whose cast began just before an exit, a window move and a landing). The battery's other stages may report `NONE` where the map lacks what they
+  lines (the missing stages' own first). A stage whose own `PASS` line is not the whole check also needs the lines of `STAGE_ALSO_PASS` (ARC-DEV-1556): `transfer` needs the carried companion's `PASS` after its own, so a run where no companion joined fails it (ARC-WORLD-6380: and that of the companion whose cast began just before an exit, a window move and a landing; ARC-DEV-5816: and that of the hero's place in its tile over an exit and a load of the other map's save). The battery's other stages may report `NONE` where the map lacks what they
   need (a whole map has no window to stream), so it vouches only for those two. Before
   anything runs: a stage that needs a hero (`map` and the whole battery, `cast`, `turn-based`, `knockdown`, `ranged`,
   `container`, `junk`, `hover`, `barter`, `life`, `floaters`, `ai`, `ai-turn-based`, `foe-begins`, `ai-follower`, `premade`, `pickpocket`, `loot-worn`, `inv-arrange`, `loot-room`, `transfer`, `follower-home` and the rest of `HERO_STAGES` in `tools/local_dev/smoke.py`) gets
@@ -1927,10 +1927,10 @@ the latter holds for a public repository the page does not say. `tests.yml` uplo
 and stay 90 days. On 2026-12-25 37 runs had started by 17:34, with 3 to 23 s of waiting for a runner.
 
 **Once a day** (ARC-DEV-5856): `.github/workflows/daily.yml` runs, by a schedule and for `main`, the .NET tests on `windows-latest`, because Windows is a
-player's system and the run is too long for every push, the [window of the exported Windows game](#the-window-of-the-windows-game-arc-dev-6656), and the nine tooling modules above on `macos-latest`. It counts for no merge; `./arcanum daily` names the last
-results (`windows-tests`, `windows-window` and `macos-tooling-tests`, each `PASS|FAIL|NONE`, and `LATE` when it is older than 30 hours: GitHub stops the schedules of a repository without activity). A red one becomes an issue. Besides the skips the tests name themselves, a test
+player's system and the run is too long for every push, the [window of the exported Windows game](#the-window-of-the-windows-game-arc-dev-6656), and the tooling modules of `ALSO_DAILY` (`tooling_places.py`) on `macos-latest`. It counts for no merge; `./arcanum daily` names the last
+results (`windows-tests`, `windows-window` and `macos-tooling-tests`, each `PASS|FAIL|NONE`, and `LATE` when it is older than 30 hours: GitHub stops the schedules of a repository without activity). A run is held to the modules and test projects of its own commit, not of the checkout that reads it (ARC-DEV-6266). A red one becomes an issue. Besides the skips the tests name themselves, a test
 there meets three differences: a file we hold open cannot be rewritten, replaced or deleted (close it first; an archive under an open `ContentStack` never changes),
-a checkout has CRLF line ends (`ReplaceLineEndings` on a repository text a test compares), and `/opt/...` is not a full path.
+a checkout has CRLF line ends (`ReplaceLineEndings` on a repository text a test compares, and on a raw string of the test's own source in which it looks for a line end), and `/opt/...` is not a full path.
 
 The logs of a public repository can be read by anyone, so a workflow has only the `push` trigger (`daily.yml` only a daily `schedule` and a start by hand without inputs), `contents: read`, no secret, GitHub's own runners and
 actions pinned to a commit hash. A download has a fixed version and its SHA-256 checked in the next line (Godot), Python packages come only through the
@@ -1956,8 +1956,8 @@ gh run download RUN --name windows-window --dir FOLDER # report.txt (each state,
 ```
 
 `windows_window.py -- ARGUMENT...` gives the arguments to every start of the game, for a trial on a branch. **Not covered**: a real graphics card (the machine
-draws with a software renderer), a second monitor, a scale other than 100 %, "Fullscreen" (exclusive) and the separate rendering thread
-([#6655](https://github.com/Simarglok/arcanum-steamwoven/issues/6655)).
+draws with a software renderer), a second monitor, a scale other than 100 %, and "Fullscreen" (exclusive). The start with Play
+has the separate rendering thread switched on: the game must refuse it with OpenGL and stay in its process (ARC-RENDER-6655).
 
 ## Godot script ids (ARC-DEV-3837)
 
@@ -2859,6 +2859,21 @@ done
 
 Measured 2026-12-03 (then one terrain viewer test project) on the M4 Pro, Debug build, retail installation, other sessions' runs sharing the machine: 2 min 8 s and 11 min 16 s (3,386 tests; peak resident memory of the whole run about 5 GB). Before ARC-DEV-2404 the full run took 30 min 49 s.
 
+Only the tests of the World project that walk the whole installation (105 on 2026-12-31), in one process:
+
+```sh
+"$DOTNET" build tests/Arcanum.World.Tests -c DataChecks -v q --nologo
+./arcanum run --kind dotnet -- "$DOTNET" test tests/Arcanum.World.Tests -c DataChecks --no-build \
+  --filter "TestCategory=RealData&TestCategory=WholeInstall" --logger "console;verbosity=minimal"
+```
+
+Measured 2026-12-31 (ARC-DEV-6752) on the M4 Pro with 24 GB, macOS memory footprint read every 3 s: 6 min 55 s, at most 6.6 GB, all 105 passed. The day before,
+beside other lanes' runs, the same tests took 25.7 min and the process held 26 GB. What held it, by a count of the objects by type and by dropping the shared loads at the end of a run:
+
+- The shared loads were the only large holder: about 3.6 GB alive for all interiors, more than half of it 7.5 million tile records that no census needs. Without those they hold 1.4 GB; everything else alive
+  at the end is 0.4 GB.
+- The rest was not alive: the server GC kept more than twice the live size reserved (8.8 GB for 4 GB alive after nine of the tests).
+
 | Slowest tests of the full run | Before | After |
 | --- | --- | --- |
 | `Every_interior_the_strict_plan_reads_completely_loads_in_the_viewer` | 162 s | 84 s |
@@ -2872,7 +2887,9 @@ Measured 2026-12-03 (then one terrain viewer test project) on the M4 Pro, Debug 
 What keeps it bounded:
 
 - A test that reads every interior's objects, step evidence or transitions takes the load from [`InteriorLoads`](../../tests/Arcanum.World.Tests/InteriorLoads.cs), which loads each map once per test run. A test that needs the plan or the frames, or other load arguments, loads for itself.
-- Both test projects run under the server GC (`ServerGarbageCollection`): with the shared loads in memory (about 2 GB) the workstation GC made the other heavy tests 1.7 times slower or more.
+- Both test projects run under the server GC (`ServerGarbageCollection`): with the shared loads in memory (then about 2 GB) the workstation GC made the other heavy tests 1.7 times slower or more.
+- The World project's heap has a hard limit of 6 GB (`System.GC.HeapHardLimit` in its project file). A run that keeps more alive fails with an `OutOfMemoryException`: look for a new holder before raising it. Measured under it: the 105 tests above; the command for everything was not run again.
+- The snapshots of `InteriorLoads` have no tile records (`Terrain` is empty); a test that needs them, also through a reader in `src/`, takes `InteriorLoads.Whole`.
 - A test that walks the whole installation (over about 20 seconds alone) carries `TestCategory("WholeInstall")` besides `RealData`.
 
 To see where the time goes, add `--logger "trx;LogFileName=viewer.trx" --results-directory artifacts/viewer-times` and read each result's `duration`.

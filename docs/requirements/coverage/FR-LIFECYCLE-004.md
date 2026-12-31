@@ -4,7 +4,7 @@ Status: Implemented
 
 ## Implemented
 
-Settings outside saves: input and zoom, Always Run, volumes, HD Off/On (the one `hd` line, ARC-UI-2174); the separate rendering thread (experimental, off by default, a launcher line applied by one restart, ARC-RENDER-3420); difficulty, turn-based mode and auto attack of the settings window (ARC-UI-013, the original's names and defaults, saved on change);
+Settings outside saves: input and zoom, Always Run, volumes, HD Off/On (the one `hd` line, ARC-UI-2174); the separate rendering thread (experimental, off by default, a launcher line applied by one restart, ARC-RENDER-3420; not applied with Metal on macOS, ARC-DEV-4696, nor with OpenGL, so not on Windows, ARC-RENDER-6655); difficulty, turn-based mode and auto attack of the settings window (ARC-UI-013, the original's names and defaults, saved on change);
 
 the rules mode is a setting, not snapshot state.
 

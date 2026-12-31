@@ -15,7 +15,7 @@ import unittest
 from unittest.mock import patch
 
 from tools.local_dev import run_log, run_queue
-from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
+from tools.local_dev.hang_guard import GATED_LIMIT, HANG_GUARD_SECONDS, started
 
 REPO = Path(__file__).resolve().parents[2]
 ARCANUM = REPO / "arcanum"
@@ -195,9 +195,10 @@ class WrapperTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.temp.cleanup()
 
-    def run_wrapper(self, code: str, *extra: str) -> subprocess.CompletedProcess:
+    def run_wrapper(self, code: str, *extra: str, limit_gate: Path | None = None) -> subprocess.CompletedProcess:
         # The start check has its own tests (test_start_check); these commands print no start line.
-        return subprocess.run([sys.executable, "-B", str(ARCANUM), "run", "--kind", "headless", "--start-within", "0",
+        program = ["-c", GATED_LIMIT, str(REPO), str(limit_gate)] if limit_gate is not None else []
+        return subprocess.run([sys.executable, "-B", *program, str(ARCANUM), "run", "--kind", "headless", "--start-within", "0",
                                *extra, "--",
                                sys.executable, "-c", code], capture_output=True, text=True, env=self.env, timeout=HANG_GUARD_SECONDS)
 
@@ -253,7 +254,9 @@ class WrapperTests(unittest.TestCase):
         self.assertTrue(result.stdout.startswith("PASS exit=0 "))
 
     def test_a_run_out_of_time_fails_with_124(self) -> None:
-        result = self.run_wrapper("import time; print('waiting', flush=True); time.sleep(60)", "--timeout", "0.03")
+        gate = Path(self.temp.name) / "started"  # the limit begins once the command has printed
+        result = self.run_wrapper(f"import time; print('waiting', flush=True); {started(gate)}; time.sleep(60)", "--timeout", "0.01",
+                                  limit_gate=gate)
         self.assertEqual(result.returncode, 124)
         out = result.stdout.splitlines()
         self.assertTrue(out[0].startswith("FAIL exit=124 "), out)

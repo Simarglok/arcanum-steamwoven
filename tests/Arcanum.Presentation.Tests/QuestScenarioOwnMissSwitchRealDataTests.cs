@@ -36,7 +36,8 @@ public sealed class QuestScenarioOwnMissSwitchRealDataTests
         var session = world.Session;
         var npc = world.Area.Snapshot.Objects.Where(row => row.Type == 16 && row.WorldX is not null)
             .Select(row => world.Combat.Target(session, world.MapNumber, row.Key)).First(t => t is { Dead: false, Follower: false, Build.Combat: not null })!;
-        var goal = wall ? new AreaHeroAttackGoal(world.Area.Snapshot.Objects.First(row => row.Type == 0 && row.WorldX is not null), null) : new AreaHeroAttackGoal(npc, npc.Build.Combat!, null);
+        var goal = new AreaHeroAttackGoal(npc, npc.Build.Combat!, null);
+        var shield = world.Area.Snapshot.Objects.FirstOrDefault(row => row.Type == 0 && row.WorldX is not null); // the wall the line of fire strikes instead of the NPC
         string? Wielded() => session.QueryEquipment().Worn.FirstOrDefault(item => item.Slot == EquipmentSlot.Weapon)?.Entity;
 
         if (Wielded() is not null) session.Unequip(session.Version, EquipmentSlot.Weapon, _ => SessionInsertVerdict.Accepted);
@@ -77,7 +78,7 @@ public sealed class QuestScenarioOwnMissSwitchRealDataTests
                 var thing = live.ObjectTargets!.Target(session, objects.Peek().Key, live.Trapped)!;
                 AreaHeroBlows.Object(live, session, new AreaHeroAttackGoal(thing, null), thing, 1);
             }
-            else if (wall) AreaHeroBlows.Wall(live, session, goal, goal.Row, 1, byLine: false); else AreaHeroBlows.Critter(live, session, goal, goal, 1, null);
+            else if (wall) AreaHeroBlows.Wall(live, session, goal, shield!, 1); else AreaHeroBlows.Critter(live, session, goal, goal, 1, null);
             foreach (var life in new[] { SessionLifeTarget.Hero, npc.Build.Combat!.Target })
             {
                 session.ClearStun(session.Version, life);

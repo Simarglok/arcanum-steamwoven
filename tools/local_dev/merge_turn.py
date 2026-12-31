@@ -24,7 +24,7 @@ from pathlib import Path
 import time
 from typing import Any, Callable, Sequence
 
-from . import follow_main, run_queue
+from . import follow_main, markdown_reads, run_queue
 
 SCHEMA = run_queue.MERGE_TURN_SCHEMA
 NAME = run_queue.MERGE_TURN_FILE
@@ -270,12 +270,13 @@ def status(checkout: Path | str | None = None) -> list[str]:
 
 
 def docs_only(files: Sequence[str]) -> bool:
-    return all(name.endswith(".md") for name in files)
+    """Only Markdown, and none of it read by a test (markdown_reads.py)."""
+    return all(name.endswith(".md") for name in files) and not markdown_reads.readers(files)
 
 
 def refusal(files: Sequence[str], checkout: Path | str | None = None) -> tuple[str | None, str]:
     """For `smoke verify-pr`: why this checkout may not merge now (None: it may), and a line for the output. A docs-only
-    diff (every file `*.md`) needs no turn. A free turn does not refuse, so a lane that does not use the turn yet works."""
+    diff (`docs_only`) needs no turn. A free turn does not refuse, so a lane that does not use the turn yet works."""
     if docs_only(files):
         return None, "merge turn: not needed (docs-only)"
     me, now = _me(checkout), time.time()

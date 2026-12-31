@@ -173,6 +173,15 @@ public sealed class ContentStack : IDisposable
         return ReadCore(candidate, count);
     }
 
+    /// <summary>The stamp of the file a read of <paramref name="candidate"/> would take its bytes from (the loose file, or the archive's open file), without
+    /// reading it: while it stays the same, so do the bytes. False when there is none to compare: no file, or one the system cannot stamp.</summary>
+    internal bool TryStamp(ContentCandidate candidate, out Area.FileStamp stamp)
+    {
+        ArgumentNullException.ThrowIfNull(candidate);
+        ThrowIfDisposed();
+        return candidate.Entry is null ? Area.AreaPathStream.TryStamp(candidate.FilePath!, out stamp) : _archives[candidate.Source].TryStamp(out stamp);
+    }
+
     private ContentReadResult ReadCore(ContentCandidate candidate, int? count)
     {
         ArgumentNullException.ThrowIfNull(candidate);
