@@ -302,6 +302,8 @@ public sealed class AreaOpeningShopTests
                             ?? throw new AssertFailedException(refused ?? "refused");
                         Assert.IsNull(shop.Start(kit.Hero.KitWear!, new(1), new(500, 600)));
                         Assert.AreEqual(armour.Entity, owner.QueryEquipment().Worn.SingleOrDefault(item => item.Slot == EquipmentSlot.Armor)?.Entity, $"{race} {gender} background {kit.Background}");
+                        Assert.AreEqual(kit.Background is 57 or 58 ? 5 : 0, owner.QueryHeroEffects()!.Effects.Count(effect => effect == new SessionEffect(283, EffectCause.Item)),
+                            $"{race} {gender} background {kit.Background}: the wield script of 8096 and 8104 adds its effect five times");
                     }
                     creation.Press(AreaNewCharacterButton.BackgroundNext, CharacterCreationRuleProfile.Steamwoven);
                 }
