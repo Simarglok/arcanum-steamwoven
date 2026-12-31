@@ -131,7 +131,7 @@ public static class QuestAfterDeath
         void Learn() => session.AwardHeroExperience(session.Version, 2000 + (session.QueryHeroExperience()!.ToNextLevel ?? 0) * 4 / 3);
         void Buy(CharacterStat stat, int value)
         {
-            while (session.QueryHeroStats(new(0))!.Value.Snapshot!.GetEffective(stat) < value)
+            while (session.QueryHeroStats()!.GetEffective(stat) < value)
             {
                 for (var i = 0; i < 50 && session.QueryHeroExperience()!.UnspentPoints < 5; i++) Learn();
                 if (session.SpendHeroPoint(session.Version, AdvancementTrack.Stat, (int)stat) is { Disposition: not GameSessionDisposition.Changed } refused) throw new InvalidOperationException($"QUEST_CASTER {stat} {refused.Failure}");
