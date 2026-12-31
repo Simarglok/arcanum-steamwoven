@@ -1,4 +1,6 @@
 using Arcanum.Session;
+using Arcanum.Simulation.Hotkeys;
+using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Party;
 using Arcanum.World;
 using Godot;
@@ -72,10 +74,7 @@ public partial class ViewerToolsApp
 
             var centre = AreaCellPicking.Center(((AreaGridSession)_worldActor.Session!).State.CommittedCell);
             var place = _canvas!.GetGlobalTransformWithCanvas() * new Vector2((float)centre.X, (float)centre.Y);
-            void RightClick()
-            {
-                foreach (var down in new[] { true, false }) _UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = down, Position = place, GlobalPosition = place });
-            }
+            void RightClick() => SmokeRightClick(place);
             // R6906-1: on the hero's turn the right release closes the cursor and does nothing else: no order, no end of combat mode.
             void Closes(string cursor, Func<bool> closed)
             {
@@ -128,6 +127,33 @@ public partial class ViewerToolsApp
             Turn(hero: true);
             Closes("the pick pocket's cursor", () => !PickPocketArmed && !TargetModeOpen(InterfaceMode.SkillTarget));
 
+            // R6910-1, R6910-2: the cursors of the lockpicks, of disarm traps and of a spell. Each is opened on the hero's turn and stays open while another has it.
+            var spell = SpellCasterNow() is null || _spellRecords is not { } records ? -1
+                : Array.FindIndex(records, r => r.Data.Enabled && r.Areas.Length > 0 && !SpellUiRules.TargetsInventory(r.Areas[0].Targets) && (r.Areas[0].Targets & SpellUiRules.TileBit) != 0);
+            foreach (var (cursor, mode, open, armed) in new (string, InterfaceMode, Action, Func<bool>)[]
+            {
+                ("the lockpicks' cursor", InterfaceMode.ItemTarget, () => { if (OpenTargetMode(InterfaceMode.ItemTarget, _ => _lockpickArmed = null)) _lockpickArmed = "smoke:lockpicks"; }, () => _lockpickArmed is not null),
+                ("the cursor of disarm traps", InterfaceMode.SkillTarget, () => ActivateHotkey(HotkeyEntry.ForSkill(SkillBarButton.DisarmTraps), "smoke"), () => DisarmArmed),
+                ("a spell's cursor", InterfaceMode.SpellTarget, () => ActivateSpell(spell, null, alt: false, shift: false), () => _spellTargeting is not null),
+            })
+            {
+                bool Open() => armed() && TargetModeOpen(mode) && TargetsMatchStack;
+                Turn(hero: true);
+                for (var frame = 0; frame < 20 && !WorldClickInputOpen; frame++) AreaSmokeFrame();
+                open();
+                fact($"{cursor} opens", Open(), $"{Seen()} spell {spell} '{_spellNotice}' '{_hotkeyNotice}'");
+                Turn(hero: false);
+                RightClick(); Fact($"a right click leaves {cursor} open", Open());
+                Turn(hero: true);
+                foreach (var key in new[] { Key.J, Key.F4, Key.Home })
+                {
+                    var before = session.Version;
+                    InventoryKey(key);
+                    fact($"{key} leaves {cursor} open", Open() && (mode != InterfaceMode.ItemTarget || session.Version == before), Seen());
+                }
+                Closes(cursor, () => !armed() && !TargetModeOpen(mode));
+            }
+
             Turn(hero: false);
             await Row(FollowerMenuItem.Wait); Fact("Wait acts", session.QueryCompanion(follower).Standing == CompanionStanding.Waiting);
         }
@@ -135,11 +161,18 @@ public partial class ViewerToolsApp
         {
             CancelPendingOrder("the smoke ended");
             if (PickPocketArmed) CancelPickPocket("the smoke ended");
+            CancelTargetModes("the smoke ended");
             if (session.QueryCombatRound() is not null) session.EndCombatRound(session.Version);
             session.SetCombatMode(session.Version, SessionCombatant.Hero, false, new());
             Follows();
             for (var frame = 0; frame < 40; frame++) AreaSmokeFrame();
         }
+    }
+
+    /// <summary>A right click over the world, press and release.</summary>
+    private void SmokeRightClick(Vector2 at)
+    {
+        foreach (var down in new[] { true, false }) _UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Right, Pressed = down, Position = at, GlobalPosition = at });
     }
 
     private bool AnotherHasTheTurnForSmoke => HeroCombat.AnotherHasTheTurn;

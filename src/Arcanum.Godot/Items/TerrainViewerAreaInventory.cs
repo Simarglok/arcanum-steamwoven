@@ -331,7 +331,8 @@ public partial class TerrainViewerApp
         _inventoryPanel.PlantRequested += item => { if (!ContentsWindow) PickPocketAttempt(Arcanum.Simulation.Skills.PickPocketDirection.Plant, item); };
         _inventoryPanel.UseRequested += item => { if (!ContentsWindow) UseItemFromWindow(item); };
         _inventoryPanel.ItemPicked += InventoryItemPicked;
-        _inventoryPanel.PickCancelled += () => { if (_itemAiming is not null) CancelArmedLockpicks("right click"); else CancelSpellTargeting("right click"); };
+        _inventoryPanel.PickCancelled += () => CloseTargetCursor("the pad went back");
+        _inventoryPanel.PickRightReleased += () => RightReleaseClosesTarget();
         _inventoryPanel.PointerStill += InventoryPointerStill;
         _inventoryPanel.ReadRequested += item => { if (!ContentsWindow) ReadFromWindow(item); };
         _inventoryPanel.PickRequested += item => { if (!ContentsWindow) ArmLockpick(item); };
@@ -445,8 +446,7 @@ public partial class TerrainViewerApp
         // and pops it when the item's target mask has no inventory bit (a lock is not an inventory item): the window closes through its
         // End routine, then the mode takes the base; a target or pick pocket armed before it is left first (the mode replaces it).
         EndInventory();
-        CancelPendingOrder("lockpicks armed");
-        CancelSpellTargeting("lockpicks armed");
+        CloseTargetCursor("lockpicks armed");
         // ARC-INPUT-1123 (IA4, SA52): the opener asks the action points (0x4B7790, cost 4: only in a turn-based round and only on the hero's own
         // subturn) after the window closed and the mode below was popped, and pushes mode 16 only when they allow it; the lockpicks' mask is
         // the item mask of an item with no spell (IA3, any object), so the begin is the item cursor's. A refusal leaves the interface on the base.

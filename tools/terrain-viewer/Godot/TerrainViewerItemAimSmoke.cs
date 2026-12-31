@@ -74,7 +74,13 @@ public partial class ViewerToolsApp
                 Require(TargetModeOpen(InterfaceMode.ItemTarget) && TargetsMatchStack && WindowPanelsMatchStack && ItemTargetOpen, $"mode 16 is on the stack: {StackText()}");
             }
             OpenCursor();
-            CancelArmedLockpicks("the smoke's right press");
+            for (var frame = 0; frame < 20 && !WorldClickInputOpen; frame++) AreaSmokeFrame();
+            session.SetCombatMode(session.Version, SessionCombatant.Hero, true, new());
+            InventoryKey(Key.J);
+            Require(ItemTargetOpen, "a key that opens nothing leaves the item cursor open");
+            SmokeRightClick(Screen(HeroCell()!.Value));
+            Require(HeroInCombatMode, "the right click that closes the cursor leaves combat mode on");
+            session.SetCombatMode(session.Version, SessionCombatant.Hero, false, new());
             Require(!ItemTargetOpen && !TargetModeOpen(InterfaceMode.ItemTarget) && TargetsMatchStack && _itemAiming is null, $"the cancel closed mode 16: {StackText()}");
             Require(TechSmokeHeld(session).Contains(trap), "the cancelled use keeps the device");
 

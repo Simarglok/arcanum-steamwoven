@@ -50,17 +50,17 @@ public partial class TerrainViewerApp
     private protected string UnderAttackLine() => (_gameBarContent?.Texts ?? AreaGameBarTexts.Project("no game bar")).Text(AreaGameBarTexts.UnderAttackMessage);
 
     /// <summary>
-    /// The game view's mouse right release under the world press's guards: it closes the target cursor of a follower's order or of the pick pocket and does nothing else (<see cref="RightReleaseClosesTarget"/>, then true);
-    /// another armed targeting (spell, lockpicks, disarm) or a follower's open menu takes no release.
+    /// The game view's mouse right release under the world press's guards: it closes an open target cursor and does nothing else (<see cref="RightReleaseClosesTarget"/>, then true); a follower's open menu takes no release.
+    /// A cursor over the inventory window keeps the world's gate closed; the release beside the window closes it all the same.
     /// The rest is <see cref="AreaHeroCombatHost.RightRelease"/>.
     /// </summary>
     private protected bool WorldRightRelease(Vector2 screen)
     {
         if (!CombatModeActive || _areaSession is null) return false;
+        if (TargetOverInventory && _worldFocused && !PanelOutsideStackOpen && RightReleaseClosesTarget()) return true;
         if (!WorldClickInputOpen || AreaTransferPending) return false;
         if (RightReleaseClosesTarget()) return true;
-        if (_spellTargeting is not null || ItemTargetOpen || PickPocketArmed || DisarmArmed || _pendingOrder is not null
-            || _followerPortraits is { MenuShown: true }) return false;
+        if (TargetCursorOpen || _followerPortraits is { MenuShown: true }) return false;
         var chart = _canvas is null ? default : _canvas.GetGlobalTransformWithCanvas().AffineInverse() * screen;
         HeroCombat.RightRelease(_canvas is null ? null : AreaCellPicking.Pick(new(chart.X, chart.Y)), ToggleCombatMode);
         return false;

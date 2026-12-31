@@ -196,11 +196,18 @@ public partial class TerrainViewerApp
         if (planned is not { } plan) return "the item's facts do not read here";
         return plan.Action switch
         {
-            HotkeyItemAction.Wear => WearFromHotkey(session, plan.Item!, (EquipmentSlot)plan.WearSlot) ?? $"{plan.Item} worn",
+            HotkeyItemAction.Wear => WearFromSlot(session, plan),
             HotkeyItemAction.Use => UseSlotItem(plan.Item!, plan.TargetSelf),
             HotkeyItemAction.Hold => HoldItemOnGameCursor(plan.Item!, "hotkey") ?? $"{plan.Item} on the cursor: left-click a tile to throw it, right-click puts it back",
             _ => "nothing for this item",
         };
+    }
+
+    // Every use of a quick slot takes the open cursor off first (0x54FCF0, R6910-2).
+    private string WearFromSlot(GameSessionOwner session, HotkeyItemPlan plan)
+    {
+        CloseTargetCursor("a quick slot's item is worn");
+        return WearFromHotkey(session, plan.Item!, (EquipmentSlot)plan.WearSlot) ?? $"{plan.Item} worn";
     }
 
     private HotkeyItemPlan? PlanItemHotkey(GameSessionOwner session, string item)
@@ -238,6 +245,7 @@ public partial class TerrainViewerApp
 
     private string ToggleProwlFromBar(GameSessionOwner session)
     {
+        CloseTargetCursor("prowling pressed"); // 0x579FA0 leaves the open mode for every skill but the repair
         var result = session.ToggleHeroConcealment(session.Version);
         BindGaitPalette();
         return result.Disposition == GameSessionDisposition.Rejected ? $"prowl refused: {result.Failure}" : HeroConcealed ? "prowling" : "prowling off";

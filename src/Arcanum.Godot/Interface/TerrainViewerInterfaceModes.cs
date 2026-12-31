@@ -240,13 +240,24 @@ public partial class TerrainViewerApp : IFateWindowPort
         CancelPendingOrder(why);
     }
 
-    /// <summary>R6906-1, R6906-2: the right release closes the target cursor of a follower's Walk or Attack order (0x56B280) or of the pick pocket (0x57A1A0) without an order or a theft. While another participant has the
-    /// turn the game view drops the release and the cursor stays. True when it closed one.</summary>
+    /// <summary>Takes the open target cursor off, whichever it is, and nothing else: a walk, a cast or a theft already under way goes on. Nothing when none is open.</summary>
+    private void CloseTargetCursor(string why)
+    {
+        CancelSpellTargeting(why);
+        CancelArmedLockpicks(why);
+        ClosePickPocketCursor(why);
+        CancelDisarm(why);
+        CancelPendingOrder(why);
+    }
+
+    private bool TargetCursorOpen => _spellTargeting is not null || ItemTargetOpen || PickPocketArmed || DisarmArmed || _pendingOrder is not null;
+
+    /// <summary>R6906-1, R6906-2, R6910-1: the right release closes the target cursor of a spell (0x57BFF0), a skill (0x57A1A0), an item or armed lockpicks (0x571C80) or a follower's order (0x56B280) and does
+    /// nothing else. While another participant has the turn the game view drops the release and the cursor stays. True when it closed one.</summary>
     private bool RightReleaseClosesTarget()
     {
-        if (AnotherHasTheTurn || !PickPocketArmed && _pendingOrder is null) return false;
-        ClosePickPocketCursor("right click");
-        CancelPendingOrder("right click");
+        if (AnotherHasTheTurn || !TargetCursorOpen) return false;
+        CloseTargetCursor("right click");
         RefreshAreaStatus();
         return true;
     }

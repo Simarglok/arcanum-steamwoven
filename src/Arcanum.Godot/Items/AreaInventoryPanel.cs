@@ -91,6 +91,8 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost, IPadEx
     public event Action<string>? ItemPicked;
     /// <summary>ARC-MAGIC-1128: a right release in the window while a spell's cursor stands over it cancels the cursor.</summary>
     public event Action? PickCancelled;
+    /// <summary>A right release on no item while the window picks a target: the game view gets it.</summary>
+    public event Action? PickRightReleased;
     /// <summary>ARC-MAGIC-1128: a spell's cursor (interface mode 1) stands over the window.</summary>
     public bool TargetPicking { get => _area.TargetPicking; set => _area.TargetPicking = value; }
     /// <summary>ARC-UI-035: the pointer rested on another item of the doll or the grid (its entity) or on none (null).</summary>
@@ -281,7 +283,7 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost, IPadEx
         _area.DropRequested += drop => DropRequested?.Invoke(drop);
         _area.UseRequested += held => UseRequested?.Invoke(held.Entity);
         _area.ItemPicked += held => ItemPicked?.Invoke(held.Entity);
-        _area.PickCancelled += () => PickCancelled?.Invoke();
+        _area.PickCancelled += () => PickRightReleased?.Invoke();
         _area.PointerStill += item => PointerStill?.Invoke(item);
         _area.TakeAllRequested += () => TakeAllRequested?.Invoke();
         _area.ArrangeRequested += () => ArrangeRequested?.Invoke();

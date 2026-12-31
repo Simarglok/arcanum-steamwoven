@@ -875,15 +875,8 @@ public partial class TerrainViewerApp
             _rightPressTaken = true;
             WorldObservation(() => WorldRouteClick(ctrlClick.Position, true, ctrlClick.AltPressed, ctrlClick.ShiftPressed));
         }
-        // ARC-MAGIC-015: a right press closes the spell's targeting cursor (0x57BFF0).
-        else if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } && (_spellTargeting is not null || _itemAiming is not null || DisarmArmed))
-        {
-            _rightPressTaken = true;
-            // ARC-DEV-365: the same right press cancels the item cursor (IA5, IA6).
-            WorldObservation(() => { CancelSpellTargeting("right click"); CancelArmedLockpicks("right click"); CancelDisarm("right click"); RefreshAreaStatus(); });
-        }
         else if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true }) _rightPressTaken = false;
-        // ARC-COMBAT-022: the right release leaves combat mode or concealment, unless its press was taken above.
+        // ARC-COMBAT-022: the right release closes an open target cursor, else leaves combat mode or concealment, unless its press was taken above.
         else if (@event is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false } rightRelease)
         {
             if (_rightPressTaken || _rightPressPoppedWindow) { _rightPressTaken = false; _rightPressPoppedWindow = false; }
@@ -1093,13 +1086,12 @@ public partial class TerrainViewerApp
         if (input is InputEventKey { Pressed: true, Echo: false } pressedKey)
         {
             _hud?.SetNotice(null);
-            // A bare modifier is not a key press that cancels the armed lockpicks (ARC-WORLD-046). No key closes the cursor of a follower's order (R6906-3); a window that a key opens does.
+            // No key closes a target cursor (R6906-3, R6910-2); a window or another cursor that a key opens does. A bare modifier does not close a follower's menu either.
             static bool Modifier(Key key) => key is Key.Shift or Key.Ctrl or Key.Alt or Key.Meta or Key.Capslock;
             // ARC-DEV-111 (SA51): Escape is no target mode's key (it opens the menu, which leaves the mode as it is).
             if (!Modifier(pressedKey.Keycode) && !Modifier(pressedKey.PhysicalKeycode) && pressedKey.Keycode != Key.Escape && pressedKey.PhysicalKeycode != Key.Escape
                 && !MainMenuOpen && !SaveListOpen)
             {
-                CancelArmedLockpicks("a key was pressed");
                 _followerPortraits?.CloseMenu();
                 // Disarms an F1–F6 whose release was lost (a modifier held, a window that took it); a bare F1–F6 in an open world
                 // re-arms in RouteOrderKey below.
