@@ -45,7 +45,7 @@ public sealed class AreaObjectTargets
     private readonly HashSet<AreaObjectKey> _dataOff = [];
     // The night scenery by key: whether it stands on an outdoor tile, where the hour switches it (ledger R5759-1).
     private readonly Dictionary<AreaObjectKey, bool> _night = [];
-    private readonly List<AreaObjectKey> _dontDrawTraps = [];
+    private readonly HashSet<AreaObjectKey> _dontDrawTraps = [];
     private readonly List<(AreaObjectKey Key, string Entity, CellCoord Cell, int Flags)> _traps = [];
     // ARC-WORLD-114: the NPC rows by key, with their session entity, which a script can switch off.
     // ARC-SCRIPT-1360: with the map data's object flags, since a toggle state switches an NPC the data stores off on.
@@ -276,6 +276,13 @@ public sealed class AreaObjectTargets
         IReadOnlySet<AreaObjectKey> result = _undrawn is { } previous && previous.Keys.SetEquals(keys) ? previous.Keys : keys;
         _undrawn = (stamp, result, gone);
         return result;
+    }
+
+    /// <summary>Whether <paramref name="key"/> is a trap object that stands on the map and is not drawn, since nobody spotted it: the original's screen pick finds it all the same, and its target test then refuses it (ledger R6271-4).</summary>
+    public bool StandsUndrawn(GameSessionOwner session, AreaObjectKey key)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return _dontDrawTraps.Contains(key) && !session.TrapSpotRecorded(new(_map, _objects[key].Entity)) && !IsGone(session, key);
     }
 
     /// <summary>ARC-RENDER-3126: whether <paramref name="key"/> is one of <see cref="Gone"/> now, read for that one object. <see cref="Gone"/> walks every object of the map again after each change of

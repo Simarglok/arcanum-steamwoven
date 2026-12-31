@@ -212,7 +212,7 @@ SPECS: tuple[Spec, ...] = (
     Spec("hardware.sleep_base", "565", "Sleep_Base", "list", compose=row_ends(SB, SLEEP_ROWS, 3.0, 0.0, (0.25, 0, 0, 0.25)), rows=(SLEEP_ROWS,), tone="original", note="the sleep list: recessed rows, moved to the original's places (#5806)"),
     Spec("hardware.menuplaque", "328", "MenuPlaque", "frame", pack="menus/panels/menuplaque", fills=((34, 242, 201, 309, (30, 30, 32)),), note="the plain iron plaque with a thin brass-framed box"),
     Spec("hardware.optionmultichoice", "671", "OptionMultiChoice", "plain", compose=option_plate("menus/panels/optionmultichoice"), keep_tone=True, label_tone=True, task="ARC-UI-3279", note="the list option's plate, no ring under the arrows (the arrow brings its own)"),
-    Spec("hardware.optionslider", "688", "OptionSlider", "plain", compose=option_plate("menus/panels/optionslider"), keep_tone=True, label_tone=True, task="ARC-UI-3279", note="the slider option's plate, no ring under the arrows (the arrow brings its own)"),
+    Spec("hardware.optionslider", "688", "OptionSlider", "plain", compose=option_plate("menus/panels/optionslider"), keep_tone=True, label_tone=True, task="ARC-UI-3279", note="the slider option's plate, no ring under the arrows (the arrow brings its own); the red glass at the field's left in the level's own red (slider_end.py, ARC-UI-6768)"),
     Spec("hardware.optionminibackground", "x", "optionminibackground", "plain", pack=OM, keep_tone=True, task="ARC-UI-3279", note="the option plate without controls"),
 )
 BY_ID = {s.ident: s for s in SPECS}

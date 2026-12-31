@@ -814,6 +814,9 @@ public static class SteamwovenKitTable
     {
         [293] = new("plate.fatebut", 66, 48),
         [297] = new("plate.endturn_but", 114, 54),
+        // The world map's Zoom and Whole map buttons, 111 and 106 x 56 units: the dome with its lamp and the map beside it in one picture; idle and pressed. (ARC-UI-6769)
+        [AreaWorldMapArtLayout.ZoomArt] = new("plate.mapzoombut", 402, 204),
+        [AreaWorldMapArtLayout.WholeArt] = new("plate.mapwholebut", 384, 204),
         // ARC-UI-5216 (#3310): the reading window's book arrows (art 495, 496; 18 x 22 units, idle, pressed and hover). The window's kit background (#2931) is not built, so they stand over the pack's frame like the Fate toggles.
         [AreaReadingArtLayout.PreviousArt] = new("plate.wrtnbooklarro", 66, 78),
         [AreaReadingArtLayout.NextArt] = new("plate.wrtnbookrarro", 66, 78),

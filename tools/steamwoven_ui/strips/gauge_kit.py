@@ -32,6 +32,7 @@ import hashlib
 import json
 import math
 import shutil
+import random
 import statistics
 import subprocess
 import sys
@@ -144,12 +145,12 @@ GROUPS: tuple[Group, ...] = (
 
 # the parts made by rule (no Codex): part id -> (census folder, frame, axis of the uniform band)
 RULE_PARTS = {
-    "gauge.yelovial": ("17-yelovial", 0, "y"), "gauge.redvial": ("18-redvial", 0, "y"), "gauge.bluvial": ("19-bluvial", 0, "y"), "gauge.clrvial": ("20-clrvial", 0, "y"),
+    "gauge.yelovial": ("17-yelovial", 0, "y"), "gauge.redvial": ("18-redvial", 0, "y"), "gauge.bluvial": ("19-bluvial", 0, "y"), "gauge.clrvial": ("20-clrvial", 0, "glass"),
     "gauge.yelwvial": ("x-yelwvial", 0, "y"), "gauge.bar": ("4-bar", 0, "y"),
     "gauge.followerframe_ft": ("504-FollowerFrame_FT", 0, "x"), "gauge.followerframe_hp": ("505-FollowerFrame_HP", 0, "x"), "gauge.followerframe_po": ("616-FollowerFrame_PO", 0, "x"),
     "gauge.followerframe_poison": ("x-followerframe_poison", 0, "x"), "gauge.xp_gaugemag": ("772-XP_GaugeMag", 0, "x"), "gauge.item_dam": ("256-Item_Dam", 8, "flat"),
     # small detailed parts the owner wanted built from the original itself (the generated ones shifted the tone by dE 11 to 35): the frame resampled smoothly, nothing redrawn
-    "gauge.scrllslidem1": ("787-ScrllSlideM1", 0, "smooth"), "gauge.timepnts": ("216-TimePnts", 0, "smooth"), "gauge.mt_apt": ("255-MT_Apt", 0, "smooth"),
+    "gauge.scrllslidem1": ("787-ScrllSlideM1", 0, "smooth"),
     "gauge.amo_rol": ("167-Amo_Rol", 0, "smooth"),
     # ARC-UI-5805: a lit section of the experience strip is a clear layer over the strip's own unlit unit: the burning tube and its red light, no ground, brass or steel of its own (`lit_section`)
     **{f"gauge.xp_pip{_n}": (FOLDER[f"xp_pip{_n}"], 0, "lit") for _n in range(1, 11)},
@@ -191,6 +192,8 @@ def coverage(manifest: dict | None = None) -> dict[str, str]:
         how[part] = f"copy of {source}"
     for part in fit.CLOCK_SKY:
         how[part] = "clock_fresco.py"
+    for part, writer in fit.POINTERS.items():
+        how[part] = f"{writer}.py"
     for part in RULE_PARTS:
         how[part] = "rule"
     return how
@@ -198,27 +201,37 @@ def coverage(manifest: dict | None = None) -> dict[str, str]:
 
 def provenance_of(part: str) -> str:
     """The `provenance` id of a part of the batch in the manifest: the fit record of a part the fit tool wrote, the rule record of a part made by rule."""
+    if part in fit.POINTERS:
+        return f"rule:{fit.POINTERS[part]}:{part}"
     return f"rule:gauge_kit:{part}" if part in RULE_PARTS else f"fit:{part}"
 
 
 def note_of(part: str, frames: int = 1) -> str:
     """The manifest note of a part of the batch (what it is made of, and what the original's frame sequence becomes)."""
     how = coverage()[part]
+    if part == "gauge.loadindicator":
+        return ("Codex collage gauge-watch, frame 0 of the original's 30; not drawn: owner decision 2026-12-31 (ARC-UI-6768), the load screen draws hardware.loadwatch: "
+                "the HD pack's dial and hands in a case after the original's (watch_build.py)")
     if part in RULE_PARTS:
         folder, frame, axis = RULE_PARTS[part]
         text = ("the original's flat colour of the last damage frame; the nine frames are a linear ramp the runtime draws from the value" if axis == "flat"
                 else "by rule from the original's frame, resampled smoothly, nothing redrawn or added; no Codex" if axis == "smooth"
+                else "every column in the original's median with a fine grain as its own; the cap's shadow over it one soft slanting edge (ARC-UI-6768); no Codex" if axis == "glass"
                 else "a clear layer over the rail's unlit unit: its burning tube and red light, read off the original's frame, no ground of its own; no Codex" if axis == "lit"
                 else "by rule from the original's frame: dither replaced by the band median, resampled smoothly; no Codex, nothing added")
         text += " (gauge_kit.py rule)"
     elif how.startswith("composite:"):
         text = ("the base master with the generated layer laid over it at the original's place (gauge_kit.py cut)")
+    elif part in fit.POINTERS:
+        text = "clean geometry through the original's pixel steps, in the original's own colours, made by pointer_build.py (ARC-UI-6768); no Codex"
     elif part in fit.CLOCK_SKY:
         text = "made by clock_fresco.py (ARC-UI-5921)"
     elif part in COPIES:
         text = f"the same picture as {COPIES[part]} (the originals differ in 5 of 7800 pixels; ON is unused)"
     else:
         text = f"Codex collage {how.split(':', 1)[1].split(' ')[0]}, cut and fitted (gauge_kit.py cut)"
+        if part == "gauge.skilgauge":
+            text += "; its first columns in the light of the others (slider_end.py, ARC-UI-6768)"
     if frames > 1 and part != "gauge.item_dam":
         text += f"; frame 0 of the original's {frames}, the runtime draws the value (SWI-KIT-6)"
     return text
@@ -667,6 +680,9 @@ def cut_group(group: Group, local: Path, frames: Path, dry: bool, manifest: dict
         cache[group.gid].setdefault("images", {})[cell["id"]] = image
         if cell["part"] is None or cell["mode"] == "placed":
             continue
+        if cell["part"] in fit.POINTERS:
+            print(f"{cell['part']}: passed by, pointer_build.py makes it (ARC-UI-6768)")
+            continue
         if cell["part"] in fit.CLOCK_SKY:
             print(f"{cell['part']}: passed by, clock_fresco.py makes it (ARC-UI-5921)")
             continue
@@ -857,6 +873,8 @@ def curve(points: tuple[tuple[float, float], ...], v: float) -> float:
 LIT_ABOVE = ((2.0, 1.0), (2.6, 0.72), (3.5, 0.34), (4.5, 0.10), (5.4, 0.0))   # above and below the tube's middle: its four full rows, then the rows that fade
 LIT_ASIDE = ((0.0, 0.20), (2.0, 0.26), (4.5, 0.34), (8.0, 0.30), (11.5, 0.0))  # past the tube's ends: over the steel caps, then over the ground and the dashes
 LIT_ASIDE_ROW = 2.4                                                            # the spread of that light above and below
+GLASS_SHADOW = (0.8, 1.3, 8.0, 28.0, 1.4)       # art 20, units: the height of the cap's shadow at the left and at the right, between which columns it comes down, how soft its edge is
+GLASS_GRAIN = (0.75, 1.45, 6768)     # share of the original's own unevenness on the empty glass, its softness in master px (about one unit wide, as the original's), the seed
 LIT_BORDER = 1.6                                                               # within this of the layer's own edge the light goes to nothing, so no edge can show
 
 
@@ -919,11 +937,59 @@ def rule_part(part: str, frames: Path, manifest: dict) -> tuple[pngio.Image, dic
     if axis == "lit":
         n = int(part.removeprefix("gauge.xp_pip")) - 1
         return lit_section(want, *lit_tube(n)), {"axis": axis, "source_size": [image.w, image.h]}
+    if axis == "glass":
+        return empty_glass(image, want), {"axis": axis, "source_size": [image.w, image.h]}
     if axis == "smooth":
         return fit.resample_image(image, (0, 0, image.w, image.h), want[0], want[1]), {"axis": axis, "source_size": [image.w, image.h]}
     cleaned = denoise(image, axis)
     out = fit.resample_image(cleaned, (0, 0, cleaned.w, cleaned.h), want[0], want[1])
     return out, {"bands": len(bands(image, axis)), "axis": axis}
+
+
+def soft_noise(width: int, height: int, soft: float, seed: int) -> list[list[float]]:
+    """A field of even, soft grain about 0 with a spread of 1; the same for the same seed, with no repeat inside it."""
+    rng, reach = random.Random(seed), math.ceil(3 * soft)
+    kernel = [math.exp(-0.5 * (k / soft) ** 2) for k in range(-reach, reach + 1)]
+    field = [[sum(rng.random() for _ in range(6)) - 3 for _ in range(width + 2 * reach)] for _ in range(height + 2 * reach)]
+    field = [[sum(k * row[x + i] for i, k in enumerate(kernel)) for x in range(width)] for row in field]
+    field = [[sum(k * field[y + i][x] for i, k in enumerate(kernel)) for x in range(width)] for y in range(height)]
+    spread = statistics.pstdev([v for row in field for v in row])
+    return [[v / spread for v in row] for row in field]
+
+
+def glass_unevenness(image: pngio.Image) -> list[float]:
+    """How much the light of each column of the original's glass varies down its height, smoothed across three columns: least in the gleam."""
+    light = [[0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2] for p in (image.pixel(x, y) for y in range(image.h // 6, image.h * 5 // 6))] for x in range(image.w)]
+    own = [statistics.pstdev(column) for column in light]
+    return [statistics.fmean(own[max(0, x - 1):x + 2]) if own[x] > 1 else own[x] for x in range(image.w)]
+
+
+def empty_glass(image: pngio.Image, want: tuple[int, int]) -> pngio.Image:
+    """ARC-UI-6768: the empty vial. Every column has the median colour of the original's column all the way down; the shadow of the cap over it, pixel steps in the original, is one soft slanting edge at the same height."""
+    column = [[int(statistics.median(image.pixel(x, y)[k] for y in range(image.h // 6, image.h * 5 // 6))) for k in range(3)] for x in range(image.w)]
+    flat = pngio.Image(image.w, 4, bytearray(b"".join(bytes((*c, 255)) for c in column) * 4))
+    out = fit.resample_image(flat, (0, 0, flat.w, flat.h), *want)
+    share, wide, seed = GLASS_GRAIN
+    noise, uneven = soft_noise(*want, wide, seed), glass_unevenness(image)
+    for x in range(want[0]):
+        at = min(max((x + 0.5) * image.w / want[0] - 0.5, 0), image.w - 1.001)
+        spread = share * (uneven[int(at)] * (1 - at % 1) + uneven[int(at) + 1] * (at % 1))
+        here = out.pixel(x, 0)
+        light = max(0.299 * here[0] + 0.587 * here[1] + 0.114 * here[2], 1)
+        for y in range(want[1]):
+            o = (y * want[0] + x) * 4
+            out.data[o:o + 3] = bytes(min(255, max(0, round(v * (1 + spread * noise[y][x] / light)))) for v in here[:3])
+    left, right, x0, x1, soft = GLASS_SHADOW
+    for x in range(want[0]):
+        t = min(1.0, max(0.0, ((x + 0.5) * image.w / want[0] - x0) / (x1 - x0)))
+        edge = left + (right - left) * t * t * (3 - 2 * t)
+        for y in range(want[1]):
+            s = ((y + 0.5) * image.h / want[1] - edge) / soft + 0.5
+            if s >= 1:
+                break
+            at, s = (y * want[0] + x) * 4, max(0.0, s)
+            out.data[at:at + 3] = bytes(round(v * s * s * (3 - 2 * s)) for v in out.data[at:at + 3])
+    return out
 
 
 def cmd_rule(args: argparse.Namespace) -> int:

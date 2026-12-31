@@ -19,7 +19,7 @@ public partial class AreaCharacterSheetSchemesView : Control
     internal AreaSchemesPageView? _view;
     internal AreaSheetScrollBar? _bar;
     internal int _scroll, _hoverRow = -1, _dragOffset;
-    private AreaSheetScrollBar.Part _hoverPart;
+    internal AreaSheetScrollBar.Part _hoverPart;
     /// <summary>A push button of the page: a row (its index), or an arrow of the bar (row −1).</summary>
     internal readonly record struct Hit(int Row, AreaSheetScrollBar.Part Arrow);
     internal readonly AreaHeldPress<Hit> _press = new(_ => AreaPressKind.Push);
@@ -152,11 +152,15 @@ public partial class AreaCharacterSheetSchemesView : Control
         var (x, _, width, _) = AreaCharacterSheetSchemesLayout.Bar;
         var length = bar.ThumbLength;
         // 0x5807F0: the cap (5 high), one-pixel strips while the length less 5 is more than 7, then the foot (7 high), each stretched to the bar's width.
-        DrawArt(Art(AreaCharacterSheetSchemesLayout.ThumbTopArt), x, top, width, AreaCharacterSheetSchemesLayout.ThumbTopHeight);
-        var y = top + AreaCharacterSheetSchemesLayout.ThumbTopHeight;
-        for (var rest = (float)length - AreaCharacterSheetSchemesLayout.ThumbTopHeight; rest > AreaCharacterSheetSchemesLayout.ThumbBottomHeight; rest -= 1f, y++)
-            DrawArt(Art(AreaCharacterSheetSchemesLayout.ThumbMiddleArt), x, y, width, 1);
-        DrawArt(Art(AreaCharacterSheetSchemesLayout.ThumbBottomArt), x, y, width, AreaCharacterSheetSchemesLayout.ThumbBottomHeight);
+        if (AreaKitGauges.Thumb(this, x, top, width, length) is { Count: > 0 } thumb) arrows.AddRange(thumb);
+        else
+        {
+            DrawArt(Art(AreaCharacterSheetSchemesLayout.ThumbTopArt), x, top, width, AreaCharacterSheetSchemesLayout.ThumbTopHeight);
+            var y = top + AreaCharacterSheetSchemesLayout.ThumbTopHeight;
+            for (var rest = (float)length - AreaCharacterSheetSchemesLayout.ThumbTopHeight; rest > AreaCharacterSheetSchemesLayout.ThumbBottomHeight; rest -= 1f, y++)
+                DrawArt(Art(AreaCharacterSheetSchemesLayout.ThumbMiddleArt), x, y, width, 1);
+            DrawArt(Art(AreaCharacterSheetSchemesLayout.ThumbBottomArt), x, y, width, AreaCharacterSheetSchemesLayout.ThumbBottomHeight);
+        }
         DrawArrow(AreaCharacterSheetSchemesLayout.UpArrowArt, AreaSheetScrollBar.Part.Up, bar.UpArrow, arrows);
         DrawArrow(AreaCharacterSheetSchemesLayout.DownArrowArt, AreaSheetScrollBar.Part.Down, bar.DownArrow, arrows);
     }
