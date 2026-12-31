@@ -1,6 +1,6 @@
 # A stun on a hero lying in a conscious knock-down (ARC-COMBAT-6881)
 
-2026-12-31, F1: follows from GT31, GT36 and GT37 e of the [goal table](../../architecture/goal-table.md) and [R6878-2, R6878-3](ARC-COMBAT-6878.md); no new reading, nothing run.
+2026-12-31, F1: follows from GT31, GT36 and GT37 e of the [goal table](../../architecture/goal-table.md) and [R6878-2, R6878-3](ARC-COMBAT-6878.md); for R6881-2 the independent review read 0x4357B0, 0x424070, 0x44E2C0 and 0x42B090 in the decompiled C. Nothing run.
 Source: [#6881](https://github.com/Simarglok/arcanum-steamwoven/issues/6881). Prose and addresses only.
 
 | ID | Function (address) | Original 1.0.7.4 | Verdict |
