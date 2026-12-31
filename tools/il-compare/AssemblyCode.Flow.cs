@@ -103,13 +103,15 @@ internal sealed partial class AssemblyCode
                 .Select(Number).Where(n => n > 0).Distinct().Select(n => method.Code.ParameterName(method.Handle, n)) : []];
 
         /// <summary>Whether an argument is an object of the class in focus, by its own type, one above or below it or the bound of a type parameter, or a list of them.</summary>
-        private bool IsOne(Method method, string type)
+        private bool IsOne(Method method, string type, HashSet<string>? asked = null)
         {
             var (name, parts) = Ports.Parts(Bare(type));
+            asked ??= [];
+            // A type parameter may be bound by itself.
             if (name.StartsWith("!!", StringComparison.Ordinal))
-                return method.Code._md.GetMethodDefinition(method.Handle).GetGenericParameters().Select(method.Code._md.GetGenericParameter).Where(p => name == $"!!{p.Index}")
-                    .SelectMany(p => p.GetConstraints()).Any(c => IsOne(method, method.Code._names.Type(method.Code._md.GetGenericParameterConstraint(c).Type)));
-            return name == focus || Bases.Contains(name) || (_family ??= [.. AllBelow(focus)]).Contains(name) || parts.Any(p => IsOne(method, p));
+                return asked.Add(name) && method.Code._md.GetMethodDefinition(method.Handle).GetGenericParameters().Select(method.Code._md.GetGenericParameter).Where(p => name == $"!!{p.Index}")
+                    .SelectMany(p => p.GetConstraints()).Any(c => IsOne(method, method.Code._names.Type(method.Code._md.GetGenericParameterConstraint(c).Type), asked));
+            return name == focus || _types.ContainsKey(name) && Bases.Contains(name) || (_family ??= [.. AllBelow(focus)]).Contains(name) || parts.Any(p => IsOne(method, p, asked));
         }
         private HashSet<string>? _family;
 
@@ -677,7 +679,7 @@ internal sealed partial class AssemblyCode
                             Change(value, label, change.Deep);
                         }
                         foreach (var kept in summary.Kept.ToArray().GroupBy(k => k.Into).Where(k => k.Key != "static")) Keep(kept.Key == "0" ? on : given.ElementAtOrDefault(int.Parse(kept.Key) - 1) ?? None, kept.SelectMany(k => Named(k.What)), told: kept.Key == "0" && Tells(callee, on));
-                        foreach (var (into, field, what, late) in summary.Left.ToArray().Where(l => l.Into == "static" ? callee.Type == flow.Focus : Tells(callee, on)))
+                        foreach (var (into, field, what, late) in summary.Left.ToArray().Where(l => l.Into == "static" ? callee.Type == flow.Focus || flow.Bases.Contains(callee.Type) : Tells(callee, on)))
                             Leave(into, field, Named(what), late || _here == int.MaxValue);
                         back.UnionWith(summary.Returned.ToArray().SelectMany(Named));
                         if (summary.Fresh) { back.Add(new(site)); Put(Cell(site, "*"), summary.Inside.ToArray().SelectMany(Named)); }

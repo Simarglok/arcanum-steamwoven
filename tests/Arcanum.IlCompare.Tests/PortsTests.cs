@@ -125,12 +125,23 @@ public sealed partial class PortsTests
 
     [TestMethod]
     [DataRow("private static IPort? _s; public static void Run(IPort port) => _s = port;", DisplayName = "in a static field of the base")]
+    [DataRow("private static IPort? _s; public static void Run(IPort port) => Put(port); private static void Put(IPort port) => _s = port;", DisplayName = "in a static field of the base by a method it calls")]
     [DataRow("private int _n; private IPort? _o; public static void Run(Up up, IPort port) => up._o = port;", DisplayName = "in an object by the type of the base")]
     public void What_a_static_method_of_the_base_class_keeps_counts(string members)
     {
         using var code = Fixture.Code([new("A.cs", $"{Ports}public class Up {{ {members} }} public sealed class Part : Up {{ }}")]);
         var report = new Ports([code], Path.GetTempPath()).Report("Game.Part", 10);
         Assert.AreEqual((3, 0), Both(report), string.Join('\n', report));
+    }
+
+    [TestMethod]
+    [DataRow("public interface INode<T> { void Hold(IPort p); }", "public static void Run<T>(T node, IPort port) where T : INode<T> => node.Hold(port);", DisplayName = "a type parameter bound by itself")]
+    [DataRow("", "public static void Run(System.IO.MemoryStream node, IPort port) => node.BeginRead([], 0, 0, _ => port.Revise(), null);", DisplayName = "an object of a base class of another library")]
+    public void What_goes_into_an_object_of_another_class_is_passed(string others, string members)
+    {
+        using var code = Fixture.Code([new("A.cs", $"{Ports}{others} public class Part : System.IO.MemoryStream {{ {members} }}")]);
+        var report = new Ports([code], Path.GetTempPath()).Report("Game.Part", 10);
+        Assert.Contains($"  passed, 3 by Run(port): IPort: {Kept}", report, string.Join('\n', report));
     }
 
     /// <summary>A static class is never made: all it is given comes with calls of its static methods.</summary>
