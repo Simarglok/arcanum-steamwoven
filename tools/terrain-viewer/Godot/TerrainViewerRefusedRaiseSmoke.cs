@@ -38,7 +38,7 @@ public partial class ViewerToolsApp
                 Require(session.QueryCompanion(entity).Standing == CompanionStanding.Free, $"{mode}: the full party refuses it");
                 Require(mode == RuleMode.Original ? said.Count == 0 : said.SequenceEqual([new LoyaltyLines(2700, 2799)]), $"{mode}: what it said: {string.Join(",", said)}");
                 SyncAreaCombatBodies();
-                Require(session.QueryParty().Followers.All(f => f.Entity != entity), $"{mode}: the party order does not hold it");
+                Require(session.QueryParty().FollowersWithDead.All(f => f.Entity != entity), $"{mode}: the party order does not hold it");
                 Require(AreaAiHostNow() is { } now && now.Tile(entity) is not null && now.Leader(entity) is null, $"{mode}: the AI host has it, without a leader");
                 if (capture is not { Length: > 0 }) continue;
                 _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);

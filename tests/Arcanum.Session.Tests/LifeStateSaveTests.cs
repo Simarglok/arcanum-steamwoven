@@ -128,7 +128,7 @@ public sealed class LifeStateSaveTests
             if (experience.Npcs.TryGetValue(Wolf, out _)) found++;
             if (reactions.Records.ContainsKey(Wolf) && reactions.Get(Wolf).Remembered == 40) found++;
             if (danger.Get(Wolf).Focus is not null && danger.Records.Count == 1 && danger.LinkMaps.ContainsKey(Wolf)) found++;
-            if (party.Order[0] == Virgil && party.Records.ContainsKey(Virgil) && party.NpcFollowersOf(Wolf) is { Count: 1 } && party.NpcLed.ContainsKey(Dog)) found++;
+            if (party.OrderWithDead[0] == Virgil && party.Records.ContainsKey(Virgil) && party.NpcFollowersOf(Wolf) is { Count: 1 } && party.NpcLed.ContainsKey(Dog)) found++;
         }
 
         // Read once before, so nothing is made for the first time in the measured run; a collection first, so a background one cannot end inside it.

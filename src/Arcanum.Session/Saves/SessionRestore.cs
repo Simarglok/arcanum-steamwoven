@@ -231,8 +231,8 @@ internal static partial class SessionRestore
     private static GameSessionFailure ImportParty(SessionPartyState saved, GameSessionLimits limits, out PartyDomain party)
     {
         party = new();
-        if (saved.Followers.Count + saved.Others.Count > limits.MaxCompanions) return GameSessionFailure.BudgetExceeded;
-        foreach (var record in saved.Followers)
+        if (saved.FollowersWithDead.Count + saved.Others.Count > limits.MaxCompanions) return GameSessionFailure.BudgetExceeded;
+        foreach (var record in saved.FollowersWithDead)
         {
             if (!SessionValidation.Entity(record.Entity) || record.Standing != CompanionStanding.Following || record.Jilted ||
                 !CompanionLoyaltyRules.IsValid(record.Loyalty)) return GameSessionFailure.InvalidCompanion;

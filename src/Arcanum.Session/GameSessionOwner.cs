@@ -34,6 +34,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     private readonly SessionMapChanges _maps;
     private readonly Story _story;
     private readonly PartyDomain _party;
+    private readonly FollowerArrays _followers;
     private readonly InventoryDomain _inventory;
     private readonly EquipmentDomain _equipment;
     private readonly EffectDomain _effects;
@@ -114,7 +115,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         _restocks = new(_core, clock, frame, events, inventory, _restockPlans, this);
         _frame = frame;
         _clock = clock; _flags = flags; _flagView = new(flags); _limits = limits; _maps = maps;
-        _story = story; _party = party; _hero = hero; _inventory = inventory; _equipment = equipment; _effects = effects;
+        _story = story; _party = party; _followers = new(party, NpcDead); _hero = hero; _inventory = inventory; _equipment = equipment; _effects = effects;
         _experience = experience; _advancement = advancement; _life = life; _reactions = reactions;
         _combat = combat;
         _lighting = lighting;
@@ -200,7 +201,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         owner.RestoreGoalSteps(read.Goals);
         owner.MarkEncumbranceOfRestore();
         // GQ7 B (GR36): the saved map opens; the Original setting forgets the links to objects that are not there (ARC-DEV-095).
-        owner.ApplyOpenMapLinkRule(saved.Actor.Map, owner._party.Order);
+        owner.ApplyOpenMapLinkRule(saved.Actor.Map, owner._followers.Hero);
         owner.MarkHotkeyPlaces();
         GameSessionTrace.Recorder?.Opened(owner, restored: true);
         return new(owner, GameSessionFailure.None, ClockFailure.None, GlobalFlagReason.None);
@@ -296,9 +297,9 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         var mapOpens = placement.Map != _actor.Map;
         _actor = placement;
         // ARC-DEV-103 (K1 §3.1): the map the hero left closes, and its residency with it.
-        if (mapOpens) { _residency = null; _sectors = null; _pendingHistory = null; CloseGoalMap(_party.Order); }
+        if (mapOpens) { _residency = null; _sectors = null; _pendingHistory = null; CloseGoalMap(_followers.Hero); }
         // GQ7 B (GR36): a placement on another map opens it too (ARC-DEV-095); the party arrives with the hero.
-        if (mapOpens) ApplyOpenMapLinkRule(placement.Map, _party.Order.ToArray());
+        if (mapOpens) ApplyOpenMapLinkRule(placement.Map, _followers.Hero);
         return Changed();
     }
 
@@ -563,7 +564,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         if (actorChanged) _actor = actor!.Value;
         // ARC-MAGIC-050 (FM1, FM3): the followers that travel are whole objects of the destination now, a created critter among them.
         if (mapOpens && transfer is not null) RehomeCreatedCritters(transfer.Travelling, _actor.Map, _actor.Cell);
-        if (mapOpens) { _residency = null; _sectors = null; _pendingHistory = null; CloseGoalMap(transfer?.Travelling ?? _party.Order); }
+        if (mapOpens) { _residency = null; _sectors = null; _pendingHistory = null; CloseGoalMap(transfer?.Travelling ?? _followers.Hero); }
         foreach (var change in effective)
         {
             if (change.Value is { } value) _maps.Set(change.Map, change.Key, value);
@@ -571,7 +572,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         }
         // GQ7 B (GR36): the map the hero arrives on opens; the Original setting forgets the links to objects that are not there, the group that
         // travels with the hero (it arrives together) excepted. After the edits, which may record who stands away now (ARC-DEV-095).
-        if (actorChanged && mapOpens) ApplyOpenMapLinkRule(_actor.Map, transfer?.Travelling ?? _party.Order.ToArray());
+        if (actorChanged && mapOpens) ApplyOpenMapLinkRule(_actor.Map, transfer?.Travelling ?? _followers.Hero);
         return Changed();
     }
 
@@ -811,8 +812,8 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         return _party.Get(entity);
     }
 
-    /// <summary>Detached copy of the party: the follower array in order, then waiting and flagged free NPCs.</summary>
-    public SessionPartyState QueryParty() { ThrowIfDisposed(); return _party.Capture(); }
+    /// <summary>Detached copy of the party: the follower array in order (the living, <see cref="SessionParty.Followers"/>), then waiting and flagged free NPCs.</summary>
+    public SessionParty QueryParty() { ThrowIfDisposed(); return new(_party.Capture(), NpcDead); }
 
     /// <summary>
     /// Dialog <c>JO force node</c> (ARC-RES-024 C1, C5): runs the follow check with the charisma limit ignored when
@@ -1786,7 +1787,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
     private GameSessionFailure MoveFollowerEvents(SessionMapId to, IReadOnlyCollection<string>? travelling = null)
     {
         if (to == _actor.Map) return GameSessionFailure.None;
-        var followers = (travelling ?? _party.Order).ToHashSet(StringComparer.Ordinal);
+        var followers = (travelling ?? _followers.Hero).ToHashSet(StringComparer.Ordinal);
         // ARC-MAGIC-2400 (BC10, TL33): the recharge events of the items that travel with the PC go too; the others stay parked on the map left.
         var items = TravellingRechargeItems(followers);
         var failure = _events.Relocate(_actor.Map.RuntimeMap, to.RuntimeMap, entity => followers.Contains(entity.Code) || items.Contains(entity.Code), SessionEventKinds.MovesWithNpc).Failure;
@@ -1866,7 +1867,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         // ARC-SCRIPT-1136 (CF9): the join (0x45DE90) neither tests nor clears the WAIT bit itself, so a free NPC that carries the flag joins with it. An NPC that already has the PC as leader is left first
         // (0x45DFC0 runs the forced unwait 0x4AA8C0), which clears the bit: a follower or waiting NPC joining again loses it, and so does a follower of an NPC (ARC-WORLD-2116: its flag is a wait under that leader).
         var next = current with { Standing = CompanionStanding.Following, Forced = forced, Jilted = false, WaitFlag = !clearWait && current.Standing == CompanionStanding.Free && current.WaitFlag && !_party.NpcLed.ContainsKey(current.Entity) };
-        var order = _party.Order;
+        var order = _party.OrderWithDead;
         if (next == current && order.Count > 0 && order[^1] == current.Entity)
             return new(GameSessionDisposition.NoChange, GameSessionFailure.None, consent, new(_identity, _revision));
         if (!_party.Records.ContainsKey(current.Entity) && _party.Records.Count >= _limits.MaxCompanions)
@@ -2374,7 +2375,7 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
         }
         // OL25, ARC-AI-1312 (VA15, VAG1; 0x4AA1B0 → 0x4AA8C0 with force 1): the kill notification unwaits the NPC: its wait timers go and a waiting companion joins its leader again.
         var npcDied = outcome.Events.HasFlag(LifeEvents.Died) && !target.IsHero && !deathStopped;
-        if (npcDied) ForceUnwaitOnDeath(target.Entity!);
+        if (npcDied) { ForceUnwaitOnDeath(target.Entity!); LeaveOnDeath(target.Entity!); }
         // ARC-AI-1134 (DY3, 0x45DA20 after the death time): the NPC's combat focus (0x11B) := the killer, whatever its danger state; the kill notification follows the commit below.
         var killedBy = killer ?? damageStep?.Parties.Killer;
         // ARC-MAGIC-1146 (0x45ED70, before the focus write in the original): the Combat-Focus Wipe event, ten game minutes on.

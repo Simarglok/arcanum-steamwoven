@@ -2603,6 +2603,16 @@ public sealed class AreaAiFollowerTests
     }
 
     [TestMethod]
+    public void A_dead_companion_has_no_share_in_the_draw_of_the_comment_and_is_not_in_the_party_the_flee_test_counts()
+    {
+        var (session, host, _, _, companion) = Open();
+        CollectionAssert.AreEqual(new[] { companion }, host.Followers(AiSchedulerRules.Pc).ToArray());
+        Assert.AreEqual(GameSessionDisposition.Changed, session.Kill(session.Version, SessionLifeTarget.Critter(companion, new LifeFacts(), LifeState.Unharmed)).Disposition);
+        Assert.IsTrue(Enumerable.Range(0, 100).All(_ => host.AttackEnded(HitFacts()) is null));
+        Assert.AreEqual(0, host.Followers(AiSchedulerRules.Pc).Count);
+    }
+
+    [TestMethod]
     public void A_hit_that_takes_a_follower_from_a_fifth_of_its_hit_points_or_more_to_below_makes_it_say_the_near_death_line()
     {
         var (_, host, _, enemy, companion) = Open();

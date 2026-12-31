@@ -235,7 +235,7 @@ public sealed class TempusFugitSpeedTests
 
     // ARC-AI-1312 (VA15, VAG1): the kill notification's forced unwait of a waiting companion is a join too, so the leader's flag is copied again.
     [TestMethod]
-    public void The_death_of_a_waiting_companion_joins_it_again_and_copies_the_leaders_flag()
+    public void The_death_of_a_waiting_companion_joins_it_again_and_leaves_it_without_the_leaders_flag()
     {
         using var owner = Owner();
         Hold(owner, Hero);
@@ -244,7 +244,7 @@ public sealed class TempusFugitSpeedTests
         Assert.IsFalse(Holds(owner, Bear));
         Assert.AreEqual(GameSessionDisposition.Changed, owner.Kill(owner.Version, SessionLifeTarget.Critter(Bear, new LifeFacts(), LifeState.Unharmed)).Disposition);
         Assert.AreEqual(CompanionStanding.Following, owner.QueryCompanion(Bear).Standing);
-        Assert.IsTrue(Holds(owner, Bear));
+        Assert.IsFalse(Holds(owner, Bear), "the forced unwait copies the flag and the forced leave after it (0x45DA20, 0x45E040, 0x459EA0) clears it");
     }
 
     [TestMethod]

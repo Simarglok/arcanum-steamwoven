@@ -39,26 +39,40 @@ public readonly record struct SessionCompanion(string Entity, CompanionStanding 
 public readonly record struct SessionNpcFollower(string Entity, string Leader, bool Forced);
 
 /// <summary>
-/// Saved party state: the PC's follower array in order, then the other recorded NPCs (waiting, or free with a flag)
+/// Saved party state: the PC's followers in order, the dead included, then the other recorded NPCs (waiting, or free with a flag)
 /// in ordinal entity order, then (ARC-WORLD-1840) the followers of leaders that are not the hero: grouped by leader in ordinal leader order, each leader's array in its order.
 /// </summary>
-public sealed class SessionPartyState
+public class SessionPartyState
 {
-    internal SessionPartyState(SessionCompanion[] followers, SessionCompanion[] others, SessionNpcFollower[]? npcLed = null)
+    internal SessionPartyState(SessionCompanion[] followersWithDead, SessionCompanion[] others, SessionNpcFollower[]? npcLed = null)
     {
-        Followers = Array.AsReadOnly(followers);
+        FollowersWithDead = Array.AsReadOnly(followersWithDead);
         Others = Array.AsReadOnly(others);
         NpcLed = Array.AsReadOnly(npcLed ?? []);
     }
 
-    public IReadOnlyList<SessionCompanion> Followers { get; }
+    /// <summary>
+    /// The followers in join order with the dead among them: the death takes one out of the original's array and leaves it only its leader (0x45DA20, ledger CW12), and the session remembers that leader by the place it keeps here.
+    /// For what means the dead too: a save, the raise, the bodies. Who is in the party is <see cref="SessionParty.Followers"/>.
+    /// </summary>
+    public IReadOnlyList<SessionCompanion> FollowersWithDead { get; }
     public IReadOnlyList<SessionCompanion> Others { get; }
 
     /// <summary>ARC-WORLD-1840: the followers of NPC leaders (see the class).</summary>
     public IReadOnlyList<SessionNpcFollower> NpcLed { get; }
 
     /// <summary>The followers in the order that are not forced, the dead ones included; what counts against the max followers is <see cref="GameSessionOwner.QueryCountedFollowers"/>.</summary>
-    public int NonForcedFollowers => Followers.Count(companion => !companion.Forced);
+    public int NonForcedFollowers => FollowersWithDead.Count(companion => !companion.Forced);
+}
+
+/// <summary>The party as the session holds it now (<see cref="GameSessionOwner.QueryParty"/>).</summary>
+public sealed class SessionParty : SessionPartyState
+{
+    internal SessionParty(SessionPartyState state, Func<string, bool> dead) : base([.. state.FollowersWithDead], [.. state.Others], [.. state.NpcLed]) =>
+        Followers = Array.AsReadOnly(state.FollowersWithDead.Where(companion => !dead(companion.Entity)).ToArray());
+
+    /// <summary>The hero's follower array as the original has it (field 0xF1, read by 0x4411C0): the direct followers in join order, without the waiting ones and without the dead.</summary>
+    public IReadOnlyList<SessionCompanion> Followers { get; }
 }
 
 /// <summary>
@@ -123,8 +137,8 @@ internal sealed class PartyDomain
     private readonly Dictionary<string, List<string>> _npcArrays = new(StringComparer.Ordinal);
     private readonly Dictionary<string, SessionNpcFollower> _npcLed = new(StringComparer.Ordinal);
 
-    /// <summary>The hero's followers in join order.</summary>
-    internal IReadOnlyList<string> Order => _order;
+    /// <summary>The hero's followers in join order, the dead among them (<see cref="SessionPartyState.FollowersWithDead"/>); the original's array is <see cref="GameSessionOwner.QueryFollowers"/>.</summary>
+    internal IReadOnlyList<string> OrderWithDead => _order;
     internal IReadOnlyDictionary<string, SessionCompanion> Records => _records;
     /// <summary>Counts the changes of the party, for a reader that asks each frame whether it changed; it is no state of the game and is not saved.</summary>
     internal long Revision { get; private set; }
@@ -148,7 +162,7 @@ internal sealed class PartyDomain
             .OrderBy(record => record.Entity, StringComparer.Ordinal).ToArray(),
         _npcArrays.OrderBy(pair => pair.Key, StringComparer.Ordinal).SelectMany(pair => pair.Value.Select(entity => _npcLed[entity])).ToArray());
 
-    /// <summary>ARC-WORLD-1840: the followers of a leader that is not the hero, in join order; null for one that leads nobody.</summary>
+    /// <summary>ARC-WORLD-1840: the followers of a leader that is not the hero, in join order, the dead and the waiting among them; null for one that leads nobody.</summary>
     internal IReadOnlyList<string>? NpcFollowersOf(string leader) => _npcArrays.GetValueOrDefault(leader);
     /// <summary>The record of each follower whose leader is not the hero.</summary>
     internal IReadOnlyDictionary<string, SessionNpcFollower> NpcLed => _npcLed;

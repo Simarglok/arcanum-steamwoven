@@ -27,7 +27,7 @@ public static class AreaRecordedPlaces
     /// <summary>The same of a save that was read and not yet restored.</summary>
     internal static IReadOnlyList<AreaObjectPlace> Of(GameSessionSnapshot save)
     {
-        var party = save.Party.Followers.Concat(save.Party.Others).Where(one => one.Standing != CompanionStanding.Free).Select(one => one.Entity).ToHashSet(StringComparer.Ordinal);
+        var party = save.Party.FollowersWithDead.Concat(save.Party.Others).Where(one => one.Standing != CompanionStanding.Free).Select(one => one.Entity).ToHashSet(StringComparer.Ordinal);
         return Of(SessionNpcPlacement.Places(save.Objects.State).Select(place => (place.Entity, place.Map, place.World)), party.Contains);
     }
 

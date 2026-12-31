@@ -415,7 +415,8 @@ public sealed class NpcLeaderStateTests
         Assert.IsTrue(owner.QueryCompanion(Imp) is { WaitFlag: false });
         Assert.IsNull(owner.QueryWaitTimer(Imp));
         Assert.AreEqual(Mage, owner.QueryLeader(Imp));
-        CollectionAssert.AreEqual(new[] { Imp }, owner.QueryFollowers(Mage).ToArray());
+        CollectionAssert.AreEqual(new[] { Imp }, owner.QueryFollowerTreeWithDead(Mage).ToArray());
+        Assert.AreEqual(0, owner.QueryFollowers(Mage).Count, "the death took it out of the array");
     }
 
     [TestMethod]

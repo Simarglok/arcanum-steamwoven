@@ -179,7 +179,7 @@ public sealed partial class AreaUseScriptHost
                 ? ((Number(row, ObjectFlagsSlot) ?? 0) & DestroyedObjectFlag) == 0 && !NpcOff(_session, _shownMap, obj.Code, Number(row, ObjectFlagsSlot) ?? 0) && _world?.Gone(row) != true
                 : carried.FirstOrDefault(c => c.Entity == obj.Code) is { Row: { } own } one && ((Number(own, ObjectFlagsSlot) ?? 0) & DestroyedObjectFlag) == 0
                     && !Destroyed(_session, one.HomeMap, obj.Code) && !NpcOff(_session, one.HomeMap, obj.Code, Number(own, ObjectFlagsSlot) ?? 0));
-        var followers = FollowersOf(Pc).Where(f => !_session.QueryNpcDead(f.Code) && Here(f)).ToArray();
+        var followers = FollowersOf(Pc).Where(Here).ToArray();
         return followers.Contains(centre) && Place(Pc) is { } hero ? [.. followers, .. CrittersAround(hero).Except(followers)] : followers;
     }
 

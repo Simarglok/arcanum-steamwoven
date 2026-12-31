@@ -128,7 +128,7 @@ public sealed partial class AreaUseScriptHost
         else if (carriedHere || _session.QueryCompanion(obj.Code).Standing != CompanionStanding.Free)
             return ObjectChangePlan.Refuse($"destroy of {obj.Code}, a companion with no tile, is not modelled");
         // The map change does not reach the session's destroy, which unlinks (0x45E180), so a leader or follower of an NPC is left as it is (ARC-SCRIPT-1842).
-        if (_session.QueryLeader(obj.Code) is { } leader && leader != SessionEventKinds.PlayerEntity || _session.QueryFollowers(obj.Code).Count > 0)
+        if (_session.QueryLeader(obj.Code) is { } leader && leader != SessionEventKinds.PlayerEntity || _session.QueryFollowerTreeWithDead(obj.Code).Count > 0)
             return ObjectChangePlan.Refuse($"destroy of {obj.Code}, which leads or follows an NPC, is not modelled");
         // The destroy script of an NPC placed on the shown map runs first; one carried from another map has no row here to run it on (ledger TD2, CC1, ARC-SCRIPT-2963).
         if (carriedHere && LoadedSlot(npc, ScrPoint.Destroy) is { Script: not 0 } own) return ObjectChangePlan.Refuse($"destroy of {obj.Code} runs its destroy script {own.Script}, which is not modelled");

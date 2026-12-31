@@ -4,6 +4,7 @@ using Arcanum.Data.Content;
 using Arcanum.Data.Scripts;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
+using Arcanum.Simulation.Party;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -79,6 +80,29 @@ public sealed class AreaCritterTailScriptTests
         }
         Follow(session, summon);
         Assert.IsTrue(host.HasBadAssociates(host.Pc), "a summoned follower with none of the exclusions");
+        Kill(session, summon);
+        Assert.IsFalse(host.HasBadAssociates(host.Pc)!.Value, "its death took it out of the array");
+    }
+
+    private static Arcanum.Simulation.Combat.LifeFacts Life { get; } = new();
+
+    private static void Kill(GameSessionOwner session, AreaObjectRecord row) => Assert.AreEqual(GameSessionDisposition.Changed,
+        session.Kill(session.Version, SessionLifeTarget.Critter(AreaUseScriptHost.EntityId(row), Life, default)).Disposition);
+
+    /// <summary>A script's list of the hero's followers without the dead one, and with it at the end after its raise.</summary>
+    [TestMethod]
+    public void A_dead_follower_is_in_no_list_of_followers_until_it_is_raised()
+    {
+        using var session = ConversationSessionFixture.CreateWithHero(1);
+        var (first, second) = (Npc(1), Npc(2));
+        var host = Host(session, first, second);
+        Follow(session, first); Follow(session, second);
+        Kill(session, first);
+        CollectionAssert.AreEqual(new[] { Ref(second) }, host.FollowersOf(host.Pc).ToArray());
+        session.RaisedFollowers.Bind(_ => new(null, new(false, PersuasionTraining.None, 8, 0, 1, null, 50, new(-1000, 2001, 2001, 30), 0, 1, 7), null), null);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.Heal(session.Version, SessionLifeTarget.Critter(AreaUseScriptHost.EntityId(first), Life, default),
+            new Arcanum.Simulation.Combat.LifeHeal { Full = true, Resurrect = true }).Disposition);
+        CollectionAssert.AreEqual(new[] { Ref(second), Ref(first) }, host.FollowersOf(host.Pc).ToArray());
     }
 
     [TestMethod]
