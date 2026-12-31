@@ -88,7 +88,7 @@ src/Arcanum.World/Items/AreaContainerLoot.cs	Facts	row	1	never	a container of th
 src/Arcanum.World/Items/AreaContainerLoot.cs	Facts	seed-holder	1	never	a container of the map
 src/Arcanum.World/Items/AreaContainerLoot.cs	Lootable	seed-holder	1	never	a container of the map
 src/Arcanum.World/Items/AreaContainerLoot.cs	MapJunkPile	row	1	never	a junk pile of the map
-src/Arcanum.World/Dialog/AreaConversation.cs	ListenerFacts	snapshot-by-entity	1	right	the map snapshot, else IAreaKnownObjects.Critter
+src/Arcanum.World/Dialog/AreaConversation.cs	ListenerRow	snapshot-by-entity	1	right	the map snapshot, else IAreaKnownObjects.Critter
 src/Arcanum.World/Dialog/AreaConversation.cs	Read	record-of-map	1	right	the map that keeps the speaker, a companion by its home map
 src/Arcanum.World/Dialog/AreaConversation.cs	ValidateStored	record-of-map	1	right	the map that keeps the speaker, a companion by its home map
 src/Arcanum.World/Objects/AreaCreatedCritters.cs	Row	row	2	right	the rows of the created critters
