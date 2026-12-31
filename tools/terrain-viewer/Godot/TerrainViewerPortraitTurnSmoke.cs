@@ -80,6 +80,7 @@ public partial class ViewerToolsApp
             void Closes(string cursor, Func<bool> closed)
             {
                 for (var frame = 0; frame < 20 && !WorldClickInputOpen; frame++) AreaSmokeFrame();
+                if (!HeroInCombatMode) ToggleCombatMode();
                 var (before, ready) = (session.Version, HeroInCombatMode);
                 RightClick();
                 fact($"a right click closes {cursor} and does nothing else", ready && HeroInCombatMode && session.Version == before && closed() && TargetsMatchStack, $"ready {ready}/{HeroInCombatMode} {Seen()}");
@@ -130,6 +131,7 @@ public partial class ViewerToolsApp
             CancelPendingOrder("the smoke ended");
             if (PickPocketArmed) CancelPickPocket("the smoke ended");
             if (session.QueryCombatRound() is not null) session.EndCombatRound(session.Version);
+            if (HeroInCombatMode) ToggleCombatMode();
             Follows();
             for (var frame = 0; frame < 40; frame++) AreaSmokeFrame();
         }
