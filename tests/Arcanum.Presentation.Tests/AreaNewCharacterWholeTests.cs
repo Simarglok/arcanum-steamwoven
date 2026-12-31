@@ -10,7 +10,7 @@ using static Arcanum.Presentation.Tests.AreaNewCharacterTests;
 
 namespace Arcanum.Presentation.Tests;
 
-/// <summary>ARC-WORLD-6849 (ledger CM3, R6849-1): a new character starts at full hit points and fatigue whatever its background raises: the
+/// <summary>A new character (ledger CM3, R6849-1, ARC-WORLD-6849) starts at full hit points and fatigue whatever its background raises: the
 /// editor's draft, the direct start and the opening shop's session.</summary>
 [TestClass]
 public sealed class AreaNewCharacterWholeTests
