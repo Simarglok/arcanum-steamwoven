@@ -178,7 +178,7 @@ internal sealed class ViewerHeroThrow(ViewerScene scene, IHeroThrowPort client, 
     internal bool TryDefaultThrowClick(AreaCombatTarget target) => TryDefaultThrowAt(target.Row, critter: true, target.Entity, starter: false);
 
     /// <summary>
-    /// ARC-COMBAT-2735 (ledger RH2, TW1): the Alt attack on a door, window, container, scenery or wall with a "default throws" weapon wielded: the attack start builds the throw goal with the object's <b>location</b> as for any
+    /// ARC-COMBAT-2735 (ledger RH2, TW1): the Alt attack on a door, window, container or scenery with a "default throws" weapon wielded: the attack start builds the throw goal with the object's <b>location</b> as for any
     /// attacker target, so the click throws at the object's tile and strikes no object unless the line of fire names a blocker. The answer is <see cref="TryDefaultThrowClick"/>'s.
     /// </summary>
     internal bool TryDefaultThrowObjectClick(AreaObjectRecord row, string entity) => TryDefaultThrowAt(row, critter: false, entity, starter: false);

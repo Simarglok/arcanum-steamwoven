@@ -9,7 +9,9 @@ internal sealed class AreaHdFontRaster
     private readonly TextServer _server;
     // Held so that the server's font outlives the object that made it.
     private readonly FontVariation _variation;
-    private readonly Godot.Collections.Array<Rid> _rids;
+    // The one font of the file: the variation names no others to fall back on.
+    private readonly Rid _font;
+    private readonly Godot.Collections.Array<Rid> _fonts;
     private readonly Godot.Collections.Dictionary _features;
 
     private AreaHdFontRaster(TextServer server, FontFile file, int? weight)
@@ -17,9 +19,13 @@ internal sealed class AreaHdFontRaster
         _server = server;
         _variation = new FontVariation { BaseFont = file };
         if (weight is { } set) _variation.VariationOpentype = new() { [(long)server.NameToTag("wght")] = (double)set };
-        _rids = _variation.GetRids();
+        _font = file.FindVariation(_variation.VariationOpentype);
+        _fonts = [_font];
         _features = new() { [(long)server.NameToTag("lnum")] = 1L, [(long)server.NameToTag("liga")] = 0L, [(long)server.NameToTag("clig")] = 0L, [(long)server.NameToTag("kern")] = 0L };
     }
+
+    /// <summary>What a test asks the engine with, beside the reader.</summary>
+    internal (TextServer Server, FontVariation Variation, Rid Font, Godot.Collections.Dictionary Features) EngineForSelfTest => (_server, _variation, _font, _features);
 
     /// <summary>Reads a font file; null when the text server cannot use it.</summary>
     public static AreaHdFontRaster? Open(byte[] data, int? weight)
@@ -46,15 +52,18 @@ internal sealed class AreaHdFontRaster
         var shaped = _server.CreateShapedText();
         try
         {
-            _server.ShapedTextAddString(shaped, text, _rids, size, _features, "en");
+            _server.ShapedTextAddString(shaped, text, _fonts, size, _features, "en");
             _server.ShapedTextShape(shaped);
+            if (_server.ShapedTextGetGlyphCount(shaped) != 1) return null;
+            // The engine gives a glyph only in an array, whose count, index and walk are not safe (ChildNodes). The greatest of one entry is that entry, and asking for it passes the engine a copy on the stack.
+            // Asked of the untyped array: in 4.7.2 the typed one never releases what the engine hands it.
             var glyphs = _server.ShapedTextGetGlyphs(shaped);
-            if (glyphs.Count != 1) return null;
-            var glyph = glyphs[0];
+            var glyph = ((Godot.Collections.Array)glyphs).Max().AsGodotDictionary();
+            GC.KeepAlive(glyphs);
             var index = (int)glyph["index"];
             var font = (Rid)glyph["font_rid"];
             // A character no font has comes back as its placeholder box, with its code as the index and no font.
-            return index == 0 || !_rids.Contains(font) ? null : (index, (double)glyph["advance"], font);
+            return index == 0 || font != _font ? null : (index, (double)glyph["advance"], font);
         }
         finally { _server.FreeRid(shaped); }
     }

@@ -505,6 +505,7 @@ Session,SessionSpell*.cs,Magic
 Session,SessionSpellCasterTrap*.cs,Traps
 Session,SessionThrow*.cs,Combat
 Session,SessionTraitArt.cs,Magic
+Session,SoundDomain.cs,Sound
 Session,SoundRuleProfile.cs,Sound
 Session,SpellRunDomain*.cs,Magic
 Session,StaleGoldHandles.cs,Items
@@ -516,6 +517,8 @@ Session,HolderStocks.cs,Items
 Session,NpcShotSupply.cs,Combat
 Session,Steam*.cs,Launcher
 Session,Story.cs,Story
+Session,TicksWithoutSector.cs,Residency
+Godot,AlwaysRunSettingsStore.cs,Settings
 Godot,AreaActionPointGaugeView.cs,Hud
 Godot,AreaArt*.cs,Interface
 Godot,AreaBar*.cs,Hud
@@ -592,9 +595,12 @@ Godot,AreaWorldMap*.cs,Travel
 Godot,AutomatedPointerGate.cs,Diagnostics
 Godot,BarTurnKeys.cs,Input
 Godot,BugReportLogger.cs,Diagnostics
+Godot,ChildNodes.cs,Rendering
+Godot,ConnectedPads.cs,Pad
 Godot,Diagnostic*.cs,Settings
 Godot,DirectFrameWarm.cs,Hd
 Godot,FateWindow.cs,Character
+Godot,GameSettingsStore.cs,Settings
 Godot,Hd*.cs,Hd
 Godot,HeldImage.cs,Rendering
 Godot,HeroKitTables.cs,Items
@@ -840,4 +846,5 @@ Godot,ViewerSoundTravelMusic.cs,Sound
 Godot,ViewerSoundWorldEvents.cs,Sound
 Godot,ViewerWindows.cs,Interface
 Godot,ViewerWindowMode.cs,Launcher
+Godot,WindowArtWorker.cs,Interface
 Godot,WorldMapHd.cs,Hd

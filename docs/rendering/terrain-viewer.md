@@ -219,8 +219,19 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
   drawables in native memory every frame ([measurement](../research/memory-growth-4590.md),
   [cost of the safe thread](../research/render-thread-cost-4700.md)). The game does not restart, the help of the line says so, and the
   stored value stays (not rewritten), so it applies again on another platform or driver. A macOS start on another driver (for example
-  `--rendering-driver opengl3`, which the engine consumes) restarts with that rendering method and driver named, so the restarted
+  `--rendering-driver vulkan`, which the engine consumes) restarts with that rendering method and driver named, so the restarted
   process does not fall back to Metal.
+  **OpenGL, so every ordinary start on Windows (ARC-RENDER-6655):** the setting is not applied either; the line's help says so and the choice is kept.
+  Godot 4.7.2 crashes there in an empty project with one label too, by two faults of its own (GitHub's Windows machine, 2026-12-31):
+
+  | Driver | End of the restarted game | Cause, read in the engine's 4.7.2 source |
+  | --- | --- | --- |
+  | `opengl3_angle` (Godot's fallback without a usable OpenGL 3.3) | exit code 0xC0000005 after 0.2 s, no window; last line "Error initializing GLAD." | `EGLManager::release_current` does not clear the window it remembers, so `window_make_current` on the rendering thread does nothing and that thread has no OpenGL. Repaired in Godot d912eb5533, in 4.8 |
+  | `opengl3` (a card's own driver; here Mesa's llvmpipe installed as the system's OpenGL driver) | exit code 0xC000001D, a window for about a second; last line "Index p_index = 0 is out of bounds (size() = 0)" | the text server writes new letters into the image that the rendering thread is still uploading ([the same race on Metal](../research/godot-glyph-atlas-thread-4591.md) only logs an error). Reported with an RTX 4070 Ti in [godot#126109](https://github.com/godotengine/godot/issues/126109), open on 2026-12-31 and seen there on 4.8 too |
+
+  So Godot 4.8 ([#3864](https://github.com/Simarglok/arcanum-steamwoven/issues/3864)) alone does not lift this. Not tried by us: a real card on Windows. With
+  `--rendering-method mobile --rendering-driver d3d12` the separate thread ran for 45 s there; no launcher choice leads to that driver. On macOS
+  `opengl3` ended a 200-frame trial without a crash and ANGLE crashed; the race is the engine's, not the system's, so both are refused.
 - **Install from GOG installer…** (ARC-DEV-074, [research](../workflow/packaging.md) option A) is for a player
   without Windows who has the GOG offline installer (`setup_arcanum_….exe`, Inno Setup 5.6.2, one file). It first looks for
   the free `innoextract` tool (zlib licence; `PATH`, then `/opt/homebrew/bin`, `/usr/local/bin`, `/opt/local/bin`,
@@ -1004,7 +1015,7 @@ on the pick of ARC-UI-005.
   session's lock flags and hour, `AreaHoverWindow.LockMessage`) and the hit points `current/maximum` at the right edge
   (`AreaHoverWindow.HitPointText`: the maximum less the damage over `hp_pts + hp_adj`, no clamp; a portal's always, a container's
   and scenery's only without object flag 0x400000), read from the session when the pointer enters the object (the original's draw functions read the values when they run; a hit taken while the pointer stays shows at the next hover, redraw on a change of the same hovered object not traced); a critter by its name, the bars of
-  ARC-UI-020 on the third and fourth lines (235 px, the bar art's width, ARC-UI-2795; the viewer's colours: the bar art 463–466 is not drawn; they follow the
+  ARC-UI-020 on the third and fourth lines (235 px, the bar art's width, ARC-UI-2795; since ARC-UI-6793 in the bar arts 463–466, 665 and 666; they follow the
   critter's life while it stays hovered) and its image (a follower's portrait, ARC-UI-024, else by its flags or race as the
   loot window's; for a hero who detects alignment, spell flag 0x80, the alignment image of six bands instead) and, since ARC-UI-109 ([OH11](../research/ledger/ui-audio.md#hovered-object-arc-ui-057)), a second line (290, 528, 291 × 18): "Level: N" right-aligned and, for an NPC, at the left "Sneak: state" while the hero is concealed (the AI host's sight and hearing checks), else "Alignment: N" for a hero who detects alignment, else "Reaction: R (category)" (level, alignment and the race of the image carry the critter's effects, as the stat getter 0x4B0490 gives them, ARC-UI-5750); a dead critter gets its dead line in red and no bars (`AreaHoverWindow.CritterWindow`, read when the pointer enters the object); and, since ARC-UI-124 ([OH19](../research/ledger/ui-audio.md#hovered-object-arc-ui-057)), with the hero in combat mode and the critter alive, the **combat panel** (0x554830) in place of the image, read when the pointer enters (`AreaCombatPanelLayout`, `AttackChanceRules.Preview`): the bullseye art 582 at (207, 498) and the hit chance of the wielded weapon against the critter, printed `N%` (not clamped above; font art 230, white, centred in a 64-wide rectangle), the effectiveness of its skill less the difficulty of the shared check from where the hero stands (the tile distance and, on the ranged path, the line of fire the attack reads), less the weapon's magick or technology cancel share, 0 for an impossible shot; with a term that made the check harder the number is at the top (215, 507) and one icon of 20 px each stands over the bullseye in six places (weapon too heavy `Pen_MSR` 586, out of range `Pen_Range` 588, distance `Pen_Perception` 587, cover `Pen_Cover` 583, darkness `Pen_Light` 585, injury `Pen_Injury` 584, blocked line `BlockedShot` 845, cancel chance above 20 `Magic-Tech-Penalty` 846, in that order, at most six); without one the label "To Hit:" (`intgame.mes` 20) is centred at (215, 526) and the number under it at (215, 544); a trap's name alone, written at once in the text font, centred in the message window's whole text area (211, 503, 383 × 82) with no icon and no quiet time, never stored (`AreaMessageEntry.TrapName`, [OH23](../research/ledger/ui-audio.md#hovered-object-arc-ui-057)). Since ARC-UI-4072 a world or town map marker's description or note is written the same way (`AreaMessageEntry.Written`, WM59, WM60), and a text as wide as the area or wider is broken at its width, its lines from the left and centred vertically as a block ([OH24](../research/ledger/ui-audio.md#hovered-object-arc-ui-057)); a word too wide to break leaves the text undrawn under the Original rules and is broken by characters under Steamwoven ([rule modes](../world/rule-modes.md#registry)). In a pane mode only the name goes into the pane's text area. A scenery with
   an empty name, a wall and a projectile draw nothing. Leaving the object shows the viewed entry again (Steamwoven's ML7; the
@@ -2499,7 +2510,7 @@ and layout (below), the other windows the project's.
   stages run on the published scene. Known difference: the menu's own music is played through the start scene's session, so it starts when the start map is
   loaded (at New Game) and the main window is silent before; a follow-up is needed to play it without a scene. Smoke: the `menu` stage checks the
   held choices as above, then loads of another map that fail over a scene (`failed-load-over-scene`, ARC-UI-6272: the load window in play and in the main menu, Last Save, the
-  running game whole with a follower, then a load that succeeds), loads that fail before a scene (`failed-load-before-scene`: a damaged save, a map that does not load), and Last Save pressed while
+  running game whole with a follower and the hero off its tile's centre, then a load that succeeds), loads that fail before a scene (`failed-load-before-scene`: a damaged save, a map that does not load), and Last Save pressed while
   no scene stands (`last-save-before-scene`).
 - **Original look (ARC-UI-058,** [plan](../ui/original-windows.md#main-menu-done-arc-ui-058),
   [ledger MW1–MW6](../research/ledger/ui-audio.md#menu-window-art-arc-ui-058); `AreaMenuArtLayout`, `AreaArtFont`, `AreaMenuArtView`):
@@ -2983,23 +2994,27 @@ Accept starts the game, its Back returns to the editor.
 
 - **The kit** (`AreaOpeningKit.Make`, `OpeningKitRules`, OS3, OS4), made from the editor's draft each time the shop opens: the money
   and items of the background the character holds (block 0, 400 gold installed, when no background button was pressed: the shop
-  reads the PC's field), then the clothes for its gender and armour size (men 8065, 8049, 8069; women 8134, 8133, 8135), kept
+  reads the PC's field), then the clothes for its gender and armour size (men 8065, 8049, 8069; women 8134, 8133, 8135), unless one
+  of the background's items is body armour, worn or not and whether or not the race can wear it (five installed backgrounds), kept
   when the draft's wear check allows them in the body-armour slot (`GameSessionOwner.CheckHeroWear`; the art lookup answered
   yes, as the viewer's start answers it), else the size's jacket (8118, 8110, 8126); then crude lockpicks (15178) for any
   pick-locks points and bandages (15179) for any heal points the editor bought. An item whose prototype is missing is skipped,
-  as the original's failed creation; an item with a get or insert-item script, which the transfer to the PC runs, refuses the
-  shop with the reason, as a pre-made kit refuses it. The items keep their prototypes' item flags (the original marks the
-  background's items identified, OS4: not modelled). The generic start reads the prototype files the kit can make once
+  as the original's failed creation; the ammunition entries of one prototype are one item with all their units (ARC-WORLD-6857, ledger AM1;
+  installed only background 71, five entries of 10 bullets); an item with a get or insert-item script, which the transfer to the PC runs, refuses the
+  shop with the reason, as a pre-made kit refuses it. The background's items start identified (OS4,
+  `SessionHeroKitItem.Identified`, the session's identified mark; ARC-WORLD-6851), so the magickal ones of backgrounds 3 and 5 have
+  their own names and prices; the clothes, lockpicks and bandages are not marked. The generic start reads the prototype files the kit can make once
   (`AreaHeroLoad.KitPrototypes`: every background's items, the clothes, jackets, lockpicks and bandages).
 - **The window** lists the kit: the gold, each item's name (the game's text when the names loaded) with its prototype, the
   clothes chosen and the items skipped; Back (left) and Accept (right), the controller's rows Accept and Back. No letters;
   Return accepts, Escape goes back (CM5, MM6).
 - **Accept** (or Return) starts the game with the kit: the session's hero is the new character with the kit's gold and items
   (`AreaNewCharacter.StartHero`, the kit's tables with it), the window's choices and the editor's presses are applied, then the
-  start wields the best weapon and the best body armour, each only into an empty slot (`AreaNewCharacter.WieldStart`,
+  start wields the best weapon and the best body armour (its wield scripts run by the shop's item script host, as the armour of
+  backgrounds 57 and 58 has some; without a shop such an item stays in the pack), each only into an empty slot (`AreaNewCharacter.WieldStart`,
   `GameSessionOwner.WieldStartBest`, the original's 0x5412E0, OS5; the art lookup and insert check answered yes); no other
-  slot, unlike a pre-made hero's start, which wields every slot (WB1–WB8). The suit is worn unless it has a move script or item
-  spells (then it stays in the pack, as the best-items policy keeps such an item).
+  slot, unlike a pre-made hero's start, which wields every slot (WB1–WB8). An item with item spells
+  stays in the pack, as the best-items policy keeps it.
 - **Back** (or Escape) returns to the editor with the same draft: every point spent before the shop can still be taken back
   down to the character's start (the original reopens the editor on the snapshot it took when the character was made, CM4, OS6;
   owner decision 2026-10-28: points stay free until the game starts, in both rule modes). The kit goes; the next opening makes

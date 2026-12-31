@@ -63,7 +63,14 @@ public static class AreaAiAssembly
         ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(map); ArgumentNullException.ThrowIfNull(group); ArgumentNullException.ThrowIfNull(companions);
         var party = session.QueryParty();
         return [.. party.Followers.Concat(party.Others.Where(o => o.LedByPc)).Select(f => f.Entity)
-            .Where(f => !group.Contains(f) && (!map.TryGetRow(f, out var r) || !companions.Contains(r.Key)) && WorldAssembly.Leads(session, f)).Order(StringComparer.Ordinal)];
+            .Where(f => !group.Contains(f) && (!map.TryGetRow(f, out var r) || !companions.Contains(r.Key) || Beyond(f)) && WorldAssembly.Leads(session, f)).Order(StringComparer.Ordinal)];
+
+        // One that stands on this map outside the loaded window: the group keeps its row out of the scene, as that of one on another map, but it is still a live critter of the map.
+        bool Beyond(string f)
+        {
+            var here = new SessionMapId(map.RuntimeMap);
+            return !AreaUseScriptHost.Destroyed(session, map.RuntimeMap, f) && !AreaCompanionPlacement.StandsElsewhere(session, here, f) && AreaCompanionPlacement.StandingCell(session, here, f) is not null;
+        }
     }
 
     /// <summary>What the game and the quest kit answer the same way over <paramref name="live"/>; the caller puts it into the scene it builds.</summary>
@@ -80,11 +87,12 @@ public static class AreaAiAssembly
         var companions = new CompanionCells(chart);
         return new AreaAiSharedPorts
         {
-            // ARC-DEV-209 (MIG14 S3, GT49): the walkers' opener goals run over the shown map's door host; the closed portals a step crosses are read from its T0 assessment.
+            // ARC-DEV-209 (MIG14 S3, GT49): the walkers' opener goals run over the shown map's door host; the door a step crosses is read from its T0 assessment.
             DoorWorld = () => live.Doors,
             // ARC-SCRIPT-2860 (UL3): a walker's step test asks a portal's unlock script with that walker as the triggerer.
             PassagesOf = walker => live.Portals is { } portals && live.Session is { } shown ? passages.Of(portals, shown, walker) : null,
-            ClosedPortalsOf = step => live.Portals is { } portals && live.Session is { } shown ? [.. portals.CrossedClosed(shown, step, open: true).Select(p => p.Entity)] : [],
+            ShutDoorOf = (walker, step) => live.Doors?.FirstShut(step, walker)?.Entity,
+            OpenRestOf = (walker, step) => { if (live is { Portals: { } portals, Session: { } shown, Doors: { } doors }) AreaPortalSteps.OpenRest(portals, shown, doors, step, walker); },
             Companions = () => live.Group is { } now ? companions.Of(now) : [],
             // ARC-AI-1515 (0x4A9650): the follow check of a companion the hero hit reads the conversation state's PC side, as its loyalty step does.
             FollowFacts = entity => live.Group?.Companions.FirstOrDefault(c => c.Entity == entity) is { } companion && live.TalkState is { } state

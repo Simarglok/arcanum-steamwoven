@@ -44,7 +44,7 @@ public partial class ViewerToolsApp
             var hidden = new List<AreaDrawItem>();
             void Apron(bool on)
             {
-                foreach (var item in _canvas.GetChildren().OfType<AreaDrawItem>().Where(item => item.Visible && item.TexturePad > 0))
+                foreach (var item in _canvas.ChildList().OfType<AreaDrawItem>().Where(item => item.Visible && item.TexturePad > 0))
                 { ((ShaderMaterial)item.Material).SetShaderParameter("relight_apron", on); item.QueueRedraw(); }
             }
             async Task<Image> Shot()
@@ -60,7 +60,7 @@ public partial class ViewerToolsApp
                 AreaRelight.SetMode(mode); PushAreaAmbient();
                 for (var i = 0; i < 2; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 Apron(apron);
-                if (alone) foreach (var item in _canvas.GetChildren().OfType<AreaDrawItem>().Where(item => item.Visible && item.TexturePad == 0)) { item.Visible = false; hidden.Add(item); } // roofs, objects and the black over covered tiles
+                if (alone) foreach (var item in _canvas.ChildList().OfType<AreaDrawItem>().Where(item => item.Visible && item.TexturePad == 0)) { item.Visible = false; hidden.Add(item); } // roofs, objects and the black over covered tiles
                 var image = await Shot();
                 if (!apron) Apron(true);
                 return image;
@@ -89,7 +89,7 @@ public partial class ViewerToolsApp
                 var pictures = new List<byte[]>();
                 AreaRelight.SetMode(AreaRelight.Mode.NightAdd); PushAreaAmbient();
                 await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                var channels = _canvas.GetChildren().OfType<AreaDrawItem>().Where(item => item.Visible && item.TexturePad > 0)
+                var channels = _canvas.ChildList().OfType<AreaDrawItem>().Where(item => item.Visible && item.TexturePad > 0)
                     .Select(item => (item.Ambient, item.AmbientRight, item.WeightAmbient, item.Lattice, item.Carried)).Distinct().ToArray();
                 foreach (var channel in channels)
                 {
@@ -141,7 +141,7 @@ public partial class ViewerToolsApp
                     using var cutImage = await Read(AreaRelight.Mode.NightAdd, apron: false);
                     using var againImage = await Read(AreaRelight.Mode.NightAdd);
                     var seamless = await Seamless();
-                    foreach (var item in _canvas.GetChildren().OfType<AreaDrawItem>().Where(item => item.Visible)) { item.Visible = false; hidden.Add(item); }
+                    foreach (var item in _canvas.ChildList().OfType<AreaDrawItem>().Where(item => item.Visible)) { item.Visible = false; hidden.Add(item); }
                     using var emptyImage = await Shot();
                     var (chunks, layered) = (_canvas.AreaChunkCount, _canvas.AreaChunkSplit);
                     if (keep && step == 0)

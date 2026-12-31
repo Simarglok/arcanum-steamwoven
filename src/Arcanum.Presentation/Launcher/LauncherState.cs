@@ -30,8 +30,8 @@ public sealed record LauncherState(LauncherScreen Screen, AreaGameSettings Game)
     /// <summary>Null for a run that looks for no build.</summary>
     public LauncherUpdateScreen? Update { get; init; }
     public ViewerBuildInfo Build { get; init; } = ViewerBuildInfo.Source;
-    /// <summary>The separate drawing thread is not used on this system.</summary>
-    public bool ThreadIgnored { get; init; }
+    /// <summary>Why the separate drawing thread is not used on this system (<see cref="RenderThreadRestart.Refusal"/>); null where it is.</summary>
+    public string? ThreadRefusal { get; init; }
     public IReadOnlyList<LauncherFontChoice> Fonts { get; init; } = [];
     /// <summary>The launcher's own list of folders while it is open.</summary>
     public LauncherFolderList? Folders { get; init; }

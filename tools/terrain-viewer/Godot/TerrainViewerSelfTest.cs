@@ -206,6 +206,11 @@ public static partial class TerrainViewerSelfTest
             await AssertAreaSheetAsync(host);
             Stage("AreaLogbook");
             await AssertAreaLogbookAsync(host);
+            Stage("ChildNodes");
+            AssertChildNodesGiveTheEnginesLists();
+            Stage("EngineArrays");
+            AssertConnectedPadsFollowTheSignal();
+            AssertFontGlyphsAreTheEngines();
             Stage("KeptTexts");
             await AssertKeptTextsFollowTheHdSwitchAsync(host);
             Stage("DialogBoxButtons");

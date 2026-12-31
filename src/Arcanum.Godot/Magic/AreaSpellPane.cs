@@ -102,7 +102,7 @@ public partial class AreaSpellPane : CanvasLayer
 
     private void Rebuild()
     {
-        foreach (var child in _buttons.GetChildren()) child.QueueFree();
+        foreach (var child in _buttons.ChildList()) child.QueueFree();
         var weapon = _weaponShown;
         _weapon.Visible = weapon is { ButtonShown: true } || weapon is { Open: true };
         _weapon.SetPressedNoSignal(weapon is { Open: true });

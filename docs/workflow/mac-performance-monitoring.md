@@ -214,7 +214,7 @@ and, in another, the game:
     "$HOME/Git/arcanum-steamwoven/artifacts/packages/macos-profiling/Arcanum Steamwoven Profiling.app/Contents/MacOS/Arcanum Steamwoven Profiling" --remote-debug tcp://127.0.0.1:6007 -- --skip-startup-movies
 
 The same command works with the launcher's separate rendering thread setting on or off (ARC-DEV-3479). With it on (and not
-ignored, which on macOS Metal it is, [#4696](https://github.com/Simarglok/arcanum-steamwoven/issues/4696)) the game restarts
+ignored, which with Metal it is, [#4696](https://github.com/Simarglok/arcanum-steamwoven/issues/4696), and since 2026-12-31 with OpenGL, ARC-RENDER-6655) the game restarts
 once, and the restart carries over the engine options the engine consumes itself and does not report: `--remote-debug`,
 `--log-file`, `--audio-driver`, `--max-fps`, `--print-fps`, `--disable-vsync`, `--gpu-profile` and `--verbose`. Checked 2026-12-18 from sources (`gl_compatibility`/`opengl3`, setting on): a
 test listener on 6007 accepted two connections, the first process and the restarted one, and the log line

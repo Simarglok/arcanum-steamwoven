@@ -68,7 +68,7 @@ public static partial class TerrainViewerSelfTest
                     viewport.CanvasTransform=new Transform2D(0,new Vector2(zoom,zoom),0,origin);
                     canvas.SetStaticVisibilityForReadback(true); canvas.SetActorVisibilityForReadback(true);
                     canvas.PublishArea(scene.Plan,frames,actor,placement,cache); await Settle();
-                    var order=string.Join(',',canvas.GetChildren().OfType<AreaDrawItem>().Where(node=>node.Visible)
+                    var order=string.Join(',',canvas.ChildList().OfType<AreaDrawItem>().Where(node=>node.Visible)
                         .Select(node=>AreaCompositionFixture.Name(node.Command!)));
                     if (order != item.Order || canvas.AreaVisibleCount != item.Order.Split(',').Length-1
                         || canvas.AreaCulledCount != 0 || cache.AreaCount != canvas.AreaVisibleCount)
@@ -139,7 +139,7 @@ public static partial class TerrainViewerSelfTest
             }
             canvas.ClearScene(); cache.Clear(); await Settle();
             if (cache.Count != 0 || cache.CreatedCount != cache.DisposedCount
-                || canvas.AreaVisibleCount != 0 || canvas.GetChildren().OfType<AreaDrawItem>().Any())
+                || canvas.AreaVisibleCount != 0 || canvas.ChildList().OfType<AreaDrawItem>().Any())
                 throw new InvalidOperationException("AREA_COMPOSITION_OWNERSHIP");
         }
         finally { canvas.ClearScene(); viewport.QueueFree(); }

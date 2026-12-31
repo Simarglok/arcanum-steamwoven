@@ -12,9 +12,9 @@ internal static class AreaMainMenuPanelProbes
     internal static Vector2? QuitButtonCentreForSelfTest(this AreaMainMenuPanel self, bool yes) => self.QuitInArt ? self._dialog.ButtonCentreForSelfTest(yes) : null;
 
     internal static Vector2? ButtonCentreForSelfTest(this AreaMainMenuPanel self, int index) => self.ArtMode ? self._art.ButtonCentreForSelfTest(index) :
-        self._buttons.Visible && self._buttons.GetChildren().OfType<Button>().ElementAtOrDefault(index) is { } button ? button.GetGlobalRect().GetCenter() : null;
+        self._buttons.Visible && self._buttons.ChildList().OfType<Button>().ElementAtOrDefault(index) is { } button ? button.GetGlobalRect().GetCenter() : null;
 
-    internal static IReadOnlyList<string> ButtonsForSelfTest(this AreaMainMenuPanel self) => self.ArtMode ? self._art.LabelsForSelfTest() : self._buttons.Visible ? self._buttons.GetChildren().OfType<Button>().Select(button => button.Text).ToArray() : [];
+    internal static IReadOnlyList<string> ButtonsForSelfTest(this AreaMainMenuPanel self) => self.ArtMode ? self._art.LabelsForSelfTest() : self._buttons.Visible ? self._buttons.ChildList().OfType<Button>().Select(button => button.Text).ToArray() : [];
 
     internal static string HeroForSelfTest(this AreaMainMenuPanel self) => self._browser.Visible ? self._hero.Text : "";
 
@@ -31,12 +31,12 @@ internal static class AreaMainMenuPanelProbes
 
     /// <summary>ARC-UI-013: the options window's controls as "label: value" (ARC-UI-061: the art's when it draws them).</summary>
     internal static IReadOnlyList<string> ControlsForSelfTest(this AreaMainMenuPanel self) => self._optionsArt ? self._art.ControlsForSelfTest() : self._controls.Visible
-        ? self._controls.GetChildren().OfType<HBoxContainer>().Select(row => row.GetChildren().OfType<Label>().ToArray()).Select(labels => $"{labels[0].Text}: {labels[1].Text}").ToArray() : [];
+        ? self._controls.ChildList().OfType<HBoxContainer>().Select(row => row.ChildList().OfType<Label>().ToArray()).Select(labels => $"{labels[0].Text}: {labels[1].Text}").ToArray() : [];
 
     /// <summary>ARC-UI-030: the new-character window's rows as "label: value", then the background text.</summary>
     internal static IReadOnlyList<string> CreationForSelfTest(this AreaMainMenuPanel self) => self._creation.Visible
-        ? [.. self._creation.GetChildren().OfType<HBoxContainer>().Where(row => row.Name.ToString().StartsWith("Creation", StringComparison.Ordinal))
-            .Select(row => row.GetChildren().OfType<Label>().ToArray())
+        ? [.. self._creation.ChildList().OfType<HBoxContainer>().Where(row => row.Name.ToString().StartsWith("Creation", StringComparison.Ordinal))
+            .Select(row => row.ChildList().OfType<Label>().ToArray())
             .Select(labels => $"{labels[0].Text}: {(labels.Length > 1 ? labels[1].Text : self.NameFieldText)}"), self._creationText.Text] : [];
 
     /// <summary>ARC-UI-036: the opening shop's kit text (empty outside the shop).</summary>

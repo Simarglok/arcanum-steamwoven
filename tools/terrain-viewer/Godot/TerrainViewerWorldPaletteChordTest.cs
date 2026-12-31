@@ -212,15 +212,15 @@ public partial class ViewerToolsApp
                 await Click(WorldViewport - new Vector2(40, 40)); Frame();
                 Require(_worldActor.State == actor && _camera.State == camera && _camera.FollowState == follow && !WorldModal, "world LMB acted");
                 SendPaletteChordForSelfTest(); await NextFrameAsync(); await NextFrameAsync();
-                var panel = _worldPanel!.GetChildren().OfType<PanelContainer>().Single(); var rect = panel.GetGlobalRect();
+                var panel = _worldPanel!.ChildList().OfType<PanelContainer>().Single(); var rect = panel.GetGlobalRect();
                 Require(WorldModal && rect.Position.X >= 0 && rect.Position.Y >= 0 && rect.End.X <= size.X && rect.End.Y <= size.Y, $"palette contained rect={rect}");
                 Require(viewport.GuiGetFocusOwner() is LineEdit, "palette field focus");
-                var overlay = (CheckButton)_worldPanel.FindChild("PassabilityOverlay", true, false)!;
+                var overlay = (CheckButton)_worldPanel!.FindChild("PassabilityOverlay", true, false)!;
                 Require(!overlay.Disabled && overlay.ButtonPressed == _passabilityOverlayOn && overlay.IsVisibleInTree(), "overlay checkbox bound to the session state");
                 var summary = (Label)_worldPanel.FindChild("PaletteSummary", true, false)!;
                 Require(summary.Text.StartsWith("Diagnostic summary:", StringComparison.Ordinal), "palette summary");
-                var buttons = _worldPanel.FindChildren("*", "Button", true, false).OfType<Button>().ToArray();
-                var scroll = _worldPanel.FindChildren("*", "ScrollContainer", true, false).OfType<ScrollContainer>().Single();
+                var buttons = _worldPanel.Descendants<Button>().ToArray();
+                var scroll = _worldPanel.Descendants<ScrollContainer>().Single();
                 async Task Press(Button button)
                 {
                     scroll.EnsureControlVisible(button); await NextFrameAsync(); scroll.EnsureControlVisible(button); await NextFrameAsync();

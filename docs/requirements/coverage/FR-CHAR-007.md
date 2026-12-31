@@ -6,7 +6,7 @@ Status: Partial — in the viewer
 
 The gold and items of the pre-made hero's `InvenSource` set in the session inventory, the best items equipped from the start (ARC-WORLD-034).
 
-New character: the opening shop (window 15, ARC-UI-036, checked against the exe OS1–OS6) gives the background's money and items, clothing by gender and armor size (a jacket if the wear check refuses), lockpicks and bandages for points invested; the start equips the best weapon and armor into empty slots;
+New character: the opening shop (window 15, ARC-UI-036, checked against the exe OS1–OS6) gives the background's money and items, clothing by gender and armor size (a jacket if the wear check refuses; neither when the background gives body armour, ARC-WORLD-6850; ammunition is one pile with its units, ARC-WORLD-6857), lockpicks and bandages for points invested; the start equips the best weapon and armor into empty slots;
 
 the set is made anew each time the shop opens, so going back and choosing again does not double it.
 

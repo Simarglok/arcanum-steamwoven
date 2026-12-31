@@ -315,7 +315,7 @@ public static partial class TerrainViewerSelfTest
         static int Differing(byte[] a,byte[] b) => Enumerable.Range(0,a.Length/4).Count(i=>!a.AsSpan(i*4,4).SequenceEqual(b.AsSpan(i*4,4)));
         void Apron(bool on)
         {
-            foreach(var item in canvas.GetChildren().OfType<AreaDrawItem>().Where(item=>item.Visible && item.TexturePad>0))
+            foreach(var item in canvas.ChildList().OfType<AreaDrawItem>().Where(item=>item.Visible && item.TexturePad>0))
             { ((ShaderMaterial)item.Material).SetShaderParameter("relight_apron",on); item.QueueRedraw(); }
         }
         try

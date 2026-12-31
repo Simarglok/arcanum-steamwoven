@@ -178,7 +178,7 @@ public sealed class AreaPortals
     public IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage> Seen(GameSessionOwner session) => new LivePassages(this, session, AreaHeroRunsHost.Hero, runsScripts: false);
 
     /// <summary>ARC-DEV-138 (MIG13 S7): the closed portals a started step crosses and may pass, in the order the step lists them; nothing is written. The caller starts each
-    /// portal's own run (<see cref="AreaDoorHost.Open"/>), whose steps open it in the session. A portal that cannot open (one frame) is not listed.</summary>
+    /// portal's own run (<see cref="AreaDoorHost.Open"/>), whose steps open it in the session. A portal that cannot open (one frame) is not listed, nor a smashed or destroyed one, which bars nothing.</summary>
     public IReadOnlyList<AreaPortal> CrossedClosed(GameSessionOwner session, AreaStepAssessment step) =>
         CrossedClosed(session, step, step?.Disposition == CardinalTraversalDisposition.Open);
 
@@ -189,7 +189,7 @@ public sealed class AreaPortals
         var closed = new List<AreaPortal>();
         if (!open) return closed;
         foreach (var key in step.Portals)
-            if (_portals.TryGetValue(key, out var portal) && Frame(session, portal) == 0 && portal.OpenFrame != 0) closed.Add(portal);
+            if (_portals.TryGetValue(key, out var portal) && Frame(session, portal) == 0 && portal.OpenFrame != 0 && !Broken(session, portal)) closed.Add(portal);
         return closed;
     }
 
@@ -276,13 +276,15 @@ public sealed class AreaPortals
 
     public SessionOpenable Openable(AreaPortal portal) => new(Map, portal.Entity);
 
+    private bool Broken(GameSessionOwner session, AreaPortal portal) =>
+        (session.QueryOpenable(Openable(portal), portal.Baseline).Flags & LockRules.BustedBit) != 0
+        || session.QueryObjectCondition(Map, portal.Entity, Arcanum.Simulation.Combat.DamageableObjectKind.Portal) == SessionObjectCondition.Destroyed;
+
     private AreaPortalPassage Passage(GameSessionOwner session, AreaPortal portal, string walker, bool runsScripts)
     {
         var state = session.QueryOpenable(Openable(portal), portal.Baseline);
         // ARC-COMBAT-008: a door an attack destroyed is gone.
-        if (state.Open || (state.Flags & LockRules.BustedBit) != 0 ||
-            session.QueryObjectCondition(Map, portal.Entity, Arcanum.Simulation.Combat.DamageableObjectKind.Portal) == SessionObjectCondition.Destroyed)
-            return AreaPortalPassage.Open;
+        if (state.Open || Broken(session, portal)) return AreaPortalPassage.Open;
         // ARC-AI-4169 (ledger DN1): a walker that cannot handle portals meets every closed one as a wall (path flag 0x2, 0x43FE00 mode 0x1).
         if (!MayHandle(session, walker)) return AreaPortalPassage.Blocked;
         // ARC-SCRIPT-2860 (UL3): the step test asks the unlock script for the walker before the lock test; 0 blocks the step, a run that did not finish (or no host) leaves the portal's T0 rule.

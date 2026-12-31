@@ -81,14 +81,14 @@ public partial class ViewerToolsApp
                     gauges.Show(shown, panel, false, (null, -7000 - shown.Health));
                     AreaSourceProbe.On = true;
                     AreaSourceProbe.Clear();
-                    foreach (var gauge in new[] { gauges._health, gauges._fatigue }) { gauge.QueueRedraw(); foreach (var child in gauge.GetChildren()) ((CanvasItem)child).QueueRedraw(); }
+                    foreach (var gauge in new[] { gauges._health, gauges._fatigue }) { gauge.QueueRedraw(); foreach (var child in gauge.ChildList()) ((CanvasItem)child).QueueRedraw(); }
                     await frames(2);
                     foreach (var (gauge, liquid) in new[] { (gauges._health, shown.Poisoned ? AreaGameBarLayout.PoisonedVialArt : AreaGameBarLayout.HealthVialArt), (gauges._fatigue, AreaGameBarLayout.FatigueVialArt) })
                     {
                         require(gauge._fillArt is not null && gauge._emptyArt is not null && gauge.FillArt == liquid
                             && SteamwovenKitStore.PartOf(gauge._fillArt) == (kit ? KitGauges.Parts[liquid].Part : null) && SteamwovenKitStore.PartOf(gauge._emptyArt) == (kit ? KitGauges.Parts[AreaGameBarLayout.EmptyVialArt].Part : null),
                             $"[{tag}] the {gauge.Name} at {name} takes its liquid and its glass from {(kit ? "the kit" : "the arts' own frames")}");
-                        var notes = new[] { (CanvasItem)gauge }.Concat(gauge.GetChildren().OfType<CanvasItem>()).SelectMany(view => AreaSourceProbe.Of(view.GetCanvasItem()) ?? []).Where(note => note.Label.StartsWith("gauge.", StringComparison.Ordinal)).ToArray();
+                        var notes = new[] { (CanvasItem)gauge }.Concat(gauge.ChildList().OfType<CanvasItem>()).SelectMany(view => AreaSourceProbe.Of(view.GetCanvasItem()) ?? []).Where(note => note.Label.StartsWith("gauge.", StringComparison.Ordinal)).ToArray();
                         var filled = LifeBarRules.GaugeFill(shown.Fatigue, 100, LifeBarRules.GaugeHeight);
                         // The liquid's picture begins at its level, or in a still vial at the art's lip over it.
                         require(kit ? notes.Any(note => note.Label == KitGauges.Parts[liquid].Part && note.Rect.End.Y == LifeBarRules.GaugeHeight && note.Rect.Size.X == 28 && note.Rect.Size.Y >= filled - .5f && note.Rect.Size.Y <= filled + LifeBarRules.GaugeLip + .5f) : notes.Length == 0,
@@ -102,7 +102,7 @@ public partial class ViewerToolsApp
         }
         else require(false, $"[{tag}] the hero has his vials");
 
-        var bars = new AreaWindowLifeBars();
+        var bars = new AreaWindowLifeBars { Art = panel.ArtFrames };
         panel.AddPart(AreaBarStrip.Bottom, bars);
         try
         {
@@ -123,7 +123,13 @@ public partial class ViewerToolsApp
                     }
                     Same($"the hovered critter's bars at {percent} %{(poisoned ? ", poisoned" : "")}", bars._kitBars._items,
                         [.. Bar(percent, 546 - AreaGameBarLayout.BottomTop, full, empty), .. Bar(100 - percent, 564 - AreaGameBarLayout.BottomTop, KitGauges.FatigueFull, KitGauges.FatigueEmpty)]);
-                    require(bars._health.Visible == !kit && bars._fatigue.Visible == !kit, $"[{tag}] the plain bars {(kit ? "give way to" : "stand without")} the kit's");
+                    // Without the kit the art's own frames stand there, cut in the art's pixels. (ARC-UI-6793)
+                    (int, Rect2, (float, float, float)?)[] own = kit ? [] : [.. Bar(percent, 546 - AreaGameBarLayout.BottomTop, full, empty), .. Bar(100 - percent, 564 - AreaGameBarLayout.BottomTop, KitGauges.FatigueFull, KitGauges.FatigueEmpty)];
+                    var drawn = bars._artBars._items;
+                    require(drawn.Length == own.Length && drawn.Zip(own).All(pair => pair.First.Art == pair.Second.Item1 && pair.First.Texture == panel.ArtFrame(pair.First.Art) && pair.First.Texture.GetSize() == new Vector2(235, 11)
+                        && pair.First.Rect == pair.Second.Item2 && pair.Second.Item3 is var (from, to, _) && pair.First.Part == new Rect2(from, 0, to - from, 11)),
+                        $"[{tag}] the hovered critter's bars at {percent} % are {(kit ? "not " : "")}the arts' own frames: {Said(drawn)}");
+                    require(!bars._health.Visible && !bars._fatigue.Visible, $"[{tag}] the plain bars give way to the pictures");
                     if (percent == 37) await CaptureHudAsync($"gauges-{tag}-hover{(poisoned ? "-poisoned" : "")}", frames);
                 }
         }

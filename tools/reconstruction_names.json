@@ -1,0 +1,14 @@
+{
+  "about": "How a line names the source reconstruction the project does not use (owner decision 2026-10-18). FunctionRegistryTests and tools/docs_check.py both read this list. The expressions must mean the same in .NET and Python; a character class keeps each from matching its own line.",
+  "names": [
+    "(?i:arcanum-c[e])",
+    "(?i:a7ff41[b])",
+    "(?<![A-Za-z0-9_])C[E](?![A-Za-z0-9])",
+    "(?i:\\[c[e]\\])"
+  ],
+  "allowed": {
+    "why": "The original DLG files have an action opcode spelled with the same two letters; the dialog study counts it.",
+    "file": "docs/research/dialog-evidence.md",
+    "keyword": "C[E]:2`"
+  }
+}

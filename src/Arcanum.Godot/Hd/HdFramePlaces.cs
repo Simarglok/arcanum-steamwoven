@@ -135,7 +135,7 @@ internal static class HdFramePlaces
         void Walk(Node node)
         {
             if (node is CanvasItem canvas && Unknown.Remove(canvas.GetCanvasItem())) { Items[canvas.GetCanvasItem()] = new(canvas) { Device = Device(canvas) }; Left.Remove(canvas.GetCanvasItem()); }
-            if (Unknown.Count > 0) foreach (var child in node.GetChildren(true)) Walk(child);
+            if (Unknown.Count > 0) foreach (var child in node.ChildList(true)) Walk(child);
         }
         foreach (var root in Roots) if (GodotObject.IsInstanceValid(root) && root.IsInsideTree()) Walk(root);
         if (Foreign.Count > 4096) Foreign.Clear();

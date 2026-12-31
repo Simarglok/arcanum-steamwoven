@@ -60,6 +60,23 @@ public sealed class EquipBestTests
     }
 
     [TestMethod]
+    public void AKitItemThatStartsIdentifiedIsMarkedSavedAndChosenByItsOwnWorth()
+    {
+        // 0x461F20: a magickal item that is not identified counts 300, whatever its worth; the mark of a background's item (0x4C26F0) shows its 500.
+        var magickal = Offer(2, Coat() with { MagickTechComplexity = 10 }, worth: 500);
+        var plain = Offer(3, Coat(), worth: 400);
+        foreach (var identified in new[] { true, false })
+        {
+            using var owner = CreateWith(HalfElf() with { Kit = [Kit[0], Kit[1] with { Identified = identified }, Kit[2]] });
+            CollectionAssert.AreEqual(new[] { false, identified, false }, new[] { "kit:1", "kit:2", "kit:3" }.Select(owner.QueryItemIdentified).ToArray());
+            using var restored = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
+            CollectionAssert.AreEqual(new[] { false, identified, false }, new[] { "kit:1", "kit:2", "kit:3" }.Select(restored.QueryItemIdentified).ToArray(), "saved and restored");
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.WieldStartBest(owner.Version, Lookup(null, magickal, plain), (_, _, _) => true, Accept).Disposition);
+            CollectionAssert.AreEqual(new[] { (EquipmentSlot.Armor, identified ? "kit:2" : "kit:3") }, Worn(owner), $"identified {identified}");
+        }
+    }
+
+    [TestMethod]
     public void TheNewCharacterStartWieldsOnlyTheWeaponAndBodyArmourIntoEmptySlots()
     {
         // ARC-UI-036 (OS5): the original's menu close 0x5412E0 runs the best-item call for slots 1004 and 1006 only, each only when empty.

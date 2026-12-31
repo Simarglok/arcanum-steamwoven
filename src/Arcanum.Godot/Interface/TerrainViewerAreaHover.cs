@@ -163,9 +163,8 @@ public partial class TerrainViewerApp
             && _canvas?.AreaWallFadeOf(command) is null or AreaWallFade.None
             && spared?.Invoke(command.Identity!.Value) != true, WithUnseen(AreaMovingCommands()));
         if (found is { } undrawn && StandsUndrawn(undrawn)) found = null;
-        // Only a critter is hidden at run time. An item that left its tile is no object of the tile.
-        // The attack on a wall with Alt held in combat mode, when the pick sees through nobody, is the viewer's own: the original's masks refuse a wall there too (R6271-5).
-        return mask == 0 || found is { } body && index.Row(body).Type is var type && type != AreaHoverIndex.NpcType && (type != AreaHoverIndex.WallType || HeroInCombatMode && spared is null) ? found
+        // Only a critter is hidden at run time, and only a wall is refused by its type (R6271-5). An item that left its tile is no object of the tile.
+        return mask == 0 || found is { } body && index.Row(body).Type is not (AreaHoverIndex.NpcType or AreaHoverIndex.WallType) ? found
             : AreaPointerPick.Settle(found, _areaSession, ShownCastMapNow(), PointedTile(screen), mask,
                 key => index.Contains(key) && _canvas?.AreaHidden?.Contains(key) != true && _areaCompanions?.Absent.Contains(key) != true && spared?.Invoke(key) != true, heroEnds: !HeroInCombatMode);
     }

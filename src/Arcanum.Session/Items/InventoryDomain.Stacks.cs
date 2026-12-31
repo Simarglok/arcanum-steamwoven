@@ -26,6 +26,27 @@ internal sealed partial class InventoryDomain
     /// <summary>A new game begins with this much gold.</summary>
     internal void StartWithGold(int coins) => Gold = coins;
 
+    /// <summary>A new hero begins with the items of its kit, kit:1 the first, an ammunition pile with its units, what the background gave identified. False for a kit no hero can have: too many items, an item of a type or with facts no kit
+    /// holds, ammunition without its units (or units on another item), a second pile of one prototype (the host folds them, <see cref="SessionHeroKitItem.Add"/>).</summary>
+    internal bool StartWithKit(IReadOnlyList<SessionHeroKitItem>? kit, GameSessionLimits limits)
+    {
+        if (kit is null || kit.Count > limits.MaxPcItems) return false;
+        foreach (var item in kit.ToArray())
+        {
+            if (item is null || !Enum.IsDefined(item.Kind.Type) || !StartAdmitted(item.Kind.Type) || !item.Weight.IsValid || (item.Kind.Type == SessionItemType.Ammo) != item.Ammunition is not null) return false;
+            var entity = HeroDomain.KitEntity(Kit.Count);
+            if (item.Ammunition is { } units)
+            {
+                if (!units.IsValid || _ammo.Count >= limits.MaxAmmoRecords || Kit.Any(held => held.Kind.Type == SessionItemType.Ammo && held.Kind.Prototype == item.Kind.Prototype)) return false;
+                AddStack(new(entity, units.AmmoType, units.Units));
+            }
+            Add(new SessionKitItem(entity, item.Kind));
+            Weigh(entity, item.Weight);
+            if (item.Identified) Identify(entity);
+        }
+        return true;
+    }
+
     /// <summary>The hero gets coins.</summary>
     internal void GainGold(int coins) => Gold += coins;
 
@@ -38,13 +59,20 @@ internal sealed partial class InventoryDomain
     // ---- gold piles ----
 
     /// <summary>A new gold pile holds these coins.</summary>
-    internal void AddPile(string entity, int coins) => _piles[entity] = coins;
+    internal void AddPile(string entity, int coins) => SetPile(entity, coins);
 
     /// <summary>Coins are paid out of a pile that held this many; at least one stays (an emptied pile is destroyed).</summary>
-    internal void TakeFromPile(string entity, int held, int coins) => _piles[entity] = held - coins;
+    internal void TakeFromPile(string entity, int held, int coins) => SetPile(entity, held - coins);
 
     /// <summary>Coins join a pile that held this many. Returns what it holds now.</summary>
-    internal int PayIntoPile(string entity, int held, int coins) => _piles[entity] = held + coins;
+    internal int PayIntoPile(string entity, int held, int coins) => SetPile(entity, held + coins);
+
+    private int SetPile(string entity, int coins)
+    {
+        _piles[entity] = coins;
+        _listedFactWrites++;
+        return coins;
+    }
 
     // ---- ammunition ----
 
@@ -53,6 +81,7 @@ internal sealed partial class InventoryDomain
     {
         StackChanging?.Invoke(stack);
         _ammo[stack.Entity] = stack;
+        _listedFactWrites++;
     }
 
     /// <summary>Units are spent or split off a stack; at least one stays (an emptied stack is destroyed).</summary>
@@ -87,9 +116,7 @@ internal sealed partial class InventoryDomain
     /// <summary>A gold pile, an ammunition stack or a key ring is gone, with what it held.</summary>
     internal void ForgetStack(string entity)
     {
-        _ammo.Remove(entity);
-        _piles.Remove(entity);
-        _keyRings.Remove(entity);
+        if (_ammo.Remove(entity) | _piles.Remove(entity) | _keyRings.Remove(entity)) _listedFactWrites++;
     }
 
     // ---- reading ----
@@ -133,7 +160,7 @@ internal sealed partial class InventoryDomain
             last = stack.Entity;
             _ammo[stack.Entity] = stack;
         }
-        var tracked = Pc.Select(item => (item.Entity, item.Kind)).Concat(Made.Select(item => (item.Entity, item.Kind)))
+        var tracked = Kit.Select(item => (item.Entity, item.Kind)).Concat(Pc.Select(item => (item.Entity, item.Kind))).Concat(Made.Select(item => (item.Entity, item.Kind)))
             .Concat(Placed.Select(item => (item.Entity, item.Kind)))
             .Concat(Lists.All.Select(item => (item.Entity, item.Kind)));
         foreach (var (entity, kind) in tracked)

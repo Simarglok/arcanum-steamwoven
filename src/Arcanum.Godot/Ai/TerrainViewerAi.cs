@@ -89,7 +89,7 @@ public partial class TerrainViewerApp
         // walks are read from the group of the moment). ARC-WORLD-119: the host runs the group's companions whether they follow or not,
         // and a group companion's leave ends its own run in the host (AreaAiHost.ObserveLeaves). ARC-COMBAT-4127: the hero's followers
         // outside the group join and leave the host's NPCs while it goes on (AreaAiHost.Reroster).
-        var companions = (_areaCompanions?.Companions.Select(c => c.Key) ?? []).Concat(_areaCompanions?.Absent ?? new HashSet<AreaObjectKey>()).ToHashSet();
+        var companions = _areaCompanions?.HeldRows(session) ?? [];
         var ledOut = AiLedOut(session, map, companions);
         var ledOutNow = string.Join(",", ledOut);
         var windowed = area.Snapshot.Window is not null;
@@ -110,7 +110,7 @@ public partial class TerrainViewerApp
                     var back = regrouped ? kept.Regroup(now) : kept.Reroster(now.Npcs, now.LedOut);
                     _pcOverlay = null; _aiLineOfFire.Clear();
                     var asked = back > 0 ? kept.ScheduleTicks() : 0;
-                    GD.Print($"{(regrouped ? "ARC-COMBAT-4135 ai-host regroup" : "ARC-COMBAT-4127 ai-host reroster")} map={CurrentAreaMap} npcs={kept.Scene.Npcs.Count} led-out={now.LedOut.Count} back={back} ticks-refused={asked}");
+                    GD.Print($"{(regrouped ? "ARC-COMBAT-4135 ai-host regroup" : "ARC-COMBAT-4127 ai-host reroster")} map={CurrentAreaMap} npcs={kept.Scene.Npcs.Count} led-out={now.LedOut.Count} ticks-wanted={back} ticks-refused={asked}");
                 }
                 SyncCreatedCritters(session, kept); return kept;
             }

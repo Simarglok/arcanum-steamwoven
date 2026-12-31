@@ -212,7 +212,7 @@ public partial class LauncherView : Control
         var drawn = (_look, string.Join('\n', facts));
         if (_factsDrawn == drawn) return;
         _factsDrawn = drawn;
-        foreach (var old in _facts.GetChildren()) { _facts.RemoveChild(old); old.QueueFree(); }
+        foreach (var old in _facts.ChildList()) { _facts.RemoveChild(old); old.QueueFree(); }
         _facts.AddThemeConstantOverride("separation", (int)_look.Px(12));
         foreach (var fact in facts)
         {
@@ -233,7 +233,7 @@ public partial class LauncherView : Control
         var drawn = (_look, string.Join('\n', prompts.Select(prompt => string.Join(' ', prompt.Signs) + "|" + prompt.Text)));
         if (_promptsDrawn == drawn) return;
         _promptsDrawn = drawn;
-        foreach (var old in _prompts.GetChildren()) { _prompts.RemoveChild(old); old.QueueFree(); }
+        foreach (var old in _prompts.ChildList()) { _prompts.RemoveChild(old); old.QueueFree(); }
         _prompts.AddThemeConstantOverride("separation", (int)_look.Px(10));
         foreach (var prompt in prompts)
         {
@@ -263,7 +263,7 @@ public partial class LauncherView : Control
         foreach (var row in new[] { _pages, _tabs }) row.AddThemeConstantOverride("separation", (int)_look.Px(8));
         if (_sidesDrawn == (_look, sides)) return;
         _sidesDrawn = (_look, sides);
-        foreach (var old in _pages.GetChildren().Where(old => old != _tabs)) { _pages.RemoveChild(old); old.QueueFree(); }
+        foreach (var old in _pages.ChildList().Where(old => old != _tabs)) { _pages.RemoveChild(old); old.QueueFree(); }
         if (sides is null) return;
         foreach (var (name, text, leads, first) in new[] { ("Before", sides.Before, sides.Back, true), ("After", sides.After, sides.On, false) })
         {

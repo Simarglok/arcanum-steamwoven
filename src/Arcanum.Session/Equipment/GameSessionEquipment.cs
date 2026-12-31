@@ -12,7 +12,7 @@ namespace Arcanum.Session;
 /// The host builds it from the item's data, for an original item with <see cref="SessionEquipmentFacts.FromCombatFields"/> or, with
 /// the facts the best-item choice reads too, <see cref="SessionEquipmentFacts.Wearable"/>. <see cref="Worth"/>,
 /// <see cref="IdentifiedFlag"/>, <see cref="Throwable"/> and <see cref="Weight"/> (the item's effective weight) are read only by
-/// <see cref="GameSessionOwner.EquipBest"/> (ARC-WORLD-034); <see cref="UseArt"/> only by the host's body art (ARC-WORLD-112) and art check (ARC-RENDER-5417).
+/// <see cref="GameSessionOwner.EquipBest"/> (ARC-WORLD-034), the flag beside the session's own mark (<see cref="GameSessionOwner.QueryItemIdentified"/>); <see cref="UseArt"/> only by the host's body art (ARC-WORLD-112) and art check (ARC-RENDER-5417).
 /// </summary>
 public sealed record SessionWearableItem(SessionItemKind Kind, IReadOnlyList<int> ScriptPoints, bool HasItemSpells, EquipmentItem Item)
 {

@@ -365,8 +365,8 @@ public partial class TerrainViewerApp
     private bool RestartForRenderThread()
     {
         var driver = RenderingServer.GetCurrentRenderingDriverName();
-        if (_renderThreadWanted && RenderThreadRestart.Ignored(OperatingSystem.IsMacOS(), driver))
-            GD.Print("ARC-DEV-4696 separate rendering thread not applied: macOS Metal");
+        if (_renderThreadWanted && RenderThreadRestart.Refusal(OperatingSystem.IsMacOS(), driver) is not null)
+            GD.Print($"ARC-DEV-4696 separate rendering thread not applied: driver {driver}");
         if (_exiting || QuitAsking) return false;
         // A start from sources runs on the editor binary, which needs its project folder again.
         var project = OS.HasFeature("editor") ? ProjectSettings.GlobalizePath("res://") : null;

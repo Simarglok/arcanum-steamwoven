@@ -48,10 +48,13 @@ public sealed class AreaCombatHost : IAreaEventObjects
     // The combat fields of an object row, by entity (null: the row does not read), read once per row; without a row: lent for a smoke, for any row of the entity.
     private readonly Dictionary<string, (AreaObjectRecord? Row, CombatFields? Fields)> _rowFields = new(StringComparer.Ordinal);
     // The NPC holders of one map as the session last showed them, and the NPC holding each of their items (ARC-UI-031), rebuilt when
-    // the session or its revision changes.
+    // the session or what its holders are listed by changes (GameSessionOwner.QueryHolderListVersion).
     // ARC-DEV-072: one entry per map (a visiting companion's holder lies on its home map, the shown map's NPCs on the shown one).
-    private (WeakReference<GameSessionOwner> Session, long Revision, long Seeds)? _holdersStamp;
+    private (WeakReference<GameSessionOwner> Session, long Lists)? _holdersStamp;
     private int _holdersCreated;
+    // The maps asked about that have no seed in the session, and the revision they were asked at.
+    private readonly HashSet<int> _unattached = [];
+    private long _unattachedRevision;
     private readonly HashSet<int> _refusedAttach = [];
     private readonly Dictionary<int, (Dictionary<string, SessionHolderInventory> Holders, Dictionary<string, string> NpcItems)> _holders = [];
     // ARC-MAGIC-1336: per map, the item entity -> its container's entity, read from the same holders as _holders and dropped with them.
@@ -176,11 +179,12 @@ public sealed class AreaCombatHost : IAreaEventObjects
         return _resolver.CreatedMap(entity) is { } map && map.TryGetRow(entity, out var row) && row.Key == key ? new ResolvedRecord(entity, map.RuntimeMap, map, row) : null;
     }
 
-    private (Dictionary<string, SessionHolderInventory> Holders, Dictionary<string, string> NpcItems) HolderIndex(GameSessionOwner session, int runtimeMap)
+    internal (Dictionary<string, SessionHolderInventory> Holders, Dictionary<string, string> NpcItems) HolderIndex(GameSessionOwner session, int runtimeMap)
     {
         DropStaleHolders(session);
         if (_holders.TryGetValue(runtimeMap, out var cached)) return cached;
         AttachRead(session, runtimeMap);
+        HolderReads++;
         var holders = session.QueryMapInventory(new(runtimeMap))?.Holders.ToDictionary(holder => holder.Entity, StringComparer.Ordinal) ?? [];
         // ARC-DEV-359: the critters the session created on this map are NPC holders (ARC-DEV-386: the session's seed lists them with what it added; one the seed does not list yet, as before the map's seed is
         // attached again, is an NPC holder with an empty list).
@@ -191,16 +195,42 @@ public sealed class AreaCombatHost : IAreaEventObjects
         return _holders[runtimeMap] = (holders, npcItems);
     }
 
+    /// <summary>How often the holders of a map were listed (read by tests).</summary>
+    internal int HolderReads { get; private set; }
+
     private void DropStaleHolders(GameSessionOwner session)
     {
-        if (_holdersStamp is { } stamp && stamp.Session.TryGetTarget(out var stamped) && ReferenceEquals(stamped, session) && stamp.Revision == session.Version.Revision && stamp.Seeds == session.QueryInventorySeedGeneration() && _holdersCreated == _resolver.CreatedVersion) return;
+        var version = session.QueryHolderListVersion();
+        if (_holdersStamp is { } stamp && stamp.Session.TryGetTarget(out var stamped) && ReferenceEquals(stamped, session) && stamp.Lists == version && _holdersCreated == _resolver.CreatedVersion)
+        {
+            DropUnattached(session);
+            return;
+        }
         _holders.Clear();
         _holderNow.Clear();
         _attachTried.Clear();
         _containerItems.Clear();
-        // ARC-SCRIPT-4121: an attach moves no revision and may add an NPC of another window to a seed.
-        _holdersStamp = (new(session), session.Version.Revision, session.QueryInventorySeedGeneration());
+        _unattached.Clear();
+        // An attach moves no revision and may add an NPC of another window to a seed; the lists' version counts it.
+        _holdersStamp = (new(session), version);
         _holdersCreated = _resolver.CreatedVersion;
+        _unattachedRevision = session.Version.Revision;
+    }
+
+    // A map without a seed in the session has no lists to count: the resolver may read it, or the session take its seed, later. It is asked again once the session has moved.
+    private void DropUnattached(GameSessionOwner session)
+    {
+        if (_unattachedRevision == session.Version.Revision) return;
+        _unattachedRevision = session.Version.Revision;
+        if (_unattached.Count == 0) return;
+        foreach (var map in _unattached)
+        {
+            _holders.Remove(map);
+            _containerItems.Remove(map);
+            _attachTried.Remove(map);
+        }
+        foreach (var key in _holderNow.Keys.Where(key => _unattached.Contains(key.Map)).ToArray()) _holderNow.Remove(key);
+        _unattached.Clear();
     }
 
     // ARC-DEV-072: a map the resolver read on demand has no seed in the session until it is first asked about (a given map's was
@@ -210,10 +240,11 @@ public sealed class AreaCombatHost : IAreaEventObjects
         // ARC-RENDER-3126: once per map until the session moves, so a refused seed is not checked again for every holder asked.
         if (_attachTried.Add(runtimeMap) && _inventory.AttachReadMap(session, runtimeMap) is { } refused && _refusedAttach.Add(runtimeMap))
             Console.WriteLine($"ARC-DEV-072 record-map-attach refused map={runtimeMap} failure={refused}");
+        if (!session.HasMapInventory(new(runtimeMap))) _unattached.Add(runtimeMap);
     }
 
-    // ARC-RENDER-3126: one holder as HolderIndex lists it, read alone. Every AI tick moves the session's revision; the index of all the map's holders is for the readers that need them all.
-    private SessionHolderInventory? HolderNow(GameSessionOwner session, int runtimeMap, string entity)
+    // ARC-RENDER-3126: one holder as HolderIndex lists it, read alone; the index of all the map's holders is for the readers that need them all.
+    internal SessionHolderInventory? HolderNow(GameSessionOwner session, int runtimeMap, string entity)
     {
         DropStaleHolders(session);
         if (_holders.TryGetValue(runtimeMap, out var all)) return all.Holders.GetValueOrDefault(entity);
@@ -326,7 +357,7 @@ public sealed class AreaCombatHost : IAreaEventObjects
         return null;
     }
 
-    private Dictionary<string, string> ContainerItemIndex(GameSessionOwner session, int runtimeMap)
+    internal Dictionary<string, string> ContainerItemIndex(GameSessionOwner session, int runtimeMap)
     {
         var (holders, _) = HolderIndex(session, runtimeMap);
         if (_containerItems.TryGetValue(runtimeMap, out var cached)) return cached;

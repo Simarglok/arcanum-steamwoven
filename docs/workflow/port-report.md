@@ -38,13 +38,13 @@ class Arcanum.TerrainViewer.ViewerEyeCandy: 22 ways back kept (limit 40), 1 pass
   passed, 1 by AddEyeCandyLights(near): Func`5<...>: near
 ```
 
-- **Kept**: what the class has all the time. That is what its constructor is given, members that others set, its events, lists that others fill, and a parameter that its method puts into the object
-  or into a static field of the class, itself or by what it calls. For a planned cut the members of the old class that it uses come first (`change`, `read`). **The limit is for this number.**
-- **Passed with calls**: every other interface, delegate or record of them that a method gets as a parameter. The class can use it while the call runs. It is printed beside the limit with its names, never left out:
+- **Kept**: what the class has all the time. That is what its constructor is given, members that others set, its events, lists that others fill, and a parameter that its method, static or not, puts into the object,
+  into another object of the class that it is given or into a static field of the class, itself or by what it calls. For a planned cut the members of the old class that it uses come first (`change`, `read`). **The limit is for this number.**
+- **Passed with calls**: every other interface, delegate or record of them that a method gets as a parameter, also a static method, so a static class has these too. The class can use it while the call runs. It is printed beside the limit with its names, never left out:
   through it the class does reach the rest of the game.
 - **Set back in a `finally`** is passed too: a field that takes the parameter for the length of the call (`_activeSpellSystem` of the spell runs), when the same method sets it to null in a
   `finally` that no condition, no way out and no call before the `try` can skip, and no method of the class copies the field. Set back in any other way counts as kept.
-- What is kept in one place and passed in another counts once, as kept. In doubt a parameter is kept: a method without code here, an `async` method that puts it into a field, a lambda that does.
+- What is kept in one place and passed in another counts once, as kept. In doubt a parameter is kept: one that goes into another object of the class (or of a class above or below it, or in a list of them), also when a `finally` takes it out again or the field holds only numbers; a method without code here, an `async` method that puts it into a field, a lambda that does.
   A field whose type has no place for a way back, at any depth, keeps none: numbers, or a list of them.
 - `(leads back to GameSessionOwner through SessionSpellCaster)` marks a passed interface behind which the old class stands: a type of this repository that answers it is the old class or holds it in its fields, at any
   depth; the shortest way is named. For a slice the old class is its owner, for a class every owner in the list. No mark does not mean that there is no way: a delegate is not followed, nor what stands in
@@ -68,7 +68,7 @@ class Arcanum.TerrainViewer.ViewerEyeCandy: 22 ways back kept (limit 40), 1 pass
 - The class itself given to other code, or put into another object, counts as one, `this to NAME`; it stands for every member that
   code uses, so look at it.
 - The line also says how many of the slice's own members the rest of the old class uses, and a line below names them: the size of the new class's open side.
-- Not counted but listed: members from the `core` row and static methods, which go wherever they belong.
+- Not counted but listed: members from the `core` row and static methods of the old class that the slice uses, which go wherever they belong. What a static method of the slice is given counts like that of any other method.
 - The number is of today's code. A member that only the slice uses can move along with it; adding its file, or the part of
   the file it stands in, to the row shows the effect.
 
@@ -99,7 +99,7 @@ its base classes. Which of them are kept and which are passed: [the two numbers]
   Whether one may be there is a question of the order of the classes: the old class itself in that line is the cut not made. Lists,
   arrays and objects of other libraries that are given stand in a line of their own: shared state, to be looked at.
 
-It cannot see a way back through a static field of another class, a parameter that the class hands on to another object it was given with the same call, or through `object` and a cast. Nor does it see work that
+It cannot see a way back through a static field of another class, one put into an object of the class that comes as `object`, as an interface or inside an object of another class, a parameter that the class hands on to another object it was given with the same call, or through `object` and a cast. Nor does it see work that
 is stored to run later without a delegate in the field: a kept `Task` of an `async` method, a lazy sequence (`_all.Select(x => x + port.Cell)`), a callback registered with another library
 (`token.Register(port.Revise)`); such a parameter is reported as passed.
 

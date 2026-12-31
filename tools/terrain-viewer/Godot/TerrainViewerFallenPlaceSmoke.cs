@@ -13,7 +13,7 @@ public partial class ViewerToolsApp
     // Native observation (stage "fallen-place", only when named, with --hero and --debug-mode, on a main-map window with a map exit: the Crash Site), with the AI host on as in play: creatures the host walked off their map data's
     // cells die where they stand, the hero uses the exit to another map and the exit back, and each body is drawn once, lying, on the cell it died on.
     // It lies in the facing it fell with, drawn from the group and mirrored as that facing asks, each time the bodies are looked at.
-    // Two creatures whose first cells are outside the window of the way back are led into it; one lives. They are drawn, picked and lit there after the way back, after a quick save and load, and after the window moved to
+    // Two creatures whose first cells are outside the window of the way back are led into it; one lives and hunts the hero. They are drawn, picked and lit there after the way back, after a quick save and load, and after the window moved to
     // hold their first cells and back again. So is a dead one from beyond the sectors next to those windows.
     // ARC_FALLEN_PLACE_CAPTURE (a path prefix) saves the view around the first body at the death and after the way back; the pictures stay local.
     private async Task RunAreaFallenPlaceSmokeAsync()
@@ -100,6 +100,12 @@ public partial class ViewerToolsApp
             foreach (var one in guests)
                 while (host.Tile(one.Entity) is { } at && at.X >= (_mapWindowCentre.Value.X + 1) * 64 - 4) host.BeginCritterUntestedStep(one.Entity, new(at.X - 1, at.Y), true);
             var guest = guests[0];
+            // The one that lives hunts the hero: a creature at peace is on its own place again when he comes back (ledger R6844-2), one that hunts stays where it is (R6844-3).
+            Require(session.SetDangerState(session.Version, new SessionDangerRequest
+            {
+                Entity = guests[0].Entity, State = Arcanum.Simulation.Ai.DangerState.CombatFocus, Target = SessionCombatant.Hero,
+                Reaction = new SessionDangerReaction(new(50, Arcanum.Simulation.Character.CharacterRace.Human, false, false), new(Arcanum.Simulation.Character.CharacterRace.Human, 0, 0, [], [], [], false), 0),
+            }).Failure == GameSessionFailure.None, "the living creature hunts the hero");
             var walked = host.Movers.All.Where(m => m.Cell != m.Origin && m.Entity != guest.Entity).Select(m => m.Entity).ToArray();
             // The frame's sync of play, which a smoke's own frames leave out: the first one notes the deaths before, the next leaves the pools of the new ones.
             SyncAreaInventory();
@@ -191,10 +197,19 @@ public partial class ViewerToolsApp
             var pool = session.QueryBloodPools(new(home)).Any(p => p.Cell == died[led.Entity]);
             Require(pool, $"a pool of blood lies under the led creature {led.Entity} on {died[led.Entity]}: {string.Join(" ", session.QueryBloodPools(new(home)).Select(p => p.Cell))}");
             await Show("death", died[led.Entity]);
+            // A creature a script made there (28464, the snapping twig's) is led west too: it outlives the way out of the map and is on its own place when he comes back (ledger R6846-1, R6846-3).
+            var made = session.CreateCritterNear(session.Version, 28464, new(home), new(guest.Origin.X + 4, guest.Origin.Y), AreaDropMapNow()!).Object;
+            Require(made is not null, "a script's creature is made");
+            SyncCreatedCritters(session, AreaAiHostNow()!);
+            while (AreaAiHostNow()!.Tile(made!.Entity) is { } at && at.X >= (_mapWindowCentre!.Value.X + 1) * 64 - 4) AreaAiHostNow()!.BeginCritterUntestedStep(made.Entity, new(at.X - 1, at.Y), true);
             if (await UseMapExitAsync(site => site.DestinationRuntime != home) is null) { GD.Print($"ARC-WORLD-6786 native-smoke fallen-place NONE (no usable exit to another map in the window)"); return; }
             Frames(5);
             Require(await UseMapExitAsync(site => site.DestinationRuntime == home) is not null && ReferenceEquals(_areaSession, session), "an exit leads back in the same session");
             Frames(5);
+            Require(session.QueryCreatedObject(made.Entity) is not null && session.QueryNpcPlace(made.Entity)?.World == made.Cell, $"the script's creature is on its place {made.Cell} after the way back: {session.QueryNpcPlace(made.Entity)?.World} {AreaAiHostNow()?.TraceOf(made.Entity)?.Route}");
+            // It would join the fights of the rest of the stage.
+            Require(session.DestroyCreatedObject(session.Version, made.Entity).Disposition == GameSessionDisposition.Changed, "it is taken out of the stage");
+            Frames(1);
             var outside = !((AreaGridSession)_worldActor.Session!).Snapshot.IsAdmitted(new(died[led.Entity].X, died[led.Entity].Y));
             await Show("back", died[led.Entity]);
             await Show("back-first-cell", led.Origin);

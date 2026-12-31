@@ -3,7 +3,7 @@
 Configuration is authoritative: [global.json](../../global.json) pins .NET SDK `10.0.405` with roll-forward disabled; [Directory.Build.props](../../Directory.Build.props) targets `net10.0`; [Directory.Packages.props](../../Directory.Packages.props) centralizes package versions. Godot adapters/labs use `Godot.NET.Sdk/4.7.2`, Godot **4.7.2 .NET** and matching .NET export templates. Development currently targets macOS. Version changes require a separate scoped decision; do not replace retained shared installations implicitly.
 
 The player's local HD interface pack (staging build, diff-only update, backup, rollback) has its own page: [HD pack workflow](hd-pack.md) (ARC-DEV-329, `tools/hd_pack/hd_pack.py`; tests `python3 -B -m unittest tools.hd_pack.test_hd_pack`).
-The Steamwoven kit manifest (ARC-DEV-2454, `tools/steamwoven_ui/kit.json`, made from the [census](../ui/steamwoven-interface-census.md) by `python3 -B tools/steamwoven_ui/kit/build_kit.py`, `--check` fails on drift) is validated by `python3 -B tools/steamwoven_ui/kit/kit_check.py` (`KIT CHECK PASS`); tests `python3 -B -m unittest tools.steamwoven_ui.kit.test_kit_check`. These three are task checks, run by a change to the manifest, the census tables or these tools, and are not in the root check list. It holds identifiers, sizes and verdicts only, never pixels.
+The Steamwoven kit manifest (ARC-DEV-2454, `tools/steamwoven_ui/kit.json`, made from the [census](../ui/steamwoven-interface-census.md) by `python3 -B tools/steamwoven_ui/kit/build_kit.py`, `--check` fails on drift) is validated by `python3 -B tools/steamwoven_ui/kit/kit_check.py` (`KIT CHECK PASS`); tests `python3 -B -m unittest tools.steamwoven_ui.kit.test_kit_check`. These three are task checks, run by a change to the manifest, the census tables or these tools, and are not in the root check list. `python3 -B tools/steamwoven_ui/kit/production_check.py` (ARC-UI-6869, tests `tools.steamwoven_ui.kit.test_production_check`, in the tooling tests) fails when an art of B-HARDWARE, B-BUTTONS or B-SCHEMATIC has neither an accepted part nor a verdict, or a part without a picture has none ([tables](../ui/steamwoven-interface-census.md)); a new part needs its row there. It holds identifiers, sizes and verdicts only, never pixels.
 The Steamwoven context tone check (ARC-RES-2455, `tools/steamwoven_ui/shared/tone_check.py`, [SWI-GEN-9](../ui/steamwoven-interface-trd.md); masks `tools/steamwoven_ui/prompts/tone_masks.json`) is standard library only: `python3 -B tools/steamwoven_ui/shared/tone_check.py batch --originals local/steamwoven-ui/refs --results local/steamwoven-ui/outbox/style-anchors-contexts` (about 5 s per screen; exit 1 = a region over a limit) and `... fit SCREEN ORIGINAL RESULT OUTPUT --material paper`; tests `python3 -B -m unittest tools.steamwoven_ui.shared.test_tone_check` (about 55 s, also in the batched `run_tests.py` set). The glyph tools (ARC-UI-3058, standard library only; [what they do](../ui/steamwoven-kit-pilot.md)): `tools/steamwoven_ui/controls/glyph_cells.py mask|cells|plate` draws a button glyph by rule from the original's frame and the kit plate with a soft shadow, `glyph_tone.py measure|fit|report` fits the tone; their synthetic-image tests are in `run_tests.py`.
 The Steamwoven material cut-outs and tiles (ARC-RES-2455, `tools/steamwoven_ui/materials/cutouts.py`, [SWI-GEN-10](../ui/steamwoven-interface-trd.md); list `tools/steamwoven_ui/prompts/cutouts.json`) are standard library only: `check`, `cut` (the cut-outs, the context crop of each small one, the provenance record), `tiles-inbox` (then `codex_batch.py run style-anchors-tiles`) and `tile-check`; tests `python3 -B -m unittest tools.steamwoven_ui.materials.test_cutouts` (task check, under a second).
 The Steamwoven kit assembly tool (ARC-DEV-2972, `tools/steamwoven_ui/kit/assemble.py`, [page](../ui/steamwoven-kit-assembly.md)) is standard library only; its tests `python3 -B -m unittest tools.steamwoven_ui.kit.test_assemble` also run in the batched `tools/local_dev/run_tests.py`. Its sibling `tools/steamwoven_ui/kit/pack_plan.py` (ARC-UI-3077, standard library only, tests `python3 -B -m unittest tools.steamwoven_ui.kit.test_pack_plan`, batched the same way) writes the pack importer's plan and alpha masks from the assembled frames ([workflow](hd-pack.md#kit-assembled-frames-in-the-pack-arc-ui-3077)).
@@ -318,7 +318,7 @@ history held about 500 runs of such copies of one template).
   the viewer's sources by the tests), the whole map battery (`full`, `map` without `--stages`) that of `map` and
   `resources`; a stage the viewer skipped (silently, as the AI stages without a hero, or with a `NONE`/`SKIP` line)
   makes the step `FAIL exit=3` with `FAIL exit=3 stages not run: ...` and up to three of the log's `NONE`/`SKIP`
-  lines (the missing stages' own first). A stage whose own `PASS` line is not the whole check also needs the lines of `STAGE_ALSO_PASS` (ARC-DEV-1556): `transfer` needs the carried companion's `PASS` after its own, so a run where no companion joined fails it (ARC-WORLD-6380: and that of the companion whose cast began just before an exit, a window move and a landing). The battery's other stages may report `NONE` where the map lacks what they
+  lines (the missing stages' own first). A stage whose own `PASS` line is not the whole check also needs the lines of `STAGE_ALSO_PASS` (ARC-DEV-1556): `transfer` needs the carried companion's `PASS` after its own, so a run where no companion joined fails it (ARC-WORLD-6380: and that of the companion whose cast began just before an exit, a window move and a landing; ARC-DEV-5816: and that of the hero's place in its tile over an exit and a load of the other map's save). The battery's other stages may report `NONE` where the map lacks what they
   need (a whole map has no window to stream), so it vouches only for those two. Before
   anything runs: a stage that needs a hero (`map` and the whole battery, `cast`, `turn-based`, `knockdown`, `ranged`,
   `container`, `junk`, `hover`, `barter`, `life`, `floaters`, `ai`, `ai-turn-based`, `foe-begins`, `ai-follower`, `premade`, `pickpocket`, `loot-worn`, `inv-arrange`, `loot-room`, `transfer`, `follower-home` and the rest of `HERO_STAGES` in `tools/local_dev/smoke.py`) gets
@@ -600,7 +600,8 @@ a budget or a regression gate. Other optimisations are shown with it: run before
   120 s, the change, the maximum and the largest rise) and fails when a counter grew past its allowance (`ViewerSoakLimits` in
   `src/Arcanum.Presentation/ViewerSoak.cs`: live .NET heap 19 MiB, Godot static memory 2 MiB, video memory 12 MiB, working set 190 MiB, objects,
   resources, nodes and orphan nodes 2, threads 8, open files 4; derived from a measured run, [soak
-  allowances](mac-crash-forensics.md#soak-allowances-arc-dev-2734); the texture counter is not judged, #3333). Limits: the counters of this stage are read
+  allowances](mac-crash-forensics.md#soak-allowances-arc-dev-2734); the texture counter is not judged, #3333; video memory is judged on its
+  [floors of 90 s](mac-crash-forensics.md#video-memory-between-two-levels-arc-dev-6403)). Limits: the counters of this stage are read
   once a cycle, after the two map loads, so what a window move retains only until the next map unload is not seen here, and the AI host is off, as in
   every native smoke; `soak-moves` covers both. The zone runs only when named: a
   diff never selects it and `complete` (the daily build) leaves it out. A headless run prints `NONE`. The viewer's own log carries the resource line
@@ -1927,10 +1928,10 @@ the latter holds for a public repository the page does not say. `tests.yml` uplo
 and stay 90 days. On 2026-12-25 37 runs had started by 17:34, with 3 to 23 s of waiting for a runner.
 
 **Once a day** (ARC-DEV-5856): `.github/workflows/daily.yml` runs, by a schedule and for `main`, the .NET tests on `windows-latest`, because Windows is a
-player's system and the run is too long for every push, the [window of the exported Windows game](#the-window-of-the-windows-game-arc-dev-6656), and the nine tooling modules above on `macos-latest`. It counts for no merge; `./arcanum daily` names the last
-results (`windows-tests`, `windows-window` and `macos-tooling-tests`, each `PASS|FAIL|NONE`, and `LATE` when it is older than 30 hours: GitHub stops the schedules of a repository without activity). A red one becomes an issue. Besides the skips the tests name themselves, a test
+player's system and the run is too long for every push, the [window of the exported Windows game](#the-window-of-the-windows-game-arc-dev-6656), and the tooling modules of `ALSO_DAILY` (`tooling_places.py`) on `macos-latest`. It counts for no merge; `./arcanum daily` names the last
+results (`windows-tests`, `windows-window` and `macos-tooling-tests`, each `PASS|FAIL|NONE`, and `LATE` when it is older than 30 hours: GitHub stops the schedules of a repository without activity). A run is held to the modules and test projects of its own commit, not of the checkout that reads it (ARC-DEV-6266). A red one becomes an issue. Besides the skips the tests name themselves, a test
 there meets three differences: a file we hold open cannot be rewritten, replaced or deleted (close it first; an archive under an open `ContentStack` never changes),
-a checkout has CRLF line ends (`ReplaceLineEndings` on a repository text a test compares), and `/opt/...` is not a full path.
+a checkout has CRLF line ends (`ReplaceLineEndings` on a repository text a test compares, and on a raw string of the test's own source in which it looks for a line end), and `/opt/...` is not a full path.
 
 The logs of a public repository can be read by anyone, so a workflow has only the `push` trigger (`daily.yml` only a daily `schedule` and a start by hand without inputs), `contents: read`, no secret, GitHub's own runners and
 actions pinned to a commit hash. A download has a fixed version and its SHA-256 checked in the next line (Godot), Python packages come only through the
@@ -1956,8 +1957,8 @@ gh run download RUN --name windows-window --dir FOLDER # report.txt (each state,
 ```
 
 `windows_window.py -- ARGUMENT...` gives the arguments to every start of the game, for a trial on a branch. **Not covered**: a real graphics card (the machine
-draws with a software renderer), a second monitor, a scale other than 100 %, "Fullscreen" (exclusive) and the separate rendering thread
-([#6655](https://github.com/Simarglok/arcanum-steamwoven/issues/6655)).
+draws with a software renderer), a second monitor, a scale other than 100 %, and "Fullscreen" (exclusive). The start with Play
+has the separate rendering thread switched on: the game must refuse it with OpenGL and stay in its process (ARC-RENDER-6655).
 
 ## Godot script ids (ARC-DEV-3837)
 
@@ -2035,7 +2036,8 @@ python3 -B tools/docs_check.py
 `tools/docs_check.py` (ARC-DEV-406) needs only Python and the tracked files: it fails on a relative Markdown link whose file
 or heading does not exist, on a `docs/...` path that code, tests, tables or a page name and that does not exist, and on a page
 under `docs/` that no page links to or that has no text (ARC-DEV-6508), and on a row of the [owner checks](owner-checks.md) with a bad step id, a missing column or an
-unknown status (ARC-DEV-2186); `--self-test` runs it on a synthetic tree. A change that moves, renames or deletes a
+unknown status (ARC-DEV-2186), and on a line of a page that names the source reconstruction, by the list the root test
+`NoTrackedFileNamesTheReconstruction` reads too (`tools/reconstruction_names.json`, ARC-DEV-6831); `--self-test` runs it on a synthetic tree. A change that moves, renames or deletes a
 page runs it and fixes every finding in the same PR.
 
 The `OriginalExe` tests are part of the solution run and stay inconclusive without
@@ -2859,6 +2861,21 @@ done
 
 Measured 2026-12-03 (then one terrain viewer test project) on the M4 Pro, Debug build, retail installation, other sessions' runs sharing the machine: 2 min 8 s and 11 min 16 s (3,386 tests; peak resident memory of the whole run about 5 GB). Before ARC-DEV-2404 the full run took 30 min 49 s.
 
+Only the tests of the World project that walk the whole installation (105 on 2026-12-31), in one process:
+
+```sh
+"$DOTNET" build tests/Arcanum.World.Tests -c DataChecks -v q --nologo
+./arcanum run --kind dotnet -- "$DOTNET" test tests/Arcanum.World.Tests -c DataChecks --no-build \
+  --filter "TestCategory=RealData&TestCategory=WholeInstall" --logger "console;verbosity=minimal"
+```
+
+Measured 2026-12-31 (ARC-DEV-6752) on the M4 Pro with 24 GB, macOS memory footprint read every 3 s: 6 min 55 s, at most 6.6 GB, all 105 passed. The day before,
+beside other lanes' runs, the same tests took 25.7 min and the process held 26 GB. What held it, by a count of the objects by type and by dropping the shared loads at the end of a run:
+
+- The shared loads were the only large holder: about 3.6 GB alive for all interiors, more than half of it 7.5 million tile records that no census needs. Without those they hold 1.4 GB; everything else alive
+  at the end is 0.4 GB.
+- The rest was not alive: the server GC kept more than twice the live size reserved (8.8 GB for 4 GB alive after nine of the tests).
+
 | Slowest tests of the full run | Before | After |
 | --- | --- | --- |
 | `Every_interior_the_strict_plan_reads_completely_loads_in_the_viewer` | 162 s | 84 s |
@@ -2872,7 +2889,9 @@ Measured 2026-12-03 (then one terrain viewer test project) on the M4 Pro, Debug 
 What keeps it bounded:
 
 - A test that reads every interior's objects, step evidence or transitions takes the load from [`InteriorLoads`](../../tests/Arcanum.World.Tests/InteriorLoads.cs), which loads each map once per test run. A test that needs the plan or the frames, or other load arguments, loads for itself.
-- Both test projects run under the server GC (`ServerGarbageCollection`): with the shared loads in memory (about 2 GB) the workstation GC made the other heavy tests 1.7 times slower or more.
+- Both test projects run under the server GC (`ServerGarbageCollection`): with the shared loads in memory (then about 2 GB) the workstation GC made the other heavy tests 1.7 times slower or more.
+- The World project's heap has a hard limit of 6 GB (`System.GC.HeapHardLimit` in its project file). A run that keeps more alive fails with an `OutOfMemoryException`: look for a new holder before raising it. Measured under it: the 105 tests above; the command for everything was not run again.
+- The snapshots of `InteriorLoads` have no tile records (`Terrain` is empty); a test that needs them, also through a reader in `src/`, takes `InteriorLoads.Whole`.
 - A test that walks the whole installation (over about 20 seconds alone) carries `TestCategory("WholeInstall")` besides `RealData`.
 
 To see where the time goes, add `--logger "trx;LogFileName=viewer.trx" --results-directory artifacts/viewer-times` and read each result's `duration`.

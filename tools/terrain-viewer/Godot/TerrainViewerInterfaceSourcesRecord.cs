@@ -113,7 +113,7 @@ public partial class ViewerToolsApp
     /// </summary>
     private async Task CaptureInterfaceSourcesAsync(AreaGameBarPanel panel, Window window, Func<int, Task> frames, Action<bool, string> require)
     {
-        var record = GetChildren().OfType<InterfaceSourcesRecord>().FirstOrDefault();
+        var record = this.ChildList().OfType<InterfaceSourcesRecord>().FirstOrDefault();
         require(SteamwovenVariants().Count == 1, "the variant sources goes alone (the walk leaves the menus and the party as they are)");
         require(record is not null, $"the variant sources needs {InterfaceSourcesRecord.Variable}");
         SteamwovenKitStore.ClearOverride();

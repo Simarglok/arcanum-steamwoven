@@ -23,6 +23,9 @@ internal sealed class HolderLists
     /// <summary>The items held by every holder (the bound of <see cref="GameSessionLimits.MaxNpcItems"/>).</summary>
     internal int Count => _holderOf.Count;
 
+    /// <summary>Counts the changes of the lists, each after it is made (<see cref="InventoryDomain.HolderWrites"/>).</summary>
+    internal long Writes { get; private set; }
+
     /// <summary>Whether the holder has a list: an NPC or a container that holds an added item.</summary>
     internal bool HasList(string holder) => _lists.ContainsKey(holder);
 
@@ -49,6 +52,7 @@ internal sealed class HolderLists
         if (!_lists.TryGetValue(holder, out var held)) _lists[holder] = held = new();
         held.Items.Add(item);
         if (container) held.Container = true;
+        Writes++;
     }
 
     /// <summary>ARC-SCRIPT-4047: replaces a held item's record keeping its place in its list; false when no list holds it.</summary>
@@ -59,6 +63,7 @@ internal sealed class HolderLists
         var at = items.FindIndex(held => held.Entity == item.Entity);
         if (at < 0) return false;
         items[at] = item;
+        Writes++;
         return true;
     }
 
@@ -69,6 +74,7 @@ internal sealed class HolderLists
         var held = _lists[holder];
         held.Items.RemoveAll(item => item.Entity == entity);
         if (held.Items.Count == 0) _lists.Remove(holder);
+        Writes++;
         return true;
     }
 

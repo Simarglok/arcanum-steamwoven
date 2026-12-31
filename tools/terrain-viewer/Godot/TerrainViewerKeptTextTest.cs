@@ -48,7 +48,7 @@ public static partial class TerrainViewerSelfTest
             dialog.SetFonts(fonts);
             dialog.Open("Virgil", null, text);
             dialog.AddReplyRow("Reply1", text, false, () => { });
-            var reply = root.FindChildren("*", owned: false).OfType<AreaArtParagraph>().Last(paragraph => paragraph.Text.Contains(text) && paragraph.Items.Count > 0);
+            var reply = root.Descendants<AreaArtParagraph>().Last(paragraph => paragraph.Text.Contains(text) && paragraph.Items.Count > 0);
             await Frames(2);
             (string Name, Func<IReadOnlyList<(int X, AreaArtGlyph Glyph)>> Line)[] shown =
             [

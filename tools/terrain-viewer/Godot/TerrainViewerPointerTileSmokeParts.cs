@@ -56,6 +56,66 @@ public partial class ViewerToolsApp
         return FormattableString.Invariant($"things={string.Join(",", named)} empty={empty} pick-ms median={costs[costs.Count / 2]:0.000} max={costs[^1]:0.000} of {costs.Count}, of it the pictures median={pictures[pictures.Count / 2]:0.000}");
     }
 
+    /// <summary>
+    /// The picture of a wall in combat mode, where the pick with Alt held or an armed cursor sees through nobody (ledger R6271-5): the pointer and a press name what lies on the pointer's tile, never the wall. An Alt press on one over an
+    /// empty tile sends the hero to that tile and starts no attack.
+    /// </summary>
+    private async Task<string> WallPictureAsync(Action<bool, string> require)
+    {
+        var index = HoverIndex()!;
+        int walls = 0, points = 0, behind = 0, presses = 0;
+        require(!HeroInCombatMode, "the stage starts out of combat mode");
+        ToggleCombatMode();
+        try
+        {
+            require(HeroInCombatMode, "the hero is in combat mode");
+            foreach (var body in index.Bodies.Where(body => body.Identity is { } id && index.Row(id).Type == AreaHoverIndex.WallType).Take(60).ToArray())
+            {
+                if (behind > 0 && presses > 0) break;
+                walls++;
+                _camera!.ResetWorld(new(body.Destination.X + body.Destination.Width / 2d, body.Destination.Y + body.Destination.Height / 2d), WorldViewport, 1);
+                HoverAtForSelfTest(null);
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                if (_spellCastMap is not { } map || _worldActor.Session is not AreaGridSession grid) continue;
+                var toScreen = _canvas!.GetGlobalTransformWithCanvas();
+                for (var y = 2; y < body.Destination.Height; y += 8)
+                    for (var x = 2; x < body.Destination.Width; x += 8)
+                    {
+                        var p = toScreen * new Vector2((float)body.Destination.X + x, (float)body.Destination.Y + y);
+                        if (_hud!.Rect.HasPoint(p) || !GetViewport().GetVisibleRect().Grow(-170).HasPoint(p) || AreaObjectAtScreen(p, mask: 0) != body.Identity || CellUnder(p) is not { } cell) continue;
+                        points++;
+                        var tile = grid.Chart.ToWorld(cell);
+                        var listed = map.ObjectsAt(new((uint)tile.X, (uint)tile.Y), SpellUiRules.PickTileTypes)
+                            .Where(o => (o.ObjectFlags & SpellUiRules.ClickThrough) == 0 && o.Type != AreaHoverIndex.WallType).Select(o => map.KeyOf(o.Id)).ToArray();
+                        var pressed = AreaObjectAtScreen(p, spared: PressPickSpared(true));
+                        require(pressed is null || pressed != body.Identity && listed.Contains(pressed), $"the picture of a wall at {p} over tile {cell} names {pressed}, the tile holds {string.Join(",", listed)}");
+                        if (pressed is not null) behind++;
+                        if (presses > 0 || listed.Length > 0) continue;
+                        for (var settle = 0; settle < 10 && !WorldClickInputOpen; settle++) AreaSmokeFrame();
+                        _worldRouteClick = "none";
+                        _UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = p, GlobalPosition = p, AltPressed = true });
+                        _UnhandledInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = p, GlobalPosition = p, AltPressed = true });
+                        require(_attack is null && _worldRouteClick.StartsWith($"{cell.X},{cell.Y} ", StringComparison.Ordinal), $"an Alt press on a wall over the empty tile {cell} is a press on the tile: {_worldRouteClick}, attack {_attack?.Entity}");
+                        HeroRequests.Apply(new StopRequest(null));
+                        presses++;
+                    }
+            }
+        }
+        finally
+        {
+            CancelAreaAttack(null); if (HeroInCombatMode) ToggleCombatMode();
+            HoverAtForSelfTest(null); _camera!.ResetWorld(WorldAnchor, WorldViewport, _worldPreferredZoom);
+        }
+        require(presses > 0 && behind > 0, $"a wall with an empty tile under the pointer and one with a thing on it were in view: walls {walls}, points {points}, presses {presses}, things behind {behind}");
+        return $"walls={walls} points={points} things-behind={behind} alt-presses={presses}";
+    }
+
+    private CellCoord? CellUnder(Vector2 screen)
+    {
+        var chart = _canvas!.GetGlobalTransformWithCanvas().AffineInverse() * screen;
+        return AreaCellPicking.Pick(new(chart.X, chart.Y));
+    }
+
     // A point of the cell's tile with no picture and no roof over it, outside the bars.
     private Vector2? BarePoint(CellCoord cell)
     {

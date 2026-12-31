@@ -135,7 +135,7 @@ public partial class ViewerToolsApp
         var nodes = new Queue<Node>([GetTree().Root]);
         while (nodes.TryDequeue(out var node))
         {
-            foreach (var child in node.GetChildren(true)) nodes.Enqueue(child);
+            foreach (var child in node.ChildList(includeInternal: true)) nodes.Enqueue(child);
             if (!ReferenceEquals(node, this) && IsProjectAssembly(node.GetType().Assembly)) Print("node " + node.GetPath(), node);
         }
         foreach (var type in AppDomain.CurrentDomain.GetAssemblies().Where(IsProjectAssembly).SelectMany(assembly => assembly.GetTypes()).Where(type => !type.ContainsGenericParameters))

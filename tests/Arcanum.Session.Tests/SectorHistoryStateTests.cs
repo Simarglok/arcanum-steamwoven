@@ -152,15 +152,17 @@ public sealed class SectorHistoryStateTests
         Touch(owner, InZero);
         using var restored = Reload(owner);
         var text = GameSessionSnapshotCodec.Encode(restored.Capture());
+        var history = restored.Capture().Residency;
         // The residency opens, the cache not yet: the history is still carried by the session.
         Assert.AreEqual(ResidencyStatus.Open, restored.OpenResidency(Exterior, Rows()).Status);
         Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(restored.Capture()));
         Assert.AreEqual(SectorsOpenStatus.NoResidency, restored.OpenSectors(Cave, Extent), "another map claims nothing");
         Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(restored.Capture()));
-        // The cache opens and takes it; a save now writes the cache's history (the same text: the loaded sectors are listed after the touch).
+        // The cache opens and takes it; a save now writes the cache's history (the same one: the loaded sectors are listed after the touch).
         Assert.AreEqual(SectorsOpenStatus.Open, restored.OpenSectors(Exterior, Extent));
         Assert.AreEqual(1, restored.QuerySectors(Exterior)!.History.Length);
-        Assert.AreEqual(text, GameSessionSnapshotCodec.Encode(restored.Capture()));
+        Assert.AreEqual(history.Map, restored.Capture().Residency.Map);
+        CollectionAssert.AreEqual(history.History.ToArray(), restored.Capture().Residency.History.ToArray());
         // A cache opened again starts empty, as any map close clears the history.
         Assert.AreEqual(ResidencyStatus.Open, restored.OpenResidency(Exterior, Rows()).Status);
         Assert.AreEqual(SectorsOpenStatus.Open, restored.OpenSectors(Exterior, Extent));

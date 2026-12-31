@@ -86,7 +86,7 @@ internal sealed partial class InventoryDomain
                 var given = inventory.Hero.IsGiven(item.Entity);
                 // ARC-WORLD-083: only a made item keeps a complexity of its own (a given item's seed answers; a pile has none).
                 if ((SessionMadeItem.Number(item.Entity) is null) != given || pile && given || (given || pile) && item.Complexity != 0 ||
-                    given && !KitAdmitted(item.Kind.Type) && HeroDomain.KitNumber(item.Entity) is not null ||
+                    given && !StartAdmitted(item.Kind.Type) && HeroDomain.KitNumber(item.Entity) is not null ||
                     destroyed.Contains(item.Entity) || inventory.Taken.Contains(item.Entity))
                     return GameSessionFailure.InvalidSnapshot;
                 if (npc.Container) inventory.AddToContainer(npc.Npc, item); else inventory.AddToNpc(npc.Npc, item);
@@ -109,7 +109,7 @@ internal sealed partial class InventoryDomain
             {
                 SessionPlacedSource.Kit => HeroDomain.KitNumber(item.Entity) is { } number && number <= kitNumbers && item.Origin is null,
                 SessionPlacedSource.Made or SessionPlacedSource.Created => SessionMadeItem.Number(item.Entity) is not null && item.Origin is null &&
-                    (item.Source == SessionPlacedSource.Made || KitAdmitted(item.Kind.Type)),
+                    (item.Source == SessionPlacedSource.Made || CreatedAdmitted(item.Kind.Type)),
                 _ => item.Origin is { } origin && SessionValidation.Map(origin) && HeroDomain.KitNumber(item.Entity) is null &&
                     !item.Entity.StartsWith(SessionMadeItem.Prefix, StringComparison.Ordinal),
             };

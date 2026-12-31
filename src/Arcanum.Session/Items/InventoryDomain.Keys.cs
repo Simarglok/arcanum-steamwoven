@@ -25,19 +25,22 @@ internal sealed partial class InventoryDomain
     {
         if (_keyRings.TryGetValue(ring, out var keys)) keys.Add(key);
         else _keyRings[ring] = [key];
+        _listedFactWrites++;
     }
 
     /// <summary>One ring's numbers go onto another, the last one first; the emptied ring stays where it is.</summary>
     internal void EmptyRingInto(string ring, string into)
     {
         foreach (var key in KeysOn(ring).Reverse().ToArray()) PutOnRing(into, key);
-        _keyRings.Remove(ring);
+        if (_keyRings.Remove(ring)) _listedFactWrites++;
     }
 
     /// <summary>A copied ring holds the same numbers, while the store has room for one more ring.</summary>
     internal void CopyRing(string from, string to)
     {
-        if (KeysOn(from) is { Count: > 0 } keys && _keyRings.Count < SessionInventoryState.MaxKeyRings) _keyRings[to] = [.. keys];
+        if (KeysOn(from) is not { Count: > 0 } keys || _keyRings.Count >= SessionInventoryState.MaxKeyRings) return;
+        _keyRings[to] = [.. keys];
+        _listedFactWrites++;
     }
 
     /// <summary>The item's facts with the number of a key and the numbers of a ring, as the session keeps them.</summary>

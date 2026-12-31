@@ -1,6 +1,7 @@
 using System.Globalization;
 using Arcanum.Data;
 using Arcanum.Data.Hd;
+using Arcanum.TerrainViewer;
 using Godot;
 
 namespace Arcanum.HdReview;
@@ -509,7 +510,7 @@ public partial class ViewerApp
         _presentation = !_presentation;
         if (_presentation)
         {
-            foreach (var child in _root.GetChildren().OfType<Control>())
+            foreach (var child in _root.ChildList().OfType<Control>())
                 if (!ReferenceEquals(child, _canvas) && child.Visible) { child.Visible = false; _presentationHidden.Add(child); }
         }
         else

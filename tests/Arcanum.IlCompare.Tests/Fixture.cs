@@ -12,6 +12,7 @@ internal static class Fixture
     public const string Main = "Main.cs", Second = "Second.cs", Other = "Other.cs";
     public const string Table = "obj/Godot.SourceGenerators/Godot.SourceGenerators.ScriptMethodsGenerator/Node_ScriptMethods.generated.cs", Regexes = "obj/RegexGenerator.g.cs";
 
+    /// <summary>The files with the line end the tests look for: a raw string has that of its checkout, and on Windows that is CRLF.</summary>
     public static readonly IReadOnlyDictionary<string, string> Files = new Dictionary<string, string>
     {
         [Main] = """
@@ -92,7 +93,7 @@ internal static class Fixture
             file sealed class Number_1 { public static readonly Number_1 Instance = new(); public int Match(string s) => s.Length + 1; }
             public static class Patterns { public static int Word(string s) => Word_0.Instance.Match(s); public static int Number(string s) => Number_1.Instance.Match(s); }
             """,
-    };
+    }.ToDictionary(file => file.Key, file => file.Value.ReplaceLineEndings("\n"));
 
     private static readonly MetadataReference[] References = [.. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
         .Where(p => Path.GetFileName(p) is "System.Private.CoreLib.dll" or "System.Runtime.dll" or "System.Linq.dll" or "System.Collections.dll").Select(p => MetadataReference.CreateFromFile(p))];

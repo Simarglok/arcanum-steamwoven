@@ -147,7 +147,7 @@ public partial class ViewerToolsApp
             require(!_interfaceWindows.Bar.Hidden && panel.Visible, $"{tag} F10 shows the bars");
         }
 
-        bool AreaFollowerPortraitsOutside() => _followerPortraits is { Visible: true } group && group.GetChildren().OfType<Control>().Any(part => part.Visible && !GetViewport().GetVisibleRect().Grow(1).Encloses(part.GetGlobalRect()));
+        bool AreaFollowerPortraitsOutside() => _followerPortraits is { Visible: true } group && group.ChildList().OfType<Control>().Any(part => part.Visible && !GetViewport().GetVisibleRect().Grow(1).Encloses(part.GetGlobalRect()));
     }
 
     /// <summary>The Original look in a window that is not 4:3: a pointer on the black, at a side or a corner, scrolls as one on the nearest border pixel does; one inside, one that left the window and one of a window without

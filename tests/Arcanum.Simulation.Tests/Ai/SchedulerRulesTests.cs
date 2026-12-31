@@ -178,9 +178,31 @@ public sealed class SchedulerRulesTests
         world = new World { InCombat = { Npc }, Answers = { [AiScriptPoint.Heartbeat] = false } };
         AiSchedulerRules.Tick(world, Npc, true, new Rolls(0), Steamwoven);
         CollectionAssert.AreEqual(new[] { "bits +CheckWield -None", "script 10 oid:wolf", "script 19 oid:wolf" }, world.Calls);
-        world = new World { Answers = { [AiScriptPoint.Heartbeat] = false } };
+        world = new World { State = DangerState.None, Source = null, Answers = { [AiScriptPoint.Heartbeat] = false } };
         AiSchedulerRules.Tick(world, Npc, true, new Rolls(0), Steamwoven);
         CollectionAssert.AreEqual(new[] { "bits +CheckWield -None", "waypoints", "script 10 oid:wolf", "script 19 oid:wolf" }, world.Calls);
+    }
+
+    // R6844-3, R6844-4: the original sends home whoever is not in combat mode itself; Steamwoven keeps one that hunts a living enemy and one that lies unconscious where they are. Each switch acts alone.
+    [TestMethod]
+    [DataRow(DangerState.CombatFocus, true, false, false, true, DisplayName = "hunts a living enemy")]
+    [DataRow(DangerState.CombatFocus, false, false, true, true, DisplayName = "its enemy is dead")]
+    [DataRow(DangerState.Flee, true, false, true, true, DisplayName = "flees and has not struck")]
+    [DataRow(DangerState.Surrender, true, false, true, true, DisplayName = "has surrendered, out of combat mode")]
+    [DataRow(DangerState.None, true, false, true, true, DisplayName = "not in a fight")]
+    [DataRow(DangerState.None, true, true, false, true, DisplayName = "lies unconscious")]
+    public void AWakeUpSendsHomeWhoeverIsNotInAFight(DangerState state, bool enemyLives, bool unconscious, bool steamwoven, bool original)
+    {
+        bool Home(CombatAnomalyProfile profile)
+        {
+            var world = new World { State = state, Source = state == DangerState.None ? null : AiSchedulerRules.Pc, Unconscious = unconscious, Answers = { [AiScriptPoint.Heartbeat] = false } };
+            if (!enemyLives) world.Dead.Add(AiSchedulerRules.Pc);
+            AiSchedulerRules.Tick(world, Npc, true, new Rolls(0), profile);
+            return world.Calls.Contains("waypoints");
+        }
+        Assert.AreEqual((steamwoven, original), (Home(Steamwoven), Home(CombatAnomalyProfile.Original)));
+        Assert.AreEqual(steamwoven || !unconscious, Home(Steamwoven with { HunterGoesHome = true }));
+        Assert.AreEqual(steamwoven || unconscious, Home(Steamwoven with { UnconsciousGoesHome = true }));
     }
 
     [TestMethod]

@@ -152,6 +152,7 @@ public sealed partial class FunctionRegistryTests
     internal static List<string> ReconstructionLines(string root)
     {
         var found = new List<string>();
+        var names = ReconstructionNames.Read();
         foreach (var file in TrackedFiles(root, []))
         {
             if (file.EndsWith(".lock.json", StringComparison.Ordinal) || file.EndsWith(".lock", StringComparison.Ordinal)) continue;
@@ -161,14 +162,42 @@ public sealed partial class FunctionRegistryTests
             if (bytes.AsSpan(0, Math.Min(bytes.Length, 8192)).IndexOf((byte)0) >= 0) continue;
             var lines = Encoding.UTF8.GetString(bytes).Split('\n');
             for (var i = 0; i < lines.Length; i++)
-                if (Reconstruction().IsMatch(lines[i]) && !AllowedKeyword(file, lines[i])) found.Add($"{file}:{i + 1}");
+                if (names.Refuses(file, lines[i])) found.Add($"{file}:{i + 1}");
         }
         return found;
     }
 
-    /// <summary>The original DLG files have an action opcode spelled with the same two letters; the dialog study counts it.</summary>
-    private static bool AllowedKeyword(string file, string line) =>
-        file == "docs/research/dialog-evidence.md" && Reconstruction().Matches(line).All(m => line.AsSpan(m.Index).StartsWith("C" + "E:2`"));
+    /// <summary>The list <c>tools/docs_check.py</c> reads too, since it is the only check of a docs-only change.</summary>
+    private sealed record ReconstructionNames(Regex Names, string AllowedFile, Regex AllowedKeyword)
+    {
+        public const string File = "tools/reconstruction_names.json";
+
+        public static ReconstructionNames Read()
+        {
+            using var list = JsonDocument.Parse(System.IO.File.ReadAllText(Path.Combine(Root(), File)));
+            var allowed = list.RootElement.GetProperty("allowed");
+            return new(new(string.Join('|', list.RootElement.GetProperty("names").EnumerateArray().Select(name => name.GetString()))),
+                allowed.GetProperty("file").GetString()!, new(@"\G(?:" + allowed.GetProperty("keyword").GetString() + ")"));
+        }
+
+        public bool Refuses(string file, string line) =>
+            Names.Matches(line) is { Count: > 0 } found && !(file == AllowedFile && found.All(m => AllowedKeyword.IsMatch(line, m.Index)));
+    }
+
+    /// <summary>The self-test of <c>tools/docs_check.py</c> holds the same lines against its own reading of the list.</summary>
+    [TestMethod]
+    public void TheListRefusesEachNameAndAllowsTheKeywordInItsPage()
+    {
+        var names = ReconstructionNames.Read();
+        const string Short = "C" + "E";
+        foreach (var line in new[] { "see Arcanum-" + "ce", "commit a7ff41" + "b0", $"as {Short} does", $"{Short}_name", "[text][" + "ce]", $"`{Short}:2`" })
+            Assert.IsTrue(names.Refuses("page.md", line), line);
+        foreach (var line in new[] { "ONCE", $"X{Short}", $"{Short}2", "ce" })
+            Assert.IsFalse(names.Refuses("page.md", line), line);
+        Assert.IsFalse(names.Refuses(names.AllowedFile, $"`{Short}:2` and `{Short}:2`"));
+        Assert.IsTrue(names.Refuses(names.AllowedFile, $"`{Short}:2` and {Short}"));
+        StringAssert.Contains(File.ReadAllText(Path.Combine(Root(), "tools", "docs_check.py")), $"\"{Path.GetFileName(ReconstructionNames.File)}\"", "docs_check.py no longer reads the shared list");
+    }
 
     private static IEnumerable<string> TrackedFiles(string root, string[] paths)
     {
@@ -249,10 +278,6 @@ public sealed partial class FunctionRegistryTests
 
     [GeneratedRegex("^F[0-4]$")]
     private static partial Regex Level();
-
-    // Character classes keep the pattern from matching its own source line.
-    [GeneratedRegex(@"(?i:arcanum-c[e])|(?i:a7ff41[b])|(?<![A-Za-z0-9_])C[E](?![A-Za-z0-9])|(?i:\[c[e]\])")]
-    private static partial Regex Reconstruction();
 
     [GeneratedRegex(@"OriginalFunction(?:Attribute)?\s*\(\s*(?:address\s*:\s*)?0x([0-9A-Fa-f]+)")]
     private static partial Regex SourceMark();

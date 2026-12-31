@@ -179,19 +179,19 @@ public static class ViewerSoakReport
     /// its first minute with its last.</summary>
     public const int FloorSeconds = (ViewerSoakSettings.MinStageMinutes * 60 - WarmupSeconds) / 2;
 
-    /// <summary>ARC-DEV-3845: a counter's floors, the least reading of each <see cref="FloorSeconds"/>: of the span that starts at each reading and lies
+    /// <summary>ARC-DEV-3845: a counter's floors, the least reading of each span of <paramref name="seconds"/>: of the span that starts at each reading and lies
     /// wholly inside the run, then of the span that ends at the last reading. A value that comes and goes (a sound voice) does not raise a floor, one
-    /// that stays does. Empty when the readings span less than <see cref="FloorSeconds"/>.</summary>
-    public static IReadOnlyList<long> Floors(IReadOnlyList<ViewerSoakSample> samples, Func<ViewerSoakSample, long> read)
+    /// that stays does. Empty when the readings span less than that.</summary>
+    public static IReadOnlyList<long> Floors(IReadOnlyList<ViewerSoakSample> samples, Func<ViewerSoakSample, long> read, int seconds = FloorSeconds)
     {
         ArgumentNullException.ThrowIfNull(samples);
         ArgumentNullException.ThrowIfNull(read);
-        if (samples.Count < 2 || samples[^1].ElapsedSeconds - samples[0].ElapsedSeconds < FloorSeconds) return [];
+        if (samples.Count < 2 || samples[^1].ElapsedSeconds - samples[0].ElapsedSeconds < seconds) return [];
         var floors = new List<long>();
         long Floor(int from, int to) => samples.Where(s => s.ElapsedSeconds >= from && s.ElapsedSeconds <= to).Min(read);
         foreach (var sample in samples)
-            if (sample.ElapsedSeconds + FloorSeconds <= samples[^1].ElapsedSeconds) floors.Add(Floor(sample.ElapsedSeconds, sample.ElapsedSeconds + FloorSeconds));
-        floors.Add(Floor(samples[^1].ElapsedSeconds - FloorSeconds, samples[^1].ElapsedSeconds));
+            if (sample.ElapsedSeconds + seconds <= samples[^1].ElapsedSeconds) floors.Add(Floor(sample.ElapsedSeconds, sample.ElapsedSeconds + seconds));
+        floors.Add(Floor(samples[^1].ElapsedSeconds - seconds, samples[^1].ElapsedSeconds));
         return floors;
     }
 
@@ -256,7 +256,7 @@ public static class ViewerSoakReport
 
 /// <summary>
 /// ARC-DEV-1398: the verdict of a scripted soak (the <c>soak</c> smoke stage). A counter that grows by more than its allowance between
-/// the first and the last reading after the warm-up fails the run. ARC-DEV-2734: every allowance is derived by <see cref="FromRise"/> from the
+/// the first and the last reading after the warm-up fails the run (video memory: between its first and last floor). ARC-DEV-2734: every allowance is derived by <see cref="FromRise"/> from the
 /// largest rise of the counter in a measured 45-minute run on the Mac (205 cycles, 1,020 window moves; the table and the way to measure again
 /// are in docs/workflow/mac-crash-forensics.md, "Soak allowances"). The render texture counter is not judged: on Metal it is no growth signal
 /// (#3333), and the video memory, which holds the textures, is judged.
@@ -292,9 +292,24 @@ public static class ViewerSoakLimits
 
     /// <summary>The counters that grew past their allowance between the first and last reading at or after the warm-up; the single entry
     /// "too few readings after the warm-up" when fewer than two readings are left (a run that short proves nothing). Empty: the soak holds.
-    /// A counter the system cannot read (open files -1) is left out.</summary>
+    /// A counter the system cannot read (open files -1) is left out. Video memory is judged by its floors
+    /// (<see cref="VideoGrowth"/>).</summary>
     public static IReadOnlyList<string> Exceeded(IReadOnlyList<ViewerSoakSample> samples, int warmupSeconds = ViewerSoakReport.WarmupSeconds) =>
         Exceeded(samples, Allowances, warmupSeconds);
+
+    /// <summary>The span of a floor of video memory in the <c>soak</c> stage: longer than the 80 s for which the counter stood on its upper level in the
+    /// run of issue 6403, and short enough for the shortest stage.</summary>
+    public const int VideoFloorSeconds = 90;
+
+    /// <summary>The growth of video memory over readings after the warm-up: the last floor (<see cref="ViewerSoakReport.Floors"/>, of
+    /// <see cref="VideoFloorSeconds"/>) against the first, so a level the counter leaves again within that span is no growth and a step that stays is;
+    /// the last reading against the first when the readings span no floor.</summary>
+    public static (long From, long To) VideoGrowth(IReadOnlyList<ViewerSoakSample> steady)
+    {
+        ArgumentNullException.ThrowIfNull(steady);
+        var floors = ViewerSoakReport.Floors(steady, x => x.VideoBytes, VideoFloorSeconds);
+        return floors.Count > 0 ? (floors[0], floors[^1]) : (steady[0].VideoBytes, steady[^1].VideoBytes);
+    }
 
     /// <summary>ARC-DEV-3845: the verdict on floors: a counter whose last floor (<see cref="ViewerSoakReport.Floors"/>) after the warm-up stands more than
     /// its allowance above the first fails. The single entry "too few readings ..." when the readings after the warm-up do not span one floor.</summary>
@@ -325,7 +340,7 @@ public static class ViewerSoakLimits
         var problems = new List<string>();
         foreach (var (name, allowed, read) in allowances)
         {
-            long from = read(steady[0]), to = read(steady[^1]);
+            var (from, to) = name == "video" ? VideoGrowth(steady) : (read(steady[0]), read(steady[^1]));
             if (from < 0 || to < 0) continue;
             if (to - from > allowed) problems.Add($"{name} grew by {(to - from).ToString(CultureInfo.InvariantCulture)} (allowed {allowed.ToString(CultureInfo.InvariantCulture)}): {from.ToString(CultureInfo.InvariantCulture)} -> {to.ToString(CultureInfo.InvariantCulture)}");
         }

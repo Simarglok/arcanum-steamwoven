@@ -120,6 +120,9 @@ public sealed class RuleModeTests
         // The repeats of a held button use a thing whose trap was just noticed under Original only (R6823-1).
         Assert.IsTrue(GameRules.Original.Navigation.HeldPressSpringsNoticedTrap);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.HeldPressSpringsNoticedTrap);
+        // The second leaf of a double door on a step (R6808-3).
+        Assert.IsTrue(GameRules.Original.Navigation.OtherLeafStaysShut);
+        Assert.IsFalse(GameRules.Steamwoven.Navigation.OtherLeafStaysShut);
         // A Shift order out of reach costs the hero's turn under Original only (R6263).
         Assert.IsTrue(GameRules.Original.Combat.RefusedApproachEndsTurn);
         Assert.IsFalse(GameRules.Steamwoven.Combat.RefusedApproachEndsTurn);

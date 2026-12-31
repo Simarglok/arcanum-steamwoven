@@ -74,7 +74,7 @@ The Shrouded Hills chain keeps its seeds in the test (#6730): `The_Shrouded_Hill
 | Seed | What happened | Cause |
 | --- | --- | --- |
 | 8 | Virgil struck nobody, because the robbery never began: Doc refused the first talk | #6739: a beast behind the wall of his house was after him, he answered it (`AttackImpossible`, a combat focus without end), and a combat focus refuses every talk ([ledger](../research/ledger/ARC-AI-6739.md)) |
-| 4 | Virgil fought, and after the last robber's death a town guard (script 1934) attacked him: Virgil died, the guards and Doc went for the hero, the payment talk was refused | #6772: a townsman (script 1823) saw Virgil strike a robber, fled from him and surrendered to him; the guard, of one origin with the townsman, took the one he ran from as his foe (`ScanStep.AllyHelp`). In Steamwoven he no longer does ([ledger](../research/ledger/ARC-AI-6772.md) R6772-4). The original does so: `With_seed_4_the_guards_of_the_original_turn_on_Virgil` keeps that side |
+| 4 | Virgil fought, and after the last robber's death a town guard (script 1934) attacked him: Virgil died, the guards and Doc went for the hero, the payment talk was refused | #6772: a townsman (script 1823) saw Virgil strike a robber, fled from him and surrendered to him; the guard, of one origin with the townsman, took the one he ran from as his foe (`ScanStep.AllyHelp`). In Steamwoven he no longer does ([ledger](../research/ledger/ARC-AI-6772.md) R6772-4). The original does so: `With_a_frightened_townsman_the_guards_of_the_original_turn_on_Virgil` keeps that side |
 
 ## Shrouded Hills (`QuestScenarioShroudedHillsRealDataTests`)
 

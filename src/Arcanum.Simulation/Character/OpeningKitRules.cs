@@ -6,12 +6,11 @@ namespace Arcanum.Simulation.Character;
 /// <summary>
 /// ARC-UI-036 (N10b slice 4, FR-CHAR-007): the new character's starting kit, which the original makes whenever the opening shop
 /// (window 15) refreshes: <c>item_generate_inventory</c> (0x460FF0), read in the retail 1.0.7.4 executable (ledger OS3, OS4). It
-/// destroys the PC's whole inventory (0x463B30), gives the background's money and items (0x4C26F0), then, when no item sits in the
-/// body-armour slot (1006), creates clothes by gender and armour size and keeps them when the wear check (0x464D20) allows them,
+/// destroys the PC's whole inventory (0x463B30), gives the background's money and items (0x4C26F0), then, when no item of the inventory
+/// is body armour (<see cref="HoldsBodyArmor"/>), creates clothes by gender and armour size and keeps them when the wear check (0x464D20) allows them,
 /// else destroys them and creates the size's jacket; then crude lockpicks for any pick-locks points and bandages for any heal points.
 /// The kit is a list of basic prototype numbers in creation order; the caller creates the items (a failed creation skips its item in
-/// the original) and asks the wear check for the clothes. A new character's items are never worn before the start, so the clothes
-/// are always made (the background's items go to free pack slots). Pure functions.
+/// the original) and asks the wear check for the clothes. Pure functions.
 /// </summary>
 public static class OpeningKitRules
 {
@@ -38,9 +37,18 @@ public static class OpeningKitRules
         _ => null,
     };
 
+    /// <summary>Whether one of the background's items is body armour, so that the kit makes neither clothes nor jacket. The original asks
+    /// each item for the wear slot of its kind (0x4655D0, <see cref="EquipmentRules.WearSlot"/>), not where it lies nor whether the
+    /// character can wear it; a null is an item that has no wear facts.</summary>
+    public static bool HoldsBodyArmor(IEnumerable<EquipmentItem?> backgroundItems)
+    {
+        ArgumentNullException.ThrowIfNull(backgroundItems);
+        return backgroundItems.Any(item => item is not null && EquipmentRules.WearSlot(item) == EquipmentSlot.Armor);
+    }
+
     /// <summary>
     /// The kit's items in creation order: the background's items (its item list, in order), the clothes (<paramref name="clothes"/>:
-    /// the suit, or the jacket when the wear check refused it; null makes none), crude lockpicks when <paramref name="pickLockPoints"/>
+    /// the suit, or the jacket when the wear check refused it; null makes none, as with body armour from the background), crude lockpicks when <paramref name="pickLockPoints"/>
     /// is above 0, then bandages when <paramref name="healPoints"/> is above 0 (points, not levels: SR13).
     /// </summary>
     [OriginalFunction(0x460FF0, OriginalFunctionScope.Partial)]

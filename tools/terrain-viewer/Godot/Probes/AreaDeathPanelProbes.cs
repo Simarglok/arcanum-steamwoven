@@ -12,7 +12,7 @@ internal static class AreaDeathPanelProbes
 
     internal static string NoticeForSelfTest(this AreaDeathPanel self) => self._box.Visible ? self._notice.Text : "";
 
-    internal static IReadOnlyList<string> ButtonsForSelfTest(this AreaDeathPanel self) => self._box.Visible ? self._box.FindChildren("*", nameof(Button), owned: false).OfType<Button>().Select(button => button.Text).ToArray() : [];
+    internal static IReadOnlyList<string> ButtonsForSelfTest(this AreaDeathPanel self) => self._box.Visible ? self._box.Descendants<Button>().Select(button => button.Text).ToArray() : [];
 
     /// <summary>Emits the real button's pressed signal (the wiring a click goes through).</summary>
     internal static void PressForSelfTest(this AreaDeathPanel self, bool yes) => ((Button)self._box.FindChild(yes ? "Yes" : "No", owned: false)!).EmitSignal(BaseButton.SignalName.Pressed);

@@ -143,19 +143,10 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
                 definition.UnspentPoints, definition.Alignment, definition.RaceEffect, definition.GenderEffect, definition.Experience,
                 definition.Advancement, definition.InnateSkills, background: definition.Background,
                 backgroundDescription: definition.BackgroundDescription, playerName: definition.PlayerName, portrait: definition.Portrait, age: definition.Age);
-            var kit = definition.Kit?.ToArray();
-            if (hero is null || definition.Gold < 0 || kit is null || kit.Length > limits.MaxPcItems)
-                return Rejected(GameSessionFailure.InvalidHero);
+            if (hero is null || definition.Gold < 0 || !inventory.StartWithKit(definition.Kit, limits)) return Rejected(GameSessionFailure.InvalidHero);
             // A new PC's level set runs its scheme over the starting points (ARC-WORLD-036).
             if (CreationScheme(hero, descriptor.AutoLevel) is { } outcome)
                 hero.Apply(AdvancementDomain.WithSheet(hero.State, outcome.Sheet, hero.State.Experience));
-            for (var index = 0; index < kit.Length; index++)
-            {
-                if (kit[index] is not { } item || !Enum.IsDefined(item.Kind.Type) || !InventoryDomain.StartAdmitted(item.Kind.Type))
-                    return Rejected(GameSessionFailure.InvalidHero);
-                if (!item.Weight.IsValid) return Rejected(GameSessionFailure.InvalidHero);
-                inventory.StartWithItem(new(HeroDomain.KitEntity(index), item.Kind), item.Weight);
-            }
             inventory.StartWithGold(definition.Gold);
         }
         var clock = GameClockOwner.Bootstrap(descriptor.Clock);
@@ -1143,6 +1134,9 @@ public sealed partial class GameSessionOwner : IDisposable, ISessionSettlement
 
     /// <summary>ARC-SCRIPT-2020: how often the attached map seeds changed (an attach, a window move, a created holder); a seed change moves no revision, so a reader that caches a <see cref="QueryMapInventory"/> view keys it by this too.</summary>
     public long QueryInventorySeedGeneration() { ThrowIfDisposed(); return _inventory.SeedGeneration; }
+
+    /// <summary>Moves after every change of what the holders of the attached maps are listed by: the seeds (<see cref="QueryInventorySeedGeneration"/>), the items taken, added, worn, laid out, counted, dropped or spilled, and which critters are dead. While two values of one session are equal, <see cref="QueryMapHolder"/> and the holders (not the ground) of <see cref="QueryMapInventory"/> answer as before. Another session, a loaded one too, counts anew: a reader keys by the session as well.</summary>
+    public long QueryHolderListVersion() { ThrowIfDisposed(); return _inventory.HolderWrites + _life.CritterDeathWrites + _maps.DropWrites; }
 
     /// <summary>Detached copy of the items the PC took from the world, in the order they entered its list. The hero's
     /// starting kit, which precedes them, is <see cref="QueryHeroKit"/>.</summary>

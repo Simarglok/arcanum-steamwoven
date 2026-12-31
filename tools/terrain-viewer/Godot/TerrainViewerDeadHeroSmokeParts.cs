@@ -16,7 +16,7 @@ public partial class ViewerToolsApp
         Action frame, Action<bool, string> require, Func<string, Task> picture)
     {
         var rules = session.Rules.Mode; var report = new List<string>();
-        AreaDrawItem[] Drawn() => _canvas!.GetChildren().OfType<AreaDrawItem>().Where(item => item.Visible).ToArray();
+        AreaDrawItem[] Drawn() => _canvas!.ChildList().OfType<AreaDrawItem>().Where(item => item.Visible).ToArray();
         try
         {
             foreach (var (cell, wet) in places)
