@@ -42,10 +42,12 @@ import time
 
 try:
     from tools.hd_pack import layout, pack_fonts
+    from tools.local_dev import folder_names
     from tools.steamwoven_ui.shared import pngio
 except ImportError:  # run as a script, also isolated: python3 -I -B tools/hd_pack/hd_pack.py
     sys.path.append(str(Path(__file__).resolve().parents[2]))
     from tools.hd_pack import layout, pack_fonts
+    from tools.local_dev import folder_names
     from tools.steamwoven_ui.shared import pngio
 
 GAME_SUPPORT = Path.home() / "Library" / "Application Support" / "Arcanum Steamwoven Game"
@@ -1509,6 +1511,8 @@ def cmd_stage(a) -> int:
     if staging.is_symlink() or "local" not in real.parts or "pack-out" not in real.parts or GAME_SUPPORT.resolve() in (real, *real.parents) \
             or "hd-packs" in real.parts or "hd_pack" in real.parts:  # hd_pack: the copy folder's own name, seen after resolving local/hd-packs
         raise PackError(f"{staging} must be a plain folder under a local/**/pack-out/ directory, never an installed pack, a pack collection or a link; use local/res095/pack-out/<id>")
+    if real.parent.name == folder_names.PACK_OUT and (why := folder_names.refusal(real)):
+        raise PackError(why)
     cmd = [str(REPO / "arcanum"), "run", "--kind", "dotnet", "--", "dotnet", "run", "--project", "tools/hd-interface-import", "--",
            "--module", str(a.module), "--plan", str(a.plan), "--pack", str(staging)]
     if staging.exists():

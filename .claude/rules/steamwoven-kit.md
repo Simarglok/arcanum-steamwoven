@@ -51,6 +51,10 @@ that apply on top of them:
   ([T1-T5](../../docs/workflow/local-data.md#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128)).
   Temporary files go only to the scratchpad or `work/<TASK>/`; a kit backup to
   `backup-pre-<TASK>/`.
-- A Codex batch name carries the task number; check that
+- Every new folder in `inbox/`, `outbox/`, `codex-work/`, `work/` and
+  `res095/pack-out/` carries the task code (`ARC-UI-NNNN-name`); the tools refuse
+  another name, and one made by hand follows the same rule
+  ([names](../../docs/workflow/local-data.md#names-of-working-folders-arc-dev-6951)).
+  Before writing a batch check that
   `local/steamwoven-ui/inbox/<name>/` does not exist before writing it, since
   all tasks share that folder.

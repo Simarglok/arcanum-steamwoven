@@ -72,19 +72,35 @@ and `./arcanum tidy --scratch` removes orphan Claude scratch folders (T3).
 
 - **When a period starts:** when the task's GitHub issue closed, or at the newest write below the path if that is later.
   Codes from before 2026-11-12 are no issue numbers.
-- **Whose batch (R6):** the issue number in the batch name plus the tasks that hold its files in the image registry; all
+- **Whose batch (R6):** the task [its name](#names-of-working-folders-arc-dev-6951) says plus the tasks that hold its files in the image registry; all
   of them must be closed. The closing of the issue stands for "installed or rejected".
 - **Refused, with the reason:** a path that is or holds [protected data](#protected-working-data-arc-dev-6941), one a process has open (`lsof`), one that an open issue (title, text, comments), an
   open workspace or a tracked file on `origin/main` names (this page, the audit rules and the protected list do not count; a bare task code
   is prose, `archive/<TASK>` or the quoted name is the folder), a link, a folder with unreadable files, the only copy of
   an image marked `final`, and `composites/<TASK>` without images in `archive/<TASK>/`.
-- **Left for the owner:** a path whose task nobody can tell, such as a batch without a number, is listed and stays.
+- **Left for the owner:** a path whose task nobody can tell, such as a batch without a number, is listed and stays; so are the folders of `work/` and `res095/pack-out/`
+  without a task, which the sweep never moves.
 - `archive/<TASK>/final/` always stays. The image registry keeps the rows of moved files and `--apply` notes on each
   where its file went (ARC-DEV-5378). `image_archive.py verify` counts them as `quarantined`, also after `local/trash/`
   left the checkout; a file missing without such a note still fails. When the sweep was killed before it wrote the notes,
   run `python3 -B tools/steamwoven_ui/image_archive.py quarantine` while `local/trash/` is still there.
 - When GitHub, git or `lsof` does not answer, nothing moves and the command exits 1. `--apply` asks `lsof` and reads the
   file dates again right before each move.
+
+## Names of working folders (ARC-DEV-6951)
+
+Owner decision 2027-01-01 («да, начинай остальные улучшения по уборке»): a new working folder says in its name whose it is. This holds for each folder
+directly in `steamwoven-ui/inbox/`, `outbox/`, `codex-work/`, `work/` and in `res095/pack-out/`.
+
+- **The name holds a task code**, anywhere in it: `ARC-UI-6951`, `ARC-UI-6951-buttons`, `interface-items-ARC-UI-6951`. A number alone is not enough for a new folder.
+- **The tools refuse another name** and make nothing: every tool of `tools/steamwoven_ui` at the moment it makes the folder (`kit_guard.py`), `codex_batch.py run` before anything is sent, and
+  `hd_pack.py stage`. A folder made by hand, by a shell command or by another program is not stopped: the same rule holds, and the sweep lists it.
+- **An old folder goes on:** a tool reads and writes a folder that exists. An old batch also goes on in the other two batch folders, but `codex_batch.py run` needs its `outbox/` or `codex-work/`
+  folder; a dry run always works. When the folder is gone, the old name (also one written in a tool or in the prompt library) is refused: give the batch a new name, or `--out work/<TASK>/...`.
+- **One standing name:** `pack-out/interface-redraw-4x`, the staging build of the HD pack, belongs to no task.
+- **Whose a folder is** (`tools/local_dev/folder_names.py`, for the sweep and `tidy --task`): the task code decides, whatever other numbers follow (`ARC-UI-6216-a9095` is 6216's). Without a code, a number that
+  stands alone counts when there is such an issue and it is no date, year or usual picture size. Any other number of an open issue in the name holds the folder back.
+- **The old folders without a task** are listed at the end of the sweep's dry run (`no known task`), those of `work/` and `pack-out/` too. Nothing touches them without the owner's word on the list.
 
 ## Emptying the trash by age (ARC-DEV-6950)
 
@@ -352,7 +368,7 @@ would happen to it and why. It runs from any worktree and is a dry run; only `--
 - **"Elsewhere"** is a file with the same SHA-256 in `masters/`, `baked/`, `masters-rejected/`, `archive/` or the installed HD pack, or a copy the same run leaves.
   A copy of the kit, a pack backup (but for `pack-out/`) and what goes to the trash in the same run prove nothing; while a candidate set goes, the archive drafts wait for the next run. What stays in a batch folder goes to the trash by R6.
 - **A file the image registry lists where it lies** goes only when it is not `final` and an archive file has its content; its row is dropped.
-- **Whose folder:** the task code in its name, also with an ending (`ARC-UI-6216-i9138b`), or a number of an issue that stands alone (`interface-items-6216`; not a date, a year or a usual picture size), or
+- **Whose folder** ([names](#names-of-working-folders-arc-dev-6951)): the task code in its name, also with an ending (`ARC-UI-6216-i9138b`), or a number of an issue that stands alone (`interface-items-6216`; not a date, a year or a usual picture size), or
   the registry's rows of a batch. A folder of two tasks stays until both are closed, and so does one with the number of any other open issue in its name. When
   the number is there but the owner is not clear, the folder is named and stays.
 - **Refused whole, with the reason:** its issue is open or unknown; it is or holds [protected data](#protected-working-data-arc-dev-6941); a file in it is open; a link is on

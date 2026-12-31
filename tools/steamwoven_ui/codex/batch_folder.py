@@ -7,6 +7,7 @@ import re
 import shutil
 from pathlib import Path
 
+from tools.local_dev import folder_names
 from tools.steamwoven_ui.codex import prompt_library
 
 # Codex may tell it in Russian, with the category alone in English (ARC-UI-4241) or with no English word at all (ARC-UI-6339): "the safety system / filter", "moderation".
@@ -47,6 +48,8 @@ def write_batch(local_root: Path, batch: str, make, hold: str | None = None, err
     for taken in (root, local_root / "outbox" / batch):
         if taken.exists():
             raise error(f"{taken} exists: choose another batch name")
+    if why := folder_names.refusal(root):
+        raise error(why)
     part = root.with_name(f".{batch}.part")
     if part.exists():
         raise error(f"{part} is left of a stopped run: look at it and remove it")

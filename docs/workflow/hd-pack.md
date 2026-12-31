@@ -27,7 +27,9 @@ reopens it, and the build/import tooling ARC-DEV-003 stays deferred ([decision](
    A command given to the owner was run with `--dry-run` or `--help` first (launch-check rule).
 4. **Build into staging, never into an installed pack or the iCloud copy.** Staging is
    `local/res095/pack-out/<id>/` (ignored by git). `hd_pack.py stage` refuses a target that is not a plain folder under a
-   `local/**/pack-out/` path, and wipes (`--fresh`) only a folder that holds a pack manifest.
+   `local/**/pack-out/` path, and wipes (`--fresh`) only a folder that holds a pack manifest. The `<id>` of a new folder carries the task code
+   (`interface-maps-ARC-RENDER-3065`; [names](local-data.md#names-of-working-folders-arc-dev-6951)); only `interface-redraw-4x` needs none. The older names in the commands of this page
+   work while their folder exists.
 5. **Back up outside `hd-packs`.** The game discovers every folder inside `hd-packs/` as a pack; a backup there is
    a second pack. Backups live in `~/Library/Application Support/Arcanum Steamwoven Game/hd-pack-backups/`.
 6. **One writer at a time.** `apply`, `relayout`, `refresh`, `index`, `fonts-install`, `rollback`, `mirror` and `backups prune --apply` take the lock `hd-packs/.hd-pack.lock` next to
@@ -301,7 +303,7 @@ python3 -B tools/hd_pack/hd_pack.py apply --staged local/res095/pack-out/interfa
 
 The HD pictures of inventory items ([recipe](../ui/item-picture-recipe.md)) are part of this pack and of nothing else: not of the interface kit, not of the repository, not of a package (owner decision 2026-12-27, in the owner's words
 «это часть HD пака, в репозиторий не добавляем.»). They are sprite entries like any other ([format](../formats/hd-pack.md#item-pictures-arc-ui-6180)), built into a staging pack of their own and added with `apply --add-new`. `PICTURES` is a folder with
-accepted masters (a task's `archive/<TASK>/final/`; named by the census number, `inventory-<number>[-pP].png` or `paper-<number>[-pP].png`), `NAME` the staging pack (`interface-items-<issue>`), `WORK` the task's folder under the main checkout's `local/`:
+accepted masters (a task's `archive/<TASK>/final/`; named by the census number, `inventory-<number>[-pP].png` or `paper-<number>[-pP].png`), `NAME` the staging pack (`interface-items-<TASK>`, such as `interface-items-ARC-UI-6951`), `WORK` the task's folder under the main checkout's `local/`:
 
 ```sh
 python3 -B tools/hd_pack/hd_pack.py items-plan --pictures PICTURES --out WORK/items-plan.json --dry-run

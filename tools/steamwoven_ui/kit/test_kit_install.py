@@ -557,6 +557,30 @@ class InstallPartsTests(unittest.TestCase):
                 bake._write_atomic(master, b"installed")
         self.assertEqual(master.read_bytes(), b"installed")
 
+    def test_no_tool_makes_a_working_folder_without_a_task(self) -> None:  # ARC-DEV-6951
+        local = self.root.parent / "main/local"
+        ui, pack_out = local / "steamwoven-ui", local / "res095/pack-out"
+        for name in ("work/B-OLD", "inbox/B-OLD", "work/new", "archive"):
+            (ui / name).mkdir(parents=True)
+        pack_out.mkdir(parents=True)
+        with mock.patch.object(kit_guard, "_main_checkout", return_value=os.path.realpath(self.root.parent / "main")):
+            for make in (lambda: (ui / "work/item-pictures/x").mkdir(parents=True), lambda: (ui / "inbox/B-NEW").mkdir(), lambda: os.makedirs(ui / "outbox/B-NEW/run", exist_ok=True),
+                         lambda: (ui / "work/new").rename(ui / "codex-work/captures-2026-12-25"), lambda: (pack_out / "interface-items").mkdir(exist_ok=True),
+                         lambda: shutil.copytree(ui / "work/new", ui / "work/statue-9124")):
+                with self.assertRaisesRegex(kit_guard.FolderNameError, "task code"):
+                    make()
+            self.assertEqual((["B-OLD", "new"], ["B-OLD"], []), (sorted(os.listdir(ui / "work")), os.listdir(ui / "inbox"), os.listdir(pack_out)))
+            for good in ("work/ARC-UI-7001/baked", "inbox/ARC-UI-7001-a", "outbox/arc-ui-7001-a", "work/B-OLD/fitted", "outbox/B-OLD", "codex-work/B-OLD/run", "archive/_new", "refs/new"):
+                (ui / good).mkdir(parents=True)
+            (pack_out / "ARC-UI-7001-items").mkdir()
+            (pack_out / "interface-redraw-4x").mkdir()
+            (ui / "inbox/.B-OLD.part").mkdir()
+            shutil.rmtree(ui / "inbox/B-OLD")
+            (ui / "inbox/.B-OLD.part").rename(ui / "inbox/B-OLD")  # an old batch written anew
+            shutil.rmtree(ui / "work/B-OLD")
+            (ui / "work/B-OLD").mkdir()
+        (ui / "work/of-another-checkout").mkdir()
+
     def test_a_bake_by_hand_does_not_write_the_shared_kit(self) -> None:
         self.picture(self.root / "masters", "plate.a", 9)
         before, out = kit_install.tree(self.root), io.StringIO()

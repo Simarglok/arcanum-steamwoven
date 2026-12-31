@@ -415,7 +415,10 @@ class HdPackTests(unittest.TestCase):
         for bad in (self.inst, self.tmp / "local" / "hd-packs" / "x", hp.GAME_SUPPORT / "anything"):
             rc, _, err = run("stage", "--plan", plan, "--staging", bad, "--dry-run")
             self.assertEqual(rc, 2, str(bad))
-        rc, out, _ = run("stage", "--plan", plan, "--staging", self.tmp / "local" / "pack-out" / "x", "--dry-run")
+        rc, _, err = run("stage", "--plan", plan, "--staging", self.tmp / "local" / "pack-out" / "items", "--dry-run")
+        self.assertEqual(rc, 2)
+        self.assertIn("task code", err)
+        rc, out, _ = run("stage", "--plan", plan, "--staging", self.tmp / "local" / "pack-out" / "ARC-UI-7001-x", "--dry-run")
         self.assertEqual(rc, 0)
         self.assertIn("hd-interface-import", out)
         rc, _, err = run("stage", "--plan", plan, "--staging", self.stage, "--dry-run")
