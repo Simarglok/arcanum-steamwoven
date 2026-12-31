@@ -209,9 +209,9 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
         }, [new("at", "1280", "within 0 of 90218,84155")]),
     ];
 
-    // Seeds whose rolls bring a set-up about: Doc keeps the dead robber as his focus for the frame of his talk (about one seed in seven), and the townsman sees Virgil's blow (rare).
-    // A change of the frames before the fight, as of the hero's walk, moves them.
-    private const uint TalkWaits = 25, TownsmanRuns = 303;
+    // Seeds whose rolls bring a set-up about: Doc keeps the dead robber as his focus for the frame of his talk (about every second seed), and the beast hears him (one in twenty).
+    // A change of the frames before, as of the hero's walk or of a creature's place, moves them.
+    private const uint TalkWaits = 2, BeastHears = 22;
 
     /// <summary>
     /// The payment talk is asked for while Doc still has the last robber as his focus. Under the Original rules it is refused and never asked again (ledger R6729-2, R6729-4). In both rule modes a click on him opens the same
@@ -256,7 +256,7 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
         world.AddCompanion(Virgil);
         world.UseResidency();
         world.UseRules(mode);
-        world.Session.RestoreRandom(new(8, 0));
+        world.Session.RestoreRandom(new(BeastHears, 0));
         world.StartAi();
         world.Arrive();
         world.WaitUntil(() => world.Log.Of("said").Any(e => e.Subject == "1324"), 600);
@@ -264,7 +264,7 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
         bool Hunted() => world.Ai.Scene.Npcs.Any(n => world.Ai.Danger(n.Entity) is { State: DangerState.CombatFocus, Focus: { } focus } && focus == doc);
         world.TalkTo(Doc);
         world.Converse(HeartbeatReplies);
-        if (mode == RuleMode.Steamwoven) Assert.IsTrue(world.WaitUntil(Hunted, 300), "set-up: with this seed the beast is after Doc");
+        Assert.IsTrue(world.WaitUntil(Hunted, 300), "set-up: with this seed the beast is after Doc");
         Assert.AreEqual(DangerState.None, world.Ai.ReadDanger(doc), "he stays calm");
         world.TalkTo(Doc);
         Assert.IsTrue(world.Log.Of("dialog-open").Any(e => e.Subject == "1280"), "the first talk opens");
@@ -294,7 +294,6 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
     [TestMethod, TestCategory("RealData")]
     [DataRow(0u, DisplayName = "Shrouded Hills seed 00")]
     [DataRow(1u, DisplayName = "Shrouded Hills seed 01")]
-    [DataRow(2u, DisplayName = "Shrouded Hills seed 02")]
     [DataRow(3u, DisplayName = "Shrouded Hills seed 03")]
     [DataRow(4u, DisplayName = "Shrouded Hills seed 04")]
     [DataRow(5u, DisplayName = "Shrouded Hills seed 05")]
@@ -309,7 +308,7 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
     [DataRow(14u, DisplayName = "Shrouded Hills seed 14")]
     [DataRow(15u, DisplayName = "Shrouded Hills seed 15")]
     [DataRow(TalkWaits, DisplayName = "Shrouded Hills, the payment talk waits for Doc")]
-    [DataRow(TownsmanRuns, DisplayName = "Shrouded Hills, a townsman runs from Virgil")]
+    [DataRow(303u, DisplayName = "Shrouded Hills seed 303")]
     public void The_Shrouded_Hills_chain_runs_with_any_rolls(uint seed)
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
@@ -323,22 +322,27 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
     }
 
     /// <summary>
-    /// Issue #6772, the original's side: with this seed a townsman sees Virgil strike a robber and flees from him, so after the fight a guard of the townsman's origin takes Virgil for his foe. Under the Original rules, taken here
-    /// once the robbers are dead, that is right; the chain above, under the Steamwoven rules, must pass with this seed.
+    /// Issue #6772: a townsman who saw Virgil strike a robber flees from him (set up here: few rolls bring it about), so after the fight a guard of the townsman's origin takes Virgil for his foe. Under the Original rules, taken here
+    /// once the robbers are dead, that is right; under the Steamwoven rules no guard does.
     /// </summary>
     [TestMethod, TestCategory("RealData")]
-    public void With_a_frightened_townsman_the_guards_of_the_original_turn_on_Virgil()
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    public void With_a_frightened_townsman_the_guards_of_the_original_turn_on_Virgil(RuleMode mode, bool turn)
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required."); return; }
         using var world = QuestWorld.Open(root, "Arcanum1-024-fixed", TownArea);
-        foreach (var step in Prefix(TownsmanRuns)[..^1]) step.Act(world);
-        // The fight itself runs with the Steamwoven rules: the original's draw other rolls in it, and the townsman may then not see the blow.
+        foreach (var step in Prefix(TalkWaits)[..^1]) step.Act(world);
+        // The fight itself runs with the Steamwoven rules in both rows, so that the same scene stands after it.
         Fight(world, () => world.Flag(2108));
         Assert.IsTrue(world.Flag(2108), "the robbers are dead");
         var virgil = world.EntityOf(Virgil);
-        Assert.IsTrue(world.Ai.Scene.Npcs.Any(n => world.ScriptOf(n.Entity) == "1823" && world.Ai.Danger(n.Entity) is { State: DangerState.Flee or DangerState.Surrender, Source: { } source } && source == virgil),
-            "set-up: with this seed the townsman ran from Virgil");
-        world.UseRules(RuleMode.Original);
+        var at = world.CellOf(virgil)!.Value;
+        var townsman = world.Ai.Scene.Npcs.Where(n => world.ScriptOf(n.Entity) == "1823" && !world.Session.QueryNpcDeadByLife(n.Entity) && world.Ai.Tile(n.Entity) is not null)
+            .OrderBy(n => world.Ai.Tile(n.Entity) is { } tile ? Math.Max(Math.Abs(tile.X - at.X), Math.Abs(tile.Y - at.Y)) : int.MaxValue).First().Entity;
+        Assert.AreEqual(GameSessionDisposition.Changed, world.Session.SetDangerState(world.Session.Version, new() { Entity = townsman, State = DangerState.Flee, Target = SessionCombatant.Critter(virgil) }).Disposition);
+        Assert.IsTrue(world.Ai.Danger(townsman) is { State: DangerState.Flee, Source: { } source } && source == virgil, "set-up: the townsman runs from Virgil");
+        world.UseRules(mode);
         // The guard's fight with him, not a blow that lands: that is the luck of the rolls.
         bool Fought() => world.Ai.Scene.Npcs.Any(n => world.ScriptOf(n.Entity) == "1934" && world.Ai.Danger(n.Entity) is { State: DangerState.CombatFocus, Focus: { } focus } && focus == virgil);
         Assert.IsFalse(Fought(), "set-up: no guard fights him yet");
@@ -350,8 +354,7 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
                 && HostilityRules.FindTarget(world.Ai, n.Entity, world.Session.Rules.Combat) is { Step: ScanStep.AllyHelp } scan && scan.Target == virgil);
             return Fought();
         }, 400);
-        Assert.IsTrue(chosen, "a guard takes Virgil for his foe on the townsman's behalf");
-        Assert.IsTrue(Fought(), "a guard fights Virgil");
+        Assert.AreEqual((turn, turn), (chosen, Fought()), "a guard takes Virgil for his foe on the townsman's behalf, and fights him");
     }
 
     [TestMethod, TestCategory("RealData")]

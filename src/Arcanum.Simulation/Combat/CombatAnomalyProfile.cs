@@ -227,6 +227,17 @@ public sealed record CombatAnomalyProfile
     public bool SeatedWandererWanders { get; init; }
 
     /// <summary>
+    /// R6844-3 (doubtful behaviour, owner rule 2026-12-27): the first tick after a sector came back (0x4AD200) puts a leaderless NPC on its waypoint or standpoint unless its own combat mode is on, which an NPC enters with its
+    /// first blow; so one that hunts the hero and has not struck yet vanishes from beside him when he comes back from another map. Steamwoven leaves an NPC with a living combat focus where it is, as one that has struck.
+    /// </summary>
+    public bool HunterGoesHome { get; init; }
+
+    /// <summary>
+    /// R6844-4 (doubtful behaviour, owner rule 2026-12-27): the same tick asks only whether the NPC is dead, so one that lies unconscious is put on its waypoint or standpoint too. Steamwoven leaves it where it fell.
+    /// </summary>
+    public bool UnconsciousGoesHome { get; init; }
+
+    /// <summary>
     /// SP11 (owner decision 2026-10-20; ARC-WORLD-088): the AI list cache keeps, per critter, only the list requested when its slot
     /// was taken, frozen until an inventory change, an exhausted listed item, a reset or round-robin reuse, and builds every other list
     /// afresh (see <see cref="Ai.AiListCache.Request"/>). Steamwoven builds each list fresh on every request.
@@ -383,6 +394,8 @@ public sealed record CombatAnomalyProfile
         EndStepRechargesPendingCost = true,
         SpreadOutSetsNoFlee = true,
         SeatedWandererWanders = true,
+        HunterGoesHome = true,
+        UnconsciousGoesHome = true,
         AiListCacheKeepsFirstList = true,
         GrenadeIgnoresPcsInBlast = true,
         HealFatigueRungForOthers = true,

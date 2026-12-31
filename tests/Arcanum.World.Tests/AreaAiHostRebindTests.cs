@@ -368,7 +368,7 @@ public sealed class AreaAiHostRebindTests
     }
 
     [TestMethod]
-    public void A_resident_may_be_placed_anywhere_on_the_map_when_the_loaded_chart_holds_the_cell_not_only_inside_the_windows_chart()
+    public void A_resident_goes_home_anywhere_on_the_map_not_only_inside_the_windows_chart_or_the_loaded_sectors()
     {
         // The standpoint (150, 10) is in sector 2, past the window chart's cells (-64 to 127).
         using var window = Open(standpointA: (150, 10));
@@ -386,7 +386,9 @@ public sealed class AreaAiHostRebindTests
         unloaded.Loaded = Sector(0, 0);
         var held = unloaded.Build(unloaded.Scene(0, Sector(0, 0), [NpcA(unloaded)], withChart: true));
         held.RunStandpoints(unloaded.A);
-        Assert.AreEqual(CellA, held.Tile(unloaded.A), "a sector the chart has not loaded does not hold it");
+        // The forced step relocates to the standpoint with no test of the place (ledger WS6, R6844-2).
+        Assert.AreEqual(new CellCoord(150, 10), held.Tile(unloaded.A), "a sector that is not loaded holds it too");
+        Assert.AreEqual(new CellCoord(150, 10), unloaded.Session.QueryNpcPlace(unloaded.A)!.Value.World, "and the session has it there for the window that comes");
     }
 
     // The group has no body outside the window; only a script's teleport takes one of its members there.
