@@ -126,6 +126,33 @@ public sealed class QuestScenarioHeroKnockdownRealDataTests
         scene.Walking();
     }
 
+    /// <summary>Ledger R6875-1 (0x5597C0, 0x426F10): in Original a fall the hero's sheet cut stays on its frame; the next walk order gets him up first and is then carried out.</summary>
+    [TestMethod, TestCategory("RealData")]
+    public void A_walk_order_gets_the_hero_up_from_the_fall_its_sheet_cut_and_goes_on()
+    {
+        using var scene = Open();
+        if (scene is null) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        var (world, hero) = (scene.World, scene.Hero);
+        scene.Session.SelectRules(RuleMode.Original);
+        scene.Session.ApplyDamage(scene.Session.Version, SessionLifeTarget.Hero, new LifeDamage { Effects = CriticalHitEffects.Knockdown, HitPoints = 1 });
+        scene.Until(() => hero is { Stage: AreaKnockdownStage.Falling, Pose.Frame: > 1 }, 100, "the fall is under way");
+        var pose = hero.Pose;
+        Assert.IsTrue(hero.InterruptForSheet());
+        scene.Runs.Interrupt(AreaAiHost.SheetInterruptLevel, "sheet");
+        Assert.IsNull(scene.Runs.DownRun, "level 4 ends goal 62");
+        world.Frames(60);
+        Assert.AreEqual((pose, false), (hero.Pose, hero.LyingDown), "he stays on the frame and takes orders");
+        Assert.AreEqual(HeroRequestOutcome.Done, scene.Walk(scene.Far));
+        var rose = 0;
+        scene.Until(() => !hero.Lying, 200, "the order got the hero up", () =>
+        {
+            if (hero.Pose is { Action: ActorDiagnosticAction.GetUp }) rose++;
+            if (hero.Lying) Assert.AreEqual(scene.Home, world.HeroCell, "no step before he stands");
+        });
+        Assert.IsTrue(rose > 1, $"the get-up played over {rose} frames");
+        scene.Until(() => world.HeroCell == scene.Far, 600, "and the walk went on to its goal");
+    }
+
     [TestMethod, TestCategory("RealData")]
     public void A_stun_interrupts_the_walk_a_played_stun_lasts_its_animation_and_a_knock_down_drops_a_conscious_hero()
     {

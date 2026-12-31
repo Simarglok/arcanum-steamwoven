@@ -39,6 +39,8 @@ public interface IAreaHeroRunsViewer
     bool HeroFellDown { get; }
     /// <summary>ARC-DEV-189: the hero stands on its feet (the get-up has played, or nothing lies).</summary>
     bool HeroStandsUp { get; }
+    /// <summary>The hero lies in a fall its sheet cut: the order's run waits while it gets up (<see cref="AreaHeroKnockdownHost.RisesForOrder"/>).</summary>
+    bool HeroRisesForOrder() => false;
     /// <summary>The walk's end node: stops the route that follows <paramref name="destination"/> or the step the walk gave it (nothing when it follows another goal or none).</summary>
     void StopWalking(CellCoord destination, string why);
     /// <summary><see cref="StopWalking"/> for a far walk stopped under way (<see cref="IAiHeroWalkWorld.StopRoute"/>): no window move hands the far goal on afterwards.</summary>
@@ -981,6 +983,8 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
             }
         }
         if (!IsHeroWalk(run) && !IsHeroTalk(run) && !IsHeroUse(run) && !IsHeroPickup(run) && !IsHeroAttack(run) && !IsHeroThrow(run) && !IsHeroCast(run) && !IsHeroSkill(run) && !IsHeroItemUse(run)) return SessionGoalStepAnswer.End;
+        // 0x426F10, ledger R6875-1: an order given to a hero in a cut fall gets it up first and then goes on.
+        if (_viewer.HeroRisesForOrder()) return SessionGoalStepAnswer.After(AiExecutorRules.HeroRoutePollMs);
         Steps++;
         // ARC-DEV-149 (MIG13 S10b-2b): the walk is stepped by the table's nodes over the hero ports (goals 3 and 4 plan, goal 5 takes the steps on the hero's body); a far goal is handed to the route follower, and the run
         // lives while the route follows it.

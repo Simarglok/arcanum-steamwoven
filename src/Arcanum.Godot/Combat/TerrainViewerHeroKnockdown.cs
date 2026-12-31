@@ -56,6 +56,12 @@ public partial class TerrainViewerApp
         _stickHeld = false;
     }
 
+    /// <summary>The end of the original's open of the hero's own sheet (0x5597C0): his knock-down and get-up end too, which every other stop leaves alone (<see cref="StopWorldRoute"/>); Steamwoven lets them play on.</summary>
+    private void EndHeroFallForSheet()
+    {
+        if (_heroKnockdown.InterruptForSheet() && ShownHeroRunsHost?.DownRun is not null) HeroRunsHost()?.Interrupt(AreaAiHost.SheetInterruptLevel, "SHEET_OPEN");
+    }
+
     private string HeroKnockdownStatus() => _heroKnockdown.Status();
 
     private sealed class ViewerKnockdownLive(TerrainViewerApp app) : IHeroKnockdownLive

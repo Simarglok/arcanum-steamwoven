@@ -37,6 +37,8 @@ public sealed class AreaHeroRunsHostTests
         public bool HeroStandsUp => StandsUp;
         public bool MayWait = true;
         public bool HeroStateMayWait(bool getUp) => MayWait;
+        public bool Rises;
+        public bool HeroRisesForOrder() => Rises;
         public int DyingEnds;
         public void HeroDyingEnded() => DyingEnds++;
         public bool Walking(CellCoord destination) => Following == destination;
@@ -2076,6 +2078,21 @@ public sealed class AreaHeroRunsHostTests
         f.Run(200);
         Assert.IsNull(f.Host.DownRun, "the run ends when the hero lies");
         Assert.IsFalse(f.Feet.Forced, "the forced fall is released: an unconscious hero stays down by its life state, a conscious one gets up");
+    }
+
+    // Ledger R6875-1 (0x426F10): a walk ordered in a cut fall takes no step until the hero stands, then goes on.
+    [TestMethod]
+    public void AnOrderInACutFallWaitsForTheGetUp()
+    {
+        using var f = new Fixture();
+        f.Feet.Rises = true;
+        f.Host.Walk(Goal, false);
+        f.Run(400);
+        Assert.IsNotNull(f.Host.WalkRun, "the order stays on the table");
+        Assert.AreEqual(0, f.Feet.Steps.Count + f.Feet.Plans.Count);
+        f.Feet.Rises = false;
+        f.Run(400);
+        Assert.IsTrue(f.Feet.Steps.Count > 0, "the hero stands and walks");
     }
 
     [TestMethod]

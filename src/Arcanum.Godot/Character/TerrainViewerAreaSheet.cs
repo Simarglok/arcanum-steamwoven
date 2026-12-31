@@ -93,6 +93,7 @@ public partial class TerrainViewerApp
             _areaSession.CloseHeroEditor();
             return;
         }
+        EndHeroFallForSheet();
         _sheetStamp = (ObjectMark.Of(_areaSession!), _areaSession!.Version.Revision); _sheetStatus = null;
         GD.Print($"ARC-UI-007 sheet open level={view.Level} unspent={view.UnspentPoints} next={view.ToNextLevel?.ToString() ?? "none"}");
         RefreshReadyStatus();
