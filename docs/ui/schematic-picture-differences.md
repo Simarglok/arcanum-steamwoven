@@ -36,7 +36,8 @@ Owner's decisions of 2026-12-30 (ARC-UI-6174; [how they are made](steamwoven-int
 | 597 | the accepted bundle with a long fuse. The generator refused the request; the fuse is drawn by rule over the accepted ink |
 | 619 | the closed helmet with the barred visor |
 | 709 | the gift box with the bow |
-| 725, 767 | not redrawn yet: both wait for the owner's other image service ([#6347](https://github.com/Simarglok/arcanum-steamwoven/issues/6347): Codex refused 725; 767 repeats 622, refused too) |
+| 725 | the bow of the original's picture, without strings, with both wheels drawn whole; the owner accepted it on 2026-12-31 ([#6347](https://github.com/Simarglok/arcanum-steamwoven/issues/6347)) |
+| 767 | the original's picture, the pistol of 622, drawn anew; the owner accepted it on 2026-12-31 (#6347) |
 
 Looked at and not counted: 523 (Explosive Grenade: rows of spikes, plain ribs in the small icon), 513 and 592 (Revitalizer: thin arcs above the lid, thicker tubes in the icon), 366 and 569 (the machine unfolded, the item folded; two machines, not one picture), 595 (Charged Ring: a signet ring with an oval setting, the tiny icon shows a glowing band from the side), 689 (Wheel Clan Spectacles: only the view differs, the owner looked at it), 703 (Electro-Armor: the picture is the item mirrored), 549 (one picture for the Balanced, Charged and Envenomed Swords, which differ only in colour and glow).
 
