@@ -149,7 +149,7 @@ public partial class ViewerToolsApp
             using var image = GetViewport().GetTexture().GetImage();
             Require(image.SavePng($"{scriptCapture}-{name}.png") == Error.Ok, "capture saved");
         }
-        await FreeVoicesAsync(3);
+        await FreeVoicesAsync(6);
         var scriptCount = _messageLog.Count; var scriptPlayed = _interfaceSoundsPlayed;
         ScriptShot("before");
         foreach (var (type, name, drawn) in new[] { (1, "type1", 2), (2, "type2", 1), (3, "type3", 1) })
