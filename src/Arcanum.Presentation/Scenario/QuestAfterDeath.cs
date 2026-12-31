@@ -177,10 +177,10 @@ public static class QuestAfterDeath
             switch (world.JoinWillingly(npc))
             {
                 case null: joined.Add(npc); break;
-                case FollowConsent.LimitReached or FollowConsent.NotAllowed: return joined;
+                case FollowConsent.LimitReached: return joined;
             }
         }
-        if (joined.Count >= world.Session.QueryHeroPartySide()!.MaxFollowers) return joined;
+        if (joined.Count > 0 && joined.Count >= world.Session.QueryHeroPartySide()!.MaxFollowers) return joined;
         throw new InvalidOperationException($"QUEST_FILL_PARTY {joined.Count}");
     }
 
@@ -200,7 +200,7 @@ public static class QuestAfterDeath
     }
 
     /// <summary>
-    /// The hero talks to the NPC, alive, dead or called, and gets what its dialog point brings. The talk goal's arrival is asked for at once: the way there is the walk scenarios' matter. A talk still open is ended first; the window this one opens stays open (<see cref="QuestDialogLive.Open"/>).
+    /// The hero talks to the NPC, alive, dead or called, and gets what its dialog point brings: a window, or the line it says itself (not one its script lets others say). The talk goal's arrival is asked for at once: the way there is the walk scenarios' matter. A talk still open is ended first; the window this one opens stays open (<see cref="QuestDialogLive.Open"/>).
     /// </summary>
     public static QuestHeard Ask(this QuestWorld world, string entity)
     {
@@ -210,9 +210,30 @@ public static class QuestAfterDeath
         world.Dialog.Flow.VoiceStart = null;
         world.Dialog.Request(speaker);
         if (world.Dialog.Open is { } open) return new(QuestHeardKind.Window, world.Dialog.Flow.VoiceStart?.DialogScript ?? 0, open.CurrentNode.Value);
-        var said = world.Log.Events.Skip(shown).Select(logged => logged.Event).FirstOrDefault(logged => logged.Kind == "said");
-        if (said is not null && said.Detail.Split(':') is [var script, var line]) return script == "0" ? new(QuestHeardKind.Greeting) : new(QuestHeardKind.Line, int.Parse(script), int.Parse(line));
+        if (world.SaidBy(entity, shown) is { } said) return said;
         return new(world.Dialog.Flow.VoiceStart?.Status == AreaConversationStartStatus.GenericGreeting ? QuestHeardKind.Greeting : QuestHeardKind.Nothing);
+    }
+
+    /// <summary>
+    /// The hero gives the reply <paramref name="reply"/> in the open window of the NPC, and gets what follows: a window (the next node, or one the NPC's script opens after the talk), the line it says over its own head, or nothing. Null when the
+    /// window has no such reply.
+    /// </summary>
+    public static QuestHeard? Answer(this QuestWorld world, string entity, int reply)
+    {
+        var script = world.Dialog.Flow.VoiceStart?.DialogScript ?? 0;
+        var shown = world.Log.Events.Count;
+        if (!world.Dialog.Choose(reply)) return null;
+        world.DrainFloats();
+        if (world.Dialog.Open is { } open) return new(QuestHeardKind.Window, world.Dialog.Flow.VoiceStart?.DialogScript ?? script, open.CurrentNode.Value);
+        return world.SaidBy(entity, shown) ?? default;
+    }
+
+    // The first line the NPC itself said since the event `from`; a script may let others near it speak too.
+    private static QuestHeard? SaidBy(this QuestWorld world, string entity, int from)
+    {
+        var who = world.ScriptOf(entity);
+        var said = world.Log.Events.Skip(from).Select(logged => logged.Event).FirstOrDefault(logged => logged.Kind == "said" && logged.Subject == who);
+        return said?.Detail.Split(':') is not [var script, var line] ? null : script == "0" ? new(QuestHeardKind.Greeting) : new(QuestHeardKind.Line, int.Parse(script), int.Parse(line));
     }
 
     /// <summary>

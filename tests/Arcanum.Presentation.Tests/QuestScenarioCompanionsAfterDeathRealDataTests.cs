@@ -2,6 +2,7 @@ using Arcanum.Presentation.Scenario;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
 using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Party;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -34,6 +35,11 @@ public sealed class QuestScenarioCompanionsAfterDeathRealDataTests
         public int ReplyAgain { get; init; } = 8;
         public int Refused { get; init; } = 11;
         public int Joined { get; init; } = 5;
+        /// <summary>What the last reply after the join brings: nothing, a line, or a window that opens again; then it has its own dialog at once and no thanks are said, or it keeps the dialog of the dead and says them at the next talk.</summary>
+        public (QuestHeardKind Kind, int Line) Leave { get; init; }
+        public bool ThanksLater { get; init; }
+        /// <summary>The dialog script it stands on the map with, when <see cref="Talk"/> is one the story gave it since.</summary>
+        public int? First { get; init; }
         /// <summary>The reply joins it whatever the number of followers is.</summary>
         public bool Forced { get; init; }
         /// <summary>It gives the thanks also when it stayed behind, and has its first dialog again: there is no offer.</summary>
@@ -67,12 +73,12 @@ public sealed class QuestScenarioCompanionsAfterDeathRealDataTests
 
     public static readonly Companion[] Companions =
     [
-        Pattern(new("Virgil", Main, 92959, 82594, 1324, 1849, 30) { Spirit = 20 }),
+        Pattern(new("Virgil", Main, 92959, 82594, 1324, 1849, 30) { Spirit = 20, Leave = (QuestHeardKind.Line, 30) }),
         Pattern(new("Virgil, embittered", Main, 92959, 82594, 1324, 1841, 35) { Spirit = 20, Then = 1842, Flags = [2444] }) with { Again = 26, ReplyAgain = 27 },
-        Pattern(new("Virgil after Caladon", Main, 92959, 82594, 1324, 1849, 30) { Spirit = 20, Flags = [2449] }),
-        new("Magnus", Main, 62115, 65641, 1046, 1869, 17) { Spirit = 16, Again = 1, ReplyAgain = 2, Mark = 1021, Flags = [2462], Slides = (34, 33) },
+        Pattern(new("Virgil after Caladon", Main, 92959, 82594, 1712, 1849, 30) { Spirit = 20, Leave = (QuestHeardKind.Line, 30), First = 1324, Then = 1324, Flags = [2449] }),
+        new("Magnus", Main, 62115, 65641, 1046, 1869, 17) { Spirit = 16, Again = 1, ReplyAgain = 2, Mark = 1021, Flags = [2462], Slides = (34, 33), ThanksLater = true },
         Pattern(new("Gar", Main, 62025, 65646, 1605, 1837, 30) { Spirit = 20 }) with { Again = 21, ReplyAgain = 22 },
-        Pattern(new("Dante", Main, 70134, 92108, 1013, 2461, 34) { Spirit = 20 }),
+        Pattern(new("Dante", Main, 70134, 92108, 1013, 2461, 34) { Spirit = 20, Leave = (QuestHeardKind.Window, 25), ThanksLater = true }),
         Pattern(new("Thorvald", Main, 20702, 55924, 1066, 2377, 34) { Spirit = 20, Mark = 1052, Quests = [1042], QuestsComeBack = true }),
         Pattern(new("Chukka", "bates mansion lev 2", 95, 82, 1166, 2395, 34) { Spirit = 20 }),
         Pattern(new("Torian Kel", "temple of the derian ka", 325, 368, 1661, 1844, 34) { Spirit = 20, Flags = [2559] }),
@@ -92,7 +98,7 @@ public sealed class QuestScenarioCompanionsAfterDeathRealDataTests
         new("Gorgoth", "void", 907, 850, 1113, 2872, 17) { Counted = true, Before = EndTheBeasts },
         new("Jayna Stiles", Main, 79148, 105635, 2886, 2887, 17),
         new("Jormund", "qintarra", 2039, 1991, 1381, 3095, 17) { Quests = [1081] },
-        new("The dog", Main, 32233, 62469, 2911, 3091, 12) { Spirit = null, Again = 1, Reply = 5, ReplyAgain = 5, Joined = 20, Mark = 2368, MarkComesOff = false, Forced = true },
+        new("The dog", Main, 32233, 62469, 2911, 3091, 12) { Spirit = null, Again = 1, Reply = 5, ReplyAgain = 5, Joined = 20, Mark = 2368, MarkComesOff = false, Forced = true, ThanksLater = true },
     ];
 
     public static IEnumerable<object[]> Rows => Companions.Select((companion, row) => new object[] { row, companion.ToString() });
@@ -114,7 +120,10 @@ public sealed class QuestScenarioCompanionsAfterDeathRealDataTests
         of.Before?.Invoke(world);
         // The third death of the Void's three is the one that counts for Kerghan's talk: two are dead already.
         if (of.Counted) { world.SetVariable(DeadOfTheVoid, 2); world.SetFlag(ThreeDeadFlag, false); }
-        var npc = of.Away ? world.AddCompanion(of.Talk) : world.EntityOf(of.Talk);
+        var npc = of.Away ? world.AddCompanion(of.Talk) : world.EntityOf(of.First ?? of.Talk);
+        if (of.First is not null) Assert.IsTrue(world.Use.WriteObjectSlot(new ScrWriteback(ScrSource.Object, new(world.MapNumber, npc), ScrPoint.Dialog, new ScrSlot(of.Talk, 0, 0))), "the dialog the story gave it");
+        FollowConsent? why = null;
+        world.Session.RaisedFollowers.Bind(world.Ai.RaisedFacts, (who, reason) => { world.Ai.RaisedRefused(who, reason); if (who == npc) why = reason; });
         if (world.IsOff(npc)) { world.WakeUp(npc); world.WaitUntil(() => !world.IsOff(npc), 200); }
         Assert.IsFalse(world.IsOff(npc), "in play at this stage of the story");
         world.Frames(5);
@@ -144,7 +153,9 @@ public sealed class QuestScenarioCompanionsAfterDeathRealDataTests
         var others = of.Alone is null ? world.FillParty(npc) : [];
         if (of.Alone is { } alignment) world.Session.ChangeHeroAlignment(world.Session.Version, alignment);
         Assert.IsNull(world.Raise(npc), "raised again");
-        Assert.IsFalse(Led(), "no room: it stays behind");
+        Assert.IsFalse(Led(), "it stays behind");
+        Assert.AreEqual(of.Alone is null ? FollowConsent.LimitReached : FollowConsent.TooBad, why, "why it stays behind");
+        Marks(dead: false, "behind");
         if (of.NoOffer) { Thanks("behind", follows: false); return; }
         Assert.AreEqual(Window(1), world.Ask(npc), "behind: the offer");
         if (!of.Forced)
@@ -156,13 +167,16 @@ public sealed class QuestScenarioCompanionsAfterDeathRealDataTests
             Assert.AreEqual(of.Refused, world.Dialog.Open?.CurrentNode.Value, "after the refusal");
             Assert.AreEqual(Window(of.Again), world.Ask(npc), "behind: asked again");
             foreach (var other in others) world.SendAway(other);
-            world.AgreeWith(npc);
+            if (of.Alone is not null) world.AgreeWith(npc);
         }
         Choose(of.Forced ? of.Reply : of.ReplyAgain);
         Assert.IsTrue(Led(), "it takes the offer");
         Assert.AreEqual(of.Joined, world.Dialog.Open?.CurrentNode.Value, "after the join");
-        world.EndTalk();
-        Thanks("after the offer");
+        Assert.AreEqual(1, world.Dialog.Open!.Options.Count, "the join has one reply");
+        Assert.AreEqual(of.Leave.Kind == QuestHeardKind.Nothing ? default : new QuestHeard(of.Leave.Kind, of.After, of.Leave.Line), world.Answer(npc, world.Dialog.Open!.Options[0].ResponseId.Value), "after the join's reply");
+        Marks(dead: false, "after the offer");
+        if (of.ThanksLater) { Assert.AreEqual(of.After, Dialog(), "the dialog of the dead still"); Thanks("after the offer"); }
+        else Own("after the offer");
 
         bool Led() => world.Session.QueryCompanion(npc).LedByPc;
         int Dialog() => world.Use.Slot(new(world.MapNumber, npc), ScrPoint.Dialog)?.Script ?? 0;
@@ -180,6 +194,11 @@ public sealed class QuestScenarioCompanionsAfterDeathRealDataTests
         void Thanks(string when, bool follows = true)
         {
             Assert.AreEqual(Said(of.Thanks), world.Ask(npc), $"the thanks, {when}");
+            Own(when, follows);
+        }
+
+        void Own(string when, bool follows = true)
+        {
             Assert.AreEqual(of.Then ?? of.Talk, Dialog(), $"its own dialog again, {when}");
             Assert.AreEqual(follows, Led(), when);
             var next = world.Ask(npc);
