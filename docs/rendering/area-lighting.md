@@ -220,7 +220,7 @@ the largest of the worn items' light sizes, each shrinking with its effective po
   (`ARC_OUTSIDE_LIGHT_CAPTURE`, a path prefix, saves views).
 - **A creature that is gone (ARC-RENDER-6816, [ledger R6816](../research/ledger/ARC-RENDER-6816.md)).** The lights of a creature of the window's own rows go out when it is destroyed or switched off in play or moved to another map, and come back when it is
   switched on (`AreaDarkCreatures`, `AreaObjectTargets.CreatureLightOut`); only the creatures that have a light are asked, and only when what decides who stands was written, so the map's lights are not bound again. One that its map data stores switched off
-  shines under the Original rules only (`SceneRuleProfile.SavedOffCreatureShines`). `ARC_OUTSIDE_LIGHT_CAPTURE` saves its place under both.
+  keeps its light, as in the original (R6816-1, R6816-5).
 - **Not drawn yet:** shadows; the NPC's light after the other callers of the recalculation (a barter, give or loot that moves a worn light item).
 
 ### Live light of a lit eye candy (ARC-MAGIC-1229, FR-LIGHT-011, ledger IW2–IW6)

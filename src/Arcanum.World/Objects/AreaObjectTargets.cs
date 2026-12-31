@@ -308,15 +308,14 @@ public sealed class AreaObjectTargets
         || session.QueryMapChange(_map, AreaCompanionPlacement.MapKey(entity)) is { } away and >= 1 && away != _map.RuntimeMap;
 
     /// <summary>
-    /// Whether the light of the creature <paramref name="key"/> is out because the creature is not here (destroyed, switched off, or moved to another map), null when it is no creature of the map's rows (ledger R6816-1, R6816-2).
-    /// With <paramref name="savedOffShines"/> one that only its map data stores off keeps its light, as in the original; a creature the session itself took away never does.
+    /// Whether the light of the creature <paramref name="key"/> is out because the session took the creature away (destroyed it, switched it off, or moved it to another map), null when it is no creature of the map's rows (ledger R6816-2).
+    /// One that only its map data stores off keeps its light, as in the original (R6816-1).
     /// </summary>
-    public bool? CreatureLightOut(GameSessionOwner session, AreaObjectKey key, bool savedOffShines)
+    public bool? CreatureLightOut(GameSessionOwner session, AreaObjectKey key)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if (!_npcs.TryGetValue(key, out var npc)) return null;
-        // Asked again as if the data stored it on: what is left is the session's doing.
-        return NpcGone(session, npc.Entity, npc.Flags) && (!savedOffShines || NpcGone(session, npc.Entity, npc.Flags & ~(long)AreaUseScriptHost.OffObjectFlagBit));
+        // Asked as if the data stored it on: what is left is the session's doing.
+        return _npcs.TryGetValue(key, out var npc) ? NpcGone(session, npc.Entity, npc.Flags & ~(long)AreaUseScriptHost.OffObjectFlagBit) : null;
     }
 
     private (GameSessionVersion Version, IReadOnlyList<(AreaObjectKey Key, string Entity, CellCoord World)> Npcs)? _switchedOn;

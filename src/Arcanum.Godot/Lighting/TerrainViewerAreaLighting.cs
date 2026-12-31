@@ -312,22 +312,22 @@ public partial class TerrainViewerApp
     // ARC-RENDER-5795: Lies: the body of a companion that died away from its home map, which neither the scene nor the group lists: the light stands where the body lies, no pose moves it.
     private readonly record struct NpcCarried(CarriedLightSize Size, long X, long Y, int OffsetX, int OffsetY, bool Lies = false);
 
-    private (ObjectMark? Session, ObjectMark Host, ObjectMark Scene, ObjectMark Npcs, GameSessionVersion Version, ObjectMark? Group, long Seeds, int Outside, bool SavedOffShines)? _npcLightRead;
+    private (ObjectMark? Session, ObjectMark Host, ObjectMark Scene, ObjectMark Npcs, GameSessionVersion Version, ObjectMark? Group, long Seeds, int Outside)? _npcLightRead;
     private IReadOnlyDictionary<AreaObjectKey, NpcCarried> _npcLights = new Dictionary<AreaObjectKey, NpcCarried>();
     private int _npcLightsKey;
     // ARC-RENDER-5795: the saved primary lights of the companions that no light of the shown map's plan is for (their home map's plan has it) and whose worn items the session never recalculated, with whether it lies dead; and those of the critters the session created here, which no plan has (ARC-RENDER-5857).
     private IReadOnlyList<(ObjectLight Light, bool Lies)> _visitorLights = [];
 
-    // The window's own creatures that are destroyed or switched off: their saved lights are out.
+    // The window's own creatures that were destroyed or switched off in play: their saved lights are out.
     private readonly AreaDarkCreatures _darkCreatures = new();
-    private IReadOnlySet<AreaObjectKey> DarkCreatures(AreaLocalLighting? local) => _darkCreatures.Of(_areaSession, ObjectTargets(), local?.CritterLights ?? [], _scene.ActiveRules.Scene.SavedOffCreatureShines);
+    private IReadOnlySet<AreaObjectKey> DarkCreatures(AreaLocalLighting? local) => _darkCreatures.Of(_areaSession, ObjectTargets(), local?.CritterLights ?? []);
 
     private (IReadOnlyDictionary<AreaObjectKey, NpcCarried> Lights, int Key) NpcCarriedLights()
     {
         if (_areaSession is not { } session || _aiHost is not { } ai || !ReferenceEquals(ai.Session, session)) { _npcLightRead = null; _visitorLights = []; return (_npcLights = new Dictionary<AreaObjectKey, NpcCarried>(), _npcLightsKey = 0); }
-        var read = (ObjectMark.Of(session), ObjectMark.Of(ai), ObjectMark.Of(ai.Scene), ObjectMark.Of(ai.Scene.Npcs), session.Version, ObjectMark.Of(_areaCompanions), session.QueryInventorySeedGeneration(), _bodies.OutsideCount, _scene.ActiveRules.Scene.SavedOffCreatureShines);
+        var read = (ObjectMark.Of(session), ObjectMark.Of(ai), ObjectMark.Of(ai.Scene), ObjectMark.Of(ai.Scene.Npcs), session.Version, ObjectMark.Of(_areaCompanions), session.QueryInventorySeedGeneration(), _bodies.OutsideCount);
         if (_npcLightRead is { } known && ReferenceEquals(known.Session, read.Item1) && ReferenceEquals(known.Host, read.Item2) && ReferenceEquals(known.Scene, read.Item3) && ReferenceEquals(known.Npcs, read.Item4) && known.Version == read.Item5
-            && ReferenceEquals(known.Group, read.Item6) && known.Seeds == read.Item7 && known.Outside == read.Item8 && known.SavedOffShines == read.Item9) return (_npcLights, _npcLightsKey);
+            && ReferenceEquals(known.Group, read.Item6) && known.Seeds == read.Item7 && known.Outside == read.Item8) return (_npcLights, _npcLightsKey);
         var npcs = AreaCompanionGroup.WithCarried(ai.Scene.Npcs, _areaCompanions);
         // The restock host still loading: nothing is known, nothing is kept (the saved lights stand) and the next frame asks again.
         var fallen = _inventoryHost?.FallenStands(session, CurrentAreaMap) ?? [];
@@ -341,8 +341,8 @@ public partial class TerrainViewerApp
         foreach (var npc in npcs)
         {
             if (!found.TryGetValue(npc.Entity, out var size) || dark.Contains(npc.Entity)) continue;
-            // One of the window's own rows that is gone has no recalculated light either; a companion from another map is asked by its entity.
-            if (targets?.CreatureLightOut(session, npc.Row.Key, read.Item9) ?? ai.Gone(npc.Entity)) continue;
+            // One of the window's own rows the session took away has no recalculated light either; a companion from another map is asked by its entity.
+            if (targets?.CreatureLightOut(session, npc.Row.Key) ?? ai.Gone(npc.Entity)) continue;
             var (offsetX, offsetY) = npc.MapOffset;
             lights[npc.Row.Key] = new(size, npc.Origin.X, npc.Origin.Y, offsetX, offsetY);
         }

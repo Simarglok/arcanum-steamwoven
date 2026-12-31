@@ -7,7 +7,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
 
-/// <summary>The lights of the window's own creatures that are not here (<see cref="AreaDarkCreatures"/>, ledger R6816-1 and R6816-2). Invented rows, and one opt-in census of the installed data.</summary>
+/// <summary>The lights of the window's own creatures the session took away (<see cref="AreaDarkCreatures"/>, ledger R6816-1 and R6816-2). Invented rows, and one opt-in census of the installed data.</summary>
 [TestClass]
 public sealed class AreaDarkCreaturesTests
 {
@@ -22,16 +22,14 @@ public sealed class AreaDarkCreaturesTests
         session.ApplyChanges(session.Version, null, [new(new SessionMapId(Map), MapChangeKey.ForEntity(AreaUseScriptHost.EntityId(row), property), value)]).Disposition);
 
     [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public void One_switched_off_or_destroyed_in_play_is_dark_and_one_switched_on_again_is_not(bool savedOffShines)
+    public void One_switched_off_or_destroyed_in_play_is_dark_and_one_switched_on_again_is_not()
     {
         using var session = ConversationSessionFixture.Create();
         var (a, b) = (Row(0, 0), Row(1, 0));
         var targets = new AreaObjectTargets(Map, [a, b], new Dictionary<AreaObjectKey, (string, SessionOpenableBaseline)>(), null);
         IReadOnlyList<ObjectLight> lights = [ObjectLightReader.CritterPrimary(a)!, ObjectLightReader.CritterPrimary(b)!];
         var dark = new AreaDarkCreatures();
-        IReadOnlySet<AreaObjectKey> Now() => dark.Of(session, targets, lights, savedOffShines);
+        IReadOnlySet<AreaObjectKey> Now() => dark.Of(session, targets, lights);
         Assert.AreEqual(0, Now().Count);
         Write(session, a, AreaUseScriptHost.OffProperty, 1);
         var off = Now();
@@ -42,24 +40,24 @@ public sealed class AreaDarkCreaturesTests
         Assert.AreEqual(0, Now().Count, "switched on again");
         Write(session, b, AreaUseScriptHost.DestroyedProperty, 1);
         CollectionAssert.AreEqual(new[] { b.Key }, Now().ToArray());
-        Assert.AreEqual(0, dark.Of(null, targets, lights, savedOffShines).Count);
-        Assert.IsNull(targets.CreatureLightOut(session, Key(9), savedOffShines), "no creature of the map");
+        Assert.AreEqual(0, dark.Of(null, targets, lights).Count);
+        Assert.IsNull(targets.CreatureLightOut(session, Key(9)), "no creature of the map");
     }
 
     [TestMethod]
-    public void One_saved_switched_off_shines_in_the_original_until_the_session_takes_it_away()
+    public void One_saved_switched_off_shines_until_the_session_takes_it_away()
     {
         using var session = ConversationSessionFixture.Create();
         var row = Row(0, Off);
         var targets = new AreaObjectTargets(Map, [row], new Dictionary<AreaObjectKey, (string, SessionOpenableBaseline)>(), null);
         IReadOnlyList<ObjectLight> lights = [ObjectLightReader.CritterPrimary(row)!];
         var dark = new AreaDarkCreatures();
-        Assert.AreEqual(1, dark.Of(session, targets, lights, savedOffShines: false).Count, "Steamwoven");
-        Assert.AreEqual(0, dark.Of(session, targets, lights, savedOffShines: true).Count, "Original");
+        Assert.IsTrue(targets.IsGone(session, row.Key), "it is not there");
+        Assert.AreEqual(0, dark.Of(session, targets, lights).Count, "as the map data stores it");
         Assert.AreEqual(GameSessionDisposition.Changed, session.WriteObjectFlag(session.Version, AreaUseScriptHost.EntityId(row), SessionObjectFlagField.Object, Off, false, dataHas: true).Disposition);
-        Assert.AreEqual((0, 0), (dark.Of(session, targets, lights, false).Count, dark.Of(session, targets, lights, true).Count), "switched on");
+        Assert.AreEqual(0, dark.Of(session, targets, lights).Count, "switched on");
         Write(session, row, AreaUseScriptHost.DestroyedProperty, 1);
-        Assert.AreEqual((1, 1), (dark.Of(session, targets, lights, false).Count, dark.Of(session, targets, lights, true).Count), "destroyed");
+        Assert.AreEqual(1, dark.Of(session, targets, lights).Count, "destroyed");
     }
 
     [TestMethod, TestCategory("RealData")]

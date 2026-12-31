@@ -1,6 +1,6 @@
 # [FR-WORLD-014](FR-WORLD-014.md), ARC-RENDER-6816
 
-A creature that is destroyed or switched off lights nothing in its own window, and shines again when it is switched on; one the map data stores switched off shines under the Original rules only.
+A creature that is destroyed or switched off in play lights nothing in its own window, and shines again when it is switched on; one the map data stores switched off keeps its light, as in the original.
 
 ## Documents
 
