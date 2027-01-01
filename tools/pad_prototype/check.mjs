@@ -1,5 +1,5 @@
 // The checks of the prototype of the gamepad's interface, in headless Chrome without a package and without the game's art:
-//   node tools/pad_prototype/check.mjs [--only kit,styles,first,plates,pages,choice,hands]
+//   node tools/pad_prototype/check.mjs [--only kit,library,styles,first,plates,pages,choice,hands]
 //   node tools/pad_prototype/check.mjs --pictures FOLDER [--at MS,MS] [--art] [LINE ...]     pictures of choices at moments of the example; never into git
 //   node tools/pad_prototype/check.mjs --pace [--art] [LINE ...]                             frames a second over one whole example
 import { spawn } from 'node:child_process';
@@ -14,7 +14,7 @@ const value = name => { const i = given.indexOf(name); return i < 0 ? null : giv
 const art = flag('--art'), pace = flag('--pace'), folder = value('--pictures'), at = value('--at'), only = value('--only')?.split(',');
 // All of it: three browsers side by side, each with its own part.
 if (!folder && !pace && !only) {
-  const parts = ['kit,styles,pages', 'first,plates,choice', 'hands'].map(part => new Promise(done => { let said = ''; const run = spawn(process.execPath, [fileURLToPath(import.meta.url), '--only', part, ...(art ? ['--art'] : [])]); for (const s of [run.stdout, run.stderr]) s.on('data', d => said += d); run.on('close', code => done([code, said])); }));
+  const parts = ['kit,library,styles,pages', 'first,plates,choice', 'hands'].map(part => new Promise(done => { let said = ''; const run = spawn(process.execPath, [fileURLToPath(import.meta.url), '--only', part, ...(art ? ['--art'] : [])]); for (const s of [run.stdout, run.stderr]) s.on('data', d => said += d); run.on('close', code => done([code, said])); }));
   const all = await Promise.all(parts), bad = all.filter(([code]) => code !== 0).length;
   for (const [, said] of all) process.stdout.write(said.replace(/^PAD PROTOTYPE PASS\n/m, ''));
   console.log(bad ? `PAD PROTOTYPE FAIL in ${bad} of ${all.length} parts` : 'PAD PROTOTYPE PASS'); process.exit(bad ? 1 : 0);
@@ -114,6 +114,33 @@ async function plates() {
   return `${r.n} moments placed the same, gaps ${r.gaps.join(', ')}`;
 }
 
+// ---- the library itself, with a page made for it that uses what no scene may use yet: tabs, parts, a long list, things in a grid, bars, lamps, a held button, the sticks
+const PROBE = `PadPrototype.page({
+  id: 'logbook', title: 'Probe', tab: true, elements: [['look', 'Look']], numbers: { sets: { one: { name: 'One', theme: 'wood', motion: 'full', look: '1' } }, look: { 1: { name: 'Plain' } }, loop: { length: 4000, parts: [[0, 'All']], focus: { look: [[0, 4000]] } } },
+  steps: [[200, 'down'], [500, 'right'], [1000, 'X', 700], [2000, { right: [1, 0] }, 400], [2600, 'RT'], [3000, 'RB']], begin: () => ({ part: 0, sorted: 0, lean: 0, gone: false }),
+  draw(ui, s) {
+    ui.page(); ui.layer('page', () => {
+      ui.tabs('logbook'); ui.parts(['Quests', 'Rumours and notes', 'People'], s.part, i => s.part = i);
+      ui.list('quest', 96, 208, 700, 730, s.part === 2 ? [] : Array.from({ length: 30 }, (_, i) => ({ id: i, label: 'A rather long name of a quest that has to be cut, number ' + i, off: i % 7 === 3, right: i + ' days' })));
+      ui.panel(900, 208, 500, 400, 'Details'); ui.lines('Words that are broken into lines because they are longer than the panel is wide.', 930, 280, 440); ui.bar(930, 480, 400, .7, 'health'); ui.bar(930, 510, 400, .4, 'fatigue'); ui.bar(930, 540, 400, .4, 'accent'); ['on', 'off', 'left', 'plan', 'short'].forEach((q, i) => ui.lamp(930 + i * 30, 560, q)); ui.rule(930, 470, 400); ui.plate(900, 630, 240, 44); ui.text('12 of 30', 918, 652);
+      ui.grid(1440, 208, 6, 8); if (!s.gone) ui.thing('sword', 1440, 208, 61, 183, 'Sword'); ui.thing('coins', 1562, 269, 122, 122, 'Coins', { count: 120, press: () => s.gone = true }); ui.thing('off', 1440, 452, 122, 61, 'Key', { off: true }); ['D', 'Dup', 'Ddown', 'Dleft', 'Dright', 'View', 'Menu', 'LT', 'LS'].reduce((x, b) => x + ui.sign(b, x, 800, { off: b === 'LT' }) + 8, 1440);
+      ui.prompts([['A', 'Read'], ['X', 'Sort', { held: ui.held('X') }], ['Y', 'Mark', { off: true }], ['B', 'Back']]);
+    });
+  },
+  press(run, b, s) { if (b === 'LT' || b === 'RT') { s.part = (s.part + (b === 'RT' ? 1 : 2)) % 3; run.changed('part'); return true; } return false; },
+  hold(run, b, s) { if (b === 'X') { s.sorted++; run.tell('Sorted'); } }, sticks(run, { right }, ms, s) { s.lean += right[0] * ms; }
+})`;
+async function library() {
+  await open(); await page.run(PROBE + '; PadPrototype.visit("logbook", true)'); await page.until('proto.scene.id === "logbook"');
+  const wrong = await page.run(`(() => { const P = proto, bad = [], E = P.example, c = document.createElement('canvas'), want = (what, a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) bad.push(what + ': ' + JSON.stringify(a) + ' for ' + JSON.stringify(b)); }; c.width = 960; c.height = 540;
+    for (const theme of ['wood', 'glass']) for (const motion of ['full', 'calm', 'off']) for (const t of [0, 250, 560, 1300, 2500, 3050, 3990]) P.view.example(c, t, { ...P.st, theme, motion });
+    const st = { ...P.st }, at = t => { E.seek(t, st); return E.run; }; want('the list goes down', at(300).focused, 'quest 1'); want('to the things at the right', /^(sword|coins|off)$/.test(at(600).focused), true); want('the list stays marked', at(600).lists.quest.chosen, 'quest 1'); want('X is not held yet', at(1300).state.sorted, 0); want('X was held', at(1800).state.sorted, 1); want('the stick leaned 400 ms', at(2500).state.lean, 400); want('the next part', at(2700).state.part, 1); want('the next page', at(3100).said.text, 'To Map');
+    want('back in time', at(300).focused, 'quest 1'); const run = P.run; run.begin(0, st); for (let i = 1; i <= 40; i++) { run.press('down', i * 100); if (run.place().hidden && i < 30) bad.push('the focus leaves the list at ' + i); } want('the end of the list', run.focused, 'quest 29'); want('ten rows are shown', run.lists.quest.top, 20);
+    const coins = run.places.find(p => p.id === 'coins'); run.touch(coins.x + 5, coins.y + 5, 5000); want('a finger on a thing', [run.focused, run.state.gone], ['coins', true]); run.begin(6000, st); run.focus('sword'); run.look(); run.state.gone = true; run.look(); want('the focus of a thing that goes', run.focused, 'coins');
+    const tab = run.places.find(p => p.id === 'tab 54 5'); run.touch(tab.x + 5, tab.y + 5, 6100); want('a finger on a page without its scene', run.said && run.said.text, PadPrototype.scenes.some(s => s.id === 'map') ? null : 'Map has no scene yet'); const two = run.places.find(p => p.id === 'tab 130 2'); run.touch(two.x + 5, two.y + 5, 6200); want('a finger on a part', [run.state.part, run.focused], [2, run.focused]); want('an empty list takes the focus too', run.places.some(p => p.id === 'quest nothing'), true); return bad; })()`);
+  wrong.forEach(fault); await open(); return 'tabs, parts, a list, things, bars, lamps, a held button, the sticks, a finger';
+}
+
 // ---- every page of the library, in the three sizes of text and on both screens: the example and chance. New scenes are measured by themselves
 async function pages() {
   const ids = await page.run('PadPrototype.scenes.filter(s => s.sizes).map(s => s.id)'), said = [];
@@ -207,7 +234,7 @@ try {
     }
   } else {
     await open(); if (!art && (await page.run('document.querySelector("#plain").hidden'))) fault('the page does not say that the game\'s pictures are left out');
-    for (const [name, check] of Object.entries({ kit, styles, first, plates, pages, choice, hands })) if (want(name)) { const t = Date.now(), before = faults.length, said = await check(); console.log(`${faults.length > before ? 'FAIL' : 'ok  '} ${name}: ${said} (${((Date.now() - t) / 1000).toFixed(1)} s)`); }
+    for (const [name, check] of Object.entries({ kit, library, styles, first, plates, pages, choice, hands })) if (want(name)) { const t = Date.now(), before = faults.length, said = await check(); console.log(`${faults.length > before ? 'FAIL' : 'ok  '} ${name}: ${said} (${((Date.now() - t) / 1000).toFixed(1)} s)`); }
   }
   for (const e of new Set(page.errors)) fault('error in the page: ' + e);
   for (const u of page.requests) if (/^https?:/.test(u)) fault('the page asks the network for ' + u);

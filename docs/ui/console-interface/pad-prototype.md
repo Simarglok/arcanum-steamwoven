@@ -99,7 +99,7 @@ A longer line makes the shorter ones of this scene unreadable: name the line of 
 
 ```sh
 node tools/pad_prototype/check.mjs                                                   # all, about ten seconds
-node tools/pad_prototype/check.mjs --only styles                                     # kit, styles, first, plates, pages, choice or hands
+node tools/pad_prototype/check.mjs --only styles                                     # kit, library, styles, first, plates, pages, choice or hands
 node tools/pad_prototype/check.mjs --art --pictures FOLDER --at 7400 '#menu:wood.full.1.3'    # pictures of choices at moments; never into git
 node tools/pad_prototype/check.mjs --pace                                            # frames a second, by hand on a quiet machine
 ```
@@ -109,6 +109,7 @@ They need Node 22 or later and Chrome or Edge, no package, and draw with the sim
 | Check | Holds |
 | --- | --- |
 | `kit` | Every role has its colour; `sources.json` names the pictures the scenes ask for. The Python test holds `kit.data.js` equal to the kit |
+| `library` | The elements and the machine of the library, on a page made for the check |
 | `styles` | Every style with its finishes, in both themes and the three motions, over the example of every scene: no error, and no two styles of an element look the same |
 | `first` | The fight: on the first frame after a move at least 70 % of a mark's pixels are there, nearly nothing of the old place is left, and price, chance and rest are right in 600 moves |
 | `plates` | The fight: the plates of a way keep apart, and stand the same whether the example ran to a moment or was set there |

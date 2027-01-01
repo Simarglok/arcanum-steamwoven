@@ -11,7 +11,7 @@ const proposed = ['lamp', 'lamp.left', 'lamp.left.halo', 'lamp.plan', 'lamp.shor
 const roles = {
   text: 'cream', quiet: 'dim', off: 'dull', title: 'cream', frame: 'brass', ground: 'shade',                                // words, numbers, headings and lists are cream and grey; frames are brass
   accent: 'gold', bright: 'lit', onFocus: 'onFocus',                                                                            // only the focus, the chosen thing, the signs of buttons, the one who acts, the plan on the ground
-  danger: 'red', good: 'good', health: 'health', fatigue: 'fatigue', poison: 'poison', lamp: 'lamp', line: 'line', left: 'left', taken: 'taken', missing: 'missing'      // what has a colour of its own in the game keeps it, in both themes
+  danger: 'red', good: 'good', health: 'health', fatigue: 'fatigue', poison: 'poison', lamp: 'lamp', line: 'lampLine', left: 'left', taken: 'taken', missing: 'missing'      // what has a colour of its own in the game keeps it, in both themes
 };
 
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
