@@ -94,7 +94,7 @@ SELF_TEST_SECONDS = {"window": 30.0, "quick": 15.0}
 BUILD_SECONDS, IMPORT_SECONDS = 30.0, 5.0
 IMPORT_MINUTES = 30.0  # a first import of a new checkout is not the warm 3 s (the limit the headless run had)
 SLOW_STAGES = {"container-click": 700.0, "soak": 420.0, "soak-moves": 420.0, "slides": 260.0, "talk-teleport": 45.0,
-               "bar": 26.0, "map": 35.0, "pad": 100.0, "pad-slots": 35.0, "pad-start": 40.0, "pad-turn": 40.0}  # in full (--all); `soak` and `soak-moves` at their default 6 minutes (ARC-DEV-1398)
+               "bar": 26.0, "map": 35.0, "pad": 65.0, "pad-choice": 25.0, "pad-slots": 35.0, "pad-start": 40.0, "pad-turn": 35.0, "press-key": 20.0}  # in full (--all); `soak` and `soak-moves` at their default 6 minutes (ARC-DEV-1398)
 # ARC-DEV-5513: `talk-teleport` measured 60 s; the other stages of its group take less than STAGE_SECONDS, the whole group 73 s
 SAMPLED_SLOW_SECONDS = {"container-click": 60.0, "slides": SLIDES_SKIP_SECONDS}  # as the sample they run by default
 

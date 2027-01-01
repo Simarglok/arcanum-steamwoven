@@ -1549,7 +1549,7 @@ The full synthetic `--self-test` with a window turns the engine's render loop of
 frame through the `HiddenWindowDrawKeeper` without a buffer swap (the path of a minimized window above), and prints
 `ARC-DEV-3803 self-test window presentation off`. The viewports render and every pixel readback and assertion stays;
 the window keeps its last picture. The probes and the player's viewer present as before, and so do the native smokes, except the stages
-`pad` and `pad-turn` (`UnpresentedAsync`, ARC-DEV-7091): about 9,600 and some thousand frames, each of which took at least 9 ms presented.
+`pad` and `pad-turn` (`UnpresentedAsync`, ARC-DEV-7091): `pad` alone lets about 9,600 frames pass, each of which took at least 9 ms presented.
 A stage that measures frame times stays presented.
 
 What the full run therefore no longer exercises: presentation of its frames to the window (it never read the screen),

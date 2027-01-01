@@ -444,6 +444,7 @@ class PlanTests(unittest.TestCase):
         self.assertTrue(set(smoke.SLOW_STAGES) <= set(smoke.map_stages()))
 
     def test_the_long_steps_of_a_full_set_go_to_the_heavy_lane_and_the_rest_runs_beside_them(self) -> None:  # ARC-DEV-7091
+        # `stages-main-alone` declares a little less than HEAVY_SECONDS: when new stages bring it over, give some of them to another part (StageNeeds.part)
         steps = {step.name: step.estimate for step in self.plan("pr", "--zones", "core", "--no-build")}
         self.assertEqual({name for name, seconds in steps.items() if seconds > run_queue.HEAVY_SECONDS}, {"stages-main-pad", "stages-town", "stages-main-menu-slides"})
         self.assertLessEqual(max(steps.values()), 240)

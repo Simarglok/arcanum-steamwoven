@@ -36,7 +36,7 @@ public partial class ViewerToolsApp
             // The frames an automated run does not poll: the pad at rest, after which its next press counts for the original's windows too.
             for (var i = 0; i < 3; i++) WorldObservation(() => ApplyWorldObservedFrame(.1, true, new(-1, default), new[] { new RawInputFrame(pad, default) }, "pad smoke: at rest"));
             await Send(new InputEventJoypadButton { ButtonIndex = button, Pressed = true, Device = pad });
-            await Send(new InputEventJoypadButton { ButtonIndex = button, Pressed = false, Device = pad }, 1); // the frame that sees the button up; the device in hand does not change
+            await Send(new InputEventJoypadButton { ButtonIndex = button, Pressed = false, Device = pad }, 1); PadScreenHolds(Require); // one frame sees the button up; the device in hand does not change
         }
         // Two presses of A as a hasty finger gives them.
         async Task Twice() { step = .03; await Press(JoyButton.A); await Press(JoyButton.A); step = .3; clock += step; await Frames(2); }
