@@ -1,5 +1,7 @@
 using Arcanum.Input;
 using Arcanum.Presentation.Pad;
+using Arcanum.Session;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Hotkeys;
 using Godot;
 
@@ -44,6 +46,19 @@ public partial class ViewerToolsApp
         PadEmptySlotsChoose(PadPreferences.Default with { EmptySlots = PadEmptySlots.Never }); await frames(2);
         OpenInventory(); await frames(5); EndInventory(); await frames(10);
         require(!Empty() && Group().SequenceEqual(places), $"{look}: Never shows none after the bag: {State()}");
+        // Near Slots goes first: in peace nothing stands there, and the time waits for the fight.
+        if (!HeroInCombatMode)
+        {
+            PadEmptySlotsChoose(PadPreferences.Default with { NearSlots = PadNearSlots.Fight }); await frames(2);
+            OpenInventory(); await frames(5); EndInventory(); await frames(200);
+            require(Group().Length == 0, $"{look}: in peace Near Slots hides all of them: {State()}");
+            session.SetCombatMode(session.Version, SessionCombatant.Hero, true, SessionCombatModeContext.RealTime); await frames(20);
+            require(Empty(), $"{look}: the fight brings the empty one too: {State()}");
+            await frames(200);
+            require(!Empty() && Group().Length > 0, $"{look}: for its time: {State()}");
+            session.SetCombatMode(session.Version, SessionCombatant.Hero, false, SessionCombatModeContext.RealTime);
+            PadEmptySlotsChoose(PadPreferences.Default with { EmptySlots = PadEmptySlots.Never }); await frames(5);
+        }
         var revision = session.Version.Revision;
         await slot(3); await frames(2);
         require(Empty() && session.Version.Revision == revision, $"{look}: a press of the empty slot shows it in Never too: {State()}");

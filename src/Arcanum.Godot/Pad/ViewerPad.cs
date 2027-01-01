@@ -510,7 +510,7 @@ internal sealed class ViewerPad
         var shows = Plays && !Layers.LeavesInputToOriginal;
         Canvas?.InGame(Arcanum.World.ObjectMark.Of(_scene.Session));
         var near = Plays && (Layers.Top == _worldPage || Layers.Top == _turnPage);
-        if (Plays) _bar.Empty.Step(Controllers.Settings.Preferences.EmptySlots, _scene.Session is { } session ? Arcanum.World.ObjectMark.Of(session) : null, _bar.Slots, Layers.Screen, Layers.Top.Layer.Id, near && Hud.Stands, ControllerNow);
+        if (Plays) _bar.Empty.Step(Controllers.Settings.Preferences.EmptySlots, _scene.Session is { } session ? Arcanum.World.ObjectMark.Of(session) : null, _bar.Slots, Layers.Screen, Layers.Top.Layer.Id, near && _bar.NearShown && Hud.Stands, ControllerNow);
         Hud.Sync(Plays, Layers, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke(), near ? NearSlots() : [], _bar.Empty.Strength, Controllers.PadFamily, Look);
         _talk.LiftWorld(Plays, shows && Layers.Layers[0] is PadTalkPage);
         (Layers.LineFrom, Layers.LineRaise) = (Hud.LineEnd(Look), Hud.Stands ? Look.Raise : 0);
