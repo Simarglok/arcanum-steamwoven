@@ -341,7 +341,7 @@ public sealed class AreaItemScriptHost : ISessionItemScriptHost, ISessionItemWor
         }
         if (npcTriggerer && read.Document!.TryGetRecord(line, out var both) && both is not null && !both.Text.Bytes.SequenceEqual(both.AlternateText.Bytes))
             return new(SessionPrintedLineStatus.Unsupported, string.Empty, $"line {line} differs by gender and the NPC's gender is not read");
-        var alternate = !npcTriggerer && (_session.QueryHeroDialogFacts() ?? AreaConversationProfile.Diagnostic.Pc).Gender != DialogPcGender.Male;
+        var alternate = !npcTriggerer && AreaConversationProfile.Diagnostic.PcOf(_session).Gender != DialogPcGender.Male;
         var text = read.Document!.TryGetRecord(line, out var record) && record is not null ? System.Text.Encoding.Latin1.GetString((alternate ? record.AlternateText : record.Text).Bytes.ToArray()) : string.Empty;
         string? pcName = null, npcName = null;
         // ARC-SCRIPT-2811 (0x44B390 → 0x416B00, NM4): an NPC triggerer's @pcname@ is its not-yet-met description (no observer).

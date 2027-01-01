@@ -79,6 +79,7 @@ public sealed class QuestDialogLive : IDialogFlowLive
     public bool ScriptedStartHeld(ScrDialogStart dialog, AreaSpeaker speaker) => false;
     public void ScriptedStarting() { }
     public void StartRan() => _world.DrainFloats();
+    public void ShowPair(AreaSpeaker speaker) { }
     public void OpenWindow(AreaSpeaker speaker, AreaConversationStart start) => Open = start.Conversation;
 
     public void CloseWindow(AreaSpeaker? speaker)

@@ -1,5 +1,6 @@
 using Arcanum.Presentation.Scenario;
 using Arcanum.Scripting.Dialog;
+using Arcanum.Session;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -28,10 +29,13 @@ public sealed class QuestScenarioHostileTalkRealDataTests
         var at = new CellCoord(checked((int)speaker.Row.WorldX!.Value), checked((int)speaker.Row.WorldY!.Value));
         Assert.IsTrue(new[] { (2, 0), (-2, 0), (0, 2), (0, -2), (3, 0), (-3, 0), (0, 3), (0, -3), (2, 2), (-2, -2) }.Any(d => world.Actions.Place(new(at.X + d.Item1, at.Y + d.Item2))), "a cell beside the NPC");
         Assert.AreEqual(hostile, world.Ai.HostileToHero(entity), hero);
+        Assert.AreEqual(GameSessionDisposition.Changed, world.Session.ToggleHeroConcealment(world.Session.Version).Disposition);
+        Assert.IsTrue(world.Session.IsConcealed(SessionCombatant.Hero), "setup: the hero sneaks");
         var start = world.Talk.Begin(speaker);
         Assert.AreEqual(AreaConversationStartStatus.Started, start.Status, start.Detail);
         Assert.AreEqual(hostile ? DialogEndKind.HostileRefusal : null, start.Conversation!.End?.Kind);
         Assert.AreEqual(hostile, start.Conversation.Options.Count == 0);
+        Assert.AreEqual(hostile, world.Session.IsConcealed(SessionCombatant.Hero), "0x567460: the refused talk leaves the hero hidden, the opened one uncovers him");
         Assert.IsFalse(string.IsNullOrEmpty(start.Conversation.NpcLine?.Text), "the race line or the first line");
         Assert.IsTrue(world.Talk.EndReaction());
     }

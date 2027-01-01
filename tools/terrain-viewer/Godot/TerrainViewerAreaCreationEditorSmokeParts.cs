@@ -170,6 +170,12 @@ public partial class ViewerToolsApp
                 && messageView.IconForSelfTest() == spellIcon && messageView.ShownTextForSelfTest().Length > 0
                 && _arguments?.ModulePath is { } smokeModule && AreaGameBarTexts.LoadModule(smokeModule) is { } barTexts && messageLog.Shown == AreaHoverDescriptions.SpellHint(0, AreaHoverDescriptions.SpellRow(_mainMenu!.Editor!.Draft, _spellData?.Data, 0), _spellData?.Data, barTexts),
                 $"the editor's spell hover writes the spell hint: {messageLog.Shown?.Kind} icon={messageLog.Shown?.Icon} view icon={messageView.IconForSelfTest()}");
+            // The number of the draft hero under the Steamwoven rules, by his aptitude as it stands; none under the Original rules.
+            var draft = _mainMenu!.Editor!.Draft;
+            var (tells, aptitude) = (!draft.Rules.Interface.ActionChancesHidden, Math.Max(0, draft.QueryHeroStats()!.GetEffective(Arcanum.Simulation.Character.CharacterStat.MagickTechAptitude)));
+            foreach (var (spell, name, min, max) in new[] { (55, "Damage: ", 3, 40), (30, "Resistances: +", 25, 50) })
+                require(editor.SpellEntry?.Invoke(spell)?.Amount is { } amount && (tells ? amount.StartsWith($"{name}{min + (max - min) * aptitude / 100}", StringComparison.Ordinal) : amount.Length == 0),
+                    $"the editor's hint of spell {spell} tells the draft's number at aptitude {aptitude}: '{editor.SpellEntry?.Invoke(spell)?.Amount}'");
             Motion(leaveAt);
         }
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_EDITOR_CAPTURE") is { Length: > 0 } capture2)

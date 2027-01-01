@@ -35,9 +35,6 @@ public partial class TerrainViewerApp
     // ARC-UI-2304: forces the strip's weapon parts off (the diagnostic pane takes the weapon again), for the "before" capture only.
     private protected bool _weaponStripOffForSelfTest;
 
-    // ARC-UI-2311: hides the strip's counters, for the "before" capture only.
-    private protected bool _barCountersOffForSelfTest;
-
     // ARC-RENDER-1544: smoke only, set while the stage draws as the viewer did before the change (the weapon letter of the map art), to capture the "before" image.
     private protected bool _weaponArtOldDrawing;
 

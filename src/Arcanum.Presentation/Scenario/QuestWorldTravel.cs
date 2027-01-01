@@ -42,14 +42,14 @@ public sealed partial class QuestWorld
 
     /// <summary>
     /// Applies the pending transfer to another map, or to a place of this one outside its window: returns the world of the destination over the same session, the hero and the travelling followers
-    /// there. This world is spent (its hosts belong to the map left). Throws when the session refuses the change or the transfer stays on the map.
+    /// there. This world is spent (its hosts belong to the map left). A transfer to a place of the shown window moves the hero and the travelling followers there and returns this world. Throws when the session refuses the change.
     /// </summary>
     public QuestWorld ApplyTransfer()
     {
         var transfer = _transfers?.Pending ?? throw new InvalidOperationException("QUEST_NO_PENDING_TRANSFER");
         _transfers.Clear();
         if (transfer.BeyondWindow) return LandBeyondWindow(transfer);
-        if (transfer.SameMap) throw new InvalidOperationException("QUEST_SAME_MAP_TRANSFER_NOT_MODELLED");
+        if (transfer.SameMap) return MoveOnThisMap(transfer);
         // The viewer's ProcessAreaMapTransfer and BeginMapLoadTransfer: a change of map ends the hero's fight, and the followers that travel leave combat mode.
         _round?.LeaveForMapChange();
         var facing = Hero.StandingDirection;
@@ -78,6 +78,29 @@ public sealed partial class QuestWorld
         next.TakeMarks(here);
         next.BindCompanions();
         return next;
+    }
+
+    // The viewer's MoveOnThisMap: the session writes the hero and the followers that travel, the hero stands on the arrival, and the arrival's tile script runs with its requests refused (RL21, RL24), then the followers' (TQ8).
+    private QuestWorld MoveOnThisMap(AreaMapTransfer transfer)
+    {
+        var submitted = AreaMapChange.Submit(Session, transfer, Hero.StandingDirection, map => map == MapNumber, Live, _ => { }, run => Note(new("change-of-place", MapNumber.ToString(), run.Status.ToString())));
+        if (submitted.Status != AreaMapChange.SubmitStatus.Completed) throw new InvalidOperationException("QUEST_TRANSFER_REFUSED " + submitted.Refusal);
+        if (!Actions.Place(new(checked((int)transfer.Arrival.X), checked((int)transfer.Arrival.Y)))) throw new InvalidOperationException($"QUEST_ARRIVAL_REFUSED {transfer.Arrival}");
+        _heroEntries.Clear();
+        _heroEntries.Enqueue(new(transfer.Arrival, transfer.Arrival, RequestsRefused: true));
+        foreach (var follower in submitted.Travelled) _npcTiles.Queue(follower, CompanionHomeMap(follower), transfer.Arrival);
+        if (submitted.Travelled.Count > 0 && BindCompanions()) _aiStale = true;
+        return this;
+    }
+
+    /// <summary>
+    /// The hero steps on the jump point at <paramref name="cell"/> (its walk there is the caller's): the point's transfer is applied (<see cref="ApplyTransfer"/>). The kit's own steps run the tile scripts only, so a scenario takes a jump where it means to.
+    /// </summary>
+    public QuestWorld TakeJump(CellCoord cell)
+    {
+        if (HeroCell != cell) throw new InvalidOperationException($"QUEST_NOT_ON_THE_JUMP {HeroCell} {cell}");
+        _transfers?.Enter(new(cell.X, cell.Y));
+        return ApplyTransfer();
     }
 
     /// <summary>

@@ -285,7 +285,7 @@ public sealed class InventoryStateTests
         CollectionAssert.AreEqual(new[] { "sword", "vest" }, owner.QueryMapInventory(Exterior)!.Holders[0].Items.Select(i => i.Entity).ToArray());
 
         Refused(owner.GiveItemToPc(owner.Version, "merchant", 3200, Accept), owner, GameSessionFailure.ItemTypeUnsupported, 2);
-        Refused(owner.GiveItemToPc(owner.Version, "merchant", 2804, Accept), owner, GameSessionFailure.SubstituteInventoryUnsupported, 2);
+        Assert.AreEqual((GameSessionDisposition.NoChange, GameSessionFailure.None), (owner.GiveItemToPc(owner.Version, "merchant", 2804, Accept) is var missing ? missing.Disposition : default, missing.Failure), "a merchant without it, no container named");
         Refused(owner.GiveItemToPc(owner.Version, "chest", 2804, Accept), owner, GameSessionFailure.UnknownHolder, 2);
         Refused(owner.GiveItemToPc(owner.Version, "virgil", 0, Accept), owner, GameSessionFailure.InvalidItem, 2);
         // ARC-WORLD-1131: a refused insert does not refuse the IN: the item leaves the NPC and lies on the PC's tile (0x415BA0), not in the PC's list.

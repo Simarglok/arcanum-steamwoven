@@ -4,7 +4,7 @@ The effects of a spell, what it adds to a blow of the bare hand, the creature it
 
 ## Left
 
-Mouse and keyboard show it with [#6921](https://github.com/Simarglok/arcanum-steamwoven/issues/6921); [the owner's check](../../project/owner-rechecks/ARC-GPAD-6922.md) is open.
+[The owner's check](../../project/owner-rechecks/ARC-GPAD-6922.md) is open.
 
 ## Documents
 

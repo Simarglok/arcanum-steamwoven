@@ -203,7 +203,7 @@ public sealed partial class GameSessionOwner
     /// A conversation with the NPC starts (R5): the stored value moves into the conversation slot, raised to 100 when it is
     /// below and the hero's "force good reaction" fate is armed; that fate is then used in the same revision (DR6, ARC-WORLD-054),
     /// while at 100 or above it stays armed for a later talk. Changes made until <see cref="EndReactionConversation"/> go to that
-    /// slot; "met before" stays as it was.
+    /// slot; "met before" stays as it was. Nobody is uncovered here: <see cref="EndConcealmentForDialog"/> follows once the talk opens.
     /// </summary>
     public SessionReactionResult BeginReactionConversation(GameSessionVersion expected, string entity, ReactionNpcFacts npc)
     {
@@ -219,15 +219,7 @@ public sealed partial class GameSessionOwner
         // The raised start always changes the slot, so a used fate commits with it.
         if (used && result.Disposition == GameSessionDisposition.Changed)
             _hero!.Apply(_hero.State.WithFate(FateRules.Use(_hero.State.Fate, FateKind.ForceGoodReaction).After));
-        // ARC-SKILLS-008 (ST4): a dialog's start ends the concealment of the hero and of the NPC it talks to; after an unchanged slot
-        // that needs a revision of its own (refused at the limit, with nothing changed).
-        if (result.Disposition == GameSessionDisposition.Rejected || !(_combat.HeroConcealed || _combat.Concealed.Contains(entity))) return result;
-        if (result.Disposition == GameSessionDisposition.NoChange && _revision == long.MaxValue) return RejectReaction(GameSessionFailure.RevisionExhausted);
-        EndConcealmentForDialog(entity);
-        if (result.Disposition == GameSessionDisposition.NoChange) Revise();
-        // ARC-COMBAT-4112: the slot's revision is already committed, so the host is told here, before the caller turns the speaker.
-        TellConcealment();
-        return result with { Disposition = GameSessionDisposition.Changed, Version = Version };
+        return result;
     }
 
     /// <summary>The conversation ends (R5): the stored value goes to the remembered slot and the conversation slot is cleared,

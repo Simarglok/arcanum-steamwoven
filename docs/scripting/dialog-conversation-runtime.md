@@ -37,7 +37,7 @@ while (conversation.Phase == DialogConversationPhase.AwaitingSelection)
 | `Effects` | Ordered `DialogEffectReceipt`s: ordinal, turn, typed command, operation source, outcome, GF receipt. |
 | `End` / `Frontier` / `Failure` | Typed terminal outcome; no original text, raw expressions or exception messages. |
 | `RefreshOptions()` | Test seam (`internal`): re-reads gates without effects under a new generation; old tokens become `NotOffered`. Play rebuilds the offers when `Select` finds a changed gate. |
-| `Select(token)` | Current token only; re-reads the selected gates first (`StaleSelection` rebuilds offers). |
+| `Select(token)` | Current token only; re-reads the selected reply's condition first (`StaleSelection` rebuilds offers); its gender, intelligence and race gates stay judged by the PC facts the list was made with. |
 | `Close()` | Host close while awaiting: no reply effect and no SCR continuation. |
 
 Ports: `IDialogStateQueryPort` + `IDialogCommandPort` (existing LF/QU/RU seams), the
@@ -333,6 +333,8 @@ at mode 0 before anything else ([R6888-3](../research/ledger/ARC-RES-6888.md)). 
 - **Refused** (dead without the spoken-with-dead flag, unconscious, asleep, stunned, paralysed, mute, stoned, fighting, fleeing, a run that does not yield): no action runs, no gold moves, no line follows and the
   hostile check is not made. The talk ends as `Ended(ReturnToScript)` at the line after the caller's dialog action, whatever the reply's own response is. A dead NPC's script goes on only with the death-speech file
   flag (the interpreter's own rule, SU15).
+- **Destroyed.** The talk of an NPC that is destroyed does not wait for a reply: `AreaDialogFlow` ends it at the next safe point, and no script resumes ([R6948-1](../research/ledger/ARC-SCRIPT-6948.md)). A reply picked before that point
+  ends it the same way (`DialogConversation.Unheard`). An NPC that died or was switched off keeps the window open until the next reply.
 - **Can speak.** The test has ended the NPC's low runs (level 2, a companion's follow goal too), as at the start of a talk; the reply goes on.
 - **Hosts.** `AreaConversationHost.SpeakerCanSpeak` is `AreaCanSpeak.DialogStart` in the viewer, the quest kit and the dialog stage; `Rebind` keeps it. Without it the test is not made; a throwing port fails the
   conversation (`QueryException`).
@@ -749,9 +751,11 @@ reply's own response; the `JO`/`UW` node is not entered (ARC-SCRIPT-4639, ledger
 
 ## AREA viewer integration (PROJECT diagnostic)
 
-The PC facts (`DialogPcFacts`) stay caller-owned. Since ARC-WORLD-015 a session started with a hero answers them
-(`GameSessionOwner.QueryHeroDialogFacts`: gender, effective intelligence, race; [starting hero](../world/starting-hero-runtime.md));
-the AREA viewer does not start one yet and passes its diagnostic profile below.
+The PC facts stay caller-owned: a request holds a `DialogPcSource`, which the conversation asks again for every reply list and every generated
+phrase, so an intelligence that a drink, a spell, a worn item or the place changes counts from the next list on, also within a talk
+([ARC-SCRIPT-6927](../research/ledger/ARC-SCRIPT-6927.md)). `AreaConversationHost` keeps no copy: its source is `AreaConversationProfile.PcOf`, the session hero's
+`GameSessionOwner.QueryHeroDialogFacts` (gender, effective intelligence, dumb background, race; [starting hero](../world/starting-hero-runtime.md)), or the
+profile's own facts in a session without a hero.
 
 In `area` mode the original **left click** on an NPC whose
 effective SAP_DIALOG attachment names a script talks to it. The NPC must be the

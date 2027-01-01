@@ -214,9 +214,9 @@ public sealed partial class AreaAiHost : ISessionAiWorld, ISessionPartyEventWorl
     /// scripts for a PC or an NPC after every move, so the viewer is told the cell to run the shown map's tile script for the NPC (<see cref="AreaAiNoticeKind.Entered"/>). A follower is not told:
     /// the companion drive runs its tile scripts (ARC-SCRIPT-046). The wading is <see cref="AreaWading"/>'s; a new sector's script and point 27 are not part of this slice.
     /// </summary>
-    private void NoteEntered(string id, CellCoord cell)
+    private void NoteEntered(string id, CellCoord cell, bool body = false)
     {
-        if (!_followers.ContainsKey(id)) _notices.Add(new(AreaAiNoticeKind.Entered, id, null) { Cell = cell });
+        if (!_followers.ContainsKey(id)) _notices.Add(new(AreaAiNoticeKind.Entered, id, null) { Cell = cell, Body = body });
     }
 
     // The mover's cell and facing into the session (one revision, none when it is already recorded). A refusal only leaves the NPC's place unsaved.

@@ -1065,6 +1065,7 @@ Arcanum.World,IdleRestart,IHeroLive,exempt,reference
 Arcanum.World,ImmediateAction,,exempt,host
 Arcanum.World,InAttackReach,,pending,
 Arcanum.World,InReach,,pending,
+Arcanum.World,Intelligence,AreaWrittenCritterFields,exempt,host
 Arcanum.World,Interrupt,,pending,
 Arcanum.World,InterruptForHold,AreaAiHost,pending,
 Arcanum.World,InterruptForHold,AreaHeroRunsHost,pending,

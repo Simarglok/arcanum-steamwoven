@@ -72,7 +72,7 @@ public static class AreaHoverDescriptions
                 ? string.Format(culture, "{0}: {1}  ({2} / {3} {4})", labels.Text(AreaGameBarTexts.CostLabel), value, longer, period, labels.Text(AreaGameBarTexts.SecondsLabel))
             : string.Format(culture, "{0}: {1}", labels.Text(AreaGameBarTexts.CostLabel), value);
         return new(AreaMessageKind.SpellHint, row?.Name ?? AreaSpellsPage.SpellName(data, spell), willpower,
-            row?.Description ?? Text(data?.Texts.Description(spell)) ?? "")
+            row?.Description ?? (spell is >= 0 and < SpellRecord.CollegeSpells ? Text(data?.Texts.Description(spell)) : null) ?? "")
         {
             Icon = HotkeyBarRules.CollegeIcon(spell / AreaSpellsPage.Ranks), Value = cost,
         };

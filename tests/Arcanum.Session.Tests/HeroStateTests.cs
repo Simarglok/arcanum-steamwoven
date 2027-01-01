@@ -82,6 +82,11 @@ public sealed class HeroStateTests
         Assert.AreEqual(EffectCause.Gender, Stats(woman).AppliedEffects[1].Cause);
         Assert.AreEqual(7, Stats(woman).GetEffective(CharacterStat.Strength));
         Assert.AreEqual(8, Stats(woman).GetEffective(CharacterStat.Constitution), "race −1, female +1");
+        foreach (var (background, dumb) in new[] { (54, false), (55, true), (56, false), (74, true), (75, true) })
+        {
+            using var hero = CreateWith(HalfElf() with { Background = background });
+            Assert.AreEqual(new DialogPcFacts(DialogPcGender.Male, 8, dumb, 3), hero.QueryHeroDialogFacts(), $"background {background}, the dumb test (0x45FC00); the intelligence stays the plain one");
+        }
         using var dwarf = CreateWith(HalfElf() with { Race = CharacterRace.Dwarf, RaceEffect = null });
         Assert.AreEqual(1, dwarf.QueryHeroDialogFacts()!.Race);
 
