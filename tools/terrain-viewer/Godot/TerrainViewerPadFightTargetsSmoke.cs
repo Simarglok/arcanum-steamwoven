@@ -51,15 +51,14 @@ public partial class ViewerToolsApp
         try
         {
             var few = System.Environment.GetEnvironmentVariable("ARC_PAD_TURN_TARGETS") == "few";
-            foreach (var (what, numbers) in PadFightCreatures())
+            foreach (var (what, number) in PadFightCreatures())
                 foreach (var right in new[] { true, false })
                 {
                     if (what != "man" && (few || !capture && !right)) continue;
                     // To the right on the screen is back along the first axis and on along the second.
                     AreaObjectKey? key = null;
                     string entity = string.Empty;
-                    // One that lies or crouches in its first picture may stand in the fight, so what is drawn decides.
-                    foreach (var (number, far, down) in (what == "low" ? _padFightLow is { } found ? [found] : numbers : numbers[..1]).SelectMany(number => ( what == "huge" ? new[] { (4, -2), (4, 2), (5, 0) } : what == "low" ? [(2, 1), (3, 1), (2, 2)] : new[] { (2, -1), (3, -1), (2, -2) }).Select(at => (number, at.Item1, at.Item2))))
+                    foreach (var (far, down) in what == "huge" ? new[] { (4, -2), (4, 2), (5, 0) } : what == "wolf" ? [(3, 0), (4, 0), (2, 0)] : [(2, -1), (3, -1), (2, -2)])
                     {
                         var side = right ? far : -far;
                         var cell = new CellCoord((int)hero.X - side + down, (int)hero.Y + side + down);
@@ -67,15 +66,17 @@ public partial class ViewerToolsApp
                         await go(6);
                         entity = critter.Entity;
                         key = AreaAiHostNow()?.Scene.Npcs.FirstOrDefault(npc => npc.Entity == entity)?.Row.Key;
-                        if (key is { } there && turn.Marks.Body(turn.Marks.NameOf(there)) is { Figure: { } figure } && (what != "low" || figure.Low)) { if (what == "low") _padFightLow = number; break; }
+                        if (key is { } there && turn.Marks.Body(turn.Marks.NameOf(there)) is { Figure: not null }) break;
                         session.DestroyCreatedObject(session.Version, entity);
                         key = null;
                     }
-                    PadTurnRequire(key is not null, $"{look}: a {what} of the prototypes {string.Join(", ", numbers)} stands beside the hero");
+                    PadTurnRequire(key is not null, $"{look}: a {what} of the prototype {number} stands beside the hero");
                     AreaAiHostNow()!.Face(entity, Arcanum.Simulation.Ai.AiSchedulerRules.Pc);
                     made.Add((what, right, entity, key!.Value));
                 }
             await go(4);
+            foreach (var (what, right, _, key) in made.Where(one => one.What == "wolf"))
+                PadTurnRequire(turn.Marks.Body(turn.Marks.NameOf(key)) is { Figure.Low: true }, $"{look}: the wolf {(right ? "right" : "left")} of the hero is wider than tall: {turn.Marks.Body(turn.Marks.NameOf(key))?.Figure}");
             PadTurnRequire(turn.Acts, $"{look}: the turn is the hero's still");
 
             var (first, second) = (made[0].Key, made[1].Key);
@@ -151,11 +152,10 @@ public partial class ViewerToolsApp
         }
     }
 
-    private (string What, int[] Numbers)[]? _padFightCreatures;
-    private int? _padFightLow;
+    private (string What, int Number)[]? _padFightCreatures;
 
-    // A man, the smallest beast that is wider than tall and not tiny, and the largest picture of all that stand: by the prototypes' own pictures, so no number of the data stands here.
-    private (string What, int[] Numbers)[] PadFightCreatures()
+    // A man, a wolf and the largest picture of all that stand: by the prototypes' own pictures, so no number of the data stands here.
+    private (string What, int Number)[] PadFightCreatures()
     {
         if (_padFightCreatures is { } known) return known;
         var (area, read, names) = (_readyArea!, _createdPrototypeRead!, ExtraArt()!);
@@ -168,12 +168,9 @@ public partial class ViewerToolsApp
                 || CreatedObjectRows.Critter(read, number, "oid:critter:1", area.Snapshot.RuntimeMap, 1, 1).Row is null) continue;
             if (PadFightFigure.Of(frame.Rgba, frame.Width, (0, 0, frame.Width, frame.Height), default, (frame.Width / 2, frame.Height), (1, 1)) is { } figure) all.Add((number, fields.CurrentArt >> 28, figure));
         }
-        (string, int[])[] chosen =
-        [
-            ("man", [all.First(one => one.Class == 2).Number]), ("low", [.. all.Where(one => one.Figure.Low && one.Figure.Width >= 30).OrderBy(one => one.Figure.Width).Take(12).Select(one => one.Number)]),
-            ("huge", [all.MaxBy(one => one.Figure.Width * one.Figure.Height).Number]),
-        ];
-        GD.Print("pad-turn creatures: " + string.Join(", ", chosen.Select(one => $"{one.Item1} {string.Join(' ', one.Item2)}")));
+        bool Wolf(int number) => ObjectSoundReader.ReadPrototype(read, number).Fields is { } fields && fields.CurrentArt >> 28 == 12 && names.MappedName(AreaMappingRole.MonsterNames, (int)(fields.CurrentArt >> 23 & 31)) == "wlf";
+        (string, int)[] chosen = [("man", all.First(one => one.Class == 2).Number), ("wolf", all.First(one => Wolf(one.Number)).Number), ("huge", all.MaxBy(one => one.Figure.Width * one.Figure.Height).Number)];
+        GD.Print("pad-turn creatures: " + string.Join(", ", chosen.Select(one => $"{one.Item1} {one.Item2}")));
         return _padFightCreatures = chosen;
     }
 
@@ -219,31 +216,35 @@ public partial class ViewerToolsApp
         await go(2);
     }
 
-    // What one copy of the screen for the worn finish costs: the time the graphics unit takes for a frame without it, with one of the whole view and with one of a part, in turns, so that other work on the machine falls on all alike.
+    // What one copy of the screen for the worn finish costs: the length of a frame without it, with many of the whole view and with many of a part, in turns, so that other work on the machine falls on all alike.
+    // By the clock and not by the graphics unit's own times, which this driver does not give.
     private async Task PadFightCopyCostAsync()
     {
-        const int rounds = 8, frames = 30;
-        var (view, size) = (GetViewport().GetViewportRid(), GetViewport().GetVisibleRect().Size);
+        const int rounds = 8, frames = 40, copies = 20;
+        var size = GetViewport().GetVisibleRect().Size;
         var names = new[] { "none", "whole view", "400 x 250" };
-        var sums = new double[names.Length];
-        var (copy, reader) = (new BackBufferCopy { CopyMode = BackBufferCopy.CopyModeEnum.Disabled }, new ColorRect { Visible = false });
-        reader.Material = new ShaderMaterial { Shader = new() { Code = "shader_type canvas_item;\nrender_mode unshaded;\nuniform sampler2D ground : hint_screen_texture, filter_nearest;\nvoid fragment() { COLOR = vec4(texture(ground, SCREEN_UV).rgb, 1.0); }" } };
+        var times = names.Select(_ => new List<double>()).ToArray();
+        var shader = new Shader { Code = "shader_type canvas_item;\nrender_mode unshaded;\nuniform sampler2D ground : hint_screen_texture, filter_nearest;\nvoid fragment() { COLOR = vec4(texture(ground, SCREEN_UV).rgb, 1.0); }" };
         var layer = new CanvasLayer { Layer = 1 };
-        layer.AddChild(copy); layer.AddChild(reader); AddChild(layer);
-        RenderingServer.ViewportSetMeasureRenderTime(view, true);
+        var pairs = Enumerable.Range(0, copies).Select(_ => (Copy: new BackBufferCopy(), Reader: new ColorRect { Size = new(4, 4), Material = new ShaderMaterial { Shader = shader } })).ToArray();
+        foreach (var (copy, reader) in pairs) { layer.AddChild(copy); layer.AddChild(reader); }
+        AddChild(layer);
+        var vsync = DisplayServer.WindowGetVsyncMode();
+        DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         for (var round = 0; round < rounds; round++)
             for (var kind = 0; kind < names.Length; kind++)
             {
-                var box = new Rect2(Vector2.Zero, kind == 2 ? new(400, 250) : size);
-                (copy.CopyMode, copy.Rect, reader.Visible, reader.Position, reader.Size) = (kind == 0 ? BackBufferCopy.CopyModeEnum.Disabled : BackBufferCopy.CopyModeEnum.Rect, box, kind > 0, box.Position, new(400, 250));
-                for (var i = 0; i < frames + 4; i++)
-                {
-                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-                    if (i >= 4) sums[kind] += RenderingServer.ViewportGetMeasuredRenderTimeGpu(view);
-                }
+                layer.Visible = kind > 0;
+                foreach (var (copy, _) in pairs) (copy.CopyMode, copy.Rect) = (BackBufferCopy.CopyModeEnum.Rect, new(Vector2.Zero, kind == 2 ? new(400, 250) : size));
+                for (var i = 0; i < 5; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                for (var i = 0; i < frames; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                times[kind].Add(clock.Elapsed.TotalMilliseconds / frames);
             }
-        RenderingServer.ViewportSetMeasureRenderTime(view, false);
+        DisplayServer.WindowSetVsyncMode(vsync);
         layer.QueueFree();
-        GD.Print($"pad-turn copy of the screen at {size}: " + string.Join(", ", names.Select((name, i) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{name} {sums[i] / (rounds * frames):0.000} ms"))));
+        // The middle round, so that one hitch of the machine is not in it.
+        var middle = times.Select(all => all.Order().ElementAt(rounds / 2)).ToArray();
+        GD.Print($"pad-turn copy of the screen at {size}: " + string.Join(", ", names.Select((name, i) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{name} {middle[i]:0.000} ms a frame, one copy {(i == 0 ? 0 : (middle[i] - middle[0]) / copies):0.0000} ms"))));
     }
 }
