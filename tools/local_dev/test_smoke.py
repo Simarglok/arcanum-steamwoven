@@ -494,12 +494,12 @@ class PlanTests(unittest.TestCase):
             if needs.menu:
                 self.assertTrue(needs.own, stage)  # each menu stage starts and ends a game of its own
 
-    def test_a_full_set_runs_every_stage_once_in_25_processes(self) -> None:  # ARC-DEV-5513, and pad-start, which starts and ends a game of its own, and stick-door-inside and raised-body, whose maps no other stage opens
+    def test_a_full_set_runs_every_stage_once_in_26_processes(self) -> None:  # ARC-DEV-5513, and pad-start and start-screen, which start and end a game of their own, and stick-door-inside and raised-body, whose maps no other stage opens
         core = smoke.smoke_zones.stages_of((smoke.smoke_zones.CORE,), smoke.map_stages())
         steps = self.plan("pr", "--zones", "core", "--no-build")
         ran = [stage for step in steps for stage in step.requires]
         self.assertEqual(sorted(ran), sorted(core))  # none lost by a merge, none twice
-        self.assertLessEqual(len(steps), 25)
+        self.assertLessEqual(len(steps), 26)
         by_name = {step.name: set(step.requires) for step in steps}
         self.assertEqual(by_name["stages-main-menu-launcher-menu"], {"launcher", "menu"})
         self.assertEqual(by_name["stages-crash-site-cave"], {"tile-ghost", "surround", "bed", "bed-blow", "pad-covered", "relight", "tech-craft", "tech-products"})

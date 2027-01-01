@@ -27,11 +27,20 @@ second logo and movie 8 ([terrain viewer](../rendering/terrain-viewer.md)) and w
 
 - **Time (SL6, ARC-UI-3507).** Before the first logo the viewer runs only the settings, the audio and the content stack the logos
   need. When the picture has been drawn (two frames) the start-up loading runs under it (the HD pack choice just before the picture is
-  picked, then the world, the menu's art and the first load); the picture ends when it does, with no minimum time, and no key
+  picked, then the world, the menu's art and the menu itself); the picture ends when it does, with no minimum time, and no key
   ends it. A key between two movies drops the rest of the movies, never the picture. Where no picture can be drawn the loading runs
   at its place in the queue. The owner chose this restructure on 2026-11-28
-  ([#3507](https://github.com/Simarglok/arcanum-steamwoven/issues/3507)). Not like the original: the first map load still runs on its
-  worker behind movie 8 and the menu.
+  ([#3507](https://github.com/Simarglok/arcanum-steamwoven/issues/3507)). Not like the original: the first map is loaded only when
+  the player goes the way to a new game or loads a save.
+- **Until the menu is whole (ARC-UI-7038).** The menu opens under the picture, and the engine draws it there, covered: what its first
+  draw reads, decodes and compiles costs no time on an empty screen. Before movie 8 the picture waits until the menu has been drawn
+  twice; movie 8 is opened with the picture still shown. After the last movie, and where none plays, it waits until no picture of
+  the menu is being made any more (`StartupMenuHold`; at most 5 s for these pictures, without a limit for a load). Work left after
+  movie 8 puts the same picture back. Between two movies, and before the first, the screen is black.
+  Before this, from ARC-UI-3507 on, the menu refused to open under the picture (the movie screen counted as an open window), so the whole
+  start map was loaded first, with nothing on the screen: 3 to 7 s on the owner's Mac. A map that was ready while movie 8 still played left no menu at all.
+- **The log** names every step of the start with its time and what was on the screen (`ARC-UI-7038 start-up step=... ms=... at=... screen=...`), and every frame over 250 ms until two seconds after the menu
+  (`start-up long frame`).
 - **Skipping.** The project's own option that skips the start-up movies
   ([ARC-UI-3453](https://github.com/Simarglok/arcanum-steamwoven/issues/3453)) does not skip the picture (owner decision
   2026-11-28).

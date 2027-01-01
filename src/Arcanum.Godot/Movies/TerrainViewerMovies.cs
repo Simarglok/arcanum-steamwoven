@@ -136,36 +136,29 @@ public partial class TerrainViewerApp
             GD.Print(without);
             items = [.. items.Where(item => item.Picture)];
         }
-        (_startupLoad, _startupPrepare) = (load, prepare);
-        _startupLoadAwaited = load is not null;
+        _startup.Times.Step("movie table and decoder", StartupScreen());
+        _startup.Begin(load, prepare);
         if (PlayMovieItems(items, 0, null, "start-up")) return true;
-        (_startupLoad, _startupPrepare, _startupLoadAwaited) = (null, null, false);
+        _startup.End(); _startup.Times.Stop();
         return false;
     }
 
-    // ARC-UI-3507: the start-up loading the picture waits for, what runs before the picture is picked, the loading's task and the frames
-    // drawn since the picture was put on the screen.
-    private Func<Task>? _startupLoad;
-    private Action? _startupPrepare;
-    private protected Task? _startupLoadTask;
-    private int _pictureFrames;
-    // The start-up loading has not begun: the world does not exist yet, so the frame loop only plays the movies.
-    private bool _startupLoadAwaited;
+    /// <summary>The start-up loading, the picture over it and the step times of the start.</summary>
+    private protected readonly StartupCover _startup = new();
 
-    /// <summary>Starts the pending start-up loading (once). A failure ends the start with its own screen, as a failure in the start did before.</summary>
-    private void RunStartupLoad()
+    /// <summary>A failure of the start-up loading ends the start with its own screen.</summary>
+    private void StartupLoadFailed(Exception error)
     {
-        var load = _startupLoad; _startupLoad = null;
-        _startupLoadAwaited = false;
-        if (load is null) return;
-        try { _startupLoadTask = load(); }
-        catch (Exception error) when (error is not OperationCanceledException)
-        {
-            GD.PrintErr($"ARC-UI-3507 start-up loading FAILED: {error.GetType().Name}: {error.Message}");
-            ShowFailure("Diagnostic mode unresolved | failure stage=StartUp code=StartFailed | terrain 0/0/0 | static census 0/admitted 0/outside-scope 0");
-            if (_nativeSmoke) GetTree().Quit(1);
-        }
+        GD.PrintErr($"ARC-UI-3507 start-up loading FAILED: {error.GetType().Name}: {error.Message}");
+        ShowFailure("Diagnostic mode unresolved | failure stage=StartUp code=StartFailed | terrain 0/0/0 | static census 0/admitted 0/outside-scope 0");
+        if (_nativeSmoke) GetTree().Quit(1);
     }
+
+    private StartupMenuState StartupMenu() => MainMenuOpen ? InterfaceHd.DirectPending == 0 ? StartupMenuState.Whole : StartupMenuState.Unfinished
+        : _readyMode is null && _lastLoad is { IsCompleted: false } ? StartupMenuState.Loading : StartupMenuState.None;
+
+    /// <summary>What the player sees now, for the start's step times.</summary>
+    private string StartupScreen() => _pictureShowing ? "picture" : _moviePlayback is not null ? "movie" : _movieActive ? "black" : MainMenuOpen ? "menu" : "nothing";
 
     /// <summary>Locks the shown session's sound for the movies, once (0x41C610): scheme requests are dropped until the unlock.</summary>
     private void LockMovieSound()
@@ -192,6 +185,7 @@ public partial class TerrainViewerApp
     /// <summary>Per frame, on the frame's real time: starts the next queued movie when none plays and moves the playing one on.</summary>
     private protected void TickMovies(double milliseconds)
     {
+        _startup.Times.Frame(StartupScreen());
         if (!_movieActive) return;
         // A map opened under the movies (the scene loading behind the first menu) reset the lock or brought a new session.
         LockMovieSound();
@@ -200,27 +194,30 @@ public partial class TerrainViewerApp
             // The movie's own time is real time; a frame that took long (a hiccup) drops frames, it does not stretch the movie.
             if (_pictureShowing)
             {
-                // ARC-UI-3507 (SL1, SL6): the picture stays exactly while the start-up loading runs, with no minimum time and no key. The loading
-                // starts once the picture has been drawn (two frames), so the window shows it while the main thread works.
-                if (_startupLoadTask is null && _startupLoad is not null)
-                {
-                    if (++_pictureFrames < 2) return;
-                    RunStartupLoad();
-                }
-                if (_startupLoadTask is { IsCompleted: false }) return;
-                if (_startupLoadTask is { IsFaulted: true } faulted) GD.PrintErr($"ARC-UI-3507 start-up loading FAILED: {faulted.Exception?.GetBaseException().Message}");
-                (_pictureShowing, _startupLoadTask) = (false, null);
-                _moviePanel?.ClearStill();
+                if (_startup.Holds(_movieQueue.Count > 0, StartupMenu, milliseconds, StartupLoadFailed)) return;
+                _startup.Times.Step("menu drawn under the picture", StartupScreen());
+                // The picture itself stays on the panel until a movie's first frame takes its place or the panel closes.
+                _startup.PictureShowing = false;
                 GD.Print("ARC-UI-3501 start-up picture done");
             }
-            if (_moviePlayback is null && !OpenNextMovie()) { EndMovies(); return; }
+            if (_moviePlayback is null && !OpenNextMovie())
+            {
+                // Work is left after the last movie: the same picture stands again until the menu is whole.
+                if (_startup.Active && _startup.Holds(false, StartupMenu, milliseconds, StartupLoadFailed)) _startup.PictureShowing = _moviePanel!.RestoreStill();
+                else EndMovies();
+                return;
+            }
             if (_moviePlayback is not { } playback) return;
+            _startup.Watch(StartupMenu);
             playback.Advance(milliseconds);
             if (playback.Running) return;
             var end = playback.End;
             if (end == MovieEnd.Skipped) _moviesSkipped++; else if (end == MovieEnd.Failed) _moviesFailed++; else _moviesPlayed++;
             GD.Print($"ARC-RENDER-1170 movie ended {end} frames={playback.FramesShown}");
+            _startup.Times.Step("movie ended " + end, "movie");
             playback.Dispose(); _moviePlayback = null;
+            // Black, not the last frame, while the next movie opens or the picture is read.
+            if (_movieQueue.Count > 0) _moviePanel!.Blacken();
         }
         catch (Exception error)
         {
@@ -240,10 +237,11 @@ public partial class TerrainViewerApp
             var item = _movieQueue.Dequeue();
             if (item.Picture)
             {
-                _startupPrepare?.Invoke(); _startupPrepare = null;
-                if (ShowStartupPicture()) { _pictureFrames = 0; return true; }
+                _startup.Prepare();
+                _startup.Times.Step("HD pack and look", StartupScreen());
+                if (ShowStartupPicture()) { _startup.Times.Step("loading picture read", "black"); return true; }
                 // No picture to show: the loading runs now, still before movie 8.
-                RunStartupLoad();
+                _startup.Load(StartupLoadFailed);
                 continue;
             }
             var number = item.ToString();
@@ -257,6 +255,7 @@ public partial class TerrainViewerApp
             if (!opened.Opened) { _moviesFailed++; GD.Print($"ARC-RENDER-1170 movie {number}: not opened ({opened.Status}: {opened.Detail})"); continue; }
             _moviePlayback = new MoviePlayback(opened.Stream!, _moviePanel!);
             var info = _moviePlayback.Info;
+            _startup.Times.Step($"movie {number} opened", _moviePanel!.Shown is null ? "black" : "picture");
             GD.Print($"ARC-RENDER-1170 movie {number} opened {info.Width}x{info.Height} {info.FramesPerSecond:0.##} fps frames={info.FrameCount} audioTracks={info.AudioTracks} track={_movieTrack}");
             return true;
         }
@@ -265,12 +264,10 @@ public partial class TerrainViewerApp
 
     private void EndMovies()
     {
+        // A queue that ended before the picture's turn (a movie failed, a check stopped it) still owes the start its loading, unless the game closes.
+        if (_startup.Active && !_exiting) { _startup.Prepare(); _startup.Load(StartupLoadFailed); }
         _movieActive = false;
-        _pictureShowing = false;
-        // A queue that ended before the picture's turn (a movie failed, a check stopped it) still owes the start its loading.
-        _startupPrepare?.Invoke(); _startupPrepare = null;
-        RunStartupLoad();
-        _startupLoadTask = null;
+        _startup.End();
         _moviePlayback?.Dispose(); _moviePlayback = null;
         _movieQueue.Clear();
         _moviePanel?.Close();
@@ -282,6 +279,7 @@ public partial class TerrainViewerApp
         done?.Invoke();
         // The menu's song stopped for the movies; it plays again when the main menu still stands (a started game ended the menu).
         if (_mainMenu is { Root: AreaMenuWindow.Main }) StartMenuMusic();
+        _startup.Times.Shown(MainMenuOpen ? "menu shown" : "ended without a menu", StartupScreen());
     }
 
     /// <summary>
@@ -332,7 +330,7 @@ public partial class TerrainViewerApp
         }
         if (!MovieCovering) return false;
         // Until the start-up loading begins no pulse of the pad is read, and the layers have it only from the press after the one that took it in hand.
-        if (_startupLoadAwaited && !_pad.Played && input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.A or JoyButton.B }) _moviePlayback?.Skip();
+        if (_startup.LoadAwaited && !_pad.Played && input is InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.A or JoyButton.B }) _moviePlayback?.Skip();
         if (input is InputEventKey { Pressed: true, Echo: false } skip)
         {
             _movieSkipKey = skip.Keycode != Key.None ? skip.Keycode : skip.PhysicalKeycode;
