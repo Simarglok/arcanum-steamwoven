@@ -184,7 +184,7 @@ public sealed class AreaMapTransitionsStoreTests
         Assert.IsTrue(Path.IsPathRooted(path));
     }
 
-    // ARC-DEV-7039: on Linux the map cache lies in the user folder Godot gives the packaged game, whatever XDG_DATA_HOME says.
+    // On Linux the map cache lies in the user folder Godot gives the packaged game, whatever XDG_DATA_HOME says.
     [TestMethod]
     public void On_linux_the_device_folder_follows_the_xdg_rule()
     {

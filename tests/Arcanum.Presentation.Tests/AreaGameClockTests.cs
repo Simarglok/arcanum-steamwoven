@@ -200,7 +200,7 @@ public sealed class AreaGameClockTests
     }
 
     [TestMethod]
-    public void Without_a_culture_library_the_date_order_comes_from_the_locales_country()  // ARC-DEV-7039
+    public void Without_a_culture_library_the_date_order_comes_from_the_locales_country()
     {
         foreach (var (locale, order) in new[]
                  {
