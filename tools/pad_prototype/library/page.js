@@ -40,7 +40,7 @@ function pick(l, v) {
   if (focus !== l && !T.loop.focus[l].some(([a, b]) => local >= a && local < b)) setFocus(l);       // nothing of it is to be seen now
 }
 function list() {
-  marks = []; for (const id of ['scenes', 'sets', 'themes', 'motions', 'texts', 'screens', 'rows', 'commands']) $(id).replaceChildren(); $('title').textContent = scene.title; $('round').textContent = T.round ? 'round ' + T.round : ''; $('sizes').hidden = !scene.sizes;
+  marks = []; for (const id of ['scenes', 'sets', 'themes', 'motions', 'texts', 'screens', 'rows', 'commands']) $(id).replaceChildren(); $('title').textContent = scene.title; $('round').textContent = [T.round && 'round ' + T.round, PP.fresh && 'new: ' + PP.fresh].filter(Boolean).join(', '); $('sizes').hidden = !scene.sizes;
   for (const s of PP.scenes) add($('scenes'), chip(s.title, () => PP.visit(s.id, true)), () => s === scene);
   for (const s of Object.values(T.sets)) add($('sets'), chip(s.name, () => choose(strip(s))), () => write(st) === write({ ...st, ...strip(s) }));
   for (const k of ['wood', 'glass']) add($('themes'), chip(names[k], () => choose({ theme: k })), () => st.theme === k);
@@ -99,11 +99,11 @@ stage.addEventListener('pointermove', e => { if (mode === 'hand' && view) free.p
 stage.addEventListener('pointerdown', e => { if (e.button || !view) return; if (mode === 'loop') { setMode('hand'); free.point(...under(e), now); return; } free.press(...under(e), now); show(); });
 stage.addEventListener('contextmenu', e => { e.preventDefault(); const a = mode === 'hand' && free.actions.find(q => q.cancel); if (a) act(a); });
 let wheel = 0; stage.addEventListener('wheel', e => { if (mode !== 'hand' || !free.wheel) return; e.preventDefault(); wheel += e.deltaY; if (Math.abs(wheel) > 40) { free.wheel(Math.sign(wheel), now); wheel = 0; } }, { passive: false });
-const held = {}, leans = new Set(), quiet = ([x, y]) => { const far = Math.hypot(x, y); return far < .22 ? [0, 0] : [x / far * Math.min(1, (far - .22) / .73), y / far * Math.min(1, (far - .22) / .73)]; }; let stickOn = false, own = false, sticks = null, way = null, had = null;      // leans: I J K L as the right stick
+const held = {}, leans = new Set(), quiet = ([x, y]) => { const far = Math.hypot(x, y); return far < .22 ? [0, 0] : [x / far * Math.min(1, (far - .22) / .73), y / far * Math.min(1, (far - .22) / .73)]; }; let stickOn = false, own = false, sticks = null, way = null, had = null;      // leans: I J K L as the right stick, or as the left one where the scene says leans: 'left'
 function pads() {
-  sticks = { left: [0, 0], right: [leans.has('l') - leans.has('j'), leans.has('k') - leans.has('i')] }; let g = null; for (const q of navigator.getGamepads ? navigator.getGamepads() : []) if (q && q.connected && (!g || q.mapping === 'standard' && g.mapping !== 'standard')) g = q; way = null; const pad = g ? g.index : null; if (pad !== had) { if (had !== null) { stickOn = false; padRepeat.update(null); g && g.buttons.forEach((q, i) => held[i] = q.pressed || q.value > .5); drop(); } had = pad; } if (!g) { for (const i in held) held[i] = false; return; }
+  const lean = [leans.has('l') - leans.has('j'), leans.has('k') - leans.has('i')], walks = scene.leans === 'left'; sticks = { left: walks ? lean : [0, 0], right: walks ? [0, 0] : lean }; let g = null; for (const q of navigator.getGamepads ? navigator.getGamepads() : []) if (q && q.connected && (!g || q.mapping === 'standard' && g.mapping !== 'standard')) g = q; way = null; const pad = g ? g.index : null; if (pad !== had) { if (had !== null) { stickOn = false; padRepeat.update(null); g && g.buttons.forEach((q, i) => held[i] = q.pressed || q.value > .5); drop(); } had = pad; } if (!g) { for (const i in held) held[i] = false; return; }
   const b = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5)), x = g.axes[0] || 0, y = g.axes[1] || 0, far = Math.hypot(x, y); stickOn = far > (stickOn ? free.repeat.stickRelease : free.repeat.stickPress);
-  const X = g.axes[2] || 0, Y = g.axes[3] || 0; sticks.left = quiet([x, y]); if (Math.hypot(X, Y) > .22) sticks.right = quiet([X, Y]);
+  const X = g.axes[2] || 0, Y = g.axes[3] || 0; if (Math.hypot(x, y) > .22) sticks.left = quiet([x, y]); if (Math.hypot(X, Y) > .22) sticks.right = quiet([X, Y]);
   way = b(12) || b(13) || b(14) || b(15) ? [b(15) - b(14), b(13) - b(12)] : stickOn ? 'stick' : null; const any = way || Math.hypot(X, Y) > .5 || g.buttons.some((q, i) => b(i)); if (any && mode === 'loop') setMode('hand'); if (mode !== 'hand') return;
   if (way === 'stick') { const a = Math.round(Math.atan2(y, x) / (Math.PI / 4)) * Math.PI / 4; way = { stick: [Math.round(Math.cos(a)), Math.round(Math.sin(a))] }; } else if (way && !way[0] && !way[1]) way = null;
   for (const a of free.actions) if (a.pad !== undefined) { const i = a.pad, down = b(i); if (down && !held[i]) { a.run(now); show(); } else if (!down && held[i]) lift(a); held[i] = down; }
@@ -166,6 +166,7 @@ async function enter(id, line = '', example = true, word) {
   if (mode === 'hand' && !example && stage.width) { const picture = PP.canvas(stage.width, stage.height); picture.getContext('2d').drawImage(stage, 0, 0); parting = { picture, at: now }; } else parting = null;
   styles = Object.fromEntries(rows.map(([l]) => [l, Object.keys(T[l]).filter(k => /^\d+$/.test(k))])); finishes = {}; for (const [l] of rows) for (const n of styles[l]) if (T[l][n].finishes) finishes[l + n] = 'a';
   shape = new RegExp(`(wood|glass)\\.(full|calm|off)((\\.\\d+[abc]?){${rows.length}})${scene.sizes ? '(/125|/150)?(/800)?' : ''}(?![./\\w])`);
+  $('note').hidden = !next.note; $('note').textContent = next.note || '';
   $('plain').hidden = !missing; if (missing) $('plain').textContent = 'A simple scene of our own: the pictures of the game are ' + (missing === 'asked for' ? 'left out on purpose.' : 'not here. ./arcanum pad-prototype brings them.');
   st = { ...strip(Object.values(T.sets)[0]), ...(keep ? { theme: keep.theme, motion: keep.motion } : {}), ...(scene.sizes ? { text: keep && keep.text || 1, screen: keep && keep.screen || '1080' } : {}) }; if (!scene.sizes && keep) { delete st.text; delete st.screen; }
   view = scene.open(got.art); free = view.free; local = part = 0; round = 1; focus = null; playing = true; shown = ''; if (example) mode = 'loop'; else { mode = 'hand'; free.start(now, st, word); }

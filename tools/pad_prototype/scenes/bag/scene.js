@@ -33,8 +33,15 @@ const lift = (run, s, i) => { s.lift = { id: i.id, thing: i.thing, count: i.coun
 const many = (run, s, i, word, act) => i.count > 1 ? PP.amount(run, s, { name: things[i.thing].name, max: i.count, word, act }) : act(1);
 const sort = (run, s) => run.tell(s.bag.sort() ? 'Your bag is in order' : 'Your bag is in order already');
 const drop = (run, s, q) => many(run, s, q.item, 'Drop', n => { if (q.slot) delete s.worn[q.slot]; else s.bag.take(q.item.id, n); run.tell(`You dropped ${n > 1 ? `${things[q.item.thing].name} (${n})` : things[q.item.thing].name}`); });
-function put(run, s, q) { const t = things[q.item.thing]; if (q.slot) { run.tell('What you wear cannot lie on a button. Take it off first.'); return; } if (t.stack) { run.tell('Gold and ammunition cannot lie on a button.'); return; } s.put = { thing: q.item.thing, far: false }; const lies = s.slots.findIndex(b => b && b.thing === q.item.thing), free = s.slots.findIndex(b => !b); run.open('put', 'slot ' + (lies >= 0 ? lies : free >= 0 ? free : 0)); }
-function lay(run, s, place) { const t = things[s.put.thing], n = s.bag.count(s.put.thing), now = { thing: s.put.thing, name: t.name, note: t.slots ? 'to wear' : n + ' left', count: n }, lies = s.slots.findIndex(b => b && b.thing === s.put.thing); if (lies >= 0) s.slots[lies] = s.slots[place]; s.slots[place] = now; run.close(); run.tell(`${t.name} is on ${nameOf(place)}.`); }
+function put(run, s, q) { const t = things[q.item.thing]; if (q.slot) { run.tell('What you wear cannot lie on a button. Take it off first.'); return; } if (t.stack) { run.tell('Gold and ammunition cannot lie on a button.'); return; } const kind = kindAt(s, q.item.thing), free = s.slots.findIndex(b => !b); s.put = { id: q.item.id, thing: q.item.thing, count: q.item.count, far: false, down: false }; run.open('put', 'slot ' + (kind >= 0 ? kind : free >= 0 ? free : 0)); }
+// The thing leaves the bag for its button, and what lay there comes back into the bag. A kind has one button only.
+const kindAt = (s, thing) => s.slots.findIndex(b => b && b.thing === thing);
+function lay(run, s, place) {
+  const P = s.put, name = things[P.thing].name, kind = kindAt(s, P.thing), old = s.slots[place]; if (kind >= 0 && kind !== place) { run.tell(`One of its kind lies on ${nameOf(kind)} already. Empty that button first.`); return; }
+  const item = s.bag.find(P.id); s.bag.take(P.id); if (old && !s.bag.add(old.thing, old.count)) { s.bag.items.push(Object.assign(item, { count: P.count })); run.tell(`${old.name} stays there: there is no room in your bag`); return; }
+  s.slots[place] = PP.onSlot(P.thing, P.count); run.close(); run.tell(`${name} is on ${nameOf(place)}.`);
+}
+const empty = (run, s, place) => { const b = s.slots[place]; if (!b) return; if (!s.bag.add(b.thing, b.count)) { run.tell(`${b.name} stays there: there is no room in your bag`); return; } s.slots[place] = null; run.tell(`${b.name} is off ${nameOf(place)}.`); };
 const turn = (run, s, by) => { const n = FILTERS.length + (names(s) ? 1 : 0); s.part = (s.part + by + n) % n; s.by = by; run.changed('part'); };
 
 PP.page({
@@ -42,7 +49,8 @@ PP.page({
   elements: [['view', 'The page'], ['hand', 'A thing in hand'], ['compare', 'Comparison']],
   steps: [[500, 'right'], [1000, 'down'], [1500, 'right'], [2000, 'down'], [2500, 'right'], [3200, 'RT'], [3900, 'RT'], [4400, 'up'], [4800, 'left'], [5400, 'A'], [6200, 'LT'], [6500, 'LT'], [6700, 'down'], [7000, 'RS'], [7300, 'down'], [7500, 'down'], [7700, 'down'], [7900, 'down'], [8100, 'down'], [8300, 'down'], [8500, 'down'], [8700, 'down'], [9300, 'A'], [9600, 'up'], [10000, 'X'], [10500, 'down'], [10800, 'down'], [11300, 'A'], [11900, 'right'], [12300, 'A'], [13700, 'LS', 700], [15000, 'Y'], [15700, 'right'], [16300, 'down'], [17000, 'A'], [18300, 'B']],
   first: 'bag rifle0',
-  begin: () => ({ view: '1', part: 0, by: 1, lift: null, put: { thing: 'salve', far: false }, slots: PP.slots(), worn: { weapon: 'hammer', armour: 'suit', feet: 'boots', ring: 'ring' },
+  note: 'New against the game: the list of names (2), the lifted thing (4), the comparison by what changes (6), and dividing a pile inside the bag.',
+  begin: () => ({ view: '1', part: 0, by: 1, lift: null, put: { thing: 'salve', far: false, down: false }, slots: [PP.onSlot('salve', 4), null, PP.onSlot('pistol', 1), PP.onSlot('wine', 1), PP.onSlot('watch', 1), null, PP.onSlot('kerosene', 2), null, PP.onSlot('camera', 1), null], worn: { weapon: 'hammer', armour: 'suit', feet: 'boots', ring: 'ring' },
     bag: new PP.Bag([['rifle', 1, 0, 0], ['sword', 1, 9, 0], ['dagger', 1, 7, 0], ['salve', 6, 8, 0], ['fine-dagger', 1, 8, 1], ['leather', 1, 0, 1], ['helmet', 1, 3, 1], ['gold', 360, 5, 1], ['bullets', 48, 5, 2], ['red-potion', 2, 7, 2], ['arrows', 30, 8, 3], ['gem-ring', 1, 7, 3], ['shield', 1, 0, 3], ['newspaper', 1, 3, 3], ['lockpicks', 1, 5, 3], ['scroll', 2, 5, 4], ['bow', 1, 7, 4], ['note', 1, 3, 5], ['bread', 1, 0, 6], ['schematic', 1, 5, 6], ['bandages', 3, 3, 7], ['grenade', 3, 4, 7], ['blue-potion', 1, 0, 8], ['key', 1, 9, 8], ['gloves', 1, 1, 8], ['lantern', 1, 7, 9]]) }),
 
   draw(ui, s) {
@@ -63,11 +71,11 @@ PP.page({
       const act = main(run, s, q); if (run.is('page')) ui.prompts(held ? [['A', 'Put down', { off: !!s.bag.inTheWay(held.thing, held.x, held.y, held.id) }], ['B', 'Put back']] : [['A', focus === 'sort' ? 'Put in order' : act ? act[0] : 'Use', { off: focus !== 'sort' && !act }], ['X', 'More', { off: !q }], ['Y', 'To a button', { off: !q }], ['B', 'Back'], ['RS', 'Move', { off: !here }]]);
     });
     ui.layer('put', () => {
-      const P = s.put, t = things[P.thing], X = 64, W0 = 1792, h = ui.slotHeight(), top = 250 - 40 * (ui.size - 1), high = 232 + 2 * h + 14 + 28, lies = s.slots.findIndex(b => b && b.thing === P.thing), far = X + W0 - 24 - 840; ui.panel(X, top, W0, high);
-      ui.whole('Put on a button: ' + t.name, 960, top + 48, W0 - 60, { size: M.title, heavy: true, align: 'center', role: 'title' }); ui.whole(lies >= 0 ? `It lies on ${nameOf(lies)} now and changes places with what lies on the button you choose.` : 'The thing leaves the bag for its button. What lay there comes back into the bag.', 960, top + 102, W0 - 60, { align: 'center', role: 'quiet' });
-      ui.text('Straight on the button', X + 24, top + 164, { size: 26, heavy: !P.far, role: P.far ? 'quiet' : 'text' }); ui.place('six', far, top + 138, 480, 52, { aside: true, button: 'LT' }); const g = ui.sign('LT', far, top + 164); ui.text(P.far ? 'one of these now' : 'and one of these', far + g + 12, top + 164, { size: 26, heavy: P.far, role: P.far ? 'text' : 'quiet' });
-      s.slots.forEach((b, i) => { const [a, r] = SPOTS[i]; ui.slot('slot ' + i, (i < 4 ? X + 24 : far) + a * 282, top + 214 + r * (h + 20) + (a === 1 ? 14 : 0), BUTTONS[i], b, { h, marked: i === lies }); });
-      ui.prompts([['A', +one(ui.level.focus) === lies ? 'Leave it here' : 'Put it here'], ['B', 'Back'], ['LT', P.far ? 'Back to the four' : 'Six more'], ['RS', 'Empty it', { off: !s.slots[+one(ui.level.focus)] }]]);
+      const P = s.put, t = things[P.thing], X = 64, W0 = 1792, h = ui.slotHeight(), top = 250 - 40 * (ui.size - 1), high = 232 + 2 * h + 14 + 28, kind = kindAt(s, P.thing), far = X + W0 - 24 - 840; ui.panel(X, top, W0, high);
+      ui.whole('Put on a button: ' + t.name, 960, top + 48, W0 - 60, { size: M.title, heavy: true, align: 'center', role: 'title' }); ui.whole(kind >= 0 ? `One of its kind lies on ${nameOf(kind)} already, and a kind has one button only.` : 'The thing leaves the bag for its button. What lay there comes back into the bag.', 960, top + 102, W0 - 60, { align: 'center', role: 'quiet' });
+      ui.text('Straight on the button', X + 24, top + 164, { size: 26, heavy: !P.far, role: P.far ? 'quiet' : 'text' }); ui.place('six', far, top + 138, 480, 52, { aside: true, button: 'LT' }); const g = ui.sign('LT', far, top + 164); ui.text(P.far ? P.down ? 'held: one of these' : 'one of these now' : 'and one of these', far + g + 12, top + 164, { size: 26, heavy: P.far, role: P.far ? 'text' : 'quiet' });
+      s.slots.forEach((b, i) => { const [a, r] = SPOTS[i]; ui.slot('slot ' + i, (i < 4 ? X + 24 : far) + a * 282, top + 214 + r * (h + 20) + (a === 1 ? 14 : 0), BUTTONS[i], b, { h, marked: i === kind }); });
+      ui.prompts(P.far ? [['LT', 'Back to the four']] : [['A', 'Put it here'], ['B', 'Back'], ['LT', 'Six more'], ['RS', 'Empty it', { off: !s.slots[+one(ui.level.focus)] }]]);
     });
     ui.boxes(s);
   },
@@ -84,7 +92,7 @@ PP.page({
   },
   press(run, b, s) {
     if (PP.boxes(run, b, s)) return true;
-    if (run.is('put')) { const far = s.put.far, place = BUTTONS.findIndex((x, i) => x === b && i >= 4 === far); if (b === 'LT') { s.put.far = !far; return true; } if (far ? place >= 0 : place >= 0 && b !== 'A' && b !== 'B') { lay(run, s, place); return true; } const i = +one(run.focused); if (b === 'A') { lay(run, s, i); return true; } if (b === 'RS') { if (s.slots[i]) { run.tell(`${s.slots[i].name} is off ${nameOf(i)}.`); s.slots[i] = null; } return true; } return false; }
+    if (run.is('put')) { const far = s.put.far, place = BUTTONS.findIndex((x, i) => x === b && i >= 4 === far); if (b === 'LT') { s.put.far = s.put.down = !far; return true; } if (far ? place >= 0 : place >= 0 && b !== 'A' && b !== 'B') { lay(run, s, place); return true; } const i = +one(run.focused); if (b === 'A') { lay(run, s, i); return true; } if (b === 'RS') { empty(run, s, i); return true; } return false; }
     if (s.lift) {
       const l = s.lift, t = things[l.thing], by = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[b]; if (by) { const x = Math.max(0, Math.min(W - t.w, l.x + by[0])), y = Math.max(0, Math.min(H - t.h, l.y + by[1])); if (x !== l.x || y !== l.y) { l.from = [l.x, l.y]; l.x = x; l.y = y; run.changed('hand'); } return true; }
       const way = s.bag.inTheWay(l.thing, l.x, l.y, l.id); if (b === 'A' && way) run.tell('In the way: ' + things[way.thing].name); else if (b === 'A' || b === 'B' || b === 'RS') { const i = s.bag.find(l.id); s.lift = null; if (b === 'A') { [i.x, i.y] = [l.x, l.y]; if (l.x !== l.was[0] || l.y !== l.was[1]) run.tell('You moved ' + t.name); } run.look(); run.focus(l.back, true); } return true;
@@ -96,6 +104,8 @@ PP.page({
     return false;
   },
   hold(run, b, s) { if (b === 'LS' && run.is('page') && !s.lift) sort(run, s); },
+  // LT let go after a while leads back to the four, a tap keeps the six.
+  release(run, b, s, { held }) { if (b === 'LT' && s.put.down) { s.put.down = false; if (held >= 300) s.put.far = false; } },
   // A finger on a cell brings the thing in hand there.
   touch(run, x, y, s) { const l = s.lift; if (!l) return; const a = Math.round((x - T.cells) / C - things[l.thing].w / 2), b = Math.round((y - M.top) / C - things[l.thing].h / 2); if (x < T.cells || x > T.cells + W * C || y < M.top || y > M.top + H * C) return; l.from = [l.x, l.y]; l.x = Math.max(0, Math.min(W - things[l.thing].w, a)); l.y = Math.max(0, Math.min(H - things[l.thing].h, b)); run.changed('hand'); }
 });

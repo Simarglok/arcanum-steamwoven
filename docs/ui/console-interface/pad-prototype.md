@@ -68,7 +68,7 @@ The first set of each scene is the game of today, the second the other way. Ever
 | `trade` | The two sides | 1: his list, your cells | 2: two lists, prices on both |
 | | Price | 3: in words | 4: both purses before and after |
 | | Comparison | 5, 6 as in the bag | |
-| `search` | Where it stands | 1: a page of its own | 2: a window over the world, one side at a time |
+| `search` | Where it stands | 1: a page of its own | 2: a window over the world, one side at a time; the camera makes room for the two beside it |
 | | The chance | 3: in words | 4: two scales |
 | | Comparison | 5, 6 as in the bag | |
 | `character` | The page | 1: everything in columns, two parts | 2: one subject at a time, steps as bars, the hero beside them |
@@ -89,7 +89,25 @@ The first set of each scene is the game of today, the second the other way. Ever
 
 On the pages of words the original's rules hold for what can be bought (attribute and level a step asks for, what holds a step back, one point each) and for the lengths of a rest; names, texts, damage, prices and the speed of healing are made up. X in `reading` shows where the original's picture would stand, with a sheet of our own.
 
-Not in the game today and only tried here: dividing a pile inside the bag, and everything under "the other way". Each scene begins anew, so what was bought is not in the bag of the next one; the fight has its own scene, and a throw or a spell from a slot only says that it would ask for a target.
+Not in the game today and only tried here: dividing a pile inside the bag, and everything under "the other way"; each scene says so above its list. Each scene begins anew, so what was bought is not in the bag of the next one; the fight has its own scene, and a throw or a spell from a slot only says that it would ask for a target.
+
+### Where the game has each number
+
+The values in the scenes are made up; each is of a kind that the game has already. G, W, S, M: `src/Arcanum.Godot`, `World`, `Session`, `Simulation`.
+
+| Shown | The game's own |
+| --- | --- |
+| Chance to take or plant, chance to be noticed, each for the thing in focus, also a worn one | `ActionChances.PickPocket` (S `Skills/ActionChances.cs`) over `ActionChanceRules.OfPocket`. Nothing is told before the hero sees into the pocket, so the menu on the play screen has no chance, and never under the Original rules |
+| How much one attempt moves: 100 coins, 20 of ammunition | `PickPocketRules.Amount` |
+| Price, also of a worn thing; "not for sale" | The quote in `AreaBarterView` (W `Items/AreaBarter.cs`), by `TradeRules.Price` |
+| Both purses | `AreaBarterView.HeroGold` and `MerchantGold`. **After** the trade is **new**: a difference with the price, or with `TradeRules.SalePayment` where the purse is too small; the session moves the same sums |
+| Chance to win a stake | `StakeChance`, asked by G `Pad/ViewerPadTrade.cs`; hidden under the Original rules |
+| "He", "his" | The sex of the person (stat 26, as `AreaNpcSheet` reads it). Without one the name stands there: "Purse of NAME" |
+| Room, "it joins", too heavy | `AreaExchangeForecast` |
+| Lines of a thing and of the worn one | `AreaItemWindowLines.Build`. The **change** (style 6) is **new**: the game has the numbers in `AreaItemWindowInput`, the difference is not computed anywhere yet. For damage the scene takes the middle of the range |
+| Gold, ammunition, weight, load, speed, damage and armour | `PadThingPanel.Carried`: `QueryHeroCarry`, `SessionDollRatings` |
+| Level, reaction, "Dead", "Unlocked" at a target | `AreaHoverWindow` |
+| Health, fatigue, companions, fate, time, the way to the next level, count and cost at a slot | `PadHudFacts`, `PadSlots.Of` |
 
 ## Adding a page of the interface
 
