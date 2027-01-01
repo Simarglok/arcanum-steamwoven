@@ -113,6 +113,7 @@ public sealed class PadListTests
         Assert.AreEqual("Thing 7,Thing 8,Thing 9,Thing 10,Thing 11", string.Join(",", marks.Where(mark => mark.Kind == PadMarkKind.Text && mark.Text.StartsWith("Thing", StringComparison.Ordinal)).Select(mark => mark.Text).Order(Comparer<string>.Create((a, b) => a.Length != b.Length ? a.Length - b.Length : string.CompareOrdinal(a, b)))));
         var bar = page.Elements().Single(element => element.Kind == PadElementKind.Scroll);
         Assert.AreEqual(bar.Box.Bottom, bar.Thumb.Bottom, .01);
+        Assert.AreEqual(page.Elements().First(element => element.List == "things").Box.Right + 12, bar.Box.X, "clear of the frame of the focus");
         Assert.IsTrue(Open(5).Page.Elements().All(element => element.Kind != PadElementKind.Scroll), "a list that is wholly in sight has none");
     }
 

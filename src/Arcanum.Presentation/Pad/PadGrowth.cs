@@ -113,9 +113,12 @@ internal sealed class PadGrowth
             for (var i = 0; i < names.Length; i++)
             {
                 var width = Wide(names[i]) + free;
-                all[all.IndexOf(names[i])] = names[i] with { Box = names[i].Box with { X = x, Width = width }, TextSize = size };
-                x += width + (i + 1 < names.Length ? names[i + 1].Box.X - names[i].Box.Right : 0);
+                var at = all.IndexOf(names[i]);
+                all[at] = names[i] with { Box = names[i].Box with { X = x, Width = width }, TextSize = size };
+                (names[i], x) = (all[at], x + width + (i + 1 < names.Length ? names[i + 1].Box.X - names[i].Box.Right : 0));
             }
+            // The lines between the names go with them.
+            if (all.RemoveAll(element => element.Strip == strip.Key && element.Role == PadPageFrame.Divider) > 0) all.AddRange(PadPageFrame.Dividers(strip.Key!, names));
         }
         return all;
     }
@@ -190,8 +193,8 @@ internal sealed class PadGrowth
         if (foot.Length > 0) _out.AddRange(under.Select(element => Down(element.Now, y + height - (plate.Box.Bottom - Bottom(foot)) - under.Max(last => last.Now.Box.Bottom))));
     }
 
-    // Where the bar of a column stands that scrolls.
-    private static double Bar(List<PadElement> column, PadElement? plate) => column.FirstOrDefault(element => element.Kind == PadElementKind.Scroll)?.Box.X ?? (plate is null ? column.Max(element => element.Box.Right) + BarWidth : plate.Box.Right - 2 * BarWidth);
+    // Where the bar of a column stands that scrolls: in a panel between its frame and the text.
+    private static double Bar(List<PadElement> column, PadElement? plate) => column.FirstOrDefault(element => element.Kind == PadElementKind.Scroll)?.Box.X ?? (plate is null ? column.Max(element => element.Box.Right) + PadList.ScrollGap : plate.Box.Right - 3 * BarWidth);
 
     private static PadElement Down(PadElement element, double by) => element with { Box = element.Box with { Y = element.Box.Y + by } };
 

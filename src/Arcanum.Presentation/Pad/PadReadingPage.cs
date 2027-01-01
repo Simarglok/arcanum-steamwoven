@@ -34,7 +34,7 @@ public sealed class PadReadingPage(IPadReadingPort reading, Action toBag) : IPad
     public const double TextSize = 28;
     private const double TitleSize = 34, ScrollWidth = 8;
     private const int Step = 3;
-    private static readonly PadBox Sheet = new(460, 130, 1000, 820), Title = new(510, 160, 900, 50), Text = new(510, 236, 900, 590), Button = new(810, 840, 300, 88);
+    private static readonly PadBox Sheet = new(460, 130, 1000, 820), Title = new(510, 160, 900, 50), Text = new(510, 236, 900, 590), Button = new(810, 828, 300, 88);
     private double Size => TextSize * reading.Look.Text;
     private double Pitch => Size * PadPicture.LinePitch;
     private int Shown => (int)((Text.Height + Pitch - Size) / Pitch);

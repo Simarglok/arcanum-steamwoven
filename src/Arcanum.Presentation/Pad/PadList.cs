@@ -25,7 +25,9 @@ public sealed record PadListRow(string Id, string Text)
 public sealed class PadList(string name, PadBox box, string empty, Func<string?> focus)
 {
     public const double RowHeight = 60, Gap = 8, TextSize = 24;
-    private const double Pitch = RowHeight + Gap, ScrollGap = 8, ScrollWidth = 8;
+    /// <summary>How far the bar stands from the rows, clear of the frame of the focus, and how wide it is; what stands beside a list leaves it both.</summary>
+    public const double ScrollGap = 12, ScrollWidth = 8;
+    private const double Pitch = RowHeight + Gap;
 
     private readonly int _shown = Math.Max(1, (int)((box.Height + Gap) / Pitch));
     private int _top;
