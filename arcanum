@@ -655,7 +655,7 @@ def parser() -> argparse.ArgumentParser:
     release.configure(command)
     command.set_defaults(func=release.run)
     command = commands.add_parser("hd-archive", help="the installed HD pack, its fonts and the baked kit as one archive for other devices: --out FILE writes it, "
-                                  "--publish puts it into the owner's cloud folders, --status compares them (docs/workflow/hd-pack.md)")
+                                  "--publish puts it into the owner's cloud folders, --status compares them, --build makes only the small WebP form (docs/workflow/hd-pack.md)")
     hd_archive.configure(command)
     command.set_defaults(func=hd_archive.run)
     # ARC-DEV-2226: the rolling smoke on origin/main (docs/workflow/toolchain.md#rolling-smoke-on-main-arc-dev-2226).

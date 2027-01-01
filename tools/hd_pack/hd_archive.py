@@ -3,6 +3,9 @@
     ./arcanum hd-archive --out FILE [--dry-run]     write the archive of the installed HD pack, its fonts and the baked kit
     ./arcanum hd-archive --publish [--dry-run]      make it once and put it into every target of the local settings file, its description beside it
     ./arcanum hd-archive --status                   the date of each target's archive, whether it is the installed HD, and its upload
+    ./arcanum hd-archive --build                    only make the small form and say what is in it
+    --form small|png                                which form of the HD goes in: the WebP form for other devices (small_form.py) or the PNG files as they
+                                                    are; without it the "form" of the settings file, else png
 
 The pack and the kit are only read, under the locks their installs take, and every file is read and hashed once. The format is described in
 docs/formats/hd-pack.md, "Archive of the installed HD". The settings file and what the last run put where lie in the ignored `local/hd-archive/` of the
@@ -30,7 +33,7 @@ import time
 import zipfile
 import zlib
 
-from tools.hd_pack import hd_pack, pack_fonts
+from tools.hd_pack import hd_pack, pack_fonts, small_form
 from tools.hd_pack.hd_pack import PackError
 from tools.steamwoven_ui.kit import kit_install
 from tools.steamwoven_ui.codex import prompt_library
@@ -39,10 +42,11 @@ from tools.steamwoven_ui.kit.kit_copies import InstallError
 KIND, LIST_KIND, SETTINGS_KIND = "arcanum-steamwoven-hd-archive", "arcanum-steamwoven-hd-archive-files", "arcanum-steamwoven-hd-archive-targets"
 HEAD, LIST = "steamwoven-hd.json", "steamwoven-hd-files.json"  # the first two entries
 FILE_NAME = "steamwoven-hd.zip"  # the one name in every target
-PACKS, KIT = "hd-packs", "steamwoven-ui/baked"  # where the two folders lie in the game's user folder, and so in the archive
+PACKS, KIT = small_form.PACKS, "steamwoven-ui/baked"  # where the two folders lie in the game's user folder, and so in the archive
 PART_NAME = f".{FILE_NAME}.tmp"  # the copy in the making, in the target's own folder
 NOTE_NAME, NOTE_KIND = HEAD, "arcanum-steamwoven-hd-archive-note"  # the description beside the archive, for a device that has the archive only in the cloud
 NOTE_PART = f".{NOTE_NAME}.tmp"
+FORMS = ("png", "small")
 STEPS = ("x1", "x1-2", "x1-3", "x2-3")
 MAX_FILES, MAX_BYTES = 200_000, 16 * 1024 ** 3  # the reader's limits
 MAX_HEAD = 64 * 1024
@@ -80,6 +84,8 @@ def portable(rel: str) -> bool:
 class Sources:
     """The installed pack and the baked kit: their files, and what their own manifests say of them."""
 
+    schema = 1  # of the archive's description
+
     def __init__(self, pack: Path, kit: Path):
         self.pack, self.kit = pack, kit
         hd_pack.guard_installed(pack, allow_symlink=False)
@@ -94,8 +100,14 @@ class Sources:
         self.expected[f"{PACKS}/{self.pack_id}/manifest.json"] = self.manifest_sha
         fonts = pack / pack_fonts.LIST
         self.fonts_sha = hd_pack.sha256(fonts) if fonts.is_file() else None
+        self.kit_parts: set[str] = set()
+        self.kit_manifests: dict[str, tuple[str, dict]] = {}
         self.steps = {step: self._kit_step(step) for step in STEPS}
+        self.manifests = {f"{PACKS}/{self.pack_id}/manifest.json", *(name for name, _ in self.kit_manifests.values())}
         self.stats = self.snapshot()
+        self.check_names()
+
+    def check_names(self) -> None:
         seen: dict[str, str] = {}
         for name in self.stats:
             rel = name.split("/", 2)[2]
@@ -112,14 +124,20 @@ class Sources:
         folder = self.kit / step
         try:
             raw = (folder / "manifest.json").read_bytes()
-            parts = {part["id"]: part["sha256"] for part in json.loads(raw)["parts"]}
-        except (OSError, ValueError, KeyError, TypeError) as error:
+            manifest = json.loads(raw)
+            if manifest.get("schema") != 1:
+                raise PackError(f"the baked kit's {step} is of version {manifest.get('schema')}; the archive is made from the PNG kit, version 1")
+            parts = {part["id"]: part["sha256"] for part in manifest["parts"]}
+        except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
             raise PackError(f"the baked kit has no readable set {step} ({type(error).__name__}); no archive was made") from error
         if links := hd_pack.symlinks_in(folder):
             raise PackError(f"the baked kit's {step} holds a symbolic link ({links[0]}); no archive was made")
         if missing := [part for part in parts if not (folder / f"{part}.png").is_file()]:
             raise PackError(f"the baked kit's {step} lacks {missing[0]} ({len(missing)} parts); no archive was made")
-        self.expected.update({f"{KIT}/{step}/{part}.png": digest for part, digest in parts.items()})
+        listed = {f"{KIT}/{step}/{part}.png": digest for part, digest in parts.items()}
+        self.expected.update(listed)
+        self.kit_parts.update(listed)
+        self.kit_manifests[step] = (f"{KIT}/{step}/manifest.json", manifest)
         self.expected[f"{KIT}/{step}/manifest.json"] = digest = hashlib.sha256(raw).hexdigest()
         return digest
 
@@ -134,12 +152,16 @@ class Sources:
         pack = f"{PACKS}/{self.pack_id}/"
         return self.pack / name[len(pack):] if name.startswith(pack) else self.kit / name[len(KIT) + 1:]
 
-    def stamp(self) -> str:
-        """Changes with any file's name, size or time; a run that finds the same one has nothing to read."""
-        return hashlib.sha256(json.dumps(self.stats).encode()).hexdigest()
+    def stamp(self, form: str) -> str:
+        """Changes with any file's name, size or time and with the form; a run that finds the same one has nothing to read."""
+        settings = small_form.Encoder().stamp() if form == "small" else []
+        return hashlib.sha256(json.dumps([self.stats, *settings] if settings else self.stats).encode()).hexdigest()
+
+    def load(self, name: str) -> bytes:
+        return self.path(name).read_bytes()
 
     def read(self, name: str) -> tuple[str, bytes, str]:
-        data = self.path(name).read_bytes()
+        data = self.load(name)
         digest = hashlib.sha256(data).hexdigest()
         if len(data) != self.stats[name][0]:
             raise PackError(f"{name} changed while it was read; no archive was made")
@@ -166,11 +188,39 @@ class Sources:
     def head(self, created: str, listing: bytes, digest: str) -> bytes:
         kit = hashlib.sha256("".join(f"{step} {sha}\n" for step, sha in self.steps.items()).encode()).hexdigest()
         return json.dumps({
-            "schema": 1, "kind": KIND, "createdUtc": created,
+            "schema": self.schema, "kind": KIND, "createdUtc": created,
             "pack": {"id": self.pack_id, "manifestSha256": self.manifest_sha, "fontsSha256": self.fonts_sha},
             "kit": {"sha256": kit, "steps": [{"step": step, "manifestSha256": sha} for step, sha in self.steps.items()]},
             "files": {"list": LIST, "listBytes": len(listing), "listSha256": digest, "count": len(self.stats), "bytes": self.bytes},
         }, indent=1).encode()
+
+
+class Small(Sources):
+    """The small form of the same pack and kit, as the writer of the archive takes it."""
+
+    schema = 2
+
+    def __init__(self, source: Sources, form: small_form.Form):
+        self.source, self.files = source, form.files
+        self.pack_id, self.fonts_sha, self.manifest_sha, self.steps = source.pack_id, source.fonts_sha, form.manifest_sha, form.steps
+        self.stats = {name: (size, 0) for name, (_, size, _) in sorted(form.files.items())}
+        self.expected = {name: digest for name, (_, _, digest) in form.files.items() if digest}
+        self.check_names()
+
+    def load(self, name: str) -> bytes:
+        where = self.files[name][0]
+        return where if isinstance(where, bytes) else where.read_bytes()
+
+    def unchanged(self) -> None:
+        self.source.unchanged()
+
+    def content(self) -> str:
+        """The hash of the list of files; only what no manifest names is read."""
+        return hashlib.sha256(self.listing({name: self.expected.get(name) or self.read(name)[2] for name in self.stats})).hexdigest()
+
+
+def store_of(settings: Path) -> Path:
+    return settings.parent / "small"
 
 
 @contextlib.contextmanager
@@ -253,7 +303,7 @@ def read_head(path: Path) -> dict | None:
         return None
     try:
         head = json.loads(raw[start:start + size])
-        if head["kind"] != KIND or head["schema"] != 1:
+        if head["kind"] != KIND or head["schema"] not in (1, 2):
             return None
         str(head["createdUtc"]), str(head["files"]["listSha256"])
         return head
@@ -262,6 +312,19 @@ def read_head(path: Path) -> dict | None:
 
 
 # ---- the targets -------------------------------------------------------------------------------
+
+def form_of(a) -> str:
+    """The form the command line names, else the settings file, else the PNG files: the small one only after somebody chose it."""
+    if a.form:
+        return a.form
+    try:
+        form = json.loads(a.settings.read_text(encoding="utf-8")).get("form", FORMS[0])
+    except (OSError, ValueError, AttributeError):  # `load_targets` says what is wrong with it
+        return FORMS[0]
+    if form not in FORMS:
+        raise PackError(f"the settings file {a.settings.name} names the form {form!r}; it is one of {', '.join(FORMS)}")
+    return form
+
 
 def load_targets(settings: Path) -> list[tuple[str, Path]]:
     try:
@@ -400,8 +463,8 @@ def fitting_note(folder: Path, known: dict) -> bool:
             return False
         note = json.loads(path.read_bytes())
         head, archive = note["description"], note["archive"]
-        return (note["schema"], note["kind"], archive["file"], archive["bytes"], head["schema"], head["kind"], head["createdUtc"], head["files"]["listSha256"]) == (
-            1, NOTE_KIND, FILE_NAME, (folder / FILE_NAME).stat().st_size, 1, KIND, known["created"], known["content"])
+        return (note["schema"], note["kind"], archive["file"], archive["bytes"], head["schema"] in (1, 2), head["kind"], head["createdUtc"], head["files"]["listSha256"]) == (
+            1, NOTE_KIND, FILE_NAME, (folder / FILE_NAME).stat().st_size, True, KIND, known["created"], known["content"])
     except (OSError, ValueError, KeyError, TypeError):
         return False
 
@@ -451,6 +514,7 @@ def serve_note(name: str, folder: Path, row: dict, dry_run: bool = False) -> boo
 
 @contextlib.contextmanager
 def one_run(settings: Path):
+    settings.parent.mkdir(parents=True, exist_ok=True)
     with open(settings.parent / "publish.lock", "a") as handle:
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -460,6 +524,26 @@ def one_run(settings: Path):
 
 
 # ---- the commands ------------------------------------------------------------------------------
+
+def made(a, form: str, sources: Sources) -> Sources:
+    """What goes into the archive: the sources themselves, or their small form, which is brought up to date first."""
+    if form == "png":
+        return sources
+    small, report = small_form.build(sources, store_of(a.settings))
+    small_form.print_report(report)
+    return Small(sources, small)
+
+
+def cmd_build(a) -> int:
+    if a.dry_run or a.form == "png":
+        raise PackError("--build makes the small form and has no other choice")
+    with one_run(a.settings), source_locks(a.installed, a.kit):
+        sources = Sources(a.installed, a.kit)
+        small = made(a, "small", sources)
+        sources.unchanged()
+    print(f"PASS hd-archive build: {describe(small)}")
+    return 0
+
 
 def describe(sources: Sources) -> str:
     return f"{len(sources.stats)} files, {sources.bytes / 1e9:.2f} GB, pack {sources.manifest_sha[:12]}, fonts {(sources.fonts_sha or 'none')[:12]}"
@@ -473,15 +557,16 @@ def cmd_out(a) -> int:
         raise PackError(f"{out.parent} is no folder")
     if any(guarded.resolve() in out.parents for guarded in (a.installed.parent, a.kit)):
         raise PackError("the archive may not lie in the pack's or the kit's folder")
+    form = form_of(a)
     if a.dry_run:
         sources = Sources(a.installed, a.kit)
-        print(f"DRY-RUN: would write {out} from {describe(sources)}; nothing changed")
+        print(f"DRY-RUN: would write {out} as the form {form} from {describe(sources)}; nothing changed")
         return 0
     started = time.monotonic()
     fresh = out.with_name(f".{out.name}.{os.getpid()}.part")
     try:
-        with source_locks(a.installed, a.kit):
-            sources = Sources(a.installed, a.kit)
+        with one_run(a.settings) if form == "small" else contextlib.nullcontext(), source_locks(a.installed, a.kit):
+            sources = made(a, form, Sources(a.installed, a.kit))
             if refused := refusal(out.parent, sources.bytes):
                 raise PackError(refused)
             write_archive(sources, fresh)
@@ -502,26 +587,39 @@ def cmd_publish(a) -> int:
         return publish(a, targets, load_state(a.settings), started)
 
 
+def expected_size(a, form: str, sources: Sources) -> int:
+    """The bytes the archive needs; before the small form is made, those of its last build."""
+    if form == "small" and a.dry_run:
+        with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
+            return int(json.loads((store_of(a.settings) / "build.json").read_bytes())["bytes"])
+    return sources.bytes
+
+
 def publish(a, targets: list[tuple[str, Path]], state: dict, started: float) -> int:
     built = a.settings.parent / f"{FILE_NAME}.part"
     failed = 0
     try:
         with contextlib.nullcontext() if a.dry_run else source_locks(a.installed, a.kit):
-            sources = Sources(a.installed, a.kit)
-            stamp, todo = sources.stamp(), []
+            form, sources = form_of(a), Sources(a.installed, a.kit)
+            stamp, todo = sources.stamp(form), []
             for name, folder in targets:
                 if holds(folder, state.get(name)) and state[name].get("stamp") == stamp:
                     print(f"{name}: up to date, the archive of {state[name]['created']} is the installed HD")
                     failed += not serve_note(name, folder, state[name], a.dry_run)
-                elif refused := refusal(folder, sources.bytes):
-                    failed += 1
-                    print(f"FAIL {name}: {refused}")
                 else:
                     todo.append((name, folder))
+            if todo and not a.dry_run:
+                sources = made(a, form, sources)
+            size = expected_size(a, form, sources)
+            for name, folder in list(todo):
+                if refused := refusal(folder, size):
+                    failed += 1
+                    print(f"FAIL {name}: {refused}")
+                    todo.remove((name, folder))
             if a.dry_run:
                 for name, folder in todo:
                     print(f"{name}: would {'replace' if (folder / FILE_NAME).exists() else 'get'} {FILE_NAME} and {NOTE_NAME}")
-                print(f"DRY-RUN: {describe(sources)}; nothing changed")
+                print(f"DRY-RUN: form {form} of {describe(sources)}; nothing changed")
                 return 1 if failed else 0
             if todo:
                 built.unlink(missing_ok=True)  # an interrupted run's
@@ -550,7 +648,7 @@ def publish(a, targets: list[tuple[str, Path]], state: dict, started: float) -> 
                     failed += 1
                     print(f"FAIL {name}: {why(error) if isinstance(error, OSError) else error}; {'the archive there may be unfinished, run --publish again' if over else 'the old archive stays'}")
                     continue
-                state[name] = {"created": head["createdUtc"], "stamp": stamp, "content": content, "file": mark}
+                state[name] = {"created": head["createdUtc"], "stamp": stamp, "content": content, "file": mark, "form": form}
                 print(f"{name}: {FILE_NAME} of {head['createdUtc']} is there, compared by its hash, {time.monotonic() - begun:.0f} s")
             served = serve_note(name, folder, state[name])  # after the archive: until then the old description names another size
             try:
@@ -607,11 +705,47 @@ def upload_state(path: Path) -> str:
     return "uploaded" if uploaded else "uploading" if uploading else "not uploaded yet"
 
 
+class Contents:
+    """The hash of the file list each form of the installed HD has, found out only when it is asked for."""
+
+    def __init__(self, a, sources: Sources):
+        self.a, self.sources, self.known, self.why = a, sources, {}, None
+
+    def of(self, form: str) -> str | None:
+        if form not in self.known:
+            self.known[form] = None
+            if form == "png":
+                self.known[form] = hashlib.sha256(self.sources.listing({file: digest for file, _, digest in self.sources.contents()})).hexdigest()
+            else:
+                try:
+                    small = small_form.known(self.sources, store_of(self.a.settings))
+                    if small is None:
+                        self.why = "the small form of the installed HD is not built here"
+                    else:
+                        self.known[form] = Small(self.sources, small).content()
+                except (PackError, KeyError, TypeError) as error:
+                    self.why = str(error) if isinstance(error, PackError) else "the manifest does not say the size of a picture"
+        return self.known[form]
+
+    def verdict(self, content: str, form: str, held: str) -> str:
+        """`held` is the form of the archive there; a target served before there were two has none noted and holds the PNG files."""
+        if content == self.of(form):
+            return "the installed HD"
+        other = FORMS[1 - FORMS.index(form)]
+        if content == self.of(other):
+            return f"the installed HD, but as the form {other}, run --publish"
+        return f"not known whether it is the installed HD ({self.why})" if held == "small" and self.why else "NOT the installed HD, run --publish"
+
+
 def cmd_status(a) -> int:
-    targets, state = load_targets(a.settings), load_state(a.settings)
+    targets, state, form = load_targets(a.settings), load_state(a.settings), form_of(a)
     sources = Sources(a.installed, a.kit)
-    stamp, content = sources.stamp(), None
-    print(f"installed HD: {describe(sources)}")
+    contents = Contents(a, sources)
+    try:
+        stamp = sources.stamp(form)
+    except PackError:  # no cwebp: only the contents tell
+        stamp = None
+    print(f"installed HD: {describe(sources)}; the form to publish: {form}")
     for name, folder in targets:
         path, row = folder / FILE_NAME, state.get(name)
         try:
@@ -626,14 +760,10 @@ def cmd_status(a) -> int:
                 if (head := read_head(path)) is None:
                     print(f"{name}: a file that this command did not make, {upload_state(path)}")
                     continue
-                known = {"created": head["createdUtc"], "content": head["files"]["listSha256"]}
-            if same := known.get("stamp") == stamp:
-                pass
-            else:  # the times differ, or the archive came from elsewhere: only the content tells
-                if content is None:
-                    content = hashlib.sha256(sources.listing({file: digest for file, _, digest in sources.contents()})).hexdigest()
-                same = known.get("content") == content
-            print(f"{name}: archive of {known['created']}, {'the installed HD' if same else 'NOT the installed HD, run --publish'}, {upload_state(path)}; {NOTE_NAME} {'fits it' if fitting_note(folder, known) else 'is missing or of another archive, run --publish'}")
+                known = {"created": head["createdUtc"], "content": head["files"]["listSha256"], "form": FORMS[head["schema"] - 1]}
+            # when the times differ, or the archive came from elsewhere, only the content tells
+            same = "the installed HD" if stamp and known.get("stamp") == stamp else contents.verdict(known["content"], form, known.get("form", "png"))
+            print(f"{name}: archive of {known['created']}, {same}, {upload_state(path)}; {NOTE_NAME} {'fits it' if fitting_note(folder, known) else 'is missing or of another archive, run --publish'}")
         except OSError as error:
             print(f"{name}: {why(error)}")
     return 0
@@ -644,6 +774,8 @@ def configure(command: argparse.ArgumentParser) -> None:
     what.add_argument("--out", type=Path, metavar="FILE", help="write the archive to this new file")
     what.add_argument("--publish", action="store_true", help="make the archive once and put it into every target of the settings file that has not the installed HD yet")
     what.add_argument("--status", action="store_true", help="the date of each target's archive, whether it is the installed HD, and its upload")
+    what.add_argument("--build", action="store_true", help="only make the small form in local/hd-archive/small and say what is in it")
+    command.add_argument("--form", choices=FORMS, help="small: WebP for other devices; png: the files as they are (default: \"form\" of the settings file, else png)")
     command.add_argument("--dry-run", action="store_true", help="with --out or --publish: say what would be written and change nothing")
     command.add_argument("--installed", type=Path, default=hd_pack.DEFAULT_INSTALLED, help="the pack folder (default: the installed pack)")
     command.add_argument("--kit", type=Path, help="the folder of the baked sets (default: local/steamwoven-ui/baked of the main checkout)")
@@ -653,7 +785,7 @@ def configure(command: argparse.ArgumentParser) -> None:
 def run(a) -> int:
     try:
         a.kit, a.settings = a.kit or default_kit(), a.settings or default_settings()
-        return (cmd_out if a.out else cmd_publish if a.publish else cmd_status)(a)
+        return (cmd_out if a.out else cmd_publish if a.publish else cmd_build if a.build else cmd_status)(a)
     except (PackError, InstallError, pack_fonts.FontRefused) as error:
         print(f"FAIL hd-archive: {error}", file=sys.stderr)
     except OSError as error:
