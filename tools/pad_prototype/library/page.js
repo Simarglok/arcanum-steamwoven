@@ -40,7 +40,7 @@ function pick(l, v) {
   if (focus !== l && !T.loop.focus[l].some(([a, b]) => local >= a && local < b)) setFocus(l);       // nothing of it is to be seen now
 }
 function list() {
-  marks = []; for (const id of ['scenes', 'sets', 'themes', 'motions', 'texts', 'screens', 'rows', 'commands']) $(id).replaceChildren(); $('title').textContent = scene.title; $('round').textContent = T.round ? 'round ' + T.round : ''; $('sizes').hidden = !scene.sizes;
+  marks = []; for (const id of ['scenes', 'sets', 'themes', 'motions', 'texts', 'screens', 'rows', 'commands']) $(id).replaceChildren(); $('title').textContent = scene.title; $('round').textContent = [T.round && 'round ' + T.round, PP.fresh && 'new: ' + PP.fresh].filter(Boolean).join(', '); $('sizes').hidden = !scene.sizes;
   for (const s of PP.scenes) add($('scenes'), chip(s.title, () => PP.visit(s.id, true)), () => s === scene);
   for (const s of Object.values(T.sets)) add($('sets'), chip(s.name, () => choose(strip(s))), () => write(st) === write({ ...st, ...strip(s) }));
   for (const k of ['wood', 'glass']) add($('themes'), chip(names[k], () => choose({ theme: k })), () => st.theme === k);
