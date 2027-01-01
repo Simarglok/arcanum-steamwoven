@@ -825,11 +825,12 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
             say(f"renderer {check_renderer(text)}")
             smoked = f"PASS (launcher and main menu, own user folder {platform.user_folder})"
             say(f"smoke {smoked}")
+        more = [*([native] if native else []), *([CANDIDATE_NOTE] if platform.candidate else [])]
         if platform.installed != platform.product:
             say(f"zip {platform.installed}")
             built = product.parent / platform.installed
             if platform.key == "linux":
-                linux_archive(product, built, commit, build_text(commit, date, platform.installed, smoked, map_smoke, [runtime, *movies, native]),
+                linux_archive(product, built, commit, build_text(commit, date, platform.installed, smoked, map_smoke, [runtime, *movies, *more]),
                               commit_time(root, commit))
             else:
                 zip_folder(product, built)
@@ -840,7 +841,7 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
             movies = [f"image {platform.image} ({mac_image.FORMAT}, {products[1].stat().st_size / 1e6:.0f} MB)", *movies]
             say(movies[0])
         try:
-            notes = [runtime, *movies, *([native] if native else []), *([CANDIDATE_NOTE] if platform.candidate else [])]
+            notes = [runtime, *movies, *more]
             notes += (["profiling debug export with get-task-allow: for this Mac's own measurements, never distributed"]
                      if platform.profiling else [])
             installed = install(products, output / platform.folder, commit, date, smoked, source / platform.instruction, map_smoke, notes,
