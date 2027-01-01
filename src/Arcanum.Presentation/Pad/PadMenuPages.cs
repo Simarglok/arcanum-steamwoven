@@ -49,7 +49,7 @@ public sealed class PadMenuPage(IPadMenuPort game) : IPadPage
     public string Word(PromptEntry row, string? focus) => row.Id != Choose || Open is not { } menu ? row.Text : menu.Window switch
     {
         AreaMenuWindow.PickCharacter => "Start",
-        AreaMenuWindow.NewCharacter => menu.Focus switch { AreaMainMenu.NameRow => "Type a name", > AreaMainMenu.NameRow => row.Text, _ => "Next" },
+        AreaMenuWindow.NewCharacter => menu.CreationRow switch { AreaNewCharacterRow.Name => "Type a name", AreaNewCharacterRow.Accept or AreaNewCharacterRow.Cancel => row.Text, _ => "Next" },
         _ => OnControl(menu) ? "Change" : row.Text,
     };
 

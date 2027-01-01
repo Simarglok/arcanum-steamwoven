@@ -2888,9 +2888,9 @@ until ARC-UI-068 (the original look, below).
   transfer reads the generic start again; a load that makes a fresh session instead of carrying it (the palette's reload, an
   exterior scene load without a carried session) starts the generic human man with background 0, as it starts a pre-made hero
   afresh.
-- **Keys.** The window's buttons are art only in the original: no letters. Escape and Cancel go back. A controller moves
-  over the rows (gender, race, background, portrait, name), Accept and Cancel, and its confirm presses a row's next arrow,
-  begins or ends the name's typing, or presses the button.
+- **Keys.** The window's buttons are art only in the original: no letters. Escape and Cancel go back. A controller and
+  the keys up and down move over the rows from top to bottom (portrait, name, gender, race, background), Accept and Cancel; left and
+  right press a row's arrows; confirm or Enter presses the next arrow, begins or ends the name's typing, or presses the button.
 
 - **Original look (ARC-UI-068,** [ledger MW27–MW29](../research/ledger/ui-audio.md#menu-window-art-arc-ui-058)): with the game's
   art the window is window 12's screen (`AreaNewCharacterArtView`, read with the browser's art): the strips, the background 765 and
@@ -2903,7 +2903,7 @@ until ARC-UI-068 (the original look, below).
   (MW29). Accept and Cancel stand in the bottom strip, the portrait's arrows beside the portrait and the gender's, race's and
   background's arrows (757 / 758) beside their fields; they light under the pointer, play 3000 and 3001 and act on a release
   over themselves; the name field is an art-less button (3026 entering it, 3027 on its press, a release over it starts the
-  typing), and a press elsewhere ends the typing first (NW8). PROJECT: the controller's focus row lights its buttons until the pointer moves. The bottom message window shows
+  typing), and a press elsewhere ends the typing first (NW8). PROJECT: with the gamepad or the keys in hand the focus row lights its buttons and has an outline round it. The bottom message window shows
   the hints of Accept and Back and Accept's refusal (506) (ARC-UI-6132, MW27, MW32). Without the art (the self-tests) the window keeps the project's
   panel. The menu stage checks it after opening the window (`ARC-UI-068 native-smoke new character art PASS`: the art read, the
   generic human man's texts and portrait, the gender's and race's bands, a click on the race's right and left arrows, the name

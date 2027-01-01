@@ -55,8 +55,35 @@ public sealed class AreaNewCharacterArtTests
         Assert.AreEqual(AreaNewCharacterButton.PortraitPrevious, AreaNewCharacterArtLayout.Arrow(AreaNewCharacterArtButton.PortraitPrevious));
         Assert.IsNull(AreaNewCharacterArtLayout.Arrow(AreaNewCharacterArtButton.Accept));
         Assert.AreEqual((45, 224, 230, 20), AreaNewCharacterArtLayout.NameButton, "the name's rectangle two larger");
-        CollectionAssert.AreEqual(new[] { AreaNewCharacterArtButton.RacePrevious, AreaNewCharacterArtButton.RaceNext }, AreaNewCharacterArtLayout.Focused(1).ToArray());
-        Assert.AreEqual(0, AreaNewCharacterArtLayout.Focused(4).Count, "the name field's row lights no button");
+        CollectionAssert.AreEqual(new[] { AreaNewCharacterArtButton.RacePrevious, AreaNewCharacterArtButton.RaceNext }, AreaNewCharacterArtLayout.Focused(AreaNewCharacterRow.Race).ToArray());
+        Assert.AreEqual(0, AreaNewCharacterArtLayout.Focused(AreaNewCharacterRow.Name).Count, "the name field's row lights no button");
+    }
+
+    [TestMethod]
+    public void The_focus_goes_through_the_rows_as_they_stand_on_the_screen()
+    {
+        // The places of the rows by what the window draws in them, not by the marks.
+        (int X, int Y) Place(AreaNewCharacterRow row) => row == AreaNewCharacterRow.Name
+            ? (AreaNewCharacterArtLayout.NameButton.X, AreaNewCharacterArtLayout.NameButton.Y)
+            : AreaNewCharacterArtLayout.Focused(row).Select(AreaNewCharacterArtLayout.Button).Select(button => (button.X, button.Y)).First();
+        var menu = new AreaMainMenu(AreaMainMenuTexts.Project("test"), null);
+        menu.Type('s'); menu.Type('n');
+        menu.OpenNewCharacter(new AreaNewCharacter(AreaNewCharacterTests.Generic()));
+        var seen = new List<AreaNewCharacterRow>();
+        foreach (var _ in AreaNewCharacterArtLayout.Rows) { seen.Add(menu.CreationRow); menu.Move(1); }
+        Assert.AreEqual(seen[0], menu.CreationRow, "and round");
+        CollectionAssert.AreEquivalent(Enum.GetValues<AreaNewCharacterRow>(), seen);
+        for (var i = 1; i < seen.Count; i++) Assert.IsTrue(Place(seen[i]).Y >= Place(seen[i - 1]).Y, $"{seen[i]} stands under {seen[i - 1]}");
+        foreach (var row in seen)
+        {
+            var (at, mark) = (Place(row), AreaNewCharacterArtLayout.Mark(row));
+            Assert.IsTrue(at.X > mark.X && at.Y > mark.Y && at.X < mark.X + mark.Width && at.Y < mark.Y + mark.Height, $"the mark of {row} lies round it");
+            foreach (var other in seen.Where(other => other != row))
+            {
+                var next = AreaNewCharacterArtLayout.Mark(other);
+                Assert.IsFalse(mark.X < next.X + next.Width && next.X < mark.X + mark.Width && mark.Y < next.Y + next.Height && next.Y < mark.Y + mark.Height, $"{row} and {other} apart");
+            }
+        }
     }
 
     [TestMethod]
