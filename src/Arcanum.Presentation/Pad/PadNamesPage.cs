@@ -127,9 +127,8 @@ public sealed class PadNamesPage(IPadNamesPort port, PadWorldPage world, Func<st
 
     private List<PadElement>? AtThings(IReadOnlyList<PadNamed> near)
     {
-        // One line tells which name has the focus and how far its thing is. Right of what the HUD has at the left edge.
-        // Larger, the panel of the turn goes up to where the slots begin.
-        var line = port.Look.Text == 1 ? new PadBox(850, port.Free.Bottom - 60, 700, 60) : new(PadSlots.X, port.Free.Bottom - 60, PadPicture.Width - 96 - PadSlots.X, 60);
+        // One line tells which name has the focus and how far its thing is. Right of what the HUD has at the left edge: the panel of the turn goes up to where the slots begin.
+        var line = new PadBox(PadSlots.X, port.Free.Bottom - 60, port.Look.Text == 1 ? 700 : PadPicture.Width - 96 - PadSlots.X, 60);
         double Wide(string name) => Math.Min(MostWide * port.Look.Text, Math.Ceiling(port.Measure(name, NameSize, true)) + 2 * PadPicture.Padding + 1);
         (double, PadBox)[] things = [.. near.Select(thing => (Wide(thing.Name), thing.Body))];
         PadBox[] keep = [.. PadWorldPage.HudPlaces, .. port.Hud, line];
