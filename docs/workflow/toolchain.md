@@ -167,6 +167,12 @@ history held about 500 runs of such copies of one template).
   `DYLD_INSERT_LIBRARIES=` (state `replaced`, said on the run's line) and a run whose guard could not be built (state `none`,
   the reason on its line); headless, quick, dotnet and export runs open no window. A wrapper of a checkout before this change
   does not add the guard to an ad-hoc run (its smokes carry their own, from ARC-DEV-403).
+  **An agent's run never takes the screen (ARC-DEV-7082).** The queue gives every command but the owner's own launches
+  `ARCANUM_WINDOWED_RUN=1`, which also passes through a shell script: the game then stays in its window of 1280 x 800, whatever its settings say;
+  `./arcanum run --fullscreen` leaves the mark out. `./arcanum run --kind window` refuses a command that drops the guard (`bash`, `env`, a shell
+  script) before it starts, with exit 118; `--allow-unguarded` starts it, recorded as `sip`. A `solo` run is not refused: its script may open no window.
+  To measure the start of the launcher, make the game itself the command, one queued run per start, with its variables set before `./arcanum run`:
+  `LAUNCHER_SETTINGS_TEST_PATH=FILE ./arcanum run --kind window -- "<app>/Contents/MacOS/Arcanum Steamwoven"`, never a shell script of starts.
   **Seeing the unguarded runs.** Each `window` and `solo` line of `history.jsonl` in the queue folder has `focusGuard`: `smoke`
   (the command carried it), `queue` (the wrapper added it), `owner`, `take-focus`, `other-os`, `replaced`, `none` or `sip`.
   `./arcanum queue --unguarded [YYYY-MM-DD]` counts a day's runs per state and lists those that were not guarded
@@ -664,7 +670,7 @@ declared length ([order](#queue-order-arc-dev-390)): a short run is not stuck be
 before it. It replaces the earlier
 `lockf /tmp/arcanum-godot-window.lock` rule, which was not a queue and covered windows only.
 
-    ./arcanum run --kind window|headless|export|dotnet|quick|solo [--estimate SEC] [--timeout MIN] [--label TEXT] [--expect REGEX] [--start-within SEC] [--verbose] -- COMMAND [ARGS...]
+    ./arcanum run --kind window|headless|export|dotnet|quick|solo [--estimate SEC] [--timeout MIN] [--label TEXT] [--expect REGEX] [--start-within SEC] [--fullscreen] [--allow-unguarded] [--verbose] -- COMMAND [ARGS...]
     ./arcanum queue                 # the runs holding a place, then the waiters in order
     ./arcanum queue --history N     # the last N finished runs: waited, ran, exit
     ./arcanum queue --unguarded [DAY]  # the window and solo runs of a day (default today) without the focus guard, by checkout and command (ARC-DEV-4491)
@@ -841,7 +847,7 @@ not as an `export` and not with the lanes variable:
   `--take-focus` run's, and do not show the headroom** above 120-180 fps (the cause, the present path or the scheduling, was
   not isolated). The rule: a measurement of fps,
   frame time or headroom (the 180 fps load scenario of #3380 included) runs as `./arcanum run --kind solo --take-focus
-  ...`; the run is alone and does not start while [the owner is playing](#owner-is-playing-mode-arc-dev-2272), so it
+  ...`, with `--fullscreen` when the game is to be measured in full screen (else it keeps its window of 1280 x 800, ARC-DEV-7082); the run is alone and does not start while [the owner is playing](#owner-is-playing-mode-arc-dev-2272), so it
   never takes the focus from a game of the owner, but it does take it from whatever the owner is doing at that moment
   (typing, reading): start it when the owner is away or has said it may start. A guarded solo run stays right for what the focus does not touch (memory,
   GC counts, allocation, a correctness or a start check), and the queue says so in its start lines

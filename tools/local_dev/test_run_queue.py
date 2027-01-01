@@ -1440,6 +1440,7 @@ class QueueRunTests(unittest.TestCase):
         if limit_gate is not None:  # the wrapper's own limit starts only once this file exists
             program = ["-c", GATED_LIMIT, str(REPO), str(limit_gate)]
         argv = [sys.executable, "-B", *program, str(ARCANUM), "run", "--kind", kind, "--label", name, "--start-within", "0",
+                "--allow-unguarded",  # these commands are shell scripts that open no window (ARC-DEV-7082)
                 *(["--timeout", timeout] if timeout else []), *(["--estimate", str(estimate)] if estimate is not None else []),
                 "--", *command]
         with open(self.root / f"{name}.stderr", "wb") as stderr:
