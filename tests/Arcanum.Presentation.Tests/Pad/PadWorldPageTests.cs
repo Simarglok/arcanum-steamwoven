@@ -140,12 +140,12 @@ public sealed class PadWorldPageTests
         Assert.AreEqual(0, port.Done.Count, "without a hero who can act there is nothing to ready");
         Assert.IsFalse(pad.Prompts.Contains("LB", StringComparison.Ordinal));
         (port.MayTurnWeapon, port.HasOthers, port.HasNear) = (true, true, true);
-        Assert.AreEqual("A Talk, B Drop target, LB Weapon ready, D-pad Up Nearby", pad.Prompts);
+        Assert.AreEqual("A Talk, B Drop target, LB Combat, D-pad Up Nearby", pad.Prompts);
         pad.Press(ControllerButtons.LB);
-        StringAssert.Contains(pad.Prompts, "LB Weapon away");
+        StringAssert.Contains(pad.Prompts, "LB End combat");
         pad.Press(ControllerButtons.LB);
         CollectionAssert.AreEqual(new[] { "weapon", "weapon" }, port.Done);
-        StringAssert.Contains(pad.Prompts, "LB Weapon ready");
+        StringAssert.Contains(pad.Prompts, "LB Combat");
     }
 
     // A bed with somebody in it: the press strikes the sleeper, so the question names him.
@@ -324,10 +324,10 @@ public sealed class PadWorldPageTests
         CollectionAssert.AreEqual(new[] { "companions" }, port.Done);
         (port.HasOthers, port.HasNear, port.MayTurnWeapon) = (true, true, true);
         Assert.AreEqual("", string.Join("; ", PadLayerCheck.Faults(port.Page!)), "there is room for every prompt");
-        Assert.AreEqual("A Talk, B Drop target, LB Weapon ready, D-pad Up Nearby, D-pad Down Companions", pad.Prompts);
+        Assert.AreEqual("A Talk, B Drop target, LB Combat, D-pad Up Nearby, D-pad Down Companions", pad.Prompts);
         port.Target = null;
         Assert.AreEqual("", string.Join("; ", PadLayerCheck.Faults(port.Page!)), "and without a target");
-        Assert.AreEqual("LB Weapon ready, D-pad Right Next, D-pad Up Nearby, D-pad Down Companions", pad.Prompts);
+        Assert.AreEqual("LB Combat, D-pad Right Next, D-pad Up Nearby, D-pad Down Companions", pad.Prompts);
     }
 
     [TestMethod]

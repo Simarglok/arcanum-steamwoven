@@ -505,15 +505,23 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 #### The ten slots and the two last actions (ARC-GPAD-6611)
 
 - **The same records** as the keys 1 to 0 and the bar of the original (`QueryHotkeys`), in that order: 1 to 4 lie on X, Y, RB and RT, 5 to 10 on X, Y, RB, RT, A and B with LT. The two last actions lie on D-pad left and right with LT, the names of everything near on D-pad up, the companions on D-pad down. The game remembers as a last action only what was chosen from its lists of spells and skills, never what a slot did.
-- **In view** stand the four near ones, each with its button, its name and what is left of the thing, the fatigue a spell costs, or that it is a skill. The line **Near Slots** (page Gamepad of the options, `near slots` in `arcanum.cfg`: `always`, `fight`; always by default) hides them outside a fight; their buttons work all the same.
+- **In view** stand the four near ones, each with its [picture](#the-pictures-of-the-slots-arc-gpad-7021), its button, its name and what is left of the thing, the fatigue a spell costs, or that it is a skill. The line **Near Slots** (page Gamepad of the options, `near slots` in `arcanum.cfg`: `always`, `fight`; always by default) hides them outside a fight; their buttons work all the same.
 - **LT** held brings the others until it is let go; a tap (under 0.3 s) keeps them open for one use, and a second tap closes them. With Hold: Toggle every press counts as a tap. The world goes on under them and the left stick still walks; in a fight without rounds it stands still, as Pad Pause has it.
 - **A press** goes the way of the key (`PressHotkey`, `PressRecentAction`), so every guard, message and cost is the key's. What needs a target opens [the choice](#the-choice-of-a-target-arc-gpad-6610); there the slot's own button does what A does (the slots 5 to 8 with LT, and without it when LT was only tapped or Hold: Toggle is on), and another slot that chooses a target takes the place of the choice; prowling, or a thing that is put on, leaves it open with the slot that opened it. B always leaves, so slot 10 is confirmed with A. The rule of two quick presses holds for A and for the slots: the same button pressed again within `PadStack.QuietAfterA` does nothing when the slot did something and opened no choice, also when it is another slot by then (5 after a tap of LT, then 1).
 - **Grey** is what cannot act now, with the reason (`PadSlots.Of`): dead, unconscious, not your turn, few points, too tired, no use here. Every reason is an answer of the game's own test; "too tired" is `ForecastCast`, which the Original rules do not tell, and which refuses only a spell that would take the hero more than 15 under nothing. A grey slot is still pressed through the game, and the whole reason is told unless the game posted a message itself.
 - **An empty slot** says how it is filled: with Y in the bag or on the page of spells ([below](#a-spell-a-thing-or-a-skill-on-a-button-arc-gpad-6613)).
-- **Place:** a slot has room for the longest of the 80 names of the spells beside the widest sign. A name of the target and the names of everything near keep free of the slots.
+- **Place:** a slot has room for the longest of the 80 names of the spells in two lines beside its picture. A name of the target and the names of everything near keep free of the slots.
 - **Code:** `PadSlots` and `PadSlotsPage` (`src/Arcanum.Presentation/Pad`), `ViewerPadSlots` (`src/Arcanum.Godot/Pad`). `IPadPage.Watch` gives a page the raw frame before its actions, for the time LT is held.
 - **NOT READY:** in the bag, where a spell or a thing chooses a thing there, the slot's own button does not confirm; A does.
 - **Check:** `./arcanum smoke pr --stages pad-slots`; `--env ARC_PAD_SLOTS_CAPTURE=PREFIX` saves pictures. Without Godot: `PadSlotsPageTests`.
+
+#### The pictures of the slots (ARC-GPAD-7021)
+
+- **What is shown:** a spell its icon, a thing its picture in the bag, a skill the icon of the original's bar (`PadSlot.Picture`, a name; `ViewerPadSlots.PictureOf`). The canvas finds the picture by its name as on every page, so they are the same ones, in HD or the original's, and no copies of files. An empty slot has none.
+- **Where:** in the four near slots, the six with LT, the two last actions and the screen that puts something on a button. The picture fills the left end of the slot, 88 units wide; the button's sign stands on the corner of the slot on a dark ground and hides little of it (`PadElement.SignOnPicture`). Name in up to two lines and what is left or what it costs stand at the right.
+- **Dimmed** (`PadPicture.Dimmed`) is the picture of a slot that cannot act now; the dashes, the grey text and the reason tell it too.
+- **Size:** a slot is 276 x 100 at the usual size of the text. The four near ones, with the HUD in calm play, stay under the 11 % of the screen of the prototype; the hero, the line of prompts and the strip of experience stay free (`PadSlotsPageTests`). The two last actions stand side by side, since a third column would reach the hero.
+- **Each frame** the HUD's canvas asks for its few pictures and draws again only when one is another (`PadCanvas.Stand`), so a change of HD shows at once; the stage `pad-slots` measures the cost and fails above 0.2 ms.
 
 #### A spell, a thing or a skill on a button (ARC-GPAD-6613)
 
@@ -544,10 +552,10 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 - **Orders to companions** are at LT and D-pad down, because down alone aims, and at "Give an order" in the menu of a companion the marker stands on. They take none of the hero's points and leave him his turn ([the page](#the-companions-and-their-orders-arc-gpad-6617)).
 - **Check:** `./arcanum smoke pr --stages pad-turn` plays a fight in both rule modes, normal and fast; `--env ARC_PAD_TURN_CAPTURE=PREFIX` saves pictures, `ARC_PAD_TURN_SIZE=1920x1080` lays the game out for a size and `ARC_PAD_TURN_HD=0` draws it without HD. Without Godot: `PadTurnTests`, `PadTurnPageTests`.
 
-#### Weapon ready, and the fight without rounds (ARC-GPAD-6616)
+#### Combat, and the fight without rounds (ARC-GPAD-6616)
 
-- **LB in the world** does what the key R does (`AreaHeroCombatHost.ToggleCombatMode`), and its prompt says which: "Weapon ready" or "Weapon away". Under attack the game keeps the weapon ready, and its own line (`intgame.mes` 24) stands beside the prompts. When LB ended the last turn of a round, a second LB within 0.25 s does nothing: it was meant for that turn.
-- **With rounds on** the ready weapon begins one, and there LB ends the turn. No round of the game ends by itself, so with the marker at the hero and nobody near fighting him or his followers (`QueryCanExitCombatMode`) **B** is "Weapon away" and ends the rounds. A second quick B after one that let the target go does not.
+- **LB in the world** does what the key R does (`AreaHeroCombatHost.ToggleCombatMode`), and its prompt says which: "Combat" or "End combat". Under attack the game keeps the weapon ready, and its own line (`intgame.mes` 24) stands beside the prompts. When LB ended the last turn of a round, a second LB within 0.25 s does nothing: it was meant for that turn.
+- **With rounds on** the ready weapon begins one, and there LB ends the turn. No round of the game ends by itself, so with the marker at the hero and nobody near fighting him or his followers (`QueryCanExitCombatMode`) **B** is "End combat" and ends the rounds. A second quick B after one that let the target go does not.
 - **Without rounds** the target and A are those of calm play. In combat mode D-pad left and right go over the living, and over bodies, doors and things only where nobody lives nearby; the names (D-pad up) reach everything.
 - **Pad Pause** also holds real time while the six other slots are open in combat mode; in calm play the world goes on under them. The choice of a target holds it as before.
 - **Rounds on and off:** Options, Game, Default Combat Mode. No button of the pad switches them in the world.
@@ -782,7 +790,7 @@ messages for their seconds (`src/Arcanum.Presentation/Pad`); `ViewerPadHud` (`sr
 | (told nowhere on the strips) | The sign "Prowling" |
 | Ten hotkeys | Right below: the [slots](#the-ten-slots-and-the-two-last-actions-arc-gpad-6611) |
 | Buttons of windows, spells, skills, sleep | No values; the pages and slots of the pad take their work |
-| Experience strip | Only on the sheet ([plan](../ui/console-interface/game-plan.md)) |
+| Experience strip | Along the lower edge, under everything: [the way to the next level](#the-way-to-the-next-level-arc-gpad-7018) |
 | Lamp of the hotkeys (Shift is held) | Nothing: it belongs to the keyboard |
 
 - **When it stands:** on every screen whose layer has `ShowsHud`: the world and the choice of a target. A page for one of them sets it. It goes with a window of the original, a typed order or an open menu of a follower, which need the strips; the strips do not
@@ -794,7 +802,20 @@ messages for their seconds (`src/Arcanum.Presentation/Pad`); `ViewerPadHud` (`sr
 - **The pointer** is hidden in the world, beside the HUD and the target, and explains nothing; a trackpad or the gyro shows it while it moves, without the floating text.
 - **What is hidden with the strips:** the vials, the lamp panel with the list of turns, the frames of the followers and, when the player hid the bar with F10, its small windows. F10 itself is not touched: `InterfaceBarVisibility` keeps its state for mouse and keyboard.
 - **Its canvas** is a second `PadCanvas` on layer 0, under the texts over the heads, the numbers of damage and the bars of life (layer 1), so no plate covers them. The pad's own layers stay on layer 10. What they mark on the ground (`PadPicture.OnGround`: the reach, the way, the area of a spell or a throw, the ring of a target) is drawn by the canvas of the HUD, under its plates (ARC-GPAD-6714); without the HUD their own canvas draws it, under all else.
-- **Size:** in calm play the plates cover about 2 % of the world, with room for the four near slots under the 11 % of the prototype; the test measures it. The middle stays free.
+- **Size:** in calm play the plates cover about 2 % of the world, and with the four near slots less than the 11 % of the prototype; the tests measure it. The middle stays free.
+
+#### The way to the next level (ARC-GPAD-7018)
+
+Owner, 2027-01-01, after playing on the Ally X: the strip of experience was missed, and its place is the lower edge.
+
+- **What it counts** is what the original's strip counts ([experience strip](../rendering/terrain-viewer.md#experience-strip-arc-ui-1365), ledger GB13, GB14), by the same code (`AreaExperienceStripLayout.Split`): the thousandths of the way × 11 / 10; each full hundred is a
+  lamp, and the next lamp fills from the left as far as the line of the original's strip goes (owner's choice, 2027-01-01, against lamps alone and lamps over such a line). So a lamp stands for an eleventh of the way, not a tenth: the tenth lights at 91 %, and the last eleventh has no lamp of its own.
+- **Its place** (`PadHud.Strip`) is 20 units high, as wide as the HUD, and ends at the margin the player chose; its ten lamps are 12 high and leave 12 units at the sides and 4 above and below for a holder (ARC-GPAD-6629). With Screen it lies in the free room under the prompts. With Television there is none, so the prompts, the values, the slots, the lamps of a round and what a choice
+  asks stand 22 units higher while the HUD stands (`PadLook.Raise`, `PadStack.LineRaise`); the pages without the HUD stay as they were.
+- **It follows** a gain in the next frame and starts afresh with a level. Level 50 is the highest: there it fills once more and is dark again, since the game puts the experience back to the begin of that level (XP5). Without the data of the levels no strip stands.
+- **Plain elements** of the pad's interface, no art of the original, the same with HD on and off.
+- **Check:** `PadHudTests` and `PadTextSizeTests` (three sizes, two margins, both screens); the stage `pad` holds it to the game before and after a gain.
+
 #### Touch (ARC-GPAD-6625)
 
 An addition to the pad's interface: while the pad's interface plays a finger does what the pad would. With the mouse or a key in hand a finger is the mouse, as before.
