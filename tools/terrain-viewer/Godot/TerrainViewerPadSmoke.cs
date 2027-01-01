@@ -298,6 +298,7 @@ public partial class ViewerToolsApp
                     var path = System.IO.Path.GetFullPath($"{prefix}-{name}-{part}.png");
                     require(image.SavePng(path) == Error.Ok, "saved " + path);
                 }
+                if (System.Environment.GetEnvironmentVariable("ARC_PAD_EXPERIENCE_CAPTURE") is { Length: > 0 }) { await PadExperienceCapturesAsync(prefix, name, frames, press, require); continue; }
                 foreach (var (part, pages) in new (string, PadSamplePage[])[] { ("list", [PadSamplePage.List([.. PadThings(require)])]), ("question", [PadSamplePage.List(), PadSamplePage.Question()]), ("world", [PadSamplePage.OverWorld()]) })
                 {
                     foreach (var page in pages) _pad.Layers.Open(page);

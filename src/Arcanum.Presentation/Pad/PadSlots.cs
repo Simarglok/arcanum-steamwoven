@@ -84,16 +84,16 @@ public static class PadSlots
 
     // Larger, a plate has room for two lines of the name, and the rows stand as far apart; the lowest plates keep their lower edge.
     private static double Higher(PadLook look) => look.Text == 1 ? High : Math.Ceiling(24 + PadPicture.HeightOf(2, Text * look.Text) + Text * look.Text);
-    private static double Highest(PadLook look) => look.Text == 1 ? Y : Low - 2 * Higher(look) - 12;
+    private static double Highest(PadLook look) => (look.Text == 1 ? Y : Low - 2 * Higher(look) - 12) - look.Raise;
     private static (double X, double Y) At(int place, PadLook look)
     {
         var at = Thumb[place < Near ? place : place - Near];
-        if (look.Text == 1) return (at.X, at.Y);
+        if (look.Text == 1) return (at.X, at.Y - look.Raise);
         var (high, last) = (Higher(look), at.Y == LastY);
         return (at.X, last ? Last(look) : Highest(look) + (at.Y - Y) switch { 0 => 0, 28 => 28, 104 => high + 12, _ => high + 40 });
     }
     // The last actions stand over the values and the companions, which grow too.
-    private static double Last(PadLook look) => look.Text == 1 ? LastY : LastY + High + Step - 6 * Text * (look.Text - 1) - 2 * Higher(look) - 6;
+    private static double Last(PadLook look) => (look.Text == 1 ? LastY : LastY + High + Step - 6 * Text * (look.Text - 1) - 2 * Higher(look) - 6) - look.Raise;
 
     /// <summary>The action of a row for a slot, or for a last action.</summary>
     public static string IdOf(int place) => place < All ? $"slot {place + 1}" : $"last {place - All + 1}";

@@ -495,7 +495,7 @@ internal sealed class ViewerPad
         Canvas?.InGame(Arcanum.World.ObjectMark.Of(_scene.Session));
         Hud.Sync(Plays, Layers, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke(), Plays && (Layers.Top == _worldPage || Layers.Top == _turnPage) ? NearSlots() : [], Controllers.PadFamily, Look);
         _talk.LiftWorld(Plays, shows && Layers.Layers[0] is PadTalkPage);
-        Layers.LineFrom = Hud.LineEnd;
+        (Layers.LineFrom, Layers.LineRaise) = (Hud.LineEnd(Look), Hud.Stands ? Look.Raise : 0);
         if (shows) { EnsureCanvas().Below = Hud.Stands ? Hud.Canvas : null; Canvas!.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1); }
         else Canvas?.Clear();
         _pages.LandMap.StandBack(shows && Layers.Layers[0] is PadLandMapPage or PadTownMapPage);

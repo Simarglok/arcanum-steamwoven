@@ -52,6 +52,7 @@ public partial class ViewerToolsApp
         Shows(PadHud.TimeOf(session.QueryClockSnapshot().GameTimestampMs), "the time of the game");
         Shows($"Fate {session.QueryHeroFate()?.Points ?? 0}", "the fate points of the game");
         Shows($" {((IViewerPadHudPort)this).HeroCounter(session).Value}", "the counter of the strip");
+        await PadExperienceAsync(require, frames);
         require(_floaters is null || _pad.Hud.Canvas!.Layer < _floaters.Layer, $"the texts of the world lie over the HUD: {_pad.Hud.Canvas!.Layer} under {_floaters?.Layer}");
 
         require(session.SetPoisonLevel(session.Version, SessionLifeTarget.Hero, 35).Disposition == GameSessionDisposition.Changed, "the hero is poisoned");
@@ -98,6 +99,57 @@ public partial class ViewerToolsApp
         require(!TargetModeOpen(InterfaceMode.SkillTarget) && Hud(), "B drops the choice");
         await PadHudAsideAsync(require, frames, press, mouse, shift);
         GD.Print("ARC-GPAD-6599 native-smoke pad hud PASS " + PadHudTexts);
+    }
+
+    /// <summary>The strip of the way to the next level: it lies on the lower edge, tells what the strip of the mouse's bar counts and follows a gain.</summary>
+    private async Task PadExperienceAsync(Action<bool, string> require, Func<int, Task> frames)
+    {
+        var session = _areaSession!;
+        void Told(string when)
+        {
+            var (whole, rest) = AreaExperienceStripLayout.Split(session.QueryHeroExperience()!.Progress);
+            var (lamps, line) = (_pad.Hud.Elements.Where(element => element.Id.StartsWith("experience lamp", StringComparison.Ordinal)).ToArray(), _pad.Hud.Elements.FirstOrDefault(element => element.Id == "experience line"));
+            require(lamps.Length == 10 && lamps.Count(lamp => lamp.Part == 1) == whole && Math.Abs(line!.Part - rest / 100d) < 1e-9, $"{when}: {whole} lamps and {rest} percent, shown {lamps.Count(lamp => lamp.Part == 1)} of {lamps.Length} and {line?.Part}");
+            require(_pad.Canvas!.Marks.All(mark => mark.Kind != PadMarkKind.Text || mark.Box.Bottom <= PadHud.Strip(_pad.Look).Y), $"{when}: no prompt lies on the strip");
+        }
+        if (session.QueryHeroExperience() is not { Progress: not null, ToNextLevel: > 2 and var next }) { require(false, "the game has the data of the levels"); return; }
+        Told("before");
+        require(session.AwardHeroExperience(session.Version, next / 2).Disposition == GameSessionDisposition.Changed, "the hero gains experience");
+        await frames(2); Told("after a gain");
+    }
+
+    /// <summary>The pictures of the two versions of the strip: by day and by night, in peace and in a round, at the begin of the way, in its middle and near its end.</summary>
+    private async Task PadExperienceCapturesAsync(string prefix, string size, Func<int, Task> frames, Func<JoyButton, Task> press, Action<bool, string> require)
+    {
+        var session = _areaSession!;
+        void Gain(int amount) => require(amount <= 0 || session.AwardHeroExperience(session.Version, amount).Disposition == GameSessionDisposition.Changed, "experience " + amount);
+        async Task Hour(int hour)
+        {
+            for (var h = 0; h < 24 && _areaAmbient!.Clock.Hour != hour; h++) { _areaAmbient.AdvanceHours(1, AmbientSector()); LogAreaEvents(_areaAmbient); }
+            PushAreaAmbient(); await frames(4);
+        }
+        foreach (var (scene, hour, round) in new[] { ("day-calm", 13, false), ("night-calm", 23, false), ("day-round", 13, true), ("night-round", 23, true) })
+        {
+            await Hour(hour);
+            if (round) require(session.QueryCombatRound() is not null || session.StartCombatRound(session.Version, AreaCombatWorldNow()).Disposition == GameSessionDisposition.Changed, "a round runs");
+            if (session.QueryHeroExperience()!.Progress > 0) Gain(session.QueryHeroExperience()!.ToNextLevel!.Value);
+            var step = session.QueryHeroExperience()!.ToNextLevel!.Value;
+            foreach (var (state, gain) in new[] { ("0", 0), ("middle", step * 53 / 100), ("full", step * 44 / 100) })
+            {
+                Gain(gain);
+                foreach (var version in Enum.GetValues<PadExperienceStrip>())
+                {
+                    _pad.Hud.Strip = version;
+                    await press(JoyButton.Misc1); await frames(20);
+                    require(_pad.Hud.Stands, "the HUD stands");
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    using var image = GetViewport().GetTexture().GetImage();
+                    require(image.SavePng(System.IO.Path.GetFullPath($"{prefix}-{size}-{scene}-{state}-{version}.png")) == Error.Ok, "saved");
+                }
+            }
+            if (round) session.EndCombatRound(session.Version);
+        }
+        _pad.Hud.Strip = PadExperienceStrip.LampsAndLine;
     }
 
     /// <summary>What comes over the HUD for a moment, the keys that need the strips, the pointer, and the messages the log does not keep.</summary>
