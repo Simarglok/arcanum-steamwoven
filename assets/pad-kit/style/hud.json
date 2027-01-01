@@ -1,0 +1,10 @@
+{
+ "layers": ["world", "slots"],
+ "parts": {
+  "fill": ["fill"],
+  "trough": ["trough"],
+  "panel.slot": ["plate"],
+  "panel.slot.grey": ["plate", {"part": "grey", "inset": 3}],
+  "slot.picture": ["thing"]
+ }
+}

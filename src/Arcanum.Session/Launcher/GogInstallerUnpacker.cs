@@ -64,6 +64,8 @@ public sealed class GogInstallerUnpacker
     /// <summary>The folders besides <c>PATH</c> the tool is looked for in (a started application has a short <c>PATH</c>): Homebrew
     /// (Apple silicon, Intel), MacPorts, the system.</summary>
     public static readonly IReadOnlyList<string> PackageFolders = ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin", "/usr/bin"];
+    /// <summary>Where a player of Linux puts a tool of their own, below the home folder: SteamOS lets nobody write into the system. (ARC-DEV-7040)</summary>
+    public static readonly IReadOnlyList<string> HomeFolder = [".local", "bin"];
 
     private static readonly string[] CommonFlags = ["--gog", "--exclude-temp"];
     private static readonly Regex GameId = new(@"game ID is (?<id>\d+)", RegexOptions.CultureInvariant);
@@ -83,16 +85,16 @@ public sealed class GogInstallerUnpacker
     }
 
     /// <summary>The full path of <c>innoextract</c> (<c>innoextract.exe</c> on Windows): the first match of the absolute folders of
-    /// <paramref name="pathVariable"/> (this process's <c>PATH</c> when null), then <see cref="PackageFolders"/> (not on Windows); null
-    /// when there is none. A relative <c>PATH</c> entry is skipped (it would resolve against the working folder).
+    /// <paramref name="pathVariable"/> (this process's <c>PATH</c> when null), then <see cref="PackageFolders"/> and <see cref="HomeFolder"/> of
+    /// <paramref name="home"/> (not on Windows); null when there is none. A relative <c>PATH</c> entry is skipped (it would resolve against the working folder).
     /// <paramref name="isExecutable"/> stands in for the file check in tests.</summary>
-    public static string? FindTool(string? pathVariable = null, bool? windows = null, Func<string, bool>? isExecutable = null)
+    public static string? FindTool(string? pathVariable = null, bool? windows = null, Func<string, bool>? isExecutable = null, string? home = null)
     {
         var onWindows = windows ?? OperatingSystem.IsWindows();
         var check = isExecutable ?? IsExecutableFile;
         var name = onWindows ? ToolName + ".exe" : ToolName;
         var folders = (pathVariable ?? Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
-            .Select(entry => entry.Trim().Trim('"')).Concat(onWindows ? [] : PackageFolders);
+            .Select(entry => entry.Trim().Trim('"')).Concat(onWindows ? [] : [.. PackageFolders, Path.Combine([home ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), .. HomeFolder])]);
         foreach (var folder in folders)
         {
             try

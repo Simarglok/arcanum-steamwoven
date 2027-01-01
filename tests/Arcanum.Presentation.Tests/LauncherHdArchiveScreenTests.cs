@@ -148,6 +148,9 @@ public sealed class LauncherHdArchiveScreenTests
         cloud.Begin();
         cloud.OnlineOnly();
         Assert.IsTrue(!cloud.Working && cloud.MessageIsProblem);
+        var linux = new LauncherHdArchiveScreen(windows: false, linux: true);
+        linux.OnlineOnly();
+        Assert.IsFalse(linux.Message.Contains("Finder", StringComparison.Ordinal) || linux.Message.Contains("OneDrive", StringComparison.Ordinal), linux.Message);
     }
 
     [TestMethod]

@@ -86,6 +86,7 @@ public partial class ViewerToolsApp
 
         await LauncherStartHoldForSelfTest(Require);
         await LauncherScreenForSelfTest(directory, Require);
+        await LauncherLinuxForSelfTest(directory, Require);
         // First run: no file, no candidate: the screen, without a folder, Play off.
         await Start(false);
         Require(_launcher is { Reason: LauncherShowReason.FirstRun } && _launcherPanel!.IsOpen && !_launcherPanel.PlayEnabledForSelfTest && started is null,

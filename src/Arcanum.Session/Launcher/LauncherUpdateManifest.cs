@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace Arcanum.Session.Launcher;
 
 /// <summary>The systems a published build has a package for.</summary>
-public enum LauncherUpdateSystem { MacArm64, WindowsX64 }
+public enum LauncherUpdateSystem { MacArm64, WindowsX64, LinuxX64 }
 
 /// <summary>One package of a published build: the asset's name in the release, its exact size and its SHA-256 (lower-case hex).</summary>
 public sealed record LauncherUpdatePackageInfo(LauncherUpdateSystem System, string File, long Bytes, string Sha256);
@@ -36,6 +36,9 @@ public sealed record LauncherUpdateManifest(string Tag, string Commit, string Da
     public bool NewerThan(string? commit, DateTimeOffset? time)
         => commit is not null && time is { } own && !Commit.StartsWith(commit, StringComparison.OrdinalIgnoreCase) && Time > own;
 
+    /// <summary>The system as <c>build.json</c> calls it.</summary>
+    private static string NameOf(LauncherUpdateSystem system) => system switch { LauncherUpdateSystem.MacArm64 => "macos-arm64", LauncherUpdateSystem.WindowsX64 => "windows-x64", _ => "linux-x64" };
+
     public static bool IsTag(string? tag) => tag is not null && TagForm.IsMatch(tag);
 
     /// <summary>The build of a <c>build.json</c>, or null when anything this launcher uses is missing or not of its form. Unknown keys and
@@ -57,12 +60,9 @@ public sealed record LauncherUpdateManifest(string Tag, string Commit, string Da
             foreach (var entry in list.EnumerateArray())
             {
                 if (entry.ValueKind != JsonValueKind.Object) return null;
-                LauncherUpdateSystem? system = Text(entry, "system") switch
-                {
-                    "macos-arm64" => LauncherUpdateSystem.MacArm64,
-                    "windows-x64" => LauncherUpdateSystem.WindowsX64,
-                    _ => null,
-                };
+                LauncherUpdateSystem? system = null;
+                if (Text(entry, "system") is { } called)
+                    foreach (var one in Enum.GetValues<LauncherUpdateSystem>()) if (NameOf(one) == called) system = one;
                 if (system is null) continue;
                 if (Text(entry, "file") is not { Length: <= 128 } file || !FileForm.IsMatch(file) || !entry.TryGetProperty("bytes", out var size)
                     || size.ValueKind != JsonValueKind.Number || !size.TryGetInt64(out var bytes) || bytes is <= 0 or > MaxPackageBytes
@@ -80,7 +80,7 @@ public sealed record LauncherUpdateManifest(string Tag, string Commit, string Da
         ["schema"] = Schema, ["tag"] = Tag, ["commit"] = Commit, ["date"] = Date, ["time"] = Time.UtcDateTime.ToString(TimeForm, CultureInfo.InvariantCulture),
         ["packages"] = new JsonArray(Packages.Select(package => (JsonNode)new JsonObject
         {
-            ["system"] = package.System == LauncherUpdateSystem.MacArm64 ? "macos-arm64" : "windows-x64", ["file"] = package.File, ["bytes"] = package.Bytes, ["sha256"] = package.Sha256,
+            ["system"] = NameOf(package.System), ["file"] = package.File, ["bytes"] = package.Bytes, ["sha256"] = package.Sha256,
         }).ToArray()),
     };
 

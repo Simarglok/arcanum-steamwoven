@@ -20,7 +20,7 @@ public sealed class PadSlotsPageTests
         public bool NearShown { get; set; } = true;
         public int? Own { get; set; }
         public bool HasNames { get; set; } = true;
-        public GlyphFamily Family { get; set; } = GlyphFamily.Xbox;
+        public GlyphFamily Family { get; set; } = TestLook.Family;
         public double Measure(string text, double size, bool heavy) => text.Length * size * .5 * TestLook.Now.Text;
         public PadLook Look => TestLook.Now;
         public void Use(int place) { Done.Add("use " + (place + 1)); OnUse?.Invoke(place); }
@@ -37,7 +37,7 @@ public sealed class PadSlotsPageTests
         public PadChoiceView? View => new("Harm", "a target", new("Cast", true), Meant ? new(default, "Wolf", [], new(930, 460, 60, 130), new(910, 560, 100, 50)) : null, []) { Things = true };
         public IReadOnlyList<PadBox> KeepInView => [];
         public PadBox Free => new(96, 54, 1728, 912);
-        public GlyphFamily Family => GlyphFamily.Xbox;
+        public GlyphFamily Family => TestLook.Family;
         public double Measure(string text, double size, bool heavy) => text.Length * size * .5 * TestLook.Now.Text;
         public PadLook Look => TestLook.Now;
         public void Step(int by) => Done.Add("step");

@@ -65,9 +65,8 @@ public static class SteamLibraries
         {
             try
             {
-                var game = Path.Combine([library, .. GameParts]);
-                // The depot keeps the game in its own Arcanum subfolder (ARC-DEV-3522).
-                if (Directory.Exists(game)) found.Add(GameFolderLocator.GameSubfolder(game));
+                // The names may be in other letters on Linux. The depot keeps the game in its own Arcanum subfolder (ARC-DEV-3522).
+                if (FolderPaths.Existing(library, GameParts) is { } game && Directory.Exists(game)) found.Add(GameFolderLocator.GameSubfolder(game));
             }
             catch (Exception error) when (PathFailure(error)) { }
         }
@@ -80,7 +79,7 @@ public static class SteamLibraries
     {
         if (!Local(steamFolder)) return [];
         var folders = new List<string> { steamFolder! };
-        foreach (var path in ReadList(Path.Combine(steamFolder!, "steamapps", ListFile)).Paths)
+        foreach (var path in ReadList(FolderPaths.Existing(steamFolder!, "steamapps", ListFile) ?? Path.Combine(steamFolder!, "steamapps", ListFile)).Paths)
             if ((bottle is null ? path : InBottle(bottle, path)) is { } library && Local(library)) folders.Add(library);
         return folders.AsReadOnly();
     }
@@ -203,7 +202,7 @@ public static class SteamLibraries
     }
 
     /// <summary>A full path on this machine without a parent segment; a network path is none, since asking for it can stall the start.</summary>
-    private static bool Local(string? path)
+    internal static bool Local(string? path)
         => !string.IsNullOrWhiteSpace(path) && path.Length <= GameFolderLocator.MaxPathLength && !path.Any(char.IsControl)
            && Path.IsPathFullyQualified(path) && (OperatingSystem.IsWindows() ? OnDrive(path) : !path.StartsWith("//", StringComparison.Ordinal))
            && !path.Split('\\', '/').Contains("..");
@@ -212,6 +211,6 @@ public static class SteamLibraries
     internal static bool OnDrive(string path)
         => path.Length >= 3 && char.IsAsciiLetter(path[0]) && path[1] == ':' && path[2] is ('\\' or '/');
 
-    private static bool PathFailure(Exception error)
+    internal static bool PathFailure(Exception error)
         => error is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException or NotSupportedException;
 }

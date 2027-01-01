@@ -383,7 +383,7 @@ public sealed class AreaMainMenu
     // The rows the focus goes over outside the options.
     private int Rows => Window == AreaMenuWindow.PickCharacter || QuitPending ? 0 : Window switch
     {
-        AreaMenuWindow.NewCharacter => CreationRows, AreaMenuWindow.CharacterEditor or AreaMenuWindow.Shop => EditorRows, _ => Shown.Count,
+        AreaMenuWindow.NewCharacter => AreaNewCharacterArtLayout.Rows.Count, AreaMenuWindow.CharacterEditor or AreaMenuWindow.Shop => EditorRows, _ => Shown.Count,
     };
 
     private bool AtEnd(int direction)
@@ -422,9 +422,8 @@ public sealed class AreaMainMenu
     /// <summary>ARC-UI-030: the new character the window holds (null outside it).</summary>
     public AreaNewCharacter? Creation { get; private set; }
 
-    /// <summary>ARC-UI-030: the controller's rows in the new-character window: gender, race, background, portrait (ARC-UI-033), name
-    /// (ARC-UI-033), Accept, Cancel.</summary>
-    public const int CreationRows = 7;
+    /// <summary>The row of the new-character window the focus is on.</summary>
+    public AreaNewCharacterRow CreationRow => (AreaNewCharacterRow)Focus;
 
     /// <summary>ARC-UI-030: opens the new-character window with the new character the host made (from the new game window only).</summary>
     public void OpenNewCharacter(AreaNewCharacter creation)
@@ -533,20 +532,17 @@ public sealed class AreaMainMenu
         return true;
     }
 
-    /// <summary>The row of the new character's window with its name, and the one of its Accept.</summary>
-    public const int NameRow = 4, AcceptRow = 5;
-
     /// <summary>The previous or the next value of the focused row of the new character's window, as its two arrows give it; false on a row without them.</summary>
     public bool TurnCreationRow(int direction)
     {
         if (QuitPending || Window != AreaMenuWindow.NewCharacter || Creation is null || direction == 0) return false;
         var next = direction > 0;
-        AreaNewCharacterButton? button = Focus switch
+        AreaNewCharacterButton? button = CreationRow switch
         {
-            0 => next ? AreaNewCharacterButton.GenderNext : AreaNewCharacterButton.GenderPrevious,
-            1 => next ? AreaNewCharacterButton.RaceNext : AreaNewCharacterButton.RacePrevious,
-            2 => next ? AreaNewCharacterButton.BackgroundNext : AreaNewCharacterButton.BackgroundPrevious,
-            3 => next ? AreaNewCharacterButton.PortraitNext : AreaNewCharacterButton.PortraitPrevious,
+            AreaNewCharacterRow.Gender => next ? AreaNewCharacterButton.GenderNext : AreaNewCharacterButton.GenderPrevious,
+            AreaNewCharacterRow.Race => next ? AreaNewCharacterButton.RaceNext : AreaNewCharacterButton.RacePrevious,
+            AreaNewCharacterRow.Background => next ? AreaNewCharacterButton.BackgroundNext : AreaNewCharacterButton.BackgroundPrevious,
+            AreaNewCharacterRow.Portrait => next ? AreaNewCharacterButton.PortraitNext : AreaNewCharacterButton.PortraitPrevious,
             _ => null,
         };
         if (button is not { } press) return false;
@@ -558,13 +554,12 @@ public sealed class AreaMainMenu
     /// portrait), the name field (begins typing, or ends it as Enter does), Accept or Cancel.</summary>
     private AreaMenuCommand ConfirmCreation()
     {
-        switch (Focus)
+        switch (CreationRow)
         {
-            case >= 0 and < NameRow: TurnCreationRow(1); return AreaMenuCommand.Nothing;
-            case NameRow: if (!NameKey(backspace: false)) BeginName(); return AreaMenuCommand.Nothing;
-            case AcceptRow: return Accept();
-            case 6: Back(); return AreaMenuCommand.Nothing;
-            default: return AreaMenuCommand.Nothing;
+            case AreaNewCharacterRow.Name: if (!NameKey(backspace: false)) BeginName(); return AreaMenuCommand.Nothing;
+            case AreaNewCharacterRow.Accept: return Accept();
+            case AreaNewCharacterRow.Cancel: Back(); return AreaMenuCommand.Nothing;
+            default: TurnCreationRow(1); return AreaMenuCommand.Nothing;
         }
     }
 

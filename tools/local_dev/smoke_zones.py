@@ -109,12 +109,14 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     (".worktreeinclude", _NONE, "files copied into a new worktree"), ("LICENSE", _NONE, "licence"),
     ("icon.png", _NONE, "the project's icon in Orca, read by nothing else (ARC-DEV-6105)"),
     ("assets/steam-library/", _NONE, "pictures for a Steam library, read by no game code until the launcher of #7043 (ARC-UI-7042)"),
+    ("assets/readme/", _NONE, "pictures of the README, read by no game code (ARC-DEV-7056)"),
     ("tools/research/", _NONE, "research probes"), ("tools/hd_pack/", _NONE, "HD pack tool"),
     ("tools/hd-interface-import/", _NONE, "HD import tool"), ("tools/hd_font/", _NONE, "font tool"),
     ("tools/font_pilot/", _NONE, "font trial tool"),
     ("tools/code_questions/", _NONE, "questions of the code-finding baseline"),
     ("tools/load_scenario/", _NONE, "frame time comparison of two commits"),
     ("tools/steamwoven_ui/", _NONE, "Steamwoven kit tools"),
+    ("tools/pad_kit/", _NONE, "the tool that draws the gamepad's kit"),
     ("tools/original-oracle/", _NONE, "oracle"), ("tools/terrain-inspect/", _NONE, "inspect tool"), ("tools/il-compare/", _NONE, "comparison of compiled code"), ("tools/input/", _NONE, "input evidence summary"),
     ("tools/local_dev/*", _NONE, "launcher tooling"), ("tools/menubar/", _NONE, "queue menu-bar app (ARC-DEV-1344)"),
     ("tools/docs_check.py", _NONE, "documentation check"), ("tools/reconstruction_names.json", _NONE, "list of the documentation check and a root test"), ("*.uid", _NONE, "Godot ids"),
@@ -134,6 +136,7 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("src/Arcanum.Input/", (CORE,), "input"), (_V + "*.cs", (CORE,), "viewer tools"), (_C + "*.cs", (CORE,), "viewer"), ("tools/terrain-viewer/Core/", (CORE,), "viewer tool code"),
     # ARC-DEV-4426: the client models and the quest kit sit in the root of Presentation; its subfolders are shared by every screen
     ("src/Arcanum.Presentation/*", (CORE,), "client models"),
+    ("assets/pad-kit/", (CORE,), "the parts of the gamepad interface"),
     # shared code every stage draws or loads through
     ("src/Arcanum.Data/", _ALL, "shared data readers"), ("src/Arcanum.Presentation/Animation/", _ALL, "shared presentation"), ("src/Arcanum.Presentation/Audio/", _ALL, "shared presentation"), ("src/Arcanum.Presentation/Display/", _ALL, "shared presentation"),
     ("src/Arcanum.Presentation/Hud/", _ALL, "shared presentation"), ("src/Arcanum.Presentation/Movies/", _ALL, "shared presentation"), ("src/Arcanum.Presentation/Steamwoven/", _ALL, "shared presentation"),

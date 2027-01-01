@@ -1,0 +1,7 @@
+{
+ "layers": [],
+ "parts": {
+  "lamp": ["lamp"],
+  "lamp.off": ["lamp.off"]
+ }
+}

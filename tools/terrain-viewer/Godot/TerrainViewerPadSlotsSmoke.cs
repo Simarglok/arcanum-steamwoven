@@ -129,6 +129,7 @@ public partial class ViewerToolsApp
                 Put(4, HotkeyEntry.ForSpell(harm)); Put(5, HotkeyEntry.ForSkill(SkillBarButton.PickPocket)); Put(9, HotkeyEntry.ForSpell(strength));
                 await World();
                 PadSlotsRequire(_pad.Layers.Top is PadWorldPage && _pad.Hud.Stands, $"{look}: the world with the HUD: {State()}");
+                if (System.Environment.GetEnvironmentVariable("ARC_PAD_KIT") is not { Length: > 0 }) PadKitDrawn(look, PadSlotsRequire);
 
                 // The same records in the same order as the keys, the near four in view with name, count or cost.
                 var spell = Near("slot 1 name")?.Text;
@@ -324,6 +325,7 @@ public partial class ViewerToolsApp
                     Put(3, HotkeyEntry.ForSpell(dear)); Tire();
                     await World(); await Picture(name + "-tired"); Put(3, HotkeyEntry.Empty);
                     Rest(); await World();
+                    await PadKitPicturesAsync(name, PadSlotsRequire, Frames, Hold, Release, Press, Picture); await World();
                     var shown = TechSmokeGive(data, 15101);
                     await PadPutPicturesAsync(shown, PadSlotsRequire, Frames, Press, value => Pull(JoyAxis.TriggerLeft, value, 0), what => Picture($"{name}-{what}"));
                     session.DestroyItem(session.Version, shown, new Arcanum.Simulation.Items.ItemCondition(20, 0, 0, false)); await World();

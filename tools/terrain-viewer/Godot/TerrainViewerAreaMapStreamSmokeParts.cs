@@ -170,6 +170,7 @@ public partial class ViewerToolsApp
         "pad-covered",
         "pad-slots",
         "pad-start",
+        "start-screen",
         "pad-turn",
         "pad-target",
         "pad-target-menu",

@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from tools.local_dev import text_fonts  # noqa: E402
+from tools.local_dev import pad_kit, text_fonts  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT, PRESET = Path("src/Arcanum.Godot"), "Windows package"
@@ -66,6 +66,7 @@ def main() -> int:
     project = ROOT / PROJECT
     shutil.copyfile(ROOT / ICON, project / PROJECT_ICON)
     text_fonts.place(ROOT, project)
+    pad_kit.place(ROOT, project)
     GAME.parent.mkdir(parents=True, exist_ok=True)
     step("import", [str(godot), "--headless", "--path", str(project), "--import"], IMPORT_SECONDS, temp / "import.log")
     step("export", [str(godot), "--headless", "--path", str(project), "--export-release", PRESET, str(GAME)], EXPORT_SECONDS, temp / "export.log")

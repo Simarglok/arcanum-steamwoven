@@ -18,6 +18,7 @@ public partial class AreaMoviePanel : CanvasLayer, IMovieOutput
     private ImageTexture? _texture;
     // ARC-UI-3501: the still picture on the screen; the panel frees it when it goes.
     private Texture2D? _still;
+    private CanvasItem.TextureFilterEnum _stillFilter;
 
     public bool IsOpen => Visible;
 
@@ -62,9 +63,20 @@ public partial class AreaMoviePanel : CanvasLayer, IMovieOutput
     public void ShowStill(Texture2D picture, CanvasItem.TextureFilterEnum filter)
     {
         ClearStill();
-        _picture.TextureFilter = filter;
-        _picture.Texture = _still = picture;
+        (_still, _stillFilter) = (picture, filter);
+        RestoreStill();
     }
+
+    /// <summary>Puts the still shown before back on the screen after a movie; false when there is none.</summary>
+    public bool RestoreStill()
+    {
+        if (_still is null) return false;
+        (_picture.TextureFilter, _picture.Texture, _texture) = (_stillFilter, _still, null);
+        return true;
+    }
+
+    /// <summary>A black screen; a still is kept for <see cref="RestoreStill"/>.</summary>
+    public void Blacken() => (_picture.Texture, _texture) = (null, null);
 
     /// <summary>Takes the picture off; the screen stays black.</summary>
     public void ClearStill()

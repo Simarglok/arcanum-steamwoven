@@ -86,6 +86,24 @@ public partial class ViewerToolsApp
                 require(_mainMenu.Options!.Difficulty != difficulty, $"{look}: right changes the difficulty");
                 await press(JoyButton.DpadLeft);
                 require(_mainMenu.Options!.Difficulty == difficulty, $"{look}: left changes it back");
+                // The mark goes round the control in focus, on no other one and on no label; with the mouse in hand there is none.
+                var options = _mainMenuPanel._art;
+                for (var i = 0; i < _mainMenu.Controls.Count; i++)
+                {
+                    var (x, y) = AreaOptionsControlLayout.Place(i);
+                    require(_mainMenu.OptionsFocus == i && options.MarkedControl is { } mark && (mark.X, mark.Y) == (x - 5, y - 5), $"{look}: the mark is round the control {i}: {options.MarkedControl}");
+                    await press(JoyButton.DpadDown);
+                }
+                require(options.MarkedControl is null && options._hovered == 0, $"{look}: under the controls the label is lit alone: {options.MarkedControl}");
+                await press(JoyButton.DpadUp);
+                await Picture($"{(hd ? "hd" : "original")}-{rules}-options-pad");
+                await mouse();
+                require(options.MarkedControl is null, $"{look}: with the mouse no mark: {options.MarkedControl}");
+                foreach (var down in new[] { true, false }) GetViewport().PushInput(new InputEventKey { Keycode = Key.Up, PhysicalKeycode = Key.Up, Pressed = down });
+                await frames(2);
+                require(options.MarkedControl is not null, $"{look}: the keys have the mark too");
+                await press(JoyButton.LeftStick);
+                require(options.MarkedControl is not null, $"{look}: with the pad the mark is back");
                 await press(JoyButton.LeftShoulder);
                 require(_mainMenu.Page == AreaOptionsPage.Gamepad, $"{look}: LB turns the page: {_mainMenu.Page}");
                 await press(JoyButton.RightShoulder);

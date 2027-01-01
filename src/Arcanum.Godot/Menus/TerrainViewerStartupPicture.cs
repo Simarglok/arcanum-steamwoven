@@ -14,7 +14,7 @@ public partial class TerrainViewerApp
     // The next splash number, saved when the app closes (as the original saves its configuration at exit); null when no picture was picked.
     private protected int? _startupPictureNext;
     // ARC-UI-3507: the picture is on the screen; it stays until the start-up loading ends (TickMovies).
-    private protected bool _pictureShowing;
+    private protected bool _pictureShowing => _startup.PictureShowing;
     private protected StartupPictureCheck? _startupPictureForSelfTest;
     private protected string? _startupPictureShown;
 
@@ -63,7 +63,7 @@ public partial class TerrainViewerApp
         var filter = hd is not null ? CanvasItem.TextureFilterEnum.LinearWithMipmaps
             : OriginalCompositionFactor != 0 ? CanvasItem.TextureFilterEnum.Nearest : CanvasItem.TextureFilterEnum.Linear;
         _moviePanel!.ShowStill(texture, filter);
-        _pictureShowing = true;
+        _startup.PictureShown();
         _startupPictureShown = shown;
         GD.Print($"ARC-UI-3501 start-up picture {shown} art={(hd is null ? "original" : "hd")} number={counter} next={choice.NextCounter}");
         return true;

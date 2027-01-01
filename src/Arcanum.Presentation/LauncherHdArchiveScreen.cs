@@ -11,7 +11,8 @@ public enum LauncherHdArchiveState { Idle, Checking, Unpacking, Exchanging, Stop
 /// The host does the work and asks <see cref="Installed"/> what the game would read now. (ARC-DEV-6658)
 /// </summary>
 /// <param name="windows">Names the menu entry of the cloud program's own words.</param>
-public sealed class LauncherHdArchiveScreen(bool windows)
+/// <param name="linux">No program is named: there is none every system has.</param>
+public sealed class LauncherHdArchiveScreen(bool windows, bool linux = false)
 {
     /// <summary>So long without a byte the file is said to be waited for.</summary>
     public static readonly TimeSpan Patience = TimeSpan.FromSeconds(5);
@@ -158,6 +159,7 @@ public sealed class LauncherHdArchiveScreen(bool windows)
     }
 
     private string Offline => windows ? "In its folder choose \"Available offline\" (Google Drive) or \"Always keep on this device\" (OneDrive) and wait for the download."
+        : linux ? "Wait until your cloud program has the whole file here, or copy it into a folder of this device first."
         : "Download it in the Finder (\"Download Now\" or \"Available offline\") and wait until it is here.";
 
     private static string Describe(HdArchiveResult result) => result.Status switch

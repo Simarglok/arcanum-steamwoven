@@ -1,5 +1,7 @@
 # Arcanum Steamwoven
 
+![Banner: a town of dark inlaid wood with smoking chimneys, a clock tower and a red airship; the steam weaves itself into cloth in the sky. Beside it stands the name Arcanum Steamwoven.](assets/readme/banner.webp)
+
 A new engine for **Arcanum: Of Steamworks and Magick Obscura**, the 2001 role-playing game by Troika. It is written from
 scratch, it is open source, and it plays the game from your own copy of Arcanum.
 
@@ -18,6 +20,8 @@ cast, build, steal, trade, travel. You will also meet bugs and missing pieces, s
 This is an unofficial fan project. It is not affiliated with the owners of the game, and none of the game's files are here:
 without your own copy there is nothing to play.
 
+![A frame of the game: a street in Ashbury by day, with brick buildings, palms and street lamps, between the two bars of the original interface.](assets/readme/town-day.webp)
+
 ## What you can do in it
 
 - **Make a character**, or take one of the ready-made heroes. Backgrounds, levels, skills, Fate Points and automatic
@@ -32,10 +36,16 @@ without your own copy there is nothing to play.
 - **Watch and listen**: the original music, sounds, movies and ending slides.
 - **Save and load**, with a quick save.
 
+![A frame of the game: Tarant at night, with a look into a lit house with a library and a fire, and street lamps outside.](assets/readme/town-night.webp)
+
+![A frame of the game: trading with a villager: his goods at the left, what the hero wears at the right, and his price in words.](assets/readme/trade.webp)
+
+These three pictures are frames of our own build, played with the mouse and without HD.
+
 ## What is missing
 
-- **The gamepad interface is new and still plain.** Nobody has played the whole game with it yet, and its finished pictures
-  [come last](https://github.com/Simarglok/arcanum-steamwoven/issues/6417).
+- **The gamepad interface is new, and most of it still looks plain.** Nobody has played the whole game with it yet. Its
+  [new look](#the-new-look) has begun with the play screen; the other screens [follow](https://github.com/Simarglok/arcanum-steamwoven/issues/6417).
 - **No multiplayer.** It comes [after the single-player game](https://github.com/Simarglok/arcanum-steamwoven/issues/3868).
 - **Saves of the original game do not load**, and you cannot choose another module, such as Vormantown.
 - **Small things differ from the original.** For example, a key ring cannot be picked up and objects
@@ -45,6 +55,41 @@ without your own copy there is nothing to play.
 
 The long and exact version is the [coverage matrix](docs/requirements/coverage.md): what works and what is left, requirement
 by requirement.
+
+## The new look
+
+The launcher and the gamepad interface are getting a look of their own, in two themes: **brass and dark wood**, and **thin brass on
+dark glass** for play at night. You will choose one, or **Auto**, which is dark while your device is in dark mode. The mouse
+interface stays that of the original.
+
+**What you have today:** the play screen of the gamepad is drawn in the new look, in wood, since 1 January 2027; an older build still
+shows it plain. Everything else in this section is a **design that is still being built**, and the words beside each picture say so.
+
+### The launcher
+
+The launcher starts the game, finds your Arcanum, and keeps the settings for the screen, the rules and new builds. Today it is plain
+grey. The pages and lines stay where they are; they get the wood or the glass, and the first page gets a town whose steam weaves
+itself into cloth. Both pictures below are **designs, not in a build yet**. It is built in four steps, and [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420) is the first.
+
+![Design, not in a build yet: the first page of the launcher in brass and dark wood, with the tabs Play, Screen, HD, Game and Advanced, a large brass Play button, a town under the list and the facts of the start at the right.](assets/readme/launcher-wood.webp)
+
+![Design, not in a build yet: the same page in thin brass on dark glass, where the town is etched with lit windows.](assets/readme/launcher-glass.webp)
+
+### The gamepad interface
+
+Pick up a gamepad and the screen changes: large texts, lists you walk through with the stick, and a line at the lower edge that names
+the buttons. It shows the signs of your own gamepad: Xbox, PlayStation, Steam Deck or Nintendo. Everything is put together from one
+kit of separate parts, so a panel can move or grow without being drawn anew, and a theme is only another set of the same parts.
+
+![A frame of the game: the play screen for the gamepad in brass and dark wood at the railway station of Ashbury, with health, fatigue, gold, the quick slots and the button prompts over the world.](assets/readme/play-wood.webp)
+
+![A frame of the game with the theme that cannot be chosen yet: the same place and the same screen in thin brass on dark glass.](assets/readme/play-glass.webp)
+
+The first picture is the play screen as it is now. The second is the same program with the glass, which
+[cannot be chosen yet](https://github.com/Simarglok/arcanum-steamwoven/issues/7029). The bag, the character, the talks and the other screens are next ([#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417)).
+
+**[More pictures of the new look](docs/player/new-look.md)**: the other pages of the launcher, more screens for the gamepad, the
+pictures for your Steam library and how the kit of parts is made.
 
 ## Two sets of rules
 

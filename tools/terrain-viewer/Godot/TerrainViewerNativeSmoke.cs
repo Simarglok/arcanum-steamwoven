@@ -13,7 +13,7 @@ public partial class ViewerToolsApp
     private protected override bool RunToolCommand(IReadOnlyList<string> arguments)
     {
         if (RunWorldSettingsTest(arguments)) return true;
-        if (!arguments.Contains("--self-test", StringComparer.Ordinal)) return false;
+        if (!arguments.Contains("--self-test", StringComparer.Ordinal)) { ArmStartScreenStage(); return false; }
         TerrainViewerSelfTest.Run(this);
         return true;
     }
@@ -132,6 +132,8 @@ public partial class ViewerToolsApp
                         if (only?.Contains("pad-choice") == true) await RunPadChoiceStageAsync();
                         // Only when named, a whole turn-based fight with a simulated pad in both rule modes, normal and fast (--hero, a map with a monstrous NPC).
                         if (only?.Contains("pad-start") == true) await RunPadStartStageAsync();
+                        // Only when named, every frame drawn from the start to the first main menu (start map, with --main-menu true; the stage begins before the start).
+                        if (only?.Contains("start-screen") == true) await RunStartScreenStageAsync();
                         if (only?.Contains("pad-turn") == true) await RunPadTurnStageAsync();
                         // Only when named, foes whom a companion or the walls cover, with a simulated pad (--hero, the Crash Site cave).
                         if (only?.Contains("pad-covered") == true) await RunPadCoveredStageAsync();

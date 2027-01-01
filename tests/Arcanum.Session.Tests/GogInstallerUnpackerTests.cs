@@ -285,6 +285,7 @@ public sealed class GogInstallerUnpackerTests
         if (OperatingSystem.IsWindows()) Assert.Inconclusive("Everything above holds; the package folders are Unix paths, which are not full paths on Windows, and the game does not look there on Windows.");
         Assert.AreEqual(Path.Combine("/opt/homebrew/bin", "innoextract"), GogInstallerUnpacker.FindTool("", false, path => path == Path.Combine("/opt/homebrew/bin", "innoextract")),
             "a started application's short PATH still finds Homebrew's");
+        Assert.AreEqual(Path.Combine(first, ".local", "bin", "innoextract"), GogInstallerUnpacker.FindTool("", false, path => path.StartsWith(first, StringComparison.Ordinal), first), "a player's own folder, where the system takes nothing");
     }
 
     [TestMethod]

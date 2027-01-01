@@ -86,6 +86,9 @@ public partial class AreaMenuArtView : Control
     /// <summary>The gamepad is in hand: the light stays on the focused label. A pointer that only trembles takes the pad from nobody's hand, so it may not put the light out.</summary>
     internal bool PadInHand { get; set; }
 
+    /// <summary>A key moved the focus or acted on it last, not the mouse.</summary>
+    internal bool KeysInHand { get; set { if (field != value) { field = value; QueueRedraw(); } } }
+
     /// <summary>Lights the focused label again after the pointer had taken the light: the gamepad is in hand.</summary>
     internal void LightFocus() { _hovered = _focus; QueueRedraw(); }
 
@@ -335,6 +338,19 @@ public partial class AreaMenuArtView : Control
             }
         }
         _rings.Show(rings);
+        if (MarkedControl is { } marked) AreaFocusMark.Draw(this, marked, AreaFocusMark.Sharp);
+    }
+
+    /// <summary>The place of the mark round the options control in focus; null with the mouse in hand or on a label. The lit label alone is red beside values that are always red.</summary>
+    internal (int X, int Y, int Width, int Height)? MarkedControl
+    {
+        get
+        {
+            if (!(PadInHand || KeysInHand) || _controlArt is not { } art || _controlFocus < 0 || _controlFocus >= _controls.Count) return null;
+            const int around = 5;
+            var ((x, y), plate) = (AreaOptionsControlLayout.Place(_controlFocus), art.Backgrounds[AreaOptionsControlLayout.Background(_controls[_controlFocus].Kind)]);
+            return (x - around, y - around, plate.GetWidth() + 2 * around, plate.GetHeight() + 2 * around);
+        }
     }
 
     /// <summary>A one-pass text (the controls' fonts have flag 0x10 only: no shadow, 0x8, and the cover blend, MW31).</summary>
