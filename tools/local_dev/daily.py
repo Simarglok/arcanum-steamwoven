@@ -466,6 +466,32 @@ class Daily:
         return code == 0
 
 
+def data_report_step() -> Step:
+    """ARC-DEV-6953: the weekly report of the working data; the command itself knows whether one is due."""
+    return Step("data-report", ("./arcanum", "local-audit", "--weekly"), minutes=CHECK_MINUTES)
+
+
+def data_report(output: Path, environ: dict[str, str], runner: Runner) -> None:
+    """Runs after the day's build, whatever it ended with, and never changes its result: a failed report is a warning. Its lines go under the
+    day's report."""
+    if run_queue.playing_state() is not None:  # it reads the whole working data; the next daily makes it
+        return
+    step, logs = data_report_step(), output / "logs" / "daily"
+    log = logs / f"{step.name}.log"
+    try:
+        logs.mkdir(parents=True, exist_ok=True)
+        code = runner(step.command, package.ROOT, dict(environ), log, step.minutes)
+        lines = log.read_text(encoding="utf-8", errors="replace").splitlines() if log.is_file() else []
+        if code != 0:
+            lines = [f"WARNING: no weekly data report (exit {code}, log {log}); the day's result stands", *(f"  {line}" for line in lines[-3:])]
+        for line in lines:
+            say(line)
+        with (logs / "report.txt").open("a", encoding="utf-8") as report:
+            report.write("".join(f"{line}\n" for line in lines))
+    except (OSError, package.PackageError) as error:  # also a stop signal: the build is over, and the runner has ended the step
+        say(f"WARNING: no weekly data report ({error}); the day's result stands")
+
+
 def waiting_release(output: Path) -> bool:
     """Whether both installed packages are the daily's own and of one commit, so that they may be published (the release step knows whether they are)."""
     commits = {packaged_commit(output / platform.folder) for platform in package.PLATFORMS.values()}
@@ -541,7 +567,7 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
         return PASS
     if dry_run:
         for step in [*check_steps(python), viewer_step(), data_step(), smoke_step(), export_step(Path("<new folder>"), Path("<temporary folder>")),
-                     *(package_step(key, commit, "<map smoke result>") for key in package.PLATFORMS), release_step()]:
+                     *(package_step(key, commit, "<map smoke result>") for key in package.PLATFORMS), release_step(), data_report_step()]:
             print(f"{step.name} [{step.environment} environment] {smoke.shown(step.command)}")
         say(f"dry run: would check out {commit[:10]} into a fresh worktree and run the steps above there; logs and "
             f"report in {output / 'logs' / 'daily'}")
@@ -809,8 +835,11 @@ def run(args: argparse.Namespace) -> int:
         root = package.main_checkout()
         handle = lock(root) if not args.dry_run else None
         try:
-            return daily(root=root, output=root / "artifacts" / "packages", fetch=not args.no_fetch, force=args.force,
-                         keep_work=args.keep_work, dry_run=args.dry_run)
+            output = root / "artifacts" / "packages"
+            code = daily(root=root, output=output, fetch=not args.no_fetch, force=args.force, keep_work=args.keep_work, dry_run=args.dry_run)
+            if not args.dry_run:
+                data_report(output, dict(os.environ), run_logged)
+            return code
         finally:
             if handle is not None:
                 os.close(handle)

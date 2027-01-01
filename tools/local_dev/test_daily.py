@@ -297,7 +297,7 @@ class DailyTests(unittest.TestCase):
     def test_a_passing_day_checks_smokes_and_packages_the_same_commit_in_a_removed_worktree(self) -> None:
         self.assertEqual(self.run_daily(), daily.PASS)
         self.assertEqual(self.names(), ["dotnet", "dat-probe", "oracle", "local-dev", "docs-check", "self-test", "viewer-tests", "data-checks", "smoke", "export-gates",
-                                        "package-mac", "package-win", "release"])
+                                        "package-mac", "package-win", "release", "data-report"])
         commands = {name: command for name, command, *_ in self.calls}
         self.assertEqual(commands["dotnet"][:4], ("./arcanum", "run", "--kind", "dotnet"))
         self.assertIn("--locked-mode", commands["dotnet"][-1])
@@ -494,7 +494,7 @@ class DailyTests(unittest.TestCase):
             self.run_daily(dry_run=True)
         lines = [line.split()[0] for line in printed.getvalue().splitlines() if "environment]" in line]
         self.assertEqual(lines, ["dotnet", "dat-probe", "oracle", "local-dev", "docs-check", "self-test", "viewer-tests", "data-checks", "smoke", "export-gates", "package-mac",
-                                 "package-win", "release"])
+                                 "package-win", "release", "data-report"])
 
     def test_failed_smokes_make_no_package_and_the_report_names_each_with_its_log(self) -> None:
         self.write_build("macos", "0" * 40)
@@ -1012,6 +1012,62 @@ class LauncherTests(unittest.TestCase):
         queued.assert_not_called()
         args = project["parser"]().parse_args(["daily", "--dry-run", "--force", "--no-fetch", "--keep-work"])
         self.assertEqual((args.dry_run, args.force, args.no_fetch, args.keep_work), (True, True, True, True))
+
+
+class DataReportTests(unittest.TestCase):
+    """ARC-DEV-6953: the weekly data report runs after the day and never changes its result."""
+
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name).resolve()
+        self.output = self.root / "artifacts/packages"
+        self.report = self.output / "logs/daily/report.txt"
+        self.playing = mock.patch.object(daily.run_queue, "playing_state", return_value=None).start()
+        self.addCleanup(mock.patch.stopall)
+
+    def make(self, code: int, text: str) -> str:
+        def runner(command, cwd, environment, log, minutes) -> int:
+            self.assertEqual((command, minutes), (("./arcanum", "local-audit", "--weekly"), daily.CHECK_MINUTES))
+            log.write_text(text)
+            return code
+        with redirect_stdout(io.StringIO()):
+            daily.data_report(self.output, {}, runner)
+        return self.report.read_text()
+
+    def test_its_lines_go_under_the_days_report(self) -> None:
+        self.report.parent.mkdir(parents=True)
+        self.report.write_text("RESULT PASS\n")
+        self.assertEqual(self.make(0, "DATA-REPORT x\nWARNING: only 1 GB\n"), "RESULT PASS\nDATA-REPORT x\nWARNING: only 1 GB\n")
+
+    def test_a_failed_report_is_a_warning(self) -> None:
+        text = self.make(1, "a\nb\nc\nDATA-REPORT FAIL: x\n")
+        self.assertTrue(text.startswith("WARNING: no weekly data report (exit 1, "))
+        self.assertTrue(text.endswith("  DATA-REPORT FAIL: x\n"))
+
+    def test_a_stop_or_an_error_is_a_warning_too(self) -> None:
+        for error in (package.PackageError("stopped by signal 15"), OSError("disk full")):
+            with redirect_stdout(io.StringIO()) as out:
+                daily.data_report(self.output, {}, mock.Mock(side_effect=error))
+            self.assertIn("WARNING: no weekly data report", out.getvalue())
+
+    def test_it_waits_while_the_owner_plays(self) -> None:
+        self.playing.return_value = {}
+        runner = mock.Mock()
+        daily.data_report(self.output, {}, runner)
+        runner.assert_not_called()
+
+    def test_the_command_keeps_the_days_exit_code_and_a_dry_run_makes_no_report(self) -> None:
+        args = mock.Mock(print_launchd=False, no_fetch=True, force=False, keep_work=False)
+        for dry_run, code in ((False, daily.FAIL), (False, daily.PASS), (True, daily.PASS)):
+            handle = os.open(os.devnull, os.O_RDONLY)
+            with mock.patch.object(daily.package, "main_checkout", return_value=self.root), mock.patch.object(daily, "lock", return_value=handle), \
+                    mock.patch.object(daily, "daily", return_value=code), mock.patch.object(daily, "data_report") as made, mock.patch.object(daily.signal, "signal"):
+                args.dry_run = dry_run
+                self.assertEqual(daily.run(args), code)
+            self.assertEqual(made.call_count, 0 if dry_run else 1)
+            if dry_run:
+                os.close(handle)
 
 
 if __name__ == "__main__":
