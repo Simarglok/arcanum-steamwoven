@@ -112,8 +112,7 @@ rule modes in what is paid. What is told before the cast has a switch since ARC-
 
 ## Not ready
 
-- The run (MT9a) charges BEGIN and MAINTAIN through these rules. The character sheet's spells page (ARC-MAGIC-008) shows
-  `CastCost` and `MaintainCost` in its hints, as the original's text bar does. The casting UI (MT20a-2) and the AI (I8) will show
-  and weigh `CastCost`.
+- The run (MT9a) charges BEGIN and MAINTAIN through these rules. The windows show `ToldCost` and
+  `MaintainCost`; the AI weighs `CastCost`.
 - The charge-cell amounts and refusals are the technology lane's (TC1), implemented by ARC-TECHNOLOGY-007 ([charge cells](charge-cell-runtime.md)); this slice defines only the port and its place.
 - Reflection's use of the last cost is MT10's (MG15). The recharge event is built (ARC-MAGIC-2371, above).

@@ -62,7 +62,7 @@ public static class SpellCostRules
     /// <summary>Whether the casting animation's check tests a run at all: not for a free run, nor without a source.</summary>
     public static bool PreAnimationChecked(bool freeRun, bool hasSource) => !freeRun && hasSource;
 
-    /// <summary>The cost the spell UI shows and the AI weighs: <paramref name="cost"/> doubled for a dwarf (any object with
+    /// <summary>The cost the original's spell UI shows and the AI weighs: <paramref name="cost"/> doubled for a dwarf (any object with
     /// that race), then halved toward zero when the spell's college (spell / 5, for any spell number) is the mastered one.</summary>
     [OriginalFunction(0x4B1660, OriginalFunctionScope.Partial)]
     public static int CastCost(int cost, int spell, SpellCaster caster)

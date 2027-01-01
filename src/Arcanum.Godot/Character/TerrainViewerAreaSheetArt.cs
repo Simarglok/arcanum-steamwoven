@@ -75,8 +75,8 @@ public partial class TerrainViewerApp
     {
         if (_gameBarContent is not { } content || _areaSession is null) return null;
         AdoptSpellData();
-        // The hover writes the entry again on every pointer move (ML2): its texts are built once a spell and session revision. The amount is asked each time: the ground under the hero moves it without a revision.
-        var key = (_areaSession.Version.Revision, _spellData);
+        // The hover writes the entry again on every pointer move (ML2): its texts are built once a spell, session revision and rules (their change moves no revision). The amount is asked each time: the ground under the hero moves it without a revision.
+        var key = (_areaSession.Version.Revision, _areaSession.Rules, _spellData);
         if (_sheetSpellEntryKey != key) { _sheetSpellEntries.Clear(); _sheetSpellEntryKey = key; }
         if (!_sheetSpellEntries.TryGetValue(spell, out var hint))
         {
@@ -88,7 +88,7 @@ public partial class TerrainViewerApp
     }
 
     private readonly Dictionary<int, AreaMessageEntry> _sheetSpellEntries = [];
-    private (long Revision, AreaSpellDataLoad? Data) _sheetSpellEntryKey;
+    private (long Revision, GameRules? Rules, AreaSpellDataLoad? Data) _sheetSpellEntryKey;
 
     /// <summary>ARC-UI-078: the text of a + or − press. The art look shows the original's <c>charedit.mes</c> refusal (17..39, <see cref="AreaSheetRefusals"/>)
     /// in the message window and nothing for a success or a silent refusal (empty); the diagnostic window keeps the project's words.</summary>

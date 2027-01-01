@@ -43,18 +43,18 @@ internal interface IViewerPadSpellsHost
 internal sealed class ViewerPadSpells(ViewerScene scene, IViewerPadSpellsHost client, PadMeasure measure) : IPadSpellsPort
 {
     private const string Icon = "spell icon ";
-    private ((ObjectMark, GameSessionVersion, int, SpellData?) For, AreaSpellsPageView? Book)? _book;
+    private ((ObjectMark, GameSessionVersion, GameRules, int SpellCollege, SpellData? SpellData) For, AreaSpellsPageView? Book)? _book;
 
     /// <summary>The number of the interface picture a name of this class stands for; null for the name of a thing.</summary>
     public static int? IconOf(string picture) => picture.StartsWith(Icon, StringComparison.Ordinal) ? int.Parse(picture.AsSpan(Icon.Length), CultureInfo.InvariantCulture) : null;
 
-    // Asked several times a frame, and it changes only with the session.
+    // Asked several times a frame, and it changes only with the session and the rules, whose change moves no version.
     public AreaSpellsPageView? Book
     {
         get
         {
             if (scene.Session is not { } session) return null;
-            var stamp = (ObjectMark.Of(session), session.Version, client.SpellCollege, client.SpellData);
+            var stamp = (ObjectMark.Of(session), session.Version, session.Rules, client.SpellCollege, client.SpellData);
             if (_book is not { } known || !known.For.Equals(stamp)) _book = known = (stamp, AreaSpellsPage.Build(session, stamp.SpellData, stamp.SpellCollege));
             return known.Book;
         }
