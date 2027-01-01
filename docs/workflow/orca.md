@@ -306,8 +306,8 @@ How the coordinator runs a [group or a stack that merges as one](tasks.md#groups
 
 How the coordinator runs a [train](tasks.md#trains): 4 to 6 reviewed tasks of any topic that wait for the merge turn.
 
-- It picks them from the line and from the lanes whose review has passed, leaves out the hero's walk, clicks on the
-  world and the save schema, and sends each worker one message: who joins, which issues, branches and reviewed heads ride.
+- It picks them from the line and from the lanes whose review has passed, leaves out what
+  [always merges alone](tasks.md#trains), and sends each worker one message: who joins, which issues, branches and reviewed heads ride.
 - The joining worker is the first in the line, or a new task worker when that one has other work left. The
   other workers leave the line, start no full set, finish by `/arc-group-finish` and report "waits for the joined PR".
 - Release, repair and cards are those of a [group](#groups-and-joined-stacks), but a task whose fault turns a check red leaves at
