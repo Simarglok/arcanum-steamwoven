@@ -76,7 +76,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     {
         AdoptSpellData();
         return PadSheetSession is not { } session ? null
-            : _sheetNpc is { } person ? person.Spells(_spellData?.Data, college, session.AutoLevel?.SpellWillpower ?? AutoLevelRules.DefaultSpellWillpower, session.Rules.Interface.MasteredSpellCostToldShort) : AreaSpellsPage.Build(session, _spellData?.Data, college);
+            : _sheetNpc is not null ? NpcSpells(college) : AreaSpellsPage.Build(session, _spellData?.Data, college);
     }
     AreaNpcSheetPages? IViewerPadSheetHost.SheetPerson => _sheetNpc;
     AreaCharacterSheetTexts IViewerPadSheetHost.SheetTexts => _sheetArtContent?.Texts ?? NoSheetTexts;

@@ -64,32 +64,32 @@ public partial class TerrainViewerApp
 
     /// <summary>The pointer over a part of the sheet writes that part's text to the message window (the exe's 0x550750, type 6); leaving takes it
     /// away. A refusal is a message (type 4).</summary>
-    private void SheetHoverEntry(AreaMessageEntry? entry)
+    private protected void SheetHoverEntry(AreaMessageEntry? entry)
     {
         if (entry is not null) PostMessage(entry, "sheet hover", ofPointer: true);
         else { _messageLog.ClearHover(); _gameBarPanel?.MessageLog.Render(); }
     }
 
     /// <summary>ARC-UI-077: the spells page's hover entry for a spell 0..79: the spell hint the hotkey bar shows (the college's icon, the name, the
-    /// minimum willpower, the cost with the maintenance, the description), or null without the game bar's texts (the page then writes the name).</summary>
+    /// minimum willpower, the cost with the maintenance as the one whose sheet is open pays them (SG2), the description), or null without the game bar's texts (the page then writes the name).</summary>
     private protected AreaMessageEntry? SheetSpellEntry(int spell)
     {
         if (_gameBarContent is not { } content || _areaSession is null) return null;
         AdoptSpellData();
         // The hover writes the entry again on every pointer move (ML2): its texts are built once a spell, session revision and rules (their change moves no revision). The amount is asked each time: the ground under the hero moves it without a revision.
-        var key = (_areaSession.Version.Revision, _areaSession.Rules, _spellData);
+        var key = (_areaSession.Version.Revision, _areaSession.Rules, _spellData, _sheetNpc);
         if (_sheetSpellEntryKey != key) { _sheetSpellEntries.Clear(); _sheetSpellEntryKey = key; }
         if (!_sheetSpellEntries.TryGetValue(spell, out var hint))
         {
             var data = _spellData?.Data;
-            _sheetSpellEntries[spell] = hint = AreaHoverDescriptions.SpellHint(spell, AreaHoverDescriptions.SpellRow(_areaSession, data, spell), data, content.Texts);
+            _sheetSpellEntries[spell] = hint = AreaHoverDescriptions.SpellHint(spell, _sheetNpc is null ? AreaHoverDescriptions.SpellRow(_areaSession, data, spell) : NpcSpells(spell / AreaSpellsPage.Ranks)?.Spells[spell % AreaSpellsPage.Ranks], data, content.Texts);
         }
-        // The panel shows the sheets of others too, and the number is the hero's.
+        // The amount is a question about the hero only; the sheet of another tells none.
         return _sheetNpc is null ? hint with { Amount = SpellHintAmount(spell) } : hint;
     }
 
     private readonly Dictionary<int, AreaMessageEntry> _sheetSpellEntries = [];
-    private (long Revision, GameRules? Rules, AreaSpellDataLoad? Data) _sheetSpellEntryKey;
+    private (long Revision, GameRules? Rules, AreaSpellDataLoad? Data, AreaNpcSheetPages? Npc) _sheetSpellEntryKey;
 
     /// <summary>ARC-UI-078: the text of a + or − press. The art look shows the original's <c>charedit.mes</c> refusal (17..39, <see cref="AreaSheetRefusals"/>)
     /// in the message window and nothing for a success or a silent refusal (empty); the diagnostic window keeps the project's words.</summary>

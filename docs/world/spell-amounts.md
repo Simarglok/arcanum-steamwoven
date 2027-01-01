@@ -51,7 +51,7 @@ aptitude without a revision of the session.
    does not change with the aptitude: Shield of Protection "Resistances: +33 (max 50)", Body of Stone "Resists damage: at least 50".
 3. Nothing for a spell that raises the dead or brings a creature, and for one without a number: its description tells it.
 
-A companion's sheet, and that of anybody else, tells no number: the question is about the hero. Neither does a spell beyond the eighty on a hotkey of an item,
+On a companion's sheet, and that of anybody else, the cost and the upkeep in the hint are those of the one it shows, as in the original ([R6959](../research/ledger/ARC-UI-6959.md)); it tells no number: the question is about the hero. Neither does a spell beyond the eighty on a hotkey of an item,
 whose name can fill the line.
 
 What stands on the page of the gamepad only: further effects, the share of the difficulty, creatures. A hotkey of a held item's spell asks for

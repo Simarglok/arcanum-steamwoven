@@ -155,7 +155,7 @@ public partial class TerrainViewerApp
     // ARC-UI-1791: the stored portrait the NPC sheet just built shows in its slot (null: the icon or nothing).
     private int? _sheetNpcPortrait;
 
-    private AreaSpellsPageView? NpcSpells() => _sheetNpc?.Spells(_spellData?.Data, _sheetCollege, _areaSession!.AutoLevel?.SpellWillpower ?? AutoLevelRules.DefaultSpellWillpower, _areaSession.Rules.Interface.MasteredSpellCostToldShort);
+    private AreaSpellsPageView? NpcSpells(int? college = null) => _sheetNpc?.Spells(_spellData?.Data, college ?? _sheetCollege, _areaSession!.AutoLevel?.SpellWillpower ?? AutoLevelRules.DefaultSpellWillpower, _areaSession.Rules.Interface.MasteredSpellCostToldShort);
 
     private void OpenNpcSheet(AreaConversationHost host, string entity, int speaker) =>
         OpenNpcSheet(() => BuildNpcSheet(host, entity, speaker), entity);
