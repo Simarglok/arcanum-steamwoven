@@ -9,7 +9,7 @@ the rule ([#7058](https://github.com/Simarglok/arcanum-steamwoven/issues/7058)).
 
 ## The choice
 
-Owner decision 2027-01-01, relayed by the coordinator: «Я бы сейчас оставил все 4, и версию A по умолчанию - она такая же как лаунчер. Перед установкой в Steam предпросмотр и выбор в лаунчере».
+Owner decision 2027-01-01, relayed by the coordinator and confirmed by the owner in the task's own session: «Я бы сейчас оставил все 4, и версию A по умолчанию - она такая же как лаунчер. Перед установкой в Steam предпросмотр и выбор в лаунчере».
 
 | Series | Idea | Where it lies |
 | --- | --- | --- |
