@@ -10,5 +10,17 @@
   "world": {
     "from": "ARC-GPAD-7030/prototype/art",
     "names": ["ground", "hero", "man"]
+  },
+  "signs": {
+    "from": "ARC-GPAD-7087/prototype/signs",
+    "names": ["travel", "insight", "air", "earth", "fire", "water", "force", "mind", "counter", "shape", "nature", "grave", "healing", "illusion", "calling", "time", "herbs", "chemistry", "electricity", "explosives", "guns", "machines", "smithing", "cures"]
+  },
+  "drawings": {
+    "from": "ARC-GPAD-7087/prototype/drawings",
+    "names": ["lamp", "paste", "pistol", "smoke", "axe", "vial", "revolver", "knife", "oil", "box", "hushed", "cell"]
+  },
+  "faces": {
+    "from": "ARC-GPAD-7030/prototype/art",
+    "names": ["face-hero"]
   }
 }

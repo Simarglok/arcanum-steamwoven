@@ -1,5 +1,6 @@
 // The checks of the prototype of the gamepad's interface, in headless Chrome without a package and without the game's art:
-//   node tools/pad_prototype/check.mjs [--only kit,library,styles,first,plates,pages,things,choice,hands]
+//   node tools/pad_prototype/check.mjs [--only kit,library,styles,first,plates,pages,things,sheets,choice,hands]
+//   node tools/pad_prototype/check.mjs --only styles,pages --scene rest,fate     styles and pages of these scenes alone
 //   node tools/pad_prototype/check.mjs --pictures FOLDER [--at MS,MS] [--art] [LINE ...]     pictures of choices at moments of the example; never into git
 //   node tools/pad_prototype/check.mjs --pace [--art] [LINE ...]                             frames a second over one whole example
 import { spawn } from 'node:child_process';
@@ -11,10 +12,10 @@ import { launch } from './browser.mjs';
 const here = dirname(fileURLToPath(import.meta.url)), given = process.argv.slice(2);
 const flag = name => { const i = given.indexOf(name); if (i < 0) return false; given.splice(i, 1); return true; };
 const value = name => { const i = given.indexOf(name); return i < 0 ? null : given.splice(i, 2)[1]; };
-const art = flag('--art'), pace = flag('--pace'), folder = value('--pictures'), at = value('--at'), only = value('--only')?.split(',');
+const art = flag('--art'), pace = flag('--pace'), folder = value('--pictures'), at = value('--at'), only = value('--only')?.split(','), one = value('--scene')?.split(',');
 // All of it: three browsers side by side, each with its own part.
 if (!folder && !pace && !only) {
-  const parts = ['kit,library,styles,pages', 'first,plates,choice,things', 'hands'].map(part => new Promise(done => { let said = ''; const run = spawn(process.execPath, [fileURLToPath(import.meta.url), '--only', part, ...(art ? ['--art'] : [])]); for (const s of [run.stdout, run.stderr]) s.on('data', d => said += d); run.on('close', code => done([code, said])); }));
+  const parts = ['kit,library,styles,pages', 'first,plates,choice,things', 'hands,sheets'].map(part => new Promise(done => { let said = ''; const run = spawn(process.execPath, [fileURLToPath(import.meta.url), '--only', part, ...(art ? ['--art'] : [])]); for (const s of [run.stdout, run.stderr]) s.on('data', d => said += d); run.on('close', code => done([code, said])); }));
   const all = await Promise.all(parts), bad = all.filter(([code]) => code !== 0).length;
   for (const [, said] of all) process.stdout.write(said.replace(/^PAD PROTOTYPE PASS\n/m, ''));
   console.log(bad ? `PAD PROTOTYPE FAIL in ${bad} of ${all.length} parts` : 'PAD PROTOTYPE PASS'); process.exit(bad ? 1 : 0);
@@ -28,7 +29,7 @@ const page = await launch({ flags: ['--allow-file-access-from-files'], ready: 'w
 const faults = [], fault = s => { faults.push(s); console.log('  FAULT ' + s); };
 const open = async (line = '') => { await page.run('setTimeout(() => location.href = "about:blank"), 0');      // asked for, not done at once: the answer would be lost with the page
   await page.until('location.href === "about:blank"'); await page.open(url(line)); if (!(await page.run('!!window.ready'))) throw new Error(await page.run('document.querySelector("#bad").textContent')); };
-const want = name => !only || only.includes(name);
+const want = name => !only || only.includes(name), mine = ids => one ? ids.filter(id => one.includes(id)) : ids;
 
 // ---- every picture of the game is named for the script that brings it, every part of the kit and every colour can be had
 async function kit() {
@@ -41,7 +42,7 @@ async function kit() {
 
 // ---- every style of every element, with its finishes and variants, in both themes and every motion, over the whole example
 async function styles() {
-  const ids = await page.run('PadPrototype.scenes.map(s => s.id)'), said = [];
+  const ids = mine(await page.run('PadPrototype.scenes.map(s => s.id)')), said = [];
   for (const id of ids) {
     await open(`#${id}:`);
     const r = await page.run(`(() => {
@@ -130,7 +131,7 @@ async function plates() {
 }
 
 // ---- the library itself, with a page made for it that uses what no scene may use yet: tabs, parts, a long list, things in a grid, bars, lamps, a held button, the sticks
-const PROBE = `PadPrototype.page({
+const PROBE = `PadPrototype.scenes.splice(PadPrototype.scenes.findIndex(s => s.id === 'logbook'), 1); PadPrototype.page({
   id: 'logbook', title: 'Probe', tab: true, elements: [['look', 'Look']], numbers: { sets: { one: { name: 'One', theme: 'wood', motion: 'full', look: '1' } }, look: { 1: { name: 'Plain' } }, loop: { length: 4000, parts: [[0, 'All']], focus: { look: [[0, 4000]] } } },
   steps: [[200, 'down'], [500, 'right'], [1000, 'X', 700], [2000, { right: [1, 0] }, 400], [2600, 'RT'], [3000, 'RB']], begin: () => ({ part: 0, sorted: 0, lean: 0, gone: false, let: 0, mine: false }),
   draw(ui, s) {
@@ -167,7 +168,7 @@ async function library() {
 
 // ---- every page of the library, in the three sizes of text and on both screens: the example and chance. New scenes are measured by themselves
 async function pages() {
-  const ids = await page.run('PadPrototype.scenes.filter(s => s.sizes).map(s => s.id)'), said = [];
+  const ids = mine(await page.run('PadPrototype.scenes.filter(s => s.sizes).map(s => s.id)')), said = [];
   for (const id of ids) {
     await open(`#${id}:`);
     const r = await page.run(`(() => {
@@ -191,6 +192,10 @@ async function pages() {
   return said.join(', ');
 }
 
+// Buttons for the hand in the scene that is open, then what came of it.
+const play = async (what, buttons, code, right) => { const v = await page.run(`(() => { const r = proto.run; for (const b of ${JSON.stringify(buttons.split(' ').filter(Boolean))}) { const hold = b.endsWith('!'), k = b.replace('!', ''), t = r.now + 60; r.press(k, t); if (hold) r.update(t + 500, { left: [0, 0], right: [0, 0] }, 20); r.release(k, r.now + 40); r.update(r.now + 200, { left: [0, 0], right: [0, 0] }, 20); } const s = r.state; return ${code}; })()`); if (JSON.stringify(v) !== JSON.stringify(right)) fault(`${what}: ${JSON.stringify(v)} for ${JSON.stringify(right)}`); };
+const hand = async (id, line = '') => { await open(`#${id}:${line}`); await page.run('proto.setMode("hand"); proto.run.begin(proto.now, proto.st); 0'); }, there = id => page.until(`proto.scene.id === "${id}"`);
+
 // ---- the things: bags by chance (nothing over another, nothing lost by sorting or dividing, every thing in reach of every other), then what the four scenes do with them, with the free hand
 async function things() {
   await open(); const wrong = await page.run(`(() => { const PP = PadPrototype, all = Object.keys(PP.things), bad = new Set(); let seed = 11; const r = k => (seed = seed * 48271 % 2147483647) % k, sum = b => b.items.map(i => i.thing + i.count).sort().join();
@@ -199,9 +204,6 @@ async function things() {
       fine('added'); const P = b.items.map(i => ({ id: i.id, ...PP.cellBox(0, i) })), way = PP.walk(P), seen = new Set([P[0].id]), q = [P[0].id]; while (q.length) { const a = q.pop(); for (const d of ['up', 'down', 'left', 'right']) { const to = way(a, d); if (to && !seen.has(to)) { seen.add(to); q.push(to); } } } if (seen.size !== P.length) bad.add('a thing out of reach in bag ' + n);
       const was = sum(b); b.sort(); fine('sorted'); if (sum(b) !== was) bad.add('sorting loses a thing'); if (b.sort()) bad.add('a bag in order is sorted again'); const pile = b.items.find(i => i.count > 1); if (pile) { const c = b.count(pile.thing), d = b.divide(pile.id, 1); fine('divided'); if (b.count(pile.thing) !== c || d && d.count !== 1) bad.add('dividing loses a part'); } }
     return [...bad]; })()`); wrong.forEach(fault);
-  // Buttons for the hand in the scene that is open, then what came of it.
-  const play = async (what, buttons, code, right) => { const v = await page.run(`(() => { const r = proto.run; for (const b of ${JSON.stringify(buttons.split(' ').filter(Boolean))}) { const hold = b.endsWith('!'), k = b.replace('!', ''), t = r.now + 60; r.press(k, t); if (hold) r.update(t + 500, { left: [0, 0], right: [0, 0] }, 20); r.release(k, r.now + 40); r.update(r.now + 200, { left: [0, 0], right: [0, 0] }, 20); } const s = r.state; return ${code}; })()`); if (JSON.stringify(v) !== JSON.stringify(right)) fault(`${what}: ${JSON.stringify(v)} for ${JSON.stringify(right)}`); };
-  const hand = async id => { await open(`#${id}:`); await page.run('proto.setMode("hand"); proto.run.begin(proto.now, proto.st); 0'); }, there = id => page.until(`proto.scene.id === "${id}"`);
   await hand('bag'); await play('RS takes the rifle up, B lays it back', 'RS down B', '[s.lift, s.bag.find("rifle0").y, r.focused]', [null, 0, 'bag rifle0']); await play('it cannot lie on another', 'RS down A', '[!!s.lift, r.said.text]', [true, 'In the way: Leather Armour']); await play('down to free cells', 'B RS down down down down down down down down down down down A', '[s.lift, s.bag.find("rifle0").y]', [null, 11]);
   await page.run('proto.run.begin(proto.now, proto.st); proto.run.focus("bag gold7"); proto.run.look(); 0'); await play('a pile is divided', 'X down A A', '[s.bag.items.filter(i => i.thing === "gold").map(i => i.count), r.top.name]', [[180, 180], 'page']); await play('LS held puts in order', 'LS!', '[r.said.text, s.bag.count("gold")]', ['Your bag is in order', 360]);
   await page.run('proto.run.begin(proto.now, proto.st); proto.run.focus("bag shield12"); proto.run.look(); 0'); await play('what is broken is not worn', 'A', '[s.worn.shield, !!s.bag.find("shield12")]', [null, true]); await play('a filter passes over the rest and keeps a focus that fits', 'RT RT RT', 'PadPrototype.things[s.bag.find(r.focused.slice(4)).thing].type', 'food');
@@ -211,6 +213,25 @@ async function things() {
   await page.run('proto.run.press("View", proto.now); 0'); await there('bag'); await page.run('proto.run.press("View", proto.now); 0'); await there('play'); await page.run('proto.run.focus("trader"); proto.run.look(); proto.run.press("A", proto.now); proto.run.release("A", proto.now + 50); 0'); await there('trade'); await page.run('proto.run.press("B", proto.now); 0'); await there('play');
   await page.run('proto.run.focus("trader"); proto.run.look(); proto.run.press("A", proto.now); proto.run.update(proto.now + 500, { left: [0, 0], right: [0, 0] }, 20); proto.run.focus("more 3"); proto.run.press("A", proto.now); 0'); await there('search'); await play('the pocket is the one that was asked for', '', 's.kind', 'pocket'); await play('each attempt asks, the harmless answer first', 'A', '[r.top.name, r.focused]', ['ask', 'no']); await page.run('proto.run.press("left", proto.now); proto.run.press("A", proto.now); 0'); await there('play'); await play('the world tells what came of it', '', '!!r.said', true);
   return '250 bags, moving, dividing, sorting, buying, selling, searching, stealing, and the way between the scenes';
+}
+
+// ---- the pages of words and numbers, with the free hand: points, spells, building, resting, fate, the logbook and a long text
+async function sheets() {
+  const at = async id => page.run(`proto.run.focus(${JSON.stringify(id)}); proto.run.look(); 0`), pass = ms => page.run(`for (let t = 0; t < ${ms}; t += 20) proto.run.update(proto.run.now + 20, { left: [0, 0], right: [0, 0] }, 20); 0`);
+  await hand('character'); await at('stat 2'); await play('a point is given and taken back', 'A A X', '[s.v.stat[2], s.v.points]', [13, 2]); await play('it is not taken below what was there', 'X X', '[s.v.stat[2], s.v.points, r.top.name]', [12, 3, 'page']); await at('skill 2'); await play('a skill asks for its attribute', 'A', '[s.v.skill[2], r.said.text]', [3, 'The next step needs Dexterity 15']);
+  await at('stat 2'); await play('a step that carries another one is held', 'A A A', 's.v.points', 0); await play('no points, no step', 'A', '[s.v.stat[2], r.said.text]', [15, 'You have no points left']); await page.run('proto.run.state.v.points = 1; proto.run.state.kept.points = 4; 0'); await at('skill 2'); await play('the skill goes up with it', 'A', 's.v.skill[2]', 4); await at('stat 2'); await play('and holds it', 'X', '[s.v.stat[2], r.said.text]', [15, 'It cannot be taken back now: Melee needs Dexterity 15']);
+  await play('leaving asks, B stays', 'RB B', '[r.top.name, s.v.points, proto.scene.id]', ['page', 0, 'character']); await play('all of it is taken back', 'B down down A', '[s.v.stat[2], s.v.skill[2], s.v.points]', [12, 3, 4]); await there('play');
+  await hand('character', 'glass.full.2.4'); await play('a part, one subject at a time', 'RT RT down down A', '[r.focused, s.v.craft[2]]', ['subject craft 2', 3]); await play('a skill goes on a button', 'LT down down down down down X A', '[r.top.name, s.slots.some(b => b && b.name === "Pick pocket")]', ['page', true]);
+  await hand('spells'); await play('the focus on a college chooses it', 'left down right', '[s.college, r.focused]', [5, 'spell 25']); await play('what is not learned is not cast', 'A', 'r.said.text', 'You have not learned it'); await at('kept 1'); await play('a spell is kept no more', 'A', 's.kept.map(k => k.run)', [2]); await at('held 0'); await play('a spell of the staff on a button', 'Y A', 's.slots.filter(b => b && b.note === "Ember Staff").length', 1);
+  await page.run('proto.run.state.kept = [1, 2, 3].map(run => ({ run, n: 15 })); proto.run.look(); 0'); await at('college 3'); await play('no more spells than places', 'right down A', '[proto.scene.id, r.said.text]', ['spells', 'You can keep up no more spells']); await hand('spells', 'glass.full.2.4'); await play('the last known spell leads down to what is kept up', 'up down', 'r.focused.split(" ")[0]', 'spell'); await at('spell 70'); await play('from the end of the list', 'down', 'r.focused', 'kept 1');
+  await hand('schematics'); await play('the two parts become one thing', 'A', '[s.bag.charges, s.bag.steel, s.bag.lantern, r.said.text]', [1, 1, 2, 'You built Miner\u2019s Lantern']); await play('until a part is missing', 'A', '[s.bag.charges, s.bag.steel, r.focused]', [0, 0, 'sheet0 1']); await at('sheet0 1'); await play('a craft one does not know well', 'RT RT RT RT RT down down A', '[s.part, r.said.text]', [5, 'Your skill in Guns is too low']);
+  await hand('rest'); await play('eight hours begin', 'A', '[r.top.name, s.rest.goal]', ['passing', 8]); await pass(8 * 260); await play('and end by themselves', '', '[r.top.name, Math.floor(s.time), s.health, r.said.text]', ['page', 23, 30, 'You rested 8 hours']); await at('length 5'); await play('until morning', 'A', 's.rest.goal', 8); await pass(600); await play('B stops it at once', 'B', '[r.top.name, Math.floor(s.time), r.said.text]', ['page', 25, 'You stopped after 2 hours']); await at('length 7'); await play('there is nothing to heal', 'A', '[r.top.name, r.said.text]', ['page', 'You have no wounds']);
+  await hand('rest', 'glass.full.2.4.7'); await play('in a town seven lengths, and nothing heals', 'A', '[r.places.filter(p => p.id.startsWith("length")).length, s.where]', [7, '7']); await pass(8 * 260); await play('after waiting', '', '[s.health, r.said.text]', [22, 'You waited 8 hours']);
+  await hand('fate'); await at('fate 2'); await play('a fate is called, and taken back', 'A A', '[s.points, s.called]', [3, [5]]); await play('healing asks, and B leaves it', 'up up A B', '[r.top.name, s.points]', ['page', 3]); await play('healing takes a point for good', 'A left A', '[s.points, s.called]', [2, [5]]); await at('fate 3'); await play('no point, no fate', 'A down A down down A', '[s.points, s.called, r.said.text]', [0, [5, 3, 4], 'You have no fate points left']);
+  await hand('logbook', 'glass.full.2.4'); await play('what is done is hidden', 'X', 'r.places.filter(p => p.id.startsWith("part1")).length', 7); await play('an entry in large letters', 'A', 'r.top.name', 'large'); await play('and back', 'A LT', '[r.top.name, s.part]', ['page', 0]); await hand('logbook'); await play('as in the game A does nothing there', 'A X', '[r.top.name, s.hide]', ['page', false]);
+  await hand('reading'); await play('three lines, then a page', 'down RT', '[s.top === 3 + s.shown, s.spread]', [true, false]); await play('back to the beginning', 'LT LT', 's.top', 0); await hand('reading', 'glass.full.2.4'); await play('two pages turn', 'right', 's.top === s.shown', true); await play('the picture and back', 'X X', 's.picture', false);
+  await hand('bag'); await page.run('proto.run.focus(proto.run.places.find(p => p.id.startsWith("bag note")).id); proto.run.look(); proto.run.press("A", proto.now); 0'); await there('reading'); await play('the note from the bag', '', '[s.what, s.bag]', ['note', true]); await page.run('proto.run.press("B", proto.now); 0'); await there('bag');
+  return 'points, spells, building, resting, fate, the logbook, a long text';
 }
 
 // ---- the line of choice: every set and some old lines are read and written the same, it stays in the address, and it leads to its scene
@@ -282,7 +303,7 @@ try {
     }
   } else {
     await open(); if (!art && (await page.run('document.querySelector("#plain").hidden'))) fault('the page does not say that the game\'s pictures are left out');
-    for (const [name, check] of Object.entries({ kit, library, styles, first, plates, pages, things, choice, hands })) if (want(name)) { const t = Date.now(), before = faults.length, said = await check(); console.log(`${faults.length > before ? 'FAIL' : 'ok  '} ${name}: ${said} (${((Date.now() - t) / 1000).toFixed(1)} s)`); }
+    for (const [name, check] of Object.entries({ kit, library, styles, first, plates, pages, things, sheets, choice, hands })) if (want(name)) { const t = Date.now(), before = faults.length, said = await check(); console.log(`${faults.length > before ? 'FAIL' : 'ok  '} ${name}: ${said} (${((Date.now() - t) / 1000).toFixed(1)} s)`); }
   }
   for (const e of new Set(page.errors)) fault('error in the page: ' + e);
   for (const u of page.requests) if (/^https?:/.test(u)) fault('the page asks the network for ' + u);

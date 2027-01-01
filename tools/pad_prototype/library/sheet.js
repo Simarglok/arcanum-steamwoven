@@ -1,0 +1,71 @@
+/* The library, part 7: what the pages of words and numbers share (character, spells, schematics, rest, fate, logbook, reading): facts in rows, steps that are bought, the panel of what is open, signs and drawings, paper,
+   the plates that take a spell or a skill on a button. The signs and drawings of the game are brought by ./arcanum pad-prototype; without them simple ones are drawn here. */
+(() => {
+'use strict';
+const PP = window.PadPrototype, U = PP.Ui.prototype, M = PP.measures, { canvas } = PP;
+
+// ---- pictures
+const SIGNS = { travel: '#5d4a86', insight: '#4a4438', air: '#2f7d86', earth: '#6a4526', fire: '#96301f', water: '#24558a', force: '#7a641f', mind: '#1f7a55', counter: '#8a2a62', shape: '#5c5c60', nature: '#3f7a1c', grave: '#8a211c', healing: '#226a72', illusion: '#7d1f80', calling: '#3b2784', time: '#8a6420',
+  herbs: '#4b3f9a', chemistry: '#96302a', electricity: '#a07a24', explosives: '#7a2c26', guns: '#5a5654', machines: '#3b4a78', smithing: '#5f6164', cures: '#2f6468' };
+PP.shared.signs = { names: Object.keys(SIGNS), plain: () => Object.fromEntries(Object.entries(SIGNS).map(([n, col], i) => { const k = canvas(84, 84), c = k.getContext('2d'); c.translate(42, 42); c.fillStyle = '#8a6a34'; c.beginPath(); c.arc(0, 0, 40, 0, 7); c.fill(); c.fillStyle = col; c.beginPath(); c.arc(0, 0, 32, 0, 7); c.fill();
+  c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 5; c.beginPath(); for (let q = 0; q <= 3 + i % 5; q++) { const a = q * (2 + i % 3) * Math.PI * 2 / (3 + i % 5); c.lineTo(18 * Math.sin(a), -18 * Math.cos(a)); } c.stroke(); return [n, k]; })) };
+PP.shared.drawings = { names: ['lamp', 'paste', 'pistol', 'smoke', 'axe', 'vial', 'revolver', 'knife', 'oil', 'box', 'hushed', 'cell'], plain: () => Object.fromEntries(PP.shared.drawings.names.map((n, i) => { const k = canvas(640, 488), c = k.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, 640, 488); c.strokeStyle = '#6a4412'; c.lineWidth = 6; c.strokeRect(170, 110, 300, 268);
+  c.beginPath(); for (let q = 0; q < 4 + i % 4; q++) { c.moveTo(320, 244); c.lineTo(320 + 220 * Math.cos(q + i), 244 + 180 * Math.sin(q + i)); } c.stroke(); c.beginPath(); c.arc(320, 244, 60 + 6 * i, 0, 7); c.stroke(); return [n, k]; })) };
+PP.shared.faces = { names: ['face-hero'], plain: () => { const k = canvas(160, 160), c = k.getContext('2d'); c.fillStyle = '#7d8790'; c.fillRect(0, 0, 160, 160); c.fillStyle = '#2a2420'; c.fillRect(20, 122, 120, 38); c.fillStyle = '#c29a78'; c.beginPath(); c.ellipse(80, 78, 36, 48, 0, 0, 7); c.fill(); c.fillStyle = '#4a3420'; c.fillRect(42, 24, 76, 24); return { 'face-hero': k }; } };
+// A picture in a box, whole and in its middle. mix: how it lies on what is under it.
+U.image = function (name, x, y, w, h, { alpha = 1, mix = null } = {}) { const i = this.art[name]; if (!i) { if (this.dry) return; throw new Error('No picture ' + name); } this.paint(c => { const k = Math.min(w / i.width, h / i.height); c.globalAlpha *= alpha; if (mix) c.globalCompositeOperation = mix; c.drawImage(i, x + (w - i.width * k) / 2, y + (h - i.height * k) / 2, i.width * k, i.height * k); }); };
+
+// Rough paper of our own, drawn once: fibres and a darker edge. It stands for the sheets of the game.
+let paper = null;
+const sheet = () => { if (paper) return paper; paper = canvas(900, 700); const c = paper.getContext('2d'); let seed = 19; const r = () => (seed = seed * 48271 % 2147483647) / 2147483647; c.fillStyle = '#cdbb95'; c.fillRect(0, 0, 900, 700);
+  for (let i = 0; i < 5200; i++) { const x = r() * 900, y = r() * 700, a = r() * 7, l = 3 + r() * 13; c.strokeStyle = r() < .5 ? 'rgba(84,58,26,.075)' : 'rgba(255,246,220,.1)'; c.lineWidth = .6 + r(); c.beginPath(); c.moveTo(x, y); c.lineTo(x + l * Math.cos(a), y + l * Math.sin(a) * .5); c.stroke(); }
+  for (let i = 0; i < 26; i++) { const k = 26 - i; c.strokeStyle = `rgba(70,42,14,${.0045 * k})`; c.lineWidth = 2 * i + 2; c.strokeRect(0, 0, 900, 700); } return paper; };
+U.paper = function (x, y, w, h) { this.paint(c => { c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 14; c.shadowOffsetY = 4; c.drawImage(sheet(), x, y, w, h); }); };
+
+// ---- the sixteen colleges of five spells, how many of each the hero knows, and the eight crafts by their signs. All names are made up
+PP.colleges = [['travel', 'Travel', 1, 'Leap|Long Door|Open Way|Far Step|Gate', 'Ways through space: doors, distances and things that should be somewhere else.'], ['insight', 'Insight', 0, 'Sense Magick|Read the Past|Clear Eye|True Sight|Foretell', 'Seeing what is hidden, and what was.'], ['air', 'Air', 0, 'Gust|Choking Fog|Lift|Whirl|Storm Form', 'Wind, breath and height.'], ['earth', 'Earth', 2, 'Mudhold|Stone Skin|Wall of Sand|Quake|Rock Form', 'Stone and soil, slow and hard to move.'],
+  ['fire', 'Fire', 3, 'Light Touch|Burn|Wall of Fire|Ring of Fire|Ember Form', 'Light and heat. It asks for a strong will and leaves a mark on the ground.'], ['water', 'Water', 0, 'Cleanse|Rust|Hold of Ice|Drown|Tide Form', 'What flows, and what it takes along.'], ['force', 'Force', 3, 'Spark Lash|Ward|Shield Wall|Fan of Bolts|Unmake', 'Raw power, without a shape of its own.'], ['mind', 'Mind', 0, 'Calm|Daze|Command|Terror|Puppet', 'The thoughts of others, and how they bend.'],
+  ['counter', 'Counter', 0, 'Dampen|Unweave|Mirror|Seal|Null Field', 'Magick against magick.'], ['shape', 'Shape', 1, 'Swell|Dwindle|Change|Stiffen|Remake', 'Things and bodies that become other ones.'], ['nature', 'Nature', 0, 'Soothe the Beast|Tangle|Rain|Call of the Wild|Oak Form', 'Beasts, roots and weather.'], ['grave', 'Grave', 0, 'Wither|Sap|Speak with the Dead|Raise|Harvest', 'What is left when life goes.'],
+  ['healing', 'Healing', 2, 'Mend Flesh|Cure|Restore|Great Mending|Return', 'Flesh, blood and breath, put right again.'], ['illusion', 'Illusion', 0, 'Glimmer|Haze|Hide|Phantom|Vanish', 'What is not there, and looks as if it were.'], ['calling', 'Calling', 1, 'Call a Rat|Call a Hound|Call a Bear|Call an Ogre|Call a Fiend', 'Helpers from elsewhere, for as long as you hold them.'], ['time', 'Time', 0, 'Slow|Haste|Hold|Rewind|Stop', 'The pace of things, and of people.']]
+  .map(([id, name, known, spells, text]) => ({ id, name, known, spells: spells.split('|'), text }));
+PP.crafts = ['herbs', 'chemistry', 'electricity', 'explosives', 'guns', 'machines', 'smithing', 'cures'];
+
+// ---- words and numbers
+/* Rows of a name and its value with a thin line under each: [[name, value, role]]. What is too long for one line takes two. Gives back where the next thing can stand. */
+U.facts = function (x, y, w, rows, { size = M.row.text, rule = true } = {}) {
+  for (const [name, value, role = 'text'] of rows) { const p = this.line(size) + 2; if (this.wide(name, size) + this.wide(value, size, true) + 24 <= w) { this.text(name, x, y + p / 2, { size, role: 'quiet' }); this.text(value, x + w, y + p / 2, { size, role, heavy: true, align: 'right' }); y += p; }
+    else { y = this.lines(name, x, y, w, { size, role: 'quiet' }); for (const l of this.wrap(value, w, size, true)) { this.text(l, x + w, y + p / 2, { size, role, heavy: true, align: 'right' }); y += p; } } if (rule) this.rule(x, y, w); y += 3; }
+  return y;
+};
+// What changes: name, now, an arrow, then. The new value is the strong one.
+U.becomes = function (x, y, w, rows) { for (const [name, now, then] of rows) { const p = this.line() + 2, a = this.wide(then, M.row.text, true), two = this.wide(name) + this.wide(now) + a + 74 > w, m = () => y + p / 2; if (two) y = this.lines(name, x, y, w, { role: 'quiet' }); else this.text(name, x, m(), { role: 'quiet' });
+  this.text(now, x + w - a - 46, m(), { align: 'right', role: 'quiet' }); this.paint(c => { const q = x + w - a - 23, k = m(); c.fillStyle = this.role('quiet'); c.beginPath(); c.moveTo(q - 6, k - 7); c.lineTo(q + 7, k); c.lineTo(q - 6, k + 7); c.fill(); }); this.text(then, x + w, m(), { heavy: true, align: 'right' }); y += p; this.rule(x, y, w); y += 3; } return y; };
+/* Steps of a skill, a craft or a college in the width w: had, bought now and not kept yet (the colour of what will be taken, and higher), not there. next: the one that would come shows faintly. */
+U.steps = function (x, middle, w, n, had, now = 0, { next = false, fresh = 1 } = {}) { const gap = 5, one = (w - gap * (n - 1)) / n; for (let i = 0; i < n; i++) { const a = x + i * (one + gap), plan = i >= had && i < had + now, h = plan ? 16 : 10, last = plan && i === had + now - 1; this.bar(a, middle - h / 2, one, i < had ? 1 : plan ? (last ? fresh : 1) : 0, plan ? 'taken' : 'text', h); if (next && i === had + now) this.paint(c => { c.strokeStyle = this.role('taken'); c.lineWidth = 2; c.strokeRect(a + 1, middle - 7, one - 2, 14); }); } };
+/* The panel of what is open. draw(x, y, w) says where it ends; the words get smaller before they run out of the panel. foot(x, y, w): what stands at the lower edge, gives back where it ends. */
+U.story = function (box, draw, { foot = null, side = 30, top = 24, least = 1, bare = false } = {}) {
+  if (!bare) this.panel(box.x, box.y, box.w, box.h); const x = box.x + side, w = box.w - 2 * side, high = box.h - top - 22;
+  this.fitted(high, () => { let low = 0; if (foot) { const log = PP.log, dry = this.dry, places = this.places; PP.log = null; this.dry = true; this.places = []; low = foot(x, 0, w); PP.log = log; this.dry = dry; this.places = places; } const end = draw(x, box.y + top, w, box.y + top + high - low - (foot ? 14 : 0)); if (foot) foot(x, box.y + top + high - low, w); return end - box.y - top + low + (foot ? 14 : 0); }, least);
+};
+// Title and the quiet line under it, as every panel begins; sign: a picture before them.
+U.heading = function (title, under, x, y, w, { sign = null, role = 'title' } = {}) { const d = sign ? 76 : 0; if (sign) this.image(sign, x, y, 62, 62); const end = this.lines(title, x + d, y, w - d, { size: M.title, heavy: true, role, most: 2 }); return Math.max(under ? this.lines(under, x + d, end, w - d, { role: 'quiet' }) : end, sign ? y + 66 : 0) + 10; };
+
+// ---- a spell or a skill on one of the ten buttons: the plates the page Inventory has for things. what: { name, note, sign }
+const BUTTONS = ['X', 'Y', 'RB', 'RT', 'X', 'Y', 'RB', 'RT', 'A', 'B'], SPOTS = [[0, 1], [1, 0], [0, 0], [2, 0], [0, 1], [1, 0], [0, 0], [2, 0], [1, 1], [2, 1]], nameOf = i => (i < 4 ? '' : 'LT and ') + BUTTONS[i];
+const lies = s => s.slots.findIndex(b => b && b.name === s.put.what.name);
+PP.put = (run, s, what) => { s.slots = s.slots || PP.slots(); s.put = { what, far: false }; const at = lies(s), free = s.slots.findIndex(b => !b); run.open('put', 'slot ' + (at >= 0 ? at : free >= 0 ? free : 0)); };
+U.putBox = function (s) {
+  this.layer('put', () => {
+    const P = s.put, X = 64, W = 1792, h = this.slotHeight(), top = 250 - 40 * (this.size - 1), high = 232 + 2 * h + 14 + 28, at = lies(s), far = X + W - 24 - 840; this.panel(X, top, W, high); this.whole('Put on a button: ' + P.what.name, 960, top + 48, W - 60, { size: M.title, heavy: true, align: 'center', role: 'title' });
+    this.whole(at >= 0 ? `It lies on ${nameOf(at)} now and changes places with what lies on the button you choose.` : 'What lay on the button before gives way.', 960, top + 102, W - 60, { align: 'center', role: 'quiet' });
+    this.text('Straight on the button', X + 24, top + 164, { size: 26, heavy: !P.far, role: P.far ? 'quiet' : 'text' }); this.place('six', far, top + 138, 480, 52, { aside: true, button: 'LT' }); const g = this.sign('LT', far, top + 164); this.text(P.far ? 'one of these now' : 'and one of these', far + g + 12, top + 164, { size: 26, heavy: P.far, role: P.far ? 'text' : 'quiet' });
+    s.slots.forEach((b, i) => { const [a, r] = SPOTS[i], x = (i < 4 ? X + 24 : far) + a * 282, y = top + 214 + r * (h + 20) + (a === 1 ? 14 : 0), side = Math.min(h, 100); this.slot('slot ' + i, x, y, BUTTONS[i], b, { h, marked: i === at }); if (b && b.sign) this.image(b.sign, x + 18, y + (h - side) / 2 + 20, side - 32, side - 32); });
+    const i = +this.level.focus.split(' ')[1]; this.prompts([['A', i === at ? 'Leave it here' : 'Put it here'], ['B', 'Back'], ['LT', P.far ? 'Back to the four' : 'Six more'], ['RS', 'Empty it', { off: !s.slots[i] }]]);
+  });
+};
+// Asked first in the press of a scene, as PP.boxes: true when the plates took the button.
+PP.putting = (run, b, s) => {
+  if (!run.is('put')) return false; const P = s.put, here = +run.focused.split(' ')[1], place = BUTTONS.findIndex((x, i) => x === b && i >= 4 === P.far), lay = i => { const was = lies(s), now = { ...P.what, count: 0 }; if (was >= 0) s.slots[was] = s.slots[i]; s.slots[i] = now; run.close(); run.tell(`${now.name} is on ${nameOf(i)}.`); };
+  if (b === 'LT') P.far = !P.far; else if (P.far ? place >= 0 : place >= 0 && b !== 'A' && b !== 'B') lay(place); else if (b === 'A') lay(here); else if (b === 'RS') { if (s.slots[here]) { run.tell(`${s.slots[here].name} is off ${nameOf(here)}.`); s.slots[here] = null; } } else return false; return true;
+};
+})();

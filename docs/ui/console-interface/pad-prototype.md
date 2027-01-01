@@ -35,6 +35,7 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 | `scenes/menu/` | The menu of a target: the small example of a page |
 | `scenes/play/` | The play screen ([#7085](https://github.com/Simarglok/arcanum-steamwoven/issues/7085)): `world.js` who stands where, `hud.js` what stands over the world, `scene.js` the hands. It leads to the three below, and they lead back |
 | `scenes/bag/`, `scenes/trade/`, `scenes/search/` | The page Inventory with moving, dividing, sorting and putting on a button; trade; a chest, a body and a pocket (#7085) |
+| `scenes/character/`, `scenes/spells/`, `scenes/schematics/`, `scenes/rest/`, `scenes/fate/`, `scenes/logbook/`, `scenes/reading/` | The pages of words and numbers ([#7087](https://github.com/Simarglok/arcanum-steamwoven/issues/7087)): the sheet with its points, the spells and what is kept up, what can be built, rest and waiting, fate, the eight parts of the logbook, and a long text, which Read in the bag opens |
 | `sources.json`, `prepare.py` | Which pictures of the game a scene needs, and the command |
 | `check.mjs`, `browser.mjs` | The checks, and the driver of Chrome |
 | `grey/` | The [grey prototype](prototype.md) of all pages, until each has its scene |
@@ -47,6 +48,7 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 | `things.js` | Some forty things with their cells, prices and numbers (made up), `PP.Bag` (10 x 12 cells), `PP.walk` (the way of the focus from thing to thing, the game's `PadWalk`), and the pictures `things/...` and `world/...` that several scenes show |
 | `bag.js` | `cells`, `details` (the panel of a thing with the comparison), `thingRow`, `slot`, `carried`, and the boxes over a page: `PP.more`, `PP.ask`, `PP.amount`, drawn by `ui.boxes(s)`, handled by `PP.boxes` |
 | `exchange.js` | `PP.exchange`: the screen on which things change hands. Trade and search are it with other words |
+| `sheet.js` | For pages of words and numbers: `facts` (a name and its value in a row), `becomes` (now and then), `steps` (a skill, craft or college as bars), `story` (the panel of what is open, with words that fit), `heading`, `paper`, `image`; the sixteen colleges, the eight crafts and their signs; `PP.put` with `ui.putBox(s)` and `PP.putting` (a spell or a skill on one of the ten buttons, as the bag has it for things); the pictures `signs/...`, `drawings/...`, `faces/...` |
 | `page.js` | The list at the left, the line of choice, the time line, keys and pad |
 | `kit.data.js` | How the parts of the kit stretch and which a kind has: made from `assets/pad-kit` by the command, never by hand. When the kit changes, run the command and commit it |
 
@@ -69,6 +71,23 @@ The first set of each scene is the game of today, the second the other way. Ever
 | `search` | Where it stands | 1: a page of its own | 2: a window over the world, one side at a time |
 | | The chance | 3: in words | 4: two scales |
 | | Comparison | 5, 6 as in the bag | |
+| `character` | The page | 1: everything in columns, two parts | 2: one subject at a time, steps as bars, the hero beside them |
+| | A point | 3: its cost in words | 4: before and after, and what follows |
+| `spells` | The spells | 1: college by college | 2: all known spells in one list |
+| | Kept up | 3: a list | 4: five places, with the fatigue of a minute |
+| `schematics` | The list | 1: each with its state | 2: what is missing, by name |
+| | The sheet | 3: in words | 4: the drawing, and two parts that become one thing |
+| `rest` | The choice | 1: eight lines | 2: a clock of the day and eight plates with their hour |
+| | While it passes | 3: in the dark | 4: the clock runs, health and fatigue are seen |
+| | Where you are | 5: on the ground, 6: in a bed, 7: in a town, where one only waits. No look, but the three cases of the game | |
+| `fate` | The kinds | 1: twelve lines | 2: twelve plates with a lamp |
+| | The points | 3: a number | 4: a lamp for each, also for those given away |
+| `logbook` | The rows | 1: one line | 2: two lines with the day; A reads it large, X hides the quests that are done |
+| | The open entry | 3: on the plate | 4: on paper |
+| `reading` | The sheet | 1: one that scrolls | 2: two pages that turn |
+| | The ground | 3: the plate | 4: paper |
+
+On the pages of words the original's rules hold for what can be bought (attribute and level a step asks for, what holds a step back, one point each) and for the lengths of a rest; names, texts, damage, prices and the speed of healing are made up. X in `reading` shows where the original's picture would stand, with a sheet of our own.
 
 Not in the game today and only tried here: dividing a pile inside the bag, and everything under "the other way". Each scene begins anew, so what was bought is not in the bag of the next one; the fight has its own scene, and a throw or a spell from a slot only says that it would ask for a target.
 
@@ -100,6 +119,7 @@ PadPrototype.page({
 - `run.tell('...')` says something beside the prompts, `run.changed('name')` with `ui.since('name')` starts a short movement of the scene's own, `PadPrototype.visit('bag')` goes to another scene and is false when there is none yet.
 - **Another way of the focus** is `next(places, from, dir, again, run)` of the scene: it gives back a place or null. `press` hears as its last word whether a direction is held.
 - **From scene to scene.** `run.go('search', { kind: 'body' })` opens one with a word for its `enter(run, word, state)`; `run.leave({ say })` goes back to the play screen and tells it something. The page that was left fades over the new one, which has the hand at once. `tells: true`: the scene shows `run.said` itself.
+- **Two rows of tabs.** When the names of a row are too long for it, they get smaller, down to three quarters of the chosen size; then only those around the chosen one are shown, with dots where more follow.
 - **Long names.** `ui.whole` makes one line smaller before it is cut, `ui.fitted` a block of lines before it runs out of its box; neither goes under the size at 100 %, a panel of a thing not under 90 %.
 - **Elsewhere alike.** A new element that a second scene needs goes into `ui.js`, in a small PR of its own.
 
@@ -128,7 +148,8 @@ A longer line makes the shorter ones of this scene unreadable: name the line of 
 
 ```sh
 node tools/pad_prototype/check.mjs                                                   # all, about ten seconds
-node tools/pad_prototype/check.mjs --only styles                                     # kit, library, styles, first, plates, pages, choice or hands
+node tools/pad_prototype/check.mjs --only styles                                     # kit, library, styles, first, plates, pages, things, sheets, choice or hands
+node tools/pad_prototype/check.mjs --only styles,pages --scene rest,fate            # the same of some scenes alone
 node tools/pad_prototype/check.mjs --art --pictures FOLDER --at 7400 '#menu:wood.full.1.3'    # pictures of choices at moments; never into git
 node tools/pad_prototype/check.mjs --pace                                            # frames a second, by hand on a quiet machine
 ```
