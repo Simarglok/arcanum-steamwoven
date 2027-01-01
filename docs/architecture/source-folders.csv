@@ -843,6 +843,7 @@ Godot,ViewerPadTownMap.cs,Pad
 Godot,ViewerPadTouch.cs,Pad
 Godot,ViewerPadTurn.cs,Pad
 Godot,ViewerPadWorld.cs,Pad
+Godot,ViewerTownWalk.cs,Travel
 Godot,ViewerPrototypeItems.cs,Items
 Godot,ViewerScene.cs,.
 Godot,ViewerScreens.cs,Launcher

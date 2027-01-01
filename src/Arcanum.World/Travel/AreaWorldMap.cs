@@ -273,7 +273,6 @@ public sealed class AreaWorldMap
     /// frame holds several steps, and the host closes the map only after it, so the party stays where the roll fell (ARC-DEV-3736).
     /// A host that never takes the encounter notices (<c>TakeEncounterNotices</c>) leaves the hold on for good: its journey stops for good, so the host must take them every frame.
     /// </summary>
-    [OriginalFunction(0x564A70, OriginalFunctionScope.Partial)]
     public AreaWorldMapStep Step(Action<long> advance)
     {
         ArgumentNullException.ThrowIfNull(advance);
