@@ -15,7 +15,7 @@ public sealed class PadSlotsPageTests
         public readonly List<string> Done = [];
         public PadHoldMode Holds;
         public Action<int>? OnUse;
-        public PadSlot[] Set = [.. Enumerable.Range(1, 12).Select(i => new PadSlot("Name " + i, i + " left"))];
+        public PadSlot[] Set = [.. Enumerable.Range(1, 12).Select(i => new PadSlot("Name " + i, i + " left", Picture: "thing " + i))];
         public IReadOnlyList<PadSlot> Slots => Set;
         public bool NearShown { get; set; } = true;
         public int? Own { get; set; }
@@ -248,6 +248,51 @@ public sealed class PadSlotsPageTests
         }
     }
 
+    [TestMethod]
+    public void A_filled_slot_shows_its_picture_with_the_sign_on_it_and_a_grey_one_dims_it()
+    {
+        foreach (var look in new[] { PadLook.Usual, new PadLook(1.25), new PadLook(1.5) }) TestLook.With(look, () =>
+        {
+            var (port, _, _, page, pad) = Opened();
+            port.Set[1] = port.Set[1] with { Why = Tired };
+            port.Set[3] = port.Set[11] = PadSlot.Nothing;
+            Tap(pad);
+            foreach (var (elements, filled) in new[] { (page.Near, new[] { 1, 2, 3 }), (page.Elements(), new[] { 5, 6, 7, 8, 9, 10, 11 }) })
+            {
+                var marks = PadPicture.DrawHud(elements, port.Measure);
+                var pictures = marks.Where(mark => mark.Kind == PadMarkKind.Picture).ToArray();
+                CollectionAssert.AreEqual(filled.Select(i => "thing " + i).ToArray(), pictures.Select(mark => mark.Text).ToArray(), "one for each filled slot, none for an empty one");
+                foreach (var picture in pictures)
+                {
+                    Assert.AreEqual(picture.Text == "thing 2", picture.Colour.A < 255, picture.Text);
+                    Assert.IsFalse(marks.Any(mark => mark.Kind == PadMarkKind.Text && PadPlate.Meet(mark.Box, picture.Box)), $"{look.Text}: no text lies on {picture.Text}");
+                    var sign = marks.Single(mark => mark.Kind == PadMarkKind.Sign && PadPlate.Meet(mark.Box, picture.Box));
+                    Assert.IsTrue(marks.Any(mark => mark.Kind == PadMarkKind.Fill && mark.Box == sign.Box), "the sign has a ground of its own");
+                    Assert.IsLessThan(.25, (sign.Box.Right - picture.Box.X) * (sign.Box.Bottom - picture.Box.Y) / (picture.Box.Width * picture.Box.Height), $"{look.Text}: most of {picture.Text} is seen");
+                }
+            }
+        });
+    }
+
+    // The prototype allowed 11 % of the world with the near slots. The hero stands in the middle.
+    [TestMethod]
+    public void The_slots_keep_to_the_share_of_the_screen_and_leave_the_hero_and_the_prompts_free()
+    {
+        var hud = PadLayerCheck.Covered(PadHudTests.Plates(PadHudTests.Calm with { Progress = 500 }));
+        foreach (var look in new[] { PadLook.Usual, new PadLook(1.25), new PadLook(1.5), new PadLook(1, true), new PadLook(1.5, true) }) TestLook.With(look, () =>
+        {
+            var (port, _, _, page, _) = Opened();
+            foreach (var elements in new[] { page.Near, page.Elements() })
+            {
+                Assert.IsFalse(elements.Any(element => PadPlate.Meet(element.Box, new(900, 440, 120, 170))), $"{look.Text}: the hero is free");
+                Assert.IsFalse(elements.Any(element => PadPlate.Meet(element.Box, PadHud.Strip(look))), $"{look.Text}: the way to the next level is free");
+            }
+            Assert.IsTrue(page.Near.All(element => element.Box.Bottom <= PadPicture.PromptLine.Y - look.Raise), $"{look.Text}: the line of prompts is free");
+            var covered = PadLayerCheck.Covered([.. page.Near.Select(element => element.Box)]);
+            Assert.IsTrue(look.Text > 1 || covered + hud < .11, $"{covered:P1} and {hud:P1}");
+        });
+    }
+
     private sealed class Game : IPadSlotGame
     {
         public (bool Dead, bool Unconscious) HeroDown { get; set; }
@@ -264,6 +309,7 @@ public sealed class PadSlotsPageTests
         public string ItemName(string item) => "Potion";
         public HotkeyItemAction? ItemAction(string item) => Action;
         public string SkillName(SkillBarButton skill) => skill.ToString();
+        public string PictureOf(HotkeyEntry entry) => entry.Kind == HotkeyKind.Item ? entry.Item! : $"{entry.Kind} {entry.Index}";
     }
 
     [TestMethod]
@@ -273,6 +319,7 @@ public sealed class PadSlotsPageTests
         string Of(HotkeyEntry entry, int? count = null, bool asksTurn = true) => PadSlots.Of(entry, count, asksTurn, game) is var slot ? $"{slot.Name}, {slot.Note}, {slot.Why?.Short}" : "";
         var (spell, item, prowl) = (HotkeyEntry.ForSpell(33), HotkeyEntry.ForItem("a"), HotkeyEntry.ForSkill(SkillBarButton.Prowling));
         Assert.IsTrue(PadSlots.Of(HotkeyEntry.Empty, null, true, game).Empty);
+        Assert.AreEqual(("", "Spell 33", "a"), (PadSlots.Of(HotkeyEntry.Empty, null, true, game).Picture, PadSlots.Of(spell, null, true, game).Picture, PadSlots.Of(item, 1, true, game).Picture));
         Assert.AreEqual("Harm, 5 fatigue, ", Of(spell));
         Assert.AreEqual("Harm, spell, ", Of(HotkeyEntry.ForSpell(100)));
         Assert.AreEqual("Harm, Potion, ", Of(HotkeyEntry.ForItemSpell("staff", 33)));
