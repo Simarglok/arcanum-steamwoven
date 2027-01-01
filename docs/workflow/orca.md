@@ -99,7 +99,7 @@ took the request. This is the standing request for Orca workers that the
 | --- | --- | --- |
 | Coordinator: the session the owner started | its workspace | Takes requests, creates issues, starts workers, answers or forwards their questions, reports results. It changes no code itself |
 | Task worker: one per code | child workspace | The whole task, `/arc-task` to `/arc-finish`, its own PR and merge ([groups and joined stacks](#groups-and-joined-stacks): `/arc-group-finish`, and one worker merges for all; a [train](tasks.md#trains) the same way) |
-| Review worker: one per task | child workspace of the task | The independent review, as [`arc-reviewer`](../../.claude/agents/arc-reviewer.md) describes it, on [Claude](#review-worker); changes nothing |
+| Review worker: one per task | child workspace of the task | The independent review, as [`arc-reviewer`](../../.claude/agents/arc-reviewer.md) describes it, on Claude, for a look of the interface on Codex ([review worker](#review-worker)); changes nothing |
 
 - Which session this is: a prompt with Task and Dispatch IDs makes a worker,
   which follows that preamble; a prompt that names it a handoff session makes one
@@ -259,7 +259,7 @@ and may have no network without an approval, so the spec holds all it needs):
   files locally;
 - the issue's acceptance criteria, copied into the spec;
 - for a look: the absolute paths of the pictures (the composite, stills at 1920x1080 and 1280x800, both themes), of the
-  prototype and of the table of colour roles, and that it looks at the pictures as well as at the diff;
+  prototype and of the table of colour roles where the task has them (the task's own spec names them), and that it looks at the pictures as well as at the diff;
 - report `PASS` or `FINDINGS` with the findings in the `worker_done` body.
 
 The shared Codex configuration is not edited for a review.

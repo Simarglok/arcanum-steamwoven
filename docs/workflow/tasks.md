@@ -264,7 +264,8 @@ on Codex (owner decisions 2026-12-26 and 2027-01-01, [decisions](../architecture
   definition.
 - **The look of the interface**: one Codex [review worker](orca.md#review-worker) on `gpt-6.3-astra` instead of the Claude one, not
   beside it; effort `medium`, `high` for a diff over about 800 changed lines. It reads the exact diff and looks at the pictures
-  (the composite, stills at 1920x1080 and 1280x800, both themes) against the prototype and the table of colour roles. Claude Opus
+  (the composite, stills at 1920x1080 and 1280x800, both themes) against the prototype and the table of colour roles that the task's spec names. The check
+  of a composite by `steamwoven-look-reviewer` before it goes to the owner is another thing and stays. Claude Opus
   takes it as above when the diff changes original-game mechanics, the save schema or threading (effort `medium`), when the Codex
   `status` is not `ok` or over 80 % of its weekly limit is used ([usage check](orca.md#starting-workers)), and in a session
   without Orca. Code is still written by Claude only.
