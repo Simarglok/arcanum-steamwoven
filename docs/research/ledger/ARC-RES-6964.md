@@ -52,7 +52,7 @@ No reading disagreed with an earlier one on what a function does; two notes abou
 - **G1** [#6991](https://github.com/Simarglok/arcanum-steamwoven/issues/6991): a hero who walks into a town does not discover it (R6964-2), built since: [R6991-1](ARC-WORLD-6991.md). Both rule modes. Measured on the installed data: a new session
   whose hero stands in Shrouded Hills for 30 frames knows no area. The start map has 157 sectors with a town map; the first tiles of 152 lie in the radius of one of 20 of the 81 areas. Met when he walks into a
   town nobody told him of: no marker, no snap of a waypoint, no target for the teleport spell.
-- **G2** [#6992](https://github.com/Simarglok/arcanum-steamwoven/issues/6992): the mark of the area told last goes out at the first step of any journey (R6964-2). Both rule modes. Measured: area 2 told, then three steps of a journey
+- **G2** [#6992](https://github.com/Simarglok/arcanum-steamwoven/issues/6992): the mark of the area told last went out at the first step of any journey (R6964-2); fixed since by ARC-WORLD-6992. Both rule modes. Measured: area 2 told, then three steps of a journey
   inside area 1's radius, and the record is empty. Met when an NPC names a town: its mark on the small map goes out once any journey begins. The record is saved.
 - **G3** [#6993](https://github.com/Simarglok/arcanum-steamwoven/issues/6993): Congeal Time goes with the hero to another map and leaves its victims slowed (R6964-1). Both rule modes. Measured: cast in Shrouded Hills on the
   hero himself, the run lists 3 objects and 2 critters carry the effect; the step of the change of map with nobody but the hero travelling ends no run. Met when he leaves for another map before the spell has worn off.
