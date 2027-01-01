@@ -46,9 +46,9 @@ public static class MovementRuntime
             var progress = ExactScalar.Create(part.Numerator / part.Denominator, PaceParts);
             var rest = ExactScalar.Integer(1) - progress;
             var earliest = after.Value + ExactScalar.Create(1, 1000);
-            if (now.Value + rest * duration.Value < earliest) duration = new((earliest - now.Value) / rest);
+            var pace = now.Value + rest * duration.Value < earliest ? new StepDuration((earliest - now.Value) / rest) : duration;
             var paced = new ActiveSegment(new(permit.Key, permit.Coverage, permit.Disposition, duration, [.. permit.Reasons], [.. provenance]), pace:
-                new(now, progress, state.Phase == MovementPhase.OutboundAfterEntry ? segment.EntryTime : null));
+                new(now, progress, state.Phase == MovementPhase.OutboundAfterEntry ? segment.EntryTime : null, pace));
             var next = MovementState.FromDescriptor(state.Descriptor with { Segment = paced, Anchor = MovementGeometry.AnchorAt(paced, now) });
             return MovementValidation.IsValidState(next) ? next : null;
         }

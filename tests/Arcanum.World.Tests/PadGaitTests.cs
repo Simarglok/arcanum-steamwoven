@@ -27,11 +27,11 @@ public sealed class PadGaitTests
                 Assert.AreEqual(runs, gait.Runs(tilt, PadGaitChoice.Tilt, 1d / 60), $"{tilt} of {string.Join(" ", frames)}");
         }
         Plays((.3, false), (.69, false), (.75, true), (.9, true));
-        Plays((.4, false), (.75, true), (.75, false), (.79, false));
+        Plays((.4, false), (.75, true), (.75, true), (.75, false), (.79, false));
         Plays((.68, false), (.71, false), (.74, false), (.77, false));
-        Plays((.5, false), (.5, false), (.78, false), (.72, false), (.79, false));
+        Plays((.5, false), (.5, false), (.5, false), (.78, false), (.72, false), (.79, false));
         Plays((1, true), (.6, true), (.2, true), (0, false), (.5, false));
-        Plays((1, true), (.6, true), (.6, false), (.5, false));
+        Plays((1, true), (.6, true), (.6, true), (.6, false), (.5, false));
         Plays((1, true), (.97, true), (.72, true), (.69, false));
     }
 

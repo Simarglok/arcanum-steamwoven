@@ -155,8 +155,8 @@ public sealed class StickPaceTests
             for (var i = 0; i < 2 * Rate; i++) hand.Push(to);
             var shots = hand.Shots.SkipWhile(s => s != tile).ToArray();
             var change = Array.FindIndex(shots, s => s.Gait == GaitTiming.Provenance(after));
-            // A quick move inward may be a stick let go: the walk begins when it rests, a frame later.
-            Assert.IsTrue(change is 1 or 2, $"wait {wait}: changed after {change} frames");
+            // A quick move inward may be a stick let go: the walk begins when it rests, 25 ms later.
+            Assert.IsTrue(slows ? change is > 1 and <= 5 : change == 1, $"wait {wait}: changed after {change} frames");
             var fastest = 1000d / Rate / TileMs(MovementGait.Run, NeighborDirection.XPlus);
             for (var i = 1; i < shots.Length; i++)
             {
@@ -183,6 +183,45 @@ public sealed class StickPaceTests
                 for (var i = 1; i <= rate; i++) Assert.AreNotEqual(GaitTiming.WalkProvenance, hand.Push(Math.Max(0, 1 - i / (double)frames)).Gait, $"{rate}/s, {frames} frames, frame {i}");
                 Assert.AreEqual(MovementPhase.Settled, hand.Grid.State.Phase);
             }
+    }
+
+    // The pad reports 125 times a second and the game draws faster, so some frames see the same push again.
+    [TestMethod]
+    [DataRow(180), DataRow(240), DataRow(500)]
+    public void AFrameThatSeesTheSamePushAgainIsNoRest(int rate)
+    {
+        const double Report = 8;
+        for (var travel = 40; travel <= 200; travel += 8)
+        {
+            using var hand = new Hand(rate);
+            for (var i = 0; i < rate; i++) hand.Push(1);
+            for (var i = 1; i <= rate; i++)
+            {
+                var push = Math.Max(0, 1 - Math.Floor(i * 1000d / rate / Report) * Report / travel);
+                Assert.AreNotEqual(GaitTiming.WalkProvenance, hand.Push(push).Gait, $"{rate}/s, let go in {travel} ms, frame {i}");
+            }
+        }
+    }
+
+    // However little of the tile is left, the run's frames keep their time.
+    [TestMethod]
+    public void AGaitChosenAtTheVeryEndOfATileIsDrawnAtItsOwnPace()
+    {
+        var walk = GaitTiming.HumanFixed.For(MovementGait.Walk, NeighborDirection.XPlus).Value;
+        foreach (var left in new[] { 1, 2, 5, 100 })
+        {
+            using var hand = new Hand(60);
+            Assert.AreEqual(HeroRequestOutcome.Done, hand.Live.Requests.Apply(new WalkRequest(new(20, 10), Ctrl: false)).Outcome);
+            while (hand.Mouse().Way == 0) { }
+            var start = hand.Grid.State.Segment!.StartTime.Value;
+            var at = new SimulationTime(start + walk * ExactScalar.Create(2 * 4096 - 2 * left + 1, 2 * 4096));
+            hand.Actor.Advance(at, []);
+            Assert.IsTrue(hand.Actor.Repace(MovementGait.Run, new(at.Value + ExactScalar.Create(1, 4))), $"{left} parts left");
+            var step = hand.Grid.State.Segment!;
+            Assert.AreEqual(ActorDiagnosticAction.Run, hand.Actor.State.Action);
+            Assert.AreEqual(GaitTiming.HumanFixed.FrameMs(MovementGait.Run), GaitTiming.HumanFixed.FrameMs(step.Assessment), 1e-9);
+            Assert.AreEqual(new SimulationTime(at.Value + ExactScalar.Create(251, 1000)), step.EndTime);
+        }
     }
 
     [TestMethod]

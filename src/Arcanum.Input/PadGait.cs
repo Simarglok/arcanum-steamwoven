@@ -16,18 +16,26 @@ public sealed class PadGait
     /// </summary>
     public const double Quick = 3;
 
+    /// <summary>Seconds without a change after which a stick counts as resting: a game that draws faster than the pad reports sees the same push in some frames of a moving stick.</summary>
+    public const double Rest = .025;
+
     private bool _tilted, _switched, _outward;
-    private double _last;
+    private double _last, _speed, _still;
 
     /// <summary>Whether a stick pushed this far asks to run. <paramref name="seconds"/>: the time since the frame before; 0 tells nothing of its speed.</summary>
     public bool Runs(double tilt, PadGaitChoice choice, double seconds = 0)
     {
         if (!double.IsFinite(tilt)) tilt = 0;
-        var speed = seconds > 0 ? (tilt - _last) / seconds : 0;
-        _outward = tilt > _last && (_last == 0 || _outward);
-        _last = tilt;
-        _tilted = tilt >= (_tilted ? WalkBelow : RunFrom) || _tilted && tilt > 0 && speed <= -Quick;
-        if (choice == PadGaitChoice.Tilt) { _switched = false; return _tilted || _outward && speed >= Quick && tilt >= WalkBelow; }
+        _still += Math.Max(0, seconds);
+        if (tilt != _last)
+        {
+            _speed = seconds > 0 ? (tilt - _last) / Math.Min(_still, Math.Max(seconds, Rest)) : 0;
+            _outward = tilt > _last && (_last == 0 || _outward);
+            (_last, _still) = (tilt, 0);
+        }
+        else if (seconds <= 0 || _still > Rest) (_speed, _outward) = (0, false);
+        _tilted = tilt >= (_tilted ? WalkBelow : RunFrom) || _tilted && tilt > 0 && _speed <= -Quick;
+        if (choice == PadGaitChoice.Tilt) { _switched = false; return _tilted || _outward && _speed >= Quick && tilt >= WalkBelow; }
         return _switched;
     }
 

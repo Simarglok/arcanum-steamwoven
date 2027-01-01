@@ -115,8 +115,9 @@ public sealed class MovementRequest
     public IReadOnlyList<StepAssessmentTiming> Assessments { get; }
 }
 
-/// <summary>Where a step under way took another pace: the time, the part of its way behind it then, and the time it entered its cell when it had.</summary>
-internal sealed record SegmentPace(SimulationTime At, ExactScalar Progress, SimulationTime? Entered);
+/// <summary>Where a step under way took another pace: the time, the part of its way behind it then, the time it entered its cell when it had, and the time a whole step takes at the pace of the rest: the gait's, or longer
+/// where the rest would end before the host's time.</summary>
+internal sealed record SegmentPace(SimulationTime At, ExactScalar Progress, SimulationTime? Entered, StepDuration Duration);
 
 public sealed class ActiveSegment
 {
@@ -132,7 +133,7 @@ public sealed class ActiveSegment
     public NeighborDirection Direction => Key.Direction;
     public SimulationTime StartTime => Key.StartTime;
     /// <summary>The time the whole step takes at its pace now.</summary>
-    public StepDuration Duration => Assessment.Duration!.Value;
+    public StepDuration Duration => Pace?.Duration ?? Assessment.Duration!.Value;
     /// <summary>The change of its pace (<see cref="MovementRuntime.Repace"/>); null: it goes as it was admitted.</summary>
     internal SegmentPace? Pace { get; }
     public SimulationTime EntryTime => Pace is { } pace ? pace.Entered ?? Reaches(pace, MovementGeometry.Half)

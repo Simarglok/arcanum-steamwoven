@@ -220,10 +220,11 @@ the stick chooses holds from the frame it is chosen in. Only for a stick that ch
 - **The step under way** goes the rest of its way at the new pace (`MovementRuntime.Repace`, `HeroAdapter.PaceStep`), from walk to run and back. It is the same step: its cells, its entry half way, and everything asked when it
   began (the charge, the traps, the occupants, doors, scripts) stay, and nobody is asked twice. So a tile begun as a walk and ended as a run counts as a walked one for fatigue in combat mode, and the other way round.
 - **The body** stays where it is (its place is kept to 1/4096 of a tile), and the ART of the other gait goes on from the same part of its cycle (`AnimationTimeline.GoOnFrom`).
-- **The table's walk** waits for the end of the step; that wait moves with it (`GameSessionOwner.PaceGoalStep`), also for a step that is given and not begun. Without this he would stand after the quickened tile. Neither the table nor
-  the wait is saved.
+- **The table's walk** waits for the end of the step; that wait moves with it (`GameSessionOwner.PaceGoalStep`), also for a step that is given and not begun. Without this he would stand after the quickened tile. The body's
+  step and its pace are not saved; the hero's run is, with the time it comes due, as before, and plans again after a load.
 - **Which push runs** (`PadGait`): still from 0.8 on, and a walk again below 0.7. A stick that moves outward from rest without a stop and faster than 3 whole pushes a second runs from 0.7 on. A run
-  is kept while the stick moves inward so fast: it is most likely let go, and the last tile is then not walked. So an ease from a run to a walk takes effect when the stick rests.
+  is kept while the stick moves inward so fast: it is most likely let go, and the last tile is then not walked. So an ease from a run to a walk takes effect when the stick rests: when its push has not
+  changed for more than 25 ms, since a game that draws faster than the pad reports sees some pushes twice.
 - **Not changed:** a stealth walk, a window jump, a step in a round, a step of the mouse's walk, a companion or an NPC. A change of Speed still shows at the next tile.
 
 No recording of a real pad is in the repository. With the deadzone as delivered a push of 1 to 6 frames at 30, 60 and 120 frames a second runs within 100 ms of its first frame past the deadzone; the slowest, 200 ms from rest to

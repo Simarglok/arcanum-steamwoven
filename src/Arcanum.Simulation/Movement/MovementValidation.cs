@@ -107,7 +107,7 @@ internal static class MovementValidation
             s.Time.Value < segment.EndTime.Value && s.LastOpportunity == k && s.LastOpportunityDisposition == "Admitted" &&
             s.MaterialIntentKey is { } material && Compare(k.MaterialIntentKey, material) <= 0,
             MovementFailureKind.InvalidState);
-        Require(segment.Pace is not { } pace || segment.Assessment.Entry is null && pace.At.IsValid && pace.Progress.IsValid && pace.Progress >= ExactScalar.Zero &&
+        Require(segment.Pace is not { } pace || segment.Assessment.Entry is null && pace.At.IsValid && pace.Duration.IsValid && pace.Progress.IsValid && pace.Progress >= ExactScalar.Zero &&
             pace.Progress < ExactScalar.Integer(1) && segment.StartTime.Value <= pace.At.Value && pace.At.Value <= s.Time.Value, MovementFailureKind.InvalidState);
         Require(s.Anchor == MovementGeometry.AnchorAt(segment, s.Time), MovementFailureKind.InvalidState);
         if (s.Phase == MovementPhase.Returning)
