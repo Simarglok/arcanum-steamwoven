@@ -177,26 +177,31 @@ class ListTests(unittest.TestCase):
         self.lane("ARC-DEV-9-review-model", "ARC-DEV-9-review-model", "todo")
         self.lane("ARC-DEV-9-review-model-review-round-2", "arc-dev-9-review-model-review-round-2", "todo")
         self.assertEqual([Path(task["path"]).name for task in self.collect()["tasks"]], ["ARC-DEV-9-review-model"])
+        self.lane("preview", "ARC-DEV-8-item-preview", "todo")
+        self.assertEqual(len(self.collect()["tasks"]), 2)
 
     def test_the_runs_of_the_mac_do_not_wait_for_github(self) -> None:
         self.lane("one", "ARC-DEV-1-x", "todo")
         value = self.collect()
+        self.assertIn("GitHub 2 of 2", value["lines"][0]["text"])
+        self.commit(self.base / "one", "more")  # GitHub's answer is of the older head
         self.answers[str(self.base / "one")] = answer("passed")
         self.entries = [{"checkout": "one", "seq": 5}]
         self.asked.clear()
         seen: list = []
         later = NOW + task_runs.ISSUE_SECONDS + 1
         self.sources = replace(self.sources, issue=lambda code: self.asked.append((code,)) or {"title": "new", "state": "OPEN", "labels": []})
-        task_runs.collect({**value, "kept": {path: {**facts, "github": {}} for path, facts in value["kept"].items()}}, self.sources, later,
+        task_runs.collect(value, self.sources, later,
                           lambda early: seen.append((early["lines"][0]["text"], list(self.asked))))
         self.assertEqual(len(seen), 1)
         self.assertIn("1 of 1 passed", seen[0][0])
+        self.assertIn("GitHub 0 of 2", seen[0][0])
         self.assertEqual(seen[0][1], [("one",)])  # neither the issue nor the checks were asked before
         self.assertEqual(set(self.asked), {("one",), ("ARC-DEV-1",), ("one", "github")})
 
     def test_a_run_of_one_configuration_leaves_its_name_out(self) -> None:
-        runs = [{"name": "stages-main", "short": "stages", "state": "passed", "seconds": 9.0}, {"name": "stages-town", "short": "stages", "state": "todo", "seconds": 9.0},
-                {"name": "stages-town-perf", "short": "stages-perf", "state": "again", "seconds": 9.0}]
+        runs = [{"name": "stages-main", "others": ["stages"], "state": "passed", "seconds": 9.0}, {"name": "stages-town", "others": ["stages"], "state": "todo", "seconds": 9.0},
+                {"name": "stages-town-perf", "others": ["stages-perf"], "state": "again", "seconds": 9.0}]
         found = task_runs.with_queue(runs, [{"label": "smoke stages"}, {"label": "smoke stages-perf", "startedAt": NOW}, {"label": "smoke stages-other"}], NOW)
         self.assertEqual([run["state"] for run in found], ["passed", "waiting", "running"])
 
@@ -309,11 +314,15 @@ class ProbeTests(unittest.TestCase):
     def test_the_short_name_is_the_one_a_run_of_these_stages_alone_has(self) -> None:
         self.probe([])
         smoke = task_runs_probe.smoke
-        own = [run for run in self.value["runs"] if run.get("stages") and not run["name"].endswith("-alone")]
+        own = [run for run in self.value["runs"] if run.get("stages")]
+        self.assertIn("stages-main-alone", [run["name"] for run in own])
         self.assertGreater(len(own), 5)
         for run in own:
             with self.subTest(run=run["name"]):
-                self.assertIn(run["short"], [one.name for one in smoke.map_runs("stages", run["stages"], smoke.Pins(), None, lambda _: None)])
+                for more in ((), ("options",), ("perf-menu",)):  # left alone, and beside a stage of another configuration
+                    names = {one.name for one in smoke.map_runs("stages", [*run["stages"], *more], smoke.Pins(), None, lambda _: None)
+                             if set(one.stages) & set(run["stages"])}
+                    self.assertLessEqual(names, {run["name"], *run["others"]})
 
     def test_mac_tests_are_repeated_after_every_change_of_the_files(self) -> None:
         entry = {"step": root_tests.MAC_TESTS, "exit": 0, "tree": "now"}

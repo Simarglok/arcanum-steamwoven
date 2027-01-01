@@ -40,7 +40,7 @@ TITLE = 44
 MEMBER = " " * 8  # before a task that stands below the one that joins it
 # A task's branch: with the owner's prefix only when the code is in capitals, since Orca names the review worktrees Simarglok/arc-...
 BRANCH = re.compile(r"^(?:arc|ARC)-[A-Za-z]+-\d+|/ARC-[A-Z]+-\d+")
-REVIEW = re.compile(r"review(?:-round)?(?:-\d+)?$", re.IGNORECASE)  # a review on a task's kind of branch; a task may be about reviews
+REVIEW = re.compile(r"(?:^|[-/])review(?:-round)?(?:-\d+)?$", re.IGNORECASE)  # a review on a task's kind of branch; a task may be about reviews
 CODE = re.compile(r"ARC-[A-Z]+-\d+", re.IGNORECASE)
 JOINED = re.compile(r"-(?:train|group|stack)$")  # the names of docs/workflow/tasks.md#groups-and-stacks-of-game-tasks
 Git = Callable[..., str]
@@ -183,14 +183,14 @@ def seconds_of(run: Mapping[str, Any], finished: Mapping[str, Sequence[tuple[set
 
 
 def with_queue(runs: Sequence[Mapping[str, Any]], tickets: Sequence[Mapping[str, Any]], now: float) -> list[dict[str, Any]]:
-    """The runs with what the queue does now: `running` or `waiting` over every state but `passed`, and the seconds left. A smoke whose
-    stages all need one configuration leaves its name out, so such a ticket means the first unfinished run with that `short` name."""
+    """The runs with what the queue does now: `running` or `waiting` over every state but `passed`, and the seconds left. A ticket
+    with no unfinished run of its name means the first one that has it among its `others` (task_runs_probe.other_names)."""
     result = [dict(run) for run in runs]
     for ticket in tickets:
         name = str(ticket.get("label") or "").removeprefix("smoke ")
         open_runs = [run for run in result if run["state"] not in ("passed", "running", "waiting")]
         run = next((run for run in open_runs if run["name"] == name), None) or (
-            next((run for run in open_runs if run.get("short") == name), None))
+            next((run for run in open_runs if name in run.get("others", ())), None))
         if run is None:
             continue
         run["state"] = "running" if ticket.get("startedAt") else "waiting"
@@ -375,7 +375,8 @@ def collect(before: Mapping[str, Any], sources: Sources = Sources(), now: float 
         for code, tree in best.items():
             facts = kept[tree.path]
             answer, error = facts["answer"] or {}, facts["error"]
-            stands, said = answer.get("checks") or {}, facts["github"].get("checks") or {}
+            stands = answer.get("checks") or {}
+            said = facts["github"]["checks"] if facts["github"].get("files") == facts["key"].split(" ")[0] else {}  # else of older files
             # who stands in the merge line merges by itself, whatever another branch has merged
             joiner = "" if os.path.realpath(tree.path) in line else joined.get(tree.path, "") or marked(tree)
             tasks.append({"code": code, "path": tree.path, "error": error, "with": joiner, "docsOnly": bool(answer.get("docsOnly")),

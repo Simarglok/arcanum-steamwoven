@@ -38,6 +38,13 @@ def worst(states: list[str]) -> str:
     return next((state for state in ("failed", "again", "todo") if state in states), "passed")
 
 
+def other_names(name: str, configuration: str) -> list[str]:
+    """The names a run of `--missing` gives this step: without the configuration when its stages all need this one, and without `-alone`
+    when none of the stages they run apart from is left (smoke.map_runs)."""
+    short = name.replace(f"stages-{configuration}", "stages", 1)
+    return list(dict.fromkeys(other for other in (short, name.removesuffix("-alone"), short.removesuffix("-alone")) if other != name))
+
+
 def finished(entries: list, checkout: str) -> list[dict]:
     """The checkout's runs that came to an end, each as if it had passed: a unit that only these satisfy was run here and failed."""
     return [{**entry, "exit": 0} for entry in entries if entry.get("checkout") == checkout and isinstance(entry.get("exit"), int)
@@ -111,8 +118,7 @@ def probe() -> dict:
     if (crash := (smoke_verify.CRASH_SITE_STEP,) * 2) in units:
         runs.append({"name": crash[1], "state": units[crash], "seconds": smoke.CRASH_SITE_SECONDS})
     for run in smoke.map_runs("stages", stages, smoke.Pins(), None, lambda _: None) if stages else ():
-        # `short`: its name in a run of `--missing` whose stages all need this one configuration
-        runs.append({"name": run.name, "short": run.name.replace(f"stages-{run.config.label()}", "stages", 1), "stages": list(run.stages), "state": worst([units[smoke_verify.STAGE, stage] for stage in run.stages]),
+        runs.append({"name": run.name, "others": other_names(run.name, run.config.label()), "stages": list(run.stages), "state": worst([units[smoke_verify.STAGE, stage] for stage in run.stages]),
                      "seconds": smoke.estimate(run.stages)})
     if (own := (smoke_verify.SELF_TEST,) * 2) in units:
         runs.append({"name": own[1], "state": units[own], "seconds": smoke.SELF_TEST_SECONDS["window"]})
