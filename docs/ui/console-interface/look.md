@@ -55,7 +55,7 @@ things get a **role**, which the layer names and the style knows: `heading`, `sp
 | `Gauge` of the experience | ten in a holder (role `strip`) | `Part` 0 to 1, from the left | `holder`, `long`, `long.off` | 167 × 12, holder 1752 × 24 |
 | Sign of a button | prompts, tabs, slots | usual, off | `sign`, `sign.pad`, `sign.off`, `sign.pad.off`; View and Menu as drawn lines | 40 to 56 × 40 |
 | Prompt | lower edge | usual, its button held (0 to 1, from the left) | `prompt`, `prompt.held`, and a sign | 110 to 340 × 48 |
-| Notice | beside the prompts, 1 to 4 lines | one | `plate` | to 800 × 48 to 144 |
+| Notice | beside the prompts, 1 or 2 lines, with larger text to 4 | one | `plate` | to 800 × 48 to 80; at 125 % to 1000 × 168, at 150 % to 1200 × 192 |
 | `speech ground` | talk | usual | `speech` | 920 × 210 |
 | `band`, `answer` | talk | usual, focus, off, off in focus | `band`, `answer.focus`, `answer.off`, `answer.focus.off` | whole width; 1360 × 52 and higher |
 | `Ring`, `Ground`, `Reach`, `Line`, `Spot`, `Cursor` | target, way and reach of a turn, maps | as today | none: drawn by code in the `ground` and `ring` colours of the theme | by the world |
@@ -80,7 +80,7 @@ That is 35 parts a theme. The plate of the talk's line loses its tail, because t
 | Parts | Stretch | Size in units | 1280 × 800 | 1920 × 1080 | 3840 × 2160 |
 | --- | --- | --- | --- | --- | --- |
 | `page`, `ground` | tile | 960 × 540, 960 × 576 | 640 × 360, 640 × 384 | 960 × 540, 960 × 576 | 1920 × 1080, 1920 × 1152 |
-| `cell` | once for each cell | 60 × 60 | 40 × 40 | 60 × 60 | 120 × 120 |
+| `cell` | `fit`: once for each cell | 60 × 60 | 40 × 40 | 60 × 60 | 120 × 120 |
 | `fill` | tile | 48 × 6 | 32 × 4 | 48 × 6 | 96 × 12 |
 | `panel` | nine pieces, corner 48 | 264 × 264 | corner 32 | corner 48 | corner 96 |
 | `focus`, `focus.thing`, `focus.off`, `focus.taken` | nine pieces, corner 18 | 198 × 198 | 12 | 18 | 36 |
