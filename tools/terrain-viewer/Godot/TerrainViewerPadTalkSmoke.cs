@@ -101,8 +101,8 @@ public partial class ViewerToolsApp
         require(!_conversationPanel._band.Visible && !_conversationPanel._panel.Visible && !PadBubble(AreaConversationState.EntityId(_conversationSpeaker!.Row)), $"{when}: the original's band and bubble are away");
     }
 
-    // The pad gives this answer of the open talk; for a stage that moves its own frames.
-    private async Task PadGivesAnswerAsync(DialogOption option, Action<bool, string> require)
+    // The pad gives this answer of the open talk; for a stage that moves its own frames. What follows runs with the pad still in hand.
+    private async Task PadGivesAnswerAsync(DialogOption option, Action<bool, string> require, Func<Task> follows)
     {
         var (settings, clock) = (_gameSettings, 5000.0);
         ResetControllersForSelfTest();
@@ -124,9 +124,9 @@ public partial class ViewerToolsApp
             for (var i = 1; i < option.Number; i++) Press(JoyButton.DpadDown);
             require(PadFocusText() == AreaConversationText.OptionText(option, false), $"the focus is on answer {option.Number}: '{PadFocusText()}'");
             Press(JoyButton.A);
+            await follows();
         }
         finally { _gameSettings = settings; ResetControllersForSelfTest(); ConfigureControllers(); SyncControllerPrompts(); }
-        await Task.CompletedTask;
     }
 
     // A talk of our own words with five answers, two of them long, over somebody of the map: with the pad and with the mouse.

@@ -394,7 +394,8 @@ With HD Off the text is drawn in the virtual screen and reduced with it: 18 unit
 - **A** gives the answer in focus; a new line, or other answers to the same line, begins at its first answer. **Answers Wait** (page Gamepad of the options, line `answers wait` of `arcanum.cfg`: `off`, `quarter`, `half`; 1/4 second by default) is the time after a new line, and after a menu or a question over the talk closed, in which no answer is taken, and a press that began before the line or in that time never
   gives one. Mouse and digits do not wait. With the mouse or a key in hand, A over a talk that waits for an answer only takes the pad in hand.
 - **B** moves the focus to the last answer with the transition `Exit`, `ScriptLine` or `FinalLine`, else to the last one, and gives none. An answer the runtime cannot run is grey and skipped. A talk that is over, never began or has no answer to give shows "Close".
-- **Check:** the stage `pad` plays a talk to its end in both rule modes, with HD on and off; the stage `altar` gives the answer that opens the world map in a talk a script opened.
+- **Check:** the stage `pad` plays a talk to its end in both rule modes, with HD on and off; the stage `altar` gives the answer that opens the world map in a talk a script opened,
+  and both look at every drawn frame of the windows a talk opens (`--env ARC_TALK_MAP_CAPTURE=PATH` saves the first frame of the map in `altar`).
 
 #### The whole window (ARC-GPAD-6646)
 
@@ -732,6 +733,8 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 - **A teleport spell** opens the same page: A is the choice of its place, without cursor and journey.
 - **Parts:** LT and RT lead to [the map of the town and the notes](#the-map-of-the-town-and-the-notes-arc-gpad-6621). The map of a spell has none.
 - **Opening:** refused in the words of the game (after an encounter, under attack, in a blocked place). While the map's files are still read the pad says so and the map opens by itself.
+- **Look:** the map is never seen in another look first. It opens when its data, its pictures and, in a town, the map of the town are read or cannot be read, from a talk as from the button, and with the mouse too.
+  A window the game itself opens in the course of a frame (this map, or trade, a person's sheet, schematics and the services after a talk) has the pad's page in the same frame.
 - **Check:** `PadLandMapPageTests`; the stage `pad-map` plays an encounter, a stop, an arrival and a teleport on the installed land (`--env ARC_PAD_MAP_CAPTURE=PREFIX` saves pictures).
 
 #### The page of spells (ARC-GPAD-6612)
