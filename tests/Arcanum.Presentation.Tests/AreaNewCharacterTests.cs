@@ -319,11 +319,11 @@ public sealed class AreaNewCharacterTests
         Assert.AreEqual("n", menu.Creation.NameText());
         Assert.AreEqual(new AreaMenuCommand(AreaMenuCommandKind.OpenCharacterEditor), menu.Accept(), "ARC-UI-034: the host opens the editor");
         Assert.IsNull(menu.Notice);
-        // The controller: rows gender, race, background, portrait, name, Accept, Cancel.
-        menu.Move(1);
+        // The controller: rows portrait, name, gender, race, background, Accept, Cancel.
+        menu.Move(1); menu.Move(1); menu.Move(1);
         Assert.AreEqual(AreaMenuCommand.Nothing, menu.Confirm());
         Assert.AreEqual(CharacterRace.Elf, menu.Creation.Race, "Confirm on the race row presses next");
-        menu.Move(1); menu.Move(1);
+        menu.Move(-1); menu.Move(-1); menu.Move(-1);
         menu.PressCreation(AreaNewCharacterButton.GenderNext, Steamwoven);
         Assert.AreEqual(1001, menu.Creation.Portrait, "an elf woman's first portrait");
         Assert.AreEqual(AreaMenuCommand.Nothing, menu.Confirm());
@@ -334,7 +334,7 @@ public sealed class AreaNewCharacterTests
         menu.Type('x');
         menu.Confirm();
         Assert.AreEqual((false, "x"), (menu.Creation.TypingName, menu.Creation.NameText()), "and a second Confirm ends it as Enter");
-        menu.Move(1);
+        for (var i = 0; i < 4; i++) menu.Move(1);
         Assert.AreEqual(new AreaMenuCommand(AreaMenuCommandKind.OpenCharacterEditor), menu.Confirm(), "the Accept row");
         Assert.AreEqual(AreaMenuCommand.Nothing, menu.Escape());
         Assert.AreEqual(AreaMenuWindow.NewGame, menu.Window, "Escape goes back");

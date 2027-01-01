@@ -158,7 +158,7 @@ ULMO is used: a quarter smaller than ULFO for a few seconds, and the app itself 
 
 `./arcanum package linux` makes one archive for SteamOS 3 and other 64-bit Linux systems (owner request 2027-01-01). The code is `package.py` with
 [`linux_package.py`](../../tools/local_dev/linux_package.py) and [`elf_file.py`](../../tools/local_dev/elf_file.py). `./arcanum daily`, `./arcanum release` and `build.json` do not know it yet
-([#7041](https://github.com/Simarglok/arcanum-steamwoven/issues/7041)), nor does the launcher's update and search for the game ([#7040](https://github.com/Simarglok/arcanum-steamwoven/issues/7040)).
+([#7041](https://github.com/Simarglok/arcanum-steamwoven/issues/7041)). The launcher finds the game there and can update itself as soon as a release names the package (ARC-DEV-7040, [what it reads](#what-the-launcher-reads-arc-dev-6399)).
 
 - **What is in it.** The folder `Arcanum Steamwoven` with `Arcanum Steamwoven.x86_64`, the `.pck`, the .NET folder `data_Arcanum.TerrainViewer_linuxbsd_x86_64`, `ffmpeg` (our own build for Linux), `licences`, `README.txt`
   (the marked part of [the player instruction](../player/alpha-build.md)) and `BUILD.txt`. Programs carry the executable bit in the archive whatever the building disk kept; every entry belongs to nobody in particular and has the commit's time.
@@ -171,8 +171,8 @@ ULMO is used: a quarter smaller than ULFO for a few seconds, and the app itself 
 - **Where the game writes.** Settings, saves, logs, prepared game data, the map cache and bug reports: all in `$XDG_DATA_HOME/Arcanum Steamwoven Game`, by default `~/.local/share/Arcanum Steamwoven Game`, never beside the program (on macOS and Windows a bug report goes beside the game first).
 - **The start on GitHub.** The job `linux-start` of `daily.yml` (once a day for `main`; for a branch `gh workflow run daily.yml --ref BRANCH`) builds the package of its commit with the same builder ([`linux_export.py`](../../tools/local_dev/linux_export.py)), and
   [`linux_start.py`](../../tools/local_dev/linux_start.py) starts it in a container of a clean Ubuntu 24.04 with only `LIBRARIES`, as an ordinary user, on a virtual display of 1280 x 800 drawn in software: `ldd` over every native file, a first start up to the launcher's first
-  screen, a start with a made-up game folder whose names are in capitals and that lies on another file system, the game's own start check with it (`--native-smoke`: the launcher, Play, the main menu opens; what follows needs the original's texts and map), and that nothing was written outside the user folder. An Ubuntu 20.04 with glibc 2.31 then
-  opens the launcher without a display. The run keeps `linux-start` for 14 days: the report, the game's logs, the pictures and the list of libraries. No original data is there, so no movie is played. The self-test of the tool project, which no package holds, runs on Linux for every push (`tests.yml`, job `dotnet-viewer`).
+  screen, a start that finds a made-up copy of Steam in a library on another file system by Steam's own list, a start with a made-up game folder whose names are in capitals and that lies on another file system, the game's own start check with it (`--native-smoke`: the launcher, Play, the main menu opens; what follows needs the original's texts and map), and that nothing was written outside the user folder. An Ubuntu 20.04 with glibc 2.31 then
+  opens the launcher without a display. Last, a test unpacks the built package with the launcher's own update (`Linux_TheBuiltPackageIsTaken`). The run keeps `linux-start` for 14 days: the report, the game's logs, the pictures and the list of libraries. No original data is there, so no movie is played. The self-test of the tool project, which no package holds, runs on Linux for every push (`tests.yml`, job `dotnet-viewer`).
 
 ### Building another commit
 
@@ -266,6 +266,7 @@ of its form is a change of both.
   `https://github.com/Simarglok/arcanum-steamwoven/releases/download/<tag>/<file>`.
 - Tags match `^nightly-YYYY-MM-DD(-N)?$`. A reader ignores a release without `build.json` and unknown keys, and takes an unknown `schema` as "no update".
 - The image holds `Arcanum Steamwoven.app` at its top, the zip the one folder `Arcanum Steamwoven`.
+- The launcher also knows the system `linux-x64` (ARC-DEV-7040): the `.tar.gz`, as `Arcanum.Steamwoven.Linux.x86_64.tar.gz`. No release names it yet ([#7041](https://github.com/Simarglok/arcanum-steamwoven/issues/7041)).
 
 ### Licence texts (ARC-DEV-6398)
 
@@ -287,8 +288,10 @@ The launcher of a player's package looks for a newer build in the repository's G
 one with a [`build.json`](#buildjson-the-file-the-launcher-reads). Of the packages it needs:
 
 - the disk image with `Arcanum Steamwoven.app` (identifier `org.arcanumsteamwoven.game`, a whole signature) at its top;
-- the zip with the one top folder `Arcanum Steamwoven` that holds the `.exe`, the `.pck` and one `data_*_windows_x86_64` folder. A top entry named `reports`, `saves` or `hd-pack`
-  is refused.
+- the zip with the one top folder `Arcanum Steamwoven` that holds the `.exe`, the `.pck` and one `data_*_windows_x86_64` folder;
+- the `.tar.gz` with the same one top folder that holds the `.x86_64` with its executable bit, the `.pck` and one `data_*_linuxbsd_x86_64` folder: files and folders only, no link; of the modes only the executable bit is taken.
+
+A top entry named `reports`, `saves` or `hd-pack` is refused.
 
 The builds are not signed: the SHA-256 finds a broken download, not a taken GitHub account.
 

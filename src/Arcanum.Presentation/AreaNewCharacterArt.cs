@@ -9,6 +9,9 @@ public enum AreaNewCharacterArtButton
     Accept, Cancel, PortraitPrevious, PortraitNext, RacePrevious, RaceNext, BackgroundPrevious, BackgroundNext, GenderPrevious, GenderNext,
 }
 
+/// <summary>The rows the focus goes through in the new-character window, from top to bottom, then the two buttons at the bottom.</summary>
+public enum AreaNewCharacterRow { Portrait, Name, Gender, Race, Background, Accept, Cancel }
+
 /// <summary>Which text the description field shows (the hover flag 0x64C458 of window 12, MW28): none, the gender's or the race's.</summary>
 public enum AreaNewCharacterHover { None = 0, Gender = 1, Race = 2 }
 
@@ -83,17 +86,33 @@ public static class AreaNewCharacterArtLayout
         _ => null,
     };
 
-    /// <summary>PROJECT: the buttons the controller's focus row lights (<see cref="AreaMainMenu.CreationRows"/>: gender, race,
-    /// background, portrait, the name field, Accept, Cancel); the original has no focus.</summary>
-    public static IReadOnlyList<AreaNewCharacterArtButton> Focused(int row) => row switch
+    /// <summary>PROJECT: the rows in the order of the focus, from top to bottom as they stand on the screen; the original has no focus.</summary>
+    public static IReadOnlyList<AreaNewCharacterRow> Rows { get; } = Enum.GetValues<AreaNewCharacterRow>();
+
+    /// <summary>PROJECT: the buttons the focus lights on <paramref name="row"/>.</summary>
+    public static IReadOnlyList<AreaNewCharacterArtButton> Focused(AreaNewCharacterRow row) => row switch
     {
-        0 => [AreaNewCharacterArtButton.GenderPrevious, AreaNewCharacterArtButton.GenderNext],
-        1 => [AreaNewCharacterArtButton.RacePrevious, AreaNewCharacterArtButton.RaceNext],
-        2 => [AreaNewCharacterArtButton.BackgroundPrevious, AreaNewCharacterArtButton.BackgroundNext],
-        3 => [AreaNewCharacterArtButton.PortraitPrevious, AreaNewCharacterArtButton.PortraitNext],
-        5 => [AreaNewCharacterArtButton.Accept],
-        6 => [AreaNewCharacterArtButton.Cancel],
+        AreaNewCharacterRow.Portrait => [AreaNewCharacterArtButton.PortraitPrevious, AreaNewCharacterArtButton.PortraitNext],
+        AreaNewCharacterRow.Gender => [AreaNewCharacterArtButton.GenderPrevious, AreaNewCharacterArtButton.GenderNext],
+        AreaNewCharacterRow.Race => [AreaNewCharacterArtButton.RacePrevious, AreaNewCharacterArtButton.RaceNext],
+        AreaNewCharacterRow.Background => [AreaNewCharacterArtButton.BackgroundPrevious, AreaNewCharacterArtButton.BackgroundNext],
+        AreaNewCharacterRow.Accept => [AreaNewCharacterArtButton.Accept],
+        AreaNewCharacterRow.Cancel => [AreaNewCharacterArtButton.Cancel],
         _ => [],
+    };
+
+    /// <summary>PROJECT: the place of the mark round the whole of <paramref name="row"/>, a little outside of the frame the background
+    /// draws round it.</summary>
+    public static (int X, int Y, int Width, int Height) Mark(AreaNewCharacterRow row) => row switch
+    {
+        AreaNewCharacterRow.Portrait => (28, 59, 262, 147),
+        AreaNewCharacterRow.Name => (30, 214, 260, 42),
+        AreaNewCharacterRow.Gender => (30, 271, 260, 42),
+        AreaNewCharacterRow.Race => (30, 321, 260, 42),
+        AreaNewCharacterRow.Background => (30, 371, 260, 42),
+        AreaNewCharacterRow.Accept => (660, 483, 84, 84),
+        AreaNewCharacterRow.Cancel => (55, 483, 84, 84),
+        _ => throw new ArgumentOutOfRangeException(nameof(row)),
     };
 
     /// <summary>The pointer callback 0x5456B0: the gender's band first, then the race's; elsewhere none (the background's band

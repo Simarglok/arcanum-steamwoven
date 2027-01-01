@@ -46,7 +46,7 @@ public partial class LauncherPanel
     {
         Hand = Hand, Pad = Pad() ?? Arcanum.Input.GlyphFamily.Xbox, Monitors = _monitors, Window = _windowWanted ?? ViewerFullscreen.Line(screen.Settings.Display, OS.GetName()), WorldZoomCap = _hd.WorldZoomCap,
         HdReads = _hd.Reads, HdProblem = _hd.Problem, Archive = _hdArchiveScreen, Update = _update, Build = Build, Fonts = _fonts.Choices, Folders = _folders,
-        ThreadRefusal = RenderThreadRestart.Refusal(OperatingSystem.IsMacOS(), RenderingServer.GetCurrentRenderingDriverName()),
+        Linux = OnLinux, ThreadRefusal = RenderThreadRestart.Refusal(OperatingSystem.IsMacOS(), RenderingServer.GetCurrentRenderingDriverName()),
     };
 
     internal LauncherPage PageShown => _way.Page;
@@ -288,6 +288,7 @@ public partial class LauncherPanel
             case LauncherAsk.Play: StoreWindow(); PlayRequested?.Invoke(); break;
             case LauncherAsk.Open: Open(command.Page); break;
             case LauncherAsk.ToLine: Go(() => _way.Open(command.Page), new(LauncherSpot.Line, Line: new(command.Line))); break;
+            case LauncherAsk.LookAgain: LookAgainRequested?.Invoke(); break;
             case LauncherAsk.ChooseFolder: OpenDialog(_dialog, _knownFolder, fits: folder => GameFolderLocator.Choose(folder).Ready); break;
             case LauncherAsk.UseCandidate: CandidateRequested?.Invoke(command.Number); break;
             case LauncherAsk.UnpackInstaller: InstallRequested?.Invoke(); break;

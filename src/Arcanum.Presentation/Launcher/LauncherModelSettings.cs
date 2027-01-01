@@ -82,7 +82,8 @@ public static partial class LauncherModel
                 lines.Add(new(new(LauncherLineId.AlsoFound, at), "Also found", Short(found.Path))
                     { Whole = found.Path, Help = $"Another folder with a game that can be opened ({LauncherScreen.Origin(found.Origin)}). " + Sentence(LauncherScreen.Describe(found)), Actions = [new("Use this one", new(LauncherAsk.UseCandidate, at))] });
         lines.Add(Does(LauncherLineId.GogInstaller, "GOG installer", "setup_arcanum_….exe", "Unpacks your GOG installer into a new folder with the free innoextract tool. The installer is not changed.", Unpack));
-        lines.Add(new(new(LauncherLineId.SteamCopy), "Steam copy", "your own copy")
+        if (state.Linux) lines.Add(Does(LauncherLineId.SteamCopy, "Steam copy", "installed by Steam", SteamOfLinux + " Copies of Heroic and Lutris are found too.", LookAgain));
+        else lines.Add(new(new(LauncherLineId.SteamCopy), "Steam copy", "your own copy")
             { Opens = LauncherPage.Steam, Help = "Four steps with the Steam console; the launcher notices the download and copies the game." });
         lines.Add(Values(LauncherLineId.Rules, "Rules",
         [
@@ -104,7 +105,7 @@ public static partial class LauncherModel
                 "At the first start, when something is missing or a new build is out."),
             Switch(LauncherLineId.LookForBuilds, "Look for new builds", settings.LookForUpdates, "Asks GitHub once at every start. Nothing is downloaded without your press."),
             Does(LauncherLineId.ThisBuild, "This build", BuildOf(state) + (newest ? ": the newest" : ""), (newest ? "This is the newest build. " : "") + "The page of the builds, for an install by hand.", BuildPage),
-            Switch(LauncherLineId.HoldToQuit, "Hold to quit", settings.HoldToQuit, state.WithKeys ? "Holding Alt+F4 (Cmd+Q on a Mac) quits without the question." : "For the keyboard: holding the keys that close the window quits without the question.",
+            Switch(LauncherLineId.HoldToQuit, "Hold to quit", settings.HoldToQuit, state.WithKeys ? $"Holding Alt+F4{(state.Linux ? "" : " (Cmd+Q on a Mac)")} quits without the question." : "For the keyboard: holding the keys that close the window quits without the question.",
                 (stored, on) => stored with { HoldToQuit = on }),
             Switch(LauncherLineId.DrawingThread, "Drawing thread", settings.SeparateRenderThread, state.ThreadRefusal ?? "",
                 (stored, on) => stored with { SeparateRenderThread = on }, "Safe", "Separate",
