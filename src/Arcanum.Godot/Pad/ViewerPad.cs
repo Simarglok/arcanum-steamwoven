@@ -292,6 +292,8 @@ internal sealed class ViewerPad
     {
         var controllers = Controllers;
         controllers.Update(ControllerNow);
+        // Before anything of this frame is laid out, so that no part of it has the colours of the other theme.
+        if (PadKitFiles.Mode.Follow(controllers.Settings.Preferences.Theme) && _parts.Count > 0) _parts.Fit(PadPicture.Place(_client.ViewSize.X, _client.ViewSize.Y).Scale);
         // The parts are ready before the first press, so taking the pad in hand does not wait for them.
         if (_parts.Count == 0 && ConnectedPads.Ids.Length > 0) _parts.Fit(PadPicture.Place(_client.ViewSize.X, _client.ViewSize.Y).Scale, ahead: true);
         _window.Update(Plays, ControllerNow);

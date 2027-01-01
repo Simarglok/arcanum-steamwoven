@@ -4,8 +4,8 @@ ARC-GPAD-6629, [#6629](https://github.com/Simarglok/arcanum-steamwoven/issues/66
 Today every screen of the gamepad is drawn plainly: light lines and texts on dark plates. This page says which parts give it a look of its own, how those
 parts work in the game, and which two themes the owner chose.
 
-**Scope:** the design, and the kit as it is in the game since [#7027](https://github.com/Simarglok/arcanum-steamwoven/issues/7027): the play screen and its slots are drawn with it, in the theme of wood.
-**Not ready:** every other layer is drawn plainly, and the strip of the experience too, until [its issue](#the-issues) names it in the style; no option chooses the theme yet.
+**Scope:** the design, and the kit as it is in the game since [#7027](https://github.com/Simarglok/arcanum-steamwoven/issues/7027): the play screen and its slots are drawn with it, and the prompts over the game menu and the options, so that the line Theme shows its effect at once.
+**Not ready:** every other layer is drawn plainly, and the strip of the experience too, until [its issue](#the-issues) names it in the style.
 The launcher takes the same themes and the same kit, on [a page of its own](launcher-look.md) (owner, 2027-01-01); it is not drawn with them yet. The main menu keeps its look.
 
 ## The choice
@@ -163,7 +163,7 @@ places, because they decide how much fits ([rules](rules.md)).
 2. **`PadPicture`** asks it through `PadDress` and gives the mark `Part` (part, box, tint, what of it shows) in place of `Fill` and `Frame`. Texts and signs keep their place. An element says its role in `PadElement.Role`.
 3. **`PadCanvas`** draws the mark with `PadKitPictures`, which both canvases share; `PadPartPieces` says which piece goes where. When the window changes its size or the theme changes, the masters are brought to that size once (`PadPartSize`), in linear light and with
    premultiplied transparency, and kept as textures. Then every pixel of a part is a pixel of the screen and its edge is crisp. Only the theme in use is loaded. It happens on a worker: the first parts are waited for, and while those of another size are made the old ones are drawn larger or smaller.
-4. **The theme** is chosen in one place, `PadKitFiles.Theme`, for the game and for the launcher. `ARC_PAD_THEME=glass` shows the other one and `ARC_PAD_KIT=FOLDER` another kit, for pictures and for work on the parts.
+4. **The theme** is chosen in one place, `PadKitFiles.Theme`, for the game and for the launcher; `PadKitFiles.Mode` follows the line Theme once a frame. `ARC_PAD_THEME=glass` shows the other one and `ARC_PAD_KIT=FOLDER` another kit, for pictures and for work on the parts.
 5. **A package** carries the kit as `pad-kit/`, every file with `.bin` behind its name so that Godot does not import it (`tools/local_dev/pad_kit.py`).
 6. **The dividers** (to build, [#7031](https://github.com/Simarglok/arcanum-steamwoven/issues/7031)) are made by `PadPageFrame`, where the tabs get their boxes: for each pair of neighbours one, in the middle of the gap, 12 shorter above and below than the tab,
    and none where one of the two is chosen. None stands beside LB, RB, LT and RT. So they move with the tabs at every text size and in a row of any length.
@@ -189,7 +189,7 @@ The family follows the pad in hand, also when a second one is taken, and the lin
 
 ### The setting and Auto
 
-The page Gamepad of the options gets the line **Theme**: *Brass and Wood* (the default), *Dark Glass*, *Auto*. It works at once, over any open page.
+The page Gamepad of the options has the line **Theme** (`pad theme` in `arcanum.cfg`: `wood`, `glass`, `auto`; [#7029](https://github.com/Simarglok/arcanum-steamwoven/issues/7029)): *Brass and Wood* (the default), *Dark Glass*, *Auto*. It works at once, over any open page.
 
 *Auto* takes the dark theme while the device is in dark mode and the main theme otherwise. What Godot 4.7.2 gives for it, in `DisplayServer`:
 
@@ -202,9 +202,10 @@ The page Gamepad of the options gets the line **Theme**: *Brass and Wood* (the d
 - **Verified:** read in the sources of 4.7.2 (`display_server_windows.cpp`, `display_server_macos_base.mm`, `godot_application_delegate.mm`, `freedesktop_portal_desktop.cpp`).
   On the Mac a small project of 4.7.2 was run twice: `supported=true dark=false` as the machine stood, and `dark=true` when it was started with `-AppleInterfaceStyle Dark`.
 - **A pitfall found there:** when the game quits while the callback is still set to a script's function, Godot crashes (signal 11, twice of two). With `set_system_theme_change_callback(Callable())` before the quit it ended cleanly (once of one). So the game takes its callback back before it quits.
-- **Not verified:** a run on Windows and a change of the mode while the game runs. Both belong to the issue that builds it and its check on the handheld.
+- **Not verified:** a run on Windows and a change of the mode while the game runs. Both belong to the owner's check on the handheld ([#6628](https://github.com/Simarglok/arcanum-steamwoven/issues/6628)).
 - **So Auto is built like this:** the callback only notes that something changed. In the next frame the game asks `is_dark_mode` and changes the theme when the answer differs. It asks again when the window gets the focus,
-  so a missed call heals itself.
+  so a missed call heals itself. `PadThemeMode` holds this rule without Godot, `SystemTheme` is the system behind it, and `ViewerEngineTeardown` takes the callback back before the quit.
+- **A change of the theme** waits for the parts of the other one, so the next frame is whole: parts and inks change together.
 - **Where the system tells nothing** (`is_dark_mode_supported` is false), Auto is the main theme, and the line in the options says so: "Auto (this device does not tell)".
 - Auto follows the device alone, not the hour of the game or of the clock.
 
@@ -232,9 +233,12 @@ Thirty-five parts each, on the same places. All seven screens (calm play, a roun
 | Theme | What it is | How the focus looks |
 | --- | --- | --- |
 | **Brass and dark wood** | A well-made instrument case: walnut boards, brass mouldings with screwed corners, engraved plates, filament lamps. Nearest to the world of the game and to its mouse interface | A bright brass plate with dark engraved letters, in a frame of its own |
-| **Thin brass on dark glass** | Old drawn glass with low waves, thin brass wire, small volutes in the corners. Everything that shines is turned low | Amber glass with a lamp turned low behind it and light letters, in a brighter frame. Under a thing the glass stays dark and only its rim glows, so a dark dagger is not lost |
+| **Thin brass on dark glass** | Old drawn glass with low waves, thin brass wire, small volutes in the corners. Everything that shines is turned low | Blue glass with a gas light turned low behind it and light letters, in a brighter blue frame. Under a thing the glass stays dark and only its rim glows, so a dark dagger is not lost |
 
-**In both:** light from the upper left. The line of a talk lies over the heads on a soft dark ground, with the name of the speaker in the accent colour; the answers lie on one
+**Gold and blue are accents, not the theme** (owner, 2027-01-01). Wood has gold, dark glass has blue (`#8ecbf0`, in focus `#d9eefa`, letters on the buttons `#a9d8f5`), and both only for the focus with its frame, what is chosen,
+the signs of the buttons, the one who acts, and the rings and the plan on the ground. Titles, headings, names and numbers that are only read are cream, lists cream and grey, frames brass. What has a colour of its own in the game keeps it in both themes: health, fatigue, lamps.
+
+**In both:** light from the upper left. The line of a talk lies over the heads on a soft dark ground, with the name of the speaker in cream; the answers lie on one
 half-transparent band, and the chosen one has the accent colour and a thin mark at the left. What is off has dull signs and broken lines.
 
 ### Contrast
@@ -246,16 +250,16 @@ The demands are those of the [rules](rules.md#contrast): 4.5, for talk and books
 | --- | ---: | ---: | ---: |
 | Text on the page | 4.5 | 10.4 | 10.8 |
 | Second text on the page | 4.5 | 6.9 | 7.7 |
-| Heading on the page | 4.5 | 8.6 | 7.4 |
-| Title in a panel | 4.5 | 12.4 | 7.8 |
+| Heading on the page | 4.5 | 10.8 | 12.7 |
+| Title in a panel | 4.5 | 13.7 | 12.3 |
 | Book text in a panel | 7 | 13.2 | 10.5 |
 | Second text in a panel | 4.5 | 8.8 | 7.5 |
 | Row | 4.5 | 12.9 | 9.7 |
 | Second text in a row | 4.5 | 8.7 | 6.9 |
 | Row that is off | 3 | 5.1 | 4.9 |
-| Row in focus | 4.5 | 6.8 | 5.2 |
-| Off and in focus | 3 | 3.5 | 4.6 |
-| Chosen tab | 4.5 | 9.0 | 7.6 |
+| Row in focus | 4.5 | 6.8 | 6.9 |
+| Off and in focus | 3 | 3.5 | 5.4 |
+| Chosen tab | 4.5 | 7.5 | 8.8 |
 | Blue quest | 7 | 9.8 | 8.0 |
 | Green quest | 4.5 | 9.4 | 7.2 |
 | Red quest | 4.5 | 8.4 | 6.1 |
@@ -265,17 +269,17 @@ The demands are those of the [rules](rules.md#contrast): 4.5, for talk and books
 | Menu over the world | 4.5 | 14.7 | 6.8 |
 | Menu row that is off | 3 | 6.0 | 3.5 |
 | Prompt | 4.5 | 13.1 | 7.5 |
-| Sign of a button | 4.5 | 5.2 | 9.0 |
+| Sign of a button | 4.5 | 5.2 | 11.8 |
 | Sign that is off | 3 | 5.6 | 6.3 |
 | Line of a talk | 7 | 9.2 | 7.8 |
-| Name of the speaker | 4.5 | 8.3 | 5.9 |
+| Name of the speaker | 4.5 | 10.4 | 10.1 |
 | Answer | 7 | 10.1 | 9.2 |
 | Answer that is off | 3 | 4.2 | 4.2 |
-| Off and in focus, answer | 3 | 5.1 | 5.1 |
+| Off and in focus, answer | 3 | 5.1 | 4.7 |
 | Count of a thing that does not fit | 3 | 5.0 | 4.1 |
 | Name over a thing | 4.5 | 8.1 | 6.5 |
-| Count on a thing | 4.5 | 11.8 | 7.3 |
-| Chosen answer | 7 | 7.4 | 7.5 |
+| Count on a thing | 4.5 | 12.4 | 10.6 |
+| Chosen answer | 7 | 7.4 | 10.0 |
 
 The smallest text is 22 units high, which is 14.7 pixels at 1280 × 800. Rows have 24, the talk 26, the pages of books 28, titles 34. Texts, signs and prompts stay inside the safe area of a television.
 The experience strip holds no text and ends 34 from the lower edge; the television margin of the game is 54 (`PadLook.Edge`), so there it has to move up ([#7018](https://github.com/Simarglok/arcanum-steamwoven/issues/7018)).
@@ -288,17 +292,17 @@ What makes the second theme one for a dark room. Relative luminance in hundredth
 | --- | ---: | ---: |
 | Ground of a page | 1.4 | 0.7 |
 | Ground of a panel | 0.7 | 0.9 |
-| Plate in focus | 42.3 | 6.0 |
-| Frame of the focus | 44.4 | 31.4 |
+| Plate in focus | 42.3 | 5.9 |
+| Frame of the focus | 44.4 | 30.9 |
 | Chosen tab | 3.4 | 1.4 |
 | Lit lamp of the experience | 46.0 | 26.7 |
 | Lit lamp of a point | 40.5 | 25.1 |
 | Sign of a button | 35.2 | 2.0 |
-| Mark of the chosen answer | 25.9 | 23.2 |
+| Mark of the chosen answer | 25.9 | 32.9 |
 | Text, its ink | 80.6 | 58.5 |
-| Title, its ink | 75.4 | 42.1 |
-| Heading, its ink | 65.8 | 38.6 |
-| Text in focus, its ink | 0.6 | 61.7 |
+| Title, its ink | 83.9 | 69.8 |
+| Heading, its ink | 83.9 | 69.8 |
+| Text in focus, its ink | 0.6 | 82.8 |
 
 | Whole screen | Wood, mean | Wood, pixels over 40 | Glass, mean | Glass, pixels over 40 |
 | --- | ---: | ---: | ---: | ---: |
@@ -310,7 +314,7 @@ What makes the second theme one for a dark room. Relative luminance in hundredth
 | Character sheet | 4.0 | 3.4 % | 2.7 | 2.1 % |
 | Logbook | 4.1 | 4.1 % | 2.6 | 2.1 % |
 
-Screens with the world behind them change less, because the world is not part of a theme. The largest bright area, the plate in focus, went from 42 to 6.
+The whole screens were read before the accents changed. Screens with the world behind them change less, because the world is not part of a theme. The largest bright area, the plate in focus, went from 42 to 6.
 
 ### Proof of the principle
 

@@ -9,9 +9,14 @@ internal static class PadKitFiles
     /// <summary>The folder beside the resources of a package. Its files end in <see cref="Packed"/>, so that Godot packs them as they are and imports none (tools/local_dev/pad_kit.py).</summary>
     internal const string PackageFolder = "pad-kit", Packed = ".bin";
 
+    /// <summary>Which theme the player's choice and the device ask for.</summary>
+    internal static PadThemeMode Mode { get; set; } = new(new SystemTheme());
+
     /// <summary>The theme the pad's interface has now.</summary>
     /// <remarks><c>ARC_PAD_THEME</c> chooses another one for a picture or a test.</remarks>
-    internal static string Theme { get; } = System.Environment.GetEnvironmentVariable("ARC_PAD_THEME") is { Length: > 0 } named && PadThemes.All.Contains(named) ? named : PadThemes.Usual;
+    internal static string Theme => Named ?? Mode.Theme;
+
+    private static readonly string? Named = System.Environment.GetEnvironmentVariable("ARC_PAD_THEME") is { Length: > 0 } named && PadThemes.All.Contains(named) ? named : null;
 
     // Another kit than the project's, for work on its parts and its style.
     private static readonly string? Own = System.Environment.GetEnvironmentVariable("ARC_PAD_KIT") is { Length: > 0 } folder ? folder : null;
