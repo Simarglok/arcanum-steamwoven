@@ -109,6 +109,15 @@ public partial class ViewerToolsApp
             Require(_bugReport!.Log.Any(line => line.Text.Contains("bug report smoke marker before-key", StringComparison.Ordinal)), "the log holds the line before the key");
             var headless = DisplayServer.GetName() == "headless";
             Require(headless ? _bugReport.Screenshot is null : _bugReport.Screenshot is not null, "a screenshot when a frame is drawn: " + _bugReport.ScreenshotMissing);
+            var capture = System.Environment.GetEnvironmentVariable("ARC_BUG_REPORT_CAPTURE") is { Length: > 0 } wanted ? wanted : null;
+            void Picture(string name)
+            {
+                if (capture is null || DisplayServer.GetName() == "headless") return;
+                using var image = GetViewport().GetTexture().GetImage();
+                System.IO.Directory.CreateDirectory(capture);
+                Require(image.SavePng(System.IO.Path.Combine(capture, name)) == Error.Ok, "a picture of the report window is saved");
+            }
+            Picture("window.png");
             var brief = _bugReportPanel!.CopyShortForSelfTest(); // ARC-DEV-7041
             foreach (var label in new[] { "Build: ", "System: ", "Device: ", "Screen: ", "Drawing driver: ", "Frame rate: ", "Last errors: " })
                 Require(brief.Contains(label, StringComparison.Ordinal), "the short text names " + label + brief);
@@ -141,8 +150,10 @@ public partial class ViewerToolsApp
                 "the copy's row is named with the report text: " + listed.DisplayDescription);
             using (var menuLoaded = AreaQuickSave.Load(SaveLibrary.Slot(menuSlot!), _areaSession, _ => null).Owner)
                 Require(menuLoaded is not null && menuLoaded.QueryActor().Map.RuntimeMap == CurrentAreaMap, "the ordinary load path loads the Load Game copy");
-            // ARC_BUG_REPORT_CAPTURE: a folder to copy the written report into, for a look at it (the run's own folder is deleted at exit).
-            if (System.Environment.GetEnvironmentVariable("ARC_BUG_REPORT_CAPTURE") is { Length: > 0 } capture)
+            await Frames(2);
+            Picture("window-sent.png");
+            // ARC_BUG_REPORT_CAPTURE: a folder for the pictures of the window and a copy of the written report (the run's own folder is deleted at exit).
+            if (capture is not null)
                 foreach (var file in System.IO.Directory.GetFiles(folder, "*", System.IO.SearchOption.AllDirectories))
                 {
                     var target = System.IO.Path.Combine(capture, System.IO.Path.GetRelativePath(folder, file));

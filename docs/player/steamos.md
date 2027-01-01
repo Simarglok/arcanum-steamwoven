@@ -60,12 +60,16 @@ Do not force a compatibility tool (Proton) for it: this is a program for Linux. 
 
 Installed while our launcher was open? Press **Look again**. The first **Play** may take about half a minute, because the game prepares some data from your `Arcanum.exe`.
 
-LAUNCHERPICTURE
+Without Arcanum the launcher asks what is true; with it the first page names the folder (the values are examples):
+
+![The launcher without the game: three answers, and Look again for a copy from Steam](images/steamos-launcher-no-game.png)
+
+![The launcher with the game: Play has the focus, and at the right stands the folder of the copy from Steam](images/steamos-launcher-ready.png)
 
 ## 5. Controls
 
 - **Gamepad.** In Steam's controller settings choose a layout of the kind **Gamepad**. The game then shows an interface for it, and the lower edge of the screen names the buttons. In the launcher the
-  cross goes through the lines, **A** chooses, **B** goes back, **L1** and **R1** turn the pages.
+  cross goes through the lines, **A** chooses, **B** goes back, **LB** and **RB** (L1 and R1 on a Steam Deck) turn the pages.
 - **Touch and trackpads** work as a mouse. A touch of the mouse or a key brings the original's interface back, the next press on the gamepad ours.
 - **The launcher again**, for settings and updates: hold **View** (the button with two windows) while the game starts.
 - **Text**, for the name of your hero or a save: Steam's keyboard opens with **Steam + X**.
