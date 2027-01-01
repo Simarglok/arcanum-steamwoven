@@ -46,6 +46,16 @@ public partial class ViewerToolsApp
             await Change(PadThemes.Glass, "Dark Glass");
             require(_gameSettingsStore?.Load().PadPreferences.Theme == PadTheme.Glass, "the theme is saved");
             await PadThemePictureAsync("glass", frames, require);
+            // By the pad itself: the press is played in the middle of a frame, and that frame is whole already.
+            async Task Press(JoyButton button, string theme, string text)
+            {
+                ObserveControllerInput(new InputEventJoypadButton { Device = SimulatedOtherPadId, ButtonIndex = button, Pressed = true });
+                await frames(1); Drawn(theme, text);
+                ObserveControllerInput(new InputEventJoypadButton { Device = SimulatedOtherPadId, ButtonIndex = button, Pressed = false });
+                clock += .3; await frames(2);
+            }
+            await Press(JoyButton.DpadLeft, PadThemes.Wood, "Brass and Wood");
+            await Press(JoyButton.DpadRight, PadThemes.Glass, "Dark Glass");
             await Change(PadThemes.Wood, "Auto");
             device.Dark = true; await frames(2);
             Drawn(PadThemes.Wood, "Auto");
