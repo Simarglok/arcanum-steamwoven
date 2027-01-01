@@ -29,6 +29,6 @@ internal static class ViewerBugReportFiles
         // An automated run never writes beside the game or into the player's folder.
         if (ViewerAutomatedStorage.Automated) return new(null, null, System.IO.Path.Combine(ViewerAutomatedStorage.Folder(), BugReportLocation.FolderName));
         return BugReportLocation.Places(OS.HasFeature("steamwoven_package"), OS.GetExecutablePath(),
-            ProjectSettings.GlobalizePath("user://" + BugReportLocation.FolderName));
+            ProjectSettings.GlobalizePath("user://" + BugReportLocation.FolderName), OperatingSystem.IsLinux());
     }
 }

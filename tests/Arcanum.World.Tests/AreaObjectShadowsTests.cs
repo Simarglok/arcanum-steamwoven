@@ -6,7 +6,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.World.Tests;
 
-/// <summary>The shadows under critters (ledger R6237-1 to R6237-6) on a made shadow map and made pictures; the expected numbers are counted by hand from the ledger's formulas.</summary>
+/// <summary>The shadows under critters (ledger R6237-1 to R6237-8) on a made shadow map and made pictures; the expected numbers are counted by hand from the ledger's formulas.</summary>
 [TestClass]
 public sealed class AreaObjectShadowsTests
 {
@@ -42,23 +42,32 @@ public sealed class AreaObjectShadowsTests
     }
 
     [TestMethod]
-    public void Without_a_light_there_is_the_round_shadow_alone_in_four_tenths_of_the_light()
+    public void Without_a_light_there_is_the_round_shadow_alone_as_strong_at_every_hour()
     {
-        CollectionAssert.AreEqual(new[] { new AreaShadow(2, 0, 100) }, Of(252), "night");
-        CollectionAssert.AreEqual(new[] { new AreaShadow(2, 0, 246) }, Of(617), "six in the morning");
-        Assert.AreEqual(306, Of(765)[0].Grey, "noon is past the original's table of 256");
-        Assert.AreEqual(AreaShadowRules.GreyPastTable, AreaObjectShadows.Drawn(306, AreaShadowRules.GreyPastTable, false));
-        Assert.AreEqual(246, AreaObjectShadows.Drawn(246, 10, false), "what the table holds is as the original draws it");
-        Assert.AreEqual(100 * 92 / 255, AreaObjectShadows.Drawn(100, 255, true), "in water");
+        foreach (var (ambient, hour) in new[] { (252, "night"), (580, "18:00"), (617, "6:00"), (765, "noon") }) CollectionAssert.AreEqual(new[] { new AreaShadow(2, 0, 217) }, Of(ambient), hour);
+        Assert.AreEqual(217, AreaObjectShadows.Drawn(217, false));
+        Assert.AreEqual(78, AreaObjectShadows.Drawn(217, true), "in water 92 of 255");
+    }
+
+    [TestMethod]
+    public void Where_all_shadows_of_a_critter_lie_over_one_another_a_part_of_the_ground_is_left()
+    {
+        static double Left(List<AreaShadow> shadows) => shadows.Aggregate(1d, (left, shadow) => left * (1 - shadow.Strength / 255d));
+        var far = Of(252, new(50, 0, 765, null), new(51, 0, 765, null), new(52, 0, 765, null), new(53, 0, 765, null));
+        Assert.AreEqual(5, far.Count); Assert.AreEqual(217, far[0].Strength, "the round one is as it is alone");
+        Assert.IsTrue(Left(far) >= .0985, $"{Left(far)}");
+        var near = Of(252, new(0, 10, 765, null), new(50, 0, 765, null), new(51, 0, 765, null), new(52, 0, 765, null));
+        Assert.IsTrue(near.Count == 4 && near[0].Strength == 217 && Left(near) >= .0985, $"no round one: {Left(near)}");
     }
 
     [TestMethod]
     public void A_light_casts_a_shadow_away_from_itself_and_weaker_with_the_distance()
     {
-        // 552 - 252 = 300, four tenths are 120; at distance 2 less 2 x 17.
-        CollectionAssert.AreEqual(new[] { new AreaShadow(2, 0, 100), new AreaShadow(24, 2, 86) }, Of(252, new AreaShadowLight(50, 0, 552, Lamp)));
-        CollectionAssert.AreEqual(new[] { new AreaShadow(16, 0, 120) }, Of(252, new AreaShadowLight(0, 10, 552, null)), "right beside a light the round shadow goes");
-        CollectionAssert.AreEqual(new[] { new AreaShadow(2, 0, 100), new AreaShadow(8, 6, 18) }, Of(252, new AreaShadowLight(-100, 0, 552, null)), "the farthest");
+        // Of the light 552 - 252 = 300 is the lamp's own, so 217 x 300 / 552 = 117; at distance 2 five sevenths of that.
+        CollectionAssert.AreEqual(new[] { new AreaShadow(2, 0, 217), new AreaShadow(24, 2, 83) }, Of(252, new AreaShadowLight(50, 0, 552, Lamp)));
+        CollectionAssert.AreEqual(new[] { new AreaShadow(16, 0, 217) }, Of(252, new AreaShadowLight(0, 10, 552, null)), "right beside a light the round shadow goes");
+        Assert.AreEqual(217, Of(580, new AreaShadowLight(0, 10, 600, null)).Single().Strength, "a weak light right beside leaves no weak shadow");
+        CollectionAssert.AreEqual(new[] { new AreaShadow(2, 0, 217), new AreaShadow(8, 6, 16) }, Of(252, new AreaShadowLight(-100, 0, 552, null)), "the farthest");
     }
 
     [TestMethod]
@@ -72,7 +81,7 @@ public sealed class AreaObjectShadowsTests
     {
         var shadows = Of(252, new(53, 0, 600, null), new(-100, 0, 765, null), new(50, 0, 500, null), new(51, 0, 700, null), new(52, 0, 600, null), new(0, 10, 300, null));
         CollectionAssert.AreEqual(new[] { 0, 2, 2, 2 }, shadows.Select(s => s.Distance).ToArray());
-        Assert.IsTrue(shadows[1].Grey > shadows[2].Grey && shadows[2].Grey > shadows[3].Grey);
+        Assert.IsTrue(shadows[1].Strength > shadows[2].Strength && shadows[2].Strength > shadows[3].Strength);
     }
 
     private static AreaDrawCommand Body(int x, int y, bool sunk = false) => new(default, default!, Guard, new(0, 0, 40, 60), new(x - 20, y - 50, 40, 60), false, false, 4, 92929, 82560, 0, 0, 255, false) { Hot = (20, 50), ArtClass = 2, Sunk = sunk };
@@ -94,15 +103,15 @@ public sealed class AreaObjectShadowsTests
         AreaShadowDraw One(AreaShadowSubject subject, AreaDrawCommand body, bool shrunk = false, AmbientPair? pair = null) => shadows.Of(Settings(subject), [body], _ => shrunk, light, pair ?? Night, View).Single();
         var plain = One(Plain, Body(500, 300));
         Assert.AreEqual(new TerrainRect(500 - 31, 300 - 15, 64, 32), plain.Command.Destination);
-        Assert.IsTrue(plain.Command is { Subtract: true, Identity: null, FlipX: false } && plain.Command.PartOwner == Guard);
-        Assert.AreEqual(100, plain.Grey, "outdoors 252 at night");
-        Assert.AreEqual(255, One(Plain, Body(500, 300), pair: Noon).Grey);
+        Assert.IsTrue(plain.Command is { Shadow: true, Identity: null, FlipX: false } && plain.Command.PartOwner == Guard);
+        Assert.AreEqual(217, plain.Strength, "at night");
+        Assert.AreEqual(217, One(Plain, Body(500, 300), pair: Noon).Strength, "and at noon");
         Assert.AreSame(plain.Command, One(Plain, Body(500, 300) with { FlipX = true }).Command, "a critter that turns keeps it");
         Assert.AreEqual(new TerrainRect(501 - 31, 300 - 15, 64, 32), One(Plain, Body(501, 300)).Command.Destination, "and one that steps takes it along");
         Assert.AreEqual(new TerrainRect(500 - 15, 300 - 7, 32, 16), One(Plain, Body(500, 300), shrunk: true).Command.Destination, "a spell's half");
         Assert.AreEqual(new TerrainRect(500 - 15, 300 - 7, 32, 16), One(Plain with { Shrunk = true }, Body(500, 300)).Command.Destination, "the data's half");
         Assert.AreEqual(new TerrainRect(500 - 46, 300 - 22, 96, 48), One(Plain with { Scale = 150 }, Body(500, 300)).Command.Destination, "46.5 and 22.5 to the even");
-        Assert.AreEqual(100 * 92 / 255, One(Plain, Body(500, 315, sunk: true)).Grey);
+        Assert.AreEqual(78, One(Plain, Body(500, 315, sunk: true)).Strength);
     }
 
     [TestMethod]
@@ -132,7 +141,7 @@ public sealed class AreaObjectShadowsTests
         Assert.IsFalse(AreaBodyStyleRules.Of(OnWater, 0, true).WalksOverWater, "on land");
         Assert.IsTrue(AreaBodyStyleRules.Delta(AreaBodyStyle.Plain, AreaBodyStyleRules.Of(InWater | OnWater, 0, true)).WalksOverWater);
         AreaShadowDraw One(bool over) => new AreaObjectShadows().Of(Settings(Plain), [Body(500, 300)], _ => false, Lighting(), Night, View, _ => over).Single();
-        Assert.AreEqual((100, 100 * 92 / 255), (One(false).Grey, One(true).Grey));
+        Assert.AreEqual((217, 78), (One(false).Strength, One(true).Strength));
         Assert.AreEqual(One(false).Command.Destination, One(true).Command.Destination, "no 15 pixels lower");
     }
 
@@ -146,7 +155,11 @@ public sealed class AreaObjectShadowsTests
         Assert.AreEqual(0, original.Of(Settings(hidden, keeps: true), [Body(500, 300)], _ => false, light, Night, View).Count, "one that was hidden from the start has none");
         original.Of(Settings(Plain, keeps: true), [Body(500, 300)], _ => false, light, Night, View);
         var kept = original.Of(Settings(hidden, keeps: true), [Body(510, 300)], _ => false, light, Noon, View).Single();
-        Assert.AreEqual((100, 510 - 31), (kept.Grey, kept.Command.Destination.X), "the old grey at the new place");
+        Assert.AreEqual((217, 510 - 31), (kept.Strength, kept.Command.Destination.X), "the old one at the new place");
+        // The lamp is out when the critter hides: the shadow it cast is kept too.
+        var lamp = Lighting(new StationaryLight(1, 0, 92928, 82560, 50, 0, StationaryLightFlags.None, 7u << 19 | 9u << 28, new(200, 200, 152), Digest));
+        Assert.AreEqual(2, original.Of(Settings(Plain, lights: true, keeps: true), [Body(40, 20)], _ => false, lamp, Night, View).Count);
+        Assert.AreEqual(2, original.Of(Settings(hidden, lights: true, keeps: true), [Body(40, 20)], _ => false, light, Night, View).Count, "the old ones, not new ones");
         original.Clear();
         Assert.AreEqual(0, original.Of(Settings(hidden, keeps: true), [Body(500, 300)], _ => false, light, Night, View).Count, "another map");
         var steamwoven = new AreaObjectShadows();
@@ -160,7 +173,7 @@ public sealed class AreaObjectShadowsTests
         // The light's anchor: its tile's screen point (tile 92929 stands 40 left and 20 below the origin), its offsets and (40, 20).
         StationaryLight At(int x, StationaryLightFlags flags = StationaryLightFlags.None) => new(1, 0, 92928, 82560, x, 0, flags, 7u << 19 | 9u << 28, new(200, 200, 152), Digest);
         IReadOnlyList<AreaShadowDraw> Draw(bool cast, params StationaryLight[] lights) => new AreaObjectShadows().Of(Settings(Plain, cast), [Body(40, 20)], _ => false, Lighting(lights), Night, View);
-        CollectionAssert.AreEqual(new[] { 100, 86 }, Draw(true, At(50)).Select(d => d.Grey).ToArray());
+        CollectionAssert.AreEqual(new[] { 217, 83 }, Draw(true, At(50)).Select(d => d.Strength).ToArray());
         Assert.AreEqual(1, Draw(false, At(50)).Count, "the Original rules");
         foreach (var flags in new[] { StationaryLightFlags.Off, StationaryLightFlags.Dark, StationaryLightFlags.NoShadow }) Assert.AreEqual(1, Draw(true, At(50, flags)).Count, flags.ToString());
         Assert.AreEqual(1, Draw(true, At(50) with { Owner = Guard }).Count, "its own light");

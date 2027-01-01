@@ -399,7 +399,7 @@ Status: **implemented by ARC-DEV-392** (Q7 of the smoke speed diagnosis; the sec
 and scripts again (`ARC-WORLD-031 load stage=transitions ... cached=False`, 1.3-4.1 s on a loaded Mac, 1.8 s in the diagnosis's logs).
 
 **What is kept.** One file per map in `map-cache/` of the device's Steamwoven folder (`~/Library/Application Support/Arcanum Steamwoven Game/` on a Mac,
-`%APPDATA%\Arcanum Steamwoven Game\` on Windows; not `user://`, which every smoke run replaces with a temporary folder): the map's `MapTransitionSet` (sites, issues,
+`%APPDATA%\Arcanum Steamwoven Game\` on Windows, `$XDG_DATA_HOME/Arcanum Steamwoven Game/` (by default under `~/.local/share`) on Linux; not `user://`, which every smoke run replaces with a temporary folder): the map's `MapTransitionSet` (sites, issues,
 placed scripts, map-list entry, start-map flag; `MapTransitionSetCodec` in `Arcanum.Data`) and the map list's destinations (`AreaMapTransitionsStore` in `Arcanum.World`). The main map's file is 118 KB.
 The lookup order of `AreaMapLoadOperation.Transitions` is the process's memory cache, then the device file, then the content; a content read is written back.
 

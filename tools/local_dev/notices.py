@@ -55,6 +55,7 @@ def pinned(files: Iterable[str], root: Path) -> set[tuple[str, str, str]]:
         elif file == FFMPEG:
             rows += [("FFmpeg", version) for version in re.findall(r'(?m)^VERSION = "([^"]+)"', text)]
             rows += [("llvm-mingw", version) for version in re.findall(r'(?m)^COMPILER_VERSION = "([^"]+)"', text)]
+            rows += [("Zig", version) for version in re.findall(r'(?m)^ZIG_VERSION = "([^"]+)"', text)]
         elif file == ITEM_FONTS:
             rows += [(place, "") for place in re.findall(r'"((?:ofl|apache|cc0|ufl)/[\w-]+/)"', text)]
         else:

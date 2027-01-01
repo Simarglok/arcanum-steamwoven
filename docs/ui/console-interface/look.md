@@ -5,7 +5,7 @@ Today every screen of the gamepad is drawn plainly: light lines and texts on dar
 parts work in the game, and which two themes the owner chose.
 
 **Scope:** a design with scripts that draw the parts and put screens together from them. **Not ready:** nothing of it is in the game; [the issues](#the-issues) build it.
-The launcher and the main menu keep their look.
+The launcher takes the same themes and the same kit, on [a page of its own](launcher-look.md) (owner, 2027-01-01). The main menu keeps its look.
 
 ## The choice
 

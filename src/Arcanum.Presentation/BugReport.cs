@@ -171,11 +171,12 @@ public static class BugReportLocation
 
     /// <summary>The places of a report. <paramref name="packaged"/>: a packaged game (its launch folder is the primary place);
     /// otherwise the user folder's reports are the only place. macOS runs a quarantined app from a random read-only copy (App
-    /// Translocation), never beside the app the player sees, so a translocated path is refused before anything is tried.</summary>
-    public static BugReportPlaces Places(bool packaged, string executablePath, string userReports)
+    /// Translocation), never beside the app the player sees, so a translocated path is refused before anything is tried.
+    /// <paramref name="linux"/> (ARC-DEV-7039): there what a program writes belongs into the user's data folder, never beside the program.</summary>
+    public static BugReportPlaces Places(bool packaged, string executablePath, string userReports, bool linux = false)
     {
         ArgumentException.ThrowIfNullOrEmpty(userReports);
-        if (!packaged) return new(null, null, userReports);
+        if (!packaged || linux) return new(null, null, userReports);
         if (string.IsNullOrEmpty(executablePath)) return new(null, "the game's folder is not known", userReports);
         if (executablePath.Contains("/AppTranslocation/", StringComparison.Ordinal))
             return new(null, "macOS runs this app from a read-only translocated copy (move the app to another folder once, or remove its quarantine mark)", userReports);

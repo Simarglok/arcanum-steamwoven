@@ -1,5 +1,5 @@
 # ARC-DEV-5856: what is too long, or waits too long for a machine, for every push runs for main once a day: the .NET tests on Windows, a player's
-# system, the window of the exported Windows game (ARC-DEV-6656), and the tooling tests that need macOS. It counts for no merge; `./arcanum daily` names its last results
+# system, the window of the exported Windows game (ARC-DEV-6656), the start of the Linux package (ARC-DEV-7039), and the tooling tests that need macOS. It counts for no merge; `./arcanum daily` names its last results
 # (docs/workflow/toolchain.md#tests-on-github-arc-dev-5855). The only workflow with a schedule; by hand: `gh workflow run daily.yml --ref BRANCH`.
 name: daily
 
@@ -94,4 +94,32 @@ jobs:
         with:
           name: windows-window
           path: artifacts/windows-window
+          retention-days: 14
+
+  linux-start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Fetch Godot
+        run: |
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/godot.zip" https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_mono_linux_x86_64.zip
+          echo "129f82db7bafd54ae14bb5bb284041c73860e8c7a009a3a026ca5e946cbff247  $RUNNER_TEMP/godot.zip" | sha256sum -c -
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/templates.zip" https://github.com/godotengine/godot-builds/releases/download/4.7.2-stable/Godot_v4.7.2-stable_mono_export_templates.tpz
+          echo "92f8681e349ef1f90891b792da95e3b2b0bd1ed610b78018c58feb2d87e15a9d  $RUNNER_TEMP/templates.zip" | sha256sum -c -
+      - name: Build the package
+        run: python3 -B tools/local_dev/linux_export.py
+      - name: Start the package
+        run: python3 -B tools/local_dev/linux_start.py
+      - name: Keep the report, the pictures and the game's logs
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: linux-start
+          path: artifacts/linux-start
           retention-days: 14

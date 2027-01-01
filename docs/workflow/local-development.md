@@ -28,7 +28,7 @@ every identity, artifact-authority and ordinary-launch check stays there.
     ./arcanum session-trace [--base REF] [--head REF]     # runs the Session, World and Presentation tests of two commits and names the tests whose sessions ended differently (ARC-DEV-5901, session-trace.md)
     ./arcanum smoke pr|full|map NAME|crash-site|self-test [--dry-run]  # the viewer's smokes from this checkout, each queued with its own settings folder and start check (ARC-DEV-061, toolchain.md#smoke-runner-arc-dev-061)
     ./arcanum smoke data-checks         # the generated quest and dialog checks, the headless quest scenarios and the tests of the ARC_AREA_* inputs on the installed game (ARC-DEV-5365, completability-checks.md#the-regular-run-arc-dev-5365)
-    ./arcanum package mac|win [--ref COMMIT] [--no-smoke] # the packaged alpha for a player from a fresh origin/main into artifacts/packages/macos|windows (ARC-DEV-047/048, docs/workflow/packaging.md)
+    ./arcanum package mac|win|linux [--ref COMMIT] [--no-smoke] # the packaged alpha for a player from a fresh origin/main into artifacts/packages/macos|windows|linux (ARC-DEV-047/048, docs/workflow/packaging.md)
     ./arcanum release [--dry-run]                         # publish both installed packages as a GitHub prerelease (ARC-DEV-6398, docs/workflow/packaging.md#publishing-on-github-arc-dev-6398)
     ./arcanum hd-archive --publish | --status | --out FILE  # the installed HD as one archive for other devices (ARC-DEV-6660, docs/workflow/hd-pack.md#the-hd-archive-in-the-cloud-folders-arc-dev-6660)
     ./arcanum package mac --profiling                     # the local profiling package for Instruments and the Godot remote debugger (ARC-DEV-3379, never distributed)
