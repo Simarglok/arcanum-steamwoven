@@ -330,7 +330,7 @@ at mode 0 before anything else ([R6888-3](../research/ledger/ARC-RES-6888.md)). 
 
 - **When.** At every offered reply that is picked, before its conditions are read again: a DLG reply, the generated way out and every reply of a generated screen (trainer, healer, rumor, directions, newspaper, the
   yes to a price). A token that is no longer offered is not asked.
-- **Refused** (dead without the spoken-with-dead flag, unconscious, asleep, stunned, paralysed, mute, stoned, fighting, fleeing, a run that does not yield): no action runs, no gold moves, no line follows and the
+- **Refused** (dead without the spoken-with-dead flag, switched off by a script ([R6960-1](../research/ledger/ARC-SCRIPT-6960.md)), unconscious, asleep, stunned, paralysed, mute, stoned, fighting, fleeing, a run that does not yield): no action runs, no gold moves, no line follows and the
   hostile check is not made. The talk ends as `Ended(ReturnToScript)` at the line after the caller's dialog action, whatever the reply's own response is. A dead NPC's script goes on only with the death-speech file
   flag (the interpreter's own rule, SU15).
 - **Destroyed.** The talk of an NPC that is destroyed does not wait for a reply: `AreaDialogFlow` ends it at the next safe point, and no script resumes ([R6948-1](../research/ledger/ARC-SCRIPT-6948.md)). A reply picked before that point
