@@ -30,6 +30,7 @@ public partial class ViewerToolsApp
         require(Empty() && _pad._bar.Empty.Strength == 1, $"{look}: back from the bag the empty slot stands there: {State()}");
         await frames(120);
         require(Empty() && _pad._bar.Empty.Strength == 1, $"{look}: for 3 seconds: {State()}");
+        // frames: the stage's own clock goes .02 a frame, and the fading is to be met in its middle.
         for (var i = 0; i < 60 && _pad._bar.Empty.Strength == 1; i++) await frames(1);
         await frames(8);
         require(Empty() && _pad._bar.Empty.Strength is > 0 and < 1, $"{look}: then it fades: {State()}");
