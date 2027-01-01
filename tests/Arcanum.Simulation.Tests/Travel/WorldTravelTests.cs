@@ -259,6 +259,22 @@ public sealed class WorldTravelTests
     }
 
     [TestMethod]
+    public void An_encounter_stops_the_journey_on_its_marker_in_both_modes()
+    {
+        TravelArea[] areas = [new(new(0, 0), 0), new(Tile(12, 10) with { X = Tile(12, 10).X + 20 }, 320)];
+        foreach (var rules in new[] { Steamwoven, Original })
+        {
+            var journey = new WorldJourney(new WorldRoute(), areas, Width, Pixel(Tile(10, 10), Width));
+            journey.AddWaypoint(Pixel(Tile(20, 10), Width), a => false, Open, rules);
+            journey.Step(a => false, rules); journey.Step(a => false, rules);
+            var marker = journey.Pixel;
+            Assert.AreNotEqual(areas[1].Location, Location(marker, Width), "inside the area's radius, not on its place");
+            Assert.AreEqual(Location(marker, Width), journey.StopForEncounter(rules), rules.Name);
+            Assert.AreEqual((marker, 1, 2), (journey.Pixel, journey.Waypoints.Count, journey.CurrentStep), "the marker and the route ahead stay");
+        }
+    }
+
+    [TestMethod]
     public void A_route_taken_up_elsewhere_keeps_its_steps_or_is_planned_anew()
     {
         // Left at (12, 10) after two of ten steps east; the hero then walked to (13, 14).

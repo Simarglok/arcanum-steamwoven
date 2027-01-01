@@ -52,7 +52,7 @@ ARC-WORLD-5778, [ledger R5778-1 to R5778-3](../research/ledger/ARC-WORLD-5778.md
 
 ## Closing the windows (viewer)
 
-For a fired roll: an open world map closes; during a journey `LandWorldMap` ends it where the marker stood (the critters stand round the marker) and its opener (`W`, the bar button) is refused with message 602 for 4,000 real milliseconds; else an open rest window closes (0x57B450). The tick that ends a journey stops at once, as the landing replaced the map's lighting driver. The original's hook closes the map inside the event; the viewer acts on the notice after its frame, and one long frame (up to 250 ms of real time) holds several travel steps of 62 ms, so while a fired roll waits for the host `AreaWorldMap.Step` moves nothing (ARC-DEV-3736; before it the party could land up to three steps past the marker).
+For a fired roll: an open world map closes; during a journey `AreaWorldMap.StopForEncounter` ends it where the marker stood, near a town too (the critters stand round the marker; a journey that has just arrived keeps its landing, [ledger R6994-2](../research/ledger/ARC-WORLD-6994.md)) and its opener (`W`, the bar button) is refused with message 602 for 4,000 real milliseconds; else an open rest window closes (0x57B450). The tick that ends a journey stops at once, as the landing replaced the map's lighting driver. The original's hook closes the map inside the event; the viewer acts on the notice after its frame, and one long frame (up to 250 ms of real time) holds several travel steps of 62 ms, so while a fired roll waits for the host `AreaWorldMap.Step` moves nothing (ARC-DEV-3736; before it the party could land up to three steps past the marker).
 
 ## Limits (NOT READY)
 

@@ -359,6 +359,72 @@ public sealed class AreaWorldMapTests
         Assert.IsTrue(map.Steps > 1, "a taken notice releases the steps");
     }
 
+    // The windows of a host whose world map is open: what the aftermath of a fired roll does to them.
+    private sealed class MapWindows(AreaWorldMap map) : IEncounterAftermathLive
+    {
+        public TravelLocation? Landed { get; private set; }
+        public bool Closed { get; private set; }
+        public bool WorldMapOpen => !Closed;
+        public bool OnTheWay => map.PartyOnTheWay is not null;
+        public bool RestWindowOpen => false;
+        public void QueueCreatedInventory(string entity) { }
+        public void LandJourneyAtMarker() { Landed = map.StopForEncounter(); Closed = true; }
+        public void CloseWorldMap() => Closed = true;
+        public void CloseRestWindow() { }
+    }
+
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven, 2, false)]
+    [DataRow(RuleMode.Original, 2, false)]
+    [DataRow(RuleMode.Steamwoven, 5, true)] // the last step: a Steamwoven arrival takes its hour, so the roll can fall in it
+    public void A_roll_inside_an_areas_radius_lands_the_party_where_the_creatures_are(RuleMode mode, int fallsInStep, bool arrives)
+    {
+        using var session = ConversationSessionFixture.CreateWithHero();
+        session.SelectRules(mode);
+        // Area 1 covers the whole way from (5, 10) to it.
+        var plain = Data();
+        var data = new AreaWorldMapData("start", 1, WorldAreaTable.Create(["0, 0, 0, 0 /Unknown/none", $"{10 * 64 + 32}, {10 * 64 + 32}, 0, 0 /West/w /Radius:10"]), plain.Sectors, Width, plain.PictureSize, plain.Picture);
+        Assert.AreEqual(640, data.TravelAreas[1].Radius);
+        var map = new AreaWorldMap(data, session, Sector(5, 10));
+        Assert.IsNull(map.PartyOnTheWay, "before the journey the party is where the hero stands");
+        Assert.AreEqual(AreaWorldMapRefusal.None, map.AddArea(1));
+        var places = new List<TravelLocation>();
+        var world = new RollingWorld(() =>
+        {
+            if (map.PartyOnTheWay is not { } at) { Assert.Fail("the roll found no party on the way"); return null; }
+            places.Add(at);
+            return new(session.QueryActor().Map, new(at, 0, 0, false, false), session.QueryActor().Cell);
+        });
+        var step = new FrameStep(session, world)
+        {
+            RealSteps = new AreaRealStepHost(() =>
+            {
+                map.Step(ms => Assert.AreEqual(ClockMutationDisposition.Changed, session.JumpClocks(session.QueryClockSnapshot().Token, ms).Disposition));
+                return map.Travelling ? WorldJourney.StepRealMs : null;
+            }, () => null),
+        };
+        step.Run(0);
+        var lead = session.QueryRandomEncounterDeadlines().Single() - session.QueryClockSnapshot().GameTimestampMs - (fallsInStep - 1) * WorldJourney.MsPerSector - WorldJourney.MsPerSector / 2;
+        Assert.AreEqual(ClockMutationDisposition.Changed, session.JumpClocks(session.QueryClockSnapshot().Token, lead).Disposition);
+        Assert.AreEqual(AreaWorldMapRefusal.None, map.Start());
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ScheduleRealStep(SessionRealStep.WorldMapStep, WorldJourney.FirstStepRealMs));
+        for (var now = 50; places.Count == 0 && now < 2000; now += 50) step.Run(now);
+        Assert.AreEqual((1, fallsInStep, !arrives), (places.Count, map.Steps, map.Travelling));
+
+        var windows = new MapWindows(map);
+        new AreaEncounterAftermath().Handle(session.TakeEncounterNotices(), 0, windows);
+        Assert.AreEqual(places[0], windows.Landed, "the party lands where the roll was made");
+        Assert.AreEqual(arrives ? data.TravelAreas[1].Location : Sector(5 + fallsInStep, 10), places[0]);
+        Assert.AreEqual((true, false, windows.Landed), (windows.Closed, map.Travelling, map.Landing));
+    }
+
+    [TestMethod]
+    public void Stopping_for_an_encounter_needs_a_journey()
+    {
+        using var session = ConversationSessionFixture.Create();
+        Assert.ThrowsExactly<InvalidOperationException>(() => new AreaWorldMap(Data(), session, Sector(5, 10)).StopForEncounter());
+    }
+
     // ARC-DEV-178 (B19, ledger GA3): the area at a tile of the start map from the shown sectors' town maps and the area table's.
     private static Arcanum.Data.Area.AreaSectorRecord Shown(long x, long y, int? townMap, bool present = true) =>
         new(new(new string('a', 64), 1, new Arcanum.Data.Area.AreaSectorCoordinate(x, y).Packed), new(x, y), Arcanum.Data.Area.AreaScope.Core, present, 0, townMap, 0, 1, 0, 0, [], [], null, null);
@@ -432,6 +498,7 @@ public sealed class AreaWorldMapTests
     [TestMethod]
     [DataRow("arrival")]
     [DataRow("cancel")]
+    [DataRow("encounter")]
     [DataRow("last waypoint removed")]
     [DataRow("next segment refused")]
     [DataRow("window closed")]
@@ -465,6 +532,7 @@ public sealed class AreaWorldMapTests
         {
             case "arrival": while (map.Travelling) { Assert.IsTrue(NoAttack(), "through every waypoint"); map.Step(_ => { }); } break;
             case "cancel": map.Cancel(); break;
+            case "encounter": map.StopForEncounter(); break;
             case "last waypoint removed": Assert.AreEqual(AreaWorldMapRemoved.RemovedAndLeftTravel, map.RemoveWaypoint().Result); break;
             case "next segment refused": pass = false; while (map.Travelling) map.Step(_ => { }); break;
             default: map.Close(); break;

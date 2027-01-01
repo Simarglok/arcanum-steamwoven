@@ -61,8 +61,10 @@ The direction codes are 0 (−1,−1), 1 (−1,0), 2 (−1,+1), 3 (0,+1), 4 (+1,
      the landing (WT12); with more it goes on
      unless the host's `continueJourney` refuses (0x565140), which drops every waypoint and lands.
   4. The step adds ⌊distance / 64⌋ game hours (`GameMs`), 1 ms for a step inside one sector.
-- **`Landing`** (0x5649F0) snaps the location to an area whose arrival radius covers it, else keeps it.
-- **`Cancel`** lands where the map position stands; the map position takes the landing. The waypoints and the step index stay.
+- **`Landing`** (0x5649F0) snaps the location to an area whose arrival radius covers it, else keeps it. Why the journey ends (`JourneyEnd`) says whether it snaps: an arrival does, an encounter never, the
+  player's cancel by `CancelSkipsAreaSnap`.
+- **`StopForEncounter`** lands on the map position in both rule modes, where the creatures are ([ledger R6994-1](../research/ledger/ARC-WORLD-6994.md)). The waypoints and the step index stay.
+- **`Cancel`** is the player's own end of the journey: it lands where the map position stands, by the area snap in Steamwoven; the map position takes the landing. The waypoints and the step index stay.
 - **`TakenUpAt`** is the route left by an earlier open, at the hero's place now: with its old steps, or planned anew. A step past the map's edge stays in
   its sector (0x4CFFA0), which only old steps from another place can meet.
 

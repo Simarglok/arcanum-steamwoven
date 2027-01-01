@@ -286,10 +286,24 @@ public sealed class AreaWorldMap
         return new(step, step.GameMs, discovered);
     }
 
-    /// <summary>Stops a running journey where it stands (WT12, the setting's cancel landing) and returns the landing. The waypoints ahead stay, as in the original.</summary>
+    /// <summary>The player stops a running journey (WT12, the setting's cancel landing) and returns the landing. The waypoints ahead stay, as in the original.</summary>
     public TravelLocation Cancel()
     {
         var landing = _journey.Cancel(Rules);
+        EndTravel(); Landing = landing; Selected = -1;
+        return landing;
+    }
+
+    /// <summary>Where the party is while the open map has it on the way (0x566CC0), or null: the marker during the journey, and the landing of a journey that has arrived
+    /// until the host lands it. A Steamwoven arrival takes hours, so a random encounter can fall in that gap (ARC-WORLD-6994).</summary>
+    public TravelLocation? PartyOnTheWay => Travelling ? WorldTravelGeometry.Location(_journey.Pixel, _data.Width) : Landing;
+
+    /// <summary>A random encounter stops the journey (0x5595B0): the landing is <see cref="PartyOnTheWay"/>, where the creatures were made, in both rule modes. A journey that has
+    /// arrived keeps its landing. The waypoints ahead stay.</summary>
+    public TravelLocation StopForEncounter()
+    {
+        if (!Travelling) return Landing ?? throw new InvalidOperationException("AREA_WORLD_MAP_NOT_TRAVELLING");
+        var landing = _journey.StopForEncounter(Rules);
         EndTravel(); Landing = landing; Selected = -1;
         return landing;
     }

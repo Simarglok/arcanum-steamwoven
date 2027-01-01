@@ -20,7 +20,7 @@ public interface IEncounterSiteLive
     IReadOnlyList<AreaSectorRecord> Sectors { get; }
     /// <summary>The hero's tile in session (world) cells.</summary>
     (long X, long Y) HeroTile { get; }
-    /// <summary>The world-map marker while the party travels with the map open (0x566CC0), else null.</summary>
+    /// <summary>The world-map marker while the party is on the way with the map open (0x566CC0, <see cref="AreaWorldMap.PartyOnTheWay"/>), else null.</summary>
     TravelLocation? Marker { get; }
     /// <summary>Whether the rest window is open (it is part of the roll's place).</summary>
     bool RestWindowOpen { get; }
