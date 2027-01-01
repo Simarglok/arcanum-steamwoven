@@ -2,6 +2,7 @@ using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
 using Arcanum.World;
+using GamepadLab.Core;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
@@ -35,14 +36,16 @@ public partial class TerrainViewerApp
 
     /// <summary>
     /// One frame of the stick on the table: <paramref name="direction"/> is the stick's resolved direction (null: neutral, or a gate of the frame holds the hero). When the stick asks is <see cref="HeldStickWalk"/>'s.
-    /// <paramref name="runs"/> is the gait the gamepad interface chose by the stick; null leaves it to the game's option.
+    /// <paramref name="stick"/> is where it points on the screen, for the line he keeps (<see cref="StickCourse"/>). <paramref name="runs"/> is the gait the gamepad interface chose by the stick; null leaves it to the game's option.
     /// </summary>
-    private void ApplyStickWalk(AreaGridSession grid, NeighborDirection? direction, bool? runs, SimulationTime time)
+    private void ApplyStickWalk(AreaGridSession grid, NeighborDirection? direction, Vec2 stick, bool? runs, SimulationTime time)
     {
         var walk = _stickWalk ??= new(StickGround);
         // A new hero host (a quick load, a carried session) is a new hold: the stick asks at once.
         var host = HeroRunsHost();
         if (!ReferenceEquals(_stickHost, ObjectMark.Of(host))) { _stickHost = ObjectMark.Of(host); walk.Forget(); _pad.Doors.Release(); }
+        var inRound = _areaSession?.QueryCombatRound() is not null;
+        var onCourse = _pad.KeepsCourse(walk, _worldActor, stick, inRound, ref direction);
         if (direction is not { } d)
         {
             _pad.Doors.Release();
@@ -62,7 +65,7 @@ public partial class TerrainViewerApp
         var push = _pad.StickPushed && host is not null ? _pad.Doors.Follow(grid, _areaDoors, host, HeroRequests, d, time) : default;
         var now = (double)time.Value.Numerator / (double)time.Value.Denominator * 1000.0;
         var answer = push.Move == StickDoorMove.Stands ? walk.Stand(d, _stickHeld)
-            : walk.Frame(new(d, _stickHeld, runs, StickDoorPush.StepCell(grid), host?.WalkRun is not null, _areaSession?.QueryCombatRound() is not null, push.Move == StickDoorMove.Through ? push.Way : null), now);
+            : walk.Frame(new(d, _stickHeld, runs, StickDoorPush.StepCell(grid), host?.WalkRun is not null, inRound, push.Move == StickDoorMove.Through ? push.Way : null, onCourse), now);
         if (answer.Turned && !uses) CancelPortalApproach("the stick took over", keepArmed: true);
         if (answer.Action == HeroInputRules.HeldStickAction.Ask)
         {

@@ -27,8 +27,7 @@ public static class HeldWay
         return Past() ?? Slide();
 
         // A step beside the stick is his own choice: it crosses no window and enters no known trap and no fire.
-        bool Free(CellCoord at, NeighborDirection way) => ground.Assess(at, way) == RouteStepVerdict.Open && ground.ExtraCost(at, way) == 0
-            && RoutePlanner.Neighbor(at, way) is var next && traps?.Contains(next) != true && fires?.Contains(next) != true && shuns?.Invoke(at, way) != true;
+        bool Free(CellCoord at, NeighborDirection way) => HeldWay.Free(ground, traps, fires, at, way, shuns);
 
         NeighborDirection? Past()
         {
@@ -71,6 +70,16 @@ public static class HeldWay
             return (at.X - from.X) * step.X + (at.Y - from.Y) * step.Y;
         }
     }
+
+    /// <summary>Whether a step the stick does not itself point at may be taken: it is open, crosses no window and nothing <paramref name="shuns"/> names, and enters no known trap and no fire.</summary>
+    public static bool Free(IRouteStepSource ground, CellCoord at, NeighborDirection way, Func<CellCoord, NeighborDirection, bool>? shuns = null)
+    {
+        ArgumentNullException.ThrowIfNull(ground);
+        return Free(ground, ground.KnownTraps, ground.Fires, at, way, shuns);
+    }
+
+    private static bool Free(IRouteStepSource ground, IReadOnlySet<CellCoord>? traps, IReadOnlySet<CellCoord>? fires, CellCoord at, NeighborDirection way, Func<CellCoord, NeighborDirection, bool>? shuns) =>
+        ground.Assess(at, way) == RouteStepVerdict.Open && ground.ExtraCost(at, way) == 0 && RoutePlanner.Neighbor(at, way) is var next && traps?.Contains(next) != true && fires?.Contains(next) != true && shuns?.Invoke(at, way) != true;
 
     /// <summary>The side <see cref="Next"/> is to keep after a step of <paramref name="way"/>: none once it won ground along <paramref name="stick"/>.</summary>
     public static int SideAfter(NeighborDirection stick, NeighborDirection way) => (((int)way - (int)stick + 8) % 8) switch { 2 => 1, 6 => -1, _ => 0 };

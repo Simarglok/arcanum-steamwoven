@@ -145,6 +145,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     AreaHeroRunsHost? IHeroLive.Runs => Runs;
     AreaGridSession? IHeroLive.Grid => Grid;
     public int ActorFacing => _actor.State.Facing;
+    public int StepFacing(int rotation) => _actor.StepFacing(rotation);
     // ARC-COMBAT-5524: the fast walk, as the viewer's ViewerHeroLive (the kit's traps are the scenario's, and it has no camera); the world sets the ports with the round.
     public bool FastTurnBased { get; set; }
     public bool StepAtOnce(CellCoord cell)

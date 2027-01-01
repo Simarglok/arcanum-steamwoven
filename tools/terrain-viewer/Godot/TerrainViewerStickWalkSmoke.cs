@@ -98,6 +98,7 @@ public partial class ViewerToolsApp
             Controllers.Observe(DeviceSignal.PadButton(1, SimulatedPadId)); Controllers.Update(clock + 1);
             AreaSmokePlace(new AreaMapRuntime(_readyArea!.Snapshot, Grid().Snapshot, Grid().Chart), free.From); await Rest();
             await StickGaitAsync(Grid, Frame, free.Stick.Normalized(), Require); await Rest();
+            await StickCourseAsync(Grid, Frame, Rest, Require); await Rest();
             var (centre, moves) = (_mapWindowCentre!.Value, _mapWindowMoves);
             var beyond = StickFree(Grid(), 12, cell => Beyond(centre, Grid().Chart.ToWorld(cell)) >= StreamMargin + 1);
             AreaSmokePlace(new AreaMapRuntime(_readyArea!.Snapshot, Grid().Snapshot, Grid().Chart), beyond.From); await Rest();

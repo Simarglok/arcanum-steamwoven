@@ -93,6 +93,8 @@ public interface IAreaHeroRunsViewer
     bool FollowRoute(CellCoord destination);
     /// <summary>The rotation 0..7 the hero's art shows now (a turn in place counts).</summary>
     int HeroFacing { get; }
+    /// <summary>The rotation he faces on a step of <paramref name="rotation"/>: another one while a stick's course keeps his facing (<see cref="StickCourse.Facing"/>).</summary>
+    int StepFacing(int rotation) => rotation;
     /// <summary>ARC-DEV-148: the hero still stands where its turn began (settled on that cell, able to act): goal 53's step goes on; a hero that walked, fell or changed map ends the turn.</summary>
     bool TurnHolds { get; }
     /// <summary>ARC-COMBAT-5427: the player's "fast turn-based" setting (0x5FC228), read at every question; it acts only in a round (<see cref="Arcanum.Simulation.Combat.TurnBasedRules.FastTurn"/>).</summary>
@@ -1178,12 +1180,13 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         public void HeroUseItem(string item, string target) => host._viewer.HeroUseItem(item, target);
         public void HeroUseItemOnTile(string item, CellCoord tile) => host._viewer.HeroUseItemOnTile(item, tile);
         bool IAiHeroWalkWorld.HeroSettled => host._viewer.HeroSettled;
-        public bool NeedsTurn(int rotation) => host._viewer.HeroSettled && host._viewer.HeroFacing != (rotation & 7);
+        public bool NeedsTurn(int rotation) => host._viewer.HeroSettled && host._viewer.HeroFacing != host._viewer.StepFacing(rotation & 7);
 
         // Goal 53 pushed by a walk (node 0x42C440): the standing hero's art turns one 45-degree step the short way; a hero that moved on needs no turn (its step shows its facing).
         public int TurnStep(int rotation)
         {
             if (!host._viewer.HeroSettled) return 0;
+            rotation = host._viewer.StepFacing(rotation & 7);
             var facing = host._viewer.HeroFacing;
             if (facing == (rotation & 7)) return 0;
             if (host._session.QueryCombatRound() is { } round && !round.Actor.IsHero) return HeroInputRules.RotateStepMs;

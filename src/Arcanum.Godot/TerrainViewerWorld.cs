@@ -679,7 +679,7 @@ public partial class TerrainViewerApp
         var direction = _worldResetPending || _worldReloadPending || AreaTransferPending || WorldModal || _spellGoal is not null || HeroLyingDown ? null
             : DiagnosticGridActor.Resolve(actor, _worldSettings.InvertActorX, _worldSettings.InvertActorY);
         // ARC-DEV-147: the hero's stick is a held walk of the goal table (ApplyStickWalk), whose steps the route follower takes; the grid actor takes no stick intent, only the route's.
-        if (StickWalksOnTable && session is AreaGridSession stickGrid) { ApplyStickWalk(stickGrid, direction, stickRuns, time); direction = null; }
+        if (StickWalksOnTable && session is AreaGridSession stickGrid) { ApplyStickWalk(stickGrid, direction, new(_worldSettings.InvertActorX ? -actor.X : actor.X, _worldSettings.InvertActorY ? -actor.Y : actor.Y), stickRuns, time); direction = null; }
         else
         {
             // The stick takes over at once; the click route never fights it.
