@@ -42,7 +42,7 @@ nothing was played, so the gaps are by reading.
 - **G2** [#6969](https://github.com/Simarglok/arcanum-steamwoven/issues/6969): the Travel button does not stop a journey, nor do the view buttons (R6966-2). Met on any journey. Travel in both rule modes; the
   view buttons are doubtful behaviour (WM63), so Original alone.
 - **G3** [#6970](https://github.com/Simarglok/arcanum-steamwoven/issues/6970): the points of a kept route cannot be taken back where no journey can start (R6966-2). Met when a journey was broken off and the map is opened in
-  a town or off the start map. Both rule modes.
+  a town or off the start map. Both rule modes. Closed by ARC-UI-6970.
 
 Thirteen rows move from F1 to F2, all but 0x564840, 0x5643E0, 0x4CB2A0 and 0x4CA9B0, which had two readings. No row became `full`.
 

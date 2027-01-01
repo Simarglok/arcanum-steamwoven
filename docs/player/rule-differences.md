@@ -262,6 +262,7 @@ difference gets the next free number, whatever its area.
 | 172 | A journey taken up again runs from the old place, beside the drawn line | From where the hero is | Fix in both | The line on the map shows another way | `ReopenedRouteKeepsSteps` |
 | 173 | In the Void the world map opens, with the party at its edge | It does not open | Fix in both | The Void is not on the world map | `MapWithoutAreaOpensWorldMap` |
 | 174 | A journey broken off lands the party in the middle of the map square | As an arrival does, at the place itself when it is there | Keep split, borderline | It looks like a rule of the original | `CancelSkipsAreaSnap` |
+| 209 | The view buttons of the world map end a journey | The journey goes on | Keep split, borderline | It looks like chance: the key Z changes the view too and does not end it | `ViewButtonsEndJourney` |
 | 175 | A creature of a random encounter may appear far from it | Near the encounter | Fix in both | The search begins at the wrong spot | `EncounterSearchStartsAtHero` |
 | 176 | When one leaves and comes back across midnight, NPCs are back at their posts, however short the absence | Only after a real absence | Fix in both | A mistake in reckoning time at midnight | `FoldOnDayChange` |
 | 177 | When two former followers go home at the same moment, one is lost | Both go | Fix in both | A character is lost | `NonPlayerRequestsOverwriteEachOther` |
@@ -316,7 +317,6 @@ and keeps its number. Number 216 is only proposed: the owner has not decided tha
 
 | No. | Original | Steamwoven | Proposal | Why | Issue |
 | --- | --- | --- | --- | --- | --- |
-| 209 | The view buttons of the world map end a journey | The journey goes on | Keep split, borderline | It looks like chance: the key Z does the same and does not end it | [#6969](https://github.com/Simarglok/arcanum-steamwoven/issues/6969) |
 | 210 | A sneaking hero with "always run" on pays 1 action point a tile | He pays 2 | Keep split | It changes the balance of stealth | [#6972](https://github.com/Simarglok/arcanum-steamwoven/issues/6972) |
 | 211 | To attack a door the hero steps onto its tile | He strikes from the tile before it | Keep split | It may be meant | [#6973](https://github.com/Simarglok/arcanum-steamwoven/issues/6973) |
 | 215 | An NPC that was once under mind control never flees again | It flees as before | Keep split, borderline | The mark may be meant to last | [#6977](https://github.com/Simarglok/arcanum-steamwoven/issues/6977) |

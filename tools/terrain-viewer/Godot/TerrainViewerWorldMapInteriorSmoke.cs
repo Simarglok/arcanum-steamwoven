@@ -8,7 +8,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 // Stage "worldmap-interior", only when named (ledger WM5, WM7, WM12): on a map that is not the start map W opens the world map around the location of the map's own
-// area, where nothing but looking is possible; a map without an area refuses with message 605; and a Teleportation pick made there lands on the start map. It ends on the start map.
+// area, where no journey starts, but a point of a kept route can be taken back (ARC-UI-6970); a map without an area refuses with message 605; and a Teleportation pick made there lands on the start map. It ends on the start map.
 // ARC_WORLD_MAP_INTERIOR_CAPTURE=PREFIX (needs a window) saves PREFIX-map.png and PREFIX-continent.png.
 public partial class ViewerToolsApp
 {
@@ -53,6 +53,8 @@ public partial class ViewerToolsApp
             InventoryKey(Key.W);
             Require(!WorldMapOpen, "W closes the map");
 
+            await KeptRoutePointsGoAsync(session, data, place, Require);
+
             // The same map with its row of the map list gone.
             _worldMapData = read with { Data = WithoutMapAreas(data) };
             await WorldMapRefusalAsync(605, () => InventoryKey(Key.W));
@@ -68,6 +70,40 @@ public partial class ViewerToolsApp
             if (WorldMapOpen) EndWorldMap();
             (_worldFocusSimulationForSelfTest, _worldFocused) = (simulatedFocus, focused);
         }
+    }
+
+    /// <summary>The points of a route left on the start map go here too (WM98): by the right release in the map view, by Delete in the continent view.</summary>
+    private async Task KeptRoutePointsGoAsync(GameSessionOwner session, AreaWorldMapData data, WorldMapPixel place, Action<bool, string> require)
+    {
+        // Points the walk can reach, near the middle of the view that opens here, from a place beside the area.
+        (int X, int Y)[] around = [(-60, -40), (60, -40), (60, 40), (-60, 40), (0, -60), (0, 60), (-90, 0), (90, 0)];
+        var left = around.Select(from =>
+        {
+            var map = new AreaWorldMap(data, session, WorldTravelGeometry.Location(new(place.X + from.X, place.Y + from.Y), data.Width));
+            foreach (var (x, y) in around) if (map.Waypoints.Count < 3) map.AddWaypoint(new(place.X + x, place.Y + y));
+            return map;
+        }).MaxBy(map => map.Waypoints.Count)!;
+        require(left.Waypoints.Count == 3, $"a route of three points was planned ({left.Waypoints.Count})");
+        _keptWorldRoute.Leave(left);
+        InventoryKey(Key.W);
+        require(WorldMapOpen && _worldMap is { Walkable: false, Waypoints.Count: 3 }, "W shows the kept route");
+        var view = _worldMapPanel!.ArtView;
+        await WorldMapInteriorShotAsync("route");
+        view.RightReleaseForSelfTest();
+        require(_worldMap!.Waypoints.Count == 2, "a right release in the map view takes the last point back");
+        await WorldMapInteriorShotAsync("route-shorter");
+        require(view.ToggleKind() && view.Kind == AreaWorldMapKind.Continent, "Z shows the continent view over the route");
+        InventoryKey(Key.Delete);
+        require(_worldMap.Waypoints.Count == 1, "Delete in the continent view takes the next one back");
+        InventoryKey(Key.W);
+        InventoryKey(Key.W);
+        require(WorldMapOpen && _worldMap is { Waypoints.Count: 1 } && _worldMap.Waypoints[0].Pixel == left.Waypoints[0].Pixel, "the next open shows the shortened route");
+        InventoryKey(Key.Delete);
+        InventoryKey(Key.Delete);
+        require(_worldMap!.Waypoints.Count == 0, "the last point goes, and an empty list does nothing");
+        InventoryKey(Key.W);
+        require(!WorldMapOpen, "W closes the map after the route");
+        GD.Print("ARC-UI-6970 native-smoke worldmap-interior-route PASS");
     }
 
     private static AreaWorldMapData WithoutMapAreas(AreaWorldMapData data) => new(data.StartMap, data.StartRuntime, data.Areas, data.Sectors, data.Width, data.PictureSize, data.Picture,

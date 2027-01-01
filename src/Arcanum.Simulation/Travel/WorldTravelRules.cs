@@ -55,6 +55,10 @@ public sealed record TravelRuleProfile
     /// on the start map's areas and makes the unused area of its corner known. Steamwoven: only the start map's sectors make an area known.</summary>
     public bool SectorOfAnyMapDiscoversArea { get; init; }
 
+    /// <summary>Ledger WM63 (doubtful behaviour): a view button of the world map pressed during a journey ends it where the party stands, also when the view
+    /// stays the same, while the key Z does nothing then. Steamwoven: the journey goes on, for the buttons as for the key.</summary>
+    public bool ViewButtonsEndJourney { get; init; }
+
     public static readonly TravelRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     public static readonly TravelRuleProfile Original = new()
@@ -62,6 +66,7 @@ public sealed record TravelRuleProfile
         Name = "original", DiscoveryUsesBestRadius = true, DetourKeepsStaleStep = true, SegmentEndAddsNoTime = true, CancelSkipsAreaSnap = true,
         DeletedWaypointKeepsSteps = true, MapWithoutAreaOpensWorldMap = true, EncounterSearchStartsAtHero = true, ReopenedRouteKeepsSteps = true,
         SectorOfAnyMapDiscoversArea = true,
+        ViewButtonsEndJourney = true,
     };
 
     public static IReadOnlyList<TravelRuleProfile> All { get; } = new[] { Steamwoven, Original };

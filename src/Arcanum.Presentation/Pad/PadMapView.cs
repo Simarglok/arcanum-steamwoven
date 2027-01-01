@@ -186,6 +186,8 @@ public sealed class PadMapCursor : IPadPage
         PadLayer.Back => _map.Rests || _map.Travelling,
         PadMapNotes.Act => _map.Rests && _map.Notes.Writes,
         PadLandMapPage.Set => _map.Rests && _map.Plans,
+        // A point goes also where no way can be planned, as with the right button.
+        PadLandMapPage.TakeBack => _map.Rests && _map.Points.Count > 0,
         _ => _map.Rests && _map.Plans && _map.Points.Count > 0,
     };
 
