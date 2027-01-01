@@ -16,11 +16,8 @@ public sealed record PadTurnView(int Points, PadTargetWord Word, PadWorldTarget 
     public bool OnGround { get; init; }
     /// <summary>The marker is with the hero and means nothing.</summary>
     public bool AtHero { get; init; }
-    /// <summary>The cells of the way, each a rhomb in its box; those the points do not pay for are not paid.</summary>
-    public IReadOnlyList<(PadBox Box, bool Paid)> Way { get; init; } = [];
-    /// <summary>The cells the points reach, around the hero's own, whose rhomb lies in <see cref="Hero"/>.</summary>
-    public PadGroundArea? Reach { get; init; }
-    public PadBox Hero { get; init; }
+    /// <summary>What lies on the ground, drawn among the bodies of the world and not by the page.</summary>
+    public PadFightPicture Marks { get; init; } = new();
     /// <summary>The points A takes, also where they are more than he has.</summary>
     public int Takes { get; init; }
     /// <summary>There is a foe to go on to.</summary>
@@ -92,9 +89,8 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
     {
         var elements = new List<PadElement>();
         if (port.View is not { } view) { _plate.Forget(); Lamps(); return elements; }
-        if (view.Reach is { } reach) elements.Add(new("reach", PadElementKind.Reach, view.Hero) { Reach = reach });
-        for (var i = 0; i < view.Way.Count; i++) elements.Add(new("way " + (i + 1), PadElementKind.Ground, view.Way[i].Box) { Grey = !view.Way[i].Paid });
-        if (!view.AtHero && (view.OnGround || !view.Target.Ringed)) elements.Add(new("mark", view.OnGround ? PadElementKind.Ground : PadElementKind.Ring, view.Target.Ground));
+        // The reach, the way and the cell that is meant are marks of the fight; a thing that has no ring of the game gets one here.
+        if (!view.AtHero && !view.OnGround && !view.Target.Ringed) elements.Add(new("mark", PadElementKind.Ring, view.Target.Ground));
         // The menu names the target itself, and at the names his stands there already.
         if (!world.MenuOpen && !world.NamesStand && !slots.IsOpen)
             elements.AddRange(_plate.Elements(view.Target, view.Word, view.Word.Acts ? ControllerButtons.A : ControllerButtons.None, world.KeepInView, world.Free, world.Family, world.Measure, world.Look));
@@ -298,33 +294,4 @@ public readonly record struct PadTurnMenu(PadTurnPlan? Act, PadTurnPlan? Attack 
         null when order == PadTargetOrder.Attack => PadTurnWords.GoFirst,
         _ => PadTurnWords.NotNow,
     };
-}
-
-/// <summary>A part of the ground as cells around one, for a single shape: its rows of cells and the line around it. X and Y are those of the chart; a cell's corners lie half a cell from its middle.</summary>
-public sealed class PadGroundArea
-{
-    public PadGroundArea(IEnumerable<(int X, int Y)> cells)
-    {
-        ArgumentNullException.ThrowIfNull(cells);
-        var set = cells.ToHashSet();
-        Count = set.Count;
-        List<(int, int, int)> rows = [];
-        List<(double, double, double, double)> edges = [];
-        foreach (var (x, y) in set.OrderBy(cell => cell.Y).ThenBy(cell => cell.X))
-        {
-            if (rows is [.., var (row, from, to)] && row == y && to == x - 1) rows[^1] = (y, from, x); else rows.Add((y, x, x));
-            if (!set.Contains((x - 1, y))) edges.Add((x - .5, y - .5, x - .5, y + .5));
-            if (!set.Contains((x + 1, y))) edges.Add((x + .5, y - .5, x + .5, y + .5));
-            if (!set.Contains((x, y - 1))) edges.Add((x - .5, y - .5, x + .5, y - .5));
-            if (!set.Contains((x, y + 1))) edges.Add((x - .5, y + .5, x + .5, y + .5));
-        }
-        (Rows, Edges) = (rows, edges);
-    }
-
-    public int Count { get; }
-    public IReadOnlyList<(int Y, int From, int To)> Rows { get; }
-    public IReadOnlyList<(double X1, double Y1, double X2, double Y2)> Edges { get; }
-
-    /// <summary>Where a point of the chart lies when the cell (0, 0) is the rhomb in the box.</summary>
-    public static (double X, double Y) At(PadBox origin, double x, double y) => (origin.CentreX + (y - x) * origin.Width / 2, origin.CentreY + (x + y) * origin.Height / 2);
 }

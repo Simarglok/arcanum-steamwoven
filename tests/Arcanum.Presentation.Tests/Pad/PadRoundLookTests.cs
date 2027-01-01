@@ -71,7 +71,7 @@ public sealed class PadRoundLookTests
         });
     }
 
-    // Nothing but the marks on the ground is drawn plainly in the turn and in the menu.
+    // Nothing is drawn plainly in the turn and in the menu.
     [TestMethod]
     public void The_turn_and_the_menu_are_drawn_with_the_kit_in_both_themes()
     {
@@ -84,7 +84,6 @@ public sealed class PadRoundLookTests
                 Assert.IsFalse(marks.Any(mark => mark.Kind is PadMarkKind.Fill or PadMarkKind.Frame or PadMarkKind.Dashes), $"{theme} {name}");
                 string[] wanted = name.StartsWith("menu", StringComparison.Ordinal) ? ["ground", "panel", "focus", "row", "grey", "prompt", "sign"] : ["plate", "lamp.rod", "lamp.off", "prompt", "sign"];
                 CollectionAssert.IsSubsetOf(wanted, marks.Where(mark => mark.Kind == PadMarkKind.Part).Select(mark => mark.Text).Distinct().ToArray(), $"{theme} {name}");
-                foreach (var ground in marks.Where(mark => mark.Kind == PadMarkKind.Reach)) Assert.AreEqual(kit.Mark("ground", PadPicture.Reached), ground.Colour, "the reach has the colour of the theme");
             }
         }
     }

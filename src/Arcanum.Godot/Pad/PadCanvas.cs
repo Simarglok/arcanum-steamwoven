@@ -244,7 +244,6 @@ internal sealed partial class PadCanvas : CanvasLayer
             var (colour, width) = (Of(mark.Colour), Math.Max(1.5f, Length(mark.Size)));
             switch (mark.Kind)
             {
-                case PadMarkKind.Reach: if (mark.Reach is { Count: > 0 } area) Reach(mark.Box, area, colour, width); break;
                 case PadMarkKind.Ring: Ring(mark, colour); break;
                 case PadMarkKind.Ground: _ground.DrawColoredPolygon(Rhomb(mark.Box), colour); break;
                 case PadMarkKind.GroundLine: var rhomb = Rhomb(mark.Box); _ground.DrawPolyline([.. rhomb, rhomb[0]], colour, width, true); break;
@@ -272,16 +271,6 @@ internal sealed partial class PadCanvas : CanvasLayer
     {
         Vector2 At(double x, double y) => new((float)(_place.X + x * _place.Scale), (float)(_place.Y + y * _place.Scale));
         return [At(box.CentreX, box.Y), At(box.Right, box.CentreY), At(box.CentreX, box.Bottom), At(box.X, box.CentreY)];
-    }
-
-    // Each row of cells is one shape, so that no seam shows, and the line around all of them is drawn at once.
-    private void Reach(PadBox origin, PadGroundArea area, Color colour, float width)
-    {
-        Vector2 At(double x, double y) => PadGroundArea.At(origin, x, y) is var at ? new((float)(_place.X + at.X * _place.Scale), (float)(_place.Y + at.Y * _place.Scale)) : default;
-        foreach (var (y, from, to) in area.Rows) _ground.DrawColoredPolygon([At(from - .5, y - .5), At(to + .5, y - .5), At(to + .5, y + .5), At(from - .5, y + .5)], colour);
-        var lines = new Vector2[area.Edges.Count * 2];
-        for (var i = 0; i < area.Edges.Count; i++) (lines[2 * i], lines[2 * i + 1]) = (At(area.Edges[i].X1, area.Edges[i].Y1), At(area.Edges[i].X2, area.Edges[i].Y2));
-        _ground.DrawMultiline(lines, colour with { A = .75f }, width);
     }
 
     // An ellipse without its back part, which would be drawn over the legs of the one who stands in it.
