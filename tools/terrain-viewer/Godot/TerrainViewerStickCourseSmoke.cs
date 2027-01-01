@@ -18,7 +18,7 @@ public partial class ViewerToolsApp
     {
         const int steps = 12;
         var capture = System.Environment.GetEnvironmentVariable("ARC_STICK_COURSE_CAPTURE");
-        var settings = _gameSettings;
+        var (settings, hud) = (_gameSettings, _hud?.Visible == true);
         static (double X, double Y) Seen(CellCoord from, CellCoord to) => ((to.Y - from.Y - (to.X - from.X)) * 40d, (to.X - from.X + to.Y - from.Y) * 20d);
         // The cells of the line from here, null where one of its steps is not free.
         static bool Open(AreaRouteSource source, CellCoord from, Vec2 stick, int count)
@@ -35,6 +35,7 @@ public partial class ViewerToolsApp
         }
         try
         {
+            if (capture is { Length: > 0 } && _hud is not null) _hud.Visible = false;
             foreach (var angle in new[] { 45, 10, 130, 240 })
             {
                 var stick = new Vec2(Math.Cos(angle * Math.PI / 180), Math.Sin(angle * Math.PI / 180));
@@ -70,7 +71,7 @@ public partial class ViewerToolsApp
                 }
             }
         }
-        finally { _gameSettings = settings; ConfigureControllers(); }
+        finally { if (_hud is not null) _hud.Visible = hud; _gameSettings = settings; ConfigureControllers(); }
         GD.Print("stick-walk course PASS");
     }
 }
