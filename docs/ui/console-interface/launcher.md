@@ -90,7 +90,7 @@ Every part of the launcher on `main` at e833868f8 and its place. The place is th
 | Screen: Full width, Original 4:3 (HD On) | Screen, renamed "Picture shape", since the page has the name Screen. With the pad in hand its help says that the game then always fills the window |
 | HD Off, On | HD |
 | HD pack Auto, Game, Custom, and the note on what the next start reads | HD, "HD source"; the note is its help. Custom asks for the folder, as today |
-| Install from archive…, Install HD of DATE, the date, progress, Cancel | HD, "Installed HD"; a newer HD is a sentence on the first page; the progress is the installation's own screen |
+| Install from archive…, Install HD of DATE, the date, progress, Cancel | HD, "Installed HD"; a newer HD is a sentence on the first page; the progress is the installation's own screen. The archive may hold the HD as PNG or in the smaller [version 2](../../formats/hd-pack.md#version-2-the-form-for-other-devices) (WebP, one file for repeated pictures); a launcher from before version 2 says "This archive was made for another version of the game. Nothing was changed." and keeps the installed HD |
 | HD archives: folder, what was found, Choose folder… or Change…, Forget | HD, "HD archives". What is only in the cloud, not whole or for another build is named in this line |
 | The installed HD does not fit this build; the last HD install was cut off (both found when the screen opens) | A sentence on the first page with "Install HD…" |
 | How an HD install ended | The help of the line after it; a failure is a sentence on the first page |

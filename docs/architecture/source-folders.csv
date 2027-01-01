@@ -620,6 +620,7 @@ Godot,Diagnostic*.cs,Settings
 Godot,DirectFrameWarm.cs,Hd
 Godot,FateWindow.cs,Character
 Godot,GameSettingsStore.cs,Settings
+Godot,GodotWebp.cs,Hd
 Godot,Hd*.cs,Hd
 Godot,HeldImage.cs,Rendering
 Godot,HeroKitTables.cs,Items
