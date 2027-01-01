@@ -169,7 +169,7 @@ public sealed class AreaCompanionTests
         Assert.AreEqual(new CellCoord(6, 1), pc.State.CommittedCell);
         group.Drive(session, pc.State, SimulationTime.At(1, 4));
         Assert.IsFalse(companion.PassesCritters, "in combat mode");
-        Assert.IsTrue(group.StepTo(companion.Entity, new(6, 1), false, passesCritters: passes));
+        Assert.AreEqual(passes, group.StepTo(companion.Entity, new(6, 1), false, passesCritters: passes), "the refusal is told at once");
         for (var t = 2; t <= 12; t++) group.Drive(session, pc.State, SimulationTime.At(t, 4));
         Assert.AreEqual(new CellCoord(passes ? 6 : 5, 1), companion.Grid.State.CommittedCell);
     }

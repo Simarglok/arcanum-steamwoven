@@ -254,8 +254,8 @@ public sealed class AreaGridSession : IGridSession
         return LastAdvance = new GridAdvance(movement, []) { AreaEvidence = [evidence] };
     }
 
-    /// <summary>ARC-COMBAT-5524: whether the step between the adjacent cells is open now to the terrain, the portals and the living occupants (no charge, nothing changes).</summary>
-    public bool StepOpen(CellCoord from, CellCoord to) => Verdict(from, to, RoutePlanner.Toward(from, to), Occupancy?.Invoke(), pass: false).Live.Disposition == CardinalTraversalDisposition.Open;
+    /// <summary>ARC-COMBAT-5524: whether the step between the adjacent cells is open now to the terrain, the portals and the living occupants (no charge, nothing changes); <paramref name="passesCritters"/>: past the living ones.</summary>
+    public bool StepOpen(CellCoord from, CellCoord to, bool passesCritters = false) => Verdict(from, to, RoutePlanner.Toward(from, to), Occupancy?.Invoke(), pass: passesCritters).Live.Disposition == CardinalTraversalDisposition.Open;
 
     private (AreaStepAssessment Assessment, AreaStepVerdict Live) Verdict(CellCoord from, CellCoord to, NeighborDirection direction, AreaOccupancy? occupancy, bool pass)
     {
