@@ -167,8 +167,8 @@ public sealed class PadHudMessages
     private static string TextOf(AreaMessageEntry entry) => string.Join(" ", new[] { entry.Title, entry.Line, entry.Detail }.Where(part => part.Length > 0));
 }
 
-/// <summary>The two versions of the strip of experience the owner chooses from (ARC-GPAD-7018).</summary>
-public enum PadExperienceStrip { Lamps, LampsAndLine }
+/// <summary>The two versions of the strip of experience the owner chooses from (ARC-GPAD-7018): the line under the lamps tells the rest, or the next lamp fills as far.</summary>
+public enum PadExperienceStrip { LampsAndLine, LampsThatFill }
 
 /// <summary>
 /// The HUD of the pad as elements: small plates at the edges, the middle stays free. At the left below the values of the hero, over them the companions; at the
@@ -282,7 +282,7 @@ public static class PadHud
             var (whole, rest) = AreaExperienceStripLayout.Split(progress);
             var (place, lined) = (Strip(look), strip == PadExperienceStrip.LampsAndLine);
             var (wide, high) = ((place.Width + LampGap) / Lamps, lined ? LampsOverLine : LampsAlone);
-            for (var i = 0; i < Lamps; i++) elements.Add(Gauge("experience lamp " + (i + 1), new(place.X + i * wide, lined ? place.Y : place.Bottom - high, wide - LampGap, high), i < whole ? 1 : 0, 1, Experience));
+            for (var i = 0; i < Lamps; i++) elements.Add(Gauge("experience lamp " + (i + 1), new(place.X + i * wide, lined ? place.Y : place.Bottom - high, wide - LampGap, high), i < whole ? 100 : i == whole && strip == PadExperienceStrip.LampsThatFill ? rest : 0, 100, Experience));
             if (lined) elements.Add(Gauge("experience line", new(place.X, place.Bottom - LineHeight, place.Width, LineHeight), whole > Lamps ? 100 : rest, 100, Experience));
         }
 

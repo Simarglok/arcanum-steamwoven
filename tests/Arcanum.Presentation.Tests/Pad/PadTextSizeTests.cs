@@ -215,7 +215,7 @@ public sealed class PadTextSizeTests
             bool Of(PadElement element) => element.Id.StartsWith("experience", StringComparison.Ordinal);
             var (way, others, place) = (hud.Where(Of).ToArray(), hud.Where(element => !Of(element)).Select(element => element.Box).ToList(), PadHud.Strip(look));
             var name = $"{look} {strip}";
-            Assert.HasCount(strip == PadExperienceStrip.Lamps ? 10 : 11, way);
+            Assert.HasCount(strip == PadExperienceStrip.LampsAndLine ? 11 : 10, way);
             Assert.IsTrue(way.All(element => element.Box.X >= place.X && element.Box.Y >= place.Y && element.Box.Right <= place.Right + .01 && element.Box.Bottom <= place.Bottom), name);
             Assert.IsTrue(way.All(one => way.All(other => one == other || !Cross(one.Box, other.Box))), name + ": over one another");
             Assert.IsTrue(place.X >= look.Side && place.Right <= PadPicture.Width - look.Side && place.Bottom <= PadPicture.Height - look.Edge, name + ": in the margin");

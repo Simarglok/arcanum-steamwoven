@@ -134,7 +134,7 @@ public partial class ViewerToolsApp
             if (round) require(session.QueryCombatRound() is not null || session.StartCombatRound(session.Version, AreaCombatWorldNow()).Disposition == GameSessionDisposition.Changed, "a round runs");
             if (session.QueryHeroExperience()!.Progress > 0) Gain(session.QueryHeroExperience()!.ToNextLevel!.Value);
             var step = session.QueryHeroExperience()!.ToNextLevel!.Value;
-            foreach (var (state, gain) in new[] { ("0", 0), ("middle", step * 53 / 100), ("full", step * 44 / 100) })
+            foreach (var (state, gain) in new[] { ("0", 0), ("small", step * 4 / 100), ("middle", step * 49 / 100), ("full", step * 44 / 100) })
             {
                 Gain(gain);
                 foreach (var version in Enum.GetValues<PadExperienceStrip>())

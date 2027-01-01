@@ -151,7 +151,9 @@ public sealed class PadHudTests
     public void The_way_to_the_next_level_counts_as_the_original_strip(int progress, int lit, double line)
     {
         Assert.AreEqual((lit, (double?)line), Way(progress, PadExperienceStrip.LampsAndLine));
-        Assert.AreEqual((lit, null), Way(progress, PadExperienceStrip.Lamps));
+        // The next lamp fills as far as the line goes; the last eleventh of the way has no lamp.
+        var lamps = PadHud.Elements(Calm with { Progress = progress }, [], Measure, null, PadExperienceStrip.LampsThatFill).Where(element => element.Id.StartsWith("experience", StringComparison.Ordinal)).Select(element => element.Part).ToArray();
+        CollectionAssert.AreEqual(Enumerable.Range(0, 10).Select(i => i < lit ? 1 : i == lit ? line : 0).ToArray(), lamps);
     }
 
     [TestMethod]

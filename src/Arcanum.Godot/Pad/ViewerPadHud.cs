@@ -66,7 +66,7 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
         .Select(element => element.Box.Right + 12).DefaultIfEmpty(0).Max();
 
     /// <summary>The version of the strip of experience, until the owner chose one (ARC-GPAD-7018).</summary>
-    internal PadExperienceStrip Strip { get; set; } = System.Environment.GetEnvironmentVariable("ARC_PAD_EXPERIENCE") == "lamps" ? PadExperienceStrip.Lamps : PadExperienceStrip.LampsAndLine;
+    internal PadExperienceStrip Strip { get; set; } = System.Environment.GetEnvironmentVariable("ARC_PAD_EXPERIENCE") == "fill" ? PadExperienceStrip.LampsThatFill : PadExperienceStrip.LampsAndLine;
 
     /// <summary>What is shown now, the slots too.</summary>
     internal IReadOnlyList<PadElement> Elements { get; private set; } = [];
