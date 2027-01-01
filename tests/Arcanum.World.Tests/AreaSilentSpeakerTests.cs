@@ -253,7 +253,7 @@ public sealed class AreaSilentSpeakerTests
         Assert.AreEqual("Thanks.", talk.NpcLine!.Text);
     }
 
-    // A keeper whose heartbeat switched it off while the hero walked up (installed script 1669): the dialog action's start is refused (0x567460 asks 0x4AD800), and a talk a script asks for is as well.
+    // A guard whose heartbeat switched him off at nightfall while the hero walked up (installed script 1669): the dialog action's start is refused (0x567460 asks 0x4AD800), and a talk a script asks for is as well.
     [TestMethod]
     [DataRow(RuleMode.Original)]
     [DataRow(RuleMode.Steamwoven)]
