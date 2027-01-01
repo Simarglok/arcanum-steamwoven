@@ -4,8 +4,8 @@
 
 .github/workflows/daily.yml runs it on the archive linux_export.py made. In a container of a clean Ubuntu, with only the libraries of LIBRARIES,
 an ordinary user unpacks the archive and starts the game on a virtual display drawn in software: a first start (the launcher's first screen),
-then a start with a game folder whose names are in capitals and that lies on another disk, and the game's own start check with it (launcher,
-Play, main menu). An Ubuntu 20.04, which has the C library of the Steam Runtime, opens the launcher too, without a display. artifacts/linux-start keeps the
+then one that finds a game Steam has on another disk by itself, a start with a game folder whose names are in capitals, and the game's own start check with it
+(launcher, Play, main menu). An Ubuntu 20.04, which has the C library of the Steam Runtime, opens the launcher too, without a display. artifacts/linux-start keeps the
 report, the game's logs and the pictures; anyone can read them, and they show only the project's own screens.
 Docs: docs/workflow/packaging.md#the-linux-package-arc-dev-7039.
 """
@@ -217,6 +217,13 @@ class Check:
         game_folder(source)
         for path in sorted(source.rglob("*"), key=lambda one: -len(one.parts)):
             path.rename(path.with_name(path.name.upper()))
+        # A memory card with a library of Steam, known only from Steam's own list; the home folder of the first start is used, which stored no folder.
+        steam, library = f"{HOME}/.local/share/Steam", f"{OTHER_DISK}/SteamLibrary"
+        (self.shared / "libraryfolders.vdf").write_text('"libraryfolders"\n{\n' + "".join(f'\t"{number}"\n\t{{\n\t\t"path"\t\t"{path}"\n\t}}\n' for number, path in enumerate((steam, library))) + "}\n", encoding="utf-8")
+        run(box.player(f'mkdir -p "{steam}/steamapps" "{library}/steamapps/common" "{HOME}/.steam" && cp /shared/libraryfolders.vdf "{steam}/steamapps/" && ln -s "{steam}" "{HOME}/.steam/steam" '
+                       f'&& cp -r /shared/synthetic "{library}/steamapps/common/Arcanum"'), 60)
+        text = self.start(box, "steam-library", LAUNCHER_OPEN)
+        self.expect(LAUNCHER_READY in text and text.count("ARC-DEV-046 game folder candidate") == 1, "the launcher finds Steam's copy on a memory card by itself, once")
         settings = {"schema": 1, "gameRoot": f"{OTHER_DISK}/ARCANUM", "gameSource": "other", "showAtStart": True}
         (self.shared / "arcanum.cfg").write_text("launcher=" + json.dumps(settings) + "\n", encoding="utf-8")
         run(box.player(f'cp -r /shared/synthetic "{OTHER_DISK}/ARCANUM" && mkdir -p "{DATA_HOME}/{USER}" && cp /shared/arcanum.cfg "{DATA_HOME}/{USER}/"'), 60)

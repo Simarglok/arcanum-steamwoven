@@ -99,9 +99,8 @@ unknown publisher once, at the first start. How Smart App Control treats this bu
 
 ## 3a. First start on SteamOS and other Linux systems
 
-This build is new: it starts on a clean Ubuntu in an automatic check, and nobody has played it on a real device yet. The launcher does not yet find Arcanum by
-itself there and does not offer updates ([#7040](https://github.com/Simarglok/arcanum-steamwoven/issues/7040)), and the releases page does not have this build
-yet ([#7041](https://github.com/Simarglok/arcanum-steamwoven/issues/7041)).
+This build is new: it starts on a clean Ubuntu in an automatic check, and nobody has played it on a real device yet. The releases page does not have this build
+yet, so the launcher has no update to offer there either ([#7041](https://github.com/Simarglok/arcanum-steamwoven/issues/7041)).
 
 <!-- The part between the two marks is also the README.txt of the Linux archive (tools/local_dev/linux_package.py): plain ASCII. -->
 <!-- linux-readme:start -->
@@ -115,8 +114,9 @@ It holds no file of the original game; you need your own copy of Arcanum.
    If the system says that the file may not be run, allow it: right-click, **Properties**, **Permissions**, **Is executable**.
 3. On SteamOS do this in Desktop Mode. To play in Gaming Mode, add the program to Steam: in Steam **Games**,
    **Add a Non-Steam Game to My Library**, **Browse**, choose **Arcanum Steamwoven.x86_64**.
-4. In the launcher choose the folder of your own Arcanum: the one that holds `Arcanum.exe`. It may lie on another disk or on a memory card, and
-   the letters of its file names may be large or small.
+4. Install your own Arcanum with Steam like any other game, or your GOG copy with Heroic or Lutris; it may lie on a memory card. The
+   launcher finds it by itself. If you installed it while the launcher was open, press **Look again**. Elsewhere: press **Choose folder...**
+   and pick the folder that holds `Arcanum.exe`.
 
 Your settings, saves and bug reports are in `~/.local/share/Arcanum Steamwoven Game` (or in `$XDG_DATA_HOME`, if you set it), never
 beside the program. To remove the game, delete its folder; your saves stay until you delete that one too.
@@ -140,6 +140,10 @@ Start Steam and sign in to the account that owns the game. In the launcher press
 
 The launcher never asks for your Steam password. This route has not been tried with a real Steam download yet. The first
 **Play** may need the 1.0.7.4 `Arcanum.exe` (see below); if the Steam files carry another executable, the screen says so.
+
+**On SteamOS and other Linux systems** install the game itself: from Steam like any other game (it is listed as a game for Windows; only its files are needed), or your GOG copy with Heroic or Lutris.
+The launcher looks into all libraries of Steam, on a memory card too, into the folder Heroic has on its list, and into the folders called Arcanum in `~/Games`, `~/Games/Heroic` and `~/Games/gog`. The offline installer
+of GOG can be unpacked as on a Mac (C below); for that put the program `innoextract` from [its page](https://constexpr.org/innoextract/) into `~/.local/bin`. This search has been tested with made-up folders only.
 
 **From GOG on Windows**, install Arcanum from GOG as usual (GOG Galaxy or the offline installer). The launcher looks, in this order,
 at the install folder GOG records in the registry (the GOG game key of Arcanum), then at `C:\GOG Games\Arcanum` (the
@@ -257,7 +261,7 @@ To see the offer at any other time, hold **Shift**, or **View** on a gamepad, wh
   name, no number of your device, not even which build you have. Like every web site, GitHub sees your internet address.
 - **Your things stay:** saves and settings are in the folder of section 5. The `reports` folder, an HD pack and any file of yours beside the game are
   not moved.
-- **The way back:** the build before is kept once, in the folder `Arcanum Steamwoven previous build` beside the app (Windows: inside the game folder).
+- **The way back:** the build before is kept once, in the folder `Arcanum Steamwoven previous build` beside the app (Windows and Linux: inside the game folder).
   To return to it, close the game, take the new files away and move the old ones back. Do not keep anything of your own there. If a step of the update fails, the game puts the old build back
   by itself and says so. Only a computer that goes off in the very seconds of the exchange can leave the game without its program: then move the
   content of that folder back by hand.

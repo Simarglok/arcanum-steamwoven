@@ -8,7 +8,9 @@ public static partial class LauncherModel
 {
     private static readonly LauncherAction ChooseFolder = new("Choose folder…", new(LauncherAsk.ChooseFolder)), Unpack = new("Unpack it…", new(LauncherAsk.UnpackInstaller)),
         SteamSteps = new("Steps for Steam…", new(LauncherAsk.Open, Page: LauncherPage.Steam)), OtherFolder = new("Another folder…", new(LauncherAsk.Open, Page: LauncherPage.Game)),
-        BuildPage = new("Open its page", new(LauncherAsk.OpenBuildPage)), PickHd = new("Install HD…", new(LauncherAsk.InstallHd)), ToReset = new("Reset…", new(LauncherAsk.Reset));
+        LookAgain = new("Look again", new(LauncherAsk.LookAgain)), BuildPage = new("Open its page", new(LauncherAsk.OpenBuildPage)), PickHd = new("Install HD…", new(LauncherAsk.InstallHd)), ToReset = new("Reset…", new(LauncherAsk.Reset));
+
+    private const string SteamOfLinux = "Install it in Steam like any other game, here or on a memory card, then look again. Steam lists it as a game for Windows; only its files are needed.";
 
     private const string OnlyRead = "The folder is only read, never written.";
 
@@ -16,7 +18,7 @@ public static partial class LauncherModel
     {
         var (screen, play) = (state.Screen, state.Screen.CanPlay && state.Archive is not { Working: true } && state.Update is not { State: LauncherUpdateState.Restarting });
         var sentences = new List<LauncherSentence>();
-        OfFolder(sentences, screen);
+        OfFolder(sentences, state);
         OfTrouble(sentences, state);
         OfFile(sentences, screen);
         if (state.Update is { } update) OfBuild(sentences, update);
@@ -40,8 +42,9 @@ public static partial class LauncherModel
         };
     }
 
-    private static void OfFolder(List<LauncherSentence> sentences, LauncherScreen screen)
+    private static void OfFolder(List<LauncherSentence> sentences, LauncherState state)
     {
+        var screen = state.Screen;
         if (screen.Folder is not { } folder)
             sentences.Add(new("The game is installed on this device.", ChooseFolder, "Pick the folder that holds Arcanum.exe. " + OnlyRead));
         else if (!folder.Ready)
@@ -55,7 +58,8 @@ public static partial class LauncherModel
             sentences.Add(new($"Arcanum was found in {folder.Path}.", OtherFolder, Check(folder)));
         if (folderReady()) return;
         sentences.Add(new("I have the installer from GOG.", Unpack, "Unpacks setup_arcanum_….exe into a new folder. The installer is not changed."));
-        sentences.Add(new("I own the game on Steam.", SteamSteps, "Four steps with the Steam console; the launcher copies the game when the download is done."));
+        if (state.Linux) sentences.Add(new("I own the game on Steam.", LookAgain, SteamOfLinux));
+        else sentences.Add(new("I own the game on Steam.", SteamSteps, "Four steps with the Steam console; the launcher copies the game when the download is done."));
 
         bool folderReady() => screen.Folder is { Ready: true };
     }

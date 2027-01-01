@@ -4,7 +4,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-// Which window asks for a folder or a file: with the gamepad the launcher's own list, else the system's. What was picked goes the dialog's way in both cases.
+// Which window asks for a folder or a file: with the gamepad, and on Linux by touch and in Steam's gaming mode, the launcher's own list, else the system's. What was picked goes the dialog's way in both cases.
 public partial class LauncherPanel
 {
     // The launcher's own list while it is open, and who waits for its answer.
@@ -34,13 +34,19 @@ public partial class LauncherPanel
     /// <summary>A folder or a file is picked with the pad: it made the last press, or it is in hand when no press was seen.</summary>
     internal bool PadPicks => _pressedWith is { } hand ? hand == LauncherHand.Pad : Pad() is not null;
 
+    /// <summary>Linux has no window of its own for a finger, and none at all in the gaming mode of SteamOS, where the trackpad counts as a mouse; there the list serves everyone. (ARC-DEV-7040)</summary>
+    internal bool ListPicks => PadPicks || OnLinux && (_pressedWith == LauncherHand.Touch || GamingMode() || !DisplayServer.HasFeature(DisplayServer.Feature.NativeDialogFile));
+
+    /// <summary>Steam's own full screen on SteamOS, which shows one window of a game.</summary>
+    internal Func<bool> GamingMode { get; init; } = () => LauncherFolderList.GamingMode(System.Environment.GetEnvironmentVariable);
+
     /// <param name="start">The best folder known for the launcher's own list.</param>
     /// <param name="newFolder">The name of a folder to be made by who gets the path.</param>
     /// <param name="inList">The second question of a pair is asked where the first was, whatever answered that.</param>
     /// <param name="fits">Whether a folder is what the dialog asks for.</param>
     private void OpenDialog(FileDialog dialog, string? start = null, string? newFolder = null, bool? inList = null, Func<string, bool>? fits = null)
     {
-        _askedInList = inList ?? PadPicks;
+        _askedInList = inList ?? ListPicks;
         if (!_askedInList) { DialogOpen = true; OpenSystemWindow(dialog); return; }
         // A filter reads "*.exe;GOG offline installer".
         var extension = dialog.FileMode == FileDialog.FileModeEnum.OpenFile ? dialog.Filters[0].Split(';')[0].Trim().TrimStart('*') : null;
