@@ -36,7 +36,7 @@ public sealed class PadWorldPageTests
         public bool MenuOpen => Stack!.Layers.Contains(Page!.Menu);
         public IReadOnlyList<PadBox> KeepInView { get; set; } = [];
         public PadBox Free { get; set; } = new(96, 54, 1728, 912);
-        public GlyphFamily Family => GlyphFamily.Xbox;
+        public GlyphFamily Family => TestLook.Family;
         public double Measure(string text, double size, bool heavy) => text.Length * size * .5 * TestLook.Now.Text;
         public PadLook Look => TestLook.Now;
         public void Prowl() => Done.Add("prowl");

@@ -825,7 +825,7 @@ class PackageTests(unittest.TestCase):
         for project in (package.PROJECT, Path("tools/terrain-viewer/Godot")):  # the packages (mac, win, profiling, linux) and the export gates' build
             presets = (package.ROOT / project / "export_presets.cfg").read_text()
             self.assertEqual(presets.count("include_filter="), 4 if project == package.PROJECT else 1)
-            self.assertEqual(presets.count(f'include_filter="{package.TEXT_FONT_TARGET}/*"'), presets.count("include_filter="), project)
+            self.assertEqual(presets.count(f'include_filter="{package.TEXT_FONT_TARGET}/*,{package.pad_kit.TARGET}/*"'), presets.count("include_filter="), project)
         for _, _, name in package.TEXT_FONTS:
             self.assertFalse(name.endswith((".ttf", ".otf")))  # a font extension would be imported and not exported as a file
 
@@ -836,7 +836,8 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(script.count(command), 1)
         self.assertLess(script.index("run_log source-graphical.log"), script.index(command))
         self.assertLess(script.index(command), script.index("run_log export.log"))
-        self.assertIn(f"clean -f -d -q -- tools/terrain-viewer/Godot/{package.TEXT_FONT_TARGET}\n", script)
+        for target in (package.TEXT_FONT_TARGET, package.pad_kit.TARGET):
+            self.assertIn(f"clean -f -d -q -- tools/terrain-viewer/Godot/{target}\n", script)
         tool = package.ROOT / "tools/local_dev/text_fonts.py"
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder)
@@ -844,10 +845,35 @@ class PackageTests(unittest.TestCase):
             run = lambda: subprocess.run([sys.executable, "-B", str(tool), folder, "viewer"], capture_output=True, text=True)
             self.assertEqual(run().returncode, 0)
             self.assertEqual({file.name for file in (source / "viewer" / package.TEXT_FONT_TARGET).iterdir()}, {shipped for _, shipped in package.text_font_files()})
+            self.assertFalse((source / "viewer" / package.pad_kit.TARGET).exists())  # a commit without a kit
+            (source / package.pad_kit.ROOT).mkdir()
+            (source / package.pad_kit.ROOT / "parts.json").write_text("{}")
+            self.assertEqual(run().returncode, 0)
+            self.assertTrue((source / "viewer" / package.pad_kit.TARGET / "parts.json.bin").is_file())
             (source / package.TEXT_FONT_ROOT / "yrsa" / "OFL.txt").unlink()
             failed = run()
             self.assertEqual(failed.returncode, 1)
             self.assertIn("licence and the font ship together", failed.stderr)
+
+    def test_the_package_holds_the_kit_of_the_gamepad_under_names_Godot_does_not_import(self) -> None:
+        kit = package.pad_kit
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder)
+            package.place_pad_kit(source)  # a commit without one
+            self.assertFalse((source / package.PROJECT).exists())
+            shutil.copytree(package.ROOT / kit.ROOT, source / kit.ROOT)
+            package.place_pad_kit(source)
+            placed = source / package.PROJECT / kit.TARGET
+            names = {path.relative_to(placed).as_posix() for path in placed.rglob("*") if path.is_file()}
+            self.assertEqual(names, {path.as_posix() + kit.PACKED for path in kit.files(package.ROOT)})
+            self.assertLess({"parts.json.bin", "style/base.json.bin", "themes/wood/theme.json.bin", "themes/glass/plate.png.bin"}, names)
+            (source / kit.ROOT / "themes/wood/hero.art").write_bytes(b"x")
+            with self.assertRaisesRegex(package.PackageError, "hero.art is no file"):
+                package.place_pad_kit(source)
+        reader = (package.ROOT / "src/Arcanum.Godot/Pad/PadKitFiles.cs").read_text()
+        self.assertIn(f'PackageFolder = "{kit.TARGET}", Packed = "{kit.PACKED}"', reader)
+        script = (package.ROOT / "tools/local_dev/windows_export.py").read_text()
+        self.assertIn("    pad_kit.place(ROOT, project)\n", script)
 
     def test_the_repository_holds_every_packaged_font_with_its_licence_and_the_viewer_names_the_same_files(self) -> None:
         for path, _ in package.text_font_files():

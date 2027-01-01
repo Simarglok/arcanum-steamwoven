@@ -55,9 +55,10 @@ FILES = {
     "linux": _files("linux", rf"{NAME}\.pck|BUILD\.txt|README\.txt|install\.sh|icon\.png", rf"{NAME}\.x86_64", ""),
 }
 FONTS = {f"{package.TEXT_FONT_TARGET}/{name}" for _, name in package.text_font_files()}
-# What Godot packs of the game project: the scene, the scripts' names, the icon, the splash, the fonts. No other picture is part of it.
+# What Godot packs of the game project: the scene, the scripts' names, the icon, the splash, the fonts, the kit of the gamepad. No other picture is part of it.
 PACKED = re.compile(r"\.godot/exported/[0-9]+/export-[0-9a-f]{32}-[A-Za-z0-9_]+\.scn|\.godot/(?:global_script_class_cache\.cfg|uid_cache\.bin)|"
                     r"\.godot/imported/app-icon\.png-[0-9a-f]{32}\.ctex|app-icon\.png(?:\.import)?|ProjectArt/splash\.png|packages\.lock\.json|project\.binary|"
+                    rf"{package.pad_kit.TARGET}/(?:{package.pad_kit.NAMES.pattern}){re.escape(package.pad_kit.PACKED)}|"
                     r"[A-Za-z0-9_./-]+\.(?:cs|cs\.uid|tscn\.remap|gdshader|gdshader\.uid)")
 FONT_MAGIC = (b"\0\1\0\0", b"OTTO", b"true")
 ORIGINAL = {".dat", ".art", ".sec", ".mob", ".scr", ".dlg", ".mes", ".pro", ".prp", ".ter", ".tdf", ".fac", ".bik", ".gsi", ".tfa", ".tfai", ".tfaf", ".jmp", ".hdr", ".wav", ".mp3"}
@@ -147,6 +148,8 @@ def check_pack(path: str, pack: bytes, identity: Identity) -> list[str]:
                 found.append(f"{path} > {name}: no font")
         elif not PACKED.fullmatch(name):
             found.append(f"{path} > {unknown(name)}")
+        elif name.endswith(f".png{package.pad_kit.PACKED}") and not content.startswith(b"\x89PNG"):
+            found.append(f"{path} > {name}: no picture")
         found += [f"{path} > {name}: {kind}" for kind in personal(content, name not in FONTS, identity)]
     return found
 

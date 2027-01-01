@@ -46,7 +46,7 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
 
     private readonly PadHudMessages _messages = new();
     private double _seconds, _asideUntil = double.NegativeInfinity;
-    private (object? Session, long Revision, long Minute, int Lights, IReadOnlyList<string> Messages, long Asked, Vector2 View, IReadOnlyList<PadElement> Slots, GlyphFamily Family, PadLook Look)? _stamp;
+    private (object? Session, long Revision, long Minute, int Lights, IReadOnlyList<string> Messages, long Asked, Vector2 View, IReadOnlyList<PadElement> Slots, GlyphFamily Family, PadLook Look, int Parts)? _stamp;
 
     /// <summary>The HUD stands in place of the strips, by the last frame. Who asks for the place or the values of the HUD asks this.</summary>
     public bool Stands { get; private set; }
@@ -60,6 +60,9 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
 
     /// <summary>The pictures of the slots by their names, for the canvas.</summary>
     internal Func<string, Texture2D?> Picture { get; set; } = _ => null;
+
+    /// <summary>The kit it is drawn with.</summary>
+    internal PadKitPictures? Parts { get; set; }
 
     /// <summary>Where the HUD is drawn; null until it first stands.</summary>
     internal PadCanvas? Canvas { get; private set; }
@@ -93,8 +96,8 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
         _messages.Step(client.MessageLog, seconds, notice, Stands, HasScreen && !Stands);
         Canvas?.InGame(ObjectMark.Of(scene.Session));
         if (!Stands || scene.Session is not { } session) { Canvas?.Clear(); return; }
-        if (Canvas is null) client.AddLayer(Canvas = new("PadHud", Number) { Picture = Picture });
-        var stamp = (ObjectMark.Of(session), session.Version.Revision, session.QueryClockSnapshot().GameTimestampMs / 60_000, client.BarLights.LitMask, _messages.Shown, (long)(seconds / AskAgain), client.ViewSize, slots, family, look);
+        if (Canvas is null) client.AddLayer(Canvas = new("PadHud", Number) { Picture = Picture, Parts = Parts });
+        var stamp = (ObjectMark.Of(session), session.Version.Revision, session.QueryClockSnapshot().GameTimestampMs / 60_000, client.BarLights.LitMask, _messages.Shown, (long)(seconds / AskAgain), client.ViewSize, slots, family, look, Parts?.Count ?? 0);
         if (_stamp != stamp)
         {
             _stamp = stamp;

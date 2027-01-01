@@ -516,6 +516,11 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 - **NOT READY:** in the bag, where a spell or a thing chooses a thing there, the slot's own button does not confirm; A does.
 - **Check:** `./arcanum smoke pr --stages pad-slots`; `--env ARC_PAD_SLOTS_CAPTURE=PREFIX` saves pictures. Without Godot: `PadSlotsPageTests`.
 
+#### The look of the HUD (ARC-GPAD-7027)
+
+Plates, bars, slots, prompts and the signs of the buttons are parts of a kit in one of two themes ([the kit in the game](../ui/console-interface/look.md#the-kit-in-the-game), [the signs of every pad](../ui/console-interface/look.md#the-signs-of-every-pad)).
+The places and sizes below do not depend on it. Without the kit, or without one of its parts, the same things are drawn with plain lines.
+
 #### The pictures of the slots (ARC-GPAD-7021)
 
 - **What is shown:** a spell its icon, a thing its picture in the bag, a skill the icon of the original's bar (`PadSlot.Picture`, a name; `ViewerPadSlots.PictureOf`). The canvas finds the picture by its name as on every page, so they are the same ones, in HD or the original's, and no copies of files. An empty slot has none.
