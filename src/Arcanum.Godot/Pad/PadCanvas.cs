@@ -1,6 +1,7 @@
 using Arcanum.Input;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Pad;
+using Arcanum.Session;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
@@ -134,12 +135,12 @@ internal sealed partial class PadCanvas : CanvasLayer
     internal bool LightsStrip => Parts?.Kit is { } kit && kit.Dresses(PadLayer.World) && kit.For("strip.lamp") is not null && kit.For("strip.line") is not null;
 
     /// <summary>Lays the light over the lamps and the line among these elements, after <see cref="ShowHud"/>.</summary>
-    public void LightStrip(IReadOnlyList<PadElement> elements, int? progress, bool atOnce)
+    public void LightStrip(IReadOnlyList<PadElement> elements, SessionExperienceView? hero, bool atOnce)
     {
-        if (progress is null || !LightsStrip || elements.FirstOrDefault(element => element.Role == "strip.line") is not { } line) { if (Strip is not null) Strip.Visible = false; return; }
+        if (hero?.Progress is null || !LightsStrip || elements.FirstOrDefault(element => element.Role == "strip.line") is not { } line) { if (Strip is not null) Strip.Visible = false; return; }
         if (Strip is null) _view.AddChild(Strip = new());
         var kit = Parts!.Kit!;
-        Strip.Lay([.. elements.Where(element => element.Role == "strip.lamp").Select(element => On(element.Box))], On(line.Box), _place.Scale, Parts, kit.For("strip.lamp")![0].Part, kit.For("strip.line")![0].Part, progress, atOnce);
+        Strip.Lay([.. elements.Where(element => element.Role == "strip.lamp").Select(element => On(element.Box))], On(line.Box), _place.Scale, Parts, kit.For("strip.lamp")![0].Part, kit.For("strip.line")![0].Part, hero, atOnce);
     }
 
     /// <summary>What <see cref="ShowHud"/> laid out last stands there, each frame with the pictures as they are now.</summary>

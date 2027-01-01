@@ -234,6 +234,20 @@ public sealed class PadHudTests
     }
 
     [TestMethod]
+    public void A_gain_is_told_in_the_line_over_the_bars_and_clear_of_everything()
+    {
+        foreach (var look in from size in new[] { 1, 1.25, 1.5 } from television in new[] { false, true } select new PadLook(size, television))
+        {
+            var told = Full with { Tells = ["New level: 14", "Experience +6400"] };
+            var elements = PadHud.Elements(told, [], look.Widths(Measure), look);
+            var gain = elements.Single(element => element.Id == "gain");
+            Assert.StartsWith("New level: 14", gain.Text);
+            Assert.IsTrue(gain.Box.Right < PadSlots.X && elements.Where(element => element.Id != "gain").All(element => !Meet(element.Box, gain.Box)), $"{look}: {gain.Box}");
+            Assert.IsFalse(PadHud.Elements(Full, [], look.Widths(Measure), look).Any(element => element.Id == "gain"));
+        }
+    }
+
+    [TestMethod]
     public void In_calm_play_the_plates_cover_less_than_the_prototype()
     {
         // 11 % of the world in the prototype, with its four near slots; PadSlotsPageTests counts them as they are. The strip with its holder is a fortieth by itself.

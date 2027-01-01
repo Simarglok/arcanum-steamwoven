@@ -783,7 +783,7 @@ messages for their seconds (`src/Arcanum.Presentation/Pad`); `ViewerPadHud` (`sr
 
 | Today on the strips | In the HUD |
 | --- | --- |
-| Health and fatigue with their numbers, poison | Left below: a column with word and number over it. Below 20 % the word is "Health, low"; poison has a plate with its number and turns the column green |
+| Health and fatigue with their numbers, poison | Left below, 384 wide at every size of the text: a bar with word and number over it. Below 20 % the word is "Health, low"; poison has a plate with its number and turns the column green |
 | Counter beside the weapon | Left, over the health: "Bullets 24", "Mana 50" or "Gold 312", what the strip counts |
 | Fate points | Right above, beside the clock, with the number of armed ones, which the strip does not tell |
 | Clock with sun and moon | Right above: "Day, 14:05", "Night, 23:10" (day from 6 to 18). The date is still only on the original's clock, under the pointer |
@@ -820,7 +820,9 @@ Owner, 2027-01-01, after playing on the Ally X: the strip of experience was miss
 - **Its place** (`PadHud.Strip`) is 30 units high, as wide as the HUD, and ends at the margin the player chose: in a holder ten lamps, 12 high, and 4 under them the line, 6 high. The prompts, the values, the slots, the lamps of a round and what a choice
   asks stand higher while the HUD stands, by 14 units with Screen and by 36 with Television (`PadLook.Raise`, `PadStack.LineRaise`), so that 6 units lie between them and the strip; the pages without the HUD stay as they were.
 - **Its colours and its motion** are those of the strip of the bar in HD, in both themes (owner, 2027-01-01): red lamps, an orange line. On a gain the line runs, a new lamp blinks and burns, sparks fall at the line's end; at rest the lamps tremble faintly and a current runs in the line
-  (`PadStripLight`, with the rules of `StripLineRun` and `StripMotionRules`). The player's strengths of these movements on the launcher's tab HD effects hold here too, with HD off as well; without Glow or Animation the light stands still.
+  (`PadStripLight`, with the rules of `StripMotionRules`; a new lamp dims only by half between its blinks).
+  As in round 7 of the prototype (owner, 2027-01-01) each lamp that is won has a run of its own (`PadStripRun`), all within 1.2 seconds; of a gain that wins more only the last run is shown, with "Experience +N" in the line over the bars, where "New level: N" stands for 2.6 seconds too.
+  The player's strengths of these movements on the launcher's tab HD effects hold here too, with HD off as well; without Glow or Animation the light stands still.
 - **It follows** a gain in the next frame and starts afresh with a level. Level 50 is the highest: there it fills once more and is dark again, since the game puts the experience back to the begin of that level (XP5). Without the data of the levels no strip stands.
 - **Drawn** with the parts `holder`, `long`, `line` and their dark ones of the [kit](../ui/console-interface/look.md#parts-for-every-element), no art of the original, the same with HD on and off. Without the kit the lamps are plain and have no holder.
 - **Check:** `PadHudTests` and `PadTextSizeTests` (three sizes, two margins, both screens); the stage `pad` holds it to the game before and after a gain.

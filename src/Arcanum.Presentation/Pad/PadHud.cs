@@ -33,6 +33,8 @@ public sealed record PadHudFacts(AreaLife Life, FateState Fate, BarCounter3 Coun
     public IReadOnlyList<PadHudCompanion> Companions { get; init; } = [];
     /// <summary>The way to the next level in thousandths; null without the data of the levels.</summary>
     public int? Progress { get; init; }
+    /// <summary>What the strip tells of a gain for a while (<see cref="PadStripRun.Tells"/>).</summary>
+    public IReadOnlyList<string> Tells { get; init; } = [];
     /// <summary>The date as the original's clock writes it.</summary>
     public string Date { get; init; } = string.Empty;
 
@@ -180,7 +182,7 @@ public sealed class PadHudMessages
 public static class PadHud
 {
     private const double Left = 96, Right = 1824, Top = 54, Text = 22, Head = 24, Plate = 40, Clock = 48, Gap = 6, Padding = 2 * PadPicture.Padding;
-    private const double VitalWidth = 280, CompanionWidth = 100, CompanionStep = 106, MessageWidth = 470;
+    private const double VitalWidth = 384, CompanionWidth = 100, CompanionStep = 106, MessageWidth = 470;
     // The plate of a value: its text keeps 3 and more from the frame above it and from the bed of the bar, and the bed 3 from the frame below. The bar says where the middle of its bed is.
     private const double Vital = 48, VitalText = 6, VitalBar = 34, VitalGap = 6;
     // Lamps and under them the thin line, 4 from the edges of the holder and from each other.
@@ -215,7 +217,7 @@ public static class PadHud
     private static bool Down(AreaLife life) => life.Health <= 0 || life.Fatigue <= 0;
 
     /// <summary>Where the place beside the values of the hero begins.</summary>
-    public static double Beside(PadLook look) { ArgumentNullException.ThrowIfNull(look); return Left + VitalWidth * look.Text + 12; }
+    public static double Beside(PadLook look) { ArgumentNullException.ThrowIfNull(look); return Left + VitalWidth + 8; }
 
     /// <param name="measure">The widths of the look (<see cref="PadLook.Widths"/>).</param>
     public static IReadOnlyList<PadElement> Elements(PadHudFacts facts, IReadOnlyList<string> messages, PadMeasure measure, PadLook? look = null)
@@ -224,7 +226,7 @@ public static class PadHud
         var larger = look.Text;
         // What larger letters add to the height of a line, and the sizes that go with them.
         var add = Text * (larger - 1);
-        var (plate, vital, column, step, message) = (Math.Max(Plate, Text * larger + 14), VitalWidth * larger, CompanionWidth * larger, CompanionWidth * larger + CompanionStep - CompanionWidth, MessageWidth * larger);
+        var (plate, vital, column, step, message) = (Math.Max(Plate, Text * larger + 14), VitalWidth, CompanionWidth * larger, CompanionWidth * larger + CompanionStep - CompanionWidth, MessageWidth * larger);
         ArgumentNullException.ThrowIfNull(facts);
         ArgumentNullException.ThrowIfNull(messages);
         ArgumentNullException.ThrowIfNull(measure);
@@ -240,6 +242,13 @@ public static class PadHud
         var counter = Label("stock", $"{Stock(facts.Counter)} {facts.Counter.Value}", Left, low - Gap - plate);
         elements.Add(counter);
         if (life.Poisoned) elements.Add(Label("poison", $"Poison {life.Poison}", counter.Box.Right + Gap, counter.Box.Y));
+        if (facts.Tells.Count > 0)
+        {
+            // In the line over the bars; what has no room beside the slots goes, the level last.
+            var beside = elements[^1].Box.Right + Gap;
+            var tell = Enumerable.Range(0, facts.Tells.Count).Select(less => string.Join("  \u00b7  ", facts.Tells.Take(facts.Tells.Count - less))).FirstOrDefault(text => beside + Wide(text, Text) <= PadSlots.X - Gap);
+            if (tell is not null) elements.Add(Label("gain", tell, beside, counter.Box.Y));
+        }
         if (ShowsCompanions(facts)) Companions(counter.Box.Y - Gap);
 
         var clock = TimeOf(facts.GameMs);
@@ -296,7 +305,7 @@ public static class PadHud
         void Value(string id, string word, double at, int now, int most, PadColour colour, bool warns)
         {
             elements.Add(new(id, PadElementKind.Panel, new(Left, at, vital, Vital + add)));
-            elements.Add(new(id + " number", PadElementKind.Label, new(Left + 12, at + VitalText, vital - 24, 24 + add), warns && Low(life) ? word + ", low" : word, Text) { Detail = $"{now} of {most}" });
+            elements.Add(new(id + " number", PadElementKind.Label, new(Left + 12, at + VitalText, vital - 24, 24 + add), warns && Low(life) ? word + ", low" : word, Text) { Detail = $"{now} of {most}", Role = "value" });
             elements.Add(Gauge(id + " column", new(Left + 12, at + VitalBar + add, vital - 24, 7), now, most, colour));
         }
 

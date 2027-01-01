@@ -1,12 +1,13 @@
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
+using Arcanum.Session;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
 
 /// <summary>
-/// The light of the pad's strip of the experience: the burning lamps and the line, which move as those of the bottom strip do in HD, by the same rules (<see cref="StripLineRun"/>, <see cref="StripMotionRules"/>). On a gain the line runs to
-/// its end and a new lamp blinks and burns; at rest the lamps tremble faintly and a current runs in the line. It lies over the canvas of the HUD, which draws the holder and what is dark, and is drawn anew only when a lamp comes or goes:
+/// The light of the pad's strip of the experience: the burning lamps and the line, which move as those of the bottom strip do in HD, by the same rules (<see cref="StripMotionRules"/>). On a gain the line runs to
+/// its end and a new lamp blinks and burns, each lamp with a run of its own (<see cref="PadStripRun"/>); at rest the lamps tremble faintly and a current runs in the line. It lies over the canvas of the HUD, which draws the holder and what is dark, and is drawn anew only when a lamp comes or goes:
 /// all movement is in the shaders. The player's strengths of these movements hold here too (<see cref="HdEffects"/>); they ask for no HD, as the pad's interface looks the same without it.
 /// </summary>
 internal sealed partial class PadStripLight : Control
@@ -44,10 +45,10 @@ internal sealed partial class PadStripLight : Control
     private readonly LevelGlide[] _burning = [.. Enumerable.Range(0, 10).Select(_ => new LevelGlide())];
     private readonly float[] _shines = new float[10];
     private (Rect2[] Lamps, Rect2 Line, double Scale, PadKitPictures Parts, int Made, PadPart Lamp, PadPart LinePart)? _laid;
-    private int? _progress;
+    private SessionExperienceView? _shown;
 
     /// <summary>The way of the line and the lamps to the value that holds.</summary>
-    internal StripLineRun Run { get; } = new();
+    internal PadStripRun Run { get; } = new();
 
     /// <summary>The lamps and the line move.</summary>
     internal static bool Alive => StripGlow.Effects is { Glow: true, Animation: true };
@@ -63,9 +64,9 @@ internal sealed partial class PadStripLight : Control
     }
 
     /// <summary>Where the lamps and the line lie on the screen, and the parts they are drawn with.</summary>
-    /// <param name="progress">The way to the next level in thousandths.</param>
+    /// <param name="hero">The level, the experience and the way to the next level.</param>
     /// <param name="atOnce">It is another game: nothing runs to the new value.</param>
-    public void Lay(Rect2[] lamps, Rect2 line, double scale, PadKitPictures parts, PadPart lamp, PadPart linePart, int? progress, bool atOnce)
+    public void Lay(Rect2[] lamps, Rect2 line, double scale, PadKitPictures parts, PadPart lamp, PadPart linePart, SessionExperienceView hero, bool atOnce)
     {
         if (_laid is not { } laid || !laid.Lamps.AsSpan().SequenceEqual(lamps) || laid.Line != line || laid.Scale != scale || laid.Made != parts.Count || laid.Lamp != lamp || laid.LinePart != linePart)
         {
@@ -78,8 +79,9 @@ internal sealed partial class PadStripLight : Control
             _current.Field = new(CurrentFrom - 12, 37, Length + 26, 20);
             _lampView.QueueRedraw(); _lineView.QueueRedraw();
         }
-        if (!Visible || _progress != progress || atOnce) { Run.To(progress, atOnce || !Visible || !Alive); Burn(atOnce || !Visible); }
-        (_progress, Visible) = (progress, true);
+        // Hidden for a while, by a window or a talk, it tells on its return what was gained meanwhile.
+        if (_shown != hero || atOnce) { Run.To(hero.Level, hero.Experience, hero.Progress, atOnce || _shown is null, !Alive); Burn(atOnce || !Visible); }
+        (_shown, Visible) = (hero, true);
         Shine(StripMotionRules.Place(_life.Now), 0);
     }
 
@@ -90,7 +92,8 @@ internal sealed partial class PadStripLight : Control
     {
         if (_laid is null) return;
         var (lamps, drawn) = (Run.Lamps, _burning.Count(lamp => lamp.Shown > 0));
-        if (Alive) Run.Step(delta); else if (Run.Moving) Run.To(_progress, true);
+        if (!Alive && Run.Growing && _shown is { } hero) Run.To(hero.Level, hero.Experience, hero.Progress, false, true);
+        Run.Step(delta);
         foreach (var lamp in _burning) lamp.Step(delta);
         if (lamps != Run.Lamps) Burn(false);
         Shine(now, delta);

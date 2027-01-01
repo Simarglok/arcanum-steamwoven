@@ -313,7 +313,8 @@ public partial class ViewerToolsApp
                 Put(0, HotkeyEntry.ForSpell(strength)); Put(1, HotkeyEntry.ForItem(drunk)); Put(2, HotkeyEntry.ForSkill(SkillBarButton.Prowling));
                 Put(4, HotkeyEntry.ForSpell(harm)); Put(5, HotkeyEntry.ForSkill(SkillBarButton.PickPocket)); Put(6, HotkeyEntry.ForItem(worn)); Put(9, HotkeyEntry.ForSpell(strength));
                 // Some lamps of the way to the next level are lit, and one in part.
-                if (session.QueryHeroExperience() is { Progress: < 600, ToNextLevel: > 9 and var next }) session.AwardHeroExperience(session.Version, next * 64 / 100);
+                void Experienced() { if (session.QueryHeroExperience() is { Progress: < 600, ToNextLevel: > 9 and var next }) session.AwardHeroExperience(session.Version, next * 64 / 100); }
+                Experienced();
                 foreach (var size in new[] { new Vector2I(1920, 1080), new Vector2I(1280, 800) })
                 {
                     await HdScreenAsync(_gameBarPanel!, Frames, PadSlotsRequire, size, HdScreen.Full, true);
@@ -329,7 +330,15 @@ public partial class ViewerToolsApp
                         using var image = GetViewport().GetTexture().GetImage();
                         PadSlotsRequire(image.SavePng(System.IO.Path.GetFullPath($"{capture}-{name}-gain-{i}.png")) == Error.Ok, "saved the gain");
                     }
+                    // And one that brings a level.
+                    session.AwardHeroExperience(session.Version, session.QueryHeroExperience()!.ToNextLevel ?? 0);
+                    // A gain of many lamps tells its sum first and the level when the last run ends.
+                    bool Told() => _pad.Hud.Elements.Any(element => element.Id == "gain" && element.Text.StartsWith("New level: ", StringComparison.Ordinal));
+                    for (long until = 0; !Told() && SmokeWaiting(ref until);) await Frames(1);
+                    PadSlotsRequire(Told(), "the new level is told");
+                    await Picture(name + "-level");
                     PadStripGlow(false);
+                    Experienced(); await Frames(2);
                     await Hold(); await Picture(name + "-held"); await Release();
                     _gameSettings = _gameSettings with { PadPreferences = PadPreferences.Default with { NearSlots = PadNearSlots.Fight } }; ConfigureControllers(); await Picture(name + "-hidden");
                     _gameSettings = _gameSettings with { PadPreferences = PadPreferences.Default }; ConfigureControllers();

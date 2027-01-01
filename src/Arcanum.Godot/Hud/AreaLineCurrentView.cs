@@ -72,7 +72,7 @@ internal sealed partial class AreaLineCurrentView : Control
     public AreaLineCurrentView() => (Name, MouseFilter, Material, Visible) = ("Current", MouseFilterEnum.Ignore, _material, false);
 
     /// <param name="end">The line's right end now, and where it is full, units of the strip.</param>
-    internal void Beat(double now, double delta, StripLineRun run, float from, float end, float full, float scale, int power)
+    internal void Beat(double now, double delta, IStripRun run, float from, float end, float full, float scale, int power)
     {
         Visible = power > 0 && (run.Line > 0 || run.Moving);
         _grows = run.Growing ? Math.Min(_grows + delta / 0.08, 1) : Math.Max(_grows - delta / 0.25, 0);
