@@ -31,7 +31,7 @@ public sealed record PadHudFacts(AreaLife Life, FateState Fate, BarCounter3 Coun
     /// <summary>What the lit buttons of the original top strip say is new.</summary>
     public IReadOnlyList<string> News { get; init; } = [];
     public IReadOnlyList<PadHudCompanion> Companions { get; init; } = [];
-    /// <summary>The way to the next level in thousandths, 0 at the highest level; null without the data of the levels.</summary>
+    /// <summary>The way to the next level in thousandths; null without the data of the levels.</summary>
     public int? Progress { get; init; }
 
     /// <summary>Reads the running game; null without a hero.</summary>
@@ -167,9 +167,6 @@ public sealed class PadHudMessages
     private static string TextOf(AreaMessageEntry entry) => string.Join(" ", new[] { entry.Title, entry.Line, entry.Detail }.Where(part => part.Length > 0));
 }
 
-/// <summary>The two versions of the strip of experience the owner chooses from (ARC-GPAD-7018): the line under the lamps tells the rest, or the next lamp fills as far.</summary>
-public enum PadExperienceStrip { LampsAndLine, LampsThatFill }
-
 /// <summary>
 /// The HUD of the pad as elements: small plates at the edges, the middle stays free. At the left below the values of the hero, over them the companions; at the
 /// right above the clock and what holds now; at the left above the messages. Whatever a colour tells stands there as a word or a number too.
@@ -179,12 +176,12 @@ public static class PadHud
 {
     private const double Left = 96, Right = 1824, Top = 54, Text = 22, Head = 24, Plate = 40, Clock = 48, Gap = 6, Padding = 2 * PadPicture.Padding;
     private const double VitalWidth = 280, CompanionWidth = 100, CompanionStep = 106, MessageWidth = 470;
-    private const double StripHeight = 16, LampGap = 6, LampsAlone = 12, LampsOverLine = 9, LineHeight = 5;
+    private const double StripHeight = 20, HolderSide = 12, HolderEdge = 4, LampGap = 6;
     private const int InARow = 9, Lamps = 10;
 
     public static readonly PadColour Health = new(0xd8, 0x62, 0x55), Fatigue = new(0x6d, 0xa0, 0xe6), Poison = new(0x86, 0xc4, 0x52), Experience = new(0xe2, 0xb0, 0x4a);
 
-    /// <summary>Where the way to the next level lies: under the prompts, as far from the edge as the player wants.</summary>
+    /// <summary>Where the way to the next level lies with room for a holder around its lamps: under the prompts, as far from the edge as the player wants.</summary>
     public static PadBox Strip(PadLook look) { ArgumentNullException.ThrowIfNull(look); return new(Left, PadPicture.Height - look.Edge - StripHeight, Right - Left, StripHeight); }
 
     /// <summary>What the counter beside the weapon counts, by its icon in the original strip.</summary>
@@ -213,7 +210,7 @@ public static class PadHud
     public static double Beside(PadLook look) { ArgumentNullException.ThrowIfNull(look); return Left + VitalWidth * look.Text + 12; }
 
     /// <param name="measure">The widths of the look (<see cref="PadLook.Widths"/>).</param>
-    public static IReadOnlyList<PadElement> Elements(PadHudFacts facts, IReadOnlyList<string> messages, PadMeasure measure, PadLook? look = null, PadExperienceStrip strip = PadExperienceStrip.LampsAndLine)
+    public static IReadOnlyList<PadElement> Elements(PadHudFacts facts, IReadOnlyList<string> messages, PadMeasure measure, PadLook? look = null)
     {
         look ??= PadLook.Usual;
         var larger = look.Text;
@@ -276,14 +273,13 @@ public static class PadHud
         if (facts.Progress is { } progress) Way(progress);
         return elements;
 
-        // Lamps and line count as the pieces of the original's strip do, which has ten lamps for the first ten elevenths of the way and the line for how far the next one is.
+        // Each lamp is a whole piece of the original's strip, an eleventh of the way, and the next one fills as far as the line of that strip goes; the last eleventh has no lamp.
         void Way(int progress)
         {
-            var (whole, rest) = AreaExperienceStripLayout.Split(progress);
-            var (place, lined) = (Strip(look), strip == PadExperienceStrip.LampsAndLine);
-            var (wide, high) = ((place.Width + LampGap) / Lamps, lined ? LampsOverLine : LampsAlone);
-            for (var i = 0; i < Lamps; i++) elements.Add(Gauge("experience lamp " + (i + 1), new(place.X + i * wide, lined ? place.Y : place.Bottom - high, wide - LampGap, high), i < whole ? 100 : i == whole && strip == PadExperienceStrip.LampsThatFill ? rest : 0, 100, Experience));
-            if (lined) elements.Add(Gauge("experience line", new(place.X, place.Bottom - LineHeight, place.Width, LineHeight), whole > Lamps ? 100 : rest, 100, Experience));
+            var ((whole, rest), place) = (AreaExperienceStripLayout.Split(progress), Strip(look));
+            var wide = (place.Width - 2 * HolderSide + LampGap) / Lamps;
+            for (var i = 0; i < Lamps; i++)
+                elements.Add(Gauge("experience lamp " + (i + 1), new(place.X + HolderSide + i * wide, place.Y + HolderEdge, wide - LampGap, place.Height - 2 * HolderEdge), i < whole ? 100 : i == whole ? rest : 0, 100, Experience));
         }
 
         // The number stands over its column, so the column is only its picture.

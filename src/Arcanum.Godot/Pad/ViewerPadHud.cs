@@ -46,7 +46,7 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
 
     private readonly PadHudMessages _messages = new();
     private double _seconds, _asideUntil = double.NegativeInfinity;
-    private (object? Session, long Revision, long Minute, int Lights, IReadOnlyList<string> Messages, long Asked, Vector2 View, IReadOnlyList<PadElement> Slots, GlyphFamily Family, PadLook Look, PadExperienceStrip Strip)? _stamp;
+    private (object? Session, long Revision, long Minute, int Lights, IReadOnlyList<string> Messages, long Asked, Vector2 View, IReadOnlyList<PadElement> Slots, GlyphFamily Family, PadLook Look)? _stamp;
 
     /// <summary>The HUD stands in place of the strips, by the last frame. Who asks for the place or the values of the HUD asks this.</summary>
     public bool Stands { get; private set; }
@@ -64,9 +64,6 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
     /// <summary>Where the line of prompts is free from: behind what the HUD has at its left end. The strip lies under the line.</summary>
     internal double LineEnd(PadLook look) => !Stands ? 0 : Elements.Where(element => element.Box.Bottom > PadPicture.PromptLine.Y - look.Raise && element.Box.Y < PadPicture.PromptLine.Bottom - look.Raise)
         .Select(element => element.Box.Right + 12).DefaultIfEmpty(0).Max();
-
-    /// <summary>The version of the strip of experience, until the owner chose one (ARC-GPAD-7018).</summary>
-    internal PadExperienceStrip Strip { get; set; } = System.Environment.GetEnvironmentVariable("ARC_PAD_EXPERIENCE") == "fill" ? PadExperienceStrip.LampsThatFill : PadExperienceStrip.LampsAndLine;
 
     /// <summary>What is shown now, the slots too.</summary>
     internal IReadOnlyList<PadElement> Elements { get; private set; } = [];
@@ -93,12 +90,12 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
         _messages.Step(client.MessageLog, seconds, notice, Stands, HasScreen && !Stands);
         if (!Stands || scene.Session is not { } session) { Canvas?.Clear(); return; }
         if (Canvas is null) client.AddLayer(Canvas = new("PadHud", Number));
-        var stamp = (ObjectMark.Of(session), session.Version.Revision, session.QueryClockSnapshot().GameTimestampMs / 60_000, client.BarLights.LitMask, _messages.Shown, (long)(seconds / AskAgain), client.ViewSize, slots, family, look, Strip);
+        var stamp = (ObjectMark.Of(session), session.Version.Revision, session.QueryClockSnapshot().GameTimestampMs / 60_000, client.BarLights.LitMask, _messages.Shown, (long)(seconds / AskAgain), client.ViewSize, slots, family, look);
         if (_stamp != stamp)
         {
             _stamp = stamp;
             var facts = PadHudFacts.Read(session, client.HeroCounter(session), client.BarLights, client.HudCompanions(session), client.CombatantName, client.SpellName);
-            Canvas.ShowHud(measure => Elements = [.. Values = facts is null ? [] : PadHud.Elements(facts, _messages.Shown, measure, look, Strip), .. slots], family, look);
+            Canvas.ShowHud(measure => Elements = [.. Values = facts is null ? [] : PadHud.Elements(facts, _messages.Shown, measure, look), .. slots], family, look);
         }
         Canvas.Stand(opacity);
     }

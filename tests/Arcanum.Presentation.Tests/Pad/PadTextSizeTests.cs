@@ -207,16 +207,16 @@ public sealed class PadTextSizeTests
     [TestMethod]
     public void The_way_to_the_next_level_lies_under_everything_and_in_the_margin()
     {
-        foreach (var look in Looks) foreach (var strip in Enum.GetValues<PadExperienceStrip>()) TestLook.With(look, () =>
+        foreach (var look in Looks) TestLook.With(look, () =>
         {
             var (measure, port) = (look.Widths(Measure), new PadSlotsPageTests.Port());
             var facts = PadHudTests.Full with { Points = 14, Progress = 950, Companions = [.. PadHudTests.Full.Companions.Take(5)] };
-            PadElement[] hud = [.. PadHud.Elements(facts, ["You cannot carry that much more.", "The door is locked."], measure, look, strip), .. PadSlots.NearElements(port)];
+            PadElement[] hud = [.. PadHud.Elements(facts, ["You cannot carry that much more.", "The door is locked."], measure, look), .. PadSlots.NearElements(port)];
             bool Of(PadElement element) => element.Id.StartsWith("experience", StringComparison.Ordinal);
             var (way, others, place) = (hud.Where(Of).ToArray(), hud.Where(element => !Of(element)).Select(element => element.Box).ToList(), PadHud.Strip(look));
-            var name = $"{look} {strip}";
-            Assert.HasCount(strip == PadExperienceStrip.LampsAndLine ? 11 : 10, way);
-            Assert.IsTrue(way.All(element => element.Box.X >= place.X && element.Box.Y >= place.Y && element.Box.Right <= place.Right + .01 && element.Box.Bottom <= place.Bottom), name);
+            var name = look.ToString();
+            Assert.HasCount(10, way);
+            Assert.IsTrue(way.All(element => element.Box.X >= place.X + 12 && element.Box.Y == place.Y + 4 && element.Box.Right <= place.Right - 12 + .01 && element.Box.Bottom == place.Bottom - 4), name + ": room for a holder");
             Assert.IsTrue(way.All(one => way.All(other => one == other || !Cross(one.Box, other.Box))), name + ": over one another");
             Assert.IsTrue(place.X >= look.Side && place.Right <= PadPicture.Width - look.Side && place.Bottom <= PadPicture.Height - look.Edge, name + ": in the margin");
             Assert.AreEqual(PadPicture.Height - look.Edge, place.Bottom, name + ": along the lower edge");
@@ -229,7 +229,7 @@ public sealed class PadTextSizeTests
             foreach (var (width, height) in new[] { (1920d, 1080d), (1280d, 800d) })
             {
                 var (scale, _, y) = PadPicture.Place(width, height);
-                Assert.IsTrue(y + place.Bottom * scale <= height - look.Edge * scale && way.All(element => element.Box.Height * scale >= 3), $"{name} at {width} x {height}");
+                Assert.IsTrue(y + place.Bottom * scale <= height - look.Edge * scale && way.All(element => element.Box.Height * scale >= 8), $"{name} at {width} x {height}");
             }
         });
     }

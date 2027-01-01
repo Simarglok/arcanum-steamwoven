@@ -797,8 +797,8 @@ messages for their seconds (`src/Arcanum.Presentation/Pad`); `ViewerPadHud` (`sr
 Owner, 2027-01-01, after playing on the Ally X: the strip of experience was missed, and its place is the lower edge.
 
 - **What it counts** is what the original's strip counts ([experience strip](../rendering/terrain-viewer.md#experience-strip-arc-ui-1365), ledger GB13, GB14), by the same code (`AreaExperienceStripLayout.Split`): the thousandths of the way × 11 / 10; each full hundred is a
-  lamp, the rest is the line. So a lamp stands for an eleventh of the way, not a tenth: the tenth lights at 91 %, and the last eleventh has no lamp of its own.
-- **Its place** (`PadHud.Strip`) is 16 units high, as wide as the HUD, and ends at the margin the player chose. With Screen it lies in the free room under the prompts. With Television there is none, so the prompts, the values, the slots, the lamps of a round and what a choice
+  lamp, and the next lamp fills from the left as far as the line of the original's strip goes (owner's choice, 2027-01-01, against lamps alone and lamps over such a line). So a lamp stands for an eleventh of the way, not a tenth: the tenth lights at 91 %, and the last eleventh has no lamp of its own.
+- **Its place** (`PadHud.Strip`) is 20 units high, as wide as the HUD, and ends at the margin the player chose; its ten lamps are 12 high and leave 12 units at the sides and 4 above and below for a holder (ARC-GPAD-6629). With Screen it lies in the free room under the prompts. With Television there is none, so the prompts, the values, the slots, the lamps of a round and what a choice
   asks stand 22 units higher while the HUD stands (`PadLook.Raise`, `PadStack.LineRaise`); the pages without the HUD stay as they were.
 - **It follows** a gain in the next frame and starts afresh with a level. Level 50 is the highest: there it fills once more and is dark again, since the game puts the experience back to the begin of that level (XP5). Without the data of the levels no strip stands.
 - **Plain elements** of the pad's interface, no art of the original, the same with HD on and off.
