@@ -1,0 +1,13 @@
+{
+ "layers": ["mode Inventory"],
+ "parts": {
+  "thing": ["thing"],
+  "thing.focus": ["focus.thing"],
+  "thing.grey": ["thing"],
+  "thing.marked": ["held"],
+  "cell": ["cell"],
+  "cells": ["edge"],
+  "count": ["thing"],
+  "count.focus": []
+ }
+}

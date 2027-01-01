@@ -12,6 +12,7 @@ and work without a setting as soon as a pad is in hand; what each does is in [th
 | [Concepts](concepts.md) | Three concepts of the whole interface as grey layouts to open in a browser, compared, one recommended | [#6419](https://github.com/Simarglok/arcanum-steamwoven/issues/6419) |
 | [Prototype](prototype.md) | The chosen concept as a page to play with a pad, the map of transitions, two ways for trade, the tests | [#6431](https://github.com/Simarglok/arcanum-steamwoven/issues/6431) |
 | [In the game](game-plan.md) | The accepted prototype against the code: what the game has, what is missing, which side gives way, the chances shown, the shape of the code, the issues in order | [#6577](https://github.com/Simarglok/arcanum-steamwoven/issues/6577) |
+| [Look](look.md) | The two themes (brass and dark wood, and for the night thin brass on dark glass), the kit of thirty parts that draws them, how it works in the game, contrast and brightness measured, the setting with Auto, the issues | [#6629](https://github.com/Simarglok/arcanum-steamwoven/issues/6629) |
 | [Launcher](launcher.md) | The launcher on the pad, the mouse and the finger: its inventory and three grey layouts, the chosen one (list and details) and its build | [#6736](https://github.com/Simarglok/arcanum-steamwoven/issues/6736) |
 
 ## What holds for all pages

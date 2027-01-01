@@ -1,0 +1,13 @@
+{
+ "layers": ["world", "slots"],
+ "parts": {
+  "fill": ["fill"],
+  "trough": ["trough"],
+  "strip": ["holder"],
+  "strip.lamp": ["long"],
+  "strip.lamp.off": ["long.off"],
+  "panel.slot": ["plate"],
+  "panel.slot.grey": ["plate"],
+  "slot.picture": ["thing"]
+ }
+}
