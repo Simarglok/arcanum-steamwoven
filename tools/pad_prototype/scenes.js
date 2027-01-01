@@ -26,7 +26,7 @@ PadPrototype.folders = {
   // fate
   fate: 'scene',
   // #7086: the maps
-  map: '',
+  map: 'land scene',
   // a talk
   talk: '',
   // the menu in play, options, saves, questions, typing a name

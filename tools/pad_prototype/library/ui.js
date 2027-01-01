@@ -103,15 +103,15 @@ class Ui {
   }
   scroll(x, y, h, from, part) { this.dress('scroll', x, y, M.scroll.width, h); this.dress('scroll.thumb', x, y + h * from, M.scroll.width, Math.max(12, h * part)); }
   /* Names in one line with a button at each end; a thin line between two of them, none beside the chosen one. Fingers press them; the focus does not go there. press(i): what a finger on a name does. */
-  strip(names, chosen, y, before, after, press) {
-    const S = M.tabs, z = this.size, room = M.inner - 2 * S.sign, wide = n => this.wide(n, S.text, true) + 2 * M.row.pad, sum = L => L.reduce((a, n) => a + wide(n), S.gap * (L.length + 1)), mid = y + S.height / 2, sign = (b, at) => { this.place('button ' + b + ' ' + y, at, y, S.sign, S.height, { aside: true, button: b }); this.sign(b, at + (S.sign - this.signWidth(b)) / 2, mid); };
+  strip(names, chosen, y, before, after, press, left = M.left, inner = M.inner) {      // left, inner: where it begins and how wide it is, when it stands in a panel
+    const S = M.tabs, z = this.size, room = inner - 2 * S.sign, wide = n => this.wide(n, S.text, true) + 2 * M.row.pad, sum = L => L.reduce((a, n) => a + wide(n), S.gap * (L.length + 1)), mid = y + S.height / 2, sign = (b, at) => { this.place('button ' + b + ' ' + y, at, y, S.sign, S.height, { aside: true, button: b }); this.sign(b, at + (S.sign - this.signWidth(b)) / 2, mid); };
     // Names too long for the line get smaller, down to three quarters; then only those around the chosen one are shown, and dots where more follow.
     const least = Math.max(1, z * .75); while (this.size > least && sum(names) > room) this.size = Math.max(least, this.size - .02); let from = 0, to = names.length; const cut = sum(names) > room;
     if (cut) { from = Math.max(0, chosen); to = from + 1; for (let more = true; more;) { more = false; if (to < names.length && sum(names.slice(from, to + 1)) <= room - 60) { to++; more = true; } if (from > 0 && sum(names.slice(from - 1, to)) <= room - 60) { from--; more = true; } } }
-    let x = M.left + S.sign + S.gap; const edge = cut ? 30 : 0, shown = names.slice(from, to), free = Math.max(0, room - 2 * edge - sum(shown)) / shown.length; sign(before, M.left); if (from > 0) this.text('\u2026', x + edge / 2, mid, { size: S.text, role: 'quiet', align: 'center' }); x += edge;
+    let x = left + S.sign + S.gap; const edge = cut ? 30 : 0, shown = names.slice(from, to), free = Math.max(0, room - 2 * edge - sum(shown)) / shown.length; sign(before, left); if (from > 0) this.text('\u2026', x + edge / 2, mid, { size: S.text, role: 'quiet', align: 'center' }); x += edge;
     shown.forEach((n, k) => { const i = from + k, w = Math.min(wide(n), room - 2 * edge - 2 * S.gap) + free, here = i === chosen; this.place('tab ' + y + ' ' + i, x, y, w, S.height, { aside: true, press: () => press && press(i) }); if (here) this.dress('tab', x, y, w, S.height); this.text(n, x + w / 2, mid, { size: S.text, heavy: here, role: here ? 'bright' : 'quiet', align: 'center', w: w - 8 });
       if (k < shown.length - 1 && !here && i + 1 !== chosen) this.divider(x + w + S.gap / 2 - S.divider / 2, y + S.dividerShort, S.height - 2 * S.dividerShort); x += w + S.gap; });
-    if (to < names.length) this.text('\u2026', x + edge / 2, mid, { size: S.text, role: 'quiet', align: 'center' }); this.size = z; sign(after, M.left + M.inner - S.sign);
+    if (to < names.length) this.text('\u2026', x + edge / 2, mid, { size: S.text, role: 'quiet', align: 'center' }); this.size = z; sign(after, left + inner - S.sign);
   }
   // The eight pages of the interface on LB and RB. `id`: the scene that is open; the others open by themselves.
   tabs(id) { const P = PP.pages; this.strip(P.map(p => p.title), P.findIndex(p => p.scene === id), M.tabs.y, 'LB', 'RB', i => this.run.turn(i)); }
