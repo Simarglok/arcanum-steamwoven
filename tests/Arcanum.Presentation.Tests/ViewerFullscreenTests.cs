@@ -15,6 +15,17 @@ public sealed class ViewerFullscreenTests
         foreach (var other in new[] { "Windows", "Linux", "iOS", "Android", "macos", "", null }) Assert.IsFalse(ViewerFullscreen.UsesExclusiveMode(other), other ?? "null");
     }
 
+    /// <summary>A run with the queue's mark stays in a window whatever is wanted; the player's own start, without it, is unchanged. (ARC-DEV-7082)</summary>
+    [TestMethod]
+    public void OnlyARunWithTheQueuesMarkNeverOpensInFullscreen()
+    {
+        foreach (LauncherFullscreenKind? wanted in new LauncherFullscreenKind?[] { LauncherFullscreenKind.Exclusive, LauncherFullscreenKind.Borderless, null })
+        {
+            Assert.IsNull(ViewerFullscreen.Allowed(wanted, "1"));
+            foreach (var none in new[] { null, "", "0" }) Assert.AreEqual(wanted, ViewerFullscreen.Allowed(wanted, none));
+        }
+    }
+
     /// <summary>Without a choice each system keeps its own kind; a chosen one is taken everywhere. (ARC-UI-6650)</summary>
     [TestMethod]
     public void TheChosenKindGoesBeforeTheSystemsOwn()

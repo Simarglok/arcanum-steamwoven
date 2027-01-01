@@ -4,6 +4,7 @@ using Arcanum.Input.Godot;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Pad;
 using Arcanum.Scripting.Dialog;
+using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using GamepadLab.Core;
 using Godot;
@@ -114,6 +115,15 @@ internal sealed class ViewerPad
 
     /// <summary>A pad's stick moves the hero in this frame, not the keyboard.</summary>
     internal bool StickPushed { get; private set; }
+
+    /// <summary>The line the stick keeps in this frame (the option Stick Walks, outside a round): true when it does, and then <paramref name="direction"/> is the direction he faces on it.</summary>
+    internal bool KeepsCourse(HeldStickWalk walk, DiagnosticGridActor hero, Vec2 stick, bool inRound, ref NeighborDirection? direction)
+    {
+        var keeps = direction is not null && StickPushed && !inRound && Controllers.Settings is { Choice: ControlChoice.Gamepad, Preferences.AnyAngle: true };
+        if (keeps) direction = walk.Course.Aim(stick.X, stick.Y); else walk.Course.Forget();
+        hero.KeepFacing(keeps ? walk.Course.Facing : null);
+        return keeps;
+    }
 
     /// <summary>The stick at a door.</summary>
     internal StickDoorPush Doors { get; } = new();
@@ -520,7 +530,10 @@ internal sealed class ViewerPad
     {
         var shows = Plays && !Layers.LeavesInputToOriginal;
         Canvas?.InGame(Arcanum.World.ObjectMark.Of(_scene.Session));
-        Hud.Sync(Plays, Layers, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke(), Plays && (Layers.Top == _worldPage || Layers.Top == _turnPage) ? NearSlots() : [], Controllers.PadFamily, Look, Turn.Lamps is { Cue: null } own && _choice.View is not null ? own with { Takes = _choice.Points } : Turn.Lamps);
+        var near = Plays && (Layers.Top == _worldPage || Layers.Top == _turnPage);
+        if (Plays) _bar.Empty.Step(Controllers.Settings.Preferences.EmptySlots, _scene.Session is { } session ? Arcanum.World.ObjectMark.Of(session) : null, _bar.Slots, Layers.Screen, Layers.Top.Layer.Id, near && _bar.NearShown && Hud.Stands, ControllerNow);
+        Hud.Sync(Plays, Layers, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke(), near ? NearSlots() : [], _bar.Empty.Strength, Controllers.PadFamily, Look,
+            Turn.Lamps is { Cue: null } own && _choice.View is not null ? own with { Takes = _choice.Points } : Turn.Lamps);
         _talk.LiftWorld(Plays, shows && Layers.Layers[0] is PadTalkPage);
         (Layers.LineFrom, Layers.LineRaise) = (Hud.LineEnd(Look), Hud.Stands ? Look.Raise : 0);
         if (shows) { EnsureCanvas().Below = Hud.Stands ? Hud.Canvas : null; Canvas!.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1); }
@@ -532,13 +545,13 @@ internal sealed class ViewerPad
         return shows;
     }
 
-    private (IReadOnlyList<PadSlot> Of, bool Shown, GlyphFamily Family, PadLook Look, IReadOnlyList<PadElement> Elements)? _near;
+    private (IReadOnlyList<PadSlot> Of, bool Shown, bool Empty, GlyphFamily Family, PadLook Look, IReadOnlyList<PadElement> Elements)? _near;
 
     // Laid out anew only when the slots were read again.
     private IReadOnlyList<PadElement> NearSlots()
     {
-        var (slots, shown, family) = (_bar.Slots, _bar.NearShown, _bar.Family);
-        if (_near is not { } near || !ReferenceEquals(near.Of, slots) || near.Shown != shown || near.Family != family || near.Look != Look) _near = near = (slots, shown, family, Look, _slots.Near);
+        var (slots, shown, empty, family) = (_bar.Slots, _bar.NearShown, _bar.EmptyShown, _bar.Family);
+        if (_near is not { } near || !ReferenceEquals(near.Of, slots) || near.Shown != shown || near.Empty != empty || near.Family != family || near.Look != Look) _near = near = (slots, shown, empty, family, Look, _slots.Near);
         return near.Elements;
     }
 

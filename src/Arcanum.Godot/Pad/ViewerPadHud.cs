@@ -89,8 +89,9 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
     /// <param name="notice">What stands beside the prompts now.</param>
     /// <param name="look">The size of the text the player chose.</param>
     /// <param name="slots">The slots that stand in view, the same list as long as nothing changed.</param>
+    /// <param name="fading">How strongly the empty ones of them are drawn.</param>
     /// <param name="lamps">The points of the turn that runs, with what is chosen; null outside a round.</param>
-    public void Sync(bool plays, PadStack layers, double seconds, float opacity, string? notice, IReadOnlyList<PadElement> slots, GlyphFamily family, PadLook look, PadTurnLamps? lamps)
+    public void Sync(bool plays, PadStack layers, double seconds, float opacity, string? notice, IReadOnlyList<PadElement> slots, double fading, GlyphFamily family, PadLook look, PadTurnLamps? lamps)
     {
         _seconds = seconds;
         if (!plays) _asideUntil = double.NegativeInfinity;
@@ -118,7 +119,7 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
             Canvas.LightStrip(Values, session.QueryHeroExperience(), _lit != stamp.Item1);
             _lit = stamp.Item1;
         }
-        Canvas.Stand(opacity);
+        Canvas.Stand(opacity, (float)fading);
     }
 
     /// <summary>A key that works on the strips was pressed: they are back at once, before the keyboard counts as the device in hand.</summary>

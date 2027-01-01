@@ -286,6 +286,7 @@ World,SectorTerrain.cs,Residency
 World,ShownCastMap.cs,Magic
 World,SizedFilter.cs,Maps
 World,StaticSceneryScenePlan.cs,Maps
+World,StickCourse.cs,Goals
 World,StickDoorPush.cs,Locks
 World,StickSilence.cs,Goals
 World,TerrainCachePolicy.cs,Rendering
@@ -864,6 +865,7 @@ Godot,ViewerScreens.cs,Launcher
 Godot,ViewerSettingsFile.cs,Settings
 Godot,ViewerSheetPress.cs,Character
 Godot,ViewerShopItems.cs,Items
+Godot,ViewerShortReport.cs,Diagnostics
 Godot,ViewerSound.cs,Sound
 Godot,ViewerSoundAreaCues.cs,Sound
 Godot,ViewerSoundAreaMusic.cs,Sound

@@ -99,7 +99,8 @@ internal sealed class PadKitPictures
     internal static ImageTexture Texture(Sized part, byte[] rgba) => ImageTexture.CreateFromImage(Image.CreateFromData(part.Width, part.Height, false, Image.Format.Rgba8, rgba));
 
     /// <summary>Draws the part of a mark over its place.</summary>
-    public void Draw(CanvasItem canvas, PadMark mark, Rect2 place, Rect2? seen, double scale)
+    /// <param name="strength">1: as it is, less: the more see-through.</param>
+    public void Draw(CanvasItem canvas, PadMark mark, Rect2 place, Rect2? seen, double scale, float strength = 1)
     {
         if (mark.Part is not { } part || !_textures.TryGetValue(part.Name, out var kept)) return;
         var texture = kept.Texture;
@@ -111,6 +112,6 @@ internal sealed class PadKitPictures
         static PadBox Box(Rect2 rect) => new(rect.Position.X, rect.Position.Y, rect.Size.X, rect.Size.Y);
         static Rect2 Rect(PadBox box) => new((float)box.X, (float)box.Y, (float)box.Width, (float)box.Height);
         foreach (var (from, to) in PadPartPieces.Lay(part, Box(place), scale, texture.GetWidth(), texture.GetHeight(), seen is { } only ? Box(only) : null))
-            canvas.DrawTextureRectRegion(texture, Rect(to), Rect(from), clipUV: true);
+            canvas.DrawTextureRectRegion(texture, Rect(to), Rect(from), new Color(1, 1, 1, strength), clipUV: true);
     }
 }

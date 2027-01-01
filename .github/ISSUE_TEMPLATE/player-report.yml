@@ -1,0 +1,87 @@
+name: Report from a player
+description: You tried a build, on a Steam Deck or another device. Tell what works and what does not.
+title: "Player report: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for trying it. "It works" is a useful report too. You may write in English or Russian.
+
+        **This page is public.** Please post no screenshot, video, save, log or other file of the game: they hold pictures and texts of the original, which are not ours to publish.
+        What may be posted: [what to send](https://github.com/Simarglok/arcanum-steamwoven/blob/main/docs/player/steamos.md#what-to-send-and-what-not-to-post).
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      options:
+        - Steam Deck LCD
+        - Steam Deck OLED
+        - Another handheld (name it below)
+        - PC or laptop (name it below)
+        - Mac (name it below)
+    validations:
+      required: true
+  - type: input
+    id: device-name
+    attributes:
+      label: Name of the device
+      description: Maker and model, when it is not a Steam Deck.
+    validations:
+      required: false
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Its name and version, and on SteamOS whether it was Desktop Mode, Gaming Mode or both.
+      placeholder: SteamOS 3.x, Gaming Mode
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Build
+      description: The line at the bottom of the launcher and of the main menu, or the name of the release.
+      placeholder: main 1a2b3c4d5e, 2027-01-02
+    validations:
+      required: true
+  - type: dropdown
+    id: copy
+    attributes:
+      label: Your copy of Arcanum
+      options:
+        - Steam
+        - GOG, installed with Heroic
+        - GOG, installed with Lutris
+        - GOG, another way
+        - Something else, or the game did not get that far
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: What you did
+      description: Step by step, or the numbers of the checks from the page for SteamOS.
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: What worked, what did not, and what you expected instead. In words, without pictures of the game.
+    validations:
+      required: true
+  - type: textarea
+    id: short-text
+    attributes:
+      label: Short text from the game
+      description: Ctrl+B in the game, then Copy short text (or the file short.txt in the report's folder). Read it before you post it. Leave it empty when the game did not start.
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: public
+    attributes:
+      label: Nothing of the original game
+      options:
+        - label: I attach no screenshot, video, save or log of the game.
+          required: true
