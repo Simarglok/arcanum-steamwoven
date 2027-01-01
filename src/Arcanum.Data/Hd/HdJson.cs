@@ -126,12 +126,14 @@ internal static partial class HdJson
         return element.EnumerateArray().ToArray();
     }
 
-    public static void Schema(Dictionary<string, JsonElement> root, string kind)
+    /// <summary>The version of the file, 1..<paramref name="newest"/>; a later one is <see cref="HdFormatError.UnsupportedSchema"/>.</summary>
+    public static int Schema(Dictionary<string, JsonElement> root, string kind, int newest = 1)
     {
         if (root["kind"].ValueKind != JsonValueKind.String || String(root["kind"], "kind") != kind)
             throw new HdFormatException(HdFormatError.UnsupportedSchema, "kind must be " + kind);
-        if (root["schema"].ValueKind != JsonValueKind.Number || root["schema"].GetRawText() != "1")
-            throw new HdFormatException(HdFormatError.UnsupportedSchema, "schema must be 1");
+        if (root["schema"].ValueKind != JsonValueKind.Number || !root["schema"].TryGetInt32(out var schema) || schema < 1 || schema > newest || root["schema"].GetRawText().Length != 1)
+            throw new HdFormatException(HdFormatError.UnsupportedSchema, newest == 1 ? "schema must be 1" : "schema must be 1.." + newest);
+        return schema;
     }
 
     public static HdFormatException Invalid(string path, string message) => new(HdFormatError.InvalidField, path + " " + message);

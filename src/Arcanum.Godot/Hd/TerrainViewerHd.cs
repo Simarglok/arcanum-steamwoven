@@ -61,7 +61,7 @@ public partial class TerrainViewerApp
         var fromEnvironment = !string.IsNullOrWhiteSpace(packPath);
         if (fromEnvironment)
         {
-            var result = HdPack.Open(packPath!);
+            var result = HdPack.Open(packPath!, GodotWebp.Pack);
             open = result.Status.ToString(); pack = result.Pack; found = 1;
             _visualPack = "ARC_HD_PACK";
         }
@@ -155,11 +155,11 @@ public partial class TerrainViewerApp
             || HdStart.Choose(_gameSettings.HdInterface, System.Environment.GetEnvironmentVariable("ARC_VISUAL_PROFILE"), null) is not { SwitchOffered: true }) return;
         var (mode, path) = (_gameSettings.HdPackSource, _gameSettings.HdPackPath);
         var folders = PackFolders(); // the engine's project settings are read here, on the main thread
-        _hdPackChoiceTask = Task.Run(() => HdPackSourceResolver.Resolve(mode, path, folders, new HdFileProbe()));
+        _hdPackChoiceTask = Task.Run(() => HdPackSourceResolver.Resolve(mode, path, folders, new HdFileProbe(), GodotWebp.Pack));
     }
 
     private static HdPackSourceChoice ResolveHdPack(HdPackSourceMode mode, string? customPath) =>
-        HdPackSourceResolver.Resolve(mode, customPath, PackFolders(), new HdFileProbe());
+        HdPackSourceResolver.Resolve(mode, customPath, PackFolders(), new HdFileProbe(), GodotWebp.Pack);
 
     /// <summary>Requests the other visual profile (H or the palette action) for this run and reports it; does nothing in a run started with HD Off. The canvas commits it once the visible frames
     /// are ready, or after the bounded wait. The other value is that of the run's HD value, which every request writes, so a pending switch is covered; the canvas profile can differ from it

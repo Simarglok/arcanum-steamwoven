@@ -121,8 +121,10 @@ internal static class SteamwovenKitStore
         Texture2D? texture = null;
         try
         {
-            var image = Image.LoadFromFile(set.PathOf(id));
-            if (image is null || image.GetWidth() != part.Width || image.GetHeight() != part.Height)
+            var problem = "";
+            var image = part.Webp ? GodotWebp.KitPart(set.PathOf(id), part, out problem) : Image.LoadFromFile(set.PathOf(id));
+            if (problem.Length > 0) _skips.Report(id, set.Step, problem);
+            else if (image is null || image.GetWidth() != part.Width || image.GetHeight() != part.Height)
             {
                 _skips.Report(id, set.Step, $"the file is not {part.Width} x {part.Height}");
             }

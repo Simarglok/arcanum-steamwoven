@@ -42,6 +42,8 @@ public static class HdArchive
     public const string PacksFolder = "hd-packs", KitFolder = "steamwoven-ui/baked";
     /// <summary>The baked sets, one folder each.</summary>
     public static readonly IReadOnlyList<string> Steps = ["x1", "x1-2", "x1-3", "x2-3"];
+    /// <summary>The newest description this build reads. Version 2 says that the pack or the kit in the archive is of version 2, so a build that cannot read them refuses the archive at its head.</summary>
+    public const int NewestSchema = 2;
     internal const int MaxHeadBytes = 64 * 1024;
 
     internal sealed record Entry(string File, long Bytes, string Sha256);
@@ -116,7 +118,7 @@ public static class HdArchive
         if (element.ValueKind != JsonValueKind.Object) throw HdJson.Invalid("archive", "is no description");
         var named = HdJson.Properties(element, "archive").DistinctBy(p => p.Name).ToDictionary(p => p.Name, p => p.Value, StringComparer.Ordinal);
         if (!named.ContainsKey("kind") || !named.ContainsKey("schema")) throw HdJson.Invalid("archive", "is no description");
-        HdJson.Schema(named, Kind);
+        HdJson.Schema(named, Kind, NewestSchema);
         var root = HdJson.Object(element, "archive", ["schema", "kind", "createdUtc", "pack", "kit", "files"]);
         var pack = HdJson.Object(root["pack"], "archive.pack", ["id", "manifestSha256", "fontsSha256"]);
         var kit = HdJson.Object(root["kit"], "archive.kit", ["sha256", "steps"]);

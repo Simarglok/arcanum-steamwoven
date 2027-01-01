@@ -4,10 +4,15 @@ using Arcanum.Presentation.Steamwoven;
 namespace Arcanum.Presentation;
 
 /// <summary>One part of a baked set: its id and its size in pixels at the set's step.</summary>
-public readonly record struct SteamwovenKitPart(string Id, int Width, int Height);
+/// <param name="Webp">Its file is a lossless WebP and not a PNG.</param>
+public readonly record struct SteamwovenKitPart(string Id, int Width, int Height, bool Webp = false)
+{
+    public string FileName => Id + (Webp ? ".webp" : ".png");
+}
 
 /// <summary>
 /// ARC-UI-2461 (SWI-RUN-1, SWI-RUN-2): one baked set of the Steamwoven kit, <c>&lt;root&gt;/&lt;step&gt;/manifest.json</c> with <c>&lt;part id&gt;.png</c> beside it, as <c>tools/steamwoven_ui/kit/bake.py</c> writes it.
+/// A manifest of schema 2, the form for other devices, may say <c>"format": "webp"</c> of a part: then its file is the lossless <c>&lt;part id&gt;.webp</c>.
 /// Godot-free: it reads the manifest and checks that every listed file is there and that each baked size is the master size times the step, exactly; the viewer loads the pixels. A set that does not
 /// read is no set (the fallback is drawn: the HD pack's frame, the Legacy art where the pack lacks it, SWI-RUN-3), and a part whose record is broken is left out of it, so the composer sees it as missing.
 /// </summary>
@@ -40,7 +45,7 @@ public sealed class SteamwovenKitSet
     public bool Has(string id) => _parts.ContainsKey(id);
 
     /// <summary>The file of a part (its id is checked when the set is read, so it stays inside the folder).</summary>
-    public string PathOf(string id) => System.IO.Path.Combine(Directory, id + ".png");
+    public string PathOf(string id) => System.IO.Path.Combine(Directory, _parts.TryGetValue(id, out var part) ? part.FileName : id + ".png");
 
     /// <summary>The folder name of a step in the baked tree (the bake tool's: x1, x2-3, x1-2, x1-3).</summary>
     public static string FolderName(SteamwovenStep step) => step switch
@@ -84,9 +89,10 @@ public sealed class SteamwovenKitSet
         {
             using var document = JsonDocument.Parse(text);
             var top = document.RootElement;
-            if (top.ValueKind != JsonValueKind.Object || !top.TryGetProperty("schema", out var schema) || schema.ValueKind != JsonValueKind.Number || schema.GetInt32() != 1
+            if (top.ValueKind != JsonValueKind.Object || !top.TryGetProperty("schema", out var schema) || schema.ValueKind != JsonValueKind.Number || schema.GetInt32() is not (1 or 2)
                 || !top.TryGetProperty("parts", out var list) || list.ValueKind != JsonValueKind.Array)
-            { problem = $"{FolderName(step)}: manifest.json is not a manifest of schema 1"; return null; }
+            { problem = $"{FolderName(step)}: manifest.json is not a manifest of schema 1 or 2"; return null; }
+            var formats = schema.GetInt32() == 2;
             var ratio = SteamwovenGrid.StepScale(step);
             if (!top.TryGetProperty("ratio", out var named) || named.ValueKind != JsonValueKind.Array || named.GetArrayLength() != 2
                 || named[0].GetInt64() != ratio.Numerator || named[1].GetInt64() != ratio.Denominator)
@@ -101,8 +107,11 @@ public sealed class SteamwovenKitSet
                     || masterW % SteamwovenGrid.GridPx != 0 || masterH % SteamwovenGrid.GridPx != 0
                     || width != SteamwovenGrid.BakedLength(masterW, step) || height != SteamwovenGrid.BakedLength(masterH, step))
                 { skipped.Add(id!); continue; }
-                if (!File.Exists(System.IO.Path.Combine(directory, id + ".png"))) { skipped.Add(id!); continue; }
-                parts[id!] = new SteamwovenKitPart(id!, width, height);
+                var format = formats && entry.TryGetProperty("format", out var kind) ? kind.ValueKind == JsonValueKind.String ? kind.GetString() : null : "png";
+                if (format is not ("png" or "webp")) { skipped.Add(id!); continue; }
+                var part = new SteamwovenKitPart(id!, width, height, format == "webp");
+                if (!File.Exists(System.IO.Path.Combine(directory, part.FileName))) { skipped.Add(id!); continue; }
+                parts[id!] = part;
             }
             if (skipped.Count > 0) problem = $"{FolderName(step)}: left out {string.Join(", ", skipped.Take(8))}{(skipped.Count > 8 ? $" and {skipped.Count - 8} more" : "")}";
             return new SteamwovenKitSet(step, directory, parts) { LeftOut = skipped };
