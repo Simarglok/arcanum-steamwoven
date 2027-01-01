@@ -1330,6 +1330,7 @@ floating lines, so above the objects and below the numbers) in the original's fo
   drops every bubble. The text keeps the screen's pixels at any zoom (the original has no zoom either).
 - **Removal by the object's end** (ARC-UI-2034, ledger TB16, TB27). A script's fade (action 103) empties the table (every fade run, whatever its operands, as the original's clear-all runs first); an object the session destroyed or switched off (off flag 0x2), or a created critter the session no longer holds, loses its bubble (`TextBubbleGoneWatch` reads the state each frame; a bubble made over an object that is already gone stays, as the original removes only at the change). Death, moves and the hero's own bubble are untouched. Limits (TB27): a created critter's off flag is not read, a companion carried from another map is never read as gone, and the state is polled once a frame.
 - **Speaker's turn** (ARC-UI-2029, ARC-UI-2055, ARC-UI-2049, ledger TB26): every speech display with a listener turns an NPC speaker to it (`AreaAiHost.FaceListener`) when the rotate starter's gates let it (ARC-AI-5401: able to act, the current participant in a round, no main run, a held fidget included): the dialog's NPC lines (the line hook, and `SpeakFinalLine` for a dialog that ends at its start), the generic greeting, float lines and barks; the talk smoke requires the ask for each started or ended-at-once dialog.
+- **View of a talk** (ARC-UI-6946, ledger CF5): a started talk centres the view once on the lower one of the two on the screen (`AreaTalkView`), also when it ends on its first line; the leave of the dialog window centres it once on the hero. No follow starts. The talk smoke checks both, after a scroll too; `ARC_AREA_TALK_VIEW_CAPTURE=FOLDER` saves the pair of pictures.
 - **Not done.** The objects' draw offsets, the exact word-break rules (TB22).
 
 Checks: `TextBubblesTests` (colours, life, wrap, slots and slot choice, the table's reuse and eviction, life rules, the setting change) and
@@ -2157,7 +2158,7 @@ white for the known spells, gold / yellow for the next one and grey above it (al
 above it greyed. A + (art 647) sits over the next spell's icon below five known spells and a − (art 648) over the highest known one when it is
 above the editor's snapshot. There is no college header, points line or mastery mark. The pointer over a tab writes the college's hint
 (its large icon, name and description; PROJECT: the type 9 layout is not read), over a spell, the + or the − the spell hint the hotkey bar
-shows (icon, name, willpower, cost, description). A tab, + and − act when released over themselves (PROJECT); + and − go through the session's
+shows (icon, name, willpower, cost, description, in Steamwoven also [what it does now](../world/spell-amounts.md#the-mouse-hint)). A tab, + and − act when released over themselves (PROJECT); + and − go through the session's
 point pool (spell book lane) and a refusal to the message window. From `src/Arcanum.Presentation/AreaCharacterSheetSpells.cs` and
 `Godot/AreaCharacterSheetSpellsView.cs`; without the page's arts (80 icons, 16 tabs, arts 31 and 28) the diagnostic spells page stays. The
 icons' grey is the usual luminance (the exe's weights are F0).
@@ -3322,7 +3323,7 @@ text is `%02d`: 0 is "00", 1 "01", 9 "09", 10 "10", 99 "99". The stat is held at
 The writer has no zero test and fills the slot black first (height + 1), so the original shows "00" without fate points; without a hero it is not called.
 Verdict: in the original, no reconstruction slip. Open (F2): the width of "100" in the bar font (art 171) against the 24 px slot and what 0x51E190 draws for a
 wrapped zero-height box, which would need the function oracle. Steamwoven draws it the same way in the classic and the Steamwoven interface:
-`BarCounterRules.FateCounterText`, `AreaFateCounterView` (an `AreaBarNumber`), `TerrainViewerFateCounter.cs` (follows the session revision, nothing per frame
+`BarCounterRules.FateCounterText`, `AreaFateCounterView` (an `AreaBarNumber`), `ViewerBarCounters` (follows the session revision, nothing per frame
 while it is unchanged); the smoke step of the `bar` stage checks the "00" at zero.
 
 ### Fate Point window (ARC-UI-1112)

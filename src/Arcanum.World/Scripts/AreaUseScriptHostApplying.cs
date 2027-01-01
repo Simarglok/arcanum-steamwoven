@@ -103,7 +103,7 @@ public sealed partial class AreaUseScriptHost
         if (_world?.ScriptReaction is not { } react || !StandsHere(speaker) || Row(speaker) is not { } row) return null;
         var ports = new AreaUseFloatPorts((value, set) => LastReaction = react(speaker.Code, value, set));
         var participants = new DialogParticipants(new DialogId(line.Script), AreaConversationState.PcParticipant, AreaConversationState.Npc(0));
-        var request = new DialogConversationRequest(new DialogNodeId(line.Line), participants, new DialogScriptLine(0), AreaConversationProfile.Diagnostic.Pc,
+        var request = new DialogConversationRequest(new DialogNodeId(line.Line), participants, new DialogScriptLine(0), AreaConversationProfile.Diagnostic.PcOf(_session),
             AreaDialogNames.For(_session, AreaConversationProfile.Diagnostic.Names, AreaDialogNames.NpcName(NpcName, row)));
         var conversation = DialogConversation.PrepareNpcLine(document, request, new DialogConversationPorts(ports, ports, _session.Flags, World: ports));
         return conversation.NpcLineChangesReactionsOnly && conversation.NpcLine is { } npc ? (conversation, npc.Text) : null;

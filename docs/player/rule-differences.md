@@ -198,7 +198,12 @@ difference gets the next free number, whatever its area.
 | 128 | A line that cannot be said now wipes the text of the open talk | The text stays | Fix in both | Nothing to read, while the replies wait | `RefusedBarkBlanksBubble` |
 | 129 | A hero short of money pays nothing in a talk, and the debt shrinks all the same | He pays what he has | Fix in both | Money counts that was never given | `ShortPayerPaysNothing` |
 | 130 | Animals with no words of their own greet the hero like people | One cannot talk to such an animal | Keep split, borderline | It does no harm, and some may like it | `AnimalsGreetInWords` |
+| 131 | Virgil, raised from the dead in the party, says nothing or speaks as his earlier self | He gives his thanks and speaks as himself | Fix in both, borderline | A mistake in the data; close to the rule on unused ideas | `RaisedVirgilLosesHisWords` |
+| 132 | Raised from the dead, Waromon says the wrong words, Dante makes his offer again after he has come along, and the thanks of Torian Kel appear over everybody near him | Waromon says his own words, the talk with Dante ends, and the thanks appear over Torian Kel alone | Fix in both, borderline | A mistake in the data; close to the rule on unused ideas | `RaisedCompanionOfferSlips` |
+| 133 | Magnus and Raven, raised and refused, give their first thanks again at each talk | They remember the refusal | Fix in both | A mistake in the data | `RaisedCompanionRefusalForgotten` |
+| 134 | The spirits of 15 characters say a general line | They say the words written for them | Keep split | Unused ideas of the original come to life only in Steamwoven | `SpiritWordsUnheard` |
 | 135 | A book or plaque whose text names no font loses its first letter | The whole text is shown | Fix in both | A mistake in showing the text | `UnprefixedMessageLosesFirstCharacter` |
+| 212 | After Loghaire is raised from the dead, the ending of the Wheel Clan still speaks of a dead king | It speaks of a living one | Fix in both, borderline | A mistake in the data: the script sets 1 in place of 0 | `RaisedLoghaireCountsAsDead` |
 
 ## Walking and doors
 
@@ -306,14 +311,9 @@ and keeps its number. Number 216 is only proposed: the owner has not decided tha
 
 | No. | Original | Steamwoven | Proposal | Why | Issue |
 | --- | --- | --- | --- | --- | --- |
-| 131 | Virgil, raised from the dead in the party, says nothing or speaks as his earlier self | He gives his thanks and speaks as himself | Fix in both, borderline | A mistake in the data; close to the rule on unused ideas | [#6934](https://github.com/Simarglok/arcanum-steamwoven/issues/6934) |
-| 132 | Raised from the dead, Waromon says the wrong words, Dante makes his offer again after he has come along, and the thanks of Torian Kel appear over everybody near him | Waromon says his own words, the talk with Dante ends, and the thanks appear over Torian Kel alone | Fix in both, borderline | A mistake in the data; close to the rule on unused ideas | [#6935](https://github.com/Simarglok/arcanum-steamwoven/issues/6935) |
-| 133 | Magnus and Raven, raised and refused, give their first thanks again at each talk | They remember the refusal | Fix in both | A mistake in the data | [#6935](https://github.com/Simarglok/arcanum-steamwoven/issues/6935) |
-| 134 | The spirits of 15 characters say a general line | They say the words written for them | Keep split | Unused ideas of the original come to life only in Steamwoven | [#6955](https://github.com/Simarglok/arcanum-steamwoven/issues/6955) |
 | 209 | The view buttons of the world map end a journey | The journey goes on | Keep split, borderline | It looks like chance: the key Z does the same and does not end it | [#6969](https://github.com/Simarglok/arcanum-steamwoven/issues/6969) |
 | 210 | A sneaking hero with "always run" on pays 1 action point a tile | He pays 2 | Keep split | It changes the balance of stealth | [#6972](https://github.com/Simarglok/arcanum-steamwoven/issues/6972) |
 | 211 | To attack a door the hero steps onto its tile | He strikes from the tile before it | Keep split | It may be meant | [#6973](https://github.com/Simarglok/arcanum-steamwoven/issues/6973) |
-| 212 | After Loghaire is raised from the dead, the ending of the Wheel Clan still speaks of a dead king | It speaks of a living one | Fix in both, borderline | A mistake in the data: the script sets 1 in place of 0 | [#6933](https://github.com/Simarglok/arcanum-steamwoven/issues/6933) |
 | 213 | Vollinger cannot be raised; Jyheirad, Sogg Mead Mug and Gilbert Bates do not say their words after it | He can, and the words are said | Keep split | Unused ideas of the original come to life only in Steamwoven | [#6956](https://github.com/Simarglok/arcanum-steamwoven/issues/6956) |
 | 214 | The spirit of Elder Joachim says its last words and then greets the hero like a living man | It falls silent | Fix in both | A mistake in the data: the script lacks its end | [#6928](https://github.com/Simarglok/arcanum-steamwoven/issues/6928) |
 | 215 | An NPC that was once under mind control never flees again | It flees as before | Keep split, borderline | The mark may be meant to last | [#6977](https://github.com/Simarglok/arcanum-steamwoven/issues/6977) |

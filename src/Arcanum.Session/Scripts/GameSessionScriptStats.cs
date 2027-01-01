@@ -44,6 +44,13 @@ public sealed partial class GameSessionOwner
     private static int NpcStoredStatUnder(int stat, int stored, IReadOnlyList<SessionEffect> entries, IReadOnlyDictionary<int, SessionEffectDefinition> definitions) =>
         ClampStoredScriptStat(stat, stored, EffectDomain.StatChanges(entries, definitions, stat));
 
+    // An NPC's intelligence as the getter gives it: the raw stored value (0x4B0740 clamps nothing; installed dwarves store 0), the list's changes, then the clamp. Neither poison nor crippled legs touch it, and an NPC has no background.
+    private static int NpcIntelligenceUnder(CharacterRace race, int stored, IReadOnlyList<SessionEffect> entries, IReadOnlyDictionary<int, SessionEffectDefinition> definitions)
+    {
+        var range = CharacterStatRules.Range(race, CharacterStat.Intelligence);
+        return Math.Clamp(EffectModifiers.Apply(stored, EffectDomain.StatChanges(entries, definitions, (int)CharacterStat.Intelligence)), range.Minimum, range.Maximum);
+    }
+
     // The stored value with the changes of the stat laid over it, clamped to the stat's range.
     private static int ClampStoredScriptStat(int stat, int stored, IReadOnlyList<EffectModifier> changes)
     {
@@ -82,6 +89,6 @@ public sealed partial class GameSessionOwner
     public bool QueryHeroDumbBackground()
     {
         ThrowIfDisposed();
-        return _hero?.State.Background is 55 or 74 or 75;
+        return _hero is { HasDumbBackground: true };
     }
 }

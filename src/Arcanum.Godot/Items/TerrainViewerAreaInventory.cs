@@ -399,11 +399,12 @@ public partial class TerrainViewerApp
 
     /// <summary>ARC-UI-054, ARC-UI-098: a window with a round view (the inventory, the barter window, the logbook, IW33, LB23) centres the game view on its
     /// holder, the PC, when it opens, at the current zoom; the palette's Fit view ends there at the preferred zoom, as at the other centrings.</summary>
-    private void CentreGameViewOnHolder()
+    private void CentreGameViewOnHolder() => CentreGameView(WorldAnchor);
+    private void CentreGameView(GamepadLab.Core.Vec2 at)
     {
         if (_camera is null) return;
         var zoom = _worldFitView ? _worldPreferredZoom : _camera.State.Zoom;
-        _worldFitView = false; _camera.ResetWorld(WorldAnchor, WorldViewport, zoom);
+        _worldFitView = false; _camera.ResetWorld(at, WorldViewport, zoom);
     }
 
     /// <summary>ARC-UI-054: the PC's foot point in canvas units and the game view's zoom, for the window's round view (IW33).</summary>

@@ -87,13 +87,39 @@ public sealed record ScrRuleProfile
     /// </summary>
     public bool FarCompanionMissesHisWord { get; init; }
 
+    /// <summary>
+    /// Virgil's scripts after his death in the party (ledger R6934): his thanks name a line his dialog lacks, so one space is floated; after Caladon he gets the words of his first self and that self's dialog, while the script written for
+    /// his later self is given by nobody; and a fight before the talk takes the thanks or the offer to return away. Steamwoven says the thanks, gives the later self its own words and dialog, and lets the talk outlast a fight
+    /// (<see cref="ScrRepairs"/>).
+    /// </summary>
+    public bool RaisedVirgilLosesHisWords { get; init; }
+
+    /// <summary>
+    /// Slips in the scripts of three companions after their raise (ledger R6935): Dante's offer opens again when he has taken it, and its local flag then holds him to one line for good; Waromon, left behind, gives the thanks of a follower and
+    /// never makes his offer; Torian Kel's thanks float over everybody near. Steamwoven has them speak as the other companions do (<see cref="ScrRepairs"/>). The slip of Magnus and Raven is in their dialog files
+    /// (<see cref="Arcanum.Data.Fixes.DataFixProfile.RaisedCompanionRefusalForgotten"/>).
+    /// </summary>
+    public bool RaisedCompanionOfferSlips { get; init; }
+
+    /// <summary>
+    /// The raise script of Loghaire sets the flag of his death once more (ledger R6933), so the ending shows the slide of a dead king while he lives. Steamwoven takes the flag off at his raise (<see cref="ScrRepairs"/>).
+    /// </summary>
+    public bool RaisedLoghaireCountsAsDead { get; init; }
+
+    /// <summary>
+    /// The spirits of 13 companions, of Dr. Tristan Fenwick and of Elder Joachim say the general line of the dead, though their dialog scripts have words for them: the files lack the death speech flag (ledger R6955). Steamwoven has them say those
+    /// words (<see cref="ScrSpirits"/>), and Joachim's second answer is his own line, not a reply of the hero's (<see cref="ScrRepairs"/>).
+    /// </summary>
+    public bool SpiritWordsUnheard { get; init; }
+
     /// <summary>Recorded fixes; the default setting.</summary>
     public static readonly ScrRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail behaviour.</summary>
     public static readonly ScrRuleProfile Original = new() { Name = "original", GlobalFlagWriteSpills = true, TileScriptChangesDiscarded = true, CallDelayWraps = true,
         VicinityListCapped = true, CreatedItemsUnbounded = true, HelmetUnwieldKeepsEffect = true,
-        CreatureRunTileNeverRuns = true, DialogEndStoreOverwritesFirstLine = true, TileVicinityKeepsEntryOrder = true, FarCompanionMissesHisWord = true };
+        CreatureRunTileNeverRuns = true, DialogEndStoreOverwritesFirstLine = true, TileVicinityKeepsEntryOrder = true, FarCompanionMissesHisWord = true, RaisedVirgilLosesHisWords = true,
+        RaisedCompanionOfferSlips = true, RaisedLoghaireCountsAsDead = true, SpiritWordsUnheard = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<ScrRuleProfile> All { get; } = new[] { Steamwoven, Original };

@@ -295,6 +295,7 @@ public sealed partial class QuestWorld : IDisposable
         // ARC-SCRIPT-017: every tile and sector script the hero enters runs on the session the same way.
         if (_transfers is { } transfers)
         {
+            transfers.ScriptRunner = (_, row, refusal) => Use.Run(row, Session.Rules.Scripts, refusal);
             transfers.PlacedRunner = (placed, refusal) => Use.RunPlaced(placed, Session.Rules.Scripts, refusal);
             transfers.CritterTileRunner = (placed, critter) => Use.RunPlaced(placed, Session.Rules.Scripts, _ => "a teleport from a tile an NPC entered is not modelled", critter);
         }

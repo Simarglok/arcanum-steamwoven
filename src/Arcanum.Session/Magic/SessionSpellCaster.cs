@@ -379,7 +379,7 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
 
     /// <summary>The run rules' object for a map object (the hero with its aptitude), or null.</summary>
     public SpellRunObject? RunObject(string id) =>
-        id == Hero ? _owner.QueryHero() is null ? null : new(Hero, SpellObjectFacts.PcType, HeroStat(CharacterStat.MagickTechAptitude) ?? 0)
+        id == Hero ? HeroObject(_owner)
         : _map.Critter(id) is { } npc ? new(id, SpellObjectFacts.NpcType, NpcStat(npc, CharacterStat.MagickTechAptitude) ?? 0)
         : _map.Object(id) is { } o ? new(id, o.Type) : null;
 
@@ -703,10 +703,16 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
     public int? Stat(SpellRunObject who, int stat)
     {
         ArgumentNullException.ThrowIfNull(who);
-        if (stat == 17) return who.Id == Hero ? _owner.QueryHeroExperience()?.Level : _map.Critter(who.Id) is { } led ? _owner.Levelled(led.Combat).Level : null;
+        if (who.Id == Hero) return HeroStat(_owner, stat);
+        if (stat == 17) return _map.Critter(who.Id) is { } led ? _owner.Levelled(led.Combat).Level : null;
         if (CharacterStatOf(stat) is not { } s) return null;
-        return who.Id == Hero ? HeroStat(s) : _map.Critter(who.Id) is { } npc ? NpcStat(npc, s) : null;
+        return _map.Critter(who.Id) is { } npc ? NpcStat(npc, s) : null;
     }
+
+    // The hero as a cast sees him, whether or not there is a map to cast on.
+    private static SpellRunObject? HeroObject(GameSessionOwner owner) => owner.QueryHero() is null ? null : new(Hero, SpellObjectFacts.PcType, owner.HeroEffectiveStat(CharacterStat.MagickTechAptitude) ?? 0);
+    private static SpellCaster? HeroBook(GameSessionOwner owner) => owner.QueryHero() is { } hero ? new(true, (int)hero.Race, owner.QueryHeroSpellBook()?.MasteredCollege ?? SpellBookRules.NoMastery) : null;
+    private static int? HeroStat(GameSessionOwner owner, int stat) => stat == 17 ? owner.QueryHeroExperience()?.Level : CharacterStatOf(stat) is { } s ? owner.HeroEffectiveStat(s) : null;
 
     /// <summary>ARC-MAGIC-026: the session's maintain bar answers (<see cref="GameSessionOwner.MaintainBarTakes"/>).</summary>
     public bool MaintainBarHasSlot(SpellRun run) => _owner.MaintainBarTakes(run);
@@ -1488,8 +1494,7 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
     private SpellCaster Caster(SpellRunObject? source)
     {
         if (source is null || !source.IsCritter) return default;
-        if (source.Id == Hero && _owner.QueryHero() is { } hero)
-            return new(true, (int)hero.Race, _owner.QueryHeroSpellBook()?.MasteredCollege ?? SpellBookRules.NoMastery);
+        if (source.Id == Hero && HeroBook(_owner) is { } book) return book;
         // ARC-WORLD-102: the session's record of the NPC, else the book its fields store.
         return _map.Critter(source.Id) is { } npc ? new(true, (int)npc.Combat.Race, (_owner.QueryNpcSpellBook(source.Id) ?? npc.Book)?.MasteredCollege ?? SpellBookRules.NoMastery)
             : new(true, 0, SpellBookRules.NoMastery);

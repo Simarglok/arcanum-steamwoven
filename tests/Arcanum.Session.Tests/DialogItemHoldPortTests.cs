@@ -48,12 +48,17 @@ public sealed class DialogItemHoldPortTests
     [TestMethod]
     public void The_npc_side_reads_the_npc_and_then_its_substitute_container()
     {
-        using var owner = Hero();
+        using var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
+        var seed = Seed();
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(Exterior, seed with
+        {
+            Holders = [.. seed.Holders.Select(holder => holder.Entity switch { "chest" => holder with { Items = ["cup"] }, "priest" => holder with { Items = [] }, _ => holder })],
+        }).Failure);
         Assert.IsTrue(Port(owner).NpcHolds(Ask(3200)), "the merchant's coins");
         Assert.IsFalse(Port(owner).NpcHolds(Ask(5650)), "no substitute container: only its own list");
-        Assert.IsTrue(Port(owner, substitute: npc => npc == "merchant" ? "priest" : null).NpcHolds(Ask(5650)), "the substitute container's cup");
-        Assert.IsTrue(Port(owner, substitute: _ => "priest").NpcHolds(Ask(3200)), "its own item first");
-        Assert.IsFalse(Port(owner, substitute: _ => "priest").NpcHolds(Ask(9999)));
+        Assert.IsTrue(Port(owner, substitute: npc => npc == "merchant" ? "chest" : null).NpcHolds(Ask(5650)), "the substitute container's cup");
+        Assert.IsTrue(Port(owner, substitute: _ => "chest").NpcHolds(Ask(3200)), "its own item first");
+        Assert.IsFalse(Port(owner, substitute: _ => "chest").NpcHolds(Ask(9999)));
         Assert.IsFalse(Port(owner, npc: null).NpcHolds(Ask(3200)), "an NPC the host does not map holds nothing");
         Assert.IsFalse(Port(owner, npc: "nobody").NpcHolds(Ask(3200)), "a holder the session does not list holds nothing");
         Assert.IsFalse(Port(owner).NpcHolds(Ask(3200, Other)), "another PC");

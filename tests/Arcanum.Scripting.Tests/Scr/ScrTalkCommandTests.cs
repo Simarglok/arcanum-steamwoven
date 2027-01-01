@@ -19,7 +19,7 @@ public sealed class ScrTalkCommandTests
             ScrAdmissionSet.S3.ValueKinds, ScrAdmissionSet.S3.FocusKinds.Append(ScrFocusKind.EveryoneInVicinity)),
     };
 
-    private sealed class TalkHost(FakeHost inner) : IScrHost, IScrObjectQueries, IScrWorldQueries, IScrAreaQueries
+    internal class TalkHost(FakeHost inner) : IScrHost, IScrObjectQueries, IScrWorldQueries, IScrAreaQueries
     {
         public FakeHost Inner { get; } = inner;
         public List<ScrObjectRef> Critters { get; } = new();

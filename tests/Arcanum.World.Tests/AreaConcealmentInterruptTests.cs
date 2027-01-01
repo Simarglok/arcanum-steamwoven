@@ -202,7 +202,7 @@ public sealed class AreaConcealmentInterruptTests
         using var _ = f;
         Assert.IsTrue(host.StartPleaseMove(f.B, AiSchedulerRules.Pc), "setup: the partner has a run");
 
-        var talk = f.Session.BeginReactionConversation(f.Session.Version, f.B, new Arcanum.Simulation.Reaction.ReactionNpcFacts(50, Arcanum.Simulation.Character.CharacterRace.Human, false, false));
+        var talk = f.Session.EndConcealmentForDialog(f.Session.Version, f.B);
 
         Assert.AreEqual(f.Session.Version, talk.Version, "the result holds the version after the host's writes");
         Assert.IsFalse(f.Session.IsConcealed(SessionCombatant.Critter(f.B)));

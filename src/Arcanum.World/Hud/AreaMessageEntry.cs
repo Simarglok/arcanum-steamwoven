@@ -21,6 +21,8 @@ public sealed record AreaMessageEntry(AreaMessageKind Kind, string Title, string
     public int? Icon { get; init; }
     /// <summary>A text drawn right-aligned (0x550A10 flag 2): a skill hint's number line, a spell hint's cost line, an object window's hit points.</summary>
     public string Value { get; init; } = "";
+    /// <summary>What a spell does now, on the title's line at its right edge as a weapon's speed is; empty under the Original rules, which have no such number.</summary>
+    public string Amount { get; init; } = "";
     public AreaMessageColour TitleColour { get; init; } = AreaMessageColour.White;
     /// <summary>ARC-UI-109 (OH7, OH11): a hovered critter's second line (0x5C70D8), left-aligned: a living NPC's sneak state, alignment or reaction, a
     /// dead critter's "dead" line (in <see cref="SecondColour"/>).</summary>

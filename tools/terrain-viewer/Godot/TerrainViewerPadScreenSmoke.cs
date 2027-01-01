@@ -29,7 +29,7 @@ public partial class ViewerToolsApp
         foreach (var page in _pad.Layers.Layers) _padScreens.Add(page.Layer.Id);
     }
 
-    /// <summary>A talk, with the pad and with the mouse, over a bar the player hid and in a round too; the messages that come meanwhile are told once after it, and the world stands where it stood.</summary>
+    /// <summary>A talk, with the pad and with the mouse, over a bar the player hid and in a round too; the messages that come meanwhile are told once after it. In the talk the view stands on the pair, after it on the hero as before.</summary>
     private async Task PadTalkScreenAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<Task> shift)
     {
         var session = _areaSession!;
@@ -43,7 +43,8 @@ public partial class ViewerToolsApp
         foreach (var change in new[] { mouse, shift })
         {
             await change(); await frames(2);
-            require(!_pad.Hud.HasScreen && _gameBarPanel is { Visible: true } && _canvas.GetGlobalTransformWithCanvas().Origin == at, $"{look}: with the mouse or a key the strips are there and the view is as before: {PadOriginals()}, {_canvas.GetGlobalTransformWithCanvas().Origin} for {at}");
+            require(!_pad.Hud.HasScreen && _gameBarPanel is { Visible: true } && _camera.Lift == 0, $"{look}: with the mouse or a key the strips are there and the view is not lifted: {PadOriginals()}, {_camera.Lift}");
+            RequireTalkView(PadTalker().Speaker, $"{look}, with the mouse or a key");
             await press(JoyButton.LeftStick); await frames(2);
             require(PadOriginals().Length == 0, $"{look}: with the pad they are gone again: {PadOriginals()}");
         }

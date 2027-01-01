@@ -190,8 +190,7 @@ public sealed class QuestScenarioStorySpiritsRealDataTests
     [TestMethod, TestCategory("RealData")]
     public void Thorvald_shows_the_wheel_clan_and_hears_the_threats()
     {
-        // The load makes the talk host read the hero's intelligence of 12 anew, which the reply about the spectacles asks for (issue 6927).
-        using var s = Open(Main, 20704, 55926, world => world.SaveAndLoad()); if (s is null) return;
+        using var s = Open(Main, 20704, 55926); if (s is null) return;
         KillAndCall(s, 1066, "flag 1052, quest 1042 Botched");
         Assert.AreEqual("1066:743", s.Talk());
         Assert.AreEqual("744>749 750>755 756>760 [rumor 2026] 761>773 779>789 790>799 [area 9, flag 1040, flag 2701, quest 1015 Completed, story 7] 800>809 810>819 820>826 [flag 1035, flag 2526, rumor 2027] 827>830 831>833 "

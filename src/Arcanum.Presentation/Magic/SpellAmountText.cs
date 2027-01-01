@@ -18,8 +18,8 @@ public static class SpellAmountText
         ArgumentNullException.ThrowIfNull(creature);
         if (forecast is null) return [];
         var lines = new List<(string Name, string Value)>();
-        var each = forecast.UpkeepPeriod switch { > 1 => $"each {forecast.UpkeepPeriod.ToString(CultureInfo.InvariantCulture)} s", 1 => "each second", _ => "while it lasts" };
-        foreach (var kind in forecast.Parts.GroupBy(part => (part.Heals, part.DamageType, part.Whole)))
+        var each = Each(forecast);
+        foreach (var kind in Kinds(forecast))
         {
             var name = Name(kind.First());
             var (cast, upkeep, end) = (Amount(kind, SpellAmountTime.AtOnce), Amount(kind, SpellAmountTime.Upkeep), Amount(kind, SpellAmountTime.End));
@@ -47,6 +47,24 @@ public static class SpellAmountText
         }
         return lines;
     }
+
+    /// <summary>The one line for a place that has no room for all of <see cref="Lines"/>, the hint of the message window: its first harm or healing, else the effect that says most of it. Empty for a spell without a number,
+    /// whose description tells what it does.</summary>
+    public static string Headline(SpellAmountForecast? forecast)
+    {
+        // What a raised body is healed of is no healing to the player.
+        if (forecast is null || forecast.Parts.Any(part => part.Whole is SpellAmountWhole.Raises or SpellAmountWhole.Reanimates)) return string.Empty;
+        foreach (var kind in Kinds(forecast))
+        {
+            if (Amount(kind, SpellAmountTime.AtOnce) is { } cast) return kind.Key is (false, not ((int)DamageType.Poison or (int)DamageType.Fatigue), SpellAmountWhole.All) ? "Kills" : $"{Name(kind.First())}: {cast}";
+            if (Amount(kind, SpellAmountTime.Upkeep) is { } upkeep) return $"{Name(kind.First())}: {upkeep}, {Each(forecast)}";
+        }
+        return forecast.Summons is null ? SpellEffectText.Headline(forecast) : string.Empty;
+    }
+
+    private static IEnumerable<IGrouping<(bool Heals, int DamageType, SpellAmountWhole Whole), SpellAmountPart>> Kinds(SpellAmountForecast forecast) => forecast.Parts.GroupBy(part => (part.Heals, part.DamageType, part.Whole));
+
+    private static string Each(SpellAmountForecast forecast) => forecast.UpkeepPeriod switch { > 1 => $"each {Number(forecast.UpkeepPeriod)} s", 1 => "each second", _ => "while it lasts" };
 
     /// <summary>What it takes: the cost of the cast, of each upkeep, and how long it lasts without one.</summary>
     public static IReadOnlyList<(string Name, string Value)> PriceLines(SpellAmountForecast forecast)

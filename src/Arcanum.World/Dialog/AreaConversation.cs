@@ -27,6 +27,10 @@ public sealed record AreaSpeaker(int Index, AreaObjectRecord Row, int ScriptId, 
 public sealed record AreaConversationProfile(DialogPcFacts Pc, DialogSpeakerNames Names, int InitialReaction, int Reach)
 {
     public static AreaConversationProfile Diagnostic { get; } = new(new DialogPcFacts(DialogPcGender.Male, 8, false, 0), new("[PC]", "[NPC]"), 50, 3);
+
+    /// <summary>The PC facts of a talk in <paramref name="session"/> as they are now: its hero's (<see cref="GameSessionOwner.QueryHeroDialogFacts"/>), or this profile's <see cref="Pc"/> without a hero. The one reader of
+    /// the dialog code: the original asks the PC object at each use (ledger IQ1), so nobody keeps the answer.</summary>
+    public DialogPcFacts PcOf(GameSessionOwner session) { ArgumentNullException.ThrowIfNull(session); return session.QueryHeroDialogFacts() ?? Pc; }
 }
 
 public enum AreaConversationStartStatus
@@ -184,21 +188,18 @@ public sealed class AreaConversationHost
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _content = content;
         _contentDetail = contentDetail ?? throw new ArgumentNullException(nameof(contentDetail));
-        // ARC-WORLD-027: a session with a hero talks with the hero's own gender, intelligence and race (DLG gates);
-        // the given profile keeps the names, reaction and reach. Rebind applies the same rule to the new session.
         _baseProfile = profile ?? AreaConversationProfile.Diagnostic;
-        Profile = session.QueryHeroDialogFacts() is { } hero ? _baseProfile with { Pc = hero } : _baseProfile;
         _inventory = inventory is not null && inventory.Covers(map.RuntimeMap) ? inventory : null;
         _givenInventory = inventory;
         _speakers = [.. speakers];
         _ownCount = _speakers.Count;
         _party = party;
         State = new AreaConversationState(session, map,
-            Speakers.Select(speaker => AreaConversationState.EntityId(speaker.Row)).ToArray(), Profile.InitialReaction,
+            Speakers.Select(speaker => AreaConversationState.EntityId(speaker.Row)).ToArray(), _baseProfile.InitialReaction,
             party ? Speakers.Where(speaker => _companions(speaker) is not null).Select(speaker => speaker.Index).ToHashSet() : null,
             Speakers.Select(speaker => Scope(speaker.Row)).ToArray(), Speakers.Select(speaker => speaker.Row).ToArray());
-        Scripts = new AreaScriptHost(session, map, _speakers, State, content, npcAdvancement, npcSheet, Profile);
-        Greeters = new AreaGreeters(snapshot, row => new AreaConversationState(session, map, [AreaConversationState.EntityId(row)], Profile.InitialReaction,
+        Scripts = new AreaScriptHost(session, map, _speakers, State, content, npcAdvancement, npcSheet, _baseProfile);
+        Greeters = new AreaGreeters(snapshot, row => new AreaConversationState(session, map, [AreaConversationState.EntityId(row)], _baseProfile.InitialReaction,
             party ? new HashSet<int> { 0 } : null, [Scope(row)], [row]), () => session.Rules.Dialog.AnimalsGreetInWords);
     }
 
@@ -373,7 +374,11 @@ public sealed class AreaConversationHost
     /// <summary>True when negative IN goes to the session inventory.</summary>
     public bool InventoryWired => _inventory is not null;
 
-    public AreaConversationProfile Profile { get; }
+    /// <summary>The given profile's names, reaction and reach with the PC facts as they are now (<see cref="Pc"/>).</summary>
+    public AreaConversationProfile Profile => _baseProfile with { Pc = Pc };
+
+    /// <summary>ARC-WORLD-027: a session with a hero talks with the hero's own gender, intelligence and race, read anew at each use (<see cref="AreaConversationProfile.PcOf"/>).</summary>
+    public DialogPcFacts Pc => _baseProfile.PcOf(_session);
 
     /// <summary>ARC-SCRIPT-2787: where a speaker's shown name comes from for <c>@npcname@</c> (<see cref="AreaDialogNames.NpcNameSource"/>); null: the profile's
     /// placeholder (tests). It also serves the host's script host (a printed line a dialog script floats).</summary>
@@ -381,7 +386,7 @@ public sealed class AreaConversationHost
     private Func<AreaObjectRecord, string?>? _npcName;
 
     /// <summary>ARC-SCRIPT-2787 (ledger NM1–NM5): the names a line of <paramref name="speaker"/> prints: the hero's player name and the speaker's shown name.</summary>
-    internal DialogSpeakerNames NamesFor(AreaSpeaker speaker) => AreaDialogNames.For(_session, Profile.Names, AreaDialogNames.NpcName(_npcName, speaker.Row));
+    internal DialogSpeakerNames NamesFor(AreaSpeaker speaker) => AreaDialogNames.For(_session, _baseProfile.Names, AreaDialogNames.NpcName(_npcName, speaker.Row));
 
     /// <summary>The names of a line said to <paramref name="listener"/> (0x416B00, ledger NM1, NM4): <c>@pcname@</c> is the listener's name, read without an observer, so an NPC's is its not-yet-met description
     /// (<see cref="AreaUseScriptHost.LineName(AreaObjectRecord, CritterRecognition, bool)"/> of the shown map's use host); the hero's for the hero, no listener, an unknown object or a host without a name source.</summary>
@@ -466,7 +471,7 @@ public sealed class AreaConversationHost
     public AreaSpeaker? Nearest(long worldX, long worldY, Func<AreaSpeaker, (long X, long Y)>? at = null, Func<AreaSpeaker, bool>? present = null) => Speakers
         .Where(speaker => !_scriptedTalkers.Contains(speaker) && (present?.Invoke(speaker) ?? true))
         .Select(speaker => (speaker, distance: Distance(speaker, worldX, worldY, at)))
-        .Where(item => item.distance <= Profile.Reach)
+        .Where(item => item.distance <= _baseProfile.Reach)
         .OrderBy(item => item.distance).ThenBy(item => item.speaker.Index)
         .Select(item => item.speaker).FirstOrDefault();
 
@@ -582,14 +587,14 @@ public sealed class AreaConversationHost
     /// <summary>The last dialog script run of <see cref="Begin"/> or <see cref="Resume"/> (outcome, stop, trace).</summary>
     public ScrRunResult? LastRun { get; private set; }
 
-    /// <summary>ARC-DEV-304 (SU15): whether the speaker's dialog script file has the death-speech flag 0x8, the one that lets a dead NPC run its own dialog (without it point 9 of a dead
-    /// NPC runs default); null when the script cannot be read.</summary>
+    /// <summary>ARC-DEV-304 (SU15): whether the speaker's dialog script lets a dead NPC run its own dialog: its file has the death-speech flag 0x8, or the session's rules let it speak without
+    /// (<see cref="ScrDispatcher.SpeaksWhenDead"/>); else point 9 of a dead NPC runs default. Null when the script cannot be read.</summary>
     public bool? DeathSpeech(AreaSpeaker speaker)
     {
         ArgumentNullException.ThrowIfNull(speaker);
         // The live dialog slot, as the dispatcher reads it (the session's script change over the map data's).
         if (_content is null || Scripts.Slot(Scripts.Object(speaker), ScrPoint.Dialog) is not { } slot) return null;
-        return _content.Script(slot.Script).Program is { } program ? (program.FileFlags & ScrCatalogue.FileFlag.DeathSpeech) != 0 : null;
+        return _content.Script(slot.Script).Program is { } program ? ScrDispatcher.SpeaksWhenDead(slot.Script, program, _session.Rules.Scripts) : null;
     }
 
     /// <summary>The dispatcher's host over this area and session.</summary>
@@ -777,7 +782,7 @@ public sealed class AreaConversationHost
     // ARC-AI-2114 (0x418780), ARC-AI-2555: the line's listener facts when the listener is an NPC of this map (its gender and race, from its written fields): a speaker of this host or any other object row of the map's
     // snapshot (the leader NPC of the near-death line is no dialog speaker; the original reads the listener object's own stat 26), else ARC-WORLD-5877 a companion carried here or a created critter; the PC's for an object nobody knows.
     private DialogPcFacts ListenerFacts(string? listener) =>
-        ListenerFactsOf(listener, Profile.Pc, entity => ListenerRow(entity) is { } other ? AreaWrittenCritterFields.Read(_session, other) : null);
+        ListenerFactsOf(listener, Pc, entity => ListenerRow(entity) is { } other ? AreaWrittenCritterFields.Read(_session, other) : null);
 
     // The object row of an NPC listener; null for the hero, no listener and an object nobody knows.
     private AreaObjectRecord? ListenerRow(string? listener) => listener is null || listener == AreaScriptHost.PcCode ? null
@@ -871,7 +876,7 @@ public sealed class AreaConversationHost
         _reactionOpen = speaker.Index;
         var greeting = Greeting(speaker);
         var conversation = DialogConversation.Start(document,
-            new DialogConversationRequest(new DialogNodeId(dialog.Node), participants, new DialogScriptLine(dialog.Line), Profile.Pc, NamesFor(speaker)),
+            new DialogConversationRequest(new DialogNodeId(dialog.Node), participants, new DialogScriptLine(dialog.Line), new DialogPcSource(() => Pc), NamesFor(speaker)),
             new DialogConversationPorts(State, State, _session.Flags, State, party, InventoryPort(), State,
                 // ARC-SKILLS-004: the skill gates read the session hero; the diagnostic PC has no skills, so they stay unadmitted.
                 _session.QueryHero() is null ? null : new SessionDialogSkillPort(_session, AreaConversationState.PcParticipant, () => AreaEducator.Teach(_session, _npcSheet)), State,
@@ -948,6 +953,8 @@ public sealed class AreaConversationHost
                 NewspaperStand: _greetingTexts?.Written is { } written && GiveHeroItem is not null && _session.QueryHero() is not null ? new NewspaperStandPort(this, written) : null,
                 // A picked reply first asks whether the speaker can still speak.
                 Speech: SpeakerCanSpeak is null ? null : new SpeechPort(this)));
+        // 0x567460: the uncovering of both sides stands behind the return of a start that ended on the NPC's last line (state 4: the hostile answer of 0x412FD0, a greeting that refuses or only floats a line), so such a talk leaves everybody hidden.
+        if (!AreaConversationText.EndsWithNpcLine(conversation)) State.EndConcealment(speaker.Index);
         return new(AreaConversationStartStatus.Started, conversation, speaker, $"script {dialog.Script} SCR line {dialog.Line} -> DLG node {dialog.Node}", party,
             document, dialog.Script) { Greeting = greeting };
     }
@@ -968,7 +975,7 @@ public sealed class AreaConversationHost
         // The override dialog is read with the session's current data-fix rules, as the conversation's own DLG.
         var overrides = AreaGreeting.OverrideScript(speaker) is { } script && _content!.Dialog(script, _session.Rules.Data) is { Status: ScriptContentStatus.Read } read
             ? read.Document : null;
-        return new AreaGreeting(_session, speaker, Greeters.StateOf(speaker) ?? State, listener ?? Profile.Pc, _greetingTexts, overrides) { BadAssociates = Scripts.PcHasBadAssociates, PcArtCode = PcArtCode };
+        return new AreaGreeting(_session, speaker, Greeters.StateOf(speaker) ?? State, listener is null ? new DialogPcSource(() => Pc) : listener, _greetingTexts, overrides) { BadAssociates = Scripts.PcHasBadAssociates, PcArtCode = PcArtCode };
     }
 
     /// <summary>ARC-DEV-195: the companion port of a speaker: the party record of its entity in the session; a wait timer is scheduled for a roster speaker (its wait index and the hero's side; ARC-WORLD-2127: the NPC leader's side
@@ -1594,6 +1601,9 @@ public sealed class AreaConversationState : IDialogStateQueryPort, IDialogComman
     /// are not session state).</summary>
     internal SessionReactionResult BeginReaction(int speaker) =>
         _session.BeginReactionConversation(_session.Version, _entities[speaker], NpcFactsFor(speaker));
+
+    /// <summary>The talk opened: the hero and the speaker are hidden no more (ledger ST4, R6945-1).</summary>
+    internal void EndConcealment(int speaker) => _session.EndConcealmentForDialog(_session.Version, _entities[speaker]);
 
     /// <summary>ARC-WORLD-043: closes the speaker's reaction conversation slot; the value moves to the remembered slot.</summary>
     internal SessionReactionResult EndReaction(int speaker) =>
