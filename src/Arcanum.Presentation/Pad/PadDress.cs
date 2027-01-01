@@ -38,7 +38,7 @@ internal static class PadDress
             if (!kit.Names(lamp) || !kit.Names(lamp + ".off") || kit.For(lamp) is null || !Lay(marks, kit, lamp, ".off", box)) return false;
             if (part <= 0) return true;
             // A standing one burns from below, a lying one from the left, between its two ends, which the smallest gain is not to vanish under.
-            var ends = Math.Min(box.Width / 2, 7.5);
+            var ends = Math.Min(box.Height / 2, 6);
             var at = box.Y + box.Height * (.94 - .88 * part);
             Lay(marks, kit, lamp, "", box, seen: part >= 1 ? null : box.Height > box.Width ? new(box.X - 24, at, box.Width + 48, box.Bottom + 24 - at) : Until(box, box.X + ends + (box.Width - 2 * ends) * part));
             return true;

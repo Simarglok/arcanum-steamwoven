@@ -87,6 +87,27 @@ public sealed class PadHudTests
     public void The_clock_tells_day_and_night(int hour, string text) => Assert.AreEqual(text, PadHud.TimeOf(hour * Hour));
 
     [TestMethod]
+    public void The_plate_of_the_time_tells_the_date_and_leaves_the_order_of_the_turns_its_room()
+    {
+        using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
+        var snapshot = session.QueryClockSnapshot();
+        foreach (var order in Enum.GetValues<AreaClockDateOrder>())
+            Assert.AreEqual(AreaClockText.Date(snapshot.GameTimestampMs, snapshot.ProfileBinding.StartYear, order), PadHudFacts.Read(session, new(0, null), new(), [], _ => "", _ => "", order)!.Date);
+        var facts = Calm with { Date = "12/30/1885", Fate = new(100, 0b101), GameMs = 23 * Hour, Order = [.. Enumerable.Range(0, 8).Select(i => ("Magnus Shale", i == 2))], OrderMore = 3 };
+        var elements = Elements(facts);
+        var clock = elements.Single(element => element.Id == "clock");
+        Assert.AreEqual(("Night, 23:00", "12/30/1885", 1824d), (clock.Text, clock.Detail, clock.Box.Right));
+        var texts = PadPicture.DrawHud(elements, Measure).Where(mark => mark.Kind == PadMarkKind.Text && PadPicture.Holds(clock.Box, mark.Box)).ToArray();
+        CollectionAssert.AreEquivalent(new[] { "Night, 23:00", "12/30/1885" }, texts.Select(mark => mark.Text).ToArray(), "both whole");
+        Assert.IsFalse(Meet(texts[0].Box, texts[1].Box));
+        var line = elements.Where(element => element.Box.Y == clock.Box.Y).ToArray();
+        Assert.HasCount(11, line);
+        Assert.IsFalse(line.Any(one => line.Any(other => one != other && Meet(one.Box, other.Box))));
+        // What stands under the clock stays where it was.
+        foreach (var (with, without) in Elements(Full with { Date = facts.Date }).Zip(Elements(Full)).Where(pair => pair.First.Id is not ("clock" or "fate"))) Assert.AreEqual(without.Box, with.Box, with.Id);
+    }
+
+    [TestMethod]
     public void Low_health_and_poison_are_told_by_words_and_not_by_colour_alone()
     {
         var text = Texts(Calm with { Life = new(9, 60, 41, 50, 35) });
@@ -132,30 +153,36 @@ public sealed class PadHudTests
         foreach (var part in new[] { "Virgil", "! 5/60", "30/60", "poison", "down" }) StringAssert.Contains(text, part);
     }
 
-    // How many lamps are whole and how far the next one is; -1 without a strip.
-    private static (int Lit, double Next) Way(int? progress)
+    // How many lamps are lit and how far the line under them is; -1 without a strip.
+    private static (int Lit, double Line) Way(int? progress)
     {
-        var lamps = Elements(Calm with { Progress = progress }).Where(element => element.Role == "strip.lamp").Select(element => element.Part).ToArray();
+        var elements = Elements(Calm with { Progress = progress });
+        var lamps = elements.Where(element => element.Role == "strip.lamp").Select(element => element.Part).ToArray();
         if (lamps.Length == 0) return (-1, 0);
         Assert.HasCount(10, lamps);
         var lit = lamps.TakeWhile(part => part == 1).Count();
-        Assert.IsTrue(lamps.Skip(lit + 1).All(part => part == 0), "from the left, one after another");
-        return (lit, lit < 10 ? lamps[lit] : 0);
+        Assert.IsTrue(lamps.Skip(lit).All(part => part == 0), "from the left, and none is lit in part");
+        return (lit, elements.Single(element => element.Role == "strip.line").Part);
     }
 
     [TestMethod]
-    [DataRow(0, 0, 0)]
     [DataRow(-3, 0, 0)]
-    [DataRow(1, 0, .01)]
-    [DataRow(40, 0, .4)]
-    [DataRow(99, 0, .99)]
-    [DataRow(100, 1, 0)]
-    [DataRow(550, 5, .5)]
-    [DataRow(909, 9, .09)]
-    [DataRow(999, 9, .99)]
-    [DataRow(1000, 10, 0)]
-    [DataRow(1200, 10, 0)]
-    public void A_lamp_is_a_tenth_of_the_way_and_the_last_is_full_with_the_level(int progress, int lit, double next) => Assert.AreEqual((lit, next), Way(progress));
+    [DataRow(0, 0, 0)]
+    [DataRow(40, 0, .44)]
+    [DataRow(90, 0, .99)]
+    [DataRow(91, 1, 0)]
+    [DataRow(500, 5, .5)]
+    [DataRow(909, 9, .99)]
+    [DataRow(910, 10, .01)]
+    [DataRow(950, 10, .45)]
+    [DataRow(999, 10, .98)]
+    public void The_lamps_and_the_line_under_them_count_as_the_strip_of_the_mouse(int progress, int lit, double line)
+    {
+        Assert.AreEqual((lit, line), Way(progress));
+        // What the bar of the mouse draws: whole pieces, and its thin line as far as the rest.
+        var pieces = AreaExperienceStripLayout.Pieces(progress);
+        Assert.AreEqual((pieces.Count(piece => piece.WidthPercent == 100), pieces.SingleOrDefault(piece => piece.WidthPercent < 100).WidthPercent / 100d), Way(progress));
+    }
 
     [TestMethod]
     public void Without_the_data_of_the_levels_no_strip_stands() => Assert.AreEqual((-1, 0d), Way(null));
@@ -174,16 +201,16 @@ public sealed class PadHudTests
             return Way(PadHudFacts.Read(session, new(0, null), new(), [], _ => "", _ => "")!.Progress);
         }
         Assert.AreEqual((0, 0d), Gains(0));
-        Assert.AreEqual((5, 0d), Gains(500));
-        Assert.AreEqual((9, .5), Gains(450));
+        Assert.AreEqual((5, .5), Gains(500));
+        Assert.AreEqual((10, .45), Gains(450));
         Assert.AreEqual((0, 0d), Gains(50), "level 2 begins");
         Assert.AreEqual(2, session.QueryHeroExperience()!.Level);
-        Assert.AreEqual((5, 0d), Gains(1500));
+        Assert.AreEqual((5, .5), Gains(1500));
         const int highest = ExperienceRules.MaxLevel - 1;
         for (var i = 0; i < highest && session.QueryHeroExperience()!.Level < highest; i++) Gains(session.QueryHeroExperience()!.ToNextLevel!.Value);
         // No hero passes level 50: the strip fills as in the original, and at its end the experience goes back to the begin of the level.
         Assert.AreEqual((0, 0d), Gains(0));
-        Assert.AreEqual((5, 0d), Gains(session.QueryHeroExperience()!.ToNextLevel!.Value / 2));
+        Assert.AreEqual((5, .5), Gains(session.QueryHeroExperience()!.ToNextLevel!.Value / 2));
         Assert.AreEqual((0, 0d), Gains(session.QueryHeroExperience()!.ToNextLevel!.Value), "dark again");
         Assert.AreEqual(highest, session.QueryHeroExperience()!.Level);
     }
@@ -209,9 +236,9 @@ public sealed class PadHudTests
     [TestMethod]
     public void In_calm_play_the_plates_cover_less_than_the_prototype()
     {
-        // 11 % of the world in the prototype, with its four near slots; PadSlotsPageTests counts them as they are. The strip with its holder is a fiftieth by itself.
+        // 11 % of the world in the prototype, with its four near slots; PadSlotsPageTests counts them as they are. The strip with its holder is a fortieth by itself.
         var (covered, strip) = (PadLayerCheck.Covered(Plates(Calm)), PadLayerCheck.Covered([PadHud.Strip(PadLook.Usual)]));
-        Assert.IsTrue(covered is > .01 and < .03 && strip < .0201, $"{covered:P1} and {strip:P2}");
+        Assert.IsTrue(covered is > .01 and < .03 && strip < .0251, $"{covered:P1} and {strip:P2}");
     }
 
     // A frame of a plate is 3 wide and the bed of a bar 9 high, whatever the theme.

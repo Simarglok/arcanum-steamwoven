@@ -346,6 +346,33 @@
    24
   ]
  },
+ "holder.line": {
+  "stretch": "three",
+  "cut": 18,
+  "out": 6,
+  "size": [
+   96,
+   42
+  ]
+ },
+ "line": {
+  "stretch": "three",
+  "cut": 6,
+  "out": 3,
+  "size": [
+   66,
+   12
+  ]
+ },
+ "line.off": {
+  "stretch": "three",
+  "cut": 6,
+  "out": 3,
+  "size": [
+   66,
+   12
+  ]
+ },
  "speech": {
   "stretch": "nine",
   "cut": 48,

@@ -49,7 +49,8 @@ public partial class ViewerToolsApp
         var life = AreaLife.From(session.QueryHeroLife()!);
         Shows($"Health{(LifeBarRules.PortraitTinted(life.Health, life.MaxHealth) ? ", low" : "")} {life.Health} of {life.MaxHealth}", "the health of the game");
         Shows($"Fatigue {life.Fatigue} of {life.MaxFatigue}", "the fatigue of the game");
-        Shows(PadHud.TimeOf(session.QueryClockSnapshot().GameTimestampMs), "the time of the game");
+        var clock = session.QueryClockSnapshot();
+        Shows($"{PadHud.TimeOf(clock.GameTimestampMs)} {AreaClockText.Date(clock.GameTimestampMs, clock.ProfileBinding.StartYear, ClockDateOrder)}", "the time and the date of the game");
         Shows($"Fate {session.QueryHeroFate()?.Points ?? 0}", "the fate points of the game");
         Shows($" {((IViewerPadHudPort)this).HeroCounter(session).Value}", "the counter of the strip");
         await PadExperienceAsync(require, frames);
@@ -101,15 +102,16 @@ public partial class ViewerToolsApp
         GD.Print("ARC-GPAD-6599 native-smoke pad hud PASS " + PadHudTexts);
     }
 
-    /// <summary>The strip of the way to the next level: it lies on the lower edge, tells the way in tenths and follows a gain.</summary>
+    /// <summary>The strip of the way to the next level: it lies on the lower edge, tells what the strip of the mouse's bar counts and follows a gain.</summary>
     private async Task PadExperienceAsync(Action<bool, string> require, Func<int, Task> frames)
     {
         var session = _areaSession!;
         void Told(string when)
         {
-            var (whole, rest) = Math.DivRem(session.QueryHeroExperience()!.Progress!.Value, 100);
+            var (whole, rest) = AreaExperienceStripLayout.Split(session.QueryHeroExperience()!.Progress);
+            var line = _pad.Hud.Elements.Single(element => element.Id == "experience line").Part;
             var lamps = _pad.Hud.Elements.Where(element => element.Id.StartsWith("experience lamp", StringComparison.Ordinal)).Select(element => element.Part).ToArray();
-            require(lamps.SequenceEqual(Enumerable.Range(0, 10).Select(i => i < whole ? 1 : i == whole ? rest / 100d : 0)), $"{when}: {whole} lamps and {rest} percent of the next, shown {string.Join(" ", lamps)}");
+            require(lamps.SequenceEqual(Enumerable.Range(0, 10).Select(i => i < whole ? 1d : 0)) && line == rest / 100d, $"{when}: {whole} lamps and {rest} percent of the line, shown {string.Join(" ", lamps)} and {line}");
             require(_pad.Canvas!.Marks.All(mark => mark.Kind != PadMarkKind.Text || mark.Box.Bottom <= PadHud.Strip(_pad.Look).Y), $"{when}: no prompt lies on the strip");
         }
         if (session.QueryHeroExperience() is not { Progress: not null, ToNextLevel: > 2 and var next }) { require(false, "the game has the data of the levels"); return; }

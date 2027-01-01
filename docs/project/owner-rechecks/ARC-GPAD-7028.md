@@ -4,7 +4,8 @@ With the gamepad in hand, in the world.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
-| 1 | Look at the lower edge, on the handheld and on a television. | The way to the next level is a brass holder with ten lamps. The next lamp is lit from the left as far as you are on. | open |
-| 2 | Play until shortly before a level, then gain it. | The last lamp is full only with the level; then the strip begins anew. | open |
-| 3 | Look at health and fatigue while you lose some. | Red and blue are seen at once, without a white line over them, and no word touches the bar or the frame. | open |
-| 4 | Hold LT with some slots empty and with a spell you are too tired for. | What cannot act has a dull sign, a dimmed picture and a broken line that stands clear of the frame. | open |
+| 1 | Look at the lower edge, on the handheld and on a television, and gain some experience. | A brass holder with ten lamps and a thin line under them. The line fills; when it is full the next lamp lights and the line begins again. | open |
+| 2 | Gain a level. | After the tenth lamp the line runs once more; with the level the strip begins anew. | open |
+| 3 | Look at the plate of the time, in calm play and in a fight with several foes. | The date stands behind the time, written as on the clock of the mouse's interface. No plate lies over another. | open |
+| 4 | Look at health and fatigue while you lose some. | Red and blue are seen at once, without a white line over them, and no word touches the bar or the frame. | open |
+| 5 | Hold LT with some slots empty and with a spell you are too tired for. | What cannot act has a dull sign, a dimmed picture and a broken line that stands clear of the frame. | open |

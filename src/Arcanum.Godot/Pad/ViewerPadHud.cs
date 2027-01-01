@@ -24,6 +24,8 @@ internal interface IViewerPadHudPort
     IReadOnlyList<PadHudCompanion> HudCompanions(GameSessionOwner session);
     string CombatantName(SessionCombatant who);
     string SpellName(int spell);
+    /// <summary>The order the clock of the strips writes its date in.</summary>
+    AreaClockDateOrder DateOrder { get; }
     AreaMessageLog MessageLog { get; }
     Vector2 ViewSize { get; }
     void AddLayer(CanvasLayer layer);
@@ -101,7 +103,7 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
         if (_stamp != stamp)
         {
             _stamp = stamp;
-            var facts = PadHudFacts.Read(session, client.HeroCounter(session), client.BarLights, client.HudCompanions(session), client.CombatantName, client.SpellName);
+            var facts = PadHudFacts.Read(session, client.HeroCounter(session), client.BarLights, client.HudCompanions(session), client.CombatantName, client.SpellName, client.DateOrder);
             Canvas.ShowHud(measure => Elements = [.. Values = facts is null ? [] : PadHud.Elements(facts, _messages.Shown, measure, look), .. slots], family, look);
         }
         Canvas.Stand(opacity);

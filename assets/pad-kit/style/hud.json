@@ -6,8 +6,10 @@
   "panel.slot": ["plate"],
   "panel.slot.grey": ["plate", {"part": "grey", "inset": 4.5}],
   "slot.picture": ["thing"],
-  "strip": ["holder"],
+  "strip": ["holder.line"],
   "strip.lamp": ["long"],
-  "strip.lamp.off": ["long.off"]
+  "strip.lamp.off": ["long.off"],
+  "strip.line": ["line"],
+  "strip.line.off": ["line.off"]
  }
 }

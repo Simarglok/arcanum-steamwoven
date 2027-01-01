@@ -32,6 +32,7 @@ PARTS = {
     **{"sign.pad" + arm + off: ("fixed", 0, 0, 40, 40) for arm in ("", ".up", ".right", ".down", ".left") for off in ("", ".off")},
     "prompt": ("three", 24, 6, 108, 60), "prompt.held": ("three", 24, 6, 108, 60), "trough": ("three", 6, 0, 60, 9), "lamp": ("fixed", 0, 3, 24, 36), "lamp.off": ("fixed", 0, 3, 24, 36),
     "holder": ("three", 18, 6, 96, 36), "long": ("three", 12, 6, 84, 24), "long.off": ("three", 12, 6, 84, 24),
+    "holder.line": ("three", 18, 6, 96, 42), "line": ("three", 6, 3, 66, 12), "line.off": ("three", 6, 3, 66, 12),
     "speech": ("nine", 48, 0, 144, 144), "band": ("nine", [0, 72, 0, 36], 0, 288, 252), "answer.focus": ("nine", [12, 12, 240, 12], 0, 300, 48), "answer.off": ("nine", [12, 12, 240, 12], 0, 300, 48),
     "answer.focus.off": ("nine", [12, 12, 240, 12], 0, 300, 48),
 }
@@ -623,13 +624,14 @@ def strip_parts(high):
         return metal(picture, bevel(caps, 1.5, 1.1) + groove(fold - 5.2, .45, .5), inside(caps), seed=475, tone=.06, period=48)
 
     def lens(lit):
+        # A cool gas light behind the glass: the accent of this theme is blue, only its brass is warm (owner, 2027-01-01).
         x, y, picture = canvas(6)
         edge = chamfer(x, y, 0, 0, 72, high, 2.4)
-        rib = np.cos((x % 3) / 3 * 2 * np.pi)
+        rib = np.cos((x % 6) / 6 * 2 * np.pi)  # narrower ones are a comb at one pixel a unit
         if lit:
-            picture = over(picture, colour("#c47f28"), np.exp(-(np.maximum(edge, 0) / 2.2) ** 2) * .24)
+            picture = over(picture, colour("#4f93bf"), np.exp(-(np.maximum(edge, 0) / 2.2) ** 2) * .24)
             value = .74 + .07 * rib + .12 * np.exp(-((y - high * .42) / (high * .26)) ** 2) + .03 * cover(noise(481, 6, 2, 48, 48), x.shape)
-            colours = ramp(np.clip(value, 0, 1), [(0, "#1c0d02"), (.4, "#6a3d0e"), (.7, "#a8691f"), (1, "#dca049")])
+            colours = ramp(np.clip(value, 0, 1), [(0, "#071520"), (.4, "#1c5480"), (.7, "#437a9f"), (1, "#8fbfdc")])
         else:
             colours = ramp(np.clip(.38 + .09 * rib + .04 * cover(noise(482, 4, 2, 48, 48), x.shape), 0, 1), [(0, "#030506"), (.5, "#141c1d"), (1, "#3c4a48")])
         picture = over(picture, colours, inside(edge) * (1 if lit else .92))
@@ -643,39 +645,65 @@ def strip_parts(high):
 strip_parts(12)
 
 
-def holder(draw):
-    """What the lamps lie in, 24 high, with its two ends of 18."""
-    x, y = grid(36 + 48 + 12, 24 + 12)
-    return draw(empty(96, 36), x - 6, y - 6)
+def thin_line(theme):
+    """The line under the lamps, 6 high: a dark groove, and the same with a light in it. So thin and even, it is not taken for an eleventh lamp."""
+
+    def draw(lit):
+        x, y = grid(66, 12)
+        x, y, picture = x - 3, y - 3, empty(66, 12)
+        rim, hole = box(x, y, 0, 0, 60, 6, 1.6), box(x, y, 1.5, 1.5, 58.5, 4.5, .6)
+        if lit:
+            picture = over(picture, colour("#ff9426" if theme == "wood" else "#4f93bf"), np.exp(-(np.maximum(rim, 0) / 1.4) ** 2) * (.34 if theme == "wood" else .2))
+        if theme == "wood":
+            picture = over(metal(picture, bevel(rim, 1.0, .7), inside(rim), seed=497, period=48, tone=-.06), colour("#0b0503"), inside(hole))
+            return over(picture, colour("#f2d28a"), inside(hole)) if lit else picture
+        picture = wire(over(picture, colour("#020405"), inside(rim) * .95), rim, 1.1, 499, tone=-.12)
+        return over(picture, colour("#7fb8dc"), inside(hole)) if lit else picture
+
+    draws(theme, "line")(lambda: draw(True))
+    draws(theme, "line.off")(lambda: draw(False))
 
 
-@draws("wood", "holder")
-def _():
-    def draw(picture, x, y):
-        shape = box(x, y, 0, 0, 84, 24, 4)
+for look in THEMES:
+    thin_line(look)
+
+
+def holder(draw, high):
+    """What the lamps lie in, with its two ends of 18: 24 high, or 30 with the line under them."""
+    x, y = grid(36 + 48 + 12, high + 12)
+    return draw(empty(96, high + 12), x - 6, y - 6, high)
+
+
+def wood_holder(high):
+    def draw(picture, x, y, high):
+        shape = box(x, y, 0, 0, 84, high, 4)
         picture = over(picture, colour("#000000"), shadow(inside(shape), 2, (1.4, 2), .55) * (1 - inside(shape)))
-        hole = box(x, y, 10.5, 2.4, 73.5, 21.6, 2)
+        hole = box(x, y, 10.5, 2.4, 73.5, high - 2.4, 2)
         rise = np.where(hole < 0, 0, bevel(shape, 1.8, 1.3))
         for cx, angle in ((5.4, .5), (78.6, 2.0)):
-            rise_of, head = screw(x, y, cx, 12, 3.3, angle)
+            rise_of, head = screw(x, y, cx, high / 2, 3.3, angle)
             rise = np.where(head < 0, 1.3 + rise_of, rise) + np.where(head >= 0, -.9 * np.exp(-(head / .6) ** 2), 0)
         picture = metal(picture, rise, inside(shape) * (1 - inside(hole)), seed=491, period=48)
         picture = over(picture, colour("#0b0503"), inside(hole) * .94)
         return over(picture, colour("#000000"), inside(hole) * np.clip(1 - (y - 2.4) / 4, 0, 1) * .7)
-    return holder(draw)
+    return holder(draw, high)
 
 
-@draws("glass", "holder")
-def _():
-    def draw(picture, x, y):
-        shape = chamfer(x, y, 0, 0, 84, 24, 6)
+def glass_holder(high):
+    def draw(picture, x, y, high):
+        shape = chamfer(x, y, 0, 0, 84, high, 6)
         picture = over(picture, colour("#000000"), shadow(inside(shape), 2.2, (1, 1.6), .5) * (1 - inside(shape)))
         picture = over(picture, pane(345, 48, x.shape), inside(shape) * .88)
-        picture = wire(shine(picture, shape + 1.2, x * .2, y, 24, .9, .2), shape, 1.3, 493)
+        picture = wire(shine(picture, shape + 1.2, x * .2, y, high, .9, .2), shape, 1.3, 493)
         fx = np.minimum(x, 84 - x)
-        mark = (np.abs(fx - 6) + np.abs(y - 12) - 2.6) * .7
+        mark = (np.abs(fx - 6) + np.abs(y - high / 2) - 2.6) * .7
         return metal(picture, bevel(mark, 1.2, .8), inside(mark), seed=495, period=48)
-    return holder(draw)
+    return holder(draw, high)
+
+
+for name, high in (("holder", 24), ("holder.line", 30)):
+    draws("wood", name)(lambda high=high: wood_holder(high))
+    draws("glass", name)(lambda high=high: glass_holder(high))
 
 
 # ---- The talk: no frames, a soft ground under what is said and one band under the answers -------------------------------------------

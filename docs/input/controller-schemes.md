@@ -808,18 +808,19 @@ messages for their seconds (`src/Arcanum.Presentation/Pad`); `ViewerPadHud` (`sr
 - **The pointer** is hidden in the world, beside the HUD and the target, and explains nothing; a trackpad or the gyro shows it while it moves, without the floating text.
 - **What is hidden with the strips:** the vials, the lamp panel with the list of turns, the frames of the followers and, when the player hid the bar with F10, its small windows. F10 itself is not touched: `InterfaceBarVisibility` keeps its state for mouse and keyboard.
 - **Its canvas** is a second `PadCanvas` on layer 0, under the texts over the heads, the numbers of damage and the bars of life (layer 1), so no plate covers them. The pad's own layers stay on layer 10. What they mark on the ground (`PadPicture.OnGround`: the reach, the way, the area of a spell or a throw, the ring of a target) is drawn by the canvas of the HUD, under its plates (ARC-GPAD-6714); without the HUD their own canvas draws it, under all else.
+- **The plate of the time** tells the date behind it as the original's clock writes it (`AreaClockText.Date`, in the order of the machine; owner, 2027-01-01, ARC-GPAD-7028). What stands under it keeps its place, and the order of the turns takes the room up to the plate of the fate points.
 - **Size:** in calm play the plates cover about 2 % of the world, and with the four near slots less than the 11 % of the prototype; the tests measure it. The middle stays free.
 
 #### The way to the next level (ARC-GPAD-7018)
 
 Owner, 2027-01-01, after playing on the Ally X: the strip of experience was missed, and its place is the lower edge.
 
-- **What it counts:** the thousandths of the way to the next level. Each of the ten lamps is a tenth of it, and the next one fills from the left, so the tenth is full exactly when the level is reached (coordinator, 2027-01-01, ARC-GPAD-7028).
-  ARC-GPAD-7018 had counted in elevenths as the original's strip does ([experience strip](../rendering/terrain-viewer.md#experience-strip-arc-ui-1365), ledger GB13, GB14), where a thin line tells the last part; without that line the strip looked full from 91 % on. The strip with the mouse keeps the original's count.
-- **Its place** (`PadHud.Strip`) is 24 units high, as wide as the HUD, and ends at the margin the player chose; its ten lamps are 12 high and lie in a holder, 12 units from its sides and 6 from its edges. The prompts, the values, the slots, the lamps of a round and what a choice
-  asks stand higher while the HUD stands, by 8 units with Screen and by 30 with Television (`PadLook.Raise`, `PadStack.LineRaise`), so that 6 units lie between them and the strip; the pages without the HUD stay as they were.
+- **What it counts** is what the strip of the mouse's bar counts ([experience strip](../rendering/terrain-viewer.md#experience-strip-arc-ui-1365), ledger GB13, GB14), by the same code (`AreaExperienceStripLayout.Split`): the way has eleven parts. Each of the ten lamps is lit or dark; the thin line under
+  them fills from the left, and when it is full the next lamp lights and the line begins again. After the tenth lamp it runs once more, and then the level is reached (owner, 2027-01-01, ARC-GPAD-7028, after a strip whose next lamp was lit in part).
+- **Its place** (`PadHud.Strip`) is 30 units high, as wide as the HUD, and ends at the margin the player chose: in a holder ten lamps, 12 high, and 4 under them the line, 6 high. The prompts, the values, the slots, the lamps of a round and what a choice
+  asks stand higher while the HUD stands, by 14 units with Screen and by 36 with Television (`PadLook.Raise`, `PadStack.LineRaise`), so that 6 units lie between them and the strip; the pages without the HUD stay as they were.
 - **It follows** a gain in the next frame and starts afresh with a level. Level 50 is the highest: there it fills once more and is dark again, since the game puts the experience back to the begin of that level (XP5). Without the data of the levels no strip stands.
-- **Drawn** with the parts `holder`, `long` and `long.off` of the [kit](../ui/console-interface/look.md#parts-for-every-element), no art of the original, the same with HD on and off. Without the kit the lamps are plain and have no holder.
+- **Drawn** with the parts `holder.line`, `long`, `line` and their dark ones of the [kit](../ui/console-interface/look.md#parts-for-every-element), no art of the original, the same with HD on and off. Without the kit the lamps are plain and have no holder.
 - **Check:** `PadHudTests` and `PadTextSizeTests` (three sizes, two margins, both screens); the stage `pad` holds it to the game before and after a gain.
 
 #### Touch (ARC-GPAD-6625)

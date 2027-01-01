@@ -33,12 +33,15 @@ public sealed record PadHudFacts(AreaLife Life, FateState Fate, BarCounter3 Coun
     public IReadOnlyList<PadHudCompanion> Companions { get; init; } = [];
     /// <summary>The way to the next level in thousandths; null without the data of the levels.</summary>
     public int? Progress { get; init; }
+    /// <summary>The date as the original's clock writes it.</summary>
+    public string Date { get; init; } = string.Empty;
 
     /// <summary>Reads the running game; null without a hero.</summary>
     /// <param name="name">The name of somebody in the round.</param>
     /// <param name="spell">The name of a spell by its number.</param>
+    /// <param name="order">The order of day, month and year on this machine.</param>
     public static PadHudFacts? Read(GameSessionOwner session, BarCounter3 counter, AreaBarLights lights, IReadOnlyList<PadHudCompanion> companions,
-        Func<SessionCombatant, string> name, Func<int, string> spell)
+        Func<SessionCombatant, string> name, Func<int, string> spell, AreaClockDateOrder order = AreaClockDateOrder.MonthDayYear)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(lights);
@@ -47,19 +50,21 @@ public sealed record PadHudFacts(AreaLife Life, FateState Fate, BarCounter3 Coun
         if (session.QueryHeroLife() is not { } life) return null;
         var round = session.QueryCombatRound();
         var runs = session.QuerySpellRuns();
-        var (order, more) = round is null || session.Rules.Interface.TurnOrderListHidden ? ([], 0) : TurnOrderRules.Window(round.Participants.Count, round.Current);
-        return new(AreaLife.From(life), session.QueryHeroFate() ?? FateState.None, counter, session.QueryClockSnapshot().GameTimestampMs)
+        var clock = session.QueryClockSnapshot();
+        var (turns, more) = round is null || session.Rules.Interface.TurnOrderListHidden ? ([], 0) : TurnOrderRules.Window(round.Participants.Count, round.Current);
+        return new(AreaLife.From(life), session.QueryHeroFate() ?? FateState.None, counter, clock.GameTimestampMs)
         {
             Prowls = session.IsConcealed(SessionCombatant.Hero),
             Fights = round is not null || session.QueryCombatMode(SessionCombatant.Hero),
             Points = round is { Actor.IsHero: true } ? round.ActionPoints : null,
             Acting = round is { Actor.IsHero: false } ? name(round.Actor) : null,
-            Order = [.. order.Select(row => (name(round!.Participants[row.Index]), row.Current))], OrderMore = more,
+            Order = [.. turns.Select(row => (name(round!.Participants[row.Index]), row.Current))], OrderMore = more,
             Spells = [.. AreaMaintainBarLayout.Looks(session.QueryMaintainBar(), session.QueryMaintainBarOpenSlots(), run => runs[run]?.Spell)
                 .Where(look => look.Kind == AreaMaintainSlotKind.Run).Select(look => spell(look.Spell))],
             News = NewsOf(lights),
             Companions = companions,
             Progress = session.QueryHeroExperience()?.Progress,
+            Date = AreaClockText.Date(clock.GameTimestampMs, clock.ProfileBinding.StartYear, order),
         };
     }
 
@@ -178,12 +183,13 @@ public static class PadHud
     private const double VitalWidth = 280, CompanionWidth = 100, CompanionStep = 106, MessageWidth = 470;
     // The plate of a value: its text keeps 3 and more from the frame above it and from the bed of the bar, and the bed 3 from the frame below. The bar says where the middle of its bed is.
     private const double Vital = 48, VitalText = 6, VitalBar = 34, VitalGap = 6;
-    private const double StripHeight = 24, HolderSide = 12, HolderEdge = 6, LampGap = 6;
+    // Lamps and under them the thin line, 4 from the edges of the holder and from each other.
+    private const double StripHeight = 30, HolderSide = 12, HolderEdge = 4, LampHigh = 12, LampGap = 6, LineHigh = 6;
     private const int InARow = 9, Lamps = 10;
 
     public static readonly PadColour Health = new(0xd8, 0x62, 0x55), Fatigue = new(0x6d, 0xa0, 0xe6), Poison = new(0x86, 0xc4, 0x52), Experience = new(0xe2, 0xb0, 0x4a);
 
-    /// <summary>Where the way to the next level lies, its holder and the lamps in it: under the prompts, as far from the edge as the player wants.</summary>
+    /// <summary>Where the way to the next level lies, its holder with the lamps and the line in it: under the prompts, as far from the edge as the player wants.</summary>
     public static PadBox Strip(PadLook look) { ArgumentNullException.ThrowIfNull(look); return new(Left, PadPicture.Height - look.Edge - StripHeight, Right - Left, StripHeight); }
 
     /// <summary>What the counter beside the weapon counts, by its icon in the original strip.</summary>
@@ -237,8 +243,8 @@ public static class PadHud
         if (ShowsCompanions(facts)) Companions(counter.Box.Y - Gap);
 
         var clock = TimeOf(facts.GameMs);
-        var width = Wide(clock, Head);
-        elements.Add(Label("clock", clock, Right - width, Top, Head, Clock));
+        var width = Wide(clock, Head) + (facts.Date.Length > 0 ? Math.Ceiling(measure(facts.Date, Head, false)) + PadPicture.DetailGap : 0);
+        elements.Add(new("clock", PadElementKind.Label, new(Right - width, Top, width, Clock), clock, Head) { Detail = facts.Date });
         var armed = System.Numerics.BitOperations.PopCount((uint)facts.Fate.Armed);
         var fate = $"Fate {facts.Fate.Points}" + (armed > 0 ? $", {armed} armed" : "");
         var rightFrom = Right - width - Gap - Wide(fate, Head);
@@ -255,8 +261,8 @@ public static class PadHud
 
         // A name is cut only where all of them would not fit between the messages and the clock.
         // Larger, they have the whole line before the clock, and the messages begin below it.
-        var middle = larger == 1 ? 1020 : (Left + rightFrom - Gap) / 2;
-        var room = larger == 1 ? 2 * Math.Min(middle - 582, rightFrom - Gap - middle) : rightFrom - Gap - Left;
+        var (from, until) = larger == 1 ? (582, Math.Min(1458, rightFrom - Gap)) : (Left, rightFrom - Gap);
+        var (middle, room) = ((from + until) / 2, until - from);
         var more = facts.OrderMore > 0 ? Wide("+" + facts.OrderMore, Text) + Gap : 0;
         double[] wide = [.. facts.Order.Select(row => Math.Min(Wide(row.Name, Text), Math.Floor((room - more) / facts.Order.Count) - Gap))];
         var at = Math.Round(middle - (wide.Sum(name => name + Gap) + more - Gap) / 2);
@@ -275,14 +281,15 @@ public static class PadHud
         if (facts.Progress is { } progress) Way(progress);
         return elements;
 
-        // A lamp is a tenth of the way, so the last one is full when the level is reached. The strip of the mouse's bar counts in elevenths, as the original, and tells the last one by its thin line, which is not here.
+        // As the strip of the mouse's bar counts: a lamp is an eleventh of the way, lit or dark, and the line under them tells how far the next one is. After the tenth lamp it runs once more, to the level.
         void Way(int progress)
         {
-            var place = Strip(look);
+            var ((whole, rest), place) = (AreaExperienceStripLayout.Split(progress), Strip(look));
             elements.Add(new("experience", PadElementKind.Panel, place) { Role = "strip" });
             var wide = (place.Width - 2 * HolderSide + LampGap) / Lamps;
             for (var i = 0; i < Lamps; i++)
-                elements.Add(Gauge("experience lamp " + (i + 1), new(place.X + HolderSide + i * wide, place.Y + HolderEdge, wide - LampGap, place.Height - 2 * HolderEdge), progress - i * 1000 / Lamps, 1000 / Lamps, Experience) with { Role = "strip.lamp" });
+                elements.Add(Gauge("experience lamp " + (i + 1), new(place.X + HolderSide + i * wide, place.Y + HolderEdge, wide - LampGap, LampHigh), i < whole ? 1 : 0, 1, Experience) with { Role = "strip.lamp" });
+            elements.Add(Gauge("experience line", new(place.X + HolderSide, place.Bottom - HolderEdge - LineHigh, place.Width - 2 * HolderSide, LineHigh), rest, 100, Experience) with { Role = "strip.line" });
         }
 
         // The number stands over its column, so the column is only its picture.

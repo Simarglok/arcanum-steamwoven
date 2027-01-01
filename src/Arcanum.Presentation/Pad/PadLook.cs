@@ -15,7 +15,7 @@ public sealed record PadLook(double Text = 1, bool Television = false)
     public double Edge => Television ? 54 : 32;
 
     /// <summary>How much higher than usual the prompts and the lower plates stand over the world, so that the strip of the HUD (<see cref="PadHud.Strip"/>) lies under them, as far from them as the plates from each other, and not in the margin.</summary>
-    public double Raise => Edge - 24;
+    public double Raise => Edge - 18;
 
     public static PadLook Of(PadPreferences chosen)
     {
