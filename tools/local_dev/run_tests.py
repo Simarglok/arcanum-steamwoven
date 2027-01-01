@@ -47,7 +47,7 @@ from tools.steamwoven_ui.shared import venv_guard  # noqa: E402
 
 # The topic folders of the interface tools (docs/ui/steamwoven-tool-folders.md) that hold tests.
 UI_TEST_FOLDERS = tuple(sorted({path.parent.relative_to(ROOT).as_posix() for path in (ROOT / "tools/steamwoven_ui").glob("*/test_*.py")}))
-TEST_FOLDERS = ("tools/code_questions", "tools/load_scenario", "tools/local_dev", *UI_TEST_FOLDERS, "tools/hd_pack", "tools/hd_pack/res095", "tools/hd_font", "tools/font_pilot")
+TEST_FOLDERS = ("tools/code_questions", "tools/load_scenario", "tools/local_dev", "tools/pad_prototype", *UI_TEST_FOLDERS, "tools/hd_pack", "tools/hd_pack/res095", "tools/hd_font", "tools/font_pilot")
 EXTRA_MODULES = ("tools.research.audio_resource_probe_tests",)
 # ARC-DEV-4806: the hostfxr validator test lives in a folder that is no package ("terrain-viewer") and imports its script as a top-level module.
 HOSTFXR_TEST = "tools.terrain-viewer.Godot.tools.test_hostfxr_validate"

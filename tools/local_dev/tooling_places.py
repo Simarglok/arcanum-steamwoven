@@ -57,6 +57,7 @@ PLACES: dict[str, tuple[str, ...]] = {
         "tools.hd_pack.test_hd_pack",
         "tools.hd_pack.test_pack_fonts",
         "tools.hd_pack.test_town_render",
+        "tools.pad_prototype.test_pad_prototype",
         "tools.research.audio_resource_probe_tests",
         "tools.terrain-viewer.Godot.tools.test_hostfxr_validate",
     ) + _in("local_dev", """
