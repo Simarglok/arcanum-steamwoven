@@ -161,7 +161,8 @@ RouteDrive Drive(MovementState state, SimulationTime target, Func<SimulationTime
 - A walk can end on ice ([R6971-1](../research/ledger/ARC-WORLD-6971.md)): the grid asks once at the centre of each walked tile, before the next step is charged (`AreaGridSession.Slips`); one that slips takes no next step
   (`WALKER_SLIPPED`), its route and its runs end, and the knock-down goal starts. A step taken at once, a window jump and a relocation ask nothing. Tests: `AreaGridSlipTests`.
   The AI host's walk of a companion waits for that centre before it pays the next tile ([R7002-1](../research/ledger/ARC-AI-7002.md)): the body is walked to the end of its step as the goal comes due
-  (`AreaCompanionGroup.EndStep`). Tests: `AreaCompanionStepEndTests`.
+  (`AreaCompanionGroup.EndStep`). A step its grid refuses, as one past the hero on a corner, is told to the host at once ([R7007-1](../research/ledger/ARC-AI-7007.md)), so it meets no trap, counts no run step and opens no door
+  (`AreaCompanionGroup.StepTo`). Tests: `AreaCompanionStepEndTests`.
 - ARC-MAGIC-5460, a created piece (Wall of Stone, Wall of Force) on a planned step is a rule-mode switch
   (`NavigationRuleProfile.PlannedStepPassesNewPieces`, ledger [CPB2](../research/ledger/spell-runs.md#created-pieces-that-block-arc-magic-5460)):
   Original walks through it (`RouteFollower.StepPlanned`, not on a straight-line retry), Steamwoven plans the walk again from there.

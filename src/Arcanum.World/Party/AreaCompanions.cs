@@ -266,7 +266,7 @@ public sealed class AreaCompanion
     /// <summary>ARC-WORLD-045: when the companion's next AI tick (and loyalty step) is due, or null before its first.</summary>
     public SimulationTime? NextAiTick { get; internal set; }
     /// <summary>ARC-WORLD-075: whether the companion's walk passes living critters, set from the session at each
-    /// <see cref="AreaCompanionGroup.Drive"/>: yes while it is not in combat mode. Its follow and walk-order goals plan with the
+    /// <see cref="AreaCompanionGroup.Drive"/> and <see cref="AreaCompanionGroup.StepTo"/>: yes while it is not in combat mode. Its follow and walk-order goals plan with the
     /// request's flag 0x10 (the approach walks' path step asks the flag builder with its second argument set, as the PC's walk does,
     /// ledger LR2 and LR10) and its steps are admitted like the PC's since ARC-WORLD-074; false keeps the ordinary overlay.</summary>
     public bool PassesCritters { get; internal set; }
@@ -281,8 +281,6 @@ public sealed class AreaCompanion
     public bool AiSneaking { get; internal set; }
     /// <summary>The grid's time when the AI host gave its last step.</summary>
     internal SimulationTime? StepGivenAt { get; set; }
-    /// <summary>The grid's time at the centre <see cref="AreaCompanionGroup.EndStep"/> last walked it to, until the next step begins there.</summary>
-    internal SimulationTime? StepEndedAt { get; set; }
     /// <summary>ARC-RENDER-2564 (0x42EDC0): the follow decision's run is not permitted, so it walks: the concealment flag is set and the prowling training is below master, or (ARC-COMBAT-5726, 0x42B940) the encumbrance level is 4 or more.
     /// Set at each <see cref="AreaCompanionGroup.Drive"/>.</summary>
     public bool RunRefused { get; internal set; }
@@ -487,7 +485,7 @@ public sealed class AreaCompanionGroup
             companion.Follow.Route.NewPieceOn = (from, direction) => AreaOccupancyRules.PieceHolds(Planning().Pieces, from, direction);
             list.Add(companion);
         }
-        group = new(steps, chart, map, list.ToArray(), absent, away.AsReadOnly()) { Skipped = skipped.AsReadOnly(), _outside = outside };
+        group = new(steps, chart, map, list.ToArray(), absent, away.AsReadOnly()) { _inCombatMode = entity => session.QueryCombatMode(SessionCombatant.Critter(entity)), Skipped = skipped.AsReadOnly(), _outside = outside };
         group.Refresh(session);
         return group;
     }
@@ -567,7 +565,8 @@ public sealed class AreaCompanionGroup
     /// <summary>
     /// ARC-WORLD-115: the AI host's step of the companion <paramref name="entity"/> onto the neighbouring chart cell
     /// <paramref name="next"/>: its walk's ordered goal to that cell (<see cref="CompanionFollower.WalkTo"/>, observed at its grid's
-    /// time), driven by <see cref="Drive"/>. False for a companion not here or a cell outside the step evidence. With <paramref name="passesCritters"/>
+    /// time). A body that stands begins it here, one in the middle of a step at that step's end in <see cref="Drive"/>. False for a companion not here, a cell outside the step evidence and a step its grid refuses, which is then not
+    /// taken later either. With <paramref name="passesCritters"/>
     /// (ARC-AI-3908) the neighbouring step is admitted past living critters.
     /// </summary>
     public bool StepTo(string entity, CellCoord next, bool running, bool sneaking = false, bool passesCritters = false)
@@ -578,23 +577,42 @@ public sealed class AreaCompanionGroup
         companion.RunRefused = false;
         var state = companion.Grid.State;
         companion.StepGivenAt = state.Time;
-        if (passesCritters)
-        {
-            // ARC-AI-3908 (ledger LR12): the step is given as it is (the AI host planned the path), since a goal planned onto a living critter is refused.
-            var from = state.Phase == MovementPhase.Settled || state.Segment is not { } segment ? state.CommittedCell : state.Phase == MovementPhase.Returning ? segment.From : segment.To;
-            if (companion.Follow.GiveStep(from, next, state.Time)) return Began(companion);
-        }
-        return companion.Follow.WalkTo(next, state.Time) && Began(companion);
+        companion.PassesCritters = !_inCombatMode(entity); // as it is now, not as the last drive found it
+        var from = state.Phase == MovementPhase.Settled || state.Segment is not { } segment ? state.CommittedCell : state.Phase == MovementPhase.Returning ? segment.From : segment.To;
+        // ARC-AI-3908 (ledger LR12): a step that passes critters is given as it is (the AI host planned the path), since a goal planned onto a living critter is refused.
+        if (!(passesCritters && companion.Follow.GiveStep(from, next, state.Time)) && !companion.Follow.WalkTo(next, state.Time)) return false;
+        if (state.Phase == MovementPhase.Settled) return Began(companion);
+        if (from == next || WayOpen(companion, from, next)) return true;
+        companion.Follow.Interrupt(state.Time, StepRefusedReason);
+        return false;
     }
 
-    // A step given at the centre a step was just walked to (EndStep) begins there and then: that centre may lie ahead of this frame's drive, and a body that waited there for the next one would be drawn standing between two steps.
+    // Why a walk ended whose given step the grid would refuse at the end of the step under way.
+    private const string StepRefusedReason = "AI_STEP_REFUSED";
+
+    // A step given to a body that stands begins there and then, so the host knows at once whether it was refused (ledger R7007-1). That centre may also lie ahead of this frame's drive (EndStep).
+    // A walk that is neither begun nor ended waits to plan again, and goes on.
     private bool Began(AreaCompanion companion)
     {
-        var at = companion.Grid.State.Time;
-        if (companion.StepEndedAt != at) return true;
-        companion.StepEndedAt = null;
+        companion.Grid.Reopen();
         companion.LastUpdate = new(companion.AiRunning ? FollowAction.Run : FollowAction.Walk, null);
-        Walk(companion, at, held: true, _ended);
+        Walk(companion, companion.Grid.State.Time, held: true, _ended);
+        return companion.Grid.State.Phase != MovementPhase.Settled || companion.Follow.Route.Status == RouteFollowStatus.Following;
+    }
+
+    // Whether the grid would let the body, on its way to the centre of from, walk the way it was given from there.
+    private static bool WayOpen(AreaCompanion companion, CellCoord from, CellCoord next)
+    {
+        var route = companion.Follow.Route;
+        if (route.Given) return companion.Grid.StepOpen(from, next);
+        if (route.PlanWalk(from, next, straight: false).Plan is not { Outcome: RouteOutcome.Found } plan) return false;
+        // From a tile the body had set out to the way back takes two steps.
+        foreach (var direction in plan.Segment)
+        {
+            var to = RoutePlanner.Neighbor(from, direction);
+            if (!companion.Grid.StepOpen(from, to, companion.PassesCritters)) return false;
+            from = to;
+        }
         return true;
     }
 
@@ -606,7 +624,10 @@ public sealed class AreaCompanionGroup
         return (int)Int128.Clamp(rest.Numerator * 1000 / rest.Denominator, 0, 10_000);
     }
 
-    // What the steps ended between two drives did, told with the next drive's advances.
+    // A companion's own combat mode in the session, which decides whether it passes living critters.
+    private Func<string, bool> _inCombatMode = static _ => false;
+
+    // What the steps begun and ended between two drives did, told with the next drive's advances.
     private readonly List<(AreaCompanion Companion, GridAdvance Advance)> _ended = [];
 
     /// <summary>
@@ -619,10 +640,7 @@ public sealed class AreaCompanionGroup
         var state = companion.Grid.State;
         if (state.Segment is not { } segment) return companion.StepGivenAt != state.Time || !companion.Follow.Ordered || companion.Follow.Route.Status != RouteFollowStatus.Following;
         Walk(companion, segment.EndTime, held: true, _ended);
-        if (companion.Grid.State.Phase != MovementPhase.Settled) return false;
-        companion.Grid.Reopen();
-        companion.StepEndedAt = companion.Grid.State.Time;
-        return true;
+        return companion.Grid.State.Phase == MovementPhase.Settled;
     }
 
     /// <summary>ARC-WORLD-1582 (ledger TT17): the companion's own walk ends on the tile of a trap object it just stepped onto: its goal stops (a started step still ends at its cell centre)

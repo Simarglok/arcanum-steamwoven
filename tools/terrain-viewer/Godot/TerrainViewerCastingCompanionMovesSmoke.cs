@@ -60,6 +60,8 @@ public partial class ViewerToolsApp
                 _mapStreamSmokeActive = true;
                 AreaSmokeFrame();
                 Require(MapStreamInFlight, "the window move began: " + _mapStreamStatus);
+                // The hero was put more than 30 tiles away: the pass of a follower that far ends a cast that has not begun to play and stands him on the hero's tile (ledger CL7), when it falls due in the tick of the cast. He stands there already.
+                Require(_areaCompanions!.JumpTo(entity, far!.Value) && ((AreaGridSession)_worldActor.Session!).State.CommittedCell == far.Value, "the companion stands by the hero before the window moves");
                 await CastBeganAsync("window-move", cast: true);
                 for (long until = 0; MapStreamInFlight && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 _mapStreamSmokeActive = streams;
@@ -101,7 +103,10 @@ public partial class ViewerToolsApp
                     }
                     return;
                 }
-                Require(false, $"{leg}: the effect began and was drawn: {answer}");
+                var body = _areaCompanions!.Companions.First(c => c.Entity == entity);
+                Require(false, $"{leg}: the effect began and was drawn: {answer}; entry {entry}, shown {string.Join(" ", (ShownEyeCandyHost?.Shown() ?? []).Select(s => $"{s.Owner}/{s.Goal}/{s.Eye.Entry}"))}; the companion at {body.Grid.State.CommittedCell} "
+                    + $"{body.Grid.State.Phase} rest {_areaCompanions.StepRest(entity)}, held {_areaCompanions.HeldByAi?.Invoke(entity)}, fights {session.QueryCombatMode(SessionCombatant.Critter(entity))}, runs {string.Join(" ", session.QueryGoals().RunsOf(entity).Select(r => $"{r.Top.Goal}@{r.Top.Node}"))}; "
+                    + $"{host.TraceOf(entity)?.Cast}; {host.TraceOf(entity)?.Step}");
             }
             bool PartsDrawn(GoalHandle handle) => _eyeCandyBodies.Keys.Any(k => k.ObjectIdSha256.StartsWith($"r{handle.Slot}.{handle.RunId}:", StringComparison.Ordinal));
             async Task ArrivedAsync(string leg, bool castGoesOn = false)

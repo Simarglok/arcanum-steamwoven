@@ -138,7 +138,8 @@ public partial class ViewerToolsApp
                     {
                         if (attempt > 0) { Calm(); _turnBasedSetting = false; }
                         SendBack();
-                        for (var i = 0; i < 100 && !Walking(); i++) Frame();
+                        // A beast beside the cell he is sent back to may take him into a fight before he walks: peace is made and he is sent back again.
+                        for (var i = 0; i < 100 && !Walking(); i++) { if (session.QueryCombatMode(SessionCombatant.Critter(follower))) { Calm(); SendBack(); } Frame(); }
                         for (var i = 0; i < 3 + attempt; i++) { Frame(); if (Walking()) walkArts.Add(Drawn()); }
                         Require(Walking() && session.QueryCombatRound() is null, $"{look}: the follower is on its way: {_areaCompanions!.Status()}");
                         Require(walkArts.Count > 0, look + ": his walk is drawn");
