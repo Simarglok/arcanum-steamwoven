@@ -474,20 +474,21 @@ public sealed class PadMenuPagesTests
         var creation = menu.Creation!;
         Assert.AreEqual("A Next, B Back", game.Pad.Prompts);
         var (gender, race) = (creation.Gender, creation.Race);
-        game.Press(DpadDown, DpadRight);
+        game.Press(DpadDown, DpadDown, DpadDown, DpadRight);
         var next = creation.Race;
         Assert.AreNotEqual(race, next);
         game.Press(DpadLeft); Assert.AreEqual(race, creation.Race, "left goes back");
         game.Press(DpadLeft); Assert.AreNotEqual(next, creation.Race, "and the other way round");
         game.Press(DpadRight, A); Assert.AreEqual(next, creation.Race, "A goes on as right does");
         Assert.AreEqual(gender, creation.Gender);
-        game.Press(DpadDown, DpadDown, DpadDown);
-        Assert.AreEqual(AreaMainMenu.NameRow, menu.Focus);
+        game.Press(DpadUp, DpadUp);
+        Assert.AreEqual(AreaNewCharacterRow.Name, menu.CreationRow);
         Assert.AreEqual("A Type a name, B Back", game.Pad.Prompts);
         game.Press(DpadRight); Assert.IsFalse(creation.TypingName, "the name has no other value");
         game.Press(A); Assert.IsTrue(creation.TypingName);
         menu.PressOutsideName();
-        game.Press(DpadDown); Assert.AreEqual("A Choose, B Back", game.Pad.Prompts);
+        game.Press(DpadDown, DpadDown, DpadDown, DpadDown); Assert.AreEqual((AreaNewCharacterRow.Accept, "A Choose, B Back"), (menu.CreationRow, game.Pad.Prompts));
+        game.Press(DpadDown); Assert.AreEqual((AreaNewCharacterRow.Cancel, "A Choose, B Back"), (menu.CreationRow, game.Pad.Prompts));
         game.Press(B);
         Assert.AreEqual((AreaMenuWindow.NewGame, null), (menu.Window, menu.Creation));
     }
@@ -497,7 +498,7 @@ public sealed class PadMenuPagesTests
     {
         var (_, menu) = NewCharacter();
         for (var i = 0; i < 24; i++) menu.Move(1, round: false);
-        Assert.AreEqual(AreaMainMenu.CreationRows - 1, menu.Focus);
+        Assert.AreEqual(AreaNewCharacterRow.Cancel, menu.CreationRow);
         for (var i = 0; i < 24; i++) menu.Move(-1, round: false);
         Assert.AreEqual(0, menu.Focus);
     }

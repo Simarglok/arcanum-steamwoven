@@ -24,16 +24,17 @@ public partial class ViewerToolsApp
     // The light of the new character's window: a trembling pointer over another row's button leaves it on the row in focus, the mouse in hand takes it.
     private async Task NewCharacterLightAsync(AreaNewCharacterArtView art, Action<bool, string> require, Func<int, Task> frames, Action<double> wait, Func<Task> takePad, Func<string, Task> picture)
     {
-        var row = AreaNewCharacterArtLayout.Focused(_mainMenu!.Focus).Order().ToArray();
+        var row = AreaNewCharacterArtLayout.Focused(_mainMenu!.CreationRow).Order().ToArray();
         var other = Enum.GetValues<AreaNewCharacterArtButton>().First(button => !row.Contains(button));
         var (number, x, y) = AreaNewCharacterArtLayout.Button(other);
         var size = art._art[number][0].GetSize();
         var at = art.ScreenPointForSelfTest(x + size.X / 2, y + size.Y / 2);
-        async Task Move(float by) { GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at, Relative = new(by, 0) }); await frames(2); }
+        async Task Move(float by) { GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at, Relative = new(by, 0) }, inLocalCoords: true); await frames(2); }
         void Lit(string what, bool pad, params AreaNewCharacterArtButton[] expected)
         {
             var lit = Enum.GetValues<AreaNewCharacterArtButton>()
                 .Where(button => art.FrameForSelfTest(button) != AreaCharacterArtDraw.Frame(art._art[AreaNewCharacterArtLayout.Button(button).Art].Length, false, false, false)).Order().ToArray();
+            require(art.Marked == (pad ? _mainMenu!.CreationRow : null), $"{what}: the mark is on {art.Marked}");
             require(_pad.Plays == pad && lit.SequenceEqual(expected), $"{what}: lit {string.Join(",", lit)}, expected {string.Join(",", expected)}, pad {_pad.Plays}");
         }
         require(row.Length > 0, "the row in focus has buttons");
@@ -186,15 +187,33 @@ public partial class ViewerToolsApp
             var art = _mainMenuPanel!._newCharacterArt;
             Require(art._focusLit, "the row in focus is lit");
             await NewCharacterLightAsync(art, Require, Frames, seconds => clock += seconds, () => Press(JoyButton.LeftStick), Picture);
+            // Down the window row by row: each mark lies lower than the one before, or at the same height for the two buttons at the bottom.
+            var last = float.MinValue;
+            foreach (var row in AreaNewCharacterArtLayout.Rows)
+            {
+                Require(art.Marked == row && _mainMenu!.CreationRow == row, $"the mark is on {row}, not on {art.Marked}: " + State());
+                var (x, y, width, height) = AreaNewCharacterArtLayout.Mark(row);
+                foreach (var button in AreaNewCharacterArtLayout.Focused(row))
+                {
+                    var (number, atX, atY) = AreaNewCharacterArtLayout.Button(button);
+                    Require(new Rect2(x, y, width, height).Encloses(new(new(atX, atY), art._art[number][0].GetSize())), $"the mark of {row} goes round {button}");
+                }
+                var place = (float)art.ScreenPointForSelfTest(x, y).Y;
+                Require(place >= last, $"{row} at {place} stands under the row before at {last}");
+                last = place;
+                await Picture("row-" + row);
+                await Press(JoyButton.DpadDown);
+            }
+            Require(art.Marked == AreaNewCharacterArtLayout.Rows[0], "and round to the top: " + State());
             var corner = art.GetGlobalTransformWithCanvas() * new Vector2(5, 5);
             var (scale, left, top) = PadPicture.Place(GetViewport().GetVisibleRect().Size.X, GetViewport().GetVisibleRect().Size.Y);
             await PadFingerAsync((corner.X - left) / scale, (corner.Y - top) / scale, Frames);
             Require(art._focusLit && _pad.Plays, "and still after a finger: " + State());
             var creation = _mainMenu!.Creation!;
             var race = creation.Race;
-            await Press(JoyButton.DpadDown, JoyButton.DpadRight); Require(creation.Race != race, "right gives the next race");
+            await Press(JoyButton.DpadDown, JoyButton.DpadDown, JoyButton.DpadDown, JoyButton.DpadRight); Require(creation.Race != race, "right gives the next race");
             await Press(JoyButton.DpadLeft); Require(creation.Race == race, "left gives the one before");
-            await Press(JoyButton.DpadDown, JoyButton.DpadDown);
+            await Press(JoyButton.DpadUp, JoyButton.DpadUp, JoyButton.DpadUp);
             var portrait = creation.Portrait;
             await Press(JoyButton.DpadRight); Require(creation.Portrait != portrait, "right gives the next portrait");
             await Picture("new-character");
@@ -210,7 +229,7 @@ public partial class ViewerToolsApp
             }
             await Walk(PadTypingPage.Done); await Press(JoyButton.A);
             Require(!creation.TypingName && string.Equals(creation.NameText(), "Da", StringComparison.OrdinalIgnoreCase), "the name is typed: " + creation.NameText());
-            await Press(JoyButton.DpadDown); Shows(AreaMenuWindow.NewCharacter, "A Choose, B Back");
+            await Press(JoyButton.DpadDown, JoyButton.DpadDown, JoyButton.DpadDown, JoyButton.DpadDown); Shows(AreaMenuWindow.NewCharacter, "A Choose, B Back");
             await Press(JoyButton.A);
             Require(_mainMenu.Window == AreaMenuWindow.CharacterEditor && layers.Top is PadCharacterPage, "the editor is the page of the character: " + State());
             await Walk("stat 2"); await Press(JoyButton.A);

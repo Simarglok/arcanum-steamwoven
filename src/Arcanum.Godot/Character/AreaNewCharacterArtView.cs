@@ -11,7 +11,7 @@ namespace Arcanum.TerrainViewer;
 /// pointer over the gender's or the race's band shows that text in the description field (0x5456B0); the band is forgotten when the
 /// window opens (0x5446F0 sets the flag to 0). The name field is an art-less button: 3026 when the pointer enters it, 3027 on its
 /// press, acting on a release over it, as the menu's text buttons (MW27). A press elsewhere than the field ends the name's typing
-/// first (NW8). PROJECT: the controller's focus row lights its buttons until the pointer moves.
+/// first (NW8). PROJECT: the focus row has a mark round it and its buttons are lit while the pad or the keys are in hand, until the pointer moves.
 /// ARC-UI-3040 (census M08, BD-G): over a complete kit (<see cref="SteamwovenKitScreen.NewCharacter"/>: <c>board.charcreatetopbar</c>, <c>backdrop.createcharacterbase</c>, <c>board.charcreatebottombar</c> of the baked set, <see cref="AreaKitTwoStripLayer"/>)
 /// the screen draws none of the original's arts 336, 335 and 765 (<see cref="SteamwovenKitComposer.OwnBackdropArts"/>) and the kit's three parts instead, in the plate's device rectangles; the character draw (it fills its fields black itself), the
 /// name field and the buttons are as before. A part the set lacks, holds at another size or does not load gives the screen's own art whole.
@@ -85,8 +85,8 @@ public partial class AreaNewCharacterArtView : Control
     {
         ArgumentNullException.ThrowIfNull(view);
         if (_fonts is null) throw new InvalidOperationException("ARC-UI-068: the new-character art is not set");
-        // PROJECT: the focus row is lit at the opening and after a focus move, and the pointer darkens it (as the menu art's, ARC-UI-058).
-        if (!Visible || focus != _focus) _focusLit = true;
+        // PROJECT: the focus row is lit after a focus move and at an opening with the pad; the pointer takes the light. Opened with the mouse the window is the original's.
+        _focusLit = Visible ? _focusLit || focus != _focus : PadInHand;
         if (!Visible) (_hovered, _pressed, _overName, _pressedName, _hover) = (null, null, false, false, AreaNewCharacterHover.None);
         (_view, _portrait, _focus) = (view, portrait, focus);
         Visible = true;
@@ -128,8 +128,11 @@ public partial class AreaNewCharacterArtView : Control
         var frames = _art.TryGetValue(AreaNewCharacterArtLayout.Button(button).Art, out var art) ? art.Length : 1;
         var held = _pressed is not null || _pressedName;
         return AreaCharacterArtDraw.Frame(frames, held, _pressed == button, _hovered == button && (held || !PadInHand),
-            (_focusLit || PadInHand) && AreaNewCharacterArtLayout.Focused(_focus).Contains(button));
+            Marked is { } row && AreaNewCharacterArtLayout.Focused(row).Contains(button));
     }
+
+    /// <summary>The row that shows the focus; null with the mouse in hand.</summary>
+    internal AreaNewCharacterRow? Marked => Visible && (_focusLit || PadInHand) ? (AreaNewCharacterRow)_focus : null;
 
     public override void _Draw()
     {
@@ -158,6 +161,7 @@ public partial class AreaNewCharacterArtView : Control
         }
         _faces.Show(faces);
         _rings.Show(rings);
+        if (Marked is { } row) AreaFocusMark.Draw(this, AreaNewCharacterArtLayout.Mark(row));
     }
 
     private AreaNewCharacterArtButton? ButtonAt(Vector2 at)

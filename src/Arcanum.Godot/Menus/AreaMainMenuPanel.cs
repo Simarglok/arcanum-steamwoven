@@ -368,19 +368,19 @@ public partial class AreaMainMenuPanel : CanvasLayer
         _creation.Visible = creating;
         if (!creating || menu?.Creation is not { } creation) return;
         var text = creation.BackgroundText();
-        var rows = new (string Label, string Value, AreaNewCharacterButton Previous, AreaNewCharacterButton Next)[]
+        Color Lit(AreaNewCharacterRow row) => row == menu.CreationRow ? new Color(1f, .85f, .6f) : Colors.White;
+        var rows = new (AreaNewCharacterRow Row, string Label, string Value, AreaNewCharacterButton Previous, AreaNewCharacterButton Next)[]
         {
-            ("Gender", creation.Gender.ToString(), AreaNewCharacterButton.GenderPrevious, AreaNewCharacterButton.GenderNext),
-            ("Race", creation.Race.ToString(), AreaNewCharacterButton.RacePrevious, AreaNewCharacterButton.RaceNext),
-            ("Background", (text?.Name is { Length: > 0 } title ? title : "?") + $" ({creation.Background})", AreaNewCharacterButton.BackgroundPrevious,
-                AreaNewCharacterButton.BackgroundNext),
             // ARC-UI-033: the portrait as its image's name and id (ARC-UI-068: the image is drawn in the window's art).
-            ("Portrait", $"{creation.PortraitText() ?? "?"} ({creation.Portrait})", AreaNewCharacterButton.PortraitPrevious, AreaNewCharacterButton.PortraitNext),
+            (AreaNewCharacterRow.Portrait, "Portrait", $"{creation.PortraitText() ?? "?"} ({creation.Portrait})", AreaNewCharacterButton.PortraitPrevious, AreaNewCharacterButton.PortraitNext),
+            (AreaNewCharacterRow.Gender, "Gender", creation.Gender.ToString(), AreaNewCharacterButton.GenderPrevious, AreaNewCharacterButton.GenderNext),
+            (AreaNewCharacterRow.Race, "Race", creation.Race.ToString(), AreaNewCharacterButton.RacePrevious, AreaNewCharacterButton.RaceNext),
+            (AreaNewCharacterRow.Background, "Background", (text?.Name is { Length: > 0 } title ? title : "?") + $" ({creation.Background})", AreaNewCharacterButton.BackgroundPrevious,
+                AreaNewCharacterButton.BackgroundNext),
         };
-        for (var i = 0; i < rows.Length; i++)
+        foreach (var (at, label, value, previous, next) in rows)
         {
-            var (label, value, previous, next) = rows[i];
-            var row = new HBoxContainer { Name = "Creation" + label, Modulate = i == menu.Focus ? new Color(1f, .85f, .6f) : Colors.White };
+            var row = new HBoxContainer { Name = "Creation" + label, Modulate = Lit(at) };
             row.AddChild(new Label { Text = label, CustomMinimumSize = new Vector2(120, 30), Modulate = new Color(.15f, .1f, .05f) });
             var valueLabel = new Label { Text = value, CustomMinimumSize = new Vector2(250, 30), HorizontalAlignment = HorizontalAlignment.Center,
                 Modulate = new Color(.1f, .1f, .1f), ClipText = true };
@@ -396,7 +396,7 @@ public partial class AreaMainMenuPanel : CanvasLayer
             _creation.AddChild(row);
         }
         // ARC-UI-033: the name field, a click on it starts the typing (the caret marks it).
-        var nameRow = new HBoxContainer { Name = "CreationName", Modulate = rows.Length == menu.Focus ? new Color(1f, .85f, .6f) : Colors.White };
+        var nameRow = new HBoxContainer { Name = "CreationName", Modulate = Lit(AreaNewCharacterRow.Name) };
         nameRow.AddChild(new Label { Text = "Name", CustomMinimumSize = new Vector2(120, 30), Modulate = new Color(.15f, .1f, .05f) });
         var field = new Button { Name = "Field", Text = creation.NameText() + (creation.TypingName ? "|" : ""), FocusMode = Control.FocusModeEnum.None,
             CustomMinimumSize = new Vector2(318, 30), Alignment = HorizontalAlignment.Left, ClipText = true };
@@ -404,16 +404,17 @@ public partial class AreaMainMenuPanel : CanvasLayer
         field.MouseEntered += () => SoundRequested?.Invoke(AreaGameBarLayout.MenuHoverSound);
         nameRow.AddChild(field);
         _creation.AddChild(nameRow);
+        _creation.MoveChild(nameRow, _creation.GetNode("CreationPortrait").GetIndex() + 1);
         _creationText.Text = text is { } shown ? shown.Body : "(the background table did not read)";
         _creation.MoveChild(_creationText, _creation.GetChildCount() - 1);
         var actions = new HBoxContainer { Name = "Actions" };
-        foreach (var (name, label, row, action) in new (string, string, int, Action)[]
+        foreach (var (name, label, row, action) in new (string, string, AreaNewCharacterRow, Action)[]
         {
-            ("Accept", "Accept", rows.Length + 1, () => AcceptRequested?.Invoke()), ("Cancel", "Cancel", rows.Length + 2, () => BackRequested?.Invoke()),
+            ("Accept", "Accept", AreaNewCharacterRow.Accept, () => AcceptRequested?.Invoke()), ("Cancel", "Cancel", AreaNewCharacterRow.Cancel, () => BackRequested?.Invoke()),
         })
         {
             var button = new Button { Name = name, Text = label, FocusMode = Control.FocusModeEnum.None, CustomMinimumSize = new Vector2(130, 34),
-                Modulate = row == menu.Focus ? new Color(1f, .85f, .6f) : Colors.White };
+                Modulate = Lit(row) };
             button.Pressed += action;
             button.MouseEntered += () => SoundRequested?.Invoke(AreaGameBarLayout.MenuHoverSound);
             button.ButtonDown += () => SoundRequested?.Invoke(AreaGameBarLayout.MenuPressSound);

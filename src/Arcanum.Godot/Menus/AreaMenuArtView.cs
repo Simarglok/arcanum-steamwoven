@@ -335,6 +335,19 @@ public partial class AreaMenuArtView : Control
             }
         }
         _rings.Show(rings);
+        if (MarkedControl is { } marked) AreaFocusMark.Draw(this, marked, AreaFocusMark.Sharp);
+    }
+
+    /// <summary>The place of the mark round the options control in focus; null with the mouse in hand or on a label. The lit label alone is red beside values that are always red.</summary>
+    internal (int X, int Y, int Width, int Height)? MarkedControl
+    {
+        get
+        {
+            if (!PadInHand || _controlArt is not { } art || _controlFocus < 0 || _controlFocus >= _controls.Count) return null;
+            const int around = 5;
+            var ((x, y), plate) = (AreaOptionsControlLayout.Place(_controlFocus), art.Backgrounds[AreaOptionsControlLayout.Background(_controls[_controlFocus].Kind)]);
+            return (x - around, y - around, plate.GetWidth() + 2 * around, plate.GetHeight() + 2 * around);
+        }
     }
 
     /// <summary>A one-pass text (the controls' fonts have flag 0x10 only: no shadow, 0x8, and the cover blend, MW31).</summary>
