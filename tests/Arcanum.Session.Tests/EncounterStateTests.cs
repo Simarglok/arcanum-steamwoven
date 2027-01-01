@@ -238,6 +238,40 @@ public sealed class EncounterStateTests
     }
 
     [TestMethod]
+    public void A_creature_moved_off_its_blocked_tile_is_at_home_there_under_Original_alone_and_a_save_keeps_it()
+    {
+        var cells = new List<CellCoord>();
+        foreach (var rules in new[] { GameRules.Steamwoven, GameRules.Original })
+        {
+            using var owner = Create();
+            owner.SelectRules(rules);
+            var host = HostWith(Tables("10%, First: 4001, 2"));
+            // The first spot of either ring is blocked, the second is free: one creature is moved, the other stays where it was made.
+            host.Site = host.Site! with { DropMap = new HeroMap(), Blocked = cell => cell == new CellCoord(994, 1001) || cell == new CellCoord(1000, 995) };
+            var notice = Fire(owner, host);
+            Assert.AreEqual(2, notice.Made.Count, rules.Name);
+            var (moved, stayed) = (notice.Made[0], notice.Made[1]);
+            cells.Add(moved.Cell);
+            var blocked = stayed.Cell == new CellCoord(995, 1001) ? new CellCoord(994, 1001) : new CellCoord(1000, 995);
+            Assert.AreNotEqual(blocked, moved.Cell, rules.Name);
+            long? home = rules == GameRules.Original ? SessionNpcStandpoint.Pack((uint)blocked.X, (uint)blocked.Y) : null;
+            using var back = Restore(Decode(GameSessionSnapshotCodec.Encode(owner.Capture())));
+            foreach (var session in new[] { owner, back })
+            {
+                foreach (var day in new[] { true, false })
+                {
+                    Assert.AreEqual(home, session.QueryObjectChange(Exterior, SessionNpcStandpoint.Key(moved.Entity, day)), $"{rules.Name} day={day}");
+                    Assert.IsNull(session.QueryObjectChange(Exterior, SessionNpcStandpoint.Key(stayed.Entity, day)), $"{rules.Name} day={day}: not moved");
+                }
+                Assert.AreEqual(moved.Cell, session.QueryNpcPlace(moved.Entity)!.Value.World, rules.Name);
+            }
+            Assert.AreEqual(GameSessionDisposition.Changed, owner.DestroyCreatedObject(owner.Version, moved.Entity).Disposition);
+            Assert.IsNull(owner.QueryObjectChange(Exterior, SessionNpcStandpoint.Key(moved.Entity, true)), "the home goes with the creature");
+        }
+        Assert.AreEqual(cells[0], cells[1], "the same draws, the same place in both");
+    }
+
+    [TestMethod]
     public void A_search_that_ends_on_the_partys_tile_destroys_the_creature()
     {
         foreach (var rules in new[] { GameRules.Steamwoven, GameRules.Original })

@@ -274,6 +274,7 @@ difference gets the next free number, whatever its area.
 | 183 | After death the main menu comes at once | The hero's latest save is offered | Keep split | A convenience of ours | `DeathResetsToMainMenu` |
 | 184 | For a race with only one gender, pressing the other clears the chosen background | Nothing changes | Fix in both | A refusal should change nothing | `RefusedGenderClearsBackground` |
 | 217 | Going into most houses and dungeons marks an unused place, "A Place Unimportant", in the corner of the world map | It does not | Fix in both | The tiles of the house are taken for tiles of the world | `SectorOfAnyMapDiscoversArea` |
+| 222 | A creature of a random encounter whose place was inside a cliff, a wall or water is set on free ground, and may later be put back into it | It is at home where it was set | Fix in both | Nobody can stand there | `MovedEncounterCreatureKeepsBlockedHome` |
 
 ## Sound and picture
 

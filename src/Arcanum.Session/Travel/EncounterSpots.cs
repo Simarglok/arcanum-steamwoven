@@ -35,6 +35,15 @@ internal static class EncounterSpots
     /// <remarks>Executable: 0x559260 calls 0x4B8D50, then 0x502930 and 0x43EB30.</remarks>
     public static NeighborDirection Facing(SessionEncounterSite site, CellCoord spot) => (NeighborDirection)LineOfFireRules.Rotation(spot, RollCell(site));
 
+    /// <summary>The standpoints recorded for a creature made on <paramref name="spot"/> that stands on <paramref name="tile"/>: under Original the spot it was moved off, day and night (ledger R6996-1,
+    /// <see cref="TravelRuleProfile.MovedEncounterCreatureKeepsBlockedHome"/>); none for a creature that was not moved and under Steamwoven, where its row's own, the tile it stands on, hold.</summary>
+    public static IReadOnlyList<MapChangeEdit> Home(TravelRuleProfile rules, SessionMapId map, string entity, CellCoord spot, CellCoord tile)
+    {
+        if (spot == tile || !rules.MovedEncounterCreatureKeepsBlockedHome) return [];
+        var home = SessionNpcStandpoint.Pack((uint)spot.X, (uint)spot.Y);
+        return [new(map, SessionNpcStandpoint.Key(entity, day: true), home), new(map, SessionNpcStandpoint.Key(entity, day: false), home)];
+    }
+
     // The creatures this roll made already stand on their tiles, which the host's map does not know yet: the walk of the search goes past them.
     private sealed class WithTaken(IDropMap map, HashSet<CellCoord> taken) : IDropMap
     {
