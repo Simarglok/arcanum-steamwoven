@@ -197,12 +197,18 @@ public sealed class QuestScenarioAiFollowerRealDataTests
         world.Frames(200);
         Assert.IsTrue(host.RunCompanions.Contains(follower) && !session.QueryCompanion(follower).LedByPc, "it stays a free companion the host runs");
         // ARC-DEV-285: a companion the host runs is pushed by the knockback as any NPC.
+        // Where its walk left it beside the hero a wall may end every push, so it stands on the nearest tile with four open ones in a row.
+        HealAll();
+        var near = host.Tile(follower)!.Value;
+        bool FourOpen(CellCoord from, int dx, int dy) => Enumerable.Range(0, 4).All(i => host.JumpStepOpen(follower, new(from.X + i * dx, from.Y + i * dy), new(from.X + (i + 1) * dx, from.Y + (i + 1) * dy)));
+        var lanes = from x in Enumerable.Range(-10, 21) from y in Enumerable.Range(-10, 21) orderby Math.Max(Math.Abs(x), Math.Abs(y))
+            from way in new[] { (X: 1, Y: 0), (X: -1, Y: 0), (X: 0, Y: 1), (X: 0, Y: -1) }
+            let cell = new CellCoord(near.X + x, near.Y + y) where FourOpen(cell, way.X, way.Y) select (Cell: cell, Way: way);
         var pushed = false;
-        foreach (var (dx, dy) in new[] { (-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1), (-1, 1), (1, -1) })
+        foreach (var (at, way) in lanes.Take(8).ToArray())
         {
             HealAll();
-            var at = host.Tile(follower)!.Value;
-            if (!world.Knockbacks.Start(follower, new(at.X + dx, at.Y + dy))) continue;
+            if (!world.Group()!.JumpTo(follower, world.Chart.ToChart(new(at.X, at.Y))) || !world.Knockbacks.Start(follower, new(at.X - way.X, at.Y - way.Y))) continue;
             Assert.IsTrue(Frames(world, 600, () => world.Knockbacks.Count == 0), "the push ended");
             if (world.KnockbackEnds[^1].Outcome == KnockbackOutcome.Exhausted) { pushed = true; break; }
         }

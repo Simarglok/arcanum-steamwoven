@@ -595,7 +595,7 @@ public sealed class AreaCompanionGroup
     private readonly List<(AreaCompanion Companion, GridAdvance Advance)> _ended = [];
 
     /// <summary>
-    /// The AI host's walk goes on from the centre of the tile (0x4305D0 does everything of a tile's end there, in one update): the companion's body, which the frame drives after the host's goals, is walked to the end of its step
+    /// The AI host's walk goes on from the centre of the tile (the original does everything of a tile's end there, in one update, ledger R7002-1): the companion's body, which the frame drives after the host's goals, is walked to the end of its step
     /// first. So it slips there before the next tile is paid, its door opened or its trap met, and its next step begins at that same time. False while the step given last has not begun: no drive has come since.
     /// </summary>
     public bool EndStep(string entity)
