@@ -53,7 +53,7 @@ public partial class ViewerToolsApp
         var room = view.Grow(-view.Size.Y * .12f);
         var tree = canvas.AreaVisibleCommands.Where(body => body is { Identity: not null, Place: AreaPartPlace.Body, Phase: >= 4, Alpha: 255, Additive: false, Multiply: false, ArtClass: not (2 or 12 or 13 or 14) } && room.Encloses(Seen(body)))
             .OrderByDescending(body => body.Destination.Height).FirstOrDefault();
-        if (tree is null) { GD.Print($"pad-turn {look}: nothing stands whole in view, no cover is looked at"); return; }
+        PadTurnRequire(tree is not null, $"{look}: something stands whole in view, to cover the marks"); if (tree is null) return;
         var foot = _pad._world.ChartCell((tree.MapX, tree.MapY));
         // Two cells behind it, so that its trunk stands before lit ground.
         var ground = Enumerable.Range(-4, 7).SelectMany(x => Enumerable.Range(-4, 7).Select(y => new CellCoord(foot.X + x, foot.Y + y))).ToDictionary(cell => cell, cell => new PadFightCell(1, (cell.X + cell.Y) % 2 == 0));

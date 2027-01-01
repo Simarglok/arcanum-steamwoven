@@ -51,11 +51,12 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     // The one who is meant, as long as he lives: his body is not meant with him.
     private AreaObjectKey? _living;
     private (object, (long, long), int, long, (long, long)?, AreaObjectKey?, ObjectPressAnswer, HitLocation, bool)? _plannedFor;
-    private (object, (long, long), int, long, bool, int?)? _reachFor;
+    private (object Session, (long X, long Y) Hero, int Points, long Turn, bool Walks, int? Blow)? _reachFor;
     private double _plannedAt, _now, _goesUntil;
     private bool _mayLeave;
     private PadTurn? _turn;
     private PadTurnSearch? _search;
+    // The last one that was found: it stands while another is searched for the same place in the same turn.
     private PadFightReach? _reach;
     // The cells the search found, and how many of them were looked at for a roof.
     private CellCoord[]? _found;
@@ -114,7 +115,7 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     }
 
     /// <summary>How many cells are shaded; -1 while the search goes on.</summary>
-    internal int ReachForSelfTest => _reach?.Cells.Count ?? -1;
+    internal int ReachForSelfTest => _search is null && _reach is { } reach ? reach.Cells.Count : -1;
 
     /// <summary>One frame of the world, after its target was read and before it is drawn.</summary>
     public void Update(bool plays, double now)
@@ -148,10 +149,15 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
         _foes.Clear();
     }
 
-    private void Search((object, (long X, long Y) Hero, int Points, long, bool Walks, int? Blow) stamp)
+    private void Search((object Session, (long X, long Y) Hero, int Points, long Turn, bool Walks, int? Blow) stamp)
     {
-        if (_reachFor != stamp) (_reachFor, _search, _reach, _found) = (stamp, _turn!.BeginReach(), null, null);
-        if (_search is not { } search || _reach is not null) return;
+        if (_reachFor != stamp)
+        {
+            // Another gait or blow, or points spent where he stands, change the shade cell by cell; only from another place it begins anew.
+            if (_reachFor is not { } was || (was.Session, was.Hero, was.Turn) != (stamp.Session, stamp.Hero, stamp.Turn)) _reach = null;
+            (_reachFor, _search, _found) = (stamp, _turn!.BeginReach(), null);
+        }
+        if (_search is not { } search) return;
         var began = Stopwatch.GetTimestamp();
         bool More() => Stopwatch.GetElapsedTime(began).TotalMilliseconds < ReachMilliseconds;
         if (!search.Go(More)) return;
@@ -165,7 +171,7 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
                 var cost = costs.GetValueOrDefault(cell); // his own cell takes nothing
                 _shaded[cell] = new(cost, stamp.Blow is { } blow && cost + blow <= stamp.Points);
             }
-        if (_looked == _found.Length) _reach = new(origin, _shaded);
+        if (_looked == _found.Length) (_reach, _search) = (new(origin, _shaded), null);
     }
 
     // The way with the hero's own cell before it, and the cell that is meant where no way leads to it.

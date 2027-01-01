@@ -1,4 +1,4 @@
-// node fm.js SRC OUT: the table as JSON, one line for a style.
+// node fight_marks.js SRC OUT: the table as JSON, one line for a style.
 const fs=require('fs');global.window={};require(process.argv[2]);
 const t=window.FIGHT_MARKS,one=v=>JSON.stringify(v);
 const out=(v,d)=>{const flat=one(v);if(typeof v!=='object'||v===null||Array.isArray(v)&&flat.length<400||flat.length<160||d>2)return flat;
