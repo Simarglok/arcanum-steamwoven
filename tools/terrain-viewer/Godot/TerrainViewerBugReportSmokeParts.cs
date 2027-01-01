@@ -109,12 +109,18 @@ public partial class ViewerToolsApp
             Require(_bugReport!.Log.Any(line => line.Text.Contains("bug report smoke marker before-key", StringComparison.Ordinal)), "the log holds the line before the key");
             var headless = DisplayServer.GetName() == "headless";
             Require(headless ? _bugReport.Screenshot is null : _bugReport.Screenshot is not null, "a screenshot when a frame is drawn: " + _bugReport.ScreenshotMissing);
+            var brief = _bugReportPanel!.CopyShortForSelfTest(); // ARC-DEV-7041
+            foreach (var label in new[] { "Build: ", "System: ", "Device: ", "Screen: ", "Drawing driver: ", "Frame rate: ", "Last errors: " })
+                Require(brief.Contains(label, StringComparison.Ordinal), "the short text names " + label + brief);
+            Require(!brief.Contains(System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile), StringComparison.OrdinalIgnoreCase), "the short text names no home folder");
+            GD.Print("ARC-DEV-7041 short text " + brief.Replace("\n", " | ", StringComparison.Ordinal));
             _bugReportPanel!.SetTextForSelfTest("Smoke: the report window works");
             _bugReportPanel.PressSendForSelfTest();
             await Frames(1);
             Require(BugReportOpen && _bugReportPanel.Finished && _bugReportResult is { Saved: true, Fallback: false }, "Send wrote the report: " + _bugReportResult?.Status);
             var folder = _bugReportResult!.Folder!;
             Require(folder.StartsWith(reports, StringComparison.Ordinal), "the automated run writes into its isolated reports folder: " + folder);
+            Require(_bugReportPanel.CopyShortForSelfTest() == brief && System.IO.File.ReadAllText(System.IO.Path.Combine(folder, BugReportShort.FileName)) == brief, "the short text stays after Send and lies in the folder");
             var report = System.IO.File.ReadAllText(System.IO.Path.Combine(folder, BugReportWriter.ReportFile));
             Require(BugReportCheck.ReadReportLine(report) == "ARC-DEV-2189#3", "report.md carries the line Check: ARC-DEV-2189#3");
             foreach (var expected in new[] { "> Smoke: the report window works", "| Build |", "| Rules | " + _areaSession!.Rules.Mode, "| Map | " + SaveLocation(),

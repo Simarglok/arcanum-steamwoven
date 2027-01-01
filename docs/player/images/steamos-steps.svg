@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 970 300" role="img" aria-label="Four steps: download, install, add to Steam, install your own Arcanum">
+<title>Four steps: download, install, add to Steam, install your own Arcanum</title>
+<rect width="970" height="300" rx="14" fill="#f3ead7"/>
+<rect x="24" y="24" width="196" height="252" rx="10" fill="#e4d5b7" stroke="#a9792b" stroke-width="2"/>
+<circle cx="50" cy="50" r="16" fill="#a9792b"/>
+<text x="50" y="57" font-family="Georgia, 'Times New Roman', serif" font-size="20" font-weight="bold" text-anchor="middle" fill="#fff">1</text>
+<path d="M122 74v54m-22 -22l22 22l22 -22" fill="none" stroke="#4a3524" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M78 130v24h88v-24" fill="none" stroke="#4a3524" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="122" y="196" font-family="Georgia, 'Times New Roman', serif" font-size="22" font-weight="bold" text-anchor="middle" fill="#2b211a">Download</text>
+<text x="122" y="226" font-family="Georgia, 'Times New Roman', serif" font-size="17" font-weight="normal" text-anchor="middle" fill="#2b211a">the .tar.gz from</text>
+<text x="122" y="248" font-family="Georgia, 'Times New Roman', serif" font-size="17" font-weight="normal" text-anchor="middle" fill="#2b211a">the releases page</text>
+<path d="M226 150h34m-10 -8l10 8l-10 8" fill="none" stroke="#a9792b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="266" y="24" width="196" height="252" rx="10" fill="#e4d5b7" stroke="#a9792b" stroke-width="2"/>
+<circle cx="292" cy="50" r="16" fill="#a9792b"/>
+<text x="292" y="57" font-family="Georgia, 'Times New Roman', serif" font-size="20" font-weight="bold" text-anchor="middle" fill="#fff">2</text>
+<path d="M314 84h36l10 12h54v60h-100z" fill="#d9bd83" stroke="#4a3524" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="364" y="136" font-family="Georgia, 'Times New Roman', serif" font-size="17" font-weight="bold" text-anchor="middle" fill="#2b211a">install.sh</text>
+<text x="364" y="196" font-family="Georgia, 'Times New Roman', serif" font-size="22" font-weight="bold" text-anchor="middle" fill="#2b211a">Install</text>
+<text x="364" y="226" font-family="Georgia, 'Times New Roman', serif" font-size="17" font-weight="normal" text-anchor="middle" fill="#2b211a">unpack it and</text>
+<text x="364" y="248" font-family="Georgia, 'Times New Roman', serif" font-size="17" font-weight="normal" text-anchor="middle" fill="#2b211a">start install.sh</text>
+<path d="M468 150h34m-10 -8l10 8l-10 8" fill="none" stroke="#a9792b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="508" y="24" width="196" height="252" rx="10" fill="#e4d5b7" stroke="#a9792b" stroke-width="2"/>
+<circle cx="534" cy="50" r="16" fill="#a9792b"/>
+<text x="534" y="57" font-family="Georgia, 'Times New Roman', serif" font-size="20" font-weight="bold" text-anchor="middle" fill="#fff">3</text>
+<rect x="544" y="80" width="124" height="76" rx="14" fill="#fff8e8" stroke="#4a3524" stroke-width="4"/>
+<rect x="570" y="92" width="72" height="52" rx="3" fill="#e4d5b7" stroke="#4a3524" stroke-width="2"/>
+<path d="M606 104v28m-14 -14h28" fill="none" stroke="#a9792b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="557" cy="104" r="6" fill="#4a3524"/>
+<circle cx="655" cy="104" r="6" fill="#4a3524"/>
+<text x="606" y="196" font-family="Georgia, 'Times New Roman', serif" font-size="22" font-weight="bold" text-anchor="middle" fill="#2b211a">Add to Steam</text>
+<text x="606" y="226" font-family="Georgia, 'Times New Roman', serif" font-size="17" font-weight="normal" text-anchor="middle" fill="#2b211a">as a non-Steam</text>
+<text x="606" y="248" font-family="Georgia, 'Times New Roman', serif" font-size="17" font-weight="normal" text-anchor="middle" fill="#2b211a">game</text>
+<path d="M710 150h34m-10 -8l10 8l-10 8" fill="none" stroke="#a9792b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="750" y="24" width="196" height="252" rx="10" fill="#e4d5b7" stroke="#a9792b" stroke-width="2"/>
+<circle cx="776" cy="50" r="16" fill="#a9792b"/>
+<text x="776" y="57" font-family="Georgia, 'Times New Roman', serif" font-size="20" font-weight="bold" text-anchor="middle" fill="#fff">4</text>
+<path d="M798 84h36l10 12h54v60h-100z" fill="#d9bd83" stroke="#4a3524" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="848" y="136" font-family="Georgia, 'Times New Roman', serif" font-size="13" font-weight="bold" text-anchor="middle" fill="#2b211a">Arcanum.exe</text>
+<text x="848" y="196" font-family="Georgia, 'Times New Roman', serif" font-size="22" font-weight="bold" text-anchor="middle" fill="#2b211a">Your Arcanum</text>
+<text x="848" y="226" font-family="Georgia, 'Times New Roman', serif" font-size="17" font-weight="normal" text-anchor="middle" fill="#2b211a">installed from Steam,</text>
+<text x="848" y="248" font-family="Georgia, 'Times New Roman', serif" font-size="17" font-weight="normal" text-anchor="middle" fill="#2b211a">or GOG with Heroic</text>
+</svg>

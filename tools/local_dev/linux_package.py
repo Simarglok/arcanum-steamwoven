@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import gzip
 from pathlib import Path
+import shutil
 import tarfile
 
 try:
@@ -19,6 +20,8 @@ NAME = "Arcanum Steamwoven"
 EXECUTABLE, PACK = f"{NAME}.x86_64", f"{NAME}.pck"
 DATA_SYSTEM = "linuxbsd_x86_64"  # Godot's name of the system in data_*_<system>
 ASSEMBLIES = ("Arcanum.TerrainViewer.dll", "GodotSharp.dll", "libcoreclr.so", "libhostfxr.so")
+INSTALLER, ICON = "install.sh", "icon.png"
+INSTALLER_SOURCE, ICON_SOURCE = Path("tools/local_dev/linux_install.sh"), Path("icon.png")  # in the packaged commit
 README_START, README_END = "<!-- linux-readme:start -->", "<!-- linux-readme:end -->"
 # .NET's bridge to the LTTng tracer: loaded only when LTTng tracing is switched on, and .NET goes on without it.
 OPTIONAL = {"libcoreclrtraceptprovider.so": frozenset(("liblttng-ust.so.0", "liblttng-ust.so.1"))}
@@ -30,6 +33,23 @@ class LinuxError(Exception):
 
 def readme(instruction: str) -> str:
     return mac_image.marked_text(instruction, README_START, README_END, "Linux archive", "Arcanum Steamwoven for SteamOS and Linux: how to start it")
+
+
+def add_installer(source: Path, product: Path) -> None:
+    """ARC-DEV-7041: install.sh and the icon of its menu entry, from the packaged commit."""
+    for origin, name in ((INSTALLER_SOURCE, INSTALLER), (ICON_SOURCE, ICON)):
+        if not (source / origin).is_file():
+            raise LinuxError(f"the commit has no {origin}")
+        shutil.copyfile(source / origin, product / name)
+
+
+def check_installer(product: Path) -> None:
+    """install.sh moves and deletes only the entries of its own list, so the list and the top of the finished folder must be the same."""
+    text = (product / INSTALLER).read_text(encoding="utf-8")
+    listed = set(text.partition("<<'LIST'\n")[2].partition("\nLIST\n")[0].splitlines())
+    held = {path.name for path in product.iterdir()}
+    if listed != held:
+        raise LinuxError(f"the list in {INSTALLER_SOURCE} is not what the package holds: {', '.join(sorted(listed ^ held))}")
 
 
 def native_files(product: Path) -> dict[str, elf_file.Elf]:
@@ -82,7 +102,7 @@ def check_native(product: Path) -> str:
 def write_archive(folder: Path, archive: Path, seconds: int) -> None:
     """The folder as one .tar.gz, its name the top folder. Programs get the executable bit whatever the building disk kept; no user of the building
     computer and no time but the commit's is in it, so the same files give the same archive."""
-    programs = {name for name, elf in native_files(folder).items() if elf.program}
+    programs = {name for name, elf in native_files(folder).items() if elf.program} | {INSTALLER}
 
     def entry(path: Path) -> tarfile.TarInfo:
         relative = path.relative_to(folder)

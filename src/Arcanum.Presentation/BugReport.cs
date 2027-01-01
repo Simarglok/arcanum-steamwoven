@@ -126,7 +126,7 @@ public sealed record BugReportSave(GameSessionSnapshot Snapshot, GameSaveSummary
 /// </summary>
 public sealed record BugReportContent(string Text, BugReportFacts Facts, IReadOnlyList<BugReportLine> Log, long LogDropped, DateTime TakenUtc,
     DateTime TakenLocal, byte[]? Screenshot, string? ScreenshotMissing, BugReportSave? Save, string? SaveMissing, string? Check = null,
-    IReadOnlyList<ScrRefusalEntry>? ScriptRefusals = null, int ScriptRefusalsDropped = 0, WatchdogSnapshot? Watchdog = null);
+    IReadOnlyList<ScrRefusalEntry>? ScriptRefusals = null, int ScriptRefusalsDropped = 0, WatchdogSnapshot? Watchdog = null, string? Short = null);
 
 /// <summary>Where a report may go: <see cref="Primary"/> (the <c>reports</c> folder beside the launched game) unless
 /// <see cref="PrimaryRefusal"/> says why it cannot be used, then <see cref="Fallback"/> (the user folder's <c>reports</c>). A run that
@@ -264,6 +264,7 @@ public static class BugReportWriter
         }
         if (content.Screenshot is { } png) File(ScreenshotFile, () => Bytes(Path.Combine(dir, ScreenshotFile), png));
         File(LogFile, () => Text(Path.Combine(dir, LogFile), LogText(content)));
+        if (content.Short is { } brief) File(BugReportShort.FileName, () => Text(Path.Combine(dir, BugReportShort.FileName), brief));
         string? saveName = null;
         if (content.Save is { } save)
         {
@@ -402,6 +403,7 @@ public static class BugReportWriter
         builder.Append("\n## Files\n\n");
         builder.Append($"- `{LogFile}`: ").Append(written.Contains(LogFile)
             ? string.Create(CultureInfo.InvariantCulture, $"the last {WindowSeconds} s of the game's log and session events, {content.Log.Count} lines.") : "not written.").Append('\n');
+        if (written.Contains(BugReportShort.FileName)) builder.Append($"- `{BugReportShort.FileName}`: build, device, screen, driver, frame rate and the last errors without quoted texts and personal folders: the only file of this folder that may be posted in public.\n");
         builder.Append($"- `{ScreenshotFile}`: ").Append(written.Contains(ScreenshotFile) ? "the screen as it was when the key was pressed (before the report window opened)."
             : "missing: " + (content.ScreenshotMissing ?? "not written") + ".").Append('\n');
         builder.Append(saveName is not null
