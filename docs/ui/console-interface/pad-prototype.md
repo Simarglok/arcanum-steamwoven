@@ -80,8 +80,8 @@ The first set of each scene is the game of today, the second the other way. Ever
 | `rest` | The choice | 1: eight lines | 2: a clock of the day and eight plates with their hour |
 | | While it passes | 3: in the dark | 4: the clock runs, health and fatigue are seen |
 | | Where you are | 5: on the ground, 6: in a bed, 7: in a town, where one only waits. No look, but the three cases of the game | |
-| `fate` | The kinds | 1: twelve lines | 2: twelve plates with a lamp |
-| | The points | 3: a number | 4: a lamp for each, also for those given away |
+| `fate` | The kinds | 1: twelve lines | 2: twelve plates with a round lamp, green when it waits |
+| | The points | 3: a number | 4: a lamp for each, dark when it is given to what waits |
 | `logbook` | The rows | 1: one line | 2: two lines with the day; A reads it large, X hides the quests that are done |
 | | The open entry | 3: on the plate | 4: on paper |
 | `reading` | The sheet | 1: one that scrolls | 2: two pages that turn |
@@ -93,7 +93,7 @@ Not in the game today and only tried here: dividing a pile inside the bag, and e
 
 ### Where the game has each number
 
-The values in the scenes are made up; each is of a kind that the game has already. G, W, S, M: `src/Arcanum.Godot`, `World`, `Session`, `Simulation`.
+The values in the scenes are made up; each is of a kind that the game has already. G, W, S, M, P: `src/Arcanum.Godot`, `World`, `Session`, `Simulation`, `Presentation`.
 
 | Shown | The game's own |
 | --- | --- |
@@ -108,12 +108,20 @@ The values in the scenes are made up; each is of a kind that the game has alread
 | Gold, ammunition, weight, load, speed, damage and armour | `PadThingPanel.Carried`: `QueryHeroCarry`, `SessionDollRatings` |
 | Level, reaction, "Dead", "Unlocked" at a target | `AreaHoverWindow` |
 | Health, fatigue, companions, fate, time, the way to the next level, count and cost at a slot | `PadHudFacts`, `PadSlots.Of` |
-| Every value, cost and refusal of the character's page | `PadCharacterSheet` over `GameSessionOwner.QueryHeroPoint`. **Before and after** is **new**: the value after the step is in `PointChange`, what follows from it (`SkillRules.KeyStatCap`, `AutoLevelRules`, the derived values) is nowhere put together yet |
-| Cost, effect and upkeep of a spell, the places for what is kept up | `SpellAmountText`, `MaintainBarRules`. The **fatigue of a minute** is **new**, a sum of the upkeeps |
-| Parts, skill and state of a schematic | `AreaSchematicsBook`. The **name of the missing part** in the list is **new**; the page has it already |
-| The hour at the end of a rest | `AreaRestRules.HoursOf`. **Health and fatigue while it passes** are **new** on this page; nothing is foretold |
-| Fate points and what waits | `FateState` |
-| Date, state and colour of an entry | `AreaLogbookEntry`, `AreaLogbook` |
+| Every value, cost and refusal on the page Character, "bought now", "can be taken back" | P `Pad/PadCharacterSheet.cs` over `GameSessionOwner.QueryHeroPoint`; the questions are those of `PadCharacterPage` |
+| What one more point gives | The value after the step is in `PointChange` (M `Character/CharacterPointRules.cs`). What follows is **new** as a table, its numbers are not: `CharacterStatRules.DerivedBase`, the level an attribute allows a skill (`SkillRules`), a craft and a college (`AutoLevelRules`), places for kept-up spells (`MaintainBarRules`) |
+| Cost, effect and upkeep of a spell; "kept up", "not learned", "acts by itself" | P `Magic/SpellAmountText.cs`, `Pad/PadSpellsPage.cs` |
+| Places for what is kept up, free and closed | M `Magic/MaintainBarRules.cs`: five, as many open as a quarter of the intelligence |
+| The fatigue of a minute | **New**: the sum of the upkeeps, each with its period (`SpellAmountForecast`) |
+| Parts, skill and state of a schematic | `AreaSchematicsBook`, `AssemblyButton`; "ready", "gives 2" and the missing part by its name in the list are **new** words for them (the panel of today names the part too) |
+| The drawing of a schematic | The original's own, in the HD pack; **new** on the pad's page |
+| The hours of a rest and the hour at its end | `AreaRestRules.HoursOf` (W `Clock/AreaRest.cs`); the clock is **new**, its hand is the time of the game and its arc these hours |
+| "Until healed", "when your wounds are healed" | The same rules know no hour for it, so the clock has no arc then and the page foretells none |
+| Hours that have passed, "Stop" | `AreaRestRun` (W `Clock/AreaRest.cs`) |
+| Health and fatigue while the rest passes | `PadHudFacts`; **new** on this page. They heal by `LifeRules.RestHeal`, twice in a bed |
+| Fate points, "waits", "at once", "needs a fate point" | `FateState`, `FateRules` (M `Character/FateRules.cs`), `PadFatePage`. Points given to what waits are **new**: the number of the armed kinds |
+| Date, state, colour and line of an entry | `AreaLogbookEntry`, `AreaLogbook`, `PadLogbookPage`. Hiding and reading large are **new** |
+| Pages of a text | P `Pad/PadReadingPage.cs`; two pages at once are **new** |
 
 ## Adding a page of the interface
 

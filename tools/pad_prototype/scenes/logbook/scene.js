@@ -5,7 +5,7 @@ const PP = window.PadPrototype, M = PP.measures;
 const T = {
   sets: {
     today: { name: 'As in the game', theme: 'wood', motion: 'full', rows: '1', entry: '3' },
-    two: { name: 'Two lines', theme: 'glass', motion: 'full', rows: '2', entry: '4' }
+    two: { name: 'Two lines', theme: 'glass', motion: 'full', rows: '2', entry: '3' }
   },
   rows: { 1: { name: 'One line each', motion: { accent: 'the frame slides to the next line; a part slides in from its side' } }, 2: { name: 'Two lines, with reading and hiding', motion: { accent: 'the same' } } },
   entry: { 3: { name: 'On a plate' }, 4: { name: 'On paper' } },
