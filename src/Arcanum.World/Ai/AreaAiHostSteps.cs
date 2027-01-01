@@ -2,6 +2,8 @@
 using Arcanum.Session;
 using Arcanum.Simulation;
 using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Clock;
+using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
 
@@ -121,5 +123,19 @@ public sealed partial class AreaAiHost
         if (_startedStep == id && ShownAnimation(id) == AiExecutorRules.ConcealedAnimation) ShowArt(id, 0, 0);
         _notices.Add(new(AreaAiNoticeKind.Step, id, null));
         return ms;
+    }
+
+    /// <summary>
+    /// A companion's walk run comes to the centre of its tile only with the body: 0 when the run may go on from there, else the milliseconds it waits. The frame steps the goals before it drives the companions, so the body is walked to the
+    /// end of its step here (<see cref="IAreaAiFollowers.EndStep"/>); it may slip there, which ends the run.
+    /// </summary>
+    private long BodyBehind(GoalRun run, FrameClocks clocks)
+    {
+        if (!_followers.ContainsKey(run.Owner) || run.Top is not { Goal: GoalType.AttemptMove or GoalType.MeleeApproach or GoalType.RangedApproach, PathIndex: > 0 } || _scene.Shared.Followers is not { } bodies) return 0;
+        // The body stands at the time of the frame before the last one. What its step still takes past now (it was given while another step was under way) is waited for.
+        var since = _frameLengthMs + (_lastFrameMs >= 0 ? Math.Max(clocks.WorldMs - _lastFrameMs, 0) : 0);
+        if (bodies.StepRest(run.Owner) - since is > 0 and var late) return late;
+        if (bodies.EndStep(run.Owner)) return 0;
+        return Math.Max(bodies.StepRest(run.Owner), NextFrameDelay(clocks));
     }
 }

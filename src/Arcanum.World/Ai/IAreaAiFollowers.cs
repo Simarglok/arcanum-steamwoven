@@ -18,6 +18,11 @@ public interface IAreaAiFollowers
     /// <summary>Walks the companion one step onto the world cell <paramref name="next"/> (a neighbour of its cell); false when its walk
     /// refuses it. With <paramref name="passesCritters"/> (ARC-AI-3908) that one step is admitted past living critters.</summary>
     bool Step(string entity, CellCoord next, bool running, bool sneaking = false, bool passesCritters = false);
+    /// <summary>The milliseconds the companion's body still needs to the centre its step under way ends at; 0 when it stands.</summary>
+    int StepRest(string entity) => 0;
+    /// <summary>Walks the companion's body to the centre its step under way ends at, where it may slip (<see cref="AreaGridSession.Slips"/>), and lets the next step begin at that very time. False while the body is
+    /// still on its way to the tile last given: it was not driven since, or takes one more step to it.</summary>
+    bool EndStep(string entity) => true;
     /// <summary>Turns the companion toward the world cell <paramref name="toward"/>.</summary>
     void Face(string entity, CellCoord toward);
     /// <summary>ARC-DEV-105 (MIG9 S5): moves the companion onto the world cell <paramref name="cell"/> at once (the follower catch-up, 0x4AD4D0);

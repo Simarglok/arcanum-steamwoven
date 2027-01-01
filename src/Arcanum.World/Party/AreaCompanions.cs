@@ -279,6 +279,10 @@ public sealed class AreaCompanion
     /// <summary>ARC-RENDER-2539: whether the step the AI host gave was the stealth walk (a concealed follower below prowling expert, 0x42EDC0). ARC-RENDER-2564: for a companion the host does not hold it is set at each
     /// <see cref="AreaCompanionGroup.Drive"/> from the follow decision's own walk (the group's <see cref="AreaCompanionGroup.ProwlingTraining"/> and the session's flag).</summary>
     public bool AiSneaking { get; internal set; }
+    /// <summary>The grid's time when the AI host gave its last step.</summary>
+    internal SimulationTime? StepGivenAt { get; set; }
+    /// <summary>The grid's time at the centre <see cref="AreaCompanionGroup.EndStep"/> last walked it to, until the next step begins there.</summary>
+    internal SimulationTime? StepEndedAt { get; set; }
     /// <summary>ARC-RENDER-2564 (0x42EDC0): the follow decision's run is not permitted, so it walks: the concealment flag is set and the prowling training is below master, or (ARC-COMBAT-5726, 0x42B940) the encumbrance level is 4 or more.
     /// Set at each <see cref="AreaCompanionGroup.Drive"/>.</summary>
     public bool RunRefused { get; internal set; }
@@ -571,13 +575,52 @@ public sealed class AreaCompanionGroup
         companion.AiSneaking = sneaking && !running;
         companion.RunRefused = false;
         var state = companion.Grid.State;
+        companion.StepGivenAt = state.Time;
         if (passesCritters)
         {
             // ARC-AI-3908 (ledger LR12): the step is given as it is (the AI host planned the path), since a goal planned onto a living critter is refused.
             var from = state.Phase == MovementPhase.Settled || state.Segment is not { } segment ? state.CommittedCell : state.Phase == MovementPhase.Returning ? segment.From : segment.To;
-            if (companion.Follow.GiveStep(from, next, state.Time)) return true;
+            if (companion.Follow.GiveStep(from, next, state.Time)) return Began(companion);
         }
-        return companion.Follow.WalkTo(next, state.Time);
+        return companion.Follow.WalkTo(next, state.Time) && Began(companion);
+    }
+
+    // A step given at the centre a step was just walked to (EndStep) begins there and then: that centre may lie ahead of this frame's drive, and a body that waited there for the next one would be drawn standing between two steps.
+    private bool Began(AreaCompanion companion)
+    {
+        var at = companion.Grid.State.Time;
+        if (companion.StepEndedAt != at) return true;
+        companion.StepEndedAt = null;
+        companion.LastUpdate = new(companion.AiRunning ? FollowAction.Run : FollowAction.Walk, null);
+        Walk(companion, at, held: true, _ended);
+        return true;
+    }
+
+    /// <summary>The milliseconds the companion's step under way still takes from its grid's time; 0 when it stands or is not here.</summary>
+    public int StepRest(string entity)
+    {
+        if (_companions.FirstOrDefault(c => c.Entity == entity)?.Grid.State is not { Segment: { } segment } state) return 0;
+        var rest = segment.EndTime.Value - state.Time.Value;
+        return (int)Int128.Clamp(rest.Numerator * 1000 / rest.Denominator, 0, 10_000);
+    }
+
+    // What the steps ended between two drives did, told with the next drive's advances.
+    private readonly List<(AreaCompanion Companion, GridAdvance Advance)> _ended = [];
+
+    /// <summary>
+    /// The AI host's walk goes on from the centre of the tile (the original does everything of a tile's end there, in one update, ledger R7002-1): the companion's body, which the frame drives after the host's goals, is walked to the end of its step
+    /// first. So it slips there before the next tile is paid, its door opened or its trap met, and its next step begins at that same time. False while the body is still on its way to the tile given last: no drive has come since, or it takes another step to it (it had set out the other way).
+    /// </summary>
+    public bool EndStep(string entity)
+    {
+        if (_companions.FirstOrDefault(c => c.Entity == entity) is not { } companion) return true;
+        var state = companion.Grid.State;
+        if (state.Segment is not { } segment) return companion.StepGivenAt != state.Time || !companion.Follow.Ordered || companion.Follow.Route.Status != RouteFollowStatus.Following;
+        Walk(companion, segment.EndTime, held: true, _ended);
+        if (companion.Grid.State.Phase != MovementPhase.Settled) return false;
+        companion.Grid.Reopen();
+        companion.StepEndedAt = companion.Grid.State.Time;
+        return true;
     }
 
     /// <summary>ARC-WORLD-1582 (ledger TT17): the companion's own walk ends on the tile of a trap object it just stepped onto: its goal stops (a started step still ends at its cell centre)
@@ -762,7 +805,8 @@ public sealed class AreaCompanionGroup
         ArgumentNullException.ThrowIfNull(session); ArgumentNullException.ThrowIfNull(pc);
         Pc = Held(pc).ToArray();
         _segmentEndCritter = session.Rules.Navigation.SegmentEndCritterEndsWalk;
-        var advances = new List<(AreaCompanion, GridAdvance)>();
+        var advances = new List<(AreaCompanion Companion, GridAdvance Advance)>(_ended);
+        _ended.Clear();
         foreach (var companion in _companions)
         {
             var record = session.QueryCompanion(companion.Entity);
@@ -804,21 +848,26 @@ public sealed class AreaCompanionGroup
                 companion.Jumps++;
                 continue;
             }
-            var slipped = false;
-            var drive = companion.Follow.Drive(grid.State, frontier, (until, batches) =>
-            {
-                var advance = grid.Advance(until, batches.ToArray());
-                if (advance.Movement.Status != MovementStatus.Completed)
-                    throw new InvalidOperationException($"GRID_COMPANION_{advance.Movement.Status}_{advance.Movement.Failure?.Kind}");
-                advances.Add((companion, advance));
-                if (advance.SlippedOn is not null) { slipped = true; companion.Follow.Interrupt(grid.State.Time, AreaGridSession.SlippedReason); }
-                companion.ObserveWalk(held ? WalkGoesOn : null);
-                return advance.Movement;
-            });
-            if (!drive.Completed) throw new InvalidOperationException("GRID_COMPANION_" + drive.FailureCode);
-            if (slipped) Falls?.Invoke(companion.Entity);
+            Walk(companion, frontier, held, advances);
         }
         return advances;
+    }
+
+    private void Walk(AreaCompanion companion, SimulationTime target, bool held, List<(AreaCompanion Companion, GridAdvance Advance)> advances)
+    {
+        var (grid, slipped) = (companion.Grid, false);
+        var drive = companion.Follow.Drive(grid.State, target, (until, batches) =>
+        {
+            var advance = grid.Advance(until, batches.ToArray());
+            if (advance.Movement.Status != MovementStatus.Completed)
+                throw new InvalidOperationException($"GRID_COMPANION_{advance.Movement.Status}_{advance.Movement.Failure?.Kind}");
+            advances.Add((companion, advance));
+            if (advance.SlippedOn is not null) { slipped = true; companion.Follow.Interrupt(grid.State.Time, AreaGridSession.SlippedReason); }
+            companion.ObserveWalk(held ? WalkGoesOn : null);
+            return advance.Movement;
+        });
+        if (!drive.Completed) throw new InvalidOperationException("GRID_COMPANION_" + drive.FailureCode);
+        if (slipped) Falls?.Invoke(companion.Entity);
     }
 
     /// <summary>
