@@ -302,7 +302,7 @@ difference gets the next free number, whatever its area.
 | 206 | Escape at the question how many closes the whole opening shop | Only the question is closed | Fix in both | The hero's outfit is lost | `EscapeLeavesAskingShop` |
 | 207 | An item whose spell needs another item, used from a quick slot, finds nothing to point at | The inventory opens | Fix in both | The same spell cast from the spell list does open it | `QuickSlotPackTargetUnseen` |
 | 208 | F7 on another's turn does not save, but closes the world map and ends the journey | The map stays | Fix in both | A refusal should change nothing | `RefusedQuickSaveClosesMap` |
-| 217 | A master of a spell college reads a cost one point too low when the full cost is odd: 2 is shown, 3 is taken | The cost shown is the cost taken | Fix in both | Two roundings by mistake, and the price shown is wrong | `MasteredSpellCostToldShort` |
+| 218 | A master of a spell college reads a cost one point too low when the full cost is odd: 2 is shown, 3 is taken | The cost shown is the cost taken | Fix in both | Two roundings by mistake, and the price shown is wrong | `MasteredSpellCostToldShort` |
 
 ## Decided, not built yet
 
