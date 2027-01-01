@@ -58,11 +58,15 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
     /// <summary>A key that works on the strips has brought them back for a moment.</summary>
     internal bool StepsAside => _seconds < _asideUntil;
 
+    /// <summary>The pictures of the slots by their names, for the canvas.</summary>
+    internal Func<string, Texture2D?> Picture { get; set; } = _ => null;
+
     /// <summary>Where the HUD is drawn; null until it first stands.</summary>
     internal PadCanvas? Canvas { get; private set; }
 
-    /// <summary>Where the line of prompts is free from: behind what the HUD has at its left end.</summary>
-    internal double LineEnd => !Stands ? 0 : Elements.Where(element => element.Box.Bottom > PadPicture.PromptLine.Y).Select(element => element.Box.Right + 12).DefaultIfEmpty(0).Max();
+    /// <summary>Where the line of prompts is free from: behind what the HUD has at its left end. The strip lies under the line.</summary>
+    internal double LineEnd(PadLook look) => !Stands ? 0 : Elements.Where(element => element.Box.Bottom > PadPicture.PromptLine.Y - look.Raise && element.Box.Y < PadPicture.PromptLine.Bottom - look.Raise)
+        .Select(element => element.Box.Right + 12).DefaultIfEmpty(0).Max();
 
     /// <summary>What is shown now, the slots too.</summary>
     internal IReadOnlyList<PadElement> Elements { get; private set; } = [];
@@ -87,8 +91,9 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
         Stand(stands, stands || may && (layers.OverWorld || HasScreen && client.HudWaits));
         if (!plays) _messages.Forget();
         _messages.Step(client.MessageLog, seconds, notice, Stands, HasScreen && !Stands);
+        Canvas?.InGame(ObjectMark.Of(scene.Session));
         if (!Stands || scene.Session is not { } session) { Canvas?.Clear(); return; }
-        if (Canvas is null) client.AddLayer(Canvas = new("PadHud", Number));
+        if (Canvas is null) client.AddLayer(Canvas = new("PadHud", Number) { Picture = Picture });
         var stamp = (ObjectMark.Of(session), session.Version.Revision, session.QueryClockSnapshot().GameTimestampMs / 60_000, client.BarLights.LitMask, _messages.Shown, (long)(seconds / AskAgain), client.ViewSize, slots, family, look);
         if (_stamp != stamp)
         {

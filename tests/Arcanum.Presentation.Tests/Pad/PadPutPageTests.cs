@@ -23,7 +23,7 @@ public sealed class PadPutPageTests
         public HashSet<string> Gone { get; } = [];
         public bool Hero { get; set; } = true;
         public bool AnothersTurn { get; set; }
-        public IReadOnlyList<PadSlot> Slots => Hero ? [.. Entries.Select(entry => entry.IsEmpty ? PadSlot.Nothing : new PadSlot(NameOf(entry), "note")), PadSlot.Nothing, PadSlot.Nothing] : [];
+        public IReadOnlyList<PadSlot> Slots => Hero ? [.. Entries.Select(entry => entry.IsEmpty ? PadSlot.Nothing : new PadSlot(NameOf(entry), "note", Picture: NameOf(entry))), PadSlot.Nothing, PadSlot.Nothing] : [];
         public GlyphFamily Family => GlyphFamily.Xbox;
         public string NameOf(HotkeyEntry entry) => entry.Kind switch { HotkeyKind.Item => entry.Item!, HotkeyKind.Skill => $"skill {entry.Index}", _ => $"spell {entry.Index}" };
         public int? PlaceOf(HotkeyEntry entry) => Array.IndexOf(Entries, entry) is >= 0 and var at ? at : null;
@@ -83,6 +83,8 @@ public sealed class PadPutPageTests
             Assert.IsFalse(a.X < b.Right && b.X < a.Right && a.Y < b.Bottom && b.Y < a.Bottom, $"{a} {b}");
         Assert.AreEqual(("salve\nnote", "Empty\nslot 2", "slot 2"), (places[0].Text, places[1].Text, pad.Stack.Focus), "the first empty one has the focus");
         Assert.AreEqual("A Put it here, B Back, LT Six more", pad.Prompts);
+        var picture = PadPicture.Draw(pad.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, (text, size, _) => text.Length * size * .5).Single(mark => mark.Kind == PadMarkKind.Picture);
+        Assert.IsTrue(picture.Text == "salve" && PadPicture.Holds(places[0].Box, picture.Box), "the filled slot shows its picture");
         Assert.AreEqual("Put on a button: spell 33", page.Elements().Single(element => element.Id == "title").Text);
         Assert.IsEmpty(bar.Done);
     }

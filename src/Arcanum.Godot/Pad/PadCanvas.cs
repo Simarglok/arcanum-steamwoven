@@ -81,7 +81,7 @@ internal sealed partial class PadCanvas : CanvasLayer
     {
         var resized = Fit();
         var marks = PadPicture.Draw(layers, family, holds, Measure);
-        Texture2D?[] pictures = [.. marks.Where(mark => mark.Kind == PadMarkKind.Picture).Select(mark => Picture(mark.Text))];
+        var pictures = PicturesOf(marks);
         if (resized || !marks.SequenceEqual(Marks) || !pictures.SequenceEqual(_pictures)) { (Marks, _pictures) = (marks, pictures); _view.QueueRedraw(); }
         PadMark[] lies = [.. marks.Where(PadPicture.OnGround)];
         Below?.Lay(lies);
@@ -92,6 +92,8 @@ internal sealed partial class PadCanvas : CanvasLayer
         Visible = true;
         CoverHint(marks.Any(mark => mark.Kind == PadMarkKind.Cover));
     }
+
+    private Texture2D?[] PicturesOf(IReadOnlyList<PadMark> marks) => [.. marks.Where(mark => mark.Kind == PadMarkKind.Picture).Select(mark => Picture(mark.Text))];
 
     private void Lay(PadMark[] marks)
     {
@@ -118,8 +120,14 @@ internal sealed partial class PadCanvas : CanvasLayer
         if (resized || !marks.SequenceEqual(Marks)) { Marks = marks; _view.QueueRedraw(); }
     }
 
-    /// <summary>The picture drawn last stands there.</summary>
-    public void Stand(float opacity) { _view.Modulate = _ground.Modulate = new(1, 1, 1, opacity); Visible = true; }
+    /// <summary>What <see cref="ShowHud"/> laid out last stands there, each frame with the pictures as they are now.</summary>
+    public void Stand(float opacity)
+    {
+        var pictures = PicturesOf(Marks);
+        if (!pictures.SequenceEqual(_pictures)) { _pictures = pictures; _view.QueueRedraw(); }
+        _view.Modulate = _ground.Modulate = new(1, 1, 1, opacity);
+        Visible = true;
+    }
 
     /// <summary>Takes the picture away; the original interface stands there again.</summary>
     public void Clear() { Visible = false; Below?.Lay([]); if (_overWindows) CoverHint(false); }

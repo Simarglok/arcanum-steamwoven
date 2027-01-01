@@ -46,6 +46,21 @@ public sealed class AreaMenuArtTests
     }
 
     [TestMethod]
+    public void Six_lines_have_the_middle_of_the_originals_five()
+    {
+        static (int X, int Y, int Width, int Height)[] Lines(AreaMenuWindow window, int count) =>
+            [.. Enumerable.Range(0, count).Select(slot => AreaMenuArtLayout.Button(window, slot, (100, 33), count))];
+        var (five, six) = (Lines(AreaMenuWindow.InPlay, 5), Lines(AreaMenuWindow.InPlay, 6));
+        CollectionAssert.AreEqual(new[] { 143, 193, 243, 293, 343 }, five.Select(line => line.Y).ToArray(), "MW2");
+        CollectionAssert.AreEqual(new[] { 118, 168, 218, 268, 318, 368 }, six.Select(line => line.Y).ToArray());
+        Assert.AreEqual(five[0].Y + five[^1].Y, six[0].Y + six[^1].Y, "the same middle");
+        Assert.AreEqual(1, AreaMenuArtLayout.HitTest(six, 410, 170), "the pointer finds the line where it is drawn");
+        foreach (var window in new[] { AreaMenuWindow.Main, AreaMenuWindow.SinglePlayer, AreaMenuWindow.NewGame, AreaMenuWindow.InPlayLimited })
+            Assert.AreEqual(143, Lines(window, 3)[0].Y, "fewer lines keep the original's places: " + window);
+        Assert.AreEqual(206, Lines(AreaMenuWindow.Options, 6)[0].Y, "MW7: the options keep their own");
+    }
+
+    [TestMethod]
     public void The_options_page_buttons_stand_at_their_own_points()
     {
         Assert.AreEqual((130 - 31, 206, 63, 33), AreaMenuArtLayout.Button(AreaMenuWindow.Options, 0, (63, 33)), "MW7: x 130, centred; six rows instead of four");

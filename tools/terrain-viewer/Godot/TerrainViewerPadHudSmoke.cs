@@ -52,6 +52,7 @@ public partial class ViewerToolsApp
         Shows(PadHud.TimeOf(session.QueryClockSnapshot().GameTimestampMs), "the time of the game");
         Shows($"Fate {session.QueryHeroFate()?.Points ?? 0}", "the fate points of the game");
         Shows($" {((IViewerPadHudPort)this).HeroCounter(session).Value}", "the counter of the strip");
+        await PadExperienceAsync(require, frames);
         require(_floaters is null || _pad.Hud.Canvas!.Layer < _floaters.Layer, $"the texts of the world lie over the HUD: {_pad.Hud.Canvas!.Layer} under {_floaters?.Layer}");
 
         require(session.SetPoisonLevel(session.Version, SessionLifeTarget.Hero, 35).Disposition == GameSessionDisposition.Changed, "the hero is poisoned");
@@ -98,6 +99,23 @@ public partial class ViewerToolsApp
         require(!TargetModeOpen(InterfaceMode.SkillTarget) && Hud(), "B drops the choice");
         await PadHudAsideAsync(require, frames, press, mouse, shift);
         GD.Print("ARC-GPAD-6599 native-smoke pad hud PASS " + PadHudTexts);
+    }
+
+    /// <summary>The strip of the way to the next level: it lies on the lower edge, tells what the strip of the mouse's bar counts and follows a gain.</summary>
+    private async Task PadExperienceAsync(Action<bool, string> require, Func<int, Task> frames)
+    {
+        var session = _areaSession!;
+        void Told(string when)
+        {
+            var (whole, rest) = AreaExperienceStripLayout.Split(session.QueryHeroExperience()!.Progress);
+            var lamps = _pad.Hud.Elements.Where(element => element.Id.StartsWith("experience lamp", StringComparison.Ordinal)).Select(element => element.Part).ToArray();
+            require(lamps.SequenceEqual(Enumerable.Range(0, 10).Select(i => i < whole ? 1 : i == whole ? rest / 100d : 0)), $"{when}: {whole} lamps and {rest} percent of the next, shown {string.Join(" ", lamps)}");
+            require(_pad.Canvas!.Marks.All(mark => mark.Kind != PadMarkKind.Text || mark.Box.Bottom <= PadHud.Strip(_pad.Look).Y), $"{when}: no prompt lies on the strip");
+        }
+        if (session.QueryHeroExperience() is not { Progress: not null, ToNextLevel: > 2 and var next }) { require(false, "the game has the data of the levels"); return; }
+        Told("before");
+        require(session.AwardHeroExperience(session.Version, next / 2).Disposition == GameSessionDisposition.Changed, "the hero gains experience");
+        await frames(2); Told("after a gain");
     }
 
     /// <summary>What comes over the HUD for a moment, the keys that need the strips, the pointer, and the messages the log does not keep.</summary>

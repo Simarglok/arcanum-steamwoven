@@ -273,6 +273,7 @@ public partial class AreaMainMenuPanel : CanvasLayer
         // ARC-UI-061: the options window's art needs its controls' art too.
         var art = !quitPanel && _art.Draws(menu.Window) && (!options || _art.DrawsControls);
         _optionsArt = art && options;
+        _art.PadInHand = _newCharacterArt.PadInHand = menu.PadInHand;
         if (art) _art.Render(menu.Window, [.. menu.Shown.Select(button => menu.Texts.Text(button.Message))], focus,
             _optionsArt ? ControlViews(menu) : null, _optionsArt ? menu.OptionsFocus : -1);
         else _art.CloseView();

@@ -11,9 +11,9 @@ public partial class ViewerToolsApp
     private bool _padBagMeasured;
 
     // With HD on and a pack (ARC_HD_PACK) every picture on the page that the pack holds is its HD one, with HD off none is; and none is a texture of the game's windows.
-    private async Task PadPicturesHdAsync(string look, Action<bool, string> require, Func<int, Task> frames)
+    private async Task PadPicturesHdAsync(string look, Action<bool, string> require, Func<int, Task> frames, PadCanvas? on = null)
     {
-        var canvas = _pad.Canvas!;
+        var canvas = on ?? _pad.Canvas!;
         HdInterfaceTexture[] Shown() => [.. canvas.Things.Shown.Select(thing => thing.Texture).OfType<HdInterfaceTexture>()];
         await frames(1);
         var names = canvas.Marks.Where(mark => mark.Kind == PadMarkKind.Picture).Select(mark => canvas.Picture(mark.Text)).OfType<HdInterfaceTexture>().ToArray();
@@ -22,6 +22,38 @@ public partial class ViewerToolsApp
         bool Held(HdInterfaceTexture picture) => picture.FrameForBoard is { Hd: { } sprite } frame && pack.ResolveSprite(sprite, frame.Rgba).Status == Arcanum.Data.Hd.HdFrameStatus.Hd;
         for (long until = 0; Shown().Any(picture => !picture.IsHd && Held(picture)) && SmokeWaiting(ref until);) await frames(1);
         require(Shown().Any(Held) && Shown().Where(Held).All(picture => picture.IsHd), $"{look}: the pictures of the page are the pack's: {Shown().Count(picture => picture.IsHd)} of {Shown().Count(Held)}");
+    }
+
+    // The part of the stage "pad-slots" on the pictures: slot 1 holds a spell, slot 2 a thing, slot 3 a skill, slot 4 nothing, and each shows what the mouse's bar or the bag has for it. They follow the slots and HD in the next frame.
+    private async Task PadSlotPicturesAsync(string look, Action<bool, string> require, Func<int, Task> frames)
+    {
+        var (session, canvas) = (_areaSession!, _pad.Hud.Canvas!);
+        string[] Shown() => [.. canvas.Marks.Where(mark => mark.Kind == PadMarkKind.Picture).Select(mark => mark.Text)];
+        string Of(int slot) => _pad.Hud.Elements.Single(element => element.Id == $"slot {slot} sign").Picture ?? "none";
+        var (bar, entries) = (Shown(), session.QueryHotkeys().Entries);
+        require(bar.SequenceEqual([Of(1), Of(2), Of(3)]) && Of(4).Length == 0 && canvas.Things.Shown.Count == 3, $"{look}: three pictures for three filled slots: {string.Join(", ", bar)}, {canvas.Things.Shown.Count} drawn");
+        require(canvas.Picture(Of(1)) == HotkeyIcon(entries[0])?[0] && canvas.Picture(Of(3)) == HotkeyIcon(entries[2])?[0], $"{look}: the spell and the skill have the icons of the original's bar");
+        require(canvas.Picture(Of(2)) is { } thing && thing == InventoryItemArt(entries[1].Item!), $"{look}: the thing has its picture of the bag");
+        await PadPicturesHdAsync(look + ", the slots", require, frames, canvas);
+        if (InterfaceHd.Enabled && InterfaceHd.Pack is not null)
+        {
+            var settings = _gameSettings;
+            _gameSettings = settings with { HdInterface = false }; SyncInterfaceHd(); await frames(1);
+            require(canvas.Things.Shown.Count == 3 && canvas.Things.Shown.All(shown => shown.Texture is not HdInterfaceTexture { IsHd: true }), $"{look}: without HD the slots show the original's pictures in the next frame");
+            _gameSettings = settings; SyncInterfaceHd();
+            await PadPicturesHdAsync(look + ", HD again", require, frames, canvas);
+        }
+        session.ClearHotkey(session.Version, 1); await frames(1);
+        require(Shown().SequenceEqual([bar[0], bar[2]]), $"{look}: an emptied slot has no picture in the next frame: {string.Join(", ", Shown())}");
+        session.AssignHotkey(session.Version, 1, entries[1]); await frames(1);
+        require(Shown().SequenceEqual(bar), $"{look}: and a filled one has it: {string.Join(", ", Shown())}");
+        // What a frame in which nothing changes pays for the pictures.
+        const int times = 2000;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        for (var i = 0; i < times; i++) canvas.Stand(1);
+        var each = clock.Elapsed.TotalMicroseconds / times;
+        GD.Print($"ARC-GPAD-7021 slot pictures {look}: {each:F1} us a frame");
+        require(each < 200, $"{look}: the pictures of the slots cost {each:F1} us a frame");
     }
 
     // What stands on the screen is the picture: its opaque pixels are there, give or take a pixel of place. A copy that went is a white or an empty box and has none of them. A picture under a shade, a box or another picture is left out. Answers the places looked at.

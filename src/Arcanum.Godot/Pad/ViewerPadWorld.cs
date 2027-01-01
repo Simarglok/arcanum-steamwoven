@@ -304,7 +304,7 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         // Not over the edge a television hides, nor over the line of prompts and what is told beside it.
         var free = Units(_view);
         var (left, top) = (Math.Max(free.X, PadPicture.PromptLine.X), Math.Max(free.Y, 54));
-        var bottom = _pad.Layers.Notice?.Invoke() is { Length: > 0 } ? PadPicture.NoticeTop(Look) : PadPicture.PromptLine.Y;
+        var bottom = _pad.Layers.Notice?.Invoke() is { Length: > 0 } ? PadPicture.NoticeTop(Look, _pad.Layers.LineRaise) : PadPicture.PromptLine.Y - _pad.Layers.LineRaise;
         Free = new(left, top, Math.Min(free.Right, _pad.Names?.ListBox?.X - 12 ?? PadPicture.PromptLine.Right) - left, Math.Min(free.Bottom, bottom) - 12 - top);
     }
 
