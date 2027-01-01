@@ -622,6 +622,7 @@ Godot,Diagnostic*.cs,Settings
 Godot,DirectFrameWarm.cs,Hd
 Godot,FateWindow.cs,Character
 Godot,GameSettingsStore.cs,Settings
+Godot,GodotWebp.cs,Hd
 Godot,Hd*.cs,Hd
 Godot,HeldImage.cs,Rendering
 Godot,HeroKitTables.cs,Items
@@ -636,6 +637,7 @@ Godot,MenuMessageWindow.cs,Menus
 Godot,MetalHudSwitch.cs,Diagnostics
 Godot,PadCanvas.cs,Pad
 Godot,PadFightDrawer.cs,Pad
+Godot,PadFont.cs,Pad
 Godot,PadKitFiles.cs,Pad
 Godot,PadKitPictures.cs,Pad
 Godot,PadThingPictures.cs,Pad

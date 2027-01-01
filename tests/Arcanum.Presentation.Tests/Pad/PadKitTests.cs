@@ -229,6 +229,18 @@ public sealed class PadKitTests
             Assert.IsNotNull(kit.For("plate"), text);
             Assert.HasCount(1, said, text);
         }
+        // A row of the manifest is gone: what wants the part is plain, the rest of its group is not.
+        foreach (var (part, plain, drawn) in new[] { ("rule", "rule", "play"), ("focus", "row.focus", "row"), ("sign", "sign", "prompt") })
+        {
+            var rows = System.Text.Json.Nodes.JsonNode.Parse(File_("parts.json")!)!.AsObject();
+            Assert.IsTrue(rows.Remove(part));
+            var said = new List<string>();
+            var kit = Kit(PadThemes.Wood, name => name == "parts.json" ? Encoding.UTF8.GetBytes(rows.ToJsonString()) : File_(name), said);
+            Assert.IsNull(kit.For(plain), part);
+            Assert.IsNotNull(kit.For(drawn), part);
+            Assert.HasCount(1, said, string.Join("\n", said));
+            Assert.Contains($"'{part}'", said[0]);
+        }
         // Without the file of a group its layers are as they were.
         var without = new List<string>();
         Assert.IsFalse(Kit(PadThemes.Wood, name => name == "style/hud.json" ? null : File_(name), without).Dresses(PadLayer.World));

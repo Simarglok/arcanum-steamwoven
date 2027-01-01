@@ -46,6 +46,14 @@ public static partial class TerrainViewerSelfTest
                 host.GetTree().Quit(0);
                 return;
             }
+            // The launcher's stage alone: all of it, or only its kit of parts, its pictures or the time to the first one (TerrainViewerLauncherKitTest.cs, ARC-UI-6420).
+            if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_PROBE") is { Length: > 0 })
+            {
+                Stage("Launcher");
+                await AssertLauncherAsync(host);
+                host.GetTree().Quit(0);
+                return;
+            }
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_OWNER_SEAM_PROBE") == "1")
             {
                 if (DisplayServer.GetName() == "headless") throw new InvalidOperationException("AREA_SEAM_NATIVE_REQUIRED");
@@ -189,6 +197,8 @@ public static partial class TerrainViewerSelfTest
             AssertWorldMapHd();
             Stage("TownMapHd");
             await AssertTownMapHdAsync(host);
+            Stage("HdWebp");
+            AssertHdWebp();
             Stage("DirectFrameArea");
             await AssertDirectFrameAreaAsync(host);
             await AssertItemPicturesAsync(host);

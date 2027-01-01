@@ -447,12 +447,9 @@ class Launcher(Canvas):
 
 
 def launcher_style():
-    """The style of the kit with that of the launcher, which joins it when the launcher is drawn with the kit."""
-    style, own = read_style(KIT / "style"), json.loads((HERE / "launcher-style.json").read_text())
-    twice = set(own["parts"]) & set(style["parts"])
-    if twice:
-        raise ValueError(f"launcher-style.json names {sorted(twice)} again")
-    return {**style, "parts": {**style["parts"], **own["parts"]}, "layers": style["layers"] | set(own["layers"])}
+    """The style of the kit, with the two kinds of the first page that are not in it yet."""
+    style = read_style(KIT / "style")
+    return {**style, "parts": {**style["parts"], "title": ["title"], "picture": ["picture"]}}
 
 
 def put(file, theme, parts, picture=False, sample=None):

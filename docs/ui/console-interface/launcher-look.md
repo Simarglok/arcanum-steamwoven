@@ -4,7 +4,8 @@ ARC-UI-7047, [#7047](https://github.com/Simarglok/arcanum-steamwoven/issues/7047
 [gamepad interface](look.md) and is drawn from the same [kit of parts](look.md#the-kit-in-the-game). Owner, 2027-01-01: «И надо графику лаунчера тоже начать делать по тому же принципу тем и стиля»
 ("the launcher's graphics should be begun by the same principle of themes and style too"). This replaces the owner's word of 2026-12-30 that the launcher keeps its look. The main menu keeps its look.
 
-**Scope:** a design with scripts that draw the new parts and put the screens together. **Not ready:** nothing of it is in the launcher; [the issues](#the-building) build it.
+**Scope:** the design, with scripts that draw the new parts and put the screens together, and [how it is built](#the-building). In the launcher since ARC-UI-6420, in wood: ground, tabs, lines, Play, panel, choices, prompts, question box, list of folders.
+**Not ready:** progress, steps, stages and samples ([#7052](https://github.com/Simarglok/arcanum-steamwoven/issues/7052)), the lettering and the picture of the first page ([#7053](https://github.com/Simarglok/arcanum-steamwoven/issues/7053)), the choice of the theme ([#7054](https://github.com/Simarglok/arcanum-steamwoven/issues/7054)).
 The arrangement is that of today, [layout 2](launcher.md): this page moves nothing.
 
 ## The choice
@@ -85,7 +86,7 @@ What `LauncherView`, `LauncherRow`, `LauncherAside` and `LauncherQuestionBox` dr
 | `title` | fixed, smaller where the tabs need the room | 648 × 66 | The name as a lettering of its own; the kit has no letters |
 | `picture` | fixed, drawn as wide as the list's side | 996 × 690 | Only the first page has one |
 
-They join the manifest `parts.json`, and the style gets a file `launcher.json` ([as it is](../../../tools/pad_kit/launcher-style.json)) for the layer `launcher`, so it is built beside the other groups.
+They join the manifest `parts.json`, and the style has a file `launcher.json` ([as it is](../../../assets/pad-kit/style/launcher.json)) for the layer `launcher`, so it is built beside the other groups. `mark`, `mark.on` and `rule` are in the kit, `title` and `picture` join it with their slice.
 A theme has to have them as it has every other part. Together they are 0.9 MB for wood and 1.0 MB for glass, most of it the picture.
 
 **The lettering** is drawn for this project: capitals with thick and thin strokes, wedges for feet, a small spur at half height and a taller first letter, and below it two threads woven into each other, for the second half of the name.
@@ -162,7 +163,7 @@ The scripts stand beside those of the kit in [`tools/pad_kit`](../../../tools/pa
 
 | File | What it does |
 | --- | --- |
-| [`launcher_parts.py`](../../../tools/pad_kit/launcher_parts.py) | `python launcher_parts.py OUT`, after `parts.py OUT`: the new parts of both themes |
+| [`launcher_parts.py`](../../../tools/pad_kit/launcher_parts.py) | `python launcher_parts.py OUT`, after `parts.py OUT`: the lettering and the picture in both themes; the other new parts are made by `parts.py` |
 | [`launcher_picture.py`](../../../tools/pad_kit/launcher_picture.py) | The picture of the first page; the script above calls it |
 | [`launcher.py`](../../../tools/pad_kit/launcher.py) | `compose` puts a screen together, `states` draws every state, `measure` gives the tables above and fails when a number is too low, `read` makes a layout from a dump |
 | [`launcher/`](../../../tools/pad_kit/launcher) | The eight screens as layouts: what stands where, without a part or a colour |
@@ -191,5 +192,9 @@ The composites lie in the local image archive under ARC-UI-7047; the sample of a
 | [#7053](https://github.com/Simarglok/arcanum-steamwoven/issues/7053) | The lettering and the picture of the first page | [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420) | A file of its own, two lines in `LauncherView` |
 | [#7054](https://github.com/Simarglok/arcanum-steamwoven/issues/7054) | The line Theme | [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420), [#7029](https://github.com/Simarglok/arcanum-steamwoven/issues/7029) | The line in `LauncherModelSettings`, its choice in `LauncherPanelModel`, one line in `LauncherLook` |
 
-**How a part gets to the engine's controls.** The launcher is made of them, not of the canvas of the gamepad pages. `LauncherLook.Box` gives a style box for a state today; with the kit it gives a `StyleBoxTexture` made from the part at the size of the window: `cut` are its margins, `out` its expand margins, `TileFit` its stretch.
-So places, focus, touch and scrolling stay as they are. `PadKit` answers which parts a state has, and the same code brings the masters to size.
+**How a part gets to the engine's controls.** The launcher is made of them, not of the canvas of the gamepad pages. `LauncherLook.Box` gives a flat style box; `LauncherLook.Part` gives the parts of a kind and state as a style box of the project's own, `LauncherPartBox`. It lays one or more parts over the place with
+`PadPartPieces`, as the canvas does, which a `StyleBoxTexture` could not: it holds one picture and puts its edges on broken pixels. So places, focus, touch and scrolling stay as they are. `PadKit` answers which parts a state has, and the same code brings the masters to size (`LauncherKit`, on a worker that begins before the launcher is built).
+
+- **A state the kit cannot draw** is drawn flat, with its own colours, for that element alone; the log names the part once.
+- **The names of the pages, rows and prompts** keep the sizes of today. A letter on a sign is as large as its disc has room for, so it grows less than the text: 22 units and more at every size.
+- **The self-test** (`TerrainViewerLauncherKitTest.cs`) holds the table above in both themes, the contrast of the texts and of the frame of the focus on the drawn picture, and the launcher without the kit and without the picture or the row in `parts.json` of each single part. `ARC_LAUNCHER_PROBE=kit` runs it alone, `ARC_LAUNCHER_PROBE=shots` with `ARC_LAUNCHER_SCREEN_SHOTS=DIR` only saves the pictures of the pages.

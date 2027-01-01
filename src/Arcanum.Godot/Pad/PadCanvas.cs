@@ -15,7 +15,7 @@ internal sealed partial class PadCanvas : CanvasLayer
     private const int LayersNumber = 10;
     // A question of the game lies over those too, as its own boxes do (22).
     private const int OverAll = 23;
-    private const int Weight = 500, HeavyWeight = 750, Probe = 200, MostMeasured = 4096;
+    private const int MostMeasured = 4096;
 
     // What lies on the ground and under everything this canvas and those above it draw.
     private readonly Control _ground = new() { Name = "PadGround", MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -148,32 +148,8 @@ internal sealed partial class PadCanvas : CanvasLayer
 
     private void ReadFont()
     {
-        var data = AreaHdTextFont.ReadFile();
-        OwnFont = data is not null && AreaHdFontRaster.Open(data, Weight) is not null;
-        if (!OwnFont)
-        {
-            GD.PushWarning("The font of the gamepad interface was not read; the engine's own is used.");
-            _plain = _heavy = ThemeDB.FallbackFont;
-            (_tall, _letters) = (.74, .95);
-            return;
-        }
-        var raster = AreaHdFontRaster.Open(data!, Weight)!;
-        var (tall, hanging) = (raster.Shape("d", Probe)!.Value, raster.Shape("p", Probe)!.Value);
-        _tall = -raster.Offset(Probe, tall.Index, tall.Font).Y / (double)Probe;
-        var (picture, offset) = raster.Picture(Probe, hanging.Index, hanging.Font);
-        _letters = _tall + (offset.Y + picture!.GetHeight()) / (double)Probe;
-        var file = new FontFile { Data = data, Antialiasing = TextServer.FontAntialiasing.Gray, Hinting = TextServer.Hinting.Light, SubpixelPositioning = TextServer.SubpixelPositioning.Auto, AllowSystemFallback = false };
-        (_plain, _heavy) = (Face(Weight), Face(HeavyWeight));
-
-        Font Face(int weight)
-        {
-            var server = TextServerManager.GetPrimaryInterface();
-            return new FontVariation
-            {
-                BaseFont = file, VariationOpentype = new() { [server.NameToTag("wght")] = weight },
-                OpentypeFeatures = new() { [server.NameToTag("lnum")] = 1 },
-            };
-        }
+        var font = PadFont.Read();
+        (_plain, _heavy, _tall, _letters, OwnFont) = (font.Plain, font.Heavy, font.Tall, font.Letters, font.Own);
     }
 
     // Rounded up, so a text is never smaller than its page asks for.

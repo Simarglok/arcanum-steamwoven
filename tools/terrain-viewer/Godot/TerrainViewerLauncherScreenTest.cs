@@ -149,6 +149,7 @@ public partial class ViewerToolsApp
         LauncherScreen Ready() => ExampleScreen(ExampleGame(ExampleFolder), found: [ExampleGame(ExampleFolder), ExampleGame(@"C:\Program Files (x86)\Steam\steamapps\common\Arcanum")]);
         try
         {
+            if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_PROBE") == "shots") { await LauncherScreenShots(stage, Show, Ready, require); return; }
             LauncherColoursAreRead(require);
             await LauncherPressesAreCounted(stage, () => Show(Ready(), monitors: 2), require);
             await LauncherValuesAndPresses(stage, screen => Show(screen ?? Ready(), monitors: 2, archive: ExampleArchive()), require);
@@ -424,17 +425,22 @@ public partial class ViewerToolsApp
         require(!stage.Asked.Any(asked => asked.StartsWith("window", StringComparison.Ordinal)), "a value that rested gives way to F11: " + string.Join(", ", stage.Asked));
     }
 
-    /// <summary>Everything that is read has 4.5 : 1 against what lies under it, and the frame of the focus 3 : 1.</summary>
-    private static void LauncherColoursAreRead(Action<bool, string> require)
+    private static double LauncherContrast(Color one, Color other)
     {
         static double Light(Color colour) { static double Part(double value) => value <= .03928 ? value / 12.92 : Math.Pow((value + .055) / 1.055, 2.4); return .2126 * Part(colour.R) + .7152 * Part(colour.G) + .0722 * Part(colour.B); }
-        static double Contrast(Color one, Color other) { var (a, b) = (Light(one), Light(other)); return (Math.Max(a, b) + .05) / (Math.Min(a, b) + .05); }
+        var (a, b) = (Light(one), Light(other));
+        return (Math.Max(a, b) + .05) / (Math.Min(a, b) + .05);
+    }
+
+    /// <summary>Without the kit everything that is read has 4.5 : 1 against what lies under it, and the frame of the focus 3 : 1.</summary>
+    private static void LauncherColoursAreRead(Action<bool, string> require)
+    {
         foreach (var (name, ink, under, least) in new[]
                  {
                      ("a line", LauncherLook.Light, LauncherLook.Plate, 4.5), ("a value", LauncherLook.Dim, LauncherLook.Plate, 4.5), ("a failure", LauncherLook.Red, LauncherLook.Plate, 4.5), ("what cannot be had", LauncherLook.Off, LauncherLook.Ground, 4.5),
                      ("what cannot be had, beside the list", LauncherLook.Off, LauncherLook.Plate, 4.5), ("the line in the details", LauncherLook.Light, LauncherLook.Marked, 4.5), ("its value", LauncherLook.Dim, LauncherLook.Marked, 4.5), ("the focus", LauncherLook.Dark, LauncherLook.Light, 4.5),
                      ("the prompts", LauncherLook.Light, LauncherLook.Ground, 4.5), ("the build", LauncherLook.Dim, LauncherLook.Ground, 4.5), ("the frame", LauncherLook.Light, LauncherLook.Ground, 3), ("the frame beside the list", LauncherLook.Light, LauncherLook.Plate, 3),
-                 }) require(Contrast(ink, under) >= least, $"{name} has {Contrast(ink, under):0.0} : 1, not {least} : 1");
+                 }) require(LauncherContrast(ink, under) >= least, $"{name} has {LauncherContrast(ink, under):0.0} : 1, not {least} : 1");
     }
 
     /// <summary>
@@ -481,7 +487,7 @@ public partial class ViewerToolsApp
         require(page.Page != LauncherPage.Steam || view._aside._status.IsVisibleInTree(), $"the stage of the steps for Steam is in sight ({at})");
         if (page.Page == LauncherPage.Play)
             require(view.Rows.Count(row => row.Key.Spot == LauncherSpot.Sentence) == page.Sentences.Count && view.Row(new(LauncherSpot.Play)) is not null == page.CanPlay, $"the sentences and Play are drawn ({at})");
-        var (tall, screen) = (LetterHeight(), new Rect2(Vector2.Zero, size).GrowIndividual(-(float)panel.Look.Side * scale + 1, panel.Look.Television ? -54 * scale + 1 : 0, -(float)panel.Look.Side * scale + 1, panel.Look.Television ? -54 * scale + 1 : 0));
+        var (tall, screen) = (LetterHeights(), new Rect2(Vector2.Zero, size).GrowIndividual(-(float)panel.Look.Side * scale + 1, panel.Look.Television ? -54 * scale + 1 : 0, -(float)panel.Look.Side * scale + 1, panel.Look.Television ? -54 * scale + 1 : 0));
         foreach (var label in view.Descendants<Label>().Where(label => label.IsVisibleInTree() && label.Text.Trim().Length > 0))
         {
             var (needs, rect) = (label.GetMinimumSize(), label.GetGlobalRect());
@@ -489,8 +495,8 @@ public partial class ViewerToolsApp
             var scroll = Above(label);
             require(scroll is null ? screen.Encloses(rect) : rect.Position.X >= scroll.GetGlobalRect().Position.X - 1 && rect.End.X <= scroll.GetGlobalRect().End.X + 1, $"'{label.Text}' lies in its box: {rect} ({at})");
             var least = label.Name.ToString() switch { "Help" or "Remark" => 26, "Heading" or "DetailsTitle" => 34, _ => 22 };
-            var grows = label.Name == "BuildInfo" ? 1 : panel.Look.Text;
-            var units = label.GetThemeFontSize("font_size") * tall / scale;
+            var grows = label.Name == "BuildInfo" || label.Name == "Letter" ? 1 : panel.Look.Text; // the letter on a disc is as large as the disc has room for
+            var units = label.GetThemeFontSize("font_size") * tall(label.GetThemeFont("font")) / scale;
             require(units >= least * grows - .8, $"'{label.Text}' is {units:0.0} high, not {least * grows:0.0} ({at})"); // whole pixels: less than one of them
         }
         var rows = view.Rows.ToArray();
@@ -511,11 +517,18 @@ public partial class ViewerToolsApp
         static ScrollContainer? Above(Node node) { for (var up = node.GetParent(); up is not null; up = up.GetParent()) if (up is ScrollContainer scroll) return scroll; return null; }
     }
 
+    /// <summary>The same for each font, asked once.</summary>
+    private static Func<Font, float> LetterHeights()
+    {
+        var known = new Dictionary<ulong, float>();
+        return font => known.TryGetValue(font.GetInstanceId(), out var height) ? height : known[font.GetInstanceId()] = LetterHeight(font);
+    }
+
     /// <summary>From the top of a tall letter to the bottom of a hanging one, as a part of the font's size.</summary>
-    private static float LetterHeight()
+    private static float LetterHeight(Font of)
     {
         var text = TextServerManager.GetPrimaryInterface();
-        var font = ThemeDB.FallbackFont.FindVariation(new());
+        var font = of.FindVariation(of is FontVariation cut ? cut.VariationOpentype : new Godot.Collections.Dictionary());
         var size = new Vector2I(100, 0);
         float Edge(char letter, bool bottom)
         {
@@ -607,6 +620,8 @@ public partial class ViewerToolsApp
                 async Task Shot(string name, bool settle = true)
                 {
                     await stage.Frames(6);
+                    await LauncherWaitForSelfTest(() => stage.Panel.Kit.Settled, "the parts for the window are not made", require);
+                    await stage.Frames(2);
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                     using var image = stage.Window.GetTexture().GetImage();
                     require(image.SavePng(System.IO.Path.Combine(folder, $"{name}-{size.X}x{size.Y}-{text * 100:0}.png")) == Error.Ok, "a picture of the launcher is saved");
@@ -618,9 +633,31 @@ public partial class ViewerToolsApp
                 stage.Panel.Open(LauncherPage.Screen); await stage.Press(JoyButton.A); await Shot("screen-values");
                 stage.Panel.Open(LauncherPage.Hd); stage.Panel.Open(LauncherPage.HdEffects); await Shot("hd-effects");
                 stage.Panel.Open(LauncherPage.HdFonts); await Shot("hd-fonts");
+                foreach (var scroll in new[] { stage.Panel._view._list, stage.Panel._view._details }) scroll.ScrollVertical = 100_000;
+                await Shot("hd-fonts-end");
                 stage.Screen.SetSteamTarget(@"C:\Users\Player\Games\Arcanum"); stage.Panel.Open(LauncherPage.Game); await stage.Frames(); stage.Panel.Open(LauncherPage.Steam); await Shot("steam");
                 stage.Panel.Open(LauncherPage.Game); stage.Panel.PickFromList(new("Choose the folder of the installed game"), stage.Folders, _ => { }); await Shot("folders");
                 stage.Panel.Open(LauncherPage.Advanced); await stage.Frames(); stage.Panel.PressForSelfTest(new(LauncherSpot.Line, Line: new(LauncherLineId.Reset))); await Shot("reset"); await stage.Press(JoyButton.B);
+                if (text == 1)
+                {
+                    show(ready(), false, 2, null, null); await Shot("play-without-hd"); // a picture for the README
+                    show(ready(), true, 2, ExampleArchive(), null);
+                    // What no page shows by itself: a page in focus, a value that is not taken and one that cannot be had in focus, what is wrong, and with the mouse the element under it and the way out.
+                    var view = stage.Panel._view;
+                    async Task Under(Control at) { stage.Window.PushInput(new InputEventMouseMotion { Position = at.GetGlobalRect().GetCenter(), GlobalPosition = at.GetGlobalRect().GetCenter() }, inLocalCoords: true); await stage.Frames(2); }
+                    stage.Panel.Open(LauncherPage.Screen); await stage.Frames(); await stage.Press(JoyButton.DpadUp); await Shot("state-page-in-focus");
+                    stage.Panel.Open(LauncherPage.Screen); await stage.Frames(); await stage.Press(JoyButton.A); await stage.Press(JoyButton.DpadDown); await Shot("state-value-in-focus"); await stage.Press(JoyButton.B);
+                    view.Row(new(LauncherSpot.Line, Line: new(LauncherLineId.WorldZoom)))!._button.GrabFocus(); await stage.Frames(); await Shot("state-value-refused");
+                    view.Row(new(LauncherSpot.Choice, 3, new(LauncherLineId.WorldZoom)))!._button.GrabFocus(); await stage.Frames(); await Shot("state-value-refused-in-focus");
+                    show(ExampleScreen(new(GameFolderStatus.MissingFolder, @"D:\Games\Arcanum", GameFolderOrigin.Chosen), LauncherShowReason.FolderGone), false, 2, ExampleArchive(), null); stage.Panel.Open(LauncherPage.Game); await Shot("state-wrong");
+                    show(ready(), true, 2, ExampleArchive(), null); stage.Pad = null;
+                    stage.Panel.Open(LauncherPage.Screen); await stage.Frames(); await Under(view.Row(new(LauncherSpot.Line, Line: new(LauncherLineId.WorldZoom)))!); await Shot("state-line-under-mouse");
+                    await Under(view.Row(new(LauncherSpot.Tab, (int)LauncherPage.Game))!); await Shot("state-page-under-mouse");
+                    stage.Panel.Open(LauncherPage.Play); await stage.Frames(); view.Row(new(LauncherSpot.Quit))!._button.GrabFocus(); await stage.Frames(); await Under(view.Row(new(LauncherSpot.Play))!); await Shot("state-play-under-mouse");
+                    stage.Panel.Open(LauncherPage.Hd); await stage.Frames(); await stage.Click(view.Row(new(LauncherSpot.Line, Line: new(LauncherLineId.HdFonts)))!); await Shot("state-way-out");
+                    await Under(view._leave); await Shot("state-way-out-under-mouse");
+                    stage.Pad = GlyphFamily.Xbox; await Under((Control)view.FindChild("BuildInfo", true, false));
+                }
                 show(ready(), true, 1, installing, null); await Shot("installing");
                 show(ready(), true, 1, null, ExampleUpdate(update => update.Begin(), update => update.Downloaded(47_000_000))); await Shot("downloading");
             }

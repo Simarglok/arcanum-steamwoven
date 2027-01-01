@@ -34,6 +34,7 @@ PARTS = {
     "holder": ("three", 18, 6, 96, 36), "long": ("three", 12, 6, 84, 24), "long.off": ("three", 12, 6, 84, 24),
     "speech": ("nine", 48, 0, 144, 144), "band": ("nine", [0, 72, 0, 36], 0, 288, 252), "answer.focus": ("nine", [12, 12, 240, 12], 0, 300, 48), "answer.off": ("nine", [12, 12, 240, 12], 0, 300, 48),
     "answer.focus.off": ("nine", [12, 12, 240, 12], 0, 300, 48),
+    "mark": ("fixed", 0, 3, 30, 30), "mark.on": ("fixed", 0, 3, 30, 30), "rule": ("three", 24, 0, 96, 6),
 }
 THEMES = ("wood", "glass")
 KIT = pathlib.Path(__file__).resolve().parents[2] / "assets" / "pad-kit"
@@ -752,6 +753,51 @@ def lit_mark(whole=True, low=1.0):
 draws("glass", "answer.focus")(lambda: told(("#b87a28", .13), lit_mark()))
 draws("glass", "answer.focus.off")(lambda: told(("#b87a28", .08), lit_mark(False)))
 draws("glass", "answer.off")(lambda: told(("#b87a28", 0), lit_mark(False, .5)))
+
+
+# ---- The mark before a choice: a bezel, empty or with a light in it --------------------------------------------------------------
+
+def mark(theme, on):
+    x, y = grid(30, 30)
+    x, y = x - 15, y - 15
+    rim = np.hypot(x, y) - 12
+    hole = np.hypot(x, y) - 9
+    picture = over(empty(30, 30), colour("#000000"), shadow(inside(rim), 1, (.8, 1.2), .5) * (1 - inside(rim)))
+    picture = over(picture, colour("#0b0503" if theme == "wood" else "#020405"), inside(rim))
+    if on:
+        bead = np.hypot(x, y) - 6.2
+        if theme == "wood":
+            lit = [(0, "#5a1c04"), (.35, "#cf6412"), (.62, "#ffb043"), (.85, "#ffe09a"), (1, "#fff6d8")]
+            picture = over(picture, colour("#ff9426"), np.exp(-(np.maximum(bead, 0) / 1.6) ** 2) * .55 * inside(hole))
+        else:
+            lit = [(0, "#2a1403"), (.4, "#9a5f1c"), (.7, "#dca049"), (1, "#f6d08c")]
+            picture = over(picture, colour("#c47f28"), np.exp(-(np.maximum(bead, 0) / 1.6) ** 2) * .5 * inside(hole))
+        value = .82 - .42 * (np.hypot(x + 1.4, y + 1.8) / 7) ** 2
+        picture = over(picture, ramp(np.clip(value, 0, 1), lit), inside(bead))
+    ring = inside(rim) * (1 - inside(hole))
+    at = np.abs(rim + 1.5) / 1.5
+    return metal(picture, 1.3 * np.sqrt(np.clip(1 - at ** 2, 0, 1)), ring, seed=601, tone=.06 if theme == "wood" else -.02, period=48)
+
+
+for _theme in ("wood", "glass"):
+    for _on in (True, False):
+        draws(_theme, "mark.on" if _on else "mark")(lambda theme=_theme, on=_on: mark(theme, on))
+
+
+# ---- The line under a fact: the divider of the tabs, lying -----------------------------------------------------------------------
+
+@draws("wood", "rule")
+def _():
+    x, y = grid(96, 6)
+    ends = np.clip(np.minimum(x, 96 - x) / 22, 0, 1)
+    picture = over(empty(96, 6), colour("#050201"), np.exp(-((y - 2.2) / .7) ** 2) * ends * .7)
+    return over(picture, colour("#a9803f"), inside(np.abs(y - 3.6) - .6) * ends * .8)
+
+
+@draws("glass", "rule")
+def _():
+    x, y = grid(96, 6)
+    return over(empty(96, 6), colour("#86683a"), inside(np.abs(y - 3) - .55) * np.clip(np.minimum(x, 96 - x) / 22, 0, 1) * .9)
 
 
 def make(job):
