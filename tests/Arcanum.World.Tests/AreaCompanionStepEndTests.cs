@@ -14,6 +14,8 @@ namespace Arcanum.World.Tests;
 [TestClass]
 public sealed class AreaCompanionStepEndTests
 {
+    // Frames of 8 to 50 ms in turn.
+    private const int Uneven = 0;
     private static readonly CellCoord Start = new(10, 20), Hero = new(30, 20);
     private static readonly AreaChart Chart = new(0, 0, new(0, 0), "TEST");
 
@@ -24,6 +26,7 @@ public sealed class AreaCompanionStepEndTests
         public bool Step(string entity, CellCoord next, bool running, bool sneaking = false, bool passesCritters = false)
         {
             walk.Given.Add((next, walk.Body.Grid.State.Phase == MovementPhase.Settled, walk.Body.Grid.State.CommittedCell, walk.Points()));
+            walk.Begun = true;
             return body.Step(entity, next, running, sneaking, passesCritters);
         }
         public int StepRest(string entity) => body.StepRest(entity);
@@ -44,6 +47,7 @@ public sealed class AreaCompanionStepEndTests
     private sealed class Walk
     {
         private readonly int _frameMs;
+        private int _frame;
         private readonly FrameStep _frames;
         private readonly MovementState _pc;
         private long _ms;
@@ -58,10 +62,11 @@ public sealed class AreaCompanionStepEndTests
                 Group = AreaCompanionGroup.Create([template], scene.Steps, Chart, session, new(1), SimulationTime.At(0));
                 return scene with
                 {
+                    Traps = () => { Touch("trap"); return null; },
                     Shared = scene.Shared with
                     {
                         Companions = () => [(Body.Entity, Body.Key, Body.Grid.State.CommittedCell)], Followers = new Watched(this, new AreaAiFollowers(Group, () => Group, Chart)),
-                        DoorWorld = () => { DoorsAsked.Add((Body.Grid.State.Phase == MovementPhase.Settled, Body.Grid.State.CommittedCell)); return null; },
+                        DoorWorld = () => { Touch("door"); return null; },
                     },
                 };
             });
@@ -78,9 +83,13 @@ public sealed class AreaCompanionStepEndTests
         public AreaCompanion Body => Group.Companions.Single();
         public CellCoord? IcyAt { get; set; }
         public List<(CellCoord Next, bool Settled, CellCoord From, int Points)> Given { get; } = [];
-        public List<(bool Settled, CellCoord At)> DoorsAsked { get; } = [];
+        // What the walk asks of the next tile before its step begins.
+        public List<(string What, bool Settled, CellCoord At)> Touched { get; } = [];
+        private void Touch(string what) { if (!Begun) Touched.Add((what, Body.Grid.State.Phase == MovementPhase.Settled, Body.Grid.State.CommittedCell)); }
+        public bool Begun { get; set; }
         public List<CellCoord> Asked { get; } = [];
         public List<MovementEvent> Events { get; } = [];
+        public int StoodBetween { get; private set; }
         public int Points() => Scene.Session.QueryCombatRound()?.ActionPoints ?? 0;
         public bool Falls => Scene.Session.QueryGoals().RunsOf(Scene.Npc).Any(run => run.Bottom.Goal == GoalType.KnockDown);
         public bool Walks => Scene.Session.QueryGoals().RunsOf(Scene.Npc).Any(run => run.Bottom.Goal == GoalType.RunToTile);
@@ -104,9 +113,12 @@ public sealed class AreaCompanionStepEndTests
         public void Frame()
         {
             var before = _ms;
-            _frames.AdvanceHost(_frameMs);
-            _ms += _frameMs;
+            Begun = false;
+            var length = _frameMs == Uneven ? new[] { 16, 33, 8, 50, 21 }[_frame++ % 5] : _frameMs;
+            _frames.AdvanceHost(length);
+            _ms += length;
             foreach (var (_, advance) in Group.Drive(Scene.Session, _pc, SimulationTime.At(before, 1000), heldOnly: true)) Events.AddRange(advance.Movement.Events);
+            if (Walks && Given.Count > 1 && Body.Grid.State.Phase == MovementPhase.Settled) StoodBetween++;
         }
 
         public void Frames(Func<bool> done)
@@ -117,7 +129,7 @@ public sealed class AreaCompanionStepEndTests
     }
 
     [TestMethod]
-    [DataRow(7), DataRow(16), DataRow(50), DataRow(90)]
+    [DataRow(7), DataRow(16), DataRow(50), DataRow(90), DataRow(Uneven)]
     public void Each_tile_is_begun_from_the_centre_of_the_last_one_and_the_pace_stays(int frameMs)
     {
         var walk = new Walk(frameMs);
@@ -127,19 +139,20 @@ public sealed class AreaCompanionStepEndTests
         Assert.AreEqual(new CellCoord(18, 20), walk.Body.Grid.State.CommittedCell);
         Assert.AreEqual(8, walk.Given.Count);
         Assert.IsTrue(walk.Given.All(step => step.Settled && step.Next.X == step.From.X + 1), string.Join(" ", walk.Given));
-        Assert.IsTrue(walk.DoorsAsked.Count > 0 && walk.DoorsAsked.All(ask => ask.Settled), "no door is asked about from the middle of a step");
+        Assert.AreEqual(0, walk.StoodBetween, "no frame draws it standing between two steps");
+        Assert.IsTrue(walk.Touched.Any(ask => ask.What == "door") && walk.Touched.Any(ask => ask.What == "trap") && walk.Touched.All(ask => ask.Settled), "no door or trap is asked about from the middle of a step");
         CollectionAssert.AreEqual(Enumerable.Range(11, 8).Select(x => new CellCoord(x, 20)).ToArray(), walk.Asked, "each tile asks once whether it slips");
         var (first, last) = (walk.Events.First(e => e.Kind == MovementEventKind.StepStarted), walk.Events.Last(e => e.Kind == MovementEventKind.CenterArrived));
         Assert.AreEqual(8, walk.Events.Count(e => e.Kind == MovementEventKind.CenterArrived), "every step's end is told");
         var took = Ms(last.Time) - Ms(first.Time);
         var steps = 8 * Ms(new(first.Assessment!.Duration!.Value.Value));
-        Assert.IsTrue(Math.Abs(took - steps) <= frameMs, $"{took} ms for {steps} ms of steps");
+        Assert.IsTrue(Math.Abs(took - steps) <= (frameMs == Uneven ? 50 : frameMs), $"{took} ms for {steps} ms of steps");
     }
 
     private static double Ms(SimulationTime time) => (double)time.Value.Numerator * 1000 / (double)time.Value.Denominator;
 
     [TestMethod]
-    [DataRow(7), DataRow(16), DataRow(50), DataRow(90)]
+    [DataRow(7), DataRow(16), DataRow(50), DataRow(90), DataRow(Uneven)]
     public void One_that_slips_pays_only_the_tiles_it_walked(int frameMs)
     {
         var walk = new Walk(frameMs, round: true) { IcyAt = new(13, 20) };
@@ -152,7 +165,7 @@ public sealed class AreaCompanionStepEndTests
         var cost = points - walk.Given[0].Points;
         Assert.IsTrue(cost > 0, "a tile costs points");
         Assert.AreEqual(points - 3 * cost, walk.Points(), "the tile after the ice is not paid");
-        Assert.IsFalse(walk.DoorsAsked.Any(ask => ask.At == walk.IcyAt), "nor is its door asked about");
+        Assert.IsFalse(walk.Touched.Any(ask => ask.At == walk.IcyAt), "nor is its door or its trap asked about");
     }
 
     // The host takes the companion over in the middle of a step of another walk: the run waits once for the rest of that step.
@@ -173,5 +186,26 @@ public sealed class AreaCompanionStepEndTests
         var (first, last) = (walk.Events.First(e => e.Kind == MovementEventKind.StepStarted), walk.Events.Last(e => e.Kind == MovementEventKind.CenterArrived));
         var (took, steps) = (Ms(last.Time) - Ms(first.Time), 6 * Ms(new(first.Assessment!.Duration!.Value.Value)));
         Assert.IsTrue(Math.Abs(took - steps) <= frameMs, $"{took} ms for {steps} ms of steps");
+    }
+
+    // In the first half of its step the body still counts on the tile it leaves, so the run's first tile is the one it walks to already, or lies behind it.
+    [TestMethod]
+    [DataRow(7, 16), DataRow(16, 16), DataRow(50, 16), DataRow(7, 5), DataRow(16, 5), DataRow(50, 5)]
+    public void A_walk_begun_in_the_first_half_of_a_step_neither_stands_still_nor_ends(int frameMs, int goal)
+    {
+        var walk = new Walk(frameMs);
+        Assert.IsTrue(walk.Group.StepTo(walk.Scene.Npc, new(11, 20), running: false));
+        walk.Group.HeldByAi = _ => true;
+        walk.Frames(() => walk.Body.Grid.State.Phase == MovementPhase.OutboundBeforeEntry);
+        walk.Group.HeldByAi = walk.Scene.Host.Holds;
+        walk.Order(new(goal, 20));
+        walk.Frames(() => walk.Given.Count > 0 && !walk.Walks);
+        walk.Frames(() => walk.Body.Grid.State.Phase == MovementPhase.Settled);
+        Assert.AreEqual(new CellCoord(goal, 20), walk.Body.Grid.State.CommittedCell, string.Join(" ", walk.Given));
+        Assert.IsTrue(walk.Given.Skip(1).All(step => step.Settled && Math.Abs(step.Next.X - step.From.X) == 1), string.Join(" ", walk.Given));
+        var (first, last) = (walk.Events.First(e => e.Kind == MovementEventKind.StepStarted), walk.Events.Last(e => e.Kind == MovementEventKind.CenterArrived));
+        // There: six tiles. Back: to 11 first, then six tiles.
+        var (took, steps) = (Ms(last.Time) - Ms(first.Time), (goal == 16 ? 6 : 7) * Ms(new(first.Assessment!.Duration!.Value.Value)));
+        Assert.IsTrue(took >= steps - 1 && took <= steps + 3 * frameMs, $"{took} ms for {steps} ms of steps");
     }
 }

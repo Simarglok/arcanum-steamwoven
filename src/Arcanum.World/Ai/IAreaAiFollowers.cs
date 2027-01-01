@@ -20,8 +20,8 @@ public interface IAreaAiFollowers
     bool Step(string entity, CellCoord next, bool running, bool sneaking = false, bool passesCritters = false);
     /// <summary>The milliseconds the companion's body still needs to the centre its step under way ends at; 0 when it stands.</summary>
     int StepRest(string entity) => 0;
-    /// <summary>Walks the companion's body to the centre its step under way ends at, where it may slip (<see cref="AreaGridSession.Slips"/>), and lets the next step begin at that very time. False while the step last given has not
-    /// begun, since the body was not driven after it.</summary>
+    /// <summary>Walks the companion's body to the centre its step under way ends at, where it may slip (<see cref="AreaGridSession.Slips"/>), and lets the next step begin at that very time. False while the body is
+    /// still on its way to the tile last given: it was not driven since, or takes one more step to it.</summary>
     bool EndStep(string entity) => true;
     /// <summary>Turns the companion toward the world cell <paramref name="toward"/>.</summary>
     void Face(string entity, CellCoord toward);

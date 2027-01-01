@@ -281,6 +281,8 @@ public sealed class AreaCompanion
     public bool AiSneaking { get; internal set; }
     /// <summary>The grid's time when the AI host gave its last step.</summary>
     internal SimulationTime? StepGivenAt { get; set; }
+    /// <summary>The grid's time at the centre <see cref="AreaCompanionGroup.EndStep"/> last walked it to, until the next step begins there.</summary>
+    internal SimulationTime? StepEndedAt { get; set; }
     /// <summary>ARC-RENDER-2564 (0x42EDC0): the follow decision's run is not permitted, so it walks: the concealment flag is set and the prowling training is below master, or (ARC-COMBAT-5726, 0x42B940) the encumbrance level is 4 or more.
     /// Set at each <see cref="AreaCompanionGroup.Drive"/>.</summary>
     public bool RunRefused { get; internal set; }
@@ -578,9 +580,20 @@ public sealed class AreaCompanionGroup
         {
             // ARC-AI-3908 (ledger LR12): the step is given as it is (the AI host planned the path), since a goal planned onto a living critter is refused.
             var from = state.Phase == MovementPhase.Settled || state.Segment is not { } segment ? state.CommittedCell : state.Phase == MovementPhase.Returning ? segment.From : segment.To;
-            if (companion.Follow.GiveStep(from, next, state.Time)) return true;
+            if (companion.Follow.GiveStep(from, next, state.Time)) return Began(companion);
         }
-        return companion.Follow.WalkTo(next, state.Time);
+        return companion.Follow.WalkTo(next, state.Time) && Began(companion);
+    }
+
+    // A step given at the centre a step was just walked to (EndStep) begins there and then: that centre may lie ahead of this frame's drive, and a body that waited there for the next one would be drawn standing between two steps.
+    private bool Began(AreaCompanion companion)
+    {
+        var at = companion.Grid.State.Time;
+        if (companion.StepEndedAt != at) return true;
+        companion.StepEndedAt = null;
+        companion.LastUpdate = new(companion.AiRunning ? FollowAction.Run : FollowAction.Walk, null);
+        Walk(companion, at, held: true, _ended);
+        return true;
     }
 
     /// <summary>The milliseconds the companion's step under way still takes from its grid's time; 0 when it stands or is not here.</summary>
@@ -596,7 +609,7 @@ public sealed class AreaCompanionGroup
 
     /// <summary>
     /// The AI host's walk goes on from the centre of the tile (the original does everything of a tile's end there, in one update, ledger R7002-1): the companion's body, which the frame drives after the host's goals, is walked to the end of its step
-    /// first. So it slips there before the next tile is paid, its door opened or its trap met, and its next step begins at that same time. False while the step given last has not begun: no drive has come since.
+    /// first. So it slips there before the next tile is paid, its door opened or its trap met, and its next step begins at that same time. False while the body is still on its way to the tile given last: no drive has come since, or it takes another step to it (it had set out the other way).
     /// </summary>
     public bool EndStep(string entity)
     {
@@ -604,7 +617,9 @@ public sealed class AreaCompanionGroup
         var state = companion.Grid.State;
         if (state.Segment is not { } segment) return companion.StepGivenAt != state.Time || !companion.Follow.Ordered || companion.Follow.Route.Status != RouteFollowStatus.Following;
         Walk(companion, segment.EndTime, held: true, _ended);
+        if (companion.Grid.State.Phase != MovementPhase.Settled) return false;
         companion.Grid.Reopen();
+        companion.StepEndedAt = companion.Grid.State.Time;
         return true;
     }
 
