@@ -32,6 +32,7 @@ public sealed class PadChoicePageTests
         private PadWorldTarget? Shown() => Choice.Aim.None ? null : new(Choice.Aim.Thing?.Key ?? Key(99), Choice.Aim.Thing?.Name ?? "The ground", Lines, new(930, 460, 60, 130), new(910, 560, 100, 50)) { Ringed = Ringed };
         public IReadOnlyList<PadBox> KeepInView => [];
         public PadBox Free => new(96, 54, 1728, 912);
+        public IReadOnlyList<PadBox> Hud => TestLook.Hud;
         public GlyphFamily Family => TestLook.Family;
         public double Measure(string text, double size, bool heavy) => text.Length * size * .5 * TestLook.Now.Text;
         public PadLook Look => TestLook.Now;

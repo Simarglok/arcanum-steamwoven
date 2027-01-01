@@ -332,7 +332,7 @@ public partial class AreaMainMenuPanel : CanvasLayer
         _hero.Text = browser ? hero : "";
         var hidden = menu.HiddenNotes;
         _note.Text = hidden.Count == 0 ? "" : "Not offered: " + string.Join("; ", hidden);
-        _notice.Text = menu.Notice ?? "";
+        _notice.Text = menu.Told ?? "";
         _noteScreen.Visible = art;
         // ARC-UI-058: outside the original's screen the window is black, as the original's 800 × 600 screen has no margin.
         _backdrop.Color = art ? Colors.Black : DiagnosticBackdrop;
@@ -341,7 +341,7 @@ public partial class AreaMainMenuPanel : CanvasLayer
         // The refusal of a missing name is written there too, once a press; the project's own notes stay at the top.
         _message.StandUnder(shopWindow || newCharacter || premade ? menu.Window : null);
         if (menu.TakeNameRefusal() is { } refusal && newCharacter) _message.Write(refusal);
-        _artNote.SetText(art && !(newCharacter && menu.NameRefused) ? menu.Notice ?? "" : "", NoteColour);
+        _artNote.SetText(art && !(newCharacter && menu.NameRefused) ? menu.Told ?? "" : "", NoteColour);
         _hint.Text = (browser ? "Previous/Next browse the pre-made heroes, Start begins a new game with that hero, Escape or Back goes back"
                 : shopping ? "the kit the shop made for the character (the original's item_generate_inventory); Accept or Return starts the game "
                     + "with it, Back or Escape returns to the character editor, where every point is still free; item names from the game when loaded"

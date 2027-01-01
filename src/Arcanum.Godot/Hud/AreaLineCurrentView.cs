@@ -72,7 +72,7 @@ internal sealed partial class AreaLineCurrentView : Control
     public AreaLineCurrentView() => (Name, MouseFilter, Material, Visible) = ("Current", MouseFilterEnum.Ignore, _material, false);
 
     /// <param name="end">The line's right end now, and where it is full, units of the strip.</param>
-    internal void Beat(double now, double delta, StripLineRun run, float from, float end, float full, float scale, int power)
+    internal void Beat(double now, double delta, IStripRun run, float from, float end, float full, float scale, int power)
     {
         Visible = power > 0 && (run.Line > 0 || run.Moving);
         _grows = run.Growing ? Math.Min(_grows + delta / 0.08, 1) : Math.Max(_grows - delta / 0.25, 0);
@@ -88,5 +88,10 @@ internal sealed partial class AreaLineCurrentView : Control
         _material.SetShaderParameter(SinceName, (float)Math.Min(run.SinceEnd, 100));
     }
 
-    public override void _Draw() => DrawRect(new Rect2(204, 37, 398, 20), Colors.White);
+    private Rect2 _field = new(204, 37, 398, 20);
+
+    /// <summary>The place the light is drawn in, around the line, in units of the strip.</summary>
+    internal Rect2 Field { get => _field; set { _field = value; QueueRedraw(); } }
+
+    public override void _Draw() => DrawRect(_field, Colors.White);
 }

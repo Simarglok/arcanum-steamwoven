@@ -31,6 +31,7 @@ public partial class TerrainViewerApp
     private ObjectMark? _gameClockSession;
     private readonly AreaClockDateOrder _clockDateOrder = AreaClockText.OrderOf(AreaClockText.SystemDatePattern());
     internal AreaClockDateOrder? ClockDateOrderForSelfTest { get; set; }
+    private protected AreaClockDateOrder ClockDateOrder => ClockDateOrderForSelfTest ?? _clockDateOrder;
     internal string? ClockLineForSelfTest { get; private protected set; }
 
     /// <summary>ARC-UI-1120: the interface is on (the original's toggle 0x64C67C clear, 0x5578C0): the bars play with a session, whatever window is open over
@@ -172,7 +173,7 @@ public partial class TerrainViewerApp
         if (_areaSession is not { } session || _gameBarContent is not { } content) return;
         var snapshot = session.QueryClockSnapshot();
         var line = AreaClockText.Line(content.Texts.Text(AreaClockLayout.TimeMessage), content.Texts.Text(AreaClockLayout.DateMessage),
-            snapshot.GameTimestampMs, snapshot.ProfileBinding.StartYear, ClockDateOrderForSelfTest ?? _clockDateOrder);
+            snapshot.GameTimestampMs, snapshot.ProfileBinding.StartYear, ClockDateOrder);
         ClockLineForSelfTest = line;
         PostMessage(AreaMessageEntry.Text(AreaMessageKind.Hover, line), "clock", ofPointer: true);
     }

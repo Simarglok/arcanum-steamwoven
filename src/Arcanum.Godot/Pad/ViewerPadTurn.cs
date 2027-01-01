@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Arcanum.Data.Area;
+using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session.Launcher;
 using Arcanum.Simulation.Combat;
@@ -54,6 +55,8 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     private (object Session, (long X, long Y) Hero, int Points, long Turn, bool Walks, int? Blow)? _reachFor;
     private double _plannedAt, _now, _goesUntil;
     private bool _mayLeave;
+    // How long others had the turn in this fight: by that their lights run.
+    private double _others;
     private PadTurn? _turn;
     private PadTurnSearch? _search;
     // The last one that was found: it stands while another is searched for the same place in the same turn.
@@ -66,6 +69,7 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     internal PadTurnChoice Choice => _made ??= new(this);
 
     public PadTurnView? View { get; private set; }
+    public PadTurnLamps? Lamps { get; private set; }
 
     /// <summary>A round runs, whoever acts.</summary>
     public bool InRound => client.Combat.InRound;
@@ -122,6 +126,7 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     {
         var passed = Math.Clamp(now - _now, 0, .1);
         _now = now;
+        Light(passed);
         if (!plays || !Acts || scene.Session is not { } session || session.QueryCombatRound() is not { } round || game.ActorCell() is not { } hero) { Rest(); return; }
         if (world.Meant is { } meant)
         {
@@ -136,10 +141,18 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
         if (_plannedFor != stamp || Math.Abs(now - _plannedAt) >= AskAgain) { (_plannedFor, _plannedAt, _mayLeave) = (stamp, now, client.MayLeaveCombat); Choice.Plan(_turn); }
         Search((session, hero, round.ActionPoints, round.Turn, Choice.Walks, _turn.BlowCost(client.ThrowsWeapon)));
         Show(round.ActionPoints, hero);
+        Lamps = new(round.ActionPoints, View!.Takes);
+    }
+
+    private void Light(double passed)
+    {
+        if (!InRound || scene.Session is not { } session || session.QueryCombatRound() is not { } round) { (Lamps, _others) = (null, 0); return; }
+        if (!round.Actor.IsHero) _others += passed;
+        Lamps = round.Actor.IsHero ? new(round.ActionPoints, 0) : new(0, 0, ActionPointRules.CueIndex((long)(_others * 1000)));
     }
 
     /// <summary>The map is left: nothing of it is held.</summary>
-    public void Clear() { Rest(); Choice.Clear(); _living = null; _marks?.Clear(); }
+    public void Clear() { Rest(); Lamps = null; Choice.Clear(); _living = null; _marks?.Clear(); }
 
     // The marker does not outlast the hero's own act: it begins with him again.
     private void Rest()
@@ -213,13 +226,13 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
         IReadOnlyList<(string, string)> lines = plan is null ? [] : PadTurnWords.Lines(plan, aims ? Choice.Part : null);
         // The plan tells the chance of the aimed blow from where it is struck, the hover window that of this place: then only the plan's stands.
         var target = world.Target is { } thing ? thing with { Lines = [.. lines, .. thing.Lines.Where(line => lines.All(own => own.Item1 != line.Text))] } : new PadWorldTarget(default, string.Empty, lines, ground, ground);
-        var takes = Math.Min(points, last is not null ? Choice.NearerTakes : plan is null ? 0 : plan.WayCost + plan.BlowCost);
+        var takes = last is not null ? Choice.NearerTakes : plan is null ? 0 : plan.WayCost + plan.BlowCost;
         View = new(points, Choice.Word, target)
         {
             OnGround = world.Target is null, AtHero = world.Target is null && Choice.Marker is null, Takes = takes,
             Marks = new()
             {
-                Reach = _reach, Way = WayOf(plan, world.ChartCell(hero), last ?? plan?.Walked ?? 0), Points = new(points, takes),
+                Reach = _reach, Way = WayOf(plan, world.ChartCell(hero), last ?? plan?.Walked ?? 0), Points = new(points, Math.Min(points, takes)),
                 Target = world.Meant is { } meant ? new(meant.Thing.Name, world.ChartCell(meant.Thing.Cell), attacks, PadChance.Text(plan?.Chance)) : null,
             },
             Foes = Foes().Any(foe => foe.Key != world.Target?.Key), Aims = aims, MayLeave = _mayLeave, Attacks = attacks && Choice.MayAct && Choice.Word.Acts,

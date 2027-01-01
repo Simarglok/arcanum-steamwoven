@@ -297,11 +297,20 @@ internal sealed class ViewerPad
         ObservePad(input);
     }
 
+    // Before anything is laid out with it, so that no part of a frame has the colours of the other theme.
+    private void FollowTheme()
+    {
+        if (!PadKitFiles.Follow(Controllers.Settings.Preferences.Theme)) return;
+        _client.MenuThemeChanged();
+        if (_parts.Count > 0) _parts.Fit(PadPicture.Place(_client.ViewSize.X, _client.ViewSize.Y).Scale);
+    }
+
     /// <summary>Once a frame: a device change that stood for the hysteresis shows, and the prompt line follows the device in hand.</summary>
     internal void SyncControllerPrompts()
     {
         var controllers = Controllers;
         controllers.Update(ControllerNow);
+        FollowTheme();
         // The parts are ready before the first press, so taking the pad in hand does not wait for them.
         if (_parts.Count == 0 && ConnectedPads.Ids.Length > 0) _parts.Fit(PadPicture.Place(_client.ViewSize.X, _client.ViewSize.Y).Scale, ahead: true);
         _window.Update(Plays, ControllerNow);
@@ -312,6 +321,8 @@ internal sealed class ViewerPad
         if (_client.Talk is { } talk) talk.StandsBack = Plays && (!talk.IsOpen || Layers.Layers[0] is PadTalkPage);
         if (_pages.Reading is { } document) document.StandsBack = Plays && (!document.IsOpen || Layers.Layers[0] is PadReadingPage { ShowsPicture: false });
         if (controllers.PauseChanged(PadPauseHeld && !_client.WorldMenuPause) is { } paused) _client.RecordPadPause(paused);
+        // A press of this frame may have chosen another one.
+        FollowTheme();
         var text = ShowCanvas() ? string.Empty : LayerPrompts();
         PlacePromptStrip();
         // The fonts are read once a module and only when a strip shows (a start with the mouse in hand reads nothing).
@@ -521,7 +532,8 @@ internal sealed class ViewerPad
         Canvas?.InGame(Arcanum.World.ObjectMark.Of(_scene.Session));
         var near = Plays && (Layers.Top == _worldPage || Layers.Top == _turnPage);
         if (Plays) _bar.Empty.Step(Controllers.Settings.Preferences.EmptySlots, _scene.Session is { } session ? Arcanum.World.ObjectMark.Of(session) : null, _bar.Slots, Layers.Screen, Layers.Top.Layer.Id, near && _bar.NearShown && Hud.Stands, ControllerNow);
-        Hud.Sync(Plays, Layers, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke(), near ? NearSlots() : [], _bar.Empty.Strength, Controllers.PadFamily, Look);
+        Hud.Sync(Plays, Layers, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke(), near ? NearSlots() : [], _bar.Empty.Strength, Controllers.PadFamily, Look,
+            Turn.Lamps is { Cue: null } own && _choice.View is not null ? own with { Takes = _choice.Points } : Turn.Lamps);
         _talk.LiftWorld(Plays, shows && Layers.Layers[0] is PadTalkPage);
         (Layers.LineFrom, Layers.LineRaise) = (Hud.LineEnd(Look), Hud.Stands ? Look.Raise : 0);
         if (shows) { EnsureCanvas().Below = Hud.Stands ? Hud.Canvas : null; Canvas!.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1); }

@@ -71,6 +71,7 @@ public partial class TerrainViewerApp
     {
         if (_mainMenu is not { Window: AreaMenuWindow.Options } menu) return;
         menu.OptionsTexts = OptionsTexts();
+        (menu.OptionsTexts.DeviceTells, menu.OptionsTexts.ThemeNow) = (PadKitFiles.Mode.Tells, PadKitFiles.Theme);
         menu.SetOptions(CurrentGameOptions());
     }
 

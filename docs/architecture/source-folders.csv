@@ -641,6 +641,7 @@ Godot,PadFightDrawer.cs,Pad
 Godot,PadFont.cs,Pad
 Godot,PadKitFiles.cs,Pad
 Godot,PadKitPictures.cs,Pad
+Godot,PadStripLight.cs,Pad
 Godot,PadThingPictures.cs,Pad
 Godot,PassabilityOverlayLayer.cs,Diagnostics
 Godot,PortraitHd.cs,Hd
@@ -649,6 +650,7 @@ Godot,SelfTestLists.cs,Diagnostics
 Godot,SpellTargeting.cs,Magic
 Godot,StartupCover.cs,Movies
 Godot,Steamwoven*.cs,Hd
+Godot,SystemTheme.cs,Pad
 Godot,TerminationSignal.cs,Launcher
 Godot,TerrainCameraController.cs,Rendering
 Godot,TerrainCanvas*.cs,Rendering

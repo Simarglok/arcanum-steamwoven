@@ -55,9 +55,10 @@ public sealed class PadTargetPlate
             if (lines > 0)
             {
                 var panel = new PadBox(Math.Round(box.CentreX - lines / 2), y + top, lines, target.Lines.Count * pitch + 12);
-                elements.Add(new("look", PadElementKind.Panel, panel));
+                // A number has the ink of the words. However many lines it has: the corners of a panel would lie under the texts.
+                elements.Add(new("look", PadElementKind.Panel, panel) { Role = "plate" });
                 for (var i = 0; i < target.Lines.Count; i++)
-                    elements.Add(new("line " + (i + 1), PadElementKind.Label, new(panel.X + Side, panel.Y + 6 + i * pitch, lines - 2 * Side, pitch), target.Lines[i].Text, LineSize) { Detail = target.Lines[i].Detail });
+                    elements.Add(new("line " + (i + 1), PadElementKind.Label, new(panel.X + Side, panel.Y + 6 + i * pitch, lines - 2 * Side, pitch), target.Lines[i].Text, LineSize) { Detail = target.Lines[i].Detail, Role = "number" });
             }
             return elements;
         }
