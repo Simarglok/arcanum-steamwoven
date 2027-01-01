@@ -53,7 +53,8 @@ public sealed class BugReportTests
             "ERROR: cannot open /home/deck/Games/Arcanum Steamwoven/ffmpeg/ffmpeg (io) at Play (Movie.cs:7)",
             "ERROR: no voice for \"Welcome, stranger. What brings you here?\" in line 12",
             "ERROR: cannot read /run/media/mmcblk0p1/steamapps/common/Arcanum/arcanum1.dat", "ERROR: cannot read /run/media/Anna Smith/My card/x.dat",
-            @"ERROR: C:\Users\Anna Smith\AppData\x.log is locked", "ERROR: \"Anna said", "ERROR: twice", "ERROR: twice",
+            @"ERROR: C:\Users\Anna Smith\AppData\x.log is locked", "ERROR: \"Anna said",
+            "ERROR: no line 'Don't go, stranger.' (x)", "ERROR: can't play 'Welcome", "ERROR: Could not find file '/home/deck/Games/x.dat'.", "ERROR: twice", "ERROR: twice",
         };
         string Short(params string[] texts) => BugReportShort.Compose(new("main 1a2b · 2027-01-01", "SteamOS 3.7, x86_64", "Valve Jupiter", "1280x800", "vulkan", "60"),
             [Line(BugReportLineKind.Log, "a log line"), .. texts.Select(text => Line(BugReportLineKind.Error, text)), Line(BugReportLineKind.Event, "dialog Virgil")],
@@ -63,6 +64,9 @@ public sealed class BugReportTests
         StringAssert.Contains(whole, "- ERROR: cannot open <game>/ffmpeg/ffmpeg (io) at Play (Movie.cs:7)\n");
         StringAssert.Contains(whole, "/common/Arcanum/arcanum1.dat");
         StringAssert.Contains(whole, "- ERROR: no voice for \"...\" in line 12\n");
+        StringAssert.Contains(whole, "- ERROR: no line '...' (x)\n");
+        StringAssert.Contains(whole, "- ERROR: can't play '...'\n");
+        StringAssert.Contains(whole, "- ERROR: Could not find file '~/Games/x.dat'.\n");
         Assert.AreEqual("Build: main 1a2b · 2027-01-01\nSystem: SteamOS 3.7, x86_64\nDevice: Valve Jupiter\nScreen: 1280x800\nDrawing driver: vulkan\nFrame rate: 60\nLast errors: none\n", Short());
         var last = Short(errors);
         Assert.AreEqual(BugReportShort.MaxErrors, last.Split('\n').Count(line => line.StartsWith("- ", StringComparison.Ordinal)));

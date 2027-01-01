@@ -30,12 +30,15 @@ public static partial class BugReportShort
         foreach (var (label, value) in new[] { ("Build", facts.Build), ("System", facts.System), ("Device", facts.Device), ("Screen", facts.Screen),
             ("Drawing driver", facts.Driver), ("Frame rate", facts.FrameRate) })
             if (BugReportLog.Clean(Nameless(value, known), MaxFactChars) is { Length: > 0 } text) builder.Append(label).Append(": ").Append(text).Append('\n');
-        var errors = log.Where(line => line.Kind == BugReportLineKind.Error).Select(line => BugReportLog.Clean(Nameless(Quoted().Replace(line.Text, "\"...\""), known), MaxErrorChars))
+        var errors = log.Where(line => line.Kind == BugReportLineKind.Error).Select(line => BugReportLog.Clean(Nameless(Textless(line.Text), known), MaxErrorChars))
             .GroupBy(text => text, StringComparer.Ordinal).Select(group => group.Count() == 1 ? group.Key : $"{group.Key} (x{group.Count()})").ToArray();
         builder.Append("Last errors: ").Append(errors.Length == 0 ? "none\n" : "\n");
         foreach (var error in errors.TakeLast(MaxErrors)) builder.Append("- ").Append(error).Append('\n');
         return builder.ToString();
     }
+
+    /// <summary>Without what stands in quotes. A path in single quotes stays, as .NET and the engine write the file they could not open; an apostrophe inside a word opens nothing.</summary>
+    private static string Textless(string text) => SingleQuoted().Replace(Quoted().Replace(text, "\"...\""), match => PathStart().IsMatch(match.Value) ? match.Value : "'...'");
 
     private static string Nameless(string text, IReadOnlyList<(string Path, string Word)> known)
     {
@@ -48,6 +51,12 @@ public static partial class BugReportShort
     // A quote that is never closed (the line was cut) hides the rest.
     [GeneratedRegex("\"[^\"]*(?:\"|$)|\u201C[^\u201D]*(?:\u201D|$)|\u00AB[^\u00BB]*(?:\u00BB|$)", RegexOptions.CultureInvariant)]
     private static partial Regex Quoted();
+
+    [GeneratedRegex(@"(?<=^|[\s(=:\[])'(?:(?!'(?:$|[\s).,;:|\]])).)*(?:'|$)", RegexOptions.CultureInvariant)]
+    private static partial Regex SingleQuoted();
+
+    [GeneratedRegex(@"^'(?:/|\\\\|[A-Za-z]:[\\/]|[a-z]+://)", RegexOptions.CultureInvariant)]
+    private static partial Regex PathStart();
 
     // The folder of a person, or a disk or card with a name of its own, up to the next separator; a name may hold spaces.
     [GeneratedRegex(@"(?:/(?:Users|home)|/(?:run/)?media(?:/[^/\r\n:""']+(?=/))?|/mnt|/Volumes|[A-Za-z]:[\\/]{1,2}Users)[\\/]{1,2}[^\\/\r\n:""']+", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]

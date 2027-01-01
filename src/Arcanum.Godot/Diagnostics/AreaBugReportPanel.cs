@@ -55,8 +55,8 @@ public partial class AreaBugReportPanel : CanvasLayer
             Modulate = new Color(.3f, .3f, .3f), AutowrapMode = TextServer.AutowrapMode.WordSmart,
             Text = "What went wrong? Send writes a report folder with your text, a screenshot taken when you pressed Ctrl+B, the last 120 seconds " +
                 "of the log and a save of that moment. Ctrl+Enter sends, Escape cancels.\n" +
-                "That folder holds pictures and texts of the original game: never post it in public. Copy short text takes the build, the device, the screen, the " +
-                "driver, the frame rate and the last errors, which you may post.",
+                "That folder holds pictures and texts of the original game: never post it in public. The button \"Copy short text\" copies only the build, " +
+                "the device, the screen, the driver, the frame rate and the last errors: that you may post.",
         };
         _text = new TextEdit
         {
