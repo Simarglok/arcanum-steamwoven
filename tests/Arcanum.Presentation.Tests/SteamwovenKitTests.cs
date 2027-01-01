@@ -1646,6 +1646,27 @@ public sealed class SteamwovenKitTests
     }
 
     [TestMethod]
+    public void A_set_of_schema_2_says_which_parts_are_webp()
+    {
+        var root = Folder();
+        try
+        {
+            static string Part(string id, string more) => $$"""{"id":"{{id}}","master":{"size":[60,60],"sha256":"x"},"size":[30,30]{{more}}}""";
+            WriteSet(root, SteamwovenStep.Half, string.Join(",", Part("a", ""), Part("b", ""","format":"webp" """), Part("c", ""","format":"webp" """), Part("d", ""","format":"jpg" """), Part("e", ""","format":7""")), "a", "c", "d", "e");
+            var directory = System.IO.Path.Combine(root, "x1-2");
+            var manifest = System.IO.Path.Combine(directory, "manifest.json");
+            File.WriteAllBytes(System.IO.Path.Combine(directory, "b.webp"), [0]);
+            Assert.IsFalse(SteamwovenKitSet.Read(root, SteamwovenStep.Half, out _)!.Has("b"), "schema 1 has PNG parts only");
+            File.WriteAllText(manifest, File.ReadAllText(manifest).Replace("\"schema\":1", "\"schema\":2"));
+            var set = SteamwovenKitSet.Read(root, SteamwovenStep.Half, out _)!;
+            CollectionAssert.AreEquivalent(new[] { "a", "b" }, set.Ids.ToArray());
+            CollectionAssert.AreEquivalent(new[] { "c", "d", "e" }, set.LeftOut.ToArray(), "a WebP that is not there, and formats nobody knows");
+            Assert.AreEqual((System.IO.Path.Combine(directory, "a.png"), System.IO.Path.Combine(directory, "b.webp")), (set.PathOf("a"), set.PathOf("b")));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [TestMethod]
     public void A_set_of_another_step_a_missing_or_a_broken_manifest_reads_as_no_set()
     {
         var root = Folder();
@@ -1659,7 +1680,7 @@ public sealed class SteamwovenKitTests
             Assert.IsNull(SteamwovenKitSet.Read(root, SteamwovenStep.Third, out var other)); StringAssert.Contains(other, "not the set of this step");
             File.WriteAllText(System.IO.Path.Combine(root, "x1-2", "manifest.json"), "{not json");
             Assert.IsNull(SteamwovenKitSet.Read(root, SteamwovenStep.Half, out var broken)); StringAssert.Contains(broken, "does not parse");
-            File.WriteAllText(System.IO.Path.Combine(root, "x1-2", "manifest.json"), """{"schema":2,"parts":[]}""");
+            File.WriteAllText(System.IO.Path.Combine(root, "x1-2", "manifest.json"), """{"schema":3,"parts":[]}""");
             Assert.IsNull(SteamwovenKitSet.Read(root, SteamwovenStep.Half, out var schema)); StringAssert.Contains(schema, "schema 1");
         }
         finally { Directory.Delete(root, true); }

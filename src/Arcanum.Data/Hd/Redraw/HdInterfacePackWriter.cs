@@ -64,7 +64,8 @@ public static class HdInterfacePackWriter
             {
                 var opened = HdPack.Open(directory);
                 if (opened.Status != HdPackOpenStatus.Opened) return new(HdInterfaceWriteStatus.InvalidPack, 0, 0, $"{opened.Status} {opened.Detail}");
-                if (opened.Pack!.Scale != scale) return new(HdInterfaceWriteStatus.RecipeConflict, 0, 0, $"pack scale {opened.Pack.Scale} differs from {scale}");
+                if (opened.Pack!.Schema != 1) return new(HdInterfaceWriteStatus.InvalidPack, 0, 0, "a pack of version 2 is the form for other devices; write into the PNG pack it was made from");
+                if (opened.Pack.Scale != scale) return new(HdInterfaceWriteStatus.RecipeConflict, 0, 0, $"pack scale {opened.Pack.Scale} differs from {scale}");
                 manifest = JsonNode.Parse(File.ReadAllBytes(manifestPath))!.AsObject();
                 recipe = JsonNode.Parse(File.ReadAllBytes(Path.Combine(directory, opened.Pack.RecipeFile)))!.AsObject();
                 var slice = recipe["slices"]!.AsArray().FirstOrDefault(s => (string?)s!["name"] == SliceName);

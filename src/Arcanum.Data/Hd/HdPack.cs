@@ -12,6 +12,9 @@ public sealed class HdPack
 {
     public const string Kind = "arcanum-steamwoven-hd-pack";
     public const string ManifestFile = "manifest.json";
+    /// <summary>The newest manifest this build reads. Version 2 lets a picture be WebP and lets several entries name one file; version 1 has neither.</summary>
+    public const int NewestSchema = 2;
+    private const string Png = ".png", Webp = ".webp";
 
     private readonly Dictionary<HdSpriteKey, HdPackEntry> _sprites;
     // ART name hash -> the ART payload hashes the pack was built from under that name.
@@ -19,16 +22,18 @@ public sealed class HdPack
     // ARC-RENDER-016: terrain chunk entries by chunk coordinates (one per slice that has it).
     private readonly Dictionary<(int X, int Y), HdPackEntry[]> _chunks;
     private readonly Dictionary<int, string> _chunkTiles; // entry index -> tile list digest
+    private readonly HashSet<string> _sharedFiles; // the files several entries name
     private readonly HdPackOptions _options;
 
-    private HdPack(string directory, HdPackIdentity identity, HdReviewStatus review, string recipeFile, string recipeSha256, HdRecipe recipe,
+    private HdPack(string directory, int schema, HdPackIdentity identity, HdReviewStatus review, string recipeFile, string recipeSha256, HdRecipe recipe,
         HdBuildRecord build, IReadOnlyList<HdPackEntry> entries, HdPackOptions options)
     {
-        Directory = directory; Identity = identity; Review = review; RecipeFile = recipeFile; RecipeSha256 = recipeSha256; Recipe = recipe;
+        Directory = directory; Schema = schema; Identity = identity; Review = review; RecipeFile = recipeFile; RecipeSha256 = recipeSha256; Recipe = recipe;
         Build = build; Entries = entries; _options = options;
         _sprites = entries.Where(e => e.IsSpriteLike).ToDictionary(e => e.Key!.Value);
         _spriteArts = entries.Where(e => e.IsSpriteLike).GroupBy(e => e.NameSha256!, StringComparer.Ordinal)
             .ToDictionary(g => g.Key, g => g.Select(e => e.Key!.Value.ArtSha256).ToHashSet(StringComparer.Ordinal), StringComparer.Ordinal);
+        _sharedFiles = schema == 1 ? [] : entries.GroupBy(e => e.File, StringComparer.Ordinal).Where(g => g.Skip(1).Any()).Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
         var chunks = entries.Where(e => e.Kind == HdEntryKind.TerrainChunk).ToArray();
         _chunks = chunks.GroupBy(e => (e.ChunkX!.Value, e.ChunkY!.Value)).ToDictionary(g => g.Key, g => g.ToArray());
         _chunkTiles = chunks.ToDictionary(e => e.Index, e => HdChunkKey.TilesDigest(e.TileRgbaSha256!));
@@ -37,6 +42,8 @@ public sealed class HdPack
     /// <summary>The full local directory the pack was opened from (runtime only; never
     /// written into a pack).</summary>
     public string Directory { get; }
+    /// <summary>The version of the manifest (<see cref="NewestSchema"/>).</summary>
+    public int Schema { get; }
     public HdPackIdentity Identity { get; }
     public string Id => Identity.Id;
     public int Scale => Identity.Scale;
@@ -76,20 +83,29 @@ public sealed class HdPack
     public HdWidePlateRead ReadStartupPictureReport(string stem)
         => StartupPictureFile(stem) is { } file ? ReadWidePlate(file) : new(null, "BadName", null, 0, 0);
 
+    /// <summary>The names an unlisted picture may have in this pack, in the order they are looked for: the PNG, and in a pack of version 2 the WebP of the same name.</summary>
+    public IReadOnlyList<string> PictureNames(string png) => Schema == 1 ? [png] : [png, png[..^Png.Length] + Webp];
+
     /// <summary>An unlisted 16:9 picture of the pack: opaque, at most 3840 pixels wide and 40 MiB.</summary>
     private HdWidePlateRead ReadWidePlate(string file)
     {
         if (Review == HdReviewStatus.Rejected) return new(null, "PackRejected", null, 0, 0);
-        var bytes = ReadFile(Directory, file, 40 * 1024 * 1024, out _);
-        if (bytes is null) return new(null, "NoFile", null, 0, 0);
+        byte[]? bytes = null;
+        var names = PictureNames(file);
+        foreach (var name in names)
+        {
+            bytes = ReadFile(Directory, file = name, 40 * 1024 * 1024, out var status);
+            if (status != HdPackOpenStatus.NotFound) break;
+        }
+        if (bytes is null) return new(null, "NoFile", null, 0, 0, names[0]);
         var sha12 = HdPackPath.Sha256(bytes)[..12];
-        if (HdPng.ReadHeader(bytes).Header is not { } header) return new(null, "BadHeader", sha12, 0, 0);
-        if (header.Width > 3840 || (long)header.Width * 9 != (long)header.Height * 16) return new(null, "WrongSize", sha12, header.Width, header.Height);
-        var image = HdPng.Decode(bytes, 3840 * 2160).Image;
-        if (image is null) return new(null, "BadImage", sha12, header.Width, header.Height);
-        for (var i = 3; i < image.Rgba.Length; i += 4)
-            if (image.Rgba[i] != byte.MaxValue) return new(null, "NotOpaque", sha12, header.Width, header.Height);
-        return new(image, "Used", sha12, header.Width, header.Height);
+        HdWidePlateRead Say(string status, int width, int height, HdPngImage? picture = null) => new(picture, status, sha12, width, height, file);
+        if (ReadHeader(file, bytes, out _) is not { } header) return Say("BadHeader", 0, 0);
+        if (header.Width > 3840 || (long)header.Width * 9 != (long)header.Height * 16) return Say("WrongSize", header.Width, header.Height);
+        if (Decode(file, bytes, header, 3840 * 2160, out _) is not { } rgba) return Say("BadImage", header.Width, header.Height);
+        for (var i = 3; i < rgba.Length; i += 4)
+            if (rgba[i] != byte.MaxValue) return Say("NotOpaque", header.Width, header.Height);
+        return Say("Used", header.Width, header.Height, new(header.Width, header.Height, rgba));
     }
 
     public static HdPackOpenResult Open(string directory, HdPackOptions? options = null)
@@ -248,6 +264,14 @@ public sealed class HdPack
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or NotSupportedException) { return null; }
     }
 
+    /// <summary>The file the pack binds to <paramref name="query"/> when other entries name it too, else null: questions with one shared file and the same Legacy pixels have the
+    /// same answer, so a caller may keep one texture for them. No file is read.</summary>
+    public string? SharedFile(HdSpriteQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        return _sharedFiles.Count > 0 && query.Chunk is null && Lookup(query, review: false, out _) is { } entry && _sharedFiles.Contains(entry.File) ? entry.File : null;
+    }
+
     /// <summary>ARC-DEV-376: the checks of <see cref="ResolveSprite"/> for a frame whose HD pixels are already decoded (the level 0 of an optimized
     /// texture): the key, the Legacy frame, the review marks, the size and the alpha rule. It reads no file. The caller vouches that
     /// <paramref name="hdRgba"/> are the pixels of the PNG whose SHA-256 <see cref="SpriteFileSha256"/> returned (the cache is named by it), so
@@ -287,54 +311,89 @@ public sealed class HdPack
         }
     }
 
-    /// <summary>ARC-DEV-376: the decoded RGBA of one entry's PNG after the file, size, SHA-256 and PNG checks of <see cref="ResolveSprite"/>, without the
+    /// <summary>ARC-DEV-376: the decoded RGBA of one entry's picture after the file, size, SHA-256 and picture checks of <see cref="ResolveSprite"/>, without the
     /// Legacy checks (the converter has no Legacy frame). Null with <paramref name="problem"/> when the file does not pass.</summary>
     public byte[]? DecodeFrame(HdPackEntry entry, out HdInvalidReason problem)
     {
         ArgumentNullException.ThrowIfNull(entry);
-        var (hdWidth, hdHeight) = ((long)Scale * entry.Legacy.Width, (long)Scale * entry.Legacy.Height);
-        if (hdWidth * hdHeight > _options.MaxHdFramePixels) { problem = HdInvalidReason.TooLarge; return null; }
-        var bytes = ReadFrameFile(entry, out problem);
-        if (bytes is null) return null;
-        var header = HdPng.ReadHeader(bytes);
-        if (header.Status != HdPngStatus.Decoded) { problem = PngReason(header.Status); return null; }
-        if (header.Header!.Width != hdWidth || header.Header.Height != hdHeight) { problem = HdInvalidReason.SizeMismatch; return null; }
-        var image = HdPng.Decode(bytes, _options.MaxHdFramePixels);
-        if (image.Status != HdPngStatus.Decoded) { problem = PngReason(image.Status); return null; }
-        problem = HdInvalidReason.None;
-        return image.Image!.Rgba;
+        return ReadWithHeader(entry, out var header, out problem) is { } bytes ? Decode(entry.File, bytes, header!, _options.MaxHdFramePixels, out problem) : null;
     }
 
-    // The file, PNG, size and mask checks shared by sprites and terrain chunks.
+    /// <summary>The bytes of an entry's file when the file, its hash and the head of its picture are right; no pixel is decoded.</summary>
+    private byte[]? ReadWithHeader(HdPackEntry entry, out HdPngHeader? header, out HdInvalidReason problem)
+    {
+        header = null;
+        var (hdWidth, hdHeight) = ((long)Scale * entry.Legacy.Width, (long)Scale * entry.Legacy.Height);
+        if (hdWidth * hdHeight > _options.MaxHdFramePixels) { problem = HdInvalidReason.TooLarge; return null; }
+        if (ReadFrameFile(entry, out problem) is not { } bytes) return null;
+        if ((header = ReadHeader(entry.File, bytes, out problem)) is null) return null;
+        if (header.Width == hdWidth && header.Height == hdHeight) return bytes;
+        problem = HdInvalidReason.SizeMismatch;
+        return null;
+    }
+
+    /// <summary>The size a picture's own head gives, by the profile its file name promises: a PNG named <c>.webp</c> is a damaged WebP.</summary>
+    private static HdPngHeader? ReadHeader(string file, byte[] bytes, out HdInvalidReason problem)
+    {
+        if (IsWebp(file))
+        {
+            var (status, webp, _) = HdWebp.ReadHeader(bytes);
+            problem = WebpReason(status);
+            return webp is null ? null : new(webp.Width, webp.Height);
+        }
+        var png = HdPng.ReadHeader(bytes);
+        problem = PngReason(png.Status);
+        return png.Header;
+    }
+
+    /// <summary>The pixels of a picture whose head <see cref="ReadHeader"/> has read; null with the reason when its data is damaged or this program decodes no WebP.</summary>
+    private byte[]? Decode(string file, byte[] bytes, HdPngHeader header, long maxPixels, out HdInvalidReason problem)
+    {
+        if (!IsWebp(file))
+        {
+            var png = HdPng.Decode(bytes, maxPixels);
+            problem = PngReason(png.Status);
+            return png.Image?.Rgba;
+        }
+        var pixels = (long)header.Width * header.Height;
+        if (pixels > maxPixels || pixels * 4 > Array.MaxLength) { problem = HdInvalidReason.TooLarge; return null; }
+        if (_options.Webp is not { } decode) { problem = HdInvalidReason.WebpUnsupported; return null; }
+        var rgba = decode(bytes);
+        problem = rgba?.LongLength == pixels * 4 ? HdInvalidReason.None : HdInvalidReason.WebpMalformed;
+        return problem == HdInvalidReason.None ? rgba : null;
+    }
+
+    private static bool IsWebp(string file) => file.EndsWith(Webp, StringComparison.Ordinal);
+
+    // The file, picture, size and mask checks shared by sprites and terrain chunks.
     private HdFrameResult Bind(HdPackEntry entry, ReadOnlySpan<byte> legacyRgba, bool review, out bool alphaMatches)
     {
         alphaMatches = false;
         var (hdWidth, hdHeight) = ((long)Scale * entry.Legacy.Width, (long)Scale * entry.Legacy.Height);
-        if (hdWidth * hdHeight > _options.MaxHdFramePixels) return Invalid(HdInvalidReason.TooLarge);
-        var bytes = ReadFrameFile(entry, out var fileProblem);
-        if (bytes is null) return Invalid(fileProblem);
-        var header = HdPng.ReadHeader(bytes);
-        if (header.Status != HdPngStatus.Decoded) return Invalid(PngReason(header.Status));
-        if (header.Header!.Width != hdWidth || header.Header.Height != hdHeight) return Invalid(HdInvalidReason.SizeMismatch);
-        var image = HdPng.Decode(bytes, _options.MaxHdFramePixels);
-        if (image.Status != HdPngStatus.Decoded) return Invalid(PngReason(image.Status));
-        alphaMatches = AlphaMatches(image.Image!.Rgba, legacyRgba, entry.Legacy.Width, entry.Legacy.Height, AlphaOf(entry));
+        if (DecodeFrame(entry, out var problem) is not { } rgba) return Invalid(problem);
+        alphaMatches = AlphaMatches(rgba, legacyRgba, entry.Legacy.Width, entry.Legacy.Height, AlphaOf(entry));
         if (!alphaMatches && !review) return Invalid(HdInvalidReason.AlphaMismatch);
-        return new(HdFrameStatus.Hd, HdInvalidReason.None, Scale, (int)hdWidth, (int)hdHeight, image.Image.Rgba);
+        return new(HdFrameStatus.Hd, HdInvalidReason.None, Scale, (int)hdWidth, (int)hdHeight, rgba);
     }
 
     /// <summary>Reads every entry file (no Legacy data needed): presence, size, SHA-256 and
-    /// PNG header size. Used by import and by a pack check; the per-frame mask check against
+    /// the size in the picture's head; a file that several entries name is read once. Used by import and by a pack check; the per-frame mask check against
     /// the installation happens in <see cref="ResolveSprite"/>.</summary>
     public HdIntegrityReport VerifyIntegrity(CancellationToken token = default)
     {
         var counts = new Dictionary<HdInvalidReason, int>();
         var problems = new List<HdIntegrityProblem>();
         var valid = 0;
+        // Entries of one file name the same hash and picture size, so one answer is right for all of them.
+        var shared = Schema == 1 ? null : new Dictionary<string, HdInvalidReason>(StringComparer.Ordinal);
         foreach (var entry in Entries)
         {
             if (token.IsCancellationRequested) return new(Entries.Count, valid, counts, problems, true);
-            var reason = CheckFile(entry);
+            if (shared is null || !shared.TryGetValue(entry.File, out var reason))
+            {
+                reason = CheckFile(entry);
+                shared?.Add(entry.File, reason);
+            }
             if (reason == HdInvalidReason.None) { valid++; continue; }
             counts[reason] = counts.GetValueOrDefault(reason) + 1;
             if (problems.Count < _options.MaxReportedProblems) problems.Add(new(entry.Index, entry.File, reason));
@@ -344,19 +403,22 @@ public sealed class HdPack
 
     internal HdInvalidReason CheckFile(HdPackEntry entry)
     {
-        if ((long)Scale * entry.Legacy.Width * Scale * entry.Legacy.Height > _options.MaxHdFramePixels) return HdInvalidReason.TooLarge;
-        var bytes = ReadFrameFile(entry, out var problem);
-        if (bytes is null) return problem;
-        var header = HdPng.ReadHeader(bytes);
-        if (header.Status != HdPngStatus.Decoded) return PngReason(header.Status);
-        return header.Header!.Width == (long)Scale * entry.Legacy.Width && header.Header.Height == (long)Scale * entry.Legacy.Height
-            ? HdInvalidReason.None : HdInvalidReason.SizeMismatch;
+        ReadWithHeader(entry, out _, out var problem);
+        return problem;
     }
 
     private HdFrameResult Invalid(HdInvalidReason reason) => HdFrameResult.Refused(HdFrameStatus.Invalid, Scale, reason);
 
+    private static HdInvalidReason WebpReason(HdPngStatus status) => status switch
+    {
+        HdPngStatus.Decoded => HdInvalidReason.None,
+        HdPngStatus.Unsupported => HdInvalidReason.WebpUnsupported,
+        _ => HdInvalidReason.WebpMalformed,
+    };
+
     private static HdInvalidReason PngReason(HdPngStatus status) => status switch
     {
+        HdPngStatus.Decoded => HdInvalidReason.None,
         HdPngStatus.Unsupported => HdInvalidReason.PngUnsupported,
         HdPngStatus.TooLarge => HdInvalidReason.TooLarge,
         _ => HdInvalidReason.PngMalformed,
@@ -436,7 +498,7 @@ public sealed class HdPack
     internal static HdPackOpenResult Parse(string directory, byte[] manifestBytes, JsonElement element, HdPackOptions options)
     {
         var root = HdJson.Object(element, "pack", ["schema", "kind", "id", "scale", "review", "recipe", "build", "entries"]);
-        HdJson.Schema(root, Kind);
+        var schema = HdJson.Schema(root, Kind, NewestSchema);
         var id = HdJson.Matching(root["id"], "pack.id", HdJson.IdPattern());
         var scale = HdJson.Int(root["scale"], "pack.scale", 2, 16);
         if (!options.Scales.Contains(scale)) throw HdJson.Invalid("pack.scale", "is not an accepted scale");
@@ -465,15 +527,15 @@ public sealed class HdPack
         if (recipe.Recipe!.Scale != scale) return new(HdPackOpenStatus.RecipeInvalid, null, "recipe scale differs from pack scale");
 
         var slices = recipe.Recipe.Slices.ToDictionary(s => s.Name, StringComparer.Ordinal);
-        var files = new HashSet<string>(StringComparer.Ordinal) { ManifestFile, recipeFile };
+        var files = new Dictionary<string, HdPackEntry>(StringComparer.Ordinal);
         var keys = new HashSet<HdSpriteKey>();
         var chunks = new HashSet<(string, int, int)>();
         var entries = new List<HdPackEntry>(root["entries"].GetArrayLength());
         var index = 0;
         foreach (var item in root["entries"].EnumerateArray())
         {
-            var entry = ParseEntry(item, index, recipe.Recipe, slices);
-            if (!files.Add(entry.File)) throw new HdFormatException(HdFormatError.DuplicateFile, $"pack.entries[{index}].file");
+            var entry = ParseEntry(item, index, schema, recipe.Recipe, slices);
+            if (!files.TryAdd(entry.File, entry) && (schema == 1 || !SameFile(files[entry.File], entry))) throw new HdFormatException(HdFormatError.DuplicateFile, $"pack.entries[{index}].file");
             if (entry.Key is { } key && !keys.Add(key)) throw new HdFormatException(HdFormatError.DuplicateKey, $"pack.entries[{index}]");
             if (entry.Kind == HdEntryKind.TerrainChunk && !chunks.Add((entry.Slice, entry.ChunkX!.Value, entry.ChunkY!.Value)))
                 throw new HdFormatException(HdFormatError.DuplicateKey, $"pack.entries[{index}] repeats a chunk of its slice");
@@ -481,10 +543,13 @@ public sealed class HdPack
             index++;
         }
         var identity = new HdPackIdentity(id, scale, HdPackPath.Sha256(manifestBytes));
-        return new(HdPackOpenStatus.Opened, new HdPack(directory, identity, review, recipeFile, recipeSha, recipe.Recipe, build, entries, options));
+        return new(HdPackOpenStatus.Opened, new HdPack(directory, schema, identity, review, recipeFile, recipeSha, recipe.Recipe, build, entries, options));
     }
 
-    private static HdPackEntry ParseEntry(JsonElement item, int index, HdRecipe recipe, IReadOnlyDictionary<string, HdSlice> slices)
+    // Two entries may share a file only when they say the same of it: its bytes, and through the Legacy size the size of its picture.
+    private static bool SameFile(HdPackEntry one, HdPackEntry other) => (one.Sha256, one.Bytes, one.Legacy.Width, one.Legacy.Height) == (other.Sha256, other.Bytes, other.Legacy.Width, other.Legacy.Height);
+
+    private static HdPackEntry ParseEntry(JsonElement item, int index, int schema, HdRecipe recipe, IReadOnlyDictionary<string, HdSlice> slices)
     {
         var path = $"pack.entries[{index}]";
         if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("kind", out var kindElement))
@@ -500,7 +565,7 @@ public sealed class HdPack
             HdEntryKind.TownMap => HdJson.Object(item, path, [.. common, "townmap"]),
             _ => HdJson.Object(item, path, [.. common, "chunk", "tiles"]),
         };
-        var file = HdPackPath.Validate(HdJson.String(e["file"], path + ".file"), path + ".file", ".png");
+        var file = HdPackPath.Validate(HdJson.String(e["file"], path + ".file"), path + ".file", schema == 1 ? [Png] : [Png, Webp]);
         var sha = HdJson.Digest(e["sha256"], path + ".sha256");
         var bytes = HdJson.Long(e["bytes"], path + ".bytes", 1, long.MaxValue);
         var sliceName = HdJson.Matching(e["slice"], path + ".slice", HdJson.IdPattern());

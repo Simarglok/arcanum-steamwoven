@@ -17,10 +17,10 @@ internal static partial class HdPackPath
     [GeneratedRegex("^(con|prn|aux|nul|com[0-9]|lpt[0-9])$", RegexOptions.CultureInvariant)]
     private static partial Regex DevicePattern();
 
-    public static string Validate(string value, string field, string extension)
+    public static string Validate(string value, string field, params string[] extensions)
     {
-        if (!IsValid(value) || !value.EndsWith(extension, StringComparison.Ordinal))
-            throw new HdFormatException(HdFormatError.InvalidPath, field + " must be a portable relative path ending in " + extension);
+        if (!IsValid(value) || !extensions.Any(extension => value.EndsWith(extension, StringComparison.Ordinal)))
+            throw new HdFormatException(HdFormatError.InvalidPath, field + " must be a portable relative path ending in " + string.Join(" or ", extensions));
         return value;
     }
 
