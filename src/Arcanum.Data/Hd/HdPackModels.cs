@@ -7,8 +7,8 @@ public enum HdEntryKind { Sprite, TerrainChunk, Portrait, WorldMap, MapZoomed, T
 /// new identity. HD texture caches are keyed by it (ARC-RENDER-013, Budgets).</summary>
 public sealed record HdPackIdentity(string Id, int Scale, string ManifestSha256);
 
-/// <summary>ARC-DEV-343: the outcome of reading an unlisted 16:9 picture (<c>main-menu-16x9.png</c> or a start-up picture; <paramref name="Status"/>: Used, NoFile, PackRejected, BadName, BadHeader, WrongSize, BadImage, NotOpaque) with the first 12 hex digits of the file's SHA-256.</summary>
-public sealed record HdWidePlateRead(HdPngImage? Image, string Status, string? Sha12, int Width, int Height);
+/// <summary>ARC-DEV-343: the outcome of reading an unlisted 16:9 picture (<c>main-menu-16x9</c> or a start-up picture; <paramref name="Status"/>: Used, NoFile, PackRejected, BadName, BadHeader, WrongSize, BadImage, NotOpaque) with the first 12 hex digits of the file's SHA-256 and its name in the pack.</summary>
+public sealed record HdWidePlateRead(HdPngImage? Image, string Status, string? Sha12, int Width, int Height, string? File = null);
 
 /// <param name="Builder">The program that wrote the pack and its version.</param>
 /// <param name="Gpu">The device the method ran on (ARC-RES-033: output depends on it).</param>
@@ -65,6 +65,10 @@ public enum HdFrameStatus { Hd, PackRejected, FrameMissing, SourceMismatch, Fram
 public enum HdInvalidReason
 {
     None, FileMissing, FileUnreadable, FileSize, HashMismatch, PngMalformed, PngUnsupported, TooLarge, SizeMismatch, AlphaMismatch,
+    /// <summary>Not the WebP profile, or data the decoder gave up on.</summary>
+    WebpMalformed,
+    /// <summary>A WebP with more than one still picture in it, or a program that gave the pack no decoder (<see cref="HdPackOptions.Webp"/>).</summary>
+    WebpUnsupported,
 }
 /// <summary><see cref="Rgba"/> is exactly <c>Scale·w × Scale·h × 4</c> bytes when the status
 /// is <see cref="HdFrameStatus.Hd"/>, null otherwise.</summary>
@@ -114,7 +118,7 @@ public sealed record HdChunkKey(int X, int Y, string TilesSha256)
 
 public sealed record HdIntegrityProblem(int Entry, string File, HdInvalidReason Reason);
 /// <summary>Result of reading every file of a pack: present, of the declared size, with the
-/// declared SHA-256 and a PNG header of exactly scale × the Legacy size.
+/// declared SHA-256 and a PNG or WebP header of exactly scale × the Legacy size.
 /// <see cref="Problems"/> is capped by <see cref="HdPackOptions.MaxReportedProblems"/>;
 /// <see cref="ProblemCounts"/> counts all of them.</summary>
 public sealed record HdIntegrityReport(int Entries, int Valid, IReadOnlyDictionary<HdInvalidReason, int> ProblemCounts,
@@ -137,6 +141,8 @@ public sealed class HdPackOptions
     public long MaxHdFramePixels { get; init; } = 1L << 26;
     public int MaxPacksPerCollection { get; init; } = 64;
     public int MaxReportedProblems { get; init; } = 100;
+    /// <summary>Decodes the WebP pictures of a pack; without one such a pack opens and can be checked and copied, and its WebP frames draw Legacy (<see cref="HdInvalidReason.WebpUnsupported"/>).</summary>
+    public HdWebpDecoder? Webp { get; init; }
 
     internal void Validate()
     {

@@ -81,6 +81,13 @@ class HdPackTests(unittest.TestCase):
         self.base = self.tmp / "base-manifest.json"  # what installed and staging started from: installed is untouched
         self.base.write_bytes((self.inst / "manifest.json").read_bytes())
 
+    def test_a_pack_of_version_2_is_refused_by_name(self):
+        manifest = json.loads((self.inst / "manifest.json").read_text())
+        manifest["schema"] = 2
+        (self.inst / "manifest.json").write_text(json.dumps(manifest))
+        with self.assertRaisesRegex(hp.PackError, "version 2 is the form for other devices"):
+            hp.verify(self.inst, deep=False)
+
     def apply(self, *extra):
         base = [] if any(x in extra for x in ("--no-base-check", "--base")) else ["--base", self.base]
         return run("apply", "--installed", self.inst, "--staged", self.stage, "--backup-root", self.backups, "--task", "ARC-TEST-001", *base, *extra)

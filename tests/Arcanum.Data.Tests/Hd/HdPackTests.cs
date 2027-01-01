@@ -311,7 +311,7 @@ public sealed class HdPackTests
         }
         Assert.AreEqual(HdPackOpenStatus.Opened, Status(_ => { }));
         Assert.AreEqual(HdPackOpenStatus.NotFound, HdPack.Open(Path.Combine(_root, "nothing")).Status);
-        Assert.AreEqual(HdPackOpenStatus.UnsupportedSchema, Status(p => p.Manifest["schema"] = 2));
+        Assert.AreEqual(HdPackOpenStatus.UnsupportedSchema, Status(p => p.Manifest["schema"] = HdPack.NewestSchema + 1));
         Assert.AreEqual(HdPackOpenStatus.UnsupportedSchema, Status(p => p.Manifest["kind"] = "arcanum-steamwoven-hd-recipe"));
         Assert.AreEqual(HdPackOpenStatus.InvalidField, Status(p => p.Manifest["scale"] = 3), "only 2× and 4× are accepted by default");
         Assert.AreEqual(HdPackOpenStatus.InvalidField, Status(p => p.Manifest["id"] = "Bad.Id"));

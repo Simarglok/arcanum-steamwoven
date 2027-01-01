@@ -64,14 +64,17 @@ public sealed record HdPackAvailability(int Files, int Local, int Missing, int W
                 default: online++; break;
             }
         }
-        foreach (var entry in pack.Entries) Count(probe.Probe(HdPackFiles.Full(pack.Directory, entry.File), entry.Bytes));
+        foreach (var entry in pack.Schema == 1 ? pack.Entries : pack.Entries.DistinctBy(entry => entry.File)) Count(probe.Probe(HdPackFiles.Full(pack.Directory, entry.File), entry.Bytes));
         Count(probe.Probe(HdPackFiles.Full(pack.Directory, pack.RecipeFile), -1));
         // These pictures are outside the manifest: one only counts when the folder has it (or a placeholder of it).
         foreach (var file in UnlistedPictures)
-        {
-            var state = probe.Probe(HdPackFiles.Full(pack.Directory, file), -1);
-            if (state != HdFileState.Missing) Count(state);
-        }
+            foreach (var name in pack.PictureNames(file))
+            {
+                var state = probe.Probe(HdPackFiles.Full(pack.Directory, name), -1);
+                if (state == HdFileState.Missing) continue;
+                Count(state);
+                break; // the game reads the first of the names
+            }
         return new(files, local, missing, wrong, online, unverified);
     }
 }

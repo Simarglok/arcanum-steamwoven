@@ -55,7 +55,7 @@ public static class HdPackImport
             {
                 (HdPack.ManifestFile, source.Identity.ManifestSha256, -1), (source.RecipeFile, source.RecipeSha256, -1),
             };
-            files.AddRange(source.Entries.Select(e => (e.File, e.Sha256, e.Bytes)));
+            files.AddRange(source.Entries.DistinctBy(e => e.File).Select(e => (e.File, e.Sha256, e.Bytes)));
             foreach (var (file, sha, bytes) in files)
             {
                 if (token.IsCancellationRequested) { Delete(staging); return new(HdImportStatus.Cancelled, null, report); }

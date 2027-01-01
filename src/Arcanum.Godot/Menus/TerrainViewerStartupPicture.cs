@@ -75,7 +75,7 @@ public partial class TerrainViewerApp
         if (!InterfaceHd.Enabled || InterfaceHd.Pack is not { } pack) return null;
         var read = pack.ReadStartupPictureReport(stem);
         // The file is named by the pack's own relative name (no local path).
-        GD.Print($"ARC-UI-3501 start-up picture hd file={Arcanum.Data.Hd.HdPack.StartupPictureFile(stem) ?? "none"} status={read.Status} sha12={read.Sha12 ?? "none"} size={read.Width}x{read.Height} pack={pack.Id}");
+        GD.Print($"ARC-UI-3501 start-up picture hd file={read.File ?? "none"} status={read.Status} sha12={read.Sha12 ?? "none"} size={read.Width}x{read.Height} pack={pack.Id}");
         if (read.Image is not { } picture) return null;
         using HeldImage image = Image.CreateFromData(picture.Width, picture.Height, false, Image.Format.Rgba8, picture.Rgba);
         image.Value.GenerateMipmaps();
