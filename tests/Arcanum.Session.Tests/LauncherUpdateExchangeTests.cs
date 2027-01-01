@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Formats.Tar;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
@@ -117,6 +118,162 @@ public sealed class LauncherUpdateExchangeTests
         Assert.ThrowsExactly<InvalidDataException>(() => Unzip([1, 2, 3]), "no zip");
     }
 
+    private const string LinuxData = "data_Game_linuxbsd_x86_64", ElfMark = "\u007fELF";
+    private static readonly string LinuxProgram = LauncherUpdatePackage.Product + ".x86_64";
+
+    /// <summary>The .tar.gz a Linux package is, as the packaging writes it.</summary>
+    private static byte[] Tar(params (string Name, string? Text, bool Runs)[] entries)
+        => TarOf(entries.Select(entry =>
+        {
+            var made = new PaxTarEntry(entry.Text is null ? TarEntryType.Directory : TarEntryType.RegularFile, LauncherUpdatePackage.Product + "/" + entry.Name) { Mode = (UnixFileMode)Convert.ToInt32(entry.Runs || entry.Text is null ? "755" : "644", 8) };
+            if (entry.Text is not null) made.DataStream = new MemoryStream(Encoding.UTF8.GetBytes(entry.Text)); // a folder takes none
+            return (TarEntry)made;
+        }).ToArray());
+
+    private static byte[] TarOf(params TarEntry[] entries)
+    {
+        using var stream = new MemoryStream();
+        using (var packed = new GZipStream(stream, CompressionLevel.Fastest, leaveOpen: true))
+        using (var tar = new TarWriter(packed, TarEntryFormat.Pax))
+            foreach (var entry in entries) tar.WriteEntry(entry);
+        return stream.ToArray();
+    }
+
+    private static (string, string?, bool)[] LinuxPackage(string program = ElfMark) =>
+        [("", null, false), (LinuxProgram, program, true), (LauncherUpdatePackage.Product + ".pck", "GDPC new", false), (LinuxData + "/", null, false), (LinuxData + "/game.dll", "new", false), ("ffmpeg/ffmpeg", "new", true), ("README.txt", "new", false)];
+
+    private void Untar(byte[] archive, LauncherUpdateLimits? limits = null)
+    {
+        var target = Path.Combine(_root, "out");
+        if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
+        Directory.CreateDirectory(target);
+        LauncherUpdatePackage.Untar(new MemoryStream(archive), target, limits ?? new(), TestContext.CancellationToken);
+    }
+
+    [TestMethod]
+    public void Untar_WritesTheTopFoldersContentWithItsPrograms()
+    {
+        Untar(Tar(LinuxPackage()));
+        Assert.AreEqual("new", File.ReadAllText(Path.Combine(_root, "out", LinuxData, "game.dll")));
+        Assert.HasCount(5, Directory.GetFileSystemEntries(Path.Combine(_root, "out")));
+        if (OperatingSystem.IsWindows()) return;
+        foreach (var (name, runs) in new[] { (LinuxProgram, true), ("ffmpeg/ffmpeg", true), ("README.txt", false), (LinuxData + "/game.dll", false) })
+            Assert.AreEqual(runs, (File.GetUnixFileMode(Path.Combine(_root, "out", name)) & UnixFileMode.UserExecute) != 0, name);
+    }
+
+    [TestMethod]
+    public void Untar_RefusesWhatIsNotAPackageOfThisGame()
+    {
+        const string top = LauncherUpdatePackage.Product + "/";
+        foreach (var name in new[] { "../evil", "a/../../evil", "/evil", "a//b", "./a", "a\\b", "nul.txt" })
+            Assert.ThrowsExactly<InvalidDataException>(() => Untar(Tar([.. LinuxPackage(), (name, "x", false)])), name);
+        foreach (var name in new[] { "evil", "/evil", "Other/evil", LauncherUpdatePackage.Product })
+            Assert.ThrowsExactly<InvalidDataException>(() => Untar(TarOf(new PaxTarEntry(TarEntryType.RegularFile, name))), name);
+        Assert.IsFalse(File.Exists(Path.Combine(_root, "evil")));
+        foreach (var kind in new[] { TarEntryType.SymbolicLink, TarEntryType.HardLink })
+            StringAssert.Contains(Assert.ThrowsExactly<InvalidDataException>(() => Untar(TarOf(new PaxTarEntry(kind, top + "link") { LinkName = "/etc" }))).Message, kind.ToString());
+        StringAssert.Contains(Assert.ThrowsExactly<InvalidDataException>(() => Untar(TarOf(new PaxTarEntry(TarEntryType.Fifo, top + "pipe")))).Message, "Fifo");
+        Assert.ThrowsExactly<InvalidDataException>(() => Untar(Tar([.. LinuxPackage(), ("readme.TXT", "x", false)])), "one name twice");
+        Assert.ThrowsExactly<InvalidDataException>(() => Untar(Tar(LinuxPackage()), new() { Bytes = 10 }), "too many bytes");
+        Assert.ThrowsExactly<InvalidDataException>(() => Untar(Tar(LinuxPackage()), new() { Files = 3 }), "too many files");
+        Assert.ThrowsExactly<InvalidDataException>(() => Untar(Tar(LinuxPackage("script"))), "no program");
+        Assert.ThrowsExactly<InvalidDataException>(() => Untar(Tar([.. LinuxPackage().Where(entry => !entry.Item1.EndsWith(".pck", StringComparison.Ordinal))])), "no pack");
+        Assert.ThrowsExactly<InvalidDataException>(() => Untar(Tar([.. LinuxPackage().Where(entry => !entry.Item1.StartsWith(LinuxData, StringComparison.Ordinal))])), "no .NET folder");
+        if (!OperatingSystem.IsWindows())
+            Assert.ThrowsExactly<InvalidDataException>(() => Untar(Tar([.. LinuxPackage().Select(entry => entry with { Item3 = false })])), "a program that may not be run");
+        Assert.ThrowsExactly<InvalidDataException>(() => Untar([1, 2, 3]), "no archive");
+        using var noise = new MemoryStream();
+        using (var packed = new GZipStream(noise, CompressionLevel.Fastest, leaveOpen: true)) packed.Write(Enumerable.Range(0, 2048).Select(at => (byte)(at * 7 + 1)).ToArray());
+        Assert.ThrowsExactly<InvalidDataException>(() => Untar(noise.ToArray()), "packed, but no archive");
+        using var cut = new MemoryStream();
+        using (var packed = new GZipStream(cut, CompressionLevel.Fastest, leaveOpen: true))
+        {
+            using var plain = new GZipStream(new MemoryStream(Tar(LinuxPackage())), CompressionMode.Decompress);
+            var whole = new byte[1400];
+            plain.ReadExactly(whole);
+            packed.Write(whole);
+        }
+        Assert.ThrowsExactly<InvalidDataException>(() => Untar(cut.ToArray()), "cut off");
+    }
+
+    [TestMethod]
+    public async Task Lists_TellLettersApartOnLinuxAlone()
+    {
+        foreach (var system in new[] { LauncherUpdateSystem.LinuxX64, LauncherUpdateSystem.WindowsX64 })
+        {
+            Write(Path.Combine(_game, "readme.txt"), "mine");
+            foreach (var name in new[] { LauncherUpdatePackage.ProgramOf(system), "README.txt" }) Write(Path.Combine(Staging, "new", name), "new");
+            await LauncherUpdateExchange.WriteListsAsync(new(LauncherUpdatePlaceStatus.Ready, system, _game, LauncherUpdatePackage.ProgramOf(system)), TestContext.CancellationToken);
+            Assert.AreEqual(system == LauncherUpdateSystem.LinuxX64 ? "" : "readme.txt\n", await File.ReadAllTextAsync(Path.Combine(Staging, "entries.txt"), TestContext.CancellationToken), system.ToString());
+            Write(Path.Combine(Staging, "new", "Saves", "x"), "theirs");
+            await Assert.ThrowsExactlyAsync<InvalidDataException>(() => LauncherUpdateExchange.WriteListsAsync(new(LauncherUpdatePlaceStatus.Ready, system, _game, LauncherUpdatePackage.ProgramOf(system)), TestContext.CancellationToken), "the player's saves, whatever the letters");
+            Directory.Delete(Staging, recursive: true);
+        }
+    }
+
+    /// <summary>The package linux_export.py builds on GitHub's Linux (daily.yml, linux-start) is one this update takes. (ARC-DEV-7040)</summary>
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public async Task Linux_TheBuiltPackageIsTaken()
+    {
+        if (Environment.GetEnvironmentVariable("ARC_LINUX_PACKAGE") is not { Length: > 0 } package) { Assert.Inconclusive("set ARC_LINUX_PACKAGE to a package of ./arcanum package linux"); return; }
+        var place = new LauncherUpdatePlace(LauncherUpdatePlaceStatus.Ready, LauncherUpdateSystem.LinuxX64, _game, LinuxProgram);
+        Assert.AreEqual(LauncherUpdateStatus.Done, await Prepare(await File.ReadAllBytesAsync(package, TestContext.CancellationToken), place: place));
+        foreach (var program in new[] { LinuxProgram, "ffmpeg/ffmpeg", "ffmpeg/ffprobe" })
+            Assert.AreNotEqual((UnixFileMode)0, File.GetUnixFileMode(Path.Combine(Staging, "new", program)) & UnixFileMode.UserExecute, program);
+    }
+
+    /// <summary>The whole update of a Linux package with the real shell: download, unpacking, exchange and start, and a build that does not start leaves the old one. (ARC-DEV-7040)</summary>
+    [TestMethod]
+    [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public async Task Linux_TheUpdateExchangesTheFolderAndKeepsTheExecutableBits()
+    {
+        foreach (var starts in new[] { true, false })
+        {
+            var old = Path.Combine(_game, LinuxProgram);
+            Write(old, $"#!/bin/sh\necho \"old $*\" >> '{Path.Combine(_root, "started")}'\n");
+            Executable(old);
+            Write(Path.Combine(_game, LauncherUpdatePackage.Product + ".pck"), "GDPC old");
+            Write(Path.Combine(_game, "data_Older_linuxbsd_x86_64", "game.dll"), "old");
+            Write(Path.Combine(_game, "my notes.txt"), "mine");
+            var before = Snapshot();
+            var place = new LauncherUpdatePlace(LauncherUpdatePlaceStatus.Ready, LauncherUpdateSystem.LinuxX64, _game, LinuxProgram);
+            Assert.AreEqual(LauncherUpdateStatus.Done, await Prepare(Tar(LinuxPackage()), place: place));
+            CollectionAssert.AreEquivalent(before, Snapshot(), "the build stays as it is until the exchange");
+            var fresh = Path.Combine(Staging, "new", LinuxProgram);
+            Assert.AreNotEqual((UnixFileMode)0, File.GetUnixFileMode(fresh) & UnixFileMode.UserExecute);
+            // The stand-in for the new program: written into the unpacked file, so that its bits are those of the unpacking.
+            File.WriteAllText(fresh, $"#!/bin/sh\necho \"new $*\" >> '{Path.Combine(_root, "started")}'\n");
+            if (!starts) File.SetUnixFileMode(fresh, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            using var launcher = Launcher();
+            Assert.IsTrue(await LauncherUpdateExchange.StartHelperAsync(place, _user, launcher.Id, TimeSpan.FromSeconds(60), 60, Started));
+            launcher.Kill();
+            var result = await Result();
+            Assert.AreEqual(starts, result.Updated, result.Detail);
+            var mark = Path.Combine(_root, "started");
+            Assert.IsTrue(await Until(() => File.Exists(mark) && File.ReadAllText(mark).EndsWith('\n')));
+            Assert.AreEqual((starts ? "new" : "old") + " -- --launcher", File.ReadAllText(mark).Trim());
+            Assert.AreEqual("mine", File.ReadAllText(Path.Combine(_game, "my notes.txt")));
+            if (starts)
+            {
+                Assert.AreNotEqual((UnixFileMode)0, File.GetUnixFileMode(Path.Combine(_game, "ffmpeg", "ffmpeg")) & UnixFileMode.UserExecute);
+                Assert.IsFalse(Directory.Exists(Path.Combine(_game, "data_Older_linuxbsd_x86_64")), "the old .NET folder went with the old build");
+                Assert.AreEqual("GDPC old", File.ReadAllText(Path.Combine(Previous, LauncherUpdatePackage.Product + ".pck")));
+            }
+            else
+            {
+                var after = Snapshot();
+                CollectionAssert.AreEquivalent(before, after);
+                Assert.AreNotEqual((UnixFileMode)0, File.GetUnixFileMode(old) & UnixFileMode.UserExecute);
+            }
+            Remove(_root);
+            Directory.CreateDirectory(_game);
+            Directory.CreateDirectory(_user);
+        }
+    }
+
     [TestMethod]
     public void Locate_KnowsThePackageAndTheHiddenCopy()
     {
@@ -134,16 +291,19 @@ public sealed class LauncherUpdateExchangeTests
         Assert.AreEqual(LauncherUpdatePlaceStatus.NoPackage, LauncherUpdateExchange.Locate(true, "/usr/local/bin/godot", LauncherUpdateSystem.MacArm64).Status);
         Assert.AreEqual(LauncherUpdatePlaceStatus.NoPackage, LauncherUpdateExchange.Locate(false, app, LauncherUpdateSystem.MacArm64).Status);
         Assert.AreEqual(LauncherUpdatePlaceStatus.NoPackage, LauncherUpdateExchange.Locate(true, app, null).Status);
+        Assert.AreEqual(new LauncherUpdatePlace(LauncherUpdatePlaceStatus.Ready, LauncherUpdateSystem.LinuxX64, "/run/media/deck/CARD/Arcanum Steamwoven", LinuxProgram),
+            LauncherUpdateExchange.Locate(true, "/run/media/deck/CARD/Arcanum Steamwoven/" + LinuxProgram, LauncherUpdateSystem.LinuxX64));
+        Assert.AreEqual(LauncherUpdatePlaceStatus.Renamed, LauncherUpdateExchange.Locate(true, "/home/deck/Games/arcanum", LauncherUpdateSystem.LinuxX64).Status);
     }
 
-    private async Task<LauncherUpdateStatus> Prepare(byte[] served, byte[]? said = null, string? folder = null, long? free = null)
+    private async Task<LauncherUpdateStatus> Prepare(byte[] served, byte[]? said = null, string? folder = null, long? free = null, LauncherUpdatePlace? place = null)
     {
         said ??= served;
         using var server = new LauncherUpdateServer();
-        var build = LauncherUpdateManifest.Parse(Encoding.UTF8.GetBytes(LauncherUpdateSourceTests.Build(bytes: said.Length, sum: Convert.ToHexStringLower(SHA256.HashData(said)))))!;
+        var build = LauncherUpdateManifest.Parse(Encoding.UTF8.GetBytes(LauncherUpdateSourceTests.Build(bytes: said.Length, sum: Convert.ToHexStringLower(SHA256.HashData(said)), file: place is null ? "a.zip" : "Arcanum.Steamwoven.Linux.x86_64.tar.gz", system: place is null ? "windows-x64" : "linux-x64")))!;
         server.Ok($"/download/{Tag}/{build.Packages[0].File}", served);
         using var source = new LauncherUpdateSource(server.Addresses);
-        var (status, detail) = await LauncherUpdateExchange.PrepareAsync(source, build, Windows(folder ?? _game), new(), _ => free, null, null, TestContext.CancellationToken);
+        var (status, detail) = await LauncherUpdateExchange.PrepareAsync(source, build, place ?? Windows(folder ?? _game), new(), _ => free, null, null, TestContext.CancellationToken);
         TestContext.WriteLine($"{status} {detail}");
         return status;
     }

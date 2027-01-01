@@ -61,7 +61,7 @@ viewer reads the launcher settings, the `launcher` line of `user://arcanum.cfg` 
 game folder while `GameFolderLocator.Check` finds it ready, else the first ready candidate (Windows: the GOG
 registry key `HKLM\SOFTWARE\WOW6432Node\GOG.com\Games\1207658829` and its 64-bit twin, `C:\GOG Games\Arcanum`, the GOG
 Galaxy folder; macOS: `/Applications/Arcanum`, `~/Applications/Arcanum`, the GOG folders of each CrossOver bottle;
-last, on both, an installed [Steam copy](#installed-steam-copy-arc-dev-3517)) for
+last, on both, an installed [Steam copy](#installed-steam-copy-arc-dev-3517); [SteamOS and other Linux](#the-launcher-on-steamos-arc-dev-7040)) for
 that start only. It writes nothing but the identity of a stored folder that had none: a detected folder, a changed
 installation and a stored folder that is gone are left for the launcher screen to confirm, so the player's stored folder
 is never replaced and each such start says so again. A folder is ready when the content stack mounts the
@@ -87,6 +87,24 @@ or `..` path is passed over. A copy is offered on the launcher screen only when 
 under the labels the GOG folders have ("default folder", "CrossOver bottle"), after them; it is opened where it is and
 never copied. Synthetic tests only: no try with a real Steam library, on Windows or macOS, is reported
 ([#3516](https://github.com/Simarglok/arcanum-steamwoven/issues/3516)).
+
+### The launcher on SteamOS (ARC-DEV-7040)
+
+Arcanum is a game for Windows there too, installed by Steam, Heroic or Lutris. `LinuxGameFolders` (`src/Arcanum.Data/Content`) names the folders in this order; each is then checked like any other:
+
+1. **Steam**: every library of the lists in `~/.local/share/Steam`, `~/.steam/debian-installation`, Flatpak's `~/.var/app/com.valvesoftware.Steam/` (`.local/share/Steam`, `data/Steam`), Snap's `~/snap/steam/common/.local/share/Steam`, and the links
+   `~/.steam/steam` and `~/.steam/root`. A memory card is a library of that list; the disks themselves are not searched.
+2. **Heroic** (the copy from GOG): the folder its list `gog_store/installed.json` gives for Arcanum, in `~/.config/heroic` or Flatpak's `~/.var/app/com.heroicgameslauncher.hgl/config/heroic`, also on a memory card. At most 4 MB are read, and only that folder is taken.
+3. Folders whose name begins with "Arcanum" in `~/Games/Heroic`, `~/Games` and `~/Games/gog`, or the GOG folder on the `drive_c` inside such a folder (**Lutris**).
+
+`steamapps`, `common` and `Arcanum` are found whatever their letter case, as the files of the game are, and a folder reached by two links is one candidate (`FolderPaths`).
+
+What the screen does differently there (`LauncherState.Linux`): the steps with Steam's console are left out. Steam installs the game itself, and **Look again** searches the same places without a new start; a folder that can be played is kept.
+Without innoextract the screen names Heroic and Lutris, and `~/.local/bin` as the place for the tool (SteamOS lets nobody write into the system). By touch, and for everyone in the gaming mode (gamescope) or without a file window of the system, folders are picked in the launcher's own list, which
+offers `/run/media`, `/media` and `/mnt` where they exist. The update is that of the other systems ([packages](../workflow/packaging.md#what-the-launcher-reads-arc-dev-6399)) for the `.tar.gz`; the shell helper of macOS exchanges the folder's entries.
+
+Checked with synthetic folders, the self-test at 1280x800 (the whole launcher by the pad alone and by a finger alone) and the daily `linux-start` job. **Not proved, since nobody here has the device:** the paths on a real SteamOS; the restart after an update inside the gaming mode;
+which window gets the focus there; the gamepad and the touch screen as Steam hands them on. The steps for a tester are in [#7041](https://github.com/Simarglok/arcanum-steamwoven/issues/7041).
 
 ### Launcher screen (ARC-UI-014)
 

@@ -4,14 +4,15 @@
 
 .github/workflows/daily.yml runs it on the archive linux_export.py made. In a container of a clean Ubuntu, with only the libraries of LIBRARIES,
 an ordinary user unpacks the archive and starts the game on a virtual display drawn in software: a first start (the launcher's first screen),
-then a start with a game folder whose names are in capitals and that lies on another disk, and the game's own start check with it (launcher,
-Play, main menu). An Ubuntu 20.04, which has the C library of the Steam Runtime, opens the launcher too, without a display. artifacts/linux-start keeps the
+then one that finds a game Steam has on another disk by itself, a start with a game folder whose names are in capitals, and the game's own start check with it
+(launcher, Play, main menu). An Ubuntu 20.04, which has the C library of the Steam Runtime, opens the launcher too, without a display. artifacts/linux-start keeps the
 report, the game's logs and the pictures; anyone can read them, and they show only the project's own screens.
 Docs: docs/workflow/packaging.md#the-linux-package-arc-dev-7039.
 """
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -40,6 +41,7 @@ GAME = f"{HOME}/{linux_package.NAME}"
 OTHER_DISK, DATA_HOME = "/media/card", "/media/data"  # each a file system of its own
 USER = "Arcanum Steamwoven Game"
 SCREEN = (1280, 800)
+UPDATE_TEST, UPDATE_SECONDS = "Linux_TheBuiltPackageIsTaken", 300  # builds the test project first
 START_SECONDS, INSTALL_SECONDS, SHOW_SECONDS = 60, 180, 3.0
 LAUNCHER_OPEN, LAUNCHER_READY = "ARC-UI-014 launcher open reason=", "folder=Ready canPlay=True"
 MENU_OPEN, START_CHECK = "ARC-UI-011 main menu open", "ARC-DEV-4710 start check launcher PASS"
@@ -194,7 +196,7 @@ class Check:
         before = self.files(box, GAME)
         self.expect(any(line.startswith("755 ") and line.endswith(linux_package.EXECUTABLE) for line in before)
                     and sum(line.startswith("755 ") and line.endswith(("ffmpeg/ffmpeg", "ffmpeg/ffprobe")) for line in before) == 2, "the unpacked programs are executable")
-        listing = run(box.player(f"""find "{GAME}" -type f \\( -perm -100 -o -name '*.so' \\) | while read -r file; do echo "FILE $file"; ldd "$file" 2>&1; done"""), 60)
+        listing = run(box.player(f"""find "{GAME}" -type f \\( -perm -100 -o -name '*.so' \\) | while read -r file; do echo "FILE $file"; ldd "$file" 2>&1 || true; done"""), 60)  # a file without libraries ends ldd with 1, and the loop with it when the disk names it last
         (OUT / "libraries.txt").write_text(listing, encoding="utf-8")
         lost = missing_libraries(listing)
         self.expect(not lost and "FILE " in listing, f"every library of every native file is there {lost or ''}".rstrip())
@@ -217,6 +219,13 @@ class Check:
         game_folder(source)
         for path in sorted(source.rglob("*"), key=lambda one: -len(one.parts)):
             path.rename(path.with_name(path.name.upper()))
+        # A memory card with a library of Steam, known only from Steam's own list; the home folder of the first start is used, which stored no folder.
+        steam, library = f"{HOME}/.local/share/Steam", f"{OTHER_DISK}/SteamLibrary"
+        (self.shared / "libraryfolders.vdf").write_text('"libraryfolders"\n{\n' + "".join(f'\t"{number}"\n\t{{\n\t\t"path"\t\t"{path}"\n\t}}\n' for number, path in enumerate((steam, library))) + "}\n", encoding="utf-8")
+        run(box.player(f'mkdir -p "{steam}/steamapps" "{library}/steamapps/common" "{HOME}/.steam" && cp /shared/libraryfolders.vdf "{steam}/steamapps/" && ln -s "{steam}" "{HOME}/.steam/steam" '
+                       f'&& cp -r /shared/synthetic "{library}/steamapps/common/Arcanum"'), 60)
+        text = self.start(box, "steam-library", LAUNCHER_OPEN)
+        self.expect(LAUNCHER_READY in text and text.count("ARC-DEV-046 game folder candidate") == 1, "the launcher finds Steam's copy on a memory card by itself, once")
         settings = {"schema": 1, "gameRoot": f"{OTHER_DISK}/ARCANUM", "gameSource": "other", "showAtStart": True}
         (self.shared / "arcanum.cfg").write_text("launcher=" + json.dumps(settings) + "\n", encoding="utf-8")
         run(box.player(f'cp -r /shared/synthetic "{OTHER_DISK}/ARCANUM" && mkdir -p "{DATA_HOME}/{USER}" && cp /shared/arcanum.cfg "{DATA_HOME}/{USER}/"'), 60)
@@ -244,6 +253,11 @@ class Check:
         found = release_check.check_product(product, "linux", commit[1] if commit else "", release_check.Identity.of_this_machine(ROOT))
         self.expect(not found and commit is not None and [path.name for path in folder.iterdir()] == [linux_package.NAME], f"only the known files are in the archive {found or ''}".rstrip())
         self.say(linux_package.check_native(product))
+        answer = subprocess.run(["dotnet", "test", "tests/Arcanum.Session.Tests", "--nologo", "--logger", "console;verbosity=normal", "--filter", f"FullyQualifiedName~{UPDATE_TEST}"],
+                                cwd=ROOT, env={**os.environ, "ARC_LINUX_PACKAGE": str(ARCHIVE)}, capture_output=True, text=True, errors="replace", timeout=UPDATE_SECONDS, check=False)
+        (OUT / "update.txt").write_text(answer.stdout + answer.stderr, encoding="utf-8")
+        # A test that skips itself ends well too, so its own line is asked for.
+        self.expect(answer.returncode == 0 and f"Passed {UPDATE_TEST}" in answer.stdout, "the launcher's update takes the package (update.txt)")
         shutil.copyfile(product / "BUILD.txt", OUT / "BUILD.txt")
 
 

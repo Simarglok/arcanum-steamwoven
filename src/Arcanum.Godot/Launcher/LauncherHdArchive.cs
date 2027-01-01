@@ -16,7 +16,7 @@ internal sealed class LauncherHdArchive
     private static readonly TimeSpan LeaveAlone = TimeSpan.FromSeconds(5), FolderPatience = TimeSpan.FromSeconds(10);
     private readonly LauncherPanel _panel;
     private readonly HdArchiveInstaller _installer;
-    private readonly LauncherHdArchiveScreen _screen = new(OperatingSystem.IsWindows());
+    private readonly LauncherHdArchiveScreen _screen = new(OperatingSystem.IsWindows(), OperatingSystem.IsLinux());
     private readonly Action _release;
     private readonly Func<HdArchiveDescription, IReadOnlyList<string>> _installed;
     private readonly HdArchiveFolderPort _folder;

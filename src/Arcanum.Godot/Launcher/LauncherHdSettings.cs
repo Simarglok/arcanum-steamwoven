@@ -218,7 +218,7 @@ public sealed class LauncherHdSettings
         var start = _port.Settings().HdPackPath is { } saved && System.IO.Directory.Exists(saved) ? saved
             : System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile);
         const string title = "HD pack: a pack folder or a folder of packs";
-        if (!_port.Automated && _panel.PadPicks) { _panel.PickFromList(new(title, Fits: HoldsPack), start, path => PackFolderChosen(path ?? "")); return; }
+        if (!_port.Automated && _panel.ListPicks) { _panel.PickFromList(new(title, Fits: HoldsPack), start, path => PackFolderChosen(path ?? "")); return; }
         if (_port.Automated || DisplayServer.GetName() == "headless" || !DisplayServer.HasFeature(DisplayServer.Feature.NativeDialogFile))
         {
             _packNote += " | no folder dialog here: the folder is the hdPackPath of the game settings file";
