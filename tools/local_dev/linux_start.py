@@ -196,7 +196,7 @@ class Check:
         before = self.files(box, GAME)
         self.expect(any(line.startswith("755 ") and line.endswith(linux_package.EXECUTABLE) for line in before)
                     and sum(line.startswith("755 ") and line.endswith(("ffmpeg/ffmpeg", "ffmpeg/ffprobe")) for line in before) == 2, "the unpacked programs are executable")
-        listing = run(box.player(f"""find "{GAME}" -type f \\( -perm -100 -o -name '*.so' \\) | while read -r file; do echo "FILE $file"; ldd "$file" 2>&1; done"""), 60)
+        listing = run(box.player(f"""find "{GAME}" -type f \\( -perm -100 -o -name '*.so' \\) | while read -r file; do echo "FILE $file"; ldd "$file" 2>&1 || true; done"""), 60)  # a file without libraries ends ldd with 1, and the loop with it when the disk names it last
         (OUT / "libraries.txt").write_text(listing, encoding="utf-8")
         lost = missing_libraries(listing)
         self.expect(not lost and "FILE " in listing, f"every library of every native file is there {lost or ''}".rstrip())
