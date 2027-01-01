@@ -43,11 +43,11 @@ public partial class ViewerToolsApp
     {
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_TALK_VIEW_CAPTURE") is not { Length: > 0 } folder) return;
         Directory.CreateDirectory(folder);
-        var talk = _camera!.State;
+        var talk = _camera!.State; var hud = _hud!.Visible; _hud.Visible = false;
         foreach (var (name, view) in new[] { ("after", talk), ("before", scrolled), ("", talk) })
         {
             _camera.ResetWorld(new(view.X, view.Y), WorldViewport, view.Zoom); PublishWorldSelection();
-            if (name.Length == 0) return;
+            if (name.Length == 0) { _hud.Visible = hud; return; }
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);

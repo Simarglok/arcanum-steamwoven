@@ -241,6 +241,8 @@ public partial class ViewerToolsApp
                 if (!_talkSmokeGateEnded)
                 {
                     // The player has scrolled away (ledger CF5): the talk brings the view to the pair, its end to the hero.
+                    // The hero stands above the speaker on the screen now, so the view has to go to the speaker.
+                    try { AreaSmokePlace(map, AreaSmokeStandable(map, new(at.X - 2, at.Y - 2), 1)); } catch (InvalidOperationException) { }
                     ScrollViewAway();
                     var scrolled = _camera!.State;
                     BeginConversation(speaker);
