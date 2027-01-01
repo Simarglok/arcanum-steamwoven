@@ -11,7 +11,7 @@ internal static class AreaBugReportPanelProbes
 
     internal static void PressSendForSelfTest(this AreaBugReportPanel self) => self._send.EmitSignal(BaseButton.SignalName.Pressed);
 
-    /// <summary>ARC-DEV-7041: presses Copy short text and gives what would go to the clipboard, which stays as it is.</summary>
+    /// <summary>Presses Copy short text and gives what would go to the clipboard, which stays as it is.</summary>
     internal static string CopyShortForSelfTest(this AreaBugReportPanel self)
     {
         var (real, copied) = (self.CopyText, "");

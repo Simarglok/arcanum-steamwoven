@@ -118,7 +118,7 @@ public partial class ViewerToolsApp
                 Require(image.SavePng(System.IO.Path.Combine(capture, name)) == Error.Ok, "a picture of the report window is saved");
             }
             Picture("window.png");
-            var brief = _bugReportPanel!.CopyShortForSelfTest(); // ARC-DEV-7041
+            var brief = _bugReportPanel!.CopyShortForSelfTest();
             foreach (var label in new[] { "Build: ", "System: ", "Device: ", "Screen: ", "Drawing driver: ", "Frame rate: ", "Last errors: " })
                 Require(brief.Contains(label, StringComparison.Ordinal), "the short text names " + label + brief);
             Require(!brief.Contains(System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile), StringComparison.OrdinalIgnoreCase), "the short text names no home folder");

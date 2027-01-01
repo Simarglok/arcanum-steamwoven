@@ -45,7 +45,7 @@ public sealed class BugReportTests
             save is null ? "no game session" : null);
 
     [TestMethod]
-    public void The_short_text_holds_the_device_and_the_errors_and_nothing_of_the_game_or_the_person() // ARC-DEV-7041
+    public void The_short_text_holds_the_device_and_the_errors_and_nothing_of_the_game_or_the_person()
     {
         BugReportLine Line(BugReportLineKind kind, string text) => new(Taken, 0, kind, text);
         var errors = new[]

@@ -3,11 +3,11 @@ using System.Text.RegularExpressions;
 
 namespace Arcanum.Presentation;
 
-/// <summary>ARC-DEV-7041: what the short text of a report names, each a one-line text the host composes; an empty one is left out.</summary>
+/// <summary>What the short text of a report names, each a one-line text the host composes; an empty one is left out.</summary>
 public sealed record BugReportShortFacts(string Build, string System, string Device, string Screen, string Driver, string FrameRate);
 
 /// <summary>
-/// ARC-DEV-7041: the short text of a report, the only part of it a player may post in public. It names the build, the device, the screen, the drawing
+/// The short text of a report, the only part of it a player may post in public. It names the build, the device, the screen, the drawing
 /// driver, the frame rate and the last errors of the log's window, and nothing else of the game: no picture, save, map, hero, log line or event.
 /// In the errors every quoted text is taken out (it may be a text of the original game or a name the player typed), and every folder that may hold
 /// the name of a person.

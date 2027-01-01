@@ -4,7 +4,7 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-/// <summary>ARC-DEV-7041: what this run tells the short text of a report (<see cref="BugReportShort"/>) about the device, the screen and the driver.</summary>
+/// <summary>What this run tells the short text of a report (<see cref="BugReportShort"/>) about the device, the screen and the driver.</summary>
 internal static class ViewerShortReport
 {
     private const string Unknown = "not known to the game, please write it";
