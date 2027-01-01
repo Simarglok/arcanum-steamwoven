@@ -45,7 +45,8 @@ They lie in `userdata/<user>/config/grid/` of the Steam folder. `<id>` is the nu
 | `<id>.json` | place of the logo | keys read in the client's own script; **the file name is not confirmed** |
 
 The place of the logo is `{"nVersion": 1, "logoPosition": {"pinnedPosition": "BottomLeft", "nWidthPct": 50, "nHeightPct": 50}}`. These are the client's own
-default values (client of macOS, read 2027-01-01). Other places are `UpperLeft`, `UpperCenter`, `CenterCenter` and `BottomCenter`.
+default values (client of macOS, read 2027-01-01). Other places are `UpperLeft`, `UpperCenter`, `CenterCenter` and `BottomCenter`. Series A, B and C keep `BottomLeft`: B and C are
+darkened there for the name.
 
 None of these names was tried in a running client here. Whoever writes the files checks them there first.
 
@@ -56,12 +57,18 @@ release, in a pull request or in the README.** Only our name and the app icon ar
 
 | Picture | From the HD pack | Without an HD pack | Cut, in parts of the source |
 | --- | --- | --- | --- |
-| Tall cover | `main-menu-16x9.png` | `art/interface/mainmenuback.art`, 800 × 600 | Whole height, 2:3, middle at x 0.519 (0.515 without HD): the empty frame of the menu fills the cover. In it the app icon 262 wide with its middle at (286, 300), the name 344 wide at (286, 552); without HD both at x 300. The last 5 % at the right falls into the dark, so the lamp there is not cut |
-| Wide cover | `splash/splash1-16x9.png` | `art/splash/splash1.bmp`, 800 × 400 | From the upper left corner, 0.72 of the height, without 0.005 of the width at the left, where the original has a dark strip. The upper right is darkened by up to 0.66, fully from x 0.60 and above y 0.32, not at all before x 0.35 and below y 0.62; the name 430 wide at (672, 104) |
+| Tall cover | `main-menu-16x9.png` | `art/interface/mainmenuback.art`, 800 × 600 | Whole height, 2:3, middle at x 0.519 (0.515 without HD): the empty frame of the menu fills the cover. In it the app icon 262 wide with its middle at (286, 300), the name 344 wide at (286, 552); without HD both at x 300. Darkened at the right, so the lamp there is not cut |
+| Wide cover | `splash/splash1-16x9.png` | `art/splash/splash1.bmp`, 800 × 400 | From the upper left corner, 0.72 of the height, without 0.005 of the width at the left, where the original has a dark strip. Darkened at the upper right; the name 430 wide at (672, 104) |
 | Background | the same | the same | From 0.10 of the height; the whole width but 0.005 at each side |
 | Logo | ours | ours | Pinned at `UpperCenter`, so the engine stays free |
+| Icon | the app icon | the app icon | As it is |
 
 - Places are pixels of the finished cover and mean the middle of the thing.
+- The app icon on the tall cover is first cut to what is visible of it (all pixels that are not wholly clear), and that part is 262 wide.
+- Darkening goes before the icon and the name are laid on. It is `dim` of [`compose.py`](../../assets/steam-library/compose.py): towards the colour (8, 4, 2), by `force × t × t × (3 - 2t)`. Here x and y run from 0 to 1 over the cover and `clip` keeps a value between 0 and 1:
+  - tall: force 0.93, `t = clip((x - 0.945) / 0.02)`;
+  - wide: force 0.66, `t = clip((x - 0.35) / 0.25) × clip((0.62 - y) / 0.3)`.
+- A cut that is made larger is sharpened a little, as `cut` of the same file does.
 - Both cuts of the start-up picture leave out its words "Loading Arcanum...".
 - `splash2` is a magazine cover with a name of its own and `splash3` has its words at the top, so neither is used.
 - Without an HD pack the background is enlarged 4.8 times and looks coarse.
