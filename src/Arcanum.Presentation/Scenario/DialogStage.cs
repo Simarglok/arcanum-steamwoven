@@ -208,6 +208,7 @@ public sealed class DialogStage : IDialogFlowLive, IDisposable
     public bool ScriptedStartHeld(ScrDialogStart dialog, AreaSpeaker speaker) => false;
     public void ScriptedStarting() { }
     public void StartRan() { }
+    public void ShowPair(AreaSpeaker speaker) { }
     public void OpenWindow(AreaSpeaker speaker, AreaConversationStart start) => Open = start.Conversation;
     public void CloseWindow(AreaSpeaker? speaker) => Open = null;
     public bool ClearWindowsForOpen(string who) => true;

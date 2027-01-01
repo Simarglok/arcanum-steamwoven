@@ -48,6 +48,7 @@ public partial class TerrainViewerApp
         public void StartRan() { }
         public void ScriptedStarting() { app._conversationNotice = null; app._talkOpenPending = null; app._conversationEndPending = null; }
 
+        public void ShowPair(AreaSpeaker speaker) { if (app._worldActor.Session is AreaGridSession grid) app.CentreGameView(AreaTalkView.Centre(grid.Chart, grid.State.CommittedCell, app.SpeakerPresent(speaker, includeDead: true) ? app.SpeakerCell(speaker) : null)); }
         public void OpenWindow(AreaSpeaker speaker, AreaConversationStart start) => app.OpenConversationWindow(speaker, start);
         public void CloseWindow(AreaSpeaker? speaker) => app.CloseWindowMode(InterfaceMode.Dialog);
         public bool ClearWindowsForOpen(string who) => app.ClearWindowsForProgrammaticOpen(InterfaceMode.Dialog, who);

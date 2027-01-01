@@ -126,6 +126,7 @@ public partial class ViewerToolsApp
                             var correct = faced.Outcome == HeroRequestOutcome.Done ? faced.Rotation == toward
                                 : faced.Verdict == Arcanum.Simulation.Goals.RotateStartVerdict.AlreadyFacing && _worldActor.State.Facing == toward;
                             GD.Print($"ARC-UI-4173 native-smoke talk hero-faces-speaker script={speaker.ScriptId} hero={heroAt.X},{heroAt.Y} speaker={speakerAt.X},{speakerAt.Y} toward={toward} outcome={faced.Outcome} rotation={faced.Rotation?.ToString() ?? "-"}");
+                            RequireTalkView(speaker, "at the start");
                             Require(correct, $"script {speaker.ScriptId}: the dialog start turned the hero to {faced.Rotation?.ToString() ?? "-"}, the speaker is at {toward}");
                         }
                         opened = true; walked = from is not null; break;
@@ -170,7 +171,7 @@ public partial class ViewerToolsApp
                 if (_audio is not null && speech?.Status == Arcanum.Data.Audio.SpeechStatus.Found)
                     Require(_voicesPlayed == played + 1 && _voiceHandle is not null, $"script {speaker.ScriptId}: the voiced line played its voice ({_voiceNotice})");
                 var voice = speech is null ? "none" : $"{speech.Folder}/{speech.Line} {speech.Status}";
-                var turns = 0; var phrases = 0;
+                var turns = 0; var phrases = 0; var lastLineStarts = _finalLineStartsForSelfTest;
                 // ARC-UI-2027 (0x5684C0, 0x567E30, 0x5678D0): the NPC's line is a persistent bubble over the speaker, the panel does not repeat it, a reply replaces it, the end gives it its default life.
                 var bubbleOwner = AreaConversationState.EntityId(speaker.Row);
                 var bubbleChecks = 0;
@@ -223,6 +224,8 @@ public partial class ViewerToolsApp
                 // Close; a dialog script that opens the next conversation is closed again.
                 for (var close = 0; close < 4 && ConversationOpen; close++) _conversationPanel._leave.EmitSignal(BaseButton.SignalName.Pressed);
                 Require(!ConversationOpen && !WorldModal, "Close ends the modal panel");
+                // A resumed script may have started a talk that ended on its first line: that one leaves the view on the pair.
+                if (_finalLineStartsForSelfTest == lastLineStarts) RequireViewOn(WorldAnchor, "after the end");
                 Require(_floaters?.Bubbles.Of(bubbleOwner) is not { Persistent: true }, $"script {speaker.ScriptId}: the end left no persistent bubble");
                 Require(!awaitingAtClose || _floaters?.Bubbles.Of(bubbleOwner) is { Persistent: false } kept && kept.Text == lastLine, $"script {speaker.ScriptId}: the line stays as a timed bubble after the end");
                 // ARC-WORLD-043: every close ends the NPC's reaction conversation, so a started talk leaves it remembering the PC.
@@ -237,13 +240,21 @@ public partial class ViewerToolsApp
                 // checks, on a second talk with the same NPC (a speaker whose met-before talk does not open is skipped).
                 if (!_talkSmokeGateEnded)
                 {
+                    // The player has scrolled away (ledger CF5): the talk brings the view to the pair, its end to the hero.
+                    // The hero stands above the speaker on the screen now, so the view has to go to the speaker.
+                    try { AreaSmokePlace(map, AreaSmokeStandable(map, new(at.X - 2, at.Y - 2), 1)); } catch (InvalidOperationException) { }
+                    ScrollViewAway();
+                    var scrolled = _camera!.State;
                     BeginConversation(speaker);
                     if (ConversationOpen)
                     {
                         _talkSmokeGateEnded = true;
+                        if (_voiceStart is { Status: AreaConversationStartStatus.Started }) { RequireTalkView(speaker, "after a scroll"); await CaptureTalkViewAsync(scrolled); }
+                        ScrollViewAway();
                         _conversationEndPending = AreaConversationState.EntityId(speaker.Row);
                         AreaSmokeFrame();
                         Require(!ConversationOpen && !WorldModal && host.ReactionOpen is null, $"script {speaker.ScriptId}: the gate's dialog-end callback closed the conversation and its reaction");
+                        RequireViewOn(WorldAnchor, "after a scroll in the talk and its end");
                     }
                 }
                 var record = new { speaker.ScriptId, Prototype = speaker.Row.PrototypeNumber, Walked = walked, WalkStopped = walkStopped, Hover = hover.ToString(), Frames = frames,

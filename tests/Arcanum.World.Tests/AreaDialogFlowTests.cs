@@ -83,13 +83,20 @@ public sealed class AreaDialogFlowTests
         public bool ScriptedStartHeld(ScrDialogStart dialog, AreaSpeaker speaker) => false;
         public void StartRan() { }
         public void ScriptedStarting() { }
-        public void OpenWindow(AreaSpeaker speaker, AreaConversationStart start) => (OpenedFor, Opened) = (speaker, start);
+        /// <summary>What the player is shown, in order: the pair, the window, a last line, a greeting.</summary>
+        public List<string> Shown { get; } = [];
+        public void ShowPair(AreaSpeaker speaker) => Shown.Add("pair");
+        public void OpenWindow(AreaSpeaker speaker, AreaConversationStart start)
+        {
+            Shown.Add("window");
+            (OpenedFor, Opened) = (speaker, start);
+        }
         public void CloseWindow(AreaSpeaker? speaker) => Open = false;
         public bool ClearWindowsForOpen(string who) => true;
         public void AdmitCompanionSpeakers() { }
         public void Quarantine() { }
-        public void SpeakFinalLine(DialogConversation conversation, bool bubble) { }
-        public void ShowGreeting(AreaSpeaker speaker, AreaConversationStart start) { }
+        public void SpeakFinalLine(DialogConversation conversation, bool bubble) => Shown.Add("last line");
+        public void ShowGreeting(AreaSpeaker speaker, AreaConversationStart start) => Shown.Add("greeting");
         public void DeadTalkEnded(AreaSpeaker speaker, AreaConversationStart start) { }
         public void ReleaseVoice() { }
         public void CompanionsChanged() { }
