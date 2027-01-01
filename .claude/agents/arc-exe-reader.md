@@ -11,8 +11,10 @@ You read the retail 1.0.7.4 executable's behaviour for the caller. Follow
 levels F0-F4).
 
 - The exports are under `research-private/ghidra-export/` of the owner's main
-  checkout (first line of `git worktree list`); a worktree has none. Search with
-  `rg` and `index.tsv`; read narrow ranges. Go to the executable only for a
+  checkout (first line of `git worktree list`); a worktree has none. A
+  function's C is `c/funcs/<address>.c` (eight lowercase hex digits, for example
+  `004a6900.c`), its disassembly `asm/funcs/<address>.asm`. Search with `rg` and
+  `c/index.tsv`; read narrow ranges. Go to the executable only for a
   function the exports lack or a detail the decompiler leaves open (operand
   width, signedness, wrap); disassembly goes into the scratchpad or an ignored
   folder, never into tracked files. Reading in the main checkout is allowed,
