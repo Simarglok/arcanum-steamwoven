@@ -51,7 +51,7 @@ public partial class TerrainViewerApp
         public int? ShownMap => app._areaSession is null || app._readyArea is not { } area || app._worldActor.Session is not AreaGridSession ? null : area.Snapshot.RuntimeMap;
         public IReadOnlyList<Arcanum.Data.Area.AreaSectorRecord> Sectors => app._readyArea!.Snapshot.Sectors;
         public (long X, long Y) HeroTile => app.PcCell();
-        public TravelLocation? Marker => app.WorldMapOpen && app._worldMap is { Travelling: true } map && app._worldMapData?.Data is { } data ? WorldTravelGeometry.Location(map.Position, data.Width) : null;
+        public TravelLocation? Marker => app.WorldMapOpen ? app._worldMap?.PartyOnTheWay : null;
         public bool RestWindowOpen => app.SleepOpen;
         public IReadOnlyList<SessionResident>? ResidentsAt(CellCoord cell) => app._areaSession?.QueryResidentsInCells(Map, cell, cell) is { Status: ResidencyStatus.Open } open ? open.Residents : null;
         public SessionMapId Map => new(app.CurrentAreaMap);
@@ -59,9 +59,9 @@ public partial class TerrainViewerApp
         // 0x4D7110, as the shown window's terrain tells it; null for a tile outside it, which AreaEncounterSites asks the start map's files for.
         public bool? Blocked(CellCoord cell) => ((AreaGridSession)app._worldActor.Session!).Snapshot.Terrain(new(cell.X, cell.Y)) is { } tile ? tile.Disposition == CardinalTraversalDisposition.Blocked : null;
         public bool WorldMapOpen => app.WorldMapOpen && app._worldMap is not null;
-        public bool Travelling => app._worldMap is { Travelling: true };
+        public bool OnTheWay => Marker is not null;
         public void QueueCreatedInventory(string entity) => app.QueueCreatedInventory(entity);
-        public void LandJourneyAtMarker() => app.LandWorldMap(app._worldMap!.Cancel(), "random encounter");
+        public void LandJourneyAtMarker() => app.LandWorldMap(app._worldMap!.StopForEncounter(), "random encounter");
         public void CloseWorldMap() => app.EndWorldMap();
         public void CloseRestWindow() => app.EndSleep();
     }

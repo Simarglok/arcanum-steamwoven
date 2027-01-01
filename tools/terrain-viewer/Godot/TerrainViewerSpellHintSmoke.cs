@@ -99,13 +99,7 @@ public partial class ViewerToolsApp
                 // A spell of a thing he does not hold has no caster, so no number.
                 require(Hovered(HotkeyEntry.ForItemSpell("oid:nothing", harm)).Amount.Length == 0, look + ": a thing he does not hold tells no number");
             }
-            // Another's sheet is drawn by the same panel, and the number is the hero's.
-            var other = _companionTemplates.First(template => template.Home.RuntimeMap == CurrentAreaMap && !SpeakerDead(template.Speaker));
-            OpenNpcSheet(() => BuildNpcSheet(other.Speaker.Row, other.Entity), other.Entity);
-            require(SheetOpen && _sheetNpc is not null, "the sheet of another opens: " + _sheetNpcStatus);
-            require(_sheetPanel!.SpellEntry?.Invoke(harm) is { Title.Length: > 0, Amount.Length: 0 }, $"the sheet of {_sheetNpc!.View.Name} tells no number of the hero: '{_sheetPanel.SpellEntry?.Invoke(harm)?.Amount}'");
-            told.Add("none for " + _sheetNpc.View.Name);
-            EndSheet();
+            await AnothersSheetAsync();
             GD.Print($"ARC-UI-6921 spell hints PASS {string.Join(", ", told)}");
         }
         finally
@@ -114,6 +108,45 @@ public partial class ViewerToolsApp
             session.SelectRules(rules); _gameSettings = settings; SyncInterfaceHd(); await frames(4);
             // The end of the HD look takes the player's stored zoom; the steps after this one aim at points of the view they found.
             _camera.SetWorldZoom(zoom, WorldAnchor, WorldViewport);
+        }
+
+        // Another's sheet is drawn by the same panel: its hint tells what its owner pays (SG2), as a stranger of his race and as a dwarf or a master lent for the check, and no number of the hero.
+        async Task AnothersSheetAsync()
+        {
+            const int kept = 15; // Strength of Earth, one with an upkeep
+            var other = _companionTemplates.First(template => template.Home.RuntimeMap == CurrentAreaMap && !SpeakerDead(template.Speaker));
+            var own = BuildNpcSheet(other.Speaker.Row, other.Entity);
+            require(own is not null, "the sheet of another is built: " + _sheetNpcStatus);
+            var hero = SheetSpellEntry(harm)!.Value;
+            foreach (var spell in new[] { harm, kept })
+            foreach (var (race, mastered, name) in new[] { (CharacterRace.Human, false, "human"), (CharacterRace.Dwarf, false, "dwarf"), (CharacterRace.Human, true, "master"), (CharacterRace.Dwarf, true, "dwarf-master") })
+            {
+                var record = _spellData!.Data!.Records[spell];
+                var lent = own! with { Sheet = own.Sheet with { Race = race, MasteredCollege = mastered ? spell / SpellBookRules.Ranks : SpellBookRules.NoMastery } };
+                OpenNpcSheet(() => lent, other.Entity);
+                require(SheetOpen && ReferenceEquals(_sheetNpc, lent), $"the sheet of the {name} opens: {_sheetNpcStatus}");
+                if (spell == harm && capture is { Length: > 0 })
+                {
+                    _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
+                    SheetHoverEntry(_sheetPanel!.SpellEntry?.Invoke(spell)); await frames(2);
+                    using var image = GetViewport().GetTexture().GetImage();
+                    var path = System.IO.Path.GetFullPath($"{capture}-sheet-{name}-{spell}.png");
+                    require(image.SavePng(path) == Error.Ok, "saved " + path);
+                }
+                foreach (var mode in new[] { RuleMode.Original, RuleMode.Steamwoven })
+                {
+                    require(session.SelectRules(mode) != GameSessionDisposition.Rejected, $"{name}: the {mode} rules");
+                    var full = race == CharacterRace.Dwarf ? 2 * record.Cost : record.Cost;
+                    var paid = !mastered ? full : mode == RuleMode.Original ? full / 2 : race == CharacterRace.Dwarf ? 2 * ((record.Cost + 1) / 2) : (record.Cost + 1) / 2;
+                    var upkeep = race == CharacterRace.Dwarf ? 2 * record.MaintainCost : record.MaintainCost;
+                    var expected = $": {paid}" + (spell == kept ? $"  ({upkeep} / {(mastered ? 2 : 1) * record.MaintainPeriod} " : "");
+                    var hint = _sheetPanel!.SpellEntry?.Invoke(spell);
+                    require(hint is { Title.Length: > 0, Amount.Length: 0 } && hint.Value.Contains(expected, StringComparison.Ordinal), $"{mode}: the sheet of the {name} tells his cost '{expected}' and no number of the hero: '{hint?.Value}' '{hint?.Amount}'");
+                }
+                told.Add($"{name} '{_sheetPanel!.SpellEntry?.Invoke(spell)?.Value}'");
+                EndSheet();
+            }
+            require(SheetSpellEntry(harm)!.Value == hero, $"the hero's own hint is his again: '{SheetSpellEntry(harm)?.Value}', before '{hero}'");
         }
 
         async Task Pictures(string part)

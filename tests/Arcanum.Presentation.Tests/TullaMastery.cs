@@ -95,7 +95,36 @@ internal sealed class TullaMastery : IDisposable
         _ => [20, 39, 49, 102, 107, 112],
     };
 
-    public bool Medallion(int college) => Session.QueryPcInventory().Any(i => i.Kind.Name == 2832 + college);
+    public bool Medallion(int college) => Medallions(college).Length > 0;
+
+    /// <summary>The hero's medallions of the college: one given again for a lost one first, then the master's own.</summary>
+    public string[] Medallions(int college) => [.. Session.QueryMadeItems().Where(i => i.Kind.Name == 2832 + college).Select(i => i.Entity), .. Session.QueryPcInventory().Where(i => i.Kind.Name == 2832 + college).Select(i => i.Entity)];
+
+    /// <summary>The reply of a hero who has not yet done the test.</summary>
+    public static int NotYet(int college) => college == 5 ? 13 : 21;
+
+    /// <summary>The lines that answer it.</summary>
+    public static int NotYetAnswer(int college) => college switch { 5 => 410, 9 => 121, 14 => 114, _ => 115 };
+
+    /// <summary>Set-up: the hero's medallion is gone, as one that lay on the ground too long.</summary>
+    public void Lose(int college) =>
+        Assert.AreEqual(GameSessionDisposition.Changed, Session.DestroyNamedItem(Session.Version, null, 2832 + college, World.Inventory.ItemScripts(Session)).Disposition, $"medallion {college}");
+
+    /// <summary>Set-up: a medallion goes from one list to another (null: the hero's).</summary>
+    public void Hand(int college, string? from, string? to)
+    {
+        var moved = Session.TransferNamedItem(Session.Version, from, to, 2832 + college, _ => SessionInsertVerdict.Accepted, World.Inventory.ItemScripts(Session));
+        Assert.AreEqual(GameSessionDisposition.Changed, moved.Disposition, $"medallion {college} from {from} to {to}: {moved.Failure}");
+    }
+
+    /// <summary>Set-up: the five spells of the college and what else its test needs of the hero.</summary>
+    public void LearnForTest(int college)
+    {
+        Learn(college, 5);
+        // The doors of three tests need a strong caster (lock 50 and 100): more colleges.
+        if (college is 2 or 6 or 7) for (var other = 0; other < 16 && Aptitude < 100; other++) if (other != college) Learn(other, 5);
+        if (Aptitude < 30) Learn((college + 1) % 16, 1);
+    }
 
     /// <summary>Set-up: the medallion as the unrepaired talk of an earlier game gave it to a hero with four spells: the fifth is bought for the talk and given back after it.</summary>
     public void TakeMedallionWithFourSpells(int college)
@@ -111,8 +140,8 @@ internal sealed class TullaMastery : IDisposable
 
     public void Wear(int college)
     {
-        var medallion = Session.QueryPcInventory().Single(i => i.Kind.Name == 2832 + college);
-        var worn = Session.Equip(Session.Version, medallion.Entity, EquipmentSlot.Medallion, World.Inventory.Wearable(Session, medallion.Entity, null)!, (_, _) => true, World.Inventory.InsertCheck, World.Inventory.ItemScripts(Session));
+        var medallion = Medallions(college)[0];
+        var worn = Session.Equip(Session.Version, medallion, EquipmentSlot.Medallion, World.Inventory.Wearable(Session, medallion, null)!, (_, _) => true, World.Inventory.InsertCheck, World.Inventory.ItemScripts(Session));
         Assert.AreEqual(GameSessionDisposition.Changed, worn.Disposition, $"medallion {college}: {worn.Failure}");
     }
 

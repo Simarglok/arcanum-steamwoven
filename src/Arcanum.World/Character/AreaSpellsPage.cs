@@ -129,17 +129,19 @@ public static class AreaSpellsPage
         var floor = session.QueryHeroEditorFloor();
         // The stored race: the session has no effect that changes a hero's race stat.
         var willpower = session.AutoLevel?.SpellWillpower ?? AutoLevelRules.DefaultSpellWillpower;
-        return BuildFor(data, college, book.Ranks, book.MasteredCollege, hero.Race, willpower, floor?.Colleges, hero.UnspentPoints);
+        return BuildFor(data, college, book.Ranks, book.MasteredCollege, hero.Race, willpower, floor?.Colleges, hero.UnspentPoints,
+            session.Rules.Interface.MasteredSpellCostToldShort);
     }
 
     /// <summary>
     /// ARC-UI-088: the page of any critter's spell book: its known ranks per college, the mastered college (negative: none), its race,
     /// the willpower minima and the unspent points; <paramref name="floorRanks"/> are the editor's snapshot (null: no editor, the page is
-    /// read-only and each college's floor is its rank).
+    /// read-only and each college's floor is its rank); <paramref name="costToldShort"/> is the rules'
+    /// <see cref="InterfaceRuleProfile.MasteredSpellCostToldShort"/>.
     /// </summary>
     [OriginalFunction(0x55CBC0, OriginalFunctionScope.Partial)]
     public static AreaSpellsPageView BuildFor(SpellData? data, int college, IReadOnlyList<int> ranks, int masteredCollege, CharacterRace race,
-        System.Collections.Immutable.ImmutableArray<int> willpower, IReadOnlyList<int>? floorRanks, int unspent)
+        System.Collections.Immutable.ImmutableArray<int> willpower, IReadOnlyList<int>? floorRanks, int unspent, bool costToldShort)
     {
         ArgumentNullException.ThrowIfNull(ranks);
         if (college is < 0 or >= Colleges) throw new ArgumentOutOfRangeException(nameof(college));
@@ -159,7 +161,7 @@ public static class AreaSpellsPage
             (int Cost, int Period)? maintain = record is { MaintainPeriod: > 0 }
                 ? SpellCostRules.MaintainCost(record.MaintainCost, record.MaintainPeriod, spell, caster) : null;
             spells[r] = new(spell, r + 1, SpellName(data, spell), Text(data?.Texts.Description(spell)), SpellBookRules.MinimumLevel(spell),
-                willpower[spell], record is null ? null : SpellCostRules.CastCost(record.Cost, spell, caster),
+                willpower[spell], record is null ? null : SpellCostRules.ToldCost(record.Cost, spell, caster, costToldShort),
                 maintain?.Cost, maintain?.Period, r < rank ? AreaSpellState.Known : r == rank ? AreaSpellState.Next : AreaSpellState.Locked);
         }
         return new(tabs, college, spells, rank, floorRanks?[college] ?? rank, unspent, floorRanks is not null);

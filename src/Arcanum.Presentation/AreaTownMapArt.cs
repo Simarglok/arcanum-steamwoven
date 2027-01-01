@@ -233,14 +233,8 @@ public static class AreaPcTownMap
 {
     /// <summary>The town-map number of the sector holding <paramref name="x"/>, <paramref name="y"/> among <paramref name="shownSectors"/> (0 for a sector
     /// without its own file, or one the map did not load: the original would generate it, and a generated wilderness sector holds no town map).</summary>
-    public static int At(IReadOnlyList<Arcanum.Data.Area.AreaSectorRecord> shownSectors, long x, long y)
-    {
-        ArgumentNullException.ThrowIfNull(shownSectors);
-        var sector = WorldTravelGeometry.Sector(new(x, y));
-        foreach (var record in shownSectors)
-            if (record.Coordinate.X == sector.X && record.Coordinate.Y == sector.Y) return record.Present ? Math.Max(0, record.Townmap ?? 0) : 0;
-        return 0;
-    }
+    public static int At(IReadOnlyList<Arcanum.Data.Area.AreaSectorRecord> shownSectors, long x, long y) =>
+        TownSectorDiscovery.TownMap(shownSectors, WorldTravelGeometry.Sector(new(x, y))) ?? 0;
 }
 
 /// <summary>

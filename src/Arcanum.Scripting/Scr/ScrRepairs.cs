@@ -43,7 +43,11 @@ internal static class ScrRepairs
     private const int DeadEmbittered = 1841, DeadLaterSelf = 1847, Dead = 1849;
     /// <summary>The flag of the Virgil who came back from Caladon.</summary>
     private const int CameBack = 2449;
-    private const int Dante = 1013, DeadDante = 2461, DeadWaromon = 2277, DeadTorian = 1844, Joachim = 1863;
+    private const int Dante = 1013, DeadDante = 2461, DeadWaromon = 2277, DeadTorian = 1844, Joachim = 1863, JoachimOfVirgil = 1912;
+    internal const int DeadVollinger = 2273, Sogg = 1644, DeadSogg = 2271, RaisedBates = 1051;
+    private const int Jyheirad = 2715, RaisedJyheirad = 2717;
+    /// <summary>The flag of Gilbert Bates's death, which his dying script sets. The global variable of the same number counts the fights won in the Pit of the Isle of Despair.</summary>
+    private const int BatesDead = 1009;
     /// <summary>The flag of Loghaire's death, which his dying script sets and the slides of the Wheel Clan ask.</summary>
     private const int LoghaireDead = 2690;
     /// <summary>The local flag of one that was asked to come back; the dialog script is replaced later, its flags stay with the slot.</summary>
@@ -81,6 +85,33 @@ internal static class ScrRepairs
         // Elder Joachim's spirit has said its words once: the line after them is a reply of the hero's, his own is the one his twin 1912 has there.
         new(Joachim, 40, rules => rules.SpiritWordsUnheard,
             new ScrLineRepair(38, Say(65), Always, Say(69), Nothing)),
+        // The spirit of his twin says its last line and is silent: no return followed the line, so the run went on into the talk of the living. Line 22 stays as it is, the living man comes to it from line 17.
+        new(JoachimOfVirgil, 23, rules => rules.SpokenOutJoachimGreetsAsAlive,
+            new ScrLineRepair(21, Say(59), Always, Goto(23), Nothing))
+        { Added = [new(23, Always, Say(59), Nothing), new(24, Always, Skip, Nothing)] },
+        // A fight that begins gives Vollinger his living dialog; the talk after his raise stays until it is held, as Virgil's does.
+        new(2007, 2, rules => rules.RaiseScriptsMisplaced) { KeptDialogs = [DeadVollinger] },
+        // Sogg's talk after a raise, which no installed NPC has: it did not ask whether he follows, had its thanks (8) out of reach, and gave him the dialog of Perriman Smythe. The reply after the join leads to line 10.
+        // It holds in both modes: a game under the Original rules from its start never gives him the script, and one that goes on under them must not leave him in it.
+        new(DeadSogg, 11, _ => false,
+            new ScrLineRepair(1, Goto(4), Follows, Goto(8), Goto(12)) { InstalledCondition = IsAsked },
+            new ScrLineRepair(9, ChangeThis(1646), Always, Goto(10), Nothing),
+            new ScrLineRepair(10, Skip, Always, ChangeThis(Sogg), Nothing))
+        { Added = [new(11, Always, Skip, Nothing), new(12, IsAsked, Goto(4), Goto(2))] },
+        // Jyheirad's raise asks for his thanks while he is still dead: now a second later, when he lives.
+        new(RaisedJyheirad, 4, rules => rules.RaiseScriptsMisplaced,
+            new ScrLineRepair(2, CallThanks, Always, Clause(ScrCatalogue.Action.CallScriptIn, Number(RaisedJyheirad), Number(4), Hero, Attachee, Number(1)), Nothing))
+        { Added = [new(4, Always, CallThanks, Nothing), new(5, Always, Skip, Nothing)] },
+        // His thanks are due (flag 6) from that call until he has said them (flag 5, set by the reply), so a fight or another talk at that moment does not lose them. As installed flag 5 would open them at every talk.
+        // It holds in both modes, for the same reason: under the Original rules nothing sets either flag.
+        new(Jyheirad, 11, _ => false,
+            new ScrLineRepair(0, Goto(9), Clause(ScrCatalogue.Condition.LocalFlag, Number(5)), Goto(2), Goto(12)) { InstalledCondition = Clause(ScrCatalogue.Condition.LocalFlag, Number(5)), InstalledOnFalse = Goto(2) },
+            new ScrLineRepair(9, Open(230), Always, Clause(ScrCatalogue.Action.SetLocalFlag, Number(6)), Nothing),
+            new ScrLineRepair(10, Skip, Always, Open(230), Nothing))
+        { Added = [new(11, Always, Skip, Nothing), new(12, Clause(ScrCatalogue.Condition.LocalFlag, Number(6)), Goto(10), Goto(2))] },
+        // Bates's raise takes the flag of his death off. As installed it resets the count of the Pit fights, which has the flag's number.
+        new(RaisedBates, 4, rules => rules.RaiseScriptsMisplaced,
+            new ScrLineRepair(2, ResetPitFights, Always, SetFlag(BatesDead, 0), Nothing)),
     ];
 
     /// <summary>
@@ -144,11 +175,16 @@ internal static class ScrRepairs
     }
 
     internal static ScrClause Always => Clause(ScrCatalogue.Condition.True);
+    private static ScrClause Skip => Clause(ScrCatalogue.Action.ReturnSkipDefault);
     private static ScrClause Nothing => Clause(ScrCatalogue.Action.DoNothing);
     private static ScrClause IsSet(int flag) => Clause(ScrCatalogue.Condition.Equal, (ScrValueKind.GlobalFlag, flag), (ScrValueKind.Number, 1));
     private static ScrClause SetFlag(int flag, int value) => Clause(ScrCatalogue.Action.Assign, (ScrValueKind.GlobalFlag, flag), Number(value));
     /// <summary>The attachee gets the dialog script.</summary>
-    private static ScrClause SetDialog(int script) => Clause(ScrCatalogue.Action.ChangeScript, Attachee, (ScrValueKind.Number, ScrPoint.Dialog), (ScrValueKind.Number, script));
+    internal static ScrClause SetDialog(int script) => Clause(ScrCatalogue.Action.ChangeScript, Attachee, (ScrValueKind.Number, ScrPoint.Dialog), (ScrValueKind.Number, script));
+    private static ScrClause ChangeThis(int script) => Clause(ScrCatalogue.Action.ChangeThisScript, Number(script));
+    /// <summary>The hero gets the line of thanks of the attachee's own dialog script.</summary>
+    private static ScrClause CallThanks => Clause(ScrCatalogue.Action.CallScriptEx, Attachee, Number(ScrPoint.Dialog), Number(9), Hero);
+    internal static ScrClause ResetPitFights => Clause(ScrCatalogue.Action.Assign, (ScrValueKind.GlobalVariable, BatesDead), Number(0));
     /// <summary>The attachee says the line of its dialog over its head.</summary>
     internal static ScrClause Say(int line) => Clause(ScrCatalogue.Action.FloatLine, (ScrValueKind.Number, line), Attachee);
 

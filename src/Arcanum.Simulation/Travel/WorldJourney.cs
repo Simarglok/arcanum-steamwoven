@@ -10,6 +10,17 @@ public enum TravelWaypointRefusal { None, TooMany, NoRoute }
 public readonly record struct TravelStepResult(WorldMapPixel Pixel, TravelLocation Location, long GameMs, int Discovered, bool SegmentEnded,
     TravelLocation? Landing);
 
+/// <summary>Why a journey ends; its landing depends on it (<see cref="WorldJourney.Landing"/>).</summary>
+public enum JourneyEnd
+{
+    /// <summary>The last waypoint is reached.</summary>
+    Arrival,
+    /// <summary>The player leaves the journey.</summary>
+    Cancel,
+    /// <summary>A random encounter stops it.</summary>
+    Encounter,
+}
+
 /// <summary>
 /// ARC-WORLD-056: a world-map journey of the retail executable (ledger WT5, WT10–WT12): waypoints whose segments share one
 /// <see cref="WorldRoute"/> buffer, and the travel step the original runs every 62 ms of real time (<see cref="StepRealMs"/>).
@@ -180,7 +191,7 @@ public sealed class WorldJourney
         {
             _waypoints.RemoveAt(0);
             if (_waypoints.Count > 0 && continueJourney?.Invoke() == false) _waypoints.Clear();
-            if (_waypoints.Count == 0) { _step = 0; landing = Landing(location, rules, cancel: false); Pixel = WorldTravelGeometry.Pixel(landing.Value, _width); }
+            if (_waypoints.Count == 0) { _step = 0; landing = Landing(location, rules, JourneyEnd.Arrival); Pixel = WorldTravelGeometry.Pixel(landing.Value, _width); }
         }
         var sectors = WorldTravelGeometry.Distance(WorldTravelGeometry.Location(old, _width), location) / 64;
         var ms = ended && rules.SegmentEndAddsNoTime ? 0 : Math.Max(1, sectors * MsPerSector);
@@ -193,18 +204,26 @@ public sealed class WorldJourney
     public TravelLocation Cancel(TravelRuleProfile rules)
     {
         ArgumentNullException.ThrowIfNull(rules);
-        var landing = Landing(WorldTravelGeometry.Location(Pixel, _width), rules, cancel: true);
+        var landing = Landing(WorldTravelGeometry.Location(Pixel, _width), rules, JourneyEnd.Cancel);
         Pixel = WorldTravelGeometry.Pixel(landing, _width);
         return landing;
     }
 
-    /// <summary>The landing location (0x5649F0): an area whose radius (64 tiles for 0 or below) covers the location, else the
-    /// location itself.</summary>
-    [OriginalFunction(0x5649F0, OriginalFunctionScope.Partial)]
-    public TravelLocation Landing(TravelLocation location, TravelRuleProfile rules, bool cancel)
+    /// <summary>Ends the journey for a random encounter (0x5595B0 closes the map, which leaves travel): the party lands on the map position in both rule modes,
+    /// where the creatures were made (ARC-WORLD-6994). The waypoints and the step index stay, as under <see cref="Cancel"/>.</summary>
+    public TravelLocation StopForEncounter(TravelRuleProfile rules)
     {
         ArgumentNullException.ThrowIfNull(rules);
-        if (cancel && rules.CancelSkipsAreaSnap) return location;
+        return Landing(WorldTravelGeometry.Location(Pixel, _width), rules, JourneyEnd.Encounter);
+    }
+
+    /// <summary>The landing location (0x5649F0): an area whose radius (64 tiles for 0 or below) covers the location, else the
+    /// location itself. An encounter never snaps; the player's cancel does so by the rule mode (A4).</summary>
+    [OriginalFunction(0x5649F0, OriginalFunctionScope.Partial)]
+    public TravelLocation Landing(TravelLocation location, TravelRuleProfile rules, JourneyEnd end)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        if (end == JourneyEnd.Encounter || end == JourneyEnd.Cancel && rules.CancelSkipsAreaSnap) return location;
         return WorldTravelGeometry.AreaInRadius(_areas, location, arrival: true, rules) is var area and > 0 ? _areas[area].Location : location;
     }
 }

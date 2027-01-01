@@ -112,6 +112,18 @@ public sealed record ScrRuleProfile
     /// </summary>
     public bool SpiritWordsUnheard { get; init; }
 
+    /// <summary>
+    /// The scripts written for the raise of four people do not work where the data has them (ledger R6956): Vollinger's refuses every raise, Jyheirad's asks for his thanks while he is still dead, and those of Sogg Mead Mug and Gilbert Bates
+    /// stand nowhere. Steamwoven raises Vollinger and has all four say their words (<see cref="ScrPlacements"/>, <see cref="ScrRepairs"/>, <see cref="ScrSpirits"/>).
+    /// </summary>
+    public bool RaiseScriptsMisplaced { get; init; }
+
+    /// <summary>
+    /// Elder Joachim's spirit in the hideout under Caladon, asked again, says its last line, and then the window of the living man opens: the installed script 1912 has no return after the line (ledger R6924-2). In Steamwoven the spirit says the
+    /// line and is silent, as every other (<see cref="ScrRepairs"/>).
+    /// </summary>
+    public bool SpokenOutJoachimGreetsAsAlive { get; init; }
+
     /// <summary>Recorded fixes; the default setting.</summary>
     public static readonly ScrRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
@@ -119,7 +131,7 @@ public sealed record ScrRuleProfile
     public static readonly ScrRuleProfile Original = new() { Name = "original", GlobalFlagWriteSpills = true, TileScriptChangesDiscarded = true, CallDelayWraps = true,
         VicinityListCapped = true, CreatedItemsUnbounded = true, HelmetUnwieldKeepsEffect = true,
         CreatureRunTileNeverRuns = true, DialogEndStoreOverwritesFirstLine = true, TileVicinityKeepsEntryOrder = true, FarCompanionMissesHisWord = true, RaisedVirgilLosesHisWords = true,
-        RaisedCompanionOfferSlips = true, RaisedLoghaireCountsAsDead = true, SpiritWordsUnheard = true };
+        RaisedCompanionOfferSlips = true, RaisedLoghaireCountsAsDead = true, SpiritWordsUnheard = true, RaiseScriptsMisplaced = true, SpokenOutJoachimGreetsAsAlive = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<ScrRuleProfile> All { get; } = new[] { Steamwoven, Original };

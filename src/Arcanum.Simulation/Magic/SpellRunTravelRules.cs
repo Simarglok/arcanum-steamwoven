@@ -20,8 +20,8 @@ namespace Arcanum.Simulation.Magic;
 public static class SpellRunTravelRules
 {
     /// <summary>
-    /// Whether one run in use goes with the travellers (0x44F7A0's test): every object it names is none or on the list. A change of map ends the runs that do not, in slot order. <paramref name="travels"/> answers whether an object is on the travel list;
-    /// an item (a run object of an item type) is on it when the run's parent is a holder that travels: right for an item the caster holds (an item's own spell), an approximation for an item target, whose real holder the run does not know (the original tests the item's own handle against the list). <paramref name="summoned"/> lists the objects
+    /// Whether one run in use goes with the travellers (0x44F7A0's test): every object it names is none or on the list, its own object list (<see cref="SpellRun.ObjectList"/>, +0x130) included. A change of map ends the runs that do not, in slot order.
+    /// <paramref name="travels"/> answers whether an object is on the travel list by the object's own id, an item's too (the list holds the travellers and every item they hold). <paramref name="summoned"/> lists the objects
     /// a run holds as summoned (the cast host's), the second list the original tests.
     /// </summary>
     [OriginalFunction(0x44F7A0, OriginalFunctionScope.Partial)]
@@ -29,11 +29,8 @@ public static class SpellRunTravelRules
     {
         ArgumentNullException.ThrowIfNull(run);
         if ((run.Flags & SpellRunFlags.Active) == 0) return true;
-        bool OnList(SpellRunObject? who) =>
-            who is null || (IsItem(who) ? run.Parent is { } holder && !IsItem(holder) && travels(holder.Id) : travels(who.Id));
+        bool OnList(SpellRunObject? who) => who is null || travels(who.Id);
         return OnList(run.Source) && (run.Parent is null || run.Source is not null && run.Parent.Id == run.Source.Id || OnList(run.Parent)) && OnList(run.Target)
-            && summoned(run).All(travels);
+            && run.ObjectList.Items.All(OnList) && summoned(run).All(travels);
     }
-
-    private static bool IsItem(SpellRunObject who) => who.Type is >= SpellObjectFacts.FirstItemType and <= SpellObjectFacts.LastItemType;
 }

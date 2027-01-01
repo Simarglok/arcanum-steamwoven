@@ -19,7 +19,7 @@ spent or changed.
 | Several changes of one value | - | Points and shares add up as in EF6; of two bounds the tighter one counts. A bound of a resistance is told up to 95, the most that counts for the hero and an ordinary person (Body of Fire asks 97 against poison) |
 | A blow of the bare hand | `UnarmedBodyRules`, which the attack asks too | Hardened Hands +2, Body of Stone +5, Body of Fire +15 fire, Body of Water +15 fatigue |
 | Tempus Fugit | `CharacterStatRules.TempusFugitShift` | +10 speed for the party, -10 for everybody else |
-| Cost of the hero's cast | `SpellCostRules.RunCost`, what BEGIN pays | An odd cost in the mastered college is halved **upwards**: 3 of 5. The original's windows show `CastCost`, 2 of 5. Teleportation pays the same on the map (`PayTeleportCost`) |
+| Cost of the hero's cast | `SpellCostRules.RunCost`, what BEGIN pays | An odd cost in the mastered college is halved **upwards**: 3 of 5. The original's windows show `CastCost`, 2 of 5; ours tell the paid number everywhere (`SpellCostRules.ToldCost`), under the Original rules the original's (`MasteredSpellCostToldShort`). Teleportation pays the same on the map (`PayTeleportCost`) |
 | Cost of an upkeep | `SpellRunRules.MaintainCost`; double for a dwarf | Never halved |
 | Seconds between two upkeeps; how long a timed spell lasts | `SpellRunRules.MaintainTime`, `DurationTime` | Double in the mastered college, also for an item, whose run has its holder for the parent |
 | What an item's spell takes | `SpellPaymentRules.Pay` | One charge for the cast and one for each upkeep that costs anything; none from an item that never runs out |
@@ -51,7 +51,7 @@ aptitude without a revision of the session.
    does not change with the aptitude: Shield of Protection "Resistances: +33 (max 50)", Body of Stone "Resists damage: at least 50".
 3. Nothing for a spell that raises the dead or brings a creature, and for one without a number: its description tells it.
 
-A companion's sheet, and that of anybody else, tells no number: the question is about the hero. Neither does a spell beyond the eighty on a hotkey of an item,
+On a companion's sheet, and that of anybody else, the cost and the upkeep in the hint are those of the one it shows, as in the original ([R6959](../research/ledger/ARC-UI-6959.md)); it tells no number: the question is about the hero. Neither does a spell beyond the eighty on a hotkey of an item,
 whose name can fill the line.
 
 What stands on the page of the gamepad only: further effects, the share of the difficulty, creatures. A hotkey of a held item's spell asks for

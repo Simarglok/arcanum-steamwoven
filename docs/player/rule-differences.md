@@ -204,6 +204,10 @@ difference gets the next free number, whatever its area.
 | 134 | The spirits of 15 characters say a general line | They say the words written for them | Keep split | Unused ideas of the original come to life only in Steamwoven | `SpiritWordsUnheard` |
 | 135 | A book or plaque whose text names no font loses its first letter | The whole text is shown | Fix in both | A mistake in showing the text | `UnprefixedMessageLosesFirstCharacter` |
 | 212 | After Loghaire is raised from the dead, the ending of the Wheel Clan still speaks of a dead king | It speaks of a living one | Fix in both, borderline | A mistake in the data: the script sets 1 in place of 0 | `RaisedLoghaireCountsAsDead` |
+| 213 | Vollinger cannot be raised; Jyheirad, Sogg Mead Mug and Gilbert Bates do not say their words after it | He can, and the words are said | Keep split | Unused ideas of the original come to life only in Steamwoven | `RaiseScriptsMisplaced` |
+| 214 | The spirit of Elder Joachim says its last words and then greets the hero like a living man | It falls silent | Fix in both | A mistake in the data: the script lacks its end | `SpokenOutJoachimGreetsAsAlive` |
+| 219 | In Tulla a hero who lost the medallion of the test he is to take never gets another, and the way to the mastery is closed | The master who set the test gives him one again; no merchant pays for it | Keep split | The loss is the player's own doing and may be meant; the masters' words do not say so | `LostTestMedallionStaysLost` |
+| 221 | In Tulla a second master can give his medallion before the test of the first is passed; the mastery may then go to the wrong college | While a test is pending no other master offers one | Fix in both, borderline | A mistake in the data: three replies lack the question their twins ask. But a hero who lost the first medallion can go on that way | `SecondMasteryTestWhilePending` |
 
 ## Walking and doors
 
@@ -268,6 +272,7 @@ difference gets the next free number, whatever its area.
 | 182 | After a load the dice fall differently | They fall the same, so loading again does not help | Keep split | The owner's choice, a matter of taste | `LoadKeepsRunningRandom` |
 | 183 | After death the main menu comes at once | The hero's latest save is offered | Keep split | A convenience of ours | `DeathResetsToMainMenu` |
 | 184 | For a race with only one gender, pressing the other clears the chosen background | Nothing changes | Fix in both | A refusal should change nothing | `RefusedGenderClearsBackground` |
+| 217 | Going into most houses and dungeons marks an unused place, "A Place Unimportant", in the corner of the world map | It does not | Fix in both | The tiles of the house are taken for tiles of the world | `SectorOfAnyMapDiscoversArea` |
 
 ## Sound and picture
 
@@ -302,6 +307,7 @@ difference gets the next free number, whatever its area.
 | 206 | Escape at the question how many closes the whole opening shop | Only the question is closed | Fix in both | The hero's outfit is lost | `EscapeLeavesAskingShop` |
 | 207 | An item whose spell needs another item, used from a quick slot, finds nothing to point at | The inventory opens | Fix in both | The same spell cast from the spell list does open it | `QuickSlotPackTargetUnseen` |
 | 208 | F7 on another's turn does not save, but closes the world map and ends the journey | The map stays | Fix in both | A refusal should change nothing | `RefusedQuickSaveClosesMap` |
+| 218 | A master of a spell college reads a cost one point too low when the full cost is odd: 2 is shown, 3 is taken | The cost shown is the cost taken | Fix in both | Two roundings by mistake, and the price shown is wrong | `MasteredSpellCostToldShort` |
 
 ## Decided, not built yet
 
@@ -313,7 +319,5 @@ and keeps its number. Number 216 is only proposed: the owner has not decided tha
 | 209 | The view buttons of the world map end a journey | The journey goes on | Keep split, borderline | It looks like chance: the key Z does the same and does not end it | [#6969](https://github.com/Simarglok/arcanum-steamwoven/issues/6969) |
 | 210 | A sneaking hero with "always run" on pays 1 action point a tile | He pays 2 | Keep split | It changes the balance of stealth | [#6972](https://github.com/Simarglok/arcanum-steamwoven/issues/6972) |
 | 211 | To attack a door the hero steps onto its tile | He strikes from the tile before it | Keep split | It may be meant | [#6973](https://github.com/Simarglok/arcanum-steamwoven/issues/6973) |
-| 213 | Vollinger cannot be raised; Jyheirad, Sogg Mead Mug and Gilbert Bates do not say their words after it | He can, and the words are said | Keep split | Unused ideas of the original come to life only in Steamwoven | [#6956](https://github.com/Simarglok/arcanum-steamwoven/issues/6956) |
-| 214 | The spirit of Elder Joachim says its last words and then greets the hero like a living man | It falls silent | Fix in both | A mistake in the data: the script lacks its end | [#6928](https://github.com/Simarglok/arcanum-steamwoven/issues/6928) |
 | 215 | An NPC that was once under mind control never flees again | It flees as before | Keep split, borderline | The mark may be meant to last | [#6977](https://github.com/Simarglok/arcanum-steamwoven/issues/6977) |
 | 216 | Creatures and goods can appear before the player's eyes on a wide screen | Only beyond what is visible | Fix in both | The original was made for a view of 800 × 400. Today it depends on the window, not on the rules | [#6978](https://github.com/Simarglok/arcanum-steamwoven/issues/6978) |

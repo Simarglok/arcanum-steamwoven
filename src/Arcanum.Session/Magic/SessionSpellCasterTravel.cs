@@ -18,7 +18,8 @@ public sealed partial class SessionSpellCaster
     public IReadOnlyList<int> EndRunsLeavingMap(IReadOnlyCollection<string> travelling)
     {
         ArgumentNullException.ThrowIfNull(travelling);
-        bool Travels(string id) => id == Hero || travelling.Contains(id);
+        var followers = travelling.ToHashSet(StringComparer.Ordinal);
+        bool Travels(string id) => id == Hero || followers.Contains(id) || _owner.HeldByTravellers(id, followers);
         var ended = new List<int>();
         for (var slot = 0; slot < SpellRunTable.Slots; slot++)
         {

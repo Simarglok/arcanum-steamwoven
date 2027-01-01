@@ -398,7 +398,7 @@ public sealed class AreaNpcSheetTests
         Assert.AreEqual((CharacterStat.Strength, 8, 9), (pages.Stats.Rows[2].Stat!.Value, pages.Stats.Rows[2].Value, pages.Stats.Rows[2].Effective));
         Assert.AreEqual((8, false), (pages.Tech.Rows.Count, pages.Tech.EditorOpen));
         Assert.IsTrue(pages.Tech.Rows.All(row => row.Degree == 0 && row.FloorDegree == row.Degree));
-        var spells = pages.Spells(null, 12, AutoLevelRules.DefaultSpellWillpower);
+        var spells = pages.Spells(null, 12, AutoLevelRules.DefaultSpellWillpower, false);
         Assert.AreEqual((1, 1, false, false), (spells.Rank, spells.FloorRank, spells.EditorOpen, spells.CanLearn), "a college of the NPC's spell book, no editor");
         Assert.AreEqual(AreaSpellState.Next, spells.Spells[1].State);
     }
@@ -407,7 +407,7 @@ public sealed class AreaNpcSheetTests
     public void The_read_only_spells_page_greys_the_next_spell_and_has_no_buttons()
     {
         using var session = Session();
-        var spells = Build(session, Npc()).Spells(null, 12, AutoLevelRules.DefaultSpellWillpower);
+        var spells = Build(session, Npc()).Spells(null, 12, AutoLevelRules.DefaultSpellWillpower, false);
         Assert.AreEqual(AreaSheetColour.Gold, AreaCharacterSheetSpellsLayout.NameColour(1, 1), "the player's sheet: the next spell is gold");
         Assert.AreEqual(AreaSheetColour.Grey, AreaCharacterSheetSpellsLayout.NameColour(1, 1, readOnly: true), "the NPC's: grey (CHW24)");
         Assert.AreEqual(AreaSheetColour.Grey, AreaCharacterSheetSpellsLayout.LevelColour(1, 1, readOnly: true));

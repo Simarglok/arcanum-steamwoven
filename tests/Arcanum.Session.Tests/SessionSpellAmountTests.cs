@@ -163,10 +163,8 @@ public sealed class SessionSpellAmountTests
         using var _ = owner;
         Assert.IsNull(caster.ForecastAmounts(91), "no such spell");
         Assert.IsNull(caster.ForecastAmounts(90, "nobody's"), "no such item");
-        Assert.AreEqual((int?)1, caster.ForecastCost(90));
         owner.SelectRules(RuleMode.Original);
         Assert.IsNull(caster.ForecastAmounts(90));
-        Assert.IsNull(caster.ForecastCost(90));
     }
 
     [TestMethod]

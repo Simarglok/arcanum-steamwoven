@@ -61,8 +61,10 @@ The direction codes are 0 (−1,−1), 1 (−1,0), 2 (−1,+1), 3 (0,+1), 4 (+1,
      the landing (WT12); with more it goes on
      unless the host's `continueJourney` refuses (0x565140), which drops every waypoint and lands.
   4. The step adds ⌊distance / 64⌋ game hours (`GameMs`), 1 ms for a step inside one sector.
-- **`Landing`** (0x5649F0) snaps the location to an area whose arrival radius covers it, else keeps it.
-- **`Cancel`** lands where the map position stands; the map position takes the landing. The waypoints and the step index stay.
+- **`Landing`** (0x5649F0) snaps the location to an area whose arrival radius covers it, else keeps it. Why the journey ends (`JourneyEnd`) says whether it snaps: an arrival does, an encounter never, the
+  player's cancel by `CancelSkipsAreaSnap`.
+- **`StopForEncounter`** lands on the map position in both rule modes, where the creatures are ([ledger R6994-1](../research/ledger/ARC-WORLD-6994.md)). The waypoints and the step index stay.
+- **`Cancel`** is the player's own end of the journey: it lands where the map position stands, by the area snap in Steamwoven; the map position takes the landing. The waypoints and the step index stay.
 - **`TakenUpAt`** is the route left by an earlier open, at the hero's place now: with its old steps, or planned anew. A step past the map's edge stays in
   its sector (0x4CFFA0), which only old steps from another place can meet.
 
@@ -77,7 +79,7 @@ The host applies a step: it advances the session clock by `GameMs`, calls `Disco
 ## Rule settings (`TravelRuleProfile`, `GameRules.Travel`)
 
 The anomalies of the research are switches; Steamwoven has them off and Original on (registry rows in
-[rule modes](rule-modes.md)). The Steamwoven values fix the first four (owner decision 2026-10-21) and the fifth (ARC-UI-085); the last two are doubtful behaviour (ARC-UI-6348, ARC-WORLD-6388).
+[rule modes](rule-modes.md)). The Steamwoven values fix the first four (owner decision 2026-10-21) and the fifth (ARC-UI-085); the last three are doubtful behaviour (ARC-UI-6348, ARC-WORLD-6388, ARC-WORLD-6991).
 
 | Switch | Ledger | Original | Steamwoven |
 | --- | --- | --- | --- |
@@ -88,14 +90,18 @@ The anomalies of the research are switches; Steamwoven has them off and Original
 | `DeletedWaypointKeepsSteps` | WM97 (A5) | Deleting a waypoint that is not the last leaves its steps in the route: the journey still walks them. | The later segments are planned again from the waypoint before; a deletion whose later segment has no route is refused. |
 | `MapWithoutAreaOpensWorldMap` | WM7 | On a map of area 0 (the Void) the world map opens with the party on the picture's east edge. | The world map is refused with message 605. |
 | `ReopenedRouteKeepsSteps` | R6388-3 | A route taken up at a later open goes on with its old steps from the new place and jumps onto the waypoint at the segment's end. | The segments are planned anew from the hero's place. |
+| `SectorOfAnyMapDiscoversArea` | R6991-2 | A house or a dungeon whose sector has a town map makes the unused area 36 at (0, 0) known. | Only the start map's sectors make an area known. |
 
 ## Session (`GameSessionOwner`, GameSessionAreas.cs)
 
 - **Known areas.** The story keeps the PC's known areas and last discovered area (schema 28: `knownAreas`, ascending,
   and `lastArea`). Areas are 1..4,095 (`SessionStoryLimits.LastArea`, project policy).
   - `DiscoverArea` (0x4CAFD0) makes an unknown area known and the last discovered one; a known area is NoChange.
-  - `ClearLastDiscoveredArea` (0x4CB160) clears the record, as each travel step does after its discovery.
+  - `ClearLastDiscoveredArea` (0x4CB160) clears the record. A discovery (`TownSectorDiscovery.Discover`, for a travel step and a
+    walk into a town) does it only when the record names the area it found, known before or not (0x564A70).
   - A restore refuses a last area the PC does not know.
+- **A walk into a town.** `TownSectorDiscovery` (0x564F60, ledger R6991-1) makes the area known whose radius covers the first tile of a sector with a
+  town map, when the hero comes to stand in it: by a walk, a landing, a change of map or a load. The viewer and the quest kit ask it every frame.
 - **Not in the session.** The journey itself (waypoints, map position, route buffer) is not saved. The original keeps
   it in the interface, also while the world map is closed, and a load clears it (0x5432B0 → 0x541710 → 0x53E6E0 → 0x560200).
 

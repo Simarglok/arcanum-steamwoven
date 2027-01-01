@@ -95,7 +95,7 @@ public sealed class SessionSpellForecastTests
         CollectionAssert.AreEqual(new[] { (EffectAttributeKind.Resistance, 0, 50), (EffectAttributeKind.Resistance, 1, 50) }, told.Effects.AsEnumerable().Select(part => (part.Kind, part.Attribute, part.Most)).ToArray());
         Assert.AreEqual((mastered ? 20 : 10, item is null ? fatigue : 1, item is not null), (told.UpkeepPeriod, told.Price.Cast, told.Price.Charges));
         Assert.AreEqual(race == CharacterRace.Dwarf && item is null ? 2 : 1, told.Price.Upkeep);
-        if (item is null) Assert.AreEqual((int?)fatigue, caster.ForecastCost(Ward));
+        if (item is null) Assert.AreEqual(fatigue, SpellCostRules.ToldCost(5, Ward, new(true, (int)race, mastered ? WardCollege : SpellBookRules.NoMastery), @short: false), "what the windows tell");
 
         int Fatigue() => owner.QueryHeroLife()!.Status.Fatigue;
         var rested = Fatigue();

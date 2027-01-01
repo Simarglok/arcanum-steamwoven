@@ -75,10 +75,15 @@ public sealed partial class QuestWorld
         });
     }
 
+    // As the viewer's ViewerTownWalk: a town's sector the hero walks into or is loaded into makes its area known.
+    private TownSectorDiscovery _townDiscovery = new();
+    private void DiscoverWalkedTown() => _townDiscovery.Stand(Session, MapNumber, Area.Snapshot.Sectors, new(HeroCell.X, HeroCell.Y), _worldMap.Data);
+
     private QuestEncounterLive EncounterLive => new(this);
 
     private void AfterFrameEncounters()
     {
+        DiscoverWalkedTown();
         // The viewer syncs its created critters every frame, with or without encounters.
         if (_encounterHost is not null) Aftermath.Handle(Session.TakeEncounterNotices(), _hostMs, EncounterLive);
         SyncCreatedCritters();
@@ -120,16 +125,16 @@ public sealed partial class QuestWorld
         public int? ShownMap => world.MapNumber;
         public IReadOnlyList<AreaSectorRecord> Sectors => world.Area.Snapshot.Sectors;
         public (long X, long Y) HeroTile => (world.HeroCell.X, world.HeroCell.Y);
-        public TravelLocation? Marker => world._openMap is { Travelling: true } map && world._worldMap.Data is { } data ? WorldTravelGeometry.Location(map.Position, data.Width) : null;
+        public TravelLocation? Marker => world._openMap?.PartyOnTheWay;
         public bool RestWindowOpen => world.RestWindowOpen;
         public IReadOnlyList<SessionResident>? ResidentsAt(CellCoord cell) => world.Session.QueryResidentsInCells(Map, cell, cell) is { Status: ResidencyStatus.Open } open ? open.Residents : null;
         public SessionMapId Map => new(world.MapNumber);
         public Arcanum.Simulation.Items.IDropMap? DropMap => world.DropMap();
         public bool? Blocked(CellCoord cell) => world.Steps.Terrain(new(cell.X, cell.Y)) is { } tile ? tile.Disposition == CardinalTraversalDisposition.Blocked : null;
         public bool WorldMapOpen => world._openMap is not null;
-        public bool Travelling => world.Travelling;
+        public bool OnTheWay => Marker is not null;
         public void QueueCreatedInventory(string entity) => world.QueuedInventories.Add(entity);
-        public void LandJourneyAtMarker() { world.Landing = world._openMap!.Cancel(); world.CloseWorldMap(); }
+        public void LandJourneyAtMarker() { world.Landing = world._openMap!.StopForEncounter(); world.CloseWorldMap(); }
         public void CloseWorldMap() => world.CloseWorldMap();
         public void CloseRestWindow() => world.RestWindowOpen = false;
     }

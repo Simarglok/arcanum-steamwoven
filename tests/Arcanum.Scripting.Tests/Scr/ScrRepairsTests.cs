@@ -239,8 +239,8 @@ public sealed class ScrRepairsTests
             var program = content.Script(repair.Script).Program!;
             Assert.IsTrue(ScrRepairs.Fits(repair, program), $"script {repair.Script}");
             Assert.IsNotNull(ScrRepairs.Of(repair.Script, program, ScrRuleProfile.Steamwoven), $"script {repair.Script}, Steamwoven");
-            // The end of the mastery test has no switch (owner decision 2027-01-01).
-            Assert.AreEqual(repair.Script == 2698, ScrRepairs.Of(repair.Script, program, ScrRuleProfile.Original) is not null, $"script {repair.Script}, Original");
+            // The end of the mastery test has no switch (owner decision 2027-01-01); nor have the talks of Sogg and Jyheirad, whose corrected lines a game under the Original rules from its start does not reach.
+            Assert.AreEqual(repair.Script is 2698 or 2271 or 2715, ScrRepairs.Of(repair.Script, program, ScrRuleProfile.Original) is not null, $"script {repair.Script}, Original");
         }
     }
 }

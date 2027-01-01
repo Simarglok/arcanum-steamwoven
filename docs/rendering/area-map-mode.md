@@ -1135,7 +1135,8 @@ On the start map (runtime map 1, `arcanum1-024-fixed` installed, the map the wor
   with no session has no clock to run it and refuses the journey ("no game clock on this map").
   - Each step's game time is a jump of game and animation time together (TL26). The events it made due fire in the same
     frame, right after the step.
-  - An area the step discovers becomes known in the session, and the last discovered record is cleared again.
+  - An area the step discovers becomes known in the session and is not kept as the last discovered one; a record of another area stays when
+    the step finds nothing new.
 - **Landing.** At the end the panel closes and the start map loads around the landing location, as a transfer does:
   the session is carried and following companions arrive with the PC. W, Escape or cancel during the journey lands
   where it stands, by the setting's cancel rule (A4). Since ARC-DEV-115 (MIG11 S4) the landing is the session's
@@ -1172,7 +1173,8 @@ says how to turn it on.
   and the start map loads around it (from another map, as a transfer to the start map), the session carried and following
   companions arriving with the PC. It opens at the area's sector without an arrival tile (an area's location may be a
   blocked tile, and the map load takes an arrival whenever its sector is loaded), so the PC stands on the walkable tile
-  nearest to the sector's middle. No game time passes and no area is discovered. Refused during a
+  nearest to the sector's middle. No game time passes and the teleport itself discovers no
+  area; a landing in a town's sector does, as a walk into it (ARC-WORLD-6991). Refused during a
   journey and for an area without a location (0,0).
 - **Marks.** A save made in debug mode has `[DEBUG] ` before its location, so the save list names it; the build line of the
   main menu ends in "DEBUG MODE"; the status line says "W world map (DEBUG MODE: teleport)". The session's rules and its

@@ -46,6 +46,14 @@ public sealed record DataFixProfile
     /// with the first thanks. Steamwoven has the replies set flag 30, as those of the other companions do.</summary>
     public bool RaisedCompanionRefusalForgotten { get; init; }
 
+    /// <summary>DF13 (ARC-SCRIPT-6961, ledger R6942-4): while a test for a mastery in Tulla is pending, a master whose offer was left unanswered offers a second one and gives its medallion; the end of the test then counts both and the mastery
+    /// goes to the lower college. In Steamwoven no master offers a test while one is pending (<see cref="MasteryTestFix"/>).</summary>
+    public bool SecondMasteryTestWhilePending { get; init; }
+
+    /// <summary>DF14 (ARC-SCRIPT-7001, ledger R6942-7): a hero who lost the medallion of a pending test in Tulla never gets it again, and the way to the mastery is closed. In Steamwoven the master who set the test gives one again to a hero
+    /// who has none, himself or with a follower (<see cref="MasteryTestFix"/>).</summary>
+    public bool LostTestMedallionStaysLost { get; init; }
+
     /// <summary>Recorded fixes; the default setting.</summary>
     public static readonly DataFixProfile Steamwoven = new() { Name = "steamwoven" };
 
@@ -53,14 +61,14 @@ public sealed record DataFixProfile
     public static readonly DataFixProfile Original = new()
     {
         Name = "original", StoneExamineTextLost = true, NpcLineEffectsInResponseLost = true, ReplyFinalLineInResponseLost = true,
-        MapPatchScriptZeroIgnored = true, RepeatedDamageFlagsLost = true, ItemWieldOffEffectsStay = true, RaisedCompanionRefusalForgotten = true,
+        MapPatchScriptZeroIgnored = true, RepeatedDamageFlagsLost = true, ItemWieldOffEffectsStay = true, RaisedCompanionRefusalForgotten = true, SecondMasteryTestWhilePending = true, LostTestMedallionStaysLost = true,
     };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<DataFixProfile> All { get; } = new[] { Steamwoven, Original };
 
     /// <summary>The ledger rows this profile has a switch for.</summary>
-    public static IReadOnlySet<string> Rows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF1", "DF2", "DF3", "DF4", "DF5", "DF11", "MP7" };
+    public static IReadOnlySet<string> Rows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF1", "DF2", "DF3", "DF4", "DF5", "DF11", MasteryTestFix.PendingRow, MasteryTestFix.LostRow, "MP7" };
 
     /// <summary>The rows fixed in both rule modes without a switch: a technical bug (owner rule 2026-10-28) or an owner decision for that row. DF6 (ARC-SCRIPT-5426): the response of
     /// reply 66 of dialog 1718 names a Player record, one past the NPC line its twin names, so the talk after the refused expert teacher has no NPC line.
@@ -71,7 +79,7 @@ public sealed record DataFixProfile
     public static IReadOnlySet<string> BothModesRows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF6", "DF7", MasteryTestFix.Row, SchematicProductFix.MedicalArachnidRow, SchematicProductFix.IlluminatedDecoyRow, InventoryStockFix.IlluminatedDecoyPaperRow };
 
     /// <summary>The rows whose fixes are DLG catalogue entries (MP7 is applied by the map patch, not by a catalogue entry).</summary>
-    public static IReadOnlySet<string> DialogRows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF1", "DF2", "DF3", "DF6", "DF7", "DF11", MasteryTestFix.Row };
+    public static IReadOnlySet<string> DialogRows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF1", "DF2", "DF3", "DF6", "DF7", "DF11", MasteryTestFix.Row, MasteryTestFix.PendingRow, MasteryTestFix.LostRow };
 
     /// <summary>Whether the fixes of a ledger row apply under this profile (a row of <see cref="BothModesRows"/> under every one); an unknown row never does.</summary>
     public bool Applies(string ledgerId) => ledgerId switch
@@ -83,6 +91,8 @@ public sealed record DataFixProfile
         "DF4" => !RepeatedDamageFlagsLost,
         "DF5" => !ItemWieldOffEffectsStay,
         "DF11" => !RaisedCompanionRefusalForgotten,
+        MasteryTestFix.PendingRow => !SecondMasteryTestWhilePending,
+        MasteryTestFix.LostRow => !LostTestMedallionStaysLost,
         _ => BothModesRows.Contains(ledgerId),
     };
 }
@@ -118,13 +128,17 @@ public enum DlgFixOperation
     SetAskedFlag,
     /// <summary>The player replies that lead to the NPC record named ask for the five spells of the fix's college (<see cref="MasteryTestFix"/>).</summary>
     AskFiveSpells,
+    /// <summary>The player replies that lead to the NPC record named ask that no test for a mastery is pending (<see cref="MasteryTestFix"/>).</summary>
+    AskNoPendingTest,
+    /// <summary>The NPC record named, which does nothing, hands over the medallion of the fix's college (<see cref="MasteryTestFix"/>).</summary>
+    GiveMedallionAgain,
 }
 
 /// <summary>One fix: the file it was written for (content-stack key and SHA-256 of that exact copy), the operation, the
 /// record it edits (every operation but <see cref="DlgFixOperation.CompleteLastRecord"/>) and its ledger row, which says in which modes it applies.</summary>
 public sealed record DlgDataFix(string LedgerId, string Path, string Sha256, DlgFixOperation Operation, int RecordId = 0)
 {
-    /// <summary>The college of <see cref="DlgFixOperation.AskFiveSpells"/>.</summary>
+    /// <summary>The college of <see cref="DlgFixOperation.AskFiveSpells"/> and <see cref="DlgFixOperation.GiveMedallionAgain"/>.</summary>
     public int College { get; init; }
 }
 
@@ -165,8 +179,8 @@ public sealed class DlgDataFixCatalogue
                 throw new ArgumentException($"Fix {fix.LedgerId} {fix.Path}: the digest must be 64 lower-case hex digits.", nameof(fixes));
             if (!Enum.IsDefined(fix.Operation) || (fix.Operation != DlgFixOperation.CompleteLastRecord) != (fix.RecordId != 0))
                 throw new ArgumentException($"Fix {fix.LedgerId} {fix.Path}: a record is named exactly when the operation edits one.", nameof(fixes));
-            if (fix.Operation == DlgFixOperation.AskFiveSpells ? fix.College is < 0 or >= MasteryTestFix.Colleges : fix.College != 0)
-                throw new ArgumentException($"Fix {fix.LedgerId} {fix.Path}: a college is named exactly when the operation asks for its spells.", nameof(fixes));
+            if (fix.Operation is DlgFixOperation.AskFiveSpells or DlgFixOperation.GiveMedallionAgain ? fix.College is < 0 or >= MasteryTestFix.Colleges : fix.College != 0)
+                throw new ArgumentException($"Fix {fix.LedgerId} {fix.Path}: a college is named exactly when the operation needs one.", nameof(fixes));
         }
         if (list.Distinct().Count() != list.Length) throw new ArgumentException("A fix is listed twice.", nameof(fixes));
         Fixes = Array.AsReadOnly(list);
@@ -212,6 +226,10 @@ public sealed class DlgDataFixCatalogue
                 DlgFixOperation.LowerResponseToNpcRecord => LowerResponseToNpcRecord(current, fix.RecordId),
                 DlgFixOperation.AskFiveSpells => TryRead(current) is { } document && MasteryTestFix.AskFiveSpells(current, document, fix.RecordId, fix.College) is { } asked
                     && TryRead(asked) is { } after && after.Records.Count == document.Records.Count && after.StopReason == document.StopReason ? asked : null,
+                DlgFixOperation.AskNoPendingTest => TryRead(current) is { } document && MasteryTestFix.AskNoPendingTest(current, document, fix.RecordId) is { } asked
+                    && TryRead(asked) is { } after && after.Records.Count == document.Records.Count && after.StopReason == document.StopReason ? asked : null,
+                DlgFixOperation.GiveMedallionAgain => TryRead(current) is { } document && MasteryTestFix.GiveMedallionAgain(current, document, fix.RecordId, fix.College) is { } given
+                    && TryRead(given) is { } after && after.Records.Count == document.Records.Count && after.StopReason == document.StopReason ? given : null,
                 DlgFixOperation.NameJoinNode => NameJoinNode(current, fix.RecordId),
                 _ => SetAskedFlag(current, fix.RecordId),
             };

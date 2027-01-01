@@ -65,10 +65,5 @@ public sealed partial class SessionSpellCaster
         return SpellAmountForecast.Of(record, new(caster, book, effects, prototypes, stat => HeroStat(owner, stat)) { ItemCharges = item?.Charges }, owner.Difficulty);
     }
 
-    /// <summary>The fatigue the hero's own cast of a spell takes now (<see cref="SpellCostRules.RunCost"/>). Null for a spell this host does not know, without a hero, and under the Original rules, whose windows tell
-    /// <see cref="SpellCostRules.CastCost"/>: a point less for an odd cost in the mastered college.</summary>
-    public int? ForecastCost(int spell) => _owner.Rules.Interface.ActionChancesHidden || _records(spell) is not { } record || RunObject(Hero) is not { } caster ? null
-        : SpellCostRules.RunCost(record.Run.Cost, spell, Caster(caster), cheat: false);
-
     private static bool ArmedMaximum(GameSessionOwner owner) => owner.QueryHeroFate() is { } fate && FateRules.IsArmed(fate, FateKind.SpellAtMaximum);
 }

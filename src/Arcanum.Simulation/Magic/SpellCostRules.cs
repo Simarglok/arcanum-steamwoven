@@ -62,7 +62,7 @@ public static class SpellCostRules
     /// <summary>Whether the casting animation's check tests a run at all: not for a free run, nor without a source.</summary>
     public static bool PreAnimationChecked(bool freeRun, bool hasSource) => !freeRun && hasSource;
 
-    /// <summary>The cost the spell UI shows and the AI weighs: <paramref name="cost"/> doubled for a dwarf (any object with
+    /// <summary>The cost the original's spell UI shows and the AI weighs: <paramref name="cost"/> doubled for a dwarf (any object with
     /// that race), then halved toward zero when the spell's college (spell / 5, for any spell number) is the mastered one.</summary>
     [OriginalFunction(0x4B1660, OriginalFunctionScope.Partial)]
     public static int CastCost(int cost, int spell, SpellCaster caster)
@@ -70,6 +70,12 @@ public static class SpellCostRules
         if (caster.Race == DwarfRace) cost = unchecked(cost * 2);
         return caster.MasteredCollege == spell / Ranks ? cost / 2 : cost;
     }
+
+    /// <summary>The cost every window tells the player before a cast: what the cast takes (<see cref="RunCost"/>), or with
+    /// <paramref name="short"/> the original's number (<see cref="CastCost"/>), a point less for
+    /// an odd cost in the mastered college.</summary>
+    public static int ToldCost(int cost, int spell, SpellCaster caster, bool @short) =>
+        @short ? CastCost(cost, spell, caster) : RunCost(cost, spell, caster, cheat: false);
 
     /// <summary>The maintenance the spell UI and the AI show: the maintenance cost doubled for a dwarf (any object), and the
     /// period doubled when the spell's college (spell / 5) is the mastered one; no halving of the cost.</summary>

@@ -81,6 +81,46 @@ public sealed class ScrSpiritsTests
         foreach (var rules in ScrRuleProfile.All) Assert.AreEqual((1, 1), (Talk(Fenwick, Doctor, rules, dead: false).Effects.Dialog?.Node, Talk(Joachim, Elder, rules, dead: false).Effects.Dialog?.Node), rules.Name);
     }
 
+    /// <summary>The Joachim of the hideout (1912), whose file has the death speech flag: lines 17 to 22 as installed, where nothing returns after the last line of the dead.</summary>
+    private static ScrProgram ElderOfTheHideout => Program(ScrCatalogue.FileFlag.DeathSpeech, [.. Enumerable.Range(0, 23).Select(line => line switch
+    {
+        0 => Do(Goto(17)),
+        1 => Do(Open(1)),
+        15 => Do(Say(44)),
+        17 => L(Dead, Nothing, Goto(22)),
+        18 => L(C(ScrCatalogue.Condition.LocalFlag, N(HasSpoken)), Goto(21), Nothing),
+        19 => Do(Open(50)),
+        21 => Do(Say(59)),
+        22 => L(C(ScrCatalogue.Condition.LocalFlag, N(1)), Goto(15), Goto(1)),
+        _ => Do(Skip),
+    })]);
+
+    [TestMethod]
+    public void The_spirit_in_the_hideout_falls_silent_after_its_last_line_in_Steamwoven_only()
+    {
+        static (string Said, int? Window) Ask(ScrRuleProfile rules, uint flags, bool dead = true) =>
+            Talk(1912, ElderOfTheHideout, rules, dead, flags).Effects is var effects ? (string.Join(",", effects.Floats.Select(f => f.Line)), effects.Dialog?.Node) : default;
+        const uint spoken = 1u << HasSpoken, met = 1u << 1;
+        Assert.AreEqual(("59", null), Ask(ScrRuleProfile.Steamwoven, spoken));
+        Assert.AreEqual(("59", null), Ask(ScrRuleProfile.Steamwoven, spoken | met), "nor the last line of the living man");
+        Assert.AreEqual(("59", 1), Ask(ScrRuleProfile.Original, spoken), "as installed");
+        Assert.AreEqual(("59,44", null), Ask(ScrRuleProfile.Original, spoken | met), "as installed");
+        foreach (var rules in ScrRuleProfile.All)
+        {
+            Assert.AreEqual(("", 50), Ask(rules, 0), $"{rules.Name}: the first talk with the spirit");
+            Assert.AreEqual(("", 1), Ask(rules, 0, dead: false), $"{rules.Name}: the living man");
+            Assert.AreEqual(("44", null), Ask(rules, spoken | met, dead: false), $"{rules.Name}: raised");
+        }
+    }
+
+    /// <summary>Vollinger's words go with the switch of his raise, not with that of the other spirits.</summary>
+    [TestMethod]
+    public void Vollingers_spirit_has_the_switch_of_his_raise()
+    {
+        Assert.AreEqual(16, Talk(2273, Companion(), ScrRuleProfile.Steamwoven with { Name = "mix", SpiritWordsUnheard = true }).Effects.Floats.Single().Line);
+        Silent(Talk(2273, Companion(), ScrRuleProfile.Steamwoven with { Name = "mix", RaiseScriptsMisplaced = true }), "as installed");
+    }
+
     [TestMethod]
     public void Another_number_or_changed_data_has_the_flag_of_its_file_only()
     {
@@ -112,7 +152,7 @@ public sealed class ScrSpiritsTests
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in installed script check; this is not a synthetic pass."); return; }
         using var content = ScriptContent.Open(ContentMountPlan.Discover(root).Plan!).Content!;
-        Assert.AreEqual(15, ScrSpirits.Installed.Count);
+        Assert.AreEqual(17, ScrSpirits.Installed.Count);
         foreach (var spirit in ScrSpirits.Installed)
         {
             var program = content.Script(spirit.Script).Program!;

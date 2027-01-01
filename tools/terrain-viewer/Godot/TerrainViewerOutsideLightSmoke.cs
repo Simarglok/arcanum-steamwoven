@@ -30,7 +30,7 @@ public partial class ViewerToolsApp
         async Task Land(long sectorX, long sectorY)
         {
             var session = _areaSession;
-            LandWorldMap(new(checked((uint)(sectorX * 64 + 32)), checked((uint)(sectorY * 64 + 32))), "smoke", teleport: true);
+            LandWorldMap(new(checked((uint)(sectorX * 64 + 32)), checked((uint)(sectorY * 64 + 32))), "smoke", debugTeleport: true);
             for (long until = 0; (_mapHandoff is not null || !ReferenceEquals(_areaSession, session)) && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             Require(_mapHandoff is null && _mapWindowCentre is { } centre && (centre.X, centre.Y) == (sectorX, sectorY), $"the window opened around {sectorX},{sectorY}: {_mapWindowCentre}");
             await Ready();

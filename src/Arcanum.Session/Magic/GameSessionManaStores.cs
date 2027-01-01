@@ -102,7 +102,7 @@ public sealed partial class GameSessionOwner
     }
 
     // An item the PC or a travelling follower holds goes with it (0x4D3760 lists the travellers' inventories).
-    private bool HeldByTravellers(string item, IReadOnlySet<string> followers) => Locate(item) is { } entry &&
+    internal bool HeldByTravellers(string item, IReadOnlySet<string> followers) => Locate(item) is { } entry &&
         (entry.Place is SessionObjectPlace.HeroPack or SessionObjectPlace.HeroWorn ||
          entry.Place is SessionObjectPlace.NpcList or SessionObjectPlace.SeedHolder && entry.Holder is { } holder && followers.Contains(holder));
 
