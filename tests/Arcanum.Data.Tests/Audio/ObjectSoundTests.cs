@@ -156,6 +156,18 @@ public sealed class ObjectSoundTests
     }
 
     [TestMethod]
+    public void A_tile_is_ice_by_the_letter_i_of_its_name()
+    {
+        var table = Table(new Dictionary<int, string> { [0] = "grs/sn 1", [100] = "ice/i 2", [200] = "wod", [300] = "flr/bi 3" });
+        static uint Tile(bool outdoor, bool flippable, uint position) => (outdoor ? 0x100u : 0) | (flippable ? 0x80u : 0) | position << 22;
+        Assert.IsTrue(table.IsIce(Tile(true, false, 0)));
+        Assert.IsTrue(table.IsIce(Tile(false, false, 0)), "beside another letter");
+        Assert.IsFalse(table.IsIce(Tile(true, true, 0)) || table.IsIce(Tile(false, true, 0)), "no such letter");
+        Assert.IsFalse(table.IsIce(Tile(true, false, 1)), "beyond its category");
+        Assert.IsFalse(table.IsIce(null) || table.IsIce(uint.MaxValue), "no tile");
+    }
+
+    [TestMethod]
     public void A_tile_name_table_without_a_category_start_or_with_a_short_bare_name_is_refused()
     {
         var full = new Dictionary<int, string> { [0] = "grs", [100] = "dirt", [200] = "wod", [300] = "flr" };

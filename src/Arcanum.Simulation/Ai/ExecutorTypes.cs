@@ -110,6 +110,8 @@ public enum AiExecutorReason
     WindowPush,
     /// <summary>A window jump was the last step of the walk's stored path and ended the whole run (0x42F140, ledger R6352-3).</summary>
     WindowEndsRun,
+    /// <summary>The walker slipped on ice: its walk ends on that tile and it falls.</summary>
+    Slipped,
     /// <summary>The door on the hero's way stays shut (its open attempt refused, a trap or a script stopped the use, the points were not paid): the whole run ends (0x4284F0, GT39).</summary>
     DoorStaysShut,
 }
@@ -437,6 +439,9 @@ public interface IAiGoalWorld : IItemUseWorld
     /// same step; a world answers false when that step did not begin. An NPC stands on the tile at once, a companion the host holds walks there over the next frames. The default meets nothing, as a world with no traps.
     /// </summary>
     bool StepMeetsTrap(string id, CellCoord next) => false;
+    /// <summary>Asked when the walker has come to the centre of the tile its last step went to (0x4305D0, ledger R6965-1): true when it slipped on ice there, which ends its walk on that tile; the world has started its fall. Answered once for
+    /// each walked step; a window jump and the fast walk of a round ask no tile. By default nobody slips, as in a world without ice.</summary>
+    bool SlipsOnArrival(string id) => false;
     /// <summary>
     /// ARC-COMBAT-5395 (0x430FC0): one run step of a runner with fatigue left: in combat mode the count of its walk goes up, and at the period of its critter flags it goes back to 0 and the runner takes one fatigue damage
     /// (which can knock it out and end its runs). Returns the new count; out of combat mode the count unchanged. <paramref name="replan"/>: the extra step a retarget counts; else the step <see cref="BeginStep"/> just

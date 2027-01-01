@@ -74,6 +74,15 @@ public sealed class AreaHeroGround
         return Indexes.GetValue(snapshot, Build).Art.TryGetValue((cell.X, cell.Y), out var tile) ? tiles.IsWater(tile) : null;
     }
 
+    /// <summary>Whether the ground at a world cell is ice (0x4D71C0: the tile's art and the letter of its name, <see cref="TileSoundTable.IsIce"/>); false for a cell the snapshot does not hold, where nobody walks.</summary>
+    [OriginalFunction(0x4D71C0, OriginalFunctionScope.Partial)]
+    public static bool Icy(AreaSnapshot snapshot, CellCoord cell, TileSoundTable tiles)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(tiles);
+        return Indexes.GetValue(snapshot, Build).Art.TryGetValue((cell.X, cell.Y), out var tile) && tiles.IsIce(tile);
+    }
+
     private static Index Build(AreaSnapshot snapshot)
     {
         var art = new Dictionary<(long, long), uint>(snapshot.Terrain.Count);

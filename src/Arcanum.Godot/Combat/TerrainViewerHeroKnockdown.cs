@@ -56,6 +56,21 @@ public partial class TerrainViewerApp
         _stickHeld = false;
     }
 
+    /// <summary>Whether the ground at a world cell of the shown map is ice.</summary>
+    private bool IcyGround(CellCoord cell) => _readyArea is { } area && CueContent().Tiles is { } tiles && AreaHeroGround.Icy(area.Snapshot, cell, tiles);
+
+    // The hero's step has reached the centre of a chart cell.
+    private bool HeroSlipsOn(CellCoord cell) =>
+        _areaSession is { } session && _worldActor.Session is AreaGridSession grid && IcyGround(WorldCellOf(grid, cell)) && AreaIceSlips.Hero(session);
+
+    /// <summary>A hero who slipped in this advance stands on the icy tile: his way and his runs end and he falls. The fall itself clears what he was about to do (<see cref="StopHeroForKnockdown"/>).</summary>
+    private void NoteHeroSlip(GridAdvance advance)
+    {
+        if (advance.SlippedOn is not { } cell) return;
+        StopWorldRouteOnly(AreaGridSession.SlippedReason);
+        GD.Print($"hero slipped on the ice of {cell.X},{cell.Y}: fall={HeroRunsHost()?.FallFromSlip()}");
+    }
+
     /// <summary>The end of the original's open of the hero's own sheet (0x5597C0): his knock-down and get-up end too, which every other stop leaves alone (<see cref="StopWorldRoute"/>); Steamwoven lets them play on.</summary>
     private void EndHeroFallForSheet()
     {

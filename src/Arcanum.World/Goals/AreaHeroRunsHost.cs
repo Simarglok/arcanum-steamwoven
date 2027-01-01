@@ -256,6 +256,15 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         return started;
     }
 
+    /// <summary>The hero slipped (0x4305D0): his runs are interrupted at level 5 and the knock-down goal starts (0x435A90), unless it runs already. True when it started.</summary>
+    public bool FallFromSlip()
+    {
+        if (DownRun is not null) return false;
+        var started = StartHeroGoal(new GoalStartRequest(Hero, GoalStarters.KnockDown, AiExecutorRules.KnockDownFrame()), _ports);
+        foreach (var end in started.Ended) EndNodes(end, AreaGridSession.SlippedReason);
+        return started.Started;
+    }
+
     /// <summary>ARC-DEV-189: the milliseconds between the steps of a knock-down or a get-up run waiting for the viewer's animation.</summary>
     public const int DownStepMs = 50;
 

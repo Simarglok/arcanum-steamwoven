@@ -134,6 +134,11 @@ public sealed class ExecutorRulesTests
             return true;
         }
 
+        // The tiles the walkers slip on, and the tiles that asked.
+        public readonly HashSet<CellCoord> IceAt = [];
+        public readonly List<CellCoord> Arrivals = [];
+        public bool SlipsOnArrival(string id) { Arrivals.Add(At[id]); return IceAt.Contains(At[id]); }
+
         // ARC-COMBAT-5395: the combat mode's run counter (0x430FC0): off by default, as a world with no combat mode.
         public int RunPeriod;
         public readonly List<(int Before, bool Replan)> RunCounts = [];
@@ -1293,6 +1298,19 @@ public sealed class ExecutorRulesTests
         Assert.AreEqual(1, world.Calls.Count(c => c == "trap 12,10"), "met once: " + string.Join("; ", world.Calls));
         Assert.AreEqual("step 12,10", world.Calls[at - 1], "the trap is the one the step onto 12,10 met");
         Assert.AreEqual("plan Attack", world.Calls[at + 1], "the walk ended there (the path index became its length): the next step is a new plan from the trap's tile, not the old path's next tile");
+    }
+
+    [TestMethod]
+    public void AWalkerAsksForTheSlipAtEachCentreAndOneThatSlipsWalksNoFurther()
+    {
+        var world = Arena(14);
+        world.Weapon = true;
+        world.Range = 1;
+        world.IceAt.Add(new(12, 10));
+        var run = Drive(AttackRun(), world, Steamwoven);
+        CollectionAssert.AreEqual(new CellCoord[] { new(11, 10), new(12, 10) }, world.Arrivals, "after each step, never where the walk began");
+        Assert.AreEqual("step 12,10", world.Calls[^1], "no plan, no step and no attack after the slip: " + string.Join("; ", world.Calls));
+        Assert.AreEqual(AiExecutorReason.Slipped, run[^1].Reason);
     }
 
     [TestMethod]
