@@ -37,6 +37,7 @@ ISSUE_SECONDS = 600.0  # the title and the state of an issue are read again afte
 RETRY_SECONDS = 300.0  # a worktree that could not be read is tried again after this long
 STALE_SECONDS = 60.0  # `./arcanum queue` starts a refresh when the file is older
 TITLE = 44
+MEMBER = " " * 8  # before a task that stands below the one that joins it
 # A task's branch: with the owner's prefix only when the code is in capitals, since Orca names the review worktrees Simarglok/arc-...
 BRANCH = re.compile(r"^(?:arc|ARC)-[A-Za-z]+-\d+|/ARC-[A-Z]+-\d+")
 CODE = re.compile(r"ARC-[A-Z]+-\d+", re.IGNORECASE)
@@ -84,8 +85,9 @@ def worktrees(root: Path = ROOT, read: Git = git) -> tuple[list[Worktree], dict[
     return found, reviews
 
 
-def files_key(tree: Worktree, main: str, read: Git = git) -> str:
-    """Changes with HEAD, main and every changed file of the worktree: what the probe's answer depends on, without reading the files."""
+def files_key(tree: Worktree, main: str, read: Git = git) -> tuple[str, bool]:
+    """A key that changes with HEAD, main and every changed file of the worktree: what the probe's answer depends on, without reading the
+    files. And whether the worktree has files that are not committed."""
     digest = hashlib.sha256(f"{tree.head} {main}".encode())
     status = read(tree.path, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all")
     digest.update(status.encode())
@@ -95,7 +97,7 @@ def files_key(tree: Worktree, main: str, read: Git = git) -> str:
             digest.update(f"{info.st_mtime_ns} {info.st_size}".encode())
         except OSError:
             pass  # deleted: its status line says so
-    return digest.hexdigest()
+    return digest.hexdigest(), bool(status)
 
 
 def probe(tree: str, *arguments: str) -> dict[str, Any]:
@@ -230,13 +232,13 @@ def shown(task: Mapping[str, Any], tickets: Sequence[Mapping[str, Any]], now: fl
     runs = with_queue(task["runs"], mine, now)
     left = sum(run["seconds"] for run in runs if run["state"] != "passed")
     parts = [f"{task['code']}  {clip(task['title'])}"]
+    if task["with"]:  # its runs stand in the line of the task that joins it
+        group = task["with"] == MARK
+        return {"text": ("" if group else MEMBER) + f"{parts[0]}  ·  {task['stage']}, merges with {'its group' if group else 'it'}",
+                "tip": f"{task['path']}\nmerges with {'its group' if group else task['with']}, which runs the full set"}, 0.0
     if task["error"]:
         return {"text": "  ·  ".join([*parts, task["stage"], "cannot be read"]), "tip": f"{task['path']}\n{task['error']}"}, 0.0
-    if task["with"]:
-        parts += [f"{task['stage']}, merged by {task['with']}" if task["with"] != MARK else f"{task['stage']}, merged with its group",
-                  f"{len(runs)} runs with the group"]
-        left = 0.0
-    elif task["docsOnly"]:
+    if task["docsOnly"]:
         parts += [task["stage"], "documents only, no runs"]
     else:
         parts += [task["stage"], counts(runs), f"{duration(left)} left" if left else "all runs passed"]
@@ -309,11 +311,15 @@ def collect(before: Mapping[str, Any], sources: Sources = Sources(), now: float 
         except (ValueError, KeyError, OSError, subprocess.TimeoutExpired):
             return {**(old or {"title": "", "state": "", "labels": []}), "at": now}
 
+    unfinished: dict[str, bool] = {}
+
     def local(tree: Worktree) -> dict[str, Any]:
         old = (before.get("kept") or {}).get(tree.path) or {}
         key = ""
         try:
-            key = f"{files_key(tree, main, sources.read)} {newest.get(Path(tree.path).name)}"
+            files, dirty = files_key(tree, main, sources.read)
+            unfinished[tree.path] = dirty
+            key = f"{files} {newest.get(Path(tree.path).name)}"
             if old.get("key") == key and (not old["error"] or now - old["at"] < RETRY_SECONDS):
                 return old
             return {"key": key, "at": now, "error": "", "answer": sources.ask(tree.path), "github": old.get("github") or {}}
@@ -386,7 +392,14 @@ def collect(before: Mapping[str, Any], sources: Sources = Sources(), now: float 
                                  for name in github_tests.JOBS if name in stands or name in said}})
     places = [os.path.realpath(item["checkout"]) for item in (turn.get("holder"), *(turn.get("waiting") or ())) if item]
     tasks.sort(key=lambda task: (places.index(here) if (here := os.path.realpath(task["path"])) in places else len(places),
-                                 task["stage"] != "review", bool(task["with"]), int(task["code"].rsplit("-", 1)[1])))
+                                 task["stage"] != "review", int(task["code"].rsplit("-", 1)[1])))
+    by_code = {task["code"]: task for task in tasks}
+    for task in tasks:  # a train that another one has merged: all ride with the last one
+        while (above := by_code.get(task["with"])) and above["with"] in by_code:
+            task["with"] = above["with"]
+        if above:
+            task["stage"] = WRITING if unfinished.get(task["path"]) else "ready"  # its reviewed head is in the other branch
+    tasks = [one for task in tasks if task["with"] not in by_code for one in (task, *(other for other in tasks if other["with"] == task["code"]))]
     return {"schema": SCHEMA, "at": now, "tasks": tasks, "kept": kept, "issues": issues, **listing(tasks, tickets, now)}
 
 

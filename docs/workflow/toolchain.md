@@ -990,9 +990,11 @@ one run after another (runs side by side need less), then a line a task:
 - **Time**: the last passing run of the same step in any checkout.
 - **Stage**: `final checks` holds the [merge turn](tasks.md#merge-turn), `waiting for the merge turn, place N`; `review`: the card says `in-review` or a
   review worktree stands on this head; else `writing`.
-- **Groups and trains.** The joining worker runs the full set, so a member's line says `N runs with the group` and adds no time. A member is a
-  task whose head another task in review or in the merge line, or a branch `-train`, `-group` or `-stack`, has merged, or a checkout that said
-  `./arcanum queue --with-group` ([`arc-group-finish`](../../.claude/skills/arc-group-finish/SKILL.md)). One that stands in the merge line itself is never marked.
+- **Groups and trains.** The joining worker runs the full set, so its line holds the runs, and the sum on top counts each train once. Directly below it, indented,
+  stand the tasks it joins, each with `ready, merges with it` (`writing` while it has files that are not committed). A member is a task whose head another
+  task in review or in the merge line, or a branch `-train`, `-group` or `-stack`, has merged. Before that a checkout says so itself with
+  `./arcanum queue --with-group` ([`arc-group-finish`](../../.claude/skills/arc-group-finish/SKILL.md)): its line ends in `writing` or `review`, `merges with its group`.
+  One that stands in the merge line itself is never taken for such a one.
 - **GitHub's checks** stand apart, since they cost the Mac nothing. One without a pass is asked again after 2 minutes; while GitHub has no answer a
   pass on the Mac stands in, as in `verify-pr`.
 - **Cost.** No Godot or `dotnet` run. The answers are kept in `tasks.json` of the queue folder until the worktree's files, `main` or its journal entries

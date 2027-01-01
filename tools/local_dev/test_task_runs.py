@@ -129,14 +129,32 @@ class ListTests(unittest.TestCase):
         self.cards[later] = "in-review"
         value = self.collect()
         self.assertEqual({task["code"][-1]: task["with"] for task in value["tasks"]}, {"1": "ARC-DEV-2", "2": "", "3": "", "4": ""})
-        text = next(line["text"] for line in value["lines"] if line["text"].startswith("ARC-DEV-1"))
-        self.assertIn("writing, merged by ARC-DEV-2  ·  2 runs with the group  ·  GitHub 2 of 2", text)
-        self.assertIn("3m, one after another", value["header"])
+        self.assertEqual([line["text"].split("  ·  ")[0].split("  title")[0] for line in value["lines"]], ["ARC-DEV-4", "ARC-DEV-2", "        ARC-DEV-1", "ARC-DEV-3"])
+        self.assertEqual(value["lines"][2]["text"], "        ARC-DEV-1  title of ARC-DEV-1  ·  ready, merges with it")
+        self.assertIn("3m, one after another", value["header"])  # one run each of 2, 3 and 4: the two of the member are not added
+        (self.base / "member" / "file-member").write_text("edited")
+        self.assertTrue(self.collect()["lines"][2]["text"].endswith("writing, merges with it"))
+
+    def test_the_total_counts_a_train_once(self) -> None:
+        for number in (1, 2, 3):
+            self.lane(f"w{number}", f"ARC-DEV-{number}-x", *["todo"] * 10)
+        train = Path(self.lane("train", "ARC-DEV-4-x-train", *["todo"] * 5))
+        last = Path(self.lane("last", "ARC-DEV-5-x-train", *["todo"] * 7))
+        for where, names in ((train, (1, 2)), (last, (3,))):
+            for number in names:
+                self.git(where, "merge", "-q", "--no-ff", "-m", "join", f"ARC-DEV-{number}-x")
+        value = self.collect()
+        self.assertIn("12m, one after another", value["header"])
+        self.assertEqual([task["code"][-1] for task in value["tasks"]], list("41253"))
+        self.git(last, "merge", "-q", "--no-ff", "-m", "join", "ARC-DEV-4-x-train")  # a train that rides with another one
+        value = self.collect()
+        self.assertIn("7m, one after another", value["header"])
+        self.assertEqual([(task["code"][-1], task["with"][-1:]) for task in value["tasks"]], [("5", ""), ("1", "5"), ("2", "5"), ("3", "5"), ("4", "5")])
 
     def test_the_mark_of_a_group(self) -> None:
         one = self.lane("one", "ARC-DEV-1-x", "todo")
         task_runs.set_mark(True, one)
-        self.assertIn("merged with its group  ·  1 runs with the group", self.texts()[0])
+        self.assertEqual(self.texts()[0], "ARC-DEV-1  title of ARC-DEV-1  ·  writing, merges with its group")
         self.turn["waiting"] = [{"checkout": one}]  # who waits for the turn merges by itself
         self.assertIn("0 of 1 passed", self.texts()[0])
         self.turn["waiting"] = []
