@@ -410,5 +410,32 @@
    300,
    48
   ]
+ },
+ "mark": {
+  "stretch": "fixed",
+  "cut": 0,
+  "out": 3,
+  "size": [
+   30,
+   30
+  ]
+ },
+ "mark.on": {
+  "stretch": "fixed",
+  "cut": 0,
+  "out": 3,
+  "size": [
+   30,
+   30
+  ]
+ },
+ "rule": {
+  "stretch": "three",
+  "cut": 24,
+  "out": 0,
+  "size": [
+   96,
+   6
+  ]
  }
 }

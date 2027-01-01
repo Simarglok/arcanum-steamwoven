@@ -15,20 +15,19 @@ public static class HeldWay
 
     /// <summary>
     /// The direction of the next step from <paramref name="from"/> for a stick held toward <paramref name="stick"/>, or null when he stands. <paramref name="side"/> is the side (-1 or 1, 0: none) of the last step beside the stick that
-    /// won no ground: the other one is not taken until he won some. <paramref name="shuns"/> names further steps he takes only where the stick itself points.
+    /// won no ground: the other one is not taken until he won some. <paramref name="shuns"/> names further steps he takes only where the stick itself points. <paramref name="pointed"/> is false when the stick does not point straight at the step ahead and that one <see cref="Harms"/>: he goes round it.
     /// </summary>
-    public static NeighborDirection? Next(IRouteStepSource ground, CellCoord from, NeighborDirection stick, int side = 0, Func<CellCoord, NeighborDirection, bool>? shuns = null)
+    public static NeighborDirection? Next(IRouteStepSource ground, CellCoord from, NeighborDirection stick, int side = 0, Func<CellCoord, NeighborDirection, bool>? shuns = null, bool pointed = true)
     {
         ArgumentNullException.ThrowIfNull(ground);
-        if (ground.Assess(from, stick) == RouteStepVerdict.Open) return stick;
+        if (pointed && ground.Assess(from, stick) == RouteStepVerdict.Open) return stick;
         // The end of the loaded ground is no obstacle: more of it comes.
         if (!ground.Contains(RoutePlanner.Neighbor(from, stick))) return null;
         var (traps, fires) = (ground.KnownTraps, ground.Fires);
         return Past() ?? Slide();
 
         // A step beside the stick is his own choice: it crosses no window and enters no known trap and no fire.
-        bool Free(CellCoord at, NeighborDirection way) => ground.Assess(at, way) == RouteStepVerdict.Open && ground.ExtraCost(at, way) == 0
-            && RoutePlanner.Neighbor(at, way) is var next && traps?.Contains(next) != true && fires?.Contains(next) != true && shuns?.Invoke(at, way) != true;
+        bool Free(CellCoord at, NeighborDirection way) => HeldWay.Free(ground, traps, fires, at, way, shuns);
 
         NeighborDirection? Past()
         {
@@ -71,6 +70,24 @@ public static class HeldWay
             return (at.X - from.X) * step.X + (at.Y - from.Y) * step.Y;
         }
     }
+
+    /// <summary>Whether the step enters a known trap or a fire.</summary>
+    public static bool Harms(IRouteStepSource ground, CellCoord at, NeighborDirection way)
+    {
+        ArgumentNullException.ThrowIfNull(ground);
+        var next = RoutePlanner.Neighbor(at, way);
+        return ground.KnownTraps?.Contains(next) == true || ground.Fires?.Contains(next) == true;
+    }
+
+    /// <summary>Whether a step the stick does not itself point at may be taken: it is open, crosses no window and nothing <paramref name="shuns"/> names, and enters no known trap and no fire.</summary>
+    public static bool Free(IRouteStepSource ground, CellCoord at, NeighborDirection way, Func<CellCoord, NeighborDirection, bool>? shuns = null)
+    {
+        ArgumentNullException.ThrowIfNull(ground);
+        return Free(ground, ground.KnownTraps, ground.Fires, at, way, shuns);
+    }
+
+    private static bool Free(IRouteStepSource ground, IReadOnlySet<CellCoord>? traps, IReadOnlySet<CellCoord>? fires, CellCoord at, NeighborDirection way, Func<CellCoord, NeighborDirection, bool>? shuns) =>
+        ground.Assess(at, way) == RouteStepVerdict.Open && ground.ExtraCost(at, way) == 0 && RoutePlanner.Neighbor(at, way) is var next && traps?.Contains(next) != true && fires?.Contains(next) != true && shuns?.Invoke(at, way) != true;
 
     /// <summary>The side <see cref="Next"/> is to keep after a step of <paramref name="way"/>: none once it won ground along <paramref name="stick"/>.</summary>
     public static int SideAfter(NeighborDirection stick, NeighborDirection way) => (((int)way - (int)stick + 8) % 8) switch { 2 => 1, 6 => -1, _ => 0 };

@@ -32,17 +32,18 @@ Operating the installed pack (staging, diff-only update, backup, rollback, iClou
 <pack>/
   manifest.json        identity, review, recipe pin, build record, entries
   recipe.json          the recipe it was built from (any name, pinned by hash)
-  frames/…/*.png       one 8-bit RGBA PNG per entry (any layout under the rules below)
+  frames/…/*.png       one 8-bit RGBA PNG per entry (any layout under the rules below);
+                       in a pack of version 2 also *.webp, and one file for several entries
 ```
 
-A pack is **portable**: PNG and JSON only, every path inside is relative, and nothing
+A pack is **portable**: pictures (PNG, in [version 2](#version-2-the-form-for-other-devices) also WebP) and JSON only, every path inside is relative, and nothing
 names a user folder, an OS or a GPU path. The same directory works after being copied to
 macOS, Linux/SteamOS or Windows, onto a case-sensitive or case-insensitive file system.
 Paths (`file`, `recipe.file`) are lowercase ASCII segments `[a-z0-9_-]` with inner dots,
 joined by `/`, 1..8 segments, each at most 64 and the whole at most 200 characters; no
 `.`/`..`, no leading or trailing dot, no backslash, drive or absolute form, no Windows
-device name (`con`, `prn`, `aux`, `nul`, `com0-9`, `lpt0-9`); entries end in `.png`,
-the recipe in `.json`. A file or any directory below the pack root that is a symbolic
+device name (`con`, `prn`, `aux`, `nul`, `com0-9`, `lpt0-9`); entries end in `.png`
+(version 2: or `.webp`), the recipe in `.json`. A file or any directory below the pack root that is a symbolic
 link (or a Windows junction), dangling or not, is refused when read, so a pack cannot
 reach outside itself; other reparse points such as cloud-sync placeholders are ordinary
 files. Every pack file must be a non-empty regular file: an empty file, a FIFO or a device
@@ -113,8 +114,24 @@ readiness counts the three installed names when the folder has them.
 ```
 
 Every object has exactly its listed properties: an unknown or duplicate property, a
-non-integer number, or a string outside its pattern refuses the pack. `schema` is 1; a
-later incompatible format raises it.
+non-integer number, or a string outside its pattern refuses the pack. `schema` is 1, or 2
+for the form below; a later incompatible format raises it, and a reader refuses a number it
+does not know (`UnsupportedSchema`).
+
+### Version 2: the form for other devices
+
+The pack on the owner's Mac is the source: PNG, `schema` 1, one file per entry. It is never replaced by a compressed one (owner decision 2027-01-01). `schema` 2 is the smaller form of
+the same pack for the archive and the devices that install it. It differs in three things only:
+
+- an entry's `file` may end in `.webp` and is then a [WebP picture](#webp-pictures-version-2), lossless or lossy; PNG entries may stand beside it;
+- several entries may name one `file` when their `sha256`, `bytes` and the width and height of `legacy` are equal (else `DuplicateFile`). Each entry keeps its own key, Legacy hash
+  and review mark and is bound by itself. An import copies such a file once, a check reads it once, the optimized texture cache has one texture for it (it is named by the hash), and a
+  town map has one texture for the tiles that share a file and have the same Legacy pixels (`HdPack.SharedFile`);
+- the [main-menu picture](#widescreen-main-menu-art) and the [start-up pictures](#start-up-loading-pictures) may be `.webp` under the same name; the PNG goes first when both are there.
+
+A game from before version 2 refuses such a pack (`UnsupportedSchema`) and the [archive](#archive-of-the-installed-hd-arc-dev-6660) that carries it. Version 1 keeps its rules: a `.webp`
+file is `InvalidPath` and a repeated file `DuplicateFile`. The tools of `tools/hd_pack` change the PNG source only and refuse a pack of version 2; `./arcanum hd-archive` writes version 2
+from it ([the small form](../workflow/hd-pack.md#the-small-form-arc-dev-7069)).
 
 | Field | Rule |
 | --- | --- |
@@ -123,7 +140,7 @@ later incompatible format raises it.
 | `review` | `unreviewed` / `approved` / `rejected` (pack); per entry the same (written by the ARC-RENDER-015 review, below) |
 | `recipe` | relative path and SHA-256 of the recipe file, which must parse |
 | `build` | printable ASCII labels, 1..128 characters, no `/` or `\` (so no local path can hide in them); `createdUtc` exactly `yyyy-MM-ddTHH:mm:ssZ`; `gpu` is recorded because outputs depend on it (ARC-RES-033) |
-| `entries` | 0..400,000 (option); each `file` used once; each sprite key once; each terrain chunk (slice, x, y) once |
+| `entries` | 0..400,000 (option); each `file` used once (version 2: [shared files](#version-2-the-form-for-other-devices)); each sprite key once; each terrain chunk (slice, x, y) once |
 
 **Identity.** `HdPackIdentity` = (`id`, `scale`, SHA-256 of the `manifest.json` bytes).
 The manifest pins every file by hash, so the identity covers the whole pack. A rebuild,
@@ -198,6 +215,34 @@ Ancillary chunks are skipped; any other critical chunk, PLTE included, is unsupp
 the pixel limit before inflating it and requires the inflated data to be exactly
 `h·(1 + 4w)` bytes. `HdPng.EncodeRgba` writes this profile deterministically.
 
+### WebP pictures (version 2)
+
+One still picture per file, lossy (VP8, with its alpha beside it) or lossless (VP8L). `HdWebp.ReadHeader` checks the head before anything is allocated for the picture, because the
+decoder takes its sizes from the same untrusted bytes:
+
+- the RIFF size is the file's size, and the chunks fill the file exactly;
+- the file holds one `VP8L` or one `VP8 ` chunk, or a `VP8X` canvas followed by an optional `ALPH` and that picture. An animation, a colour profile, EXIF or XMP data, any other chunk and
+  anything after the picture are refused (`WebpUnsupported`);
+- a lossy picture is one shown key frame without scaling, and its alpha is there exactly when the canvas says so;
+- the canvas and the picture have the same size, and that size is exactly `N·w × N·h` and within the pixel limit.
+
+Only then the decoder runs, and it must give exactly the pixels of that size, else the frame is `WebpMalformed`. The alpha rules are those of a PNG, so a lossy picture needs lossless
+alpha (`cwebp` keeps it so unless told otherwise), and a lossless one should be made with `-exact`, which also keeps the colour under clear pixels. A side is at most 16,383 pixels.
+
+`Arcanum.Data` has no WebP decoder: the program gives one (`HdPackOptions.Webp`). The game gives the engine's own (`GodotWebp`, `Image.LoadWebpFromBuffer`), which is
+[libwebp](https://chromium.googlesource.com/webm/libwebp), BSD 3-clause with Google's patent grant, already part of every Godot build, so no library is added. Without a decoder a pack of
+version 2 still opens and can be checked and imported; its WebP frames are `WebpUnsupported` and draw Legacy.
+
+Which kind for which picture (measured 2027-01-01 on the owner's Mac with the decoders of the game, one thread, read + SHA-256 + decode):
+
+| Pictures | PNG | WebP lossless | WebP lossy, quality 95 |
+| --- | --- | --- | --- |
+| 400 town tiles of Ashbury, 256 × 128 | 196 ms, 10.6 MB | 116 ms, 7.3 MB | 315 ms, 6.9 MB |
+| 12 world-map tiles, 1000 × 1000 | 425 ms, 21.3 MB | 181 ms, 14.7 MB | 172 ms, 3.7 MB |
+| 8 full-screen pictures, 3200 × 2400 | 1,242 ms, 40.9 MB | 621 ms, 29.7 MB | 338 ms, 6.0 MB |
+
+So town tiles are better lossless (lossy saves almost nothing on them and reads slower than PNG), and lossy is worth it for large pictures.
+
 PNG and not raw RGBA, because the whole game is ~21 GB raw at 2× and ~84 GB at 4× for one
 palette per ART (ARC-RES-033 census); packs can be partial and per slice, so early packs
 hold only the frame keys a map uses.
@@ -217,7 +262,8 @@ refusal changes no other frame. In order:
    pixels), file missing, unreadable or a link (`FileMissing`, `FileUnreadable`), size
    not the declared `bytes` (`FileSize`), SHA-256 differs (`HashMismatch`), not the PNG
    profile (`PngMalformed`, `PngUnsupported`), not exactly `N·w × N·h`
-   (`SizeMismatch`), or the alpha check fails (`AlphaMismatch`).
+   (`SizeMismatch`), or the alpha check fails (`AlphaMismatch`). A WebP outside its profile or with damaged data is
+   `WebpMalformed` or `WebpUnsupported`.
 
 **Alpha check**, by the recipe's alpha mode, against this device's Legacy alpha (binary in
 the original art):
@@ -274,7 +320,7 @@ another view of the same bytes), counts marks and steps in manifest order.
 `HdPackImport.Import(source, collection, replace)`:
 
 1. The source must open, and `VerifyIntegrity` must find every entry file present, of the
-   declared size, with the declared SHA-256 and a PNG header of exactly `N·w × N·h`.
+   declared size, with the declared SHA-256 and a PNG or WebP header of exactly `N·w × N·h`.
    Any problem refuses the import (`IntegrityFailed` with counts per reason); a damaged
    copy is never imported partly.
 2. Only `manifest.json`, the recipe and the entry files are copied (other files in the
@@ -584,6 +630,13 @@ Only the reader is here; which text is drawn in which font is the viewer's
 ([#6533](https://github.com/Simarglok/arcanum-steamwoven/issues/6533)). Installing: [workflow](../workflow/hd-pack.md#font-files-in-the-pack-arc-ui-6531).
 `HdPackImport` copies only what the manifest lists, so it brings no fonts.
 
+## The baked kit as WebP
+
+A baked set of the Steamwoven kit ([`bake.py`](../../tools/steamwoven_ui/kit/bake.py)) is a folder with `manifest.json` and one PNG per part. A manifest of `schema` 2 may say
+`"format": "webp"` of a part; its file is then `<part id>.webp`. Without the field, or with `"png"`, it is the PNG; any other value leaves the part out. The game takes lossless files
+only (a part is drawn pixel by pixel), compares the size in the file's head with the manifest before it decodes, and draws the HD pack's frame for a part it refuses, as for a damaged PNG.
+A game from before version 2 reads no set of `schema` 2.
+
 ## Archive of the installed HD (ARC-DEV-6660)
 
 One zip carries the HD of one device to another: the installed pack with every file of its folder (the [fonts](#font-files-arc-ui-6531) and the pictures outside the
@@ -596,14 +649,17 @@ manifest too) and the four baked sets of the Steamwoven kit. `./arcanum hd-archi
 | `hd-packs/<pack id>/...` | the pack folder |
 | `steamwoven-ui/baked/<step>/...` | the baked sets `x1`, `x1-2`, `x1-3`, `x2-3` |
 
-The folders are those of the game's user folder. All entries are stored, not compressed (PNG gains nothing), there are no entries for folders, and the zip is a
+An archive of the [small form](../workflow/hd-pack.md#the-small-form-arc-dev-7069) has the same entries with pack and kit of version 2, and leaves out `INDEX.md`, `index.tsv` and
+`layout-map.tsv`, which only the tools of the PNG pack read.
+
+The folders are those of the game's user folder. All entries are stored, not compressed (PNG and WebP gain nothing), there are no entries for folders, and the zip is a
 Zip64 one (more than 65,535 entries). So the description can be read from the first 64 KB of the file, without its directory at the end.
 
 `steamwoven-hd.json`:
 
 | Field | Value |
 | --- | --- |
-| `schema`, `kind` | `1`, `arcanum-steamwoven-hd-archive` |
+| `schema`, `kind` | `1`, or `2` when the pack or the kit in it is of [version 2](#version-2-the-form-for-other-devices) (a game from before version 2 then refuses the archive at its head, `OtherVersion`, and keeps the installed HD); `arcanum-steamwoven-hd-archive` |
 | `createdUtc` | when the archive was made, `yyyy-MM-ddTHH:mm:ssZ`: the date of the HD that the player sees |
 | `pack` | `id`; `manifestSha256`, the pack's identity; `fontsSha256` of `fonts/fonts.json`, or null without fonts |
 | `kit` | `steps`: for each step in the order above `step` and the `manifestSha256` of its `manifest.json`; `sha256`, the kit's identity: SHA-256 of the lines `<step> <manifestSha256>\n` |
@@ -627,7 +683,7 @@ archive. When `bytes` is not the size of the archive, one of the two has not arr
 `HdArchive` reads the format, `HdArchiveInstaller` installs it into the game's user folder; both are Godot-free
 ([`src/Arcanum.Data/Hd`](../../src/Arcanum.Data/Hd)). `HdArchive.ReadDescription` needs only the first 64 KB. The archive is untrusted:
 
-1. The description must be that of schema 1 (`OtherVersion` otherwise) with the four steps and a pack id that is a folder name; the list must have its size and SHA-256, its count and its
+1. The description must be of schema 1 or 2 (`OtherVersion` otherwise) with the four steps and a pack id that is a folder name; the list must have its size and SHA-256, its count and its
    sum of bytes. Every name must lie below `hd-packs/<id>/` or one of the four sets and be portable (above); two names that are one on Windows, or a name that is a file and a folder, refuse the archive.
 2. The zip's directory may not be larger than the description's count allows. Before the first file is written every entry of the zip is compared with the list: a foreign, repeated or renamed entry or a link is `Refused`, a missing one or another size is `Damaged`.
 3. There must be room for all files (each with a cluster of 4 KB) and 256 MB more. The files go into `.hd-install/new/` in the user folder, each hashed once while it is written.
@@ -690,4 +746,4 @@ handheld (Steam Deck class) that also wants room for the game.
   synthetic. Visual quality of any method is ARC-RES-033/038 and ARC-RENDER-015.
 
 Provenance: format and code written for this repository from its own frame keys and the
-public PNG specification.
+public PNG specification and WebP container and bitstream descriptions (RFC 9649, RFC 6386).

@@ -7,7 +7,8 @@ description: Which checks an Arcanum Steamwoven change needs and how to run and 
 
 Why each check exists: [delivery checks](../../../docs/workflow/tasks.md#delivery-checks),
 [smoke scope](../../../docs/workflow/tasks.md#smoke-scope). Who merges, and so runs the last
-section: `arc-finish` (a task that merges alone) or the joining worker (`arc-group-finish`).
+section: `arc-finish` (a task that merges alone) or the joining worker of a group, stack or
+[train](../../../docs/workflow/tasks.md#trains).
 
 ## Which checks
 
@@ -18,7 +19,7 @@ section: `arc-finish` (a task that merges alone) or the joining worker (`arc-gro
 | Code in `src/`, `tests/` | build, own tests, guard tests | the same, and the smoke `--auto` selects |
 | A rule several callers share | also the whole test projects of the layers that call it, in one ticket, although GitHub runs them too | the same |
 | Client or smoke code | also the build of the tools project | the same |
-| What reads original data | also the data classes that read it | the same, and your data classes again; a change to a check or a rule that `data-checks` covers runs that class or all of `data-checks`, the joining worker all of it (`verify-pr` does not ask for it) |
+| What reads original data | also the data classes that read it | the same, and your data classes again; a change to a check or a rule that `data-checks` covers runs that class or all of `data-checks`, the joining worker all of it; nobody else runs it (`verify-pr` does not ask for it) |
 | The hero's walking or clicks on the world | also `--stages map` and the windowed self-test | the same, both again |
 | Camera, view, drawing | also the windowed self-test and the stage that shows it | the same |
 | A function `./arcanum oracle --help` lists | also `./arcanum oracle --function ADDR`; commit its receipts | the same |
@@ -29,7 +30,8 @@ A visible change also needs its [composite](../../../docs/workflow/tasks.md#revi
 
 - Every `dotnet` and Godot command goes through `./arcanum run --kind dotnet|window|headless|quick|solo -- COMMAND`.
   `./arcanum smoke ...` queues itself: never put it inside `./arcanum run`. Python tests need no queue.
-- One batched run at a time: build and tests in one ticket. Start nothing that a later head repeats anyway.
+- One batched run at a time: build and tests in one ticket. Start nothing that a later head repeats anyway,
+  except the full set before the merge turn ("The final head").
 - From 03:00 to about 04:45 the night build has the queue
   ([schedule](../../../docs/workflow/packaging.md#daily-package-build-arc-dev-062)): queue nothing then.
 - Wait with one blocking command, never a sleep loop. In Claude Code start it with `run_in_background` and
@@ -93,15 +95,18 @@ A visible change also needs its [composite](../../../docs/workflow/tasks.md#revi
 
 ## The final head
 
-Only after the review's PASS: any later edit, a comment too, makes the smoke stale. Commit and push first.
+Only after the review's PASS: a later edit of a code file of the diff, a comment too, makes the smoke stale. Commit and push first.
+The full set runs **before** the [merge turn](../../../docs/workflow/tasks.md#merge-turn), where a red check holds nobody up; **in** it a
+smoke that passed is not run again.
 
-| Command | Time | Good end |
-| --- | --- | --- |
-| `./arcanum smoke github-tests` | 7 to 10 min | `GITHUB-TESTS PASS <head>` |
-| `./arcanum smoke mac-tests` | 1 min | `MAC-TESTS PASS` |
-| `./arcanum smoke pr --auto` | 5 to 15 min | `SMOKE PASS` |
-| `./arcanum smoke data-checks` | 3 to 14 min | `DATA-CHECKS PASS` |
-| `./arcanum smoke verify-pr` | seconds, runs nothing | `SMOKE verify-pr PASS` |
+| Command | Time | Good end | Before the turn, on the pushed head | In the turn, after the last merge of `main` |
+| --- | --- | --- | --- | --- |
+| `./arcanum smoke github-tests` | 7 to 10 min | `GITHUB-TESTS PASS <head>` | yes | yes |
+| `./arcanum smoke mac-tests` | 1 min | `MAC-TESTS PASS` | yes | yes |
+| `./arcanum smoke pr --auto` | 5 to 15 min | `SMOKE PASS` | yes; a click or walk change also `./arcanum smoke self-test` | no |
+| `./arcanum smoke pr --auto --missing` | 0 to 15 min | `SMOKE PASS` | after a repair | yes: it runs exactly what `verify-pr` names as missing or stale, often nothing |
+| `./arcanum smoke data-checks` | 3 to 14 min | `DATA-CHECKS PASS` | only when the change touches what it covers | no; such a change runs it again when the merge of `main` changed a file of its diff |
+| `./arcanum smoke verify-pr` | seconds, runs nothing | `SMOKE verify-pr PASS` | no | last |
 
 GitHub runs the root, viewer and tooling tests, the headless self-test and `docs_check` for each push of a branch named
 `ARC-...` or `arc-...`: do not repeat them on the Mac. Only when it gives [no answer](../../../docs/workflow/toolchain.md#tests-on-github-arc-dev-5855):

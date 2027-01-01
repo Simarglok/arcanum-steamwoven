@@ -45,6 +45,7 @@ World,AreaDeathCharges.cs,Combat
 World,AreaDefaultThrow.cs,Combat
 World,AreaDialog*.cs,Dialog
 World,AreaDoorHost.cs,Locks
+World,AreaDrawLayers.cs,Rendering
 World,AreaDropMap.cs,Items
 World,AreaEncounter*.cs,Travel
 World,AreaEquipBestShow.cs,Equipment
@@ -285,6 +286,7 @@ World,SectorTerrain.cs,Residency
 World,ShownCastMap.cs,Magic
 World,SizedFilter.cs,Maps
 World,StaticSceneryScenePlan.cs,Maps
+World,StickCourse.cs,Goals
 World,StickDoorPush.cs,Locks
 World,StickSilence.cs,Goals
 World,TerrainCachePolicy.cs,Rendering
@@ -530,6 +532,7 @@ Session,StaleGoldHandles.cs,Items
 Session,BarterTrades.cs,Items
 Session,GambleDomain.cs,Skills
 Session,ActionChances.cs,Skills
+Session,FightMarksChoice.cs,Launcher
 Session,GameSessionHolderStocks.cs,Items
 Session,HolderStocks.cs,Items
 Session,NpcShotSupply.cs,Combat
@@ -620,6 +623,7 @@ Godot,Diagnostic*.cs,Settings
 Godot,DirectFrameWarm.cs,Hd
 Godot,FateWindow.cs,Character
 Godot,GameSettingsStore.cs,Settings
+Godot,GodotWebp.cs,Hd
 Godot,Hd*.cs,Hd
 Godot,HeldImage.cs,Rendering
 Godot,HeroKitTables.cs,Items
@@ -633,6 +637,8 @@ Godot,Launcher*.cs,Launcher
 Godot,MenuMessageWindow.cs,Menus
 Godot,MetalHudSwitch.cs,Diagnostics
 Godot,PadCanvas.cs,Pad
+Godot,PadFightDrawer.cs,Pad
+Godot,PadFont.cs,Pad
 Godot,PadKitFiles.cs,Pad
 Godot,PadKitPictures.cs,Pad
 Godot,PadThingPictures.cs,Pad
@@ -857,6 +863,7 @@ Godot,ViewerScreens.cs,Launcher
 Godot,ViewerSettingsFile.cs,Settings
 Godot,ViewerSheetPress.cs,Character
 Godot,ViewerShopItems.cs,Items
+Godot,ViewerShortReport.cs,Diagnostics
 Godot,ViewerSound.cs,Sound
 Godot,ViewerSoundAreaCues.cs,Sound
 Godot,ViewerSoundAreaMusic.cs,Sound

@@ -3,7 +3,7 @@
 Part of the [gamepad interface concept](README.md), [#6431](https://github.com/Simarglok/arcanum-steamwoven/issues/6431), 2026-12-28. **Concept: nothing here is implemented in the game.** The prototype shows
 [concept 3](concepts.md#concept-3-buttons-and-layers) with the [six changes](concepts.md#decision) as something to play: a town square, a talk, a trade, a fight and all pages.
 
-- **File:** [prototype.html](prototype/prototype.html). Complete in itself: no network, no library, no font to install. Open it in Edge or Chrome, press F11.
+- **File:** [prototype.html](../../../tools/pad_prototype/grey/prototype.html). Complete in itself: no network, no library, no font to install. Open it in Edge or Chrome, press F11.
 - **For the owner:** how to copy it to the handheld, what to do in ten minutes and what to say: [owner check](../../project/owner-rechecks/ARC-GPAD-6431.md).
 - **What to look for** is a line of the game menu: sixteen open questions, and A leads to the place where each can be tried. "Start again" is there too.
 - **Tried by the owner** on the ROG Ally X with its own pad on 2026-12-28 and accepted; only the walk in the bag's grid was missed. It was added by [#6576](https://github.com/Simarglok/arcanum-steamwoven/issues/6576) and has not been
@@ -11,6 +11,18 @@ Part of the [gamepad interface concept](README.md), [#6431](https://github.com/S
 
 All boxes are grey; the names, all numbers, the prices and the money are invented. Only the points of a turn follow the [rules of the round](../../world/turn-based-round-runtime.md): 2 for a step, 4 for a spell, skill or item, an attack by the speed of the weapon,
 and who has too few overreaches for 2 fatigue. A throw takes 2, as in Steamwoven. Running for 1 point a step is not in the prototype.
+
+## Where each page goes
+
+The owner accepted this page for its handling. Its look was never one: the [prototype for look and handling](pad-prototype.md) takes its place scene by scene. Until a scene stands there, this file is the one to try; it is not changed any more.
+
+| Here | Scene in `tools/pad_prototype/scenes` | Issue |
+| --- | --- | --- |
+| The fight: reach, way, target, area, order, points | `fight`, done | [#7081](https://github.com/Simarglok/arcanum-steamwoven/issues/7081) |
+| Menu of the target | `menu`, the example of the library; the whole of it with [#7086](https://github.com/Simarglok/arcanum-steamwoven/issues/7086) | #7081, #7086 |
+| World, HUD and slots; bag; trade; loot and stealing | `play`, `bag`, `trade`, `search` | [#7085](https://github.com/Simarglok/arcanum-steamwoven/issues/7085) |
+| Character, spells, schematics, logbook and reading, rest, fate | `character`, `spells`, `schematics`, `logbook`, `rest`, `fate` | [#7087](https://github.com/Simarglok/arcanum-steamwoven/issues/7087) |
+| Maps; talk; game menu, options, saves, questions; names and list of what is near | `map`, `talk`, `system`, `nearby` | #7086 |
 
 ## Input
 
@@ -130,9 +142,9 @@ data do not know the pages. Another concept would change the HUD, the abilities 
 ## Tests
 
 ```sh
-node docs/ui/console-interface/prototype/check.mjs                      # everything, about half a minute
-node docs/ui/console-interface/prototype/check.mjs --only measure       # measure, faults, bag, monkey, play or touch
-node docs/ui/console-interface/prototype/check.mjs --pictures FOLDER    # a picture of every screen; never into git
+node tools/pad_prototype/grey/check.mjs                      # everything, about half a minute
+node tools/pad_prototype/grey/check.mjs --only measure       # measure, faults, bag, monkey, play or touch
+node tools/pad_prototype/grey/check.mjs --pictures FOLDER    # a picture of every screen; never into git
 ```
 
 It needs Node 22 or later and Chrome or Edge, no package. It is run by hand and not on GitHub. The results of 2026-12-29 in Chrome 159:

@@ -28,7 +28,7 @@ beside its .app by the same run. An image that cannot be made, checked or unmoun
 
 ARC-DEV-6398: every package holds the licence texts that publishing it needs (licences.py); without one of them nothing is installed.
 ARC-DEV-7039: `package linux` makes the .tar.gz for SteamOS and other x86-64 Linux systems (linux_package.py). GitHub's job linux-start runs this same
-builder on Linux (linux_export.py) and starts what it made. `./arcanum daily` and `./arcanum release` do not know this package yet (#7041).
+builder on Linux (linux_export.py) and starts what it made. `./arcanum daily` and `./arcanum release` take it after the two others, and a failure of it holds neither back (ARC-DEV-7041).
 ARC-DEV-3472: the macOS packages also hold the app icon as Assets.car, compiled by Xcode's actool from AppIcon.icon.
 """
 from __future__ import annotations
@@ -82,6 +82,7 @@ FEATURE = "steamwoven_package"
 PLAYER_NAME = "Arcanum Steamwoven"
 USER_FOLDER = "Arcanum Steamwoven Game"
 INSTRUCTION = Path("docs/player/alpha-build.md")
+STEAMOS_PAGE = Path("docs/player/steamos.md")
 # ARC-DEV-3457: the one committed app icon, and the name it takes inside the extracted viewer project, where the
 # package feature's config/icon names it (res:// cannot reach assets/); Godot converts it to the bundle's and the .exe's icon.
 APP_ICON = Path("assets/app-icon/steamwoven-icon-1024.png")
@@ -153,9 +154,10 @@ PLATFORMS = {
                     image=f"{PLAYER_NAME} macOS Apple Silicon.dmg"),
     "win": Platform("win", "Windows package", "windows", PLAYER_NAME, f"{PLAYER_NAME}.exe", f"{PLAYER_NAME} Windows x64.zip"),
 }
-# ARC-DEV-7039: a platform of the command alone. PLATFORMS is what `daily` builds and `release` publishes.
+# ARC-DEV-7039, ARC-DEV-7041: PLATFORMS is what a day must build and a release must have. A platform of EXTRAS comes after them: without it the day and the release go on.
 LINUX = Platform("linux", "Linux package", "linux", PLAYER_NAME, linux_package.EXECUTABLE, f"{PLAYER_NAME} Linux x86_64.tar.gz")
-TARGETS = {**PLATFORMS, "linux": LINUX}
+EXTRAS = {"linux": LINUX}
+TARGETS = {**PLATFORMS, **EXTRAS}
 # Not in PLATFORMS: it is not a platform of the command (`mac --profiling` selects it), and `daily` never builds it.
 PROFILING = Platform("mac", "macOS profiling", "macos-profiling", f"{PROFILING_NAME}.app", f"Contents/MacOS/{PROFILING_NAME}",
                      f"{PROFILING_NAME}.app", export="--export-debug", user_folder=PROFILING_NAME,
@@ -490,6 +492,8 @@ def linux_readme(source: Path, platform: Platform) -> str:
     presets = source / PROJECT / "export_presets.cfg"
     if not presets.is_file() or f'name="{platform.preset}"' not in presets.read_text(encoding="utf-8"):
         raise PackageError(f"this commit has no export preset {platform.preset!r}: it is older than ARC-DEV-7039")
+    if not (source / linux_package.INSTALLER_SOURCE).is_file():
+        raise PackageError(f"this commit has no {linux_package.INSTALLER_SOURCE}: it is older than ARC-DEV-7041")
     try:
         return linux_package.readme((source / platform.instruction).read_text(encoding="utf-8"))
     except (mac_image.ImageError, OSError) as error:
@@ -499,6 +503,13 @@ def linux_readme(source: Path, platform: Platform) -> str:
 def check_linux(product: Path) -> None:
     try:
         linux_package.check_export(product, FEATURE.encode())
+    except (linux_package.LinuxError, OSError) as error:
+        raise PackageError(str(error)) from error
+
+
+def add_installer(source: Path, product: Path) -> None:
+    try:
+        linux_package.add_installer(source, product)
     except (linux_package.LinuxError, OSError) as error:
         raise PackageError(str(error)) from error
 
@@ -600,6 +611,7 @@ def linux_archive(product: Path, archive: Path, commit: str, build: str, stamp: 
     from tools.local_dev import release_check
     try:
         (product / "BUILD.txt").write_text(build, encoding="utf-8")
+        linux_package.check_installer(product)
         found = release_check.check_product(product, "linux", commit, release_check.Identity.of_this_machine(ROOT))
         if found:
             raise PackageError("the package may not be passed on: " + "; ".join(found[:5]))
@@ -803,6 +815,7 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
             native = check_native(product)
             say(native)
             (product / "README.txt").write_text(linux_text, encoding="ascii")
+            add_installer(source, product)
         folder = game_folder() if smoke and platform.key == "mac" else None
         if platform.key == "win":
             smoked = "NOT RUN (a Windows build cannot start on the Mac: file checks only)"

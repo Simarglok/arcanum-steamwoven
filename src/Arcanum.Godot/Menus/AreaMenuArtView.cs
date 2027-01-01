@@ -170,7 +170,7 @@ public partial class AreaMenuArtView : Control
         // ARC-DEV-343: name the file the menu really uses (no path): the pack, where it came from, the file's hash and size.
         var gamePacks = System.IO.Path.GetFullPath(ProjectSettings.GlobalizePath("user://hd-packs"));
         var origin = System.IO.Path.GetFullPath(pack.Directory).StartsWith(gamePacks + System.IO.Path.DirectorySeparatorChar, StringComparison.Ordinal) ? "game-folder" : "other-folder";
-        GD.Print($"ARC-DEV-343 main menu backdrop file=main-menu-16x9.png status={read.Status} sha12={read.Sha12 ?? "none"} size={read.Width}x{read.Height} pack={pack.Id} manifest-sha12={pack.Identity.ManifestSha256[..12]} pack-from={origin}");
+        GD.Print($"ARC-DEV-343 main menu backdrop file={read.File ?? "none"} status={read.Status} sha12={read.Sha12 ?? "none"} size={read.Width}x{read.Height} pack={pack.Id} manifest-sha12={pack.Identity.ManifestSha256[..12]} pack-from={origin}");
         if (read.Image is { } backdrop)
         {
             using HeldImage image = Image.CreateFromData(backdrop.Width, backdrop.Height, false, Image.Format.Rgba8, backdrop.Rgba);

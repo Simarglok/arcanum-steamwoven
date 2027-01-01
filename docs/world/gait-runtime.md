@@ -230,6 +230,23 @@ the stick chooses holds from the frame it is chosen in. Only for a stick that ch
 No recording of a real pad is in the repository. With the deadzone as delivered a push of 1 to 6 frames at 30, 60 and 120 frames a second runs within 100 ms of its first frame past the deadzone; the slowest, 200 ms from rest to
 the edge, needs exactly that. Checks: `StickPaceTests`, `RepaceTests`, `PadGaitTests`, the stage `stick-walk`.
 
+### The line of the stick (ARC-GPAD-7025)
+
+The option **Stick Walks** on the page Gamepad (`stick way` in `arcanum.cfg`: 0 *8 directions*, 1 *Any angle*) is off until the owner has compared both. On, the hero goes where the stick points: the cells stay the rules' own, and
+he mixes the steps of the two directions beside the stick, as a line is drawn on a raster. For the gamepad's stick with the gamepad interface only, outside a round, the same in both rule modes; the original has no stick. The walk of the mouse, of
+the keys, of the NPCs, a round and the save know nothing of it.
+
+- **The angle is the screen's.** A tile is 80 points wide and 40 high, so the slanted steps lie at 27 degrees. With the option off a stick at 45 degrees walks along them, 18 degrees beside where it points.
+- **Each step** (`StickCourse`) is the one after which the way really gone lies nearer to the line, measured in points across it, so the different lengths of the steps count. On free ground he is never more than 22 points (half of
+  what the two steps lie apart) beside the line: at most 5 degrees after ten tiles. What an obstacle put him aside counts as no more than that, so at most one step makes up for it. A new push, and a turn into another pair of directions, begin a new line.
+- **Straight.** Within 4 degrees of one of the eight directions he goes straight, and one that goes straight leaves it beyond 5, the most the criterion allows. Chosen by a count over all 360 angles in `StickCourseTests`, without a recording of a real thumb.
+- **Which way he faces** (`DiagnosticGridActor.KeepFacing`): the nearer of the two directions, on every step, and he stands so when the stick is let go; only a stick 5 degrees past the middle between them turns him, which a thumb that trembles by
+  3 degrees does not. It is the one rotation the rules, the save and the target of the pad read. After two steps in a row that an obstacle forced on him he faces his steps, and so along a wall. The first step after the stick is let go may still be drawn with the kept facing, also when a click gave it, and the tile straight on that Original takes before a turn goes along it.
+- **Obstacles.** Where the line's step is shut he takes the other one of the two; neither leads into a known trap, a fire, a window or a closed door, since he points at none of the two. Where both are shut he looks for [his way](#the-held-stick-arc-gpad-6790)
+  from the direction he faces; before a known trap or a fire he stands then, and a window he faces he jumps. Only a stick straight at a trap leads into it, as with the option off. The push at a door and the walk through an open one go by that direction too.
+
+He still stands only in the middle of a tile. Checks: `StickCourseTests`, `StickPaceTests`, the stage `stick-walk` (with `ARC_STICK_COURSE_CAPTURE=PREFIX` it saves the pictures).
+
 ### An order while the stick is held (ARC-INPUT-6847)
 
 The last thing the player asked of the hero wins (decision of the coordinator, 2026-12-31; the original has no stick, and both rule modes do the same).

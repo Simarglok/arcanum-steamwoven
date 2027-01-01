@@ -83,6 +83,8 @@ def load_manifest(pack: Path) -> tuple[dict, str]:
         raise PackError(f"{pack}: manifest.json is unreadable ({e})") from e
     if manifest.get("kind") != "arcanum-steamwoven-hd-pack" or not isinstance(manifest.get("entries"), list):
         raise PackError(f"{pack}: manifest.json is not an HD pack manifest")
+    if manifest.get("schema", 1) != 1:
+        raise PackError(f"{pack}: a pack of version {manifest['schema']} is the form for other devices (WebP, shared files); these tools change and archive only the PNG pack it was made from, version 1")
     return manifest, hashlib.sha256(raw).hexdigest()
 
 

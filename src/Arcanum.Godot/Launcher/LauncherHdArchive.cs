@@ -206,7 +206,7 @@ internal static class InstalledHd
     public static string PacksFolder => Folder("user://hd-packs");
     public static string KitFolder => Folder("user://steamwoven-ui/baked");
 
-    internal static HdArchiveInstaller InstallerFor(string userFolder) => new(userFolder, GogInstallerUnpacker.DiskFreeSpace, SteamwovenKitCheck.Problem);
+    internal static HdArchiveInstaller InstallerFor(string userFolder) => new(userFolder, GogInstallerUnpacker.DiskFreeSpace, SteamwovenKitCheck.Problem) { PackOptions = GodotWebp.Pack };
 
     private static string Folder(string path) => ProjectSettings.GlobalizePath(Whole ? path : path + ".not-whole");
 

@@ -6,7 +6,7 @@ parts work in the game, and which two themes the owner chose.
 
 **Scope:** the design, and the kit as it is in the game since [#7027](https://github.com/Simarglok/arcanum-steamwoven/issues/7027): the play screen and its slots are drawn with it, in the theme of wood.
 **Not ready:** every other layer is drawn plainly, and the strip of the experience too, until [its issue](#the-issues) names it in the style; no option chooses the theme yet.
-The launcher takes the same themes and the same kit, on [a page of its own](launcher-look.md) (owner, 2027-01-01); it is not drawn with them yet. The main menu keeps its look.
+The launcher takes the same themes and the same kit, on [a page of its own](launcher-look.md) (owner, 2027-01-01), and is drawn with them since ARC-UI-6420. The main menu keeps its look.
 
 ## The choice
 

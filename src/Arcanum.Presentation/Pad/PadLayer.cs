@@ -86,8 +86,6 @@ public readonly record struct PadBox(double X, double Y, double Width, double He
 public enum PadElementKind
 {
     Panel, Label, Entry, Reading, Title, Scroll, Gauge, Ring, Ground, Land, Line, Spot, Cursor,
-    /// <summary>Many cells of the ground as one faint shape (<see cref="PadElement.Reach"/>) around the cell whose rhomb is the box.</summary>
-    Reach,
     /// <summary>A thing by its own picture, as large as the box allows: its count in the lower corner (<see cref="PadElement.Text"/>), the name of its place above it (<see cref="PadElement.Detail"/>).
     /// <see cref="PadElement.Ink"/> tints the picture; grey: dim.</summary>
     Thing,
@@ -123,6 +121,9 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     /// <summary>The element cannot act now. It still takes the focus, so the player can read why.</summary>
     public bool Grey { get; init; }
 
+    /// <summary>It is drawn as strongly as what fades away on its canvas (<see cref="PadMark.Fades"/>).</summary>
+    public bool Fades { get; init; }
+
     /// <summary>A second text at the right edge, in the same size: a price, a number, a key word.</summary>
     public string Detail { get; init; } = string.Empty;
     /// <summary>The button whose sign stands before the text, such as LB at a row of tabs or A at a thing in the world.</summary>
@@ -147,8 +148,6 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public (int Columns, int Rows) Cells { get; init; }
     /// <summary>Where all of the grid would stand, when its box is only the part in sight; null: all of it is.</summary>
     public PadBox? WholeGrid { get; init; }
-    /// <summary>The cells of a <see cref="PadElementKind.Reach"/>.</summary>
-    public PadGroundArea? Reach { get; init; }
     /// <summary>The part of a <see cref="PadElementKind.Scroll"/> that is in sight.</summary>
     public PadBox Thumb { get; init; }
     /// <summary>The part of the map a <see cref="PadElementKind.Land"/> shows, in pixels of the original's picture.</summary>

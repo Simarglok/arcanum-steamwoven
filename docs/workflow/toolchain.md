@@ -111,6 +111,7 @@ history held about 500 runs of such copies of one template).
 
     ./arcanum smoke pr [--stages S,...] [--map NAME] [--hero H] [--sector X,Y] [--main-menu] [--env NAME=VALUE] [--all] [--crash-site]
     ./arcanum smoke pr --auto [--base REF]     # the zones the diff against origin/main selects (ARC-DEV-396)
+    ./arcanum smoke pr --auto --missing        # of these only the units verify-pr names as missing or stale
     ./arcanum smoke pr --zones core,walk,...   # named zones: core, walk, container-click, crash-site, census, complete
     ./arcanum smoke full                       # the full map smoke chain (the batteries)
     ./arcanum smoke complete                   # the nightly run: the chain, then every stage
@@ -169,6 +170,12 @@ history held about 500 runs of such copies of one template).
   `DYLD_INSERT_LIBRARIES=` (state `replaced`, said on the run's line) and a run whose guard could not be built (state `none`,
   the reason on its line); headless, quick, dotnet and export runs open no window. A wrapper of a checkout before this change
   does not add the guard to an ad-hoc run (its smokes carry their own, from ARC-DEV-403).
+  **An agent's run never takes the screen (ARC-DEV-7082).** The queue gives every command but the owner's own launches
+  `ARCANUM_WINDOWED_RUN=1`, which also passes through a shell script: the game then stays in its window of 1280 x 800, whatever its settings say;
+  `./arcanum run --fullscreen` leaves the mark out. `./arcanum run --kind window` refuses a command that drops the guard (`bash`, `env`, a shell
+  script) before it starts, with exit 118; `--allow-unguarded` starts it, recorded as `sip`. A `solo` run is not refused: its script may open no window.
+  To measure the start of the launcher, make the game itself the command, one queued run per start, with its variables set before `./arcanum run`:
+  `LAUNCHER_SETTINGS_TEST_PATH=FILE ./arcanum run --kind window -- "<app>/Contents/MacOS/Arcanum Steamwoven"`, never a shell script of starts.
   **Seeing the unguarded runs.** Each `window` and `solo` line of `history.jsonl` in the queue folder has `focusGuard`: `smoke`
   (the command carried it), `queue` (the wrapper added it), `owner`, `take-focus`, `other-os`, `replaced`, `none` or `sip`.
   `./arcanum queue --unguarded [YYYY-MM-DD]` counts a day's runs per state and lists those that were not guarded
@@ -531,11 +538,17 @@ Measured speed of the smoke runner, the queue and each stage, and the options fo
   `--env`, `--no-config-check`, `smoke map NAME`) never counts, since it is not the stage on its own configuration. A battery step (`full`,
   `complete`) asked for `map` and `resources`, so it counts for those two. A step of the journal without `tree` (older lines) does not count. A path no `TRIGGERS` row names selects `complete` (fail closed) and
   is named in the output of both `pr --auto` and `verify-pr`. Exit 0 prints `SMOKE verify-pr PASS`; exit 1 lists the missing or stale units
-  (first twelve) and what to run; exit 2 is a git or stage-list error. For a diff that is not docs-only it also names the
+  (first twelve) and what to run, for the smoke units `./arcanum smoke pr --auto --missing`; exit 2 is a git or stage-list error. For a diff that is not docs-only it also names the
   holder of the [merge turn](tasks.md#merge-turn) and exits 1 while another checkout holds it (ARC-DEV-5841), and
   requires the root .NET, viewer and tooling tests, the self-tests and `docs_check.py` of exactly HEAD from [GitHub](#tests-on-github-arc-dev-5855) (ARC-DEV-5855) and
   `smoke mac-tests` on these files (ARC-DEV-5856). It also fails on a new comment that begins with a task code and on a raised number of the
   [code structure's list](../architecture/code-structure.md). Threads run it before every code merge ([PR floor](tasks.md#smoke-scope)).
+- **Only what is missing** (owner decision 2027-01-01): `./arcanum smoke pr --auto --missing [--base REF]` runs exactly the stages, the Crash
+  Site smoke and the windowed self-test `verify-pr` would name as missing or stale for this checkout, in the processes each stage needs (one
+  function for both: `smoke_verify.smoke_report`, `unpassed`). It asks neither GitHub nor the merge turn. With nothing left it starts no process, not
+  even the build, and prints `SMOKE PASS nothing to run: no smoke unit of this diff is missing or stale`. When the runs cannot be read it runs
+  every unit the diff requires, and when the diff cannot be read either, every zone: an error never makes the run smaller. It takes no
+  `--stages`, `--zones`, `--crash-site`, `--all` or pinned configuration; `--dry-run` shows the plan. Use: [merge turn](tasks.md#merge-turn).
 
 #### Viewer tests gate (ARC-DEV-4303)
 
@@ -666,7 +679,7 @@ declared length ([order](#queue-order-arc-dev-390)): a short run is not stuck be
 before it. It replaces the earlier
 `lockf /tmp/arcanum-godot-window.lock` rule, which was not a queue and covered windows only.
 
-    ./arcanum run --kind window|headless|export|dotnet|quick|solo [--estimate SEC] [--timeout MIN] [--label TEXT] [--expect REGEX] [--start-within SEC] [--verbose] -- COMMAND [ARGS...]
+    ./arcanum run --kind window|headless|export|dotnet|quick|solo [--estimate SEC] [--timeout MIN] [--label TEXT] [--expect REGEX] [--start-within SEC] [--fullscreen] [--allow-unguarded] [--verbose] -- COMMAND [ARGS...]
     ./arcanum queue                 # the runs holding a place, then the waiters in order
     ./arcanum queue --history N     # the last N finished runs: waited, ran, exit
     ./arcanum queue --unguarded [DAY]  # the window and solo runs of a day (default today) without the focus guard, by checkout and command (ARC-DEV-4491)
@@ -843,7 +856,7 @@ not as an `export` and not with the lanes variable:
   `--take-focus` run's, and do not show the headroom** above 120-180 fps (the cause, the present path or the scheduling, was
   not isolated). The rule: a measurement of fps,
   frame time or headroom (the 180 fps load scenario of #3380 included) runs as `./arcanum run --kind solo --take-focus
-  ...`; the run is alone and does not start while [the owner is playing](#owner-is-playing-mode-arc-dev-2272), so it
+  ...`, with `--fullscreen` when the game is to be measured in full screen (else it keeps its window of 1280 x 800, ARC-DEV-7082); the run is alone and does not start while [the owner is playing](#owner-is-playing-mode-arc-dev-2272), so it
   never takes the focus from a game of the owner, but it does take it from whatever the owner is doing at that moment
   (typing, reading): start it when the owner is away or has said it may start. A guarded solo run stays right for what the focus does not touch (memory,
   GC counts, allocation, a correctness or a start check), and the queue says so in its start lines
@@ -1850,7 +1863,7 @@ wrapper runs).
 two folders needs no shim or list), one process per module, four at a time (`--jobs N`; module names after the options run only
 those, `test_run_queue` or `tools.local_dev.test_run_queue`). The numpy, scipy and Pillow tests (`VENV_MODULES` in the runner)
 run in the private venv of `tools/steamwoven_ui/schematics/schematic.py`, made from its lock on first use (needs the network then; a failed
-install fails the run). ARC-DEV-4806: the batch also runs `tools/hd_pack` (with `res095`), `tools/hd_font`, `tools/font_pilot`, `tools/code_questions`, `tools/load_scenario` and
+install fails the run). ARC-DEV-4806: the batch also runs `tools/hd_pack` (with `res095`), `tools/hd_font`, `tools/font_pilot`, `tools/code_questions`, `tools/load_scenario`, `tools/pad_prototype` (needs Node 22 or later and Chrome) and
 `tools/terrain-viewer/Godot/tools/test_hostfxr_validate.py`: the numpy/Pillow ones in the schematic venv, `test_hd_font` through
 `hd_font.py self-test` (its locked venv, in the main checkout's `local/hd-font/venvs/<lock hash>`) and `test_font_pilot` in its own locked venv in the main checkout's `local/font-pilot/venvs/<lock hash>`
 (`ARCANUM_FONT_PILOT_VENV`; ARC-DEV-4808: no worktree keeps a venv of its own, and the schematic venv shares the lock helper `tools/steamwoven_ui/shared/venv_guard.py`). A venv is immutable once complete (a changed lock is another folder) and is installed from one read of the lock into a private staging folder under a lock file `<venv>.lock`, then renamed into place (`tools/steamwoven_ui/shared/venv_guard.py`, shared by the schematic, `hd_font` and `font_pilot` venvs): concurrent runs never remove a venv in use, an interrupted install leaves only an ignored staging folder, and an existing destination that is no complete venv for the lock (a stale `ARCANUM_*_VENV` override, a relative one anchored to the repository) is refused, never replaced. An override pointed by hand at another hash's default folder is not a supported setup (about 15 s the first time, in parallel with the other modules).
@@ -3353,7 +3366,7 @@ the exact semantics.
 | `ARC_AREA_*_CAPTURE` and `ARC_*_CAPTURE` (the smoke captures listed below) | a path (file, prefix or folder as the smoke part says) | the smoke part named in its comment | the smoke part saves its screenshot there; ignored paths only, the pictures are never committed |
 | `ARC_AREA_*_PROBE` | `1` | `TerrainViewerSelfTest.cs` | an extra self-test probe: `ADMISSION`, `COMPOSITION`, `GRID` (the stage `AreaGrid` alone; every self-test runs it), `INDEX`, `NEAREST`, `OWNER`, `STABILITY`; `ARC_WORLD_MAIN_SETTINGS_PROBE` the same for the main settings |
 | `ARC_AREA_REPORT`, `ARC_DEFERRED_CALL_REPORT`, `ARC_DESTROY_PATH_REPORT`, `ARC_DESTROY_POINT_REPORT`, `ARC_FOLLOWER_TELEPORT_REPORT`, `ARC_GROUP_FOCUS_REPORT`, `ARC_HELD_STATE_REPORT` | a file path | the area index/admission tests and the real-data census tests (`tests/Arcanum.World.Tests`) | the test writes its census or report there |
-| `ARC_BUG_REPORT_CAPTURE` | a folder | `TerrainViewerBugReportSmokeParts.cs` | the bug-report smoke recursively copies the whole written report into it, overwriting files (the run's own folder is deleted at exit) |
+| `ARC_BUG_REPORT_CAPTURE` | a folder | `TerrainViewerBugReportSmokeParts.cs` | the bug-report smoke saves pictures of the report window there (open and after Send) and recursively copies the whole written report into it, overwriting files (the run's own folder is deleted at exit) |
 | `ARC_SAVE_HD_VERIFY` | `1` (with `ARC_HD_PACK`) | save list and main menu smoke parts | the save window's part runs with the HD interface on, never persisted; `tools/local_dev/smoke.py` sets it itself in the complete HD checks (`HD_SWITCHES`) |
 | `ARC_SMOKE_THROW_SEED` | an unsigned integer | `TerrainViewerAttackSmoke.cs` | the throw smoke's random seed instead of its fixed one |
 | `ARC_STEAMWOVEN_FIT_WINDOW` | `0` | `TerrainViewerSteamwovenSmoke.cs` | skips the smoke's fit-the-window step |

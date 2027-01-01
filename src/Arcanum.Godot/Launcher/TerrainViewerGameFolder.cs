@@ -1,5 +1,6 @@
 using Arcanum.Data.Content;
 using Arcanum.Presentation;
+using Arcanum.Presentation.Pad;
 using Arcanum.Session;
 using Arcanum.Session.Launcher;
 using Arcanum.World;
@@ -83,6 +84,7 @@ public partial class TerrainViewerApp
         {
             var read = LauncherSettingsRead();
             ApplyStoredWindowMode(read.Settings.Display);
+            if (requested || read.Settings.GameRoot is null || read.Settings.ShowAtStart) MakeLauncherKit();
             var startup = GameFolderStartup.Resolve(read.Settings, GameMachine());
             if (startup.StoredCheck is { } stored) PrintGameFolder("stored", stored);
             foreach (var check in startup.Detection?.Checked ?? []) PrintGameFolder("candidate", check);
@@ -131,13 +133,23 @@ public partial class TerrainViewerApp
     /// <summary>Where this machine keeps installed games.</summary>
     private GameFolderPlatform GameMachine() => _launcherPlatformForSelfTest ?? GameFolderPlatform.Current();
 
+    /// <summary>Begins to make the parts the launcher is drawn with, as soon as it is known that it opens: a worker makes them while the game folder is looked at and the screen is built.</summary>
+    private LauncherKit MakeLauncherKit()
+    {
+        if (_launcherKit is { } begun) return begun;
+        ReloadGameSettings();
+        return _launcherKit = LauncherLook.Ahead(GetWindow().Size, PadLook.Of(_gameSettings.PadPreferences));
+    }
+
+    private LauncherKit? _launcherKit;
+
     private void OpenLauncher(LauncherScreen screen)
     {
         _launcher = screen;
         screen.SetWindowMode(_launcherSettings.Display.WindowMode, _launcherSettings.Display.Kind); // F11 works before the screen opens too
         if (_launcherPanel is null)
         {
-            _launcherPanel = new LauncherPanel { OnLinux = GameMachine().Kind == GameFolderPlatformKind.Linux, Pad = () => _pad.Controllers is { Device: Arcanum.Input.ActiveDevice.Pad } pad ? pad.PadFamily : null }; AddChild(_launcherPanel);
+            _launcherPanel = new LauncherPanel { Kit = MakeLauncherKit(), OnLinux = GameMachine().Kind == GameFolderPlatformKind.Linux, Pad = () => _pad.Controllers is { Device: Arcanum.Input.ActiveDevice.Pad } pad ? pad.PadFamily : null }; AddChild(_launcherPanel);
             _launcherPanel.CandidateRequested += index => LauncherChange(launcher => launcher.UseCandidate(index));
             _launcherPanel.FolderChosen += path => LauncherChange(launcher =>
             {
@@ -262,10 +274,10 @@ public partial class TerrainViewerApp
     private void ApplyStoredWindowMode(LauncherDisplay display)
     {
         if (ViewerAutomatedStorage.Automated) return;
-        var fullscreen = display.WindowMode == LauncherWindowMode.Fullscreen;
+        var fullscreen = ViewerWindowMode.Allowed(display.WindowMode == LauncherWindowMode.Fullscreen ? KindOf(display) : null);
         ApplyMonitor(display.Monitor); // before the mode: fullscreen takes the monitor the window is on, and leaves back to that place
-        if (_monitorMove is null) ViewerWindowMode.Set(GetWindow(), fullscreen ? KindOf(display) : null); // a move under way ends in fullscreen by itself
-        GD.Print($"ARC-UI-2771 window mode applied={(fullscreen ? "fullscreen" : "windowed")} {ViewerWindowMode.Describe(GetWindow())}");
+        if (_monitorMove is null) ViewerWindowMode.Set(GetWindow(), fullscreen); // a move under way ends in fullscreen by itself
+        GD.Print($"ARC-UI-2771 window mode applied={(fullscreen is not null ? "fullscreen" : "windowed")} {ViewerWindowMode.Describe(GetWindow())}");
     }
 
     /// <summary>ARC-UI-5789: puts the window on the chosen monitor. The system's choice, and a monitor that is not attached, leave the window

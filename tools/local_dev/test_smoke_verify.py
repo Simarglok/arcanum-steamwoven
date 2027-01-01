@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from tools.local_dev import github_tests, merge_turn, smoke, smoke_history, smoke_verify, smoke_zones, structure_check
+from tools.local_dev import github_tests, launch, merge_turn, smoke, smoke_history, smoke_verify, smoke_zones, structure_check
 
 KNOWN = ("map", "resources", "cast", "ai", "walk", "container-click", "census")
 CHECKOUT = "mine"
@@ -252,7 +252,9 @@ class RunTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("MISSING resources", text)
         self.assertIn("SMOKE verify-pr FAIL: 3 of 10 required units", text)
-        self.assertIn("./arcanum smoke pr --auto", text)
+        self.assertIn("`./arcanum smoke pr --auto --missing`", text)
+        code, text = self.go(["tests/X.cs"], [], half=False)
+        self.assertNotIn("--missing", text, "no smoke unit is missing")
 
     def test_a_covered_diff_passes_and_a_document_diff_requires_nothing(self) -> None:
         code, text = self.go(["tools/local_dev/smoke_zones.py"], [entry(1, "map", "resources", "cast", "ai")])
@@ -283,6 +285,104 @@ class RunTests(unittest.TestCase):
         parser = argparse.ArgumentParser()
         smoke.configure(parser)
         self.assertEqual(parser.parse_args(["verify-pr", "--base", "origin/dev"]).base, "origin/dev")
+
+
+class MissingTests(unittest.TestCase):
+    """`smoke pr --auto --missing` runs the units verify-pr names, no more and no fewer."""
+    CORE = ["src/Arcanum.Simulation/X.cs"]
+    WIDE = ["src/Arcanum.Data/X.cs"]  # core and the Crash Site smoke
+    CLICK = ["src/Arcanum.World/Interface/AreaCellPicking.cs"]  # core, container-click and the self-test
+    DONE = entry(1, "map", "resources", "cast", "ai")
+    OLD = entry(1, "map", "resources", "cast", "ai", tree="T0")
+
+    def go(self, files: list[str], entries: list[dict], *argv: str, moved: dict | None = None, **broken: object) -> tuple[list[str], str]:
+        """The units the plan runs (stages, then the steps that are no stage), after checking them against verify-pr's own report."""
+        parser, said, moved = argparse.ArgumentParser(), [], moved or {}
+        smoke.configure(parser)
+        args = parser.parse_args(["pr", "--auto", "--missing", *argv])
+        fakes = {(smoke_zones, "changed_files"): mock.Mock(return_value=("abcdef0123", tuple(files))),
+                 (smoke_zones, "changed_lines"): mock.Mock(return_value=[]),
+                 (smoke, "map_stages"): mock.Mock(return_value=KNOWN),
+                 (smoke_history, "recent"): mock.Mock(return_value=entries),
+                 (smoke_history, "work_tree"): mock.Mock(return_value="T1"),
+                 (smoke_verify, "tree_differences"): lambda a, b: moved.get((a, b)),
+                 (smoke, "crash_site_step"): mock.Mock(return_value=smoke.Step("crash-site", "window", ())),
+                 (launch, "map_arguments"): mock.Mock(return_value=[]),
+                 (smoke, "ROOT"): Path("/x") / CHECKOUT}
+        for (owner, name), fake in fakes.items():
+            patch = mock.patch.object(owner, name, mock.Mock(side_effect=broken[name]) if name in broken else fake)
+            patch.start()
+            self.addCleanup(patch.stop)
+        with tempfile.TemporaryDirectory() as prefs:
+            steps = smoke.plan(args, {"inputs": {}}, Path(prefs), {"GODOT": "/godot"}, True, say=said.append)
+        self.assertFalse(any(step.custom for step in steps), "a pinned run would not count for verify-pr")
+        ran = [unit for step in steps if not step.gate for unit in (step.requires or (step.name,))]
+        if not broken:
+            selection = smoke_zones.select_zones(files)
+            report = smoke_verify.verify(selection, KNOWN, entries, CHECKOUT, "T1", lambda a, b: moved.get((a, b)), files)
+            self.assertEqual(sorted(ran), sorted(one.need.name for one in report.results if one.status != "ok" and one.need.kind != "viewer-tests"))
+        self.steps = steps
+        return sorted(ran), "\n".join(said)
+
+    def test_nothing_missing_starts_no_step_not_even_the_build(self) -> None:
+        ran, text = self.go(self.CORE, [self.DONE])
+        self.assertEqual(self.steps, [])
+        self.assertIn("4 of 4 required units have a passing run", text)
+        self.assertEqual(self.go(["NOTES.md"], [])[0], [])
+        self.assertEqual(self.steps, [])
+
+    def test_nothing_missing_says_so_and_starts_no_process(self) -> None:
+        output, parser = io.StringIO(), argparse.ArgumentParser()
+        smoke.configure(parser)
+        env = {name: value for name, value in os.environ.items() if name != "ARCANUM_QUEUE_TICKET"}
+        with mock.patch.object(smoke_verify, "units_to_run", return_value=()), mock.patch.object(smoke, "execute") as execute, \
+                mock.patch.object(smoke, "focus_guard_library") as guard, mock.patch.object(smoke, "red_on_main_note", return_value=None), \
+                mock.patch.dict(os.environ, env, clear=True), redirect_stdout(output):
+            self.assertEqual(smoke.run(parser.parse_args(["pr", "--auto", "--missing"])), 0)
+        execute.assert_not_called()
+        guard.assert_not_called()
+        self.assertIn("SMOKE PASS nothing to run: no smoke unit of this diff is missing or stale", output.getvalue())
+
+    def test_only_the_stage_without_a_run_is_taken_and_the_build_comes_first(self) -> None:
+        self.assertEqual(self.go(self.CORE, [entry(1, "map", "resources", "cast")])[0], ["ai"])
+        self.assertTrue(self.steps[0].gate)
+
+    def test_one_stale_stage_is_taken_alone(self) -> None:
+        entries = [self.OLD, entry(2, "map", "resources", "cast")]
+        self.assertEqual(self.go(self.CORE, entries, moved={("T0", "T1"): set(self.CORE)})[0], ["ai"])
+
+    def test_a_merge_of_main_voids_the_runs_only_when_it_changes_a_zone_file_of_the_diff(self) -> None:
+        self.assertEqual(self.go(self.CORE, [self.OLD], moved={("T0", "T1"): {"src/Arcanum.World/FromMain.cs", "NOTES.md"}})[0], [])
+        self.assertEqual(self.go(self.CORE, [self.OLD], moved={("T0", "T1"): {*self.CORE, "src/Arcanum.World/FromMain.cs"}})[0],
+                         ["ai", "cast", "map", "resources"])
+
+    def test_the_crash_site_smoke_is_taken_when_it_is_what_is_missing(self) -> None:
+        self.assertEqual(self.go(self.WIDE, [self.DONE])[0], ["crash-site"])
+        self.assertEqual(self.go(self.WIDE, [self.DONE, entry(2, step="crash-site")])[0], [])
+
+    def test_the_self_test_is_taken_with_a_window(self) -> None:
+        stages = entry(1, "map", "resources", "cast", "ai", "container-click")
+        self.assertEqual(self.go(self.CLICK, [stages])[0], ["self-test"])
+        self.assertEqual(self.steps[-1].kind, "window")
+        self.assertEqual(self.go(self.CLICK, [stages, entry(2, step="self-test")])[0], [])
+
+    def test_an_error_runs_the_whole_set(self) -> None:
+        whole = ["ai", "cast", "container-click", "map", "resources", "self-test"]
+        ran, text = self.go(self.CLICK, [], recent=TypeError("odd line"))
+        self.assertEqual(ran, whole)
+        self.assertIn("cannot tell which runs still count (odd line): the whole set runs", text)
+        ran, text = self.go(self.CLICK, [], changed_files=ValueError("no such ref"))  # no diff: every zone
+        self.assertEqual(ran, sorted([*KNOWN, "crash-site", "self-test"]))
+        self.assertIn("every zone runs", text)
+
+    def test_it_goes_with_auto_alone(self) -> None:
+        for argv in (["--stages", "map"], ["--zones", "core"], ["--crash-site"], ["--all"], ["--hero", "elf-male"], ["--env", "A=1"]):
+            with self.subTest(argv), self.assertRaisesRegex(ValueError, "--missing goes with --auto"):
+                self.go(self.CORE, [], *argv)
+        parser = argparse.ArgumentParser()
+        smoke.configure(parser)
+        with self.assertRaisesRegex(ValueError, "--missing goes with --auto"):
+            smoke.plan(parser.parse_args(["pr", "--missing"]), {}, Path("/x"), {}, True, say=lambda line: None)
 
 
 class WorkTreeTests(unittest.TestCase):

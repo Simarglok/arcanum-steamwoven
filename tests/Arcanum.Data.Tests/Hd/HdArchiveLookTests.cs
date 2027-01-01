@@ -77,7 +77,7 @@ public sealed partial class HdArchiveTests
             File.WriteAllBytes(file, bytes);
             Assert.AreEqual(status, Look().Status, name);
         }
-        File.Copy(Archive(Files("one"), head: head => head["schema"] = 2), file, overwrite: true);
+        File.Copy(Archive(Files("one"), head: head => head["schema"] = HdArchive.NewestSchema + 1), file, overwrite: true);
         Assert.AreEqual(HdArchiveLookStatus.Unusable, Look().Status, "another version");
         File.Delete(file);
         Assert.AreEqual(HdArchiveLookStatus.NoArchive, Look().Status);

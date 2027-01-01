@@ -38,6 +38,7 @@ ALSO_DAILY = {
 MAC_ONLY = {
     "tools.local_dev.test_run_queue": "lockf and libproc; on GitHub's macOS its waits time out (5 of 6 parts, twice)",
     "tools.local_dev.test_run_log": "one test runs the export gates with the pinned Godot of /Applications",
+    "tools.hd_pack.test_small_form": "it encodes with cwebp, which the machines of GitHub do not have",
     "tools.local_dev.test_launcher_sync": "one test reads old commits, and a checkout on GitHub has no history",
     "tools.local_dev.test_zone_origins": "it reads the diff against origin/main, and a checkout on GitHub has no history",
     **ALSO_DAILY,
@@ -57,6 +58,7 @@ PLACES: dict[str, tuple[str, ...]] = {
         "tools.hd_pack.test_hd_pack",
         "tools.hd_pack.test_pack_fonts",
         "tools.hd_pack.test_town_render",
+        "tools.pad_prototype.test_pad_prototype",
         "tools.research.audio_resource_probe_tests",
         "tools.terrain-viewer.Godot.tools.test_hostfxr_validate",
     ) + _in("local_dev", """

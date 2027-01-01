@@ -1164,12 +1164,14 @@ def plan_steps(args: argparse.Namespace, conf: dict, prefs_root: Path, environ: 
         # custom: another configuration than the stage's own, so it is not the menu stage of a PR's floor (smoke_verify)
         steps[-1] = dataclasses.replace(steps[-1], name=HD_STEP, proofs=HD_PROOFS, custom=True, again=None)
 
-    if args.target == "self-test":
+    def self_test(headless: bool) -> Step:
         # ARC-DEV-390: the headless self-test has no window and ends in seconds: a quick run beside the Godot slot
-        kind = "quick" if args.headless else "window"
-        steps.append(Step("self-test", kind,
-                          godot_command(godot, prefs_root / "self-test", ["--self-test"], environ, extra=extra,
-                                        headless=args.headless), settings="self-test", estimate=SELF_TEST_SECONDS[kind]))
+        kind = "quick" if headless else "window"
+        return Step("self-test", kind, godot_command(godot, prefs_root / "self-test", ["--self-test"], environ, extra=extra, headless=headless),
+                    settings="self-test", estimate=SELF_TEST_SECONDS[kind])
+
+    if args.target == "self-test":
+        steps.append(self_test(args.headless))
         return steps
     if args.target == HD_STEP:
         hd_readbacks()
@@ -1198,6 +1200,23 @@ def plan_steps(args: argparse.Namespace, conf: dict, prefs_root: Path, environ: 
     if args.target == "complete":
         complete_chain()
         return marked()
+    if args.target == "pr" and getattr(args, "missing", False):
+        from . import smoke_verify  # it imports this module too
+
+        if not args.auto or wants_all or args.zones or args.stages or args.crash_site or pinned_run(args):
+            raise ValueError("--missing goes with --auto and picks the units itself: no --stages, --zones, --crash-site, --all or pinned configuration")
+        units = smoke_verify.units_to_run(args.base or "origin/main", say)
+        kinds = {unit.kind for unit in units}
+        if not units:
+            return []  # every unit still has its passing run: not even the build
+        if smoke_verify.CRASH_SITE_STEP in kinds:
+            steps.append(crash_site_step(inputs, conf, prefs_root, environ, godot, CRASH_SITE_HERO))
+        stages = tuple(unit.name for unit in units if unit.kind == smoke_verify.STAGE)
+        if stages:
+            stage_steps("stages", stages, Pins())
+        if smoke_verify.SELF_TEST in kinds:
+            steps.append(self_test(headless=False))
+        return steps
     if args.target == "pr":
         prepared = len(steps)
         zones = smoke_zones.parse_zones(getattr(args, "zones", None))
@@ -1750,7 +1769,8 @@ def _run_smoke(args: argparse.Namespace, environ: dict[str, str], prefs_root: Pa
     if not steps and args.target == HD_STEP:
         return 0  # the plan said why: no HD pack (HD_SKIPPED)
     if not steps:
-        print("SMOKE PASS nothing to run: no smoke zone covers this diff", flush=True)
+        print("SMOKE PASS nothing to run: " + ("no smoke unit of this diff is missing or stale" if getattr(args, "missing", False)
+                                               else "no smoke zone covers this diff"), flush=True)
         return 0
     zones = getattr(args, "zones_chosen", ())
     if args.dry_run:
@@ -1825,6 +1845,8 @@ def configure(command: argparse.ArgumentParser) -> None:
                     "docs/workflow/toolchain.md#smoke-zones-arc-dev-396), with or without --stages")
     pr.add_argument("--auto", action="store_true", help="pick the zones from the diff against the merge base with --base: "
                     "prints each zone and the files that chose it; a diff no zone covers runs nothing")
+    pr.add_argument("--missing", action="store_true", help="with --auto: only the units verify-pr would still name as missing or stale "
+                    "for this checkout, the windowed self-test included; none left: nothing starts")
     pr.add_argument("--base", help="the ref --auto diffs against (default origin/main; fetch it first)")
     retry = argparse.BooleanOptionalAction
     pr.add_argument("--retry", action=retry, default=None, help="after a failed stage process, run its unfinished stages one to "

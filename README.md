@@ -62,18 +62,18 @@ The launcher and the gamepad interface are getting a look of their own, in two t
 dark glass** for play at night. You will choose one, or **Auto**, which is dark while your device is in dark mode. The mouse
 interface stays that of the original.
 
-**What you have today:** the play screen of the gamepad is drawn in the new look, in wood, since 1 January 2027; an older build still
-shows it plain. Everything else in this section is a **design that is still being built**, and the words beside each picture say so.
+**What you have today:** the launcher and the play screen of the gamepad are drawn in the new look, in wood, since January 2027; an
+older build still shows them plain. The rest is a **design that is still being built**, and the words beside each picture say so.
 
 ### The launcher
 
-The launcher starts the game, finds your Arcanum, and keeps the settings for the screen, the rules and new builds. Today it is plain
-grey. The pages and lines stay where they are; they get the wood or the glass, and the first page gets a town whose steam weaves
-itself into cloth. Both pictures below are **designs, not in a build yet**. It is built in four steps, and [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420) is the first.
+The launcher starts the game, finds your Arcanum, and keeps the settings for the screen, the rules and new builds. The first
+picture is the launcher as it is now. The second is a **design, not in a build yet**: the [glass](https://github.com/Simarglok/arcanum-steamwoven/issues/7054), and on the first page
+the [name and a town](https://github.com/Simarglok/arcanum-steamwoven/issues/7053) whose steam weaves itself into cloth.
 
-![Design, not in a build yet: the first page of the launcher in brass and dark wood, with the tabs Play, Screen, HD, Game and Advanced, a large brass Play button, a town under the list and the facts of the start at the right.](assets/readme/launcher-wood.webp)
+![A frame of the launcher: its first page in brass and dark wood, with the tabs Play, Screen, HD, Game and Advanced, a large brass Play button and the facts of the start at the right.](assets/readme/launcher-wood.webp)
 
-![Design, not in a build yet: the same page in thin brass on dark glass, where the town is etched with lit windows.](assets/readme/launcher-glass.webp)
+![Design, not in a build yet: the same page in thin brass on dark glass, with the name in letters of its own and an etched town with lit windows.](assets/readme/launcher-glass.webp)
 
 ### The gamepad interface
 
@@ -130,6 +130,8 @@ art, so it stays on the player's device and is never shared here, and the tools 
    the [player's instruction](docs/player/alpha-build.md) shows how to allow it.
 3. Show it the folder of your Arcanum, choose the rules and press **Play**. Your Arcanum folder is only read, never changed.
 4. When a newer build is out, the launcher offers it: press **Download it**, then **Restart now**.
+
+**A Steam Deck or another SteamOS device?** There is a first test build, the `.tar.gz`: [how to install it and what to try](docs/player/steamos.md).
 
 No Windows at hand? The launcher can unpack the GOG installer on a Mac. This, a Steam copy and the place of your saves are in the
 same instruction.

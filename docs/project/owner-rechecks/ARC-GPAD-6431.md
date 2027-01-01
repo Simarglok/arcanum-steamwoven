@@ -4,7 +4,7 @@ A page for the browser, not the game: grey boxes; the names, all numbers, the pr
 
 **Tried on 2026-12-28.** The owner played the page on the ROG Ally X and accepted it: the control is fine, the rest is habit and tuning. Missed was the walk over the things in the bag's grid, not only in the list. It is built ([#6576](https://github.com/Simarglok/arcanum-steamwoven/issues/6576)); step 9 asks about it and needs the new file.
 
-**To the handheld.** Copy the one file `docs/ui/console-interface/prototype/prototype.html` to the ROG Ally X (a USB stick, a shared folder or a cloud folder). Open it with Edge or Chrome and press F11, or Menu, Options, Full screen with a finger. No network is needed.
+**To the handheld.** Copy the one file `tools/pad_prototype/grey/prototype.html` to the ROG Ally X (a USB stick, a shared folder or a cloud folder). Open it with Edge or Chrome and press F11, or Menu, Options, Full screen with a finger. No network is needed.
 
 **The pad must act as a gamepad, not as a mouse.** In Armoury Crate choose the control mode "Gamepad" (not "Desktop", and not "Auto" if it changes to the mouse in a browser). Press any button: the first page then says "A pad is connected". If it does not, click once into the page and press again.
 

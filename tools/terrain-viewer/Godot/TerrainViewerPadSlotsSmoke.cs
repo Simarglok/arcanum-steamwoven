@@ -84,13 +84,15 @@ public partial class ViewerToolsApp
             PadSlotsRequire(image.SavePng(path) == Error.Ok, "saved " + path);
             GD.Print("pad-slots capture " + path);
         }
+        // The empty ones always stand in view, but where the stage looks at the choice itself.
+        var usual = PadPreferences.Default with { EmptySlots = PadEmptySlots.Always };
         const int harm = 33, strength = 15, dagger = 6072;
         try
         {
             ResetControllersForSelfTest();
             (_controllerClockForSelfTest, _worldFocusSimulationForSelfTest, _worldFocused, _turnBasedSetting, _aiForSmoke) = (() => clock, true, true, false, true);
             SelectSimulatedPadForSelfTest();
-            _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = PadPreferences.Default }; ConfigureControllers();
+            _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = usual }; ConfigureControllers();
             _gameBarForSelfTest = true;
             for (long until = 0; _gameBarPanel is not { Visible: true } && SmokeWaiting(ref until);) await Frames(1);
             for (long until = 0; (_hoverNames is null || AreaAiHostNow() is null) && SmokeWaiting(ref until);) { await Frames(1); AdoptHoverNames(); }
@@ -281,8 +283,9 @@ public partial class ViewerToolsApp
                 await Frames(20);
                 PadSlotsRequire(Near("slot 1") is not null, $"{look}: and brings them in a fight: {State()}");
                 if (!fought) session.SetCombatMode(session.Version, SessionCombatant.Hero, false, SessionCombatModeContext.RealTime);
-                _gameSettings = _gameSettings with { PadPreferences = PadPreferences.Default }; ConfigureControllers(); await World();
-                done.Add(look);
+                _gameSettings = _gameSettings with { PadPreferences = usual }; ConfigureControllers(); await World();
+                await PadEmptySlotsAsync(look, usual, PadSlotsRequire, Frames, Hold, Release, Slot, Put);
+                await World(); done.Add(look);
             }
 
             // Things laid on the slots with the pad. After the looks above: the person they aim at walks on while the pages are read.
@@ -318,8 +321,9 @@ public partial class ViewerToolsApp
                     var name = $"{size.X}x{size.Y}";
                     clock += 60; await World(); await Picture(name + "-near");
                     await Hold(); await Picture(name + "-held"); await Release();
-                    _gameSettings = _gameSettings with { PadPreferences = PadPreferences.Default with { NearSlots = PadNearSlots.Fight } }; ConfigureControllers(); await Picture(name + "-hidden");
-                    _gameSettings = _gameSettings with { PadPreferences = PadPreferences.Default }; ConfigureControllers();
+                    await PadEmptySlotsPicturesAsync(name, usual, Frames, Hold, Release, Picture); await World();
+                    _gameSettings = _gameSettings with { PadPreferences = usual with { NearSlots = PadNearSlots.Fight } }; ConfigureControllers(); await Picture(name + "-hidden");
+                    _gameSettings = _gameSettings with { PadPreferences = usual }; ConfigureControllers();
                     await Slot(0); await Picture(name + "-choice"); await Press(JoyButton.B); Settle(); await World();
                     await Slot(3); await Picture(name + "-empty"); clock += 60; await World();
                     Put(3, HotkeyEntry.ForSpell(dear)); Tire();

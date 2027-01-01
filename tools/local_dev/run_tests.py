@@ -47,7 +47,7 @@ from tools.steamwoven_ui.shared import venv_guard  # noqa: E402
 
 # The topic folders of the interface tools (docs/ui/steamwoven-tool-folders.md) that hold tests.
 UI_TEST_FOLDERS = tuple(sorted({path.parent.relative_to(ROOT).as_posix() for path in (ROOT / "tools/steamwoven_ui").glob("*/test_*.py")}))
-TEST_FOLDERS = ("tools/code_questions", "tools/load_scenario", "tools/local_dev", *UI_TEST_FOLDERS, "tools/hd_pack", "tools/hd_pack/res095", "tools/hd_font", "tools/font_pilot")
+TEST_FOLDERS = ("tools/code_questions", "tools/load_scenario", "tools/local_dev", "tools/pad_prototype", *UI_TEST_FOLDERS, "tools/hd_pack", "tools/hd_pack/res095", "tools/hd_font", "tools/font_pilot")
 EXTRA_MODULES = ("tools.research.audio_resource_probe_tests",)
 # ARC-DEV-4806: the hostfxr validator test lives in a folder that is no package ("terrain-viewer") and imports its script as a top-level module.
 HOSTFXR_TEST = "tools.terrain-viewer.Godot.tools.test_hostfxr_validate"
@@ -73,7 +73,7 @@ VENV_MODULES = frozenset(f"tools.steamwoven_ui.{folder}.test_{name}" for folder,
     "strips": "bar_icons bottom_strip_build clock_fresco column_kit follower_frame hud_ring_build iron_panes lens_ring_build message_frame_build pointer_build slider_end strip_details "
         "strip_panes top_round_build top_strip_build top_strip_parts watch_build weapon_ring",
 }.items() for name in names.split()) | frozenset((
-    "tools.local_dev.test_ui_tool_folders", "tools.hd_pack.test_town_render",
+    "tools.local_dev.test_ui_tool_folders", "tools.hd_pack.test_small_form", "tools.hd_pack.test_town_render",
     "tools.hd_pack.res095.test_fit_guard", "tools.hd_pack.res095.test_lens_ring"))
 # Modules that run in their own locked venv (not the schematic one): hd_font through its own self-test command, font_pilot in `font_pilot_venv`.
 HD_FONT_MODULE = "tools.hd_font.test_hd_font"

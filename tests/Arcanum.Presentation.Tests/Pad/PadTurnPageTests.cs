@@ -16,9 +16,9 @@ public sealed class PadTurnPageTests
 
     internal static PadTurnView Foe => new(8, new("Attack", true), new(default, "Wolf", [("Takes", "5 of 8 points"), ("Chance", "62%"), ("Aimed at", "body")], new(930, 460, 60, 130), new(910, 560, 100, 50)))
     {
-        Hero = new(860, 500, 100, 50), Reach = new([(0, 0), (1, 0), (0, 1)]), Way = [(new(900, 520, 60, 30), true), (new(950, 545, 60, 30), false)], Takes = 5, Foes = true, Aims = true, Attacks = true,
+        Takes = 5, Foes = true, Aims = true, Attacks = true,
     };
-    internal static PadTurnView AtHero => new(8, default, new(default, "", [], new(860, 500, 100, 50), new(860, 500, 100, 50))) { AtHero = true, OnGround = true, Hero = new(860, 500, 100, 50), Foes = true };
+    internal static PadTurnView AtHero => new(8, default, new(default, "", [], new(860, 500, 100, 50), new(860, 500, 100, 50))) { AtHero = true, OnGround = true, Foes = true };
 
     private sealed class Turn(PadWorldPageTests.Port world) : IPadTurnPort
     {
@@ -292,12 +292,11 @@ public sealed class PadTurnPageTests
     }
 
     [TestMethod]
-    public void The_picture_shows_the_reach_the_way_the_target_and_the_points()
+    public void The_page_shows_the_target_and_the_points_and_leaves_the_ground_to_the_marks_of_the_fight()
     {
         var (_, turn, page, pad) = Opened();
         var elements = page.Elements();
-        Assert.AreEqual((false, true), (elements.Single(e => e.Id == "way 1").Grey, elements.Single(e => e.Id == "way 2").Grey), "the cells the points do not pay for are grey");
-        Assert.AreEqual((PadElementKind.Reach, PadElementKind.Ring), (elements[0].Kind, elements.Single(e => e.Id == "mark").Kind), "the reach lies under all");
+        Assert.AreEqual(PadElementKind.Ring, elements.Single(e => e.Id == "mark").Kind);
         Assert.AreEqual((8, 3), (elements.Count(e => e.Kind == PadElementKind.Gauge), elements.Count(e => e.Kind == PadElementKind.Gauge && e.Part == 1)), "of eight points three stay");
         var texts = string.Join(" ", PadPicture.Draw(pad.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, (text, size, heavy) => text.Length * size * .5).Where(mark => mark.Kind == PadMarkKind.Text).Select(mark => mark.Text));
         StringAssert.Contains(texts, "62%");
@@ -305,22 +304,9 @@ public sealed class PadTurnPageTests
         turn.View = turn.View with { Target = target with { Ringed = true } };
         Assert.IsFalse(page.Elements().Any(element => element.Id == "mark"), "the original's rings are at him");
         turn.View = turn.View with { OnGround = true };
-        Assert.AreEqual(PadElementKind.Ground, page.Elements().Single(element => element.Id == "mark").Kind, "a cell keeps its mark");
+        Assert.IsFalse(page.Elements().Any(element => element.Kind is PadElementKind.Ground or PadElementKind.Ring), "a cell is marked on the ground, among the bodies");
         turn.View = AtHero;
         Assert.IsFalse(page.Elements().Any(element => element.Id == "mark"));
-    }
-
-    [TestMethod]
-    public void The_shade_is_one_shape_with_a_line_around_it()
-    {
-        var area = new PadGroundArea([(0, 0), (1, 0), (2, 0), (0, 1), (2, 1)]);
-        CollectionAssert.AreEqual(new[] { (0, 0, 2), (1, 0, 0), (1, 2, 2) }, area.Rows.ToArray());
-        Assert.AreEqual((5, 12), (area.Count, area.Edges.Count));
-        // As the view has it: X goes to the left below, Y to the right below.
-        var box = new PadBox(100, 100, 80, 40);
-        Assert.AreEqual((140d, 120d), PadGroundArea.At(box, 0, 0));
-        Assert.AreEqual((100d, 140d), PadGroundArea.At(box, 1, 0));
-        Assert.AreEqual((180d, 140d), PadGroundArea.At(box, 0, 1));
     }
 
     [TestMethod]

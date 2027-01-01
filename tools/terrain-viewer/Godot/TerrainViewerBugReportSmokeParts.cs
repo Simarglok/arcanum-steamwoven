@@ -109,12 +109,27 @@ public partial class ViewerToolsApp
             Require(_bugReport!.Log.Any(line => line.Text.Contains("bug report smoke marker before-key", StringComparison.Ordinal)), "the log holds the line before the key");
             var headless = DisplayServer.GetName() == "headless";
             Require(headless ? _bugReport.Screenshot is null : _bugReport.Screenshot is not null, "a screenshot when a frame is drawn: " + _bugReport.ScreenshotMissing);
+            var capture = System.Environment.GetEnvironmentVariable("ARC_BUG_REPORT_CAPTURE") is { Length: > 0 } wanted ? wanted : null;
+            void Picture(string name)
+            {
+                if (capture is null || DisplayServer.GetName() == "headless") return;
+                using var image = GetViewport().GetTexture().GetImage();
+                System.IO.Directory.CreateDirectory(capture);
+                Require(image.SavePng(System.IO.Path.Combine(capture, name)) == Error.Ok, "a picture of the report window is saved");
+            }
+            Picture("window.png");
+            var brief = _bugReportPanel!.CopyShortForSelfTest();
+            foreach (var label in new[] { "Build: ", "System: ", "Device: ", "Screen: ", "Drawing driver: ", "Frame rate: ", "Last errors: " })
+                Require(brief.Contains(label, StringComparison.Ordinal), "the short text names " + label + brief);
+            Require(!brief.Contains(System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile), StringComparison.OrdinalIgnoreCase), "the short text names no home folder");
+            GD.Print("ARC-DEV-7041 short text " + brief.Replace("\n", " | ", StringComparison.Ordinal));
             _bugReportPanel!.SetTextForSelfTest("Smoke: the report window works");
             _bugReportPanel.PressSendForSelfTest();
             await Frames(1);
             Require(BugReportOpen && _bugReportPanel.Finished && _bugReportResult is { Saved: true, Fallback: false }, "Send wrote the report: " + _bugReportResult?.Status);
             var folder = _bugReportResult!.Folder!;
             Require(folder.StartsWith(reports, StringComparison.Ordinal), "the automated run writes into its isolated reports folder: " + folder);
+            Require(_bugReportPanel.CopyShortForSelfTest() == brief && System.IO.File.ReadAllText(System.IO.Path.Combine(folder, BugReportShort.FileName)) == brief, "the short text stays after Send and lies in the folder");
             var report = System.IO.File.ReadAllText(System.IO.Path.Combine(folder, BugReportWriter.ReportFile));
             Require(BugReportCheck.ReadReportLine(report) == "ARC-DEV-2189#3", "report.md carries the line Check: ARC-DEV-2189#3");
             foreach (var expected in new[] { "> Smoke: the report window works", "| Build |", "| Rules | " + _areaSession!.Rules.Mode, "| Map | " + SaveLocation(),
@@ -135,8 +150,10 @@ public partial class ViewerToolsApp
                 "the copy's row is named with the report text: " + listed.DisplayDescription);
             using (var menuLoaded = AreaQuickSave.Load(SaveLibrary.Slot(menuSlot!), _areaSession, _ => null).Owner)
                 Require(menuLoaded is not null && menuLoaded.QueryActor().Map.RuntimeMap == CurrentAreaMap, "the ordinary load path loads the Load Game copy");
-            // ARC_BUG_REPORT_CAPTURE: a folder to copy the written report into, for a look at it (the run's own folder is deleted at exit).
-            if (System.Environment.GetEnvironmentVariable("ARC_BUG_REPORT_CAPTURE") is { Length: > 0 } capture)
+            await Frames(2);
+            Picture("window-sent.png");
+            // ARC_BUG_REPORT_CAPTURE: a folder for the pictures of the window and a copy of the written report (the run's own folder is deleted at exit).
+            if (capture is not null)
                 foreach (var file in System.IO.Directory.GetFiles(folder, "*", System.IO.SearchOption.AllDirectories))
                 {
                     var target = System.IO.Path.Combine(capture, System.IO.Path.GetRelativePath(folder, file));

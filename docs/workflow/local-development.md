@@ -14,6 +14,7 @@ every identity, artifact-authority and ordinary-launch check stays there.
     ./arcanum oracle [--function ADDR|--all] [--exe PATH] # function oracle on the installed Arcanum.exe, then the OriginalExe tests (ARC-DEV-007)
     ./arcanum status                                      # which modes have every input configured
     ./arcanum tidy [--apply] [--strict] [--task TASK] [--scratch] [--temp] [--kit-copies] [--trash]  # --trash: files 14 days in local/trash/ (ARC-DEV-6950); --temp: our stale folders in $TMPDIR (ARC-DEV-6400); --kit-copies: old copies of the shared kit (ARC-DEV-6405); --task TASK: remove local/steamwoven-ui/work/TASK of a finished task; --scratch: orphan Claude scratch folders (ARC-DEV-5128); this worktree's regenerable git-ignored caches (dry run); --apply removes only those, other ignored paths print as 'blocks Orca cleanup' (--strict: exit 1); refuses in the main checkout (ARC-DEV-4427, 4541)
+    ./arcanum pad-prototype [--check]                     # the page for the gamepad's look and handling: brings the game's pictures from the image archive into the ignored local/pad-prototype/, prints the page's path; --check: its checks in headless Chrome (ARC-DEV-7081, ../ui/console-interface/pad-prototype.md)
     ./arcanum local-audit [--outside]                     # --outside: only the places outside the checkout, monthly (ARC-DEV-4435); read-only inventory of the main checkout's local/ and the project data outside it: size, 30-day growth, last write, class (ARC-DEV-4430, local-data.md)
     ./arcanum local-audit --real                          # the same inventory with what deleting each folder would free (APFS clones), free space, snapshots, git (ARC-DEV-6953)
     ./arcanum local-audit --weekly [--dry-run]            # the weekly report of the working data, run by ./arcanum daily; saves its numbers in local/data-report/, removes nothing (ARC-DEV-6953)
@@ -30,7 +31,7 @@ every identity, artifact-authority and ordinary-launch check stays there.
     ./arcanum smoke data-checks         # the generated quest and dialog checks, the headless quest scenarios and the tests of the ARC_AREA_* inputs on the installed game (ARC-DEV-5365, completability-checks.md#the-regular-run-arc-dev-5365)
     ./arcanum package mac|win|linux [--ref COMMIT] [--no-smoke] # the packaged alpha for a player from a fresh origin/main into artifacts/packages/macos|windows|linux (ARC-DEV-047/048, docs/workflow/packaging.md)
     ./arcanum release [--dry-run]                         # publish both installed packages as a GitHub prerelease (ARC-DEV-6398, docs/workflow/packaging.md#publishing-on-github-arc-dev-6398)
-    ./arcanum hd-archive --publish | --status | --out FILE  # the installed HD as one archive for other devices (ARC-DEV-6660, docs/workflow/hd-pack.md#the-hd-archive-in-the-cloud-folders-arc-dev-6660)
+    ./arcanum hd-archive --publish | --status | --build | --out FILE  # the installed HD as one archive for other devices (ARC-DEV-6660, docs/workflow/hd-pack.md#the-hd-archive-in-the-cloud-folders-arc-dev-6660)
     ./arcanum package mac --profiling                     # the local profiling package for Instruments and the Godot remote debugger (ARC-DEV-3379, never distributed)
 
 `area`, `world` and `map` select the build named by that task's `current.json` pointer

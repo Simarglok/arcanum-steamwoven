@@ -74,6 +74,9 @@ public sealed record LauncherSettings(string? GameRoot, GameSource GameSource, G
     /// <summary>The folder where the launcher looks for a newer archive of the HD; null for none. It may hold the address of a cloud account: it is never logged. (ARC-DEV-6659)</summary>
     public string? HdArchiveFolder { get; init; }
 
+    /// <summary>How a fight with the gamepad looks: the styles of its marks and their motion. (ARC-GPAD-7072)</summary>
+    public FightMarksChoice FightMarks { get; init; } = FightMarksChoice.Workshop;
+
     /// <summary>These settings with <paramref name="check"/>'s ready folder, source and identity; a folder that is not ready throws.</summary>
     public LauncherSettings WithGameFolder(GameFolderCheck check)
     {
@@ -115,7 +118,7 @@ public static class LauncherSettingsCodec
     public const int MaxArchiveName = GameFolderLocator.MaxPathLength;
     public const int MaxVersionLength = GameFolderLocator.MaxVersionLength;
 
-    private static readonly string[] KnownKeys = ["schema", "gameRoot", "gameSource", "gameIdentity", "showAtStart", "rules", "display", "debugMode", "holdToQuit", "separateRenderThread", "skipStartupMovies", "hdTextFont", "hdPlaceFonts", "lookForUpdates", "updateFound", "hdArchiveFolder"];
+    private static readonly string[] KnownKeys = ["schema", "gameRoot", "gameSource", "gameIdentity", "showAtStart", "rules", "display", "debugMode", "holdToQuit", "separateRenderThread", "skipStartupMovies", "hdTextFont", "hdPlaceFonts", "lookForUpdates", "updateFound", "hdArchiveFolder", "fightMarks"];
     private static readonly string[] DisplayKeys = ["window", "fullscreenKind", "monitor", "monitorName", "monitorX", "monitorY", "uiScale"];
 
     public static LauncherSettingsRead Deserialize(string? json)
@@ -198,6 +201,12 @@ public static class LauncherSettingsCodec
                 var (fonts, whole) = LauncherPlaceFonts.Read(places);
                 settings = settings with { HdPlaceFonts = fonts };
                 if (!whole) defaulted.Add("hdPlaceFonts");
+            }
+            if (root.TryGetPropertyValue("fightMarks", out var marks))
+            {
+                var (choice, faults) = FightMarksChoice.Read(marks);
+                settings = settings with { FightMarks = choice };
+                defaulted.AddRange(faults.Select(name => name.Length == 0 ? "fightMarks" : "fightMarks." + name));
             }
             var unknownRules = new JsonObject();
             var unknownOptions = new JsonObject();
@@ -282,6 +291,7 @@ public static class LauncherSettingsCodec
             ["lookForUpdates"] = settings.LookForUpdates,
         };
         if (!settings.HdPlaceFonts.IsStandard) root["hdPlaceFonts"] = settings.HdPlaceFonts.ToJson();
+        if (settings.FightMarks != FightMarksChoice.Workshop) root["fightMarks"] = settings.FightMarks.ToJson();
         if (settings.HdArchiveFolder is { } folder) root["hdArchiveFolder"] = folder;
         if (settings.FoundUpdate is { } found) root["updateFound"] = new JsonObject { ["answered"] = found.Answered, ["build"] = found.Build.ToJson() };
         if (settings.Display.Monitor is { IsSystem: false } monitor)

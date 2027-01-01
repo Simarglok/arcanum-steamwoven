@@ -98,6 +98,8 @@ class SourceScanTests(unittest.TestCase):
             "tools/steamwoven_ui/kit/bake.py": {"os.kill(pid, 0)"},
             "tools/steamwoven_ui/codex/codex_batch.py": {"os.killpg(process.pid, signal.SIGKILL)"},
             "tools/local_dev/daily.py": {"os.killpg(child.pid, number)"},
+            # The stop of the HD encoder (ARC-DEV-7069): the group of the child it started with start_new_session, only while that child is not reaped.
+            "tools/hd_pack/small_form.py": {"os.killpg(process.pid, signal.SIGKILL)"},
             "tools/local_dev/temp_folders.py": {"os.kill(pid, 0)"},  # whether the maker of a temporary folder lives (ARC-DEV-6400)
             "tools/local_dev/smoke_pair.py": {"child.send_signal(number)"},
             "tools/load_scenario/scenario.py": {"game.kill()"},

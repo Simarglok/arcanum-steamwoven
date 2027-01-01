@@ -19,7 +19,7 @@ from tools.local_dev import menubar, run_queue, temp_folders
 HOME_ENV = "ARCANUM_LOCAL_HOME"
 # The caller's queue settings. Its ticket stays: a test inside `./arcanum run` clears that itself (docs/workflow/toolchain.md).
 SETTINGS = (run_queue.LANES_ENV, run_queue.GAME_ROOTS_ENV, run_queue.AUTO_PLAYING_ENV, run_queue.SLEEP_WATCH_ENV,
-            run_queue.TAKE_FOCUS_ENV, menubar.ENV)
+            run_queue.TAKE_FOCUS_ENV, run_queue.WINDOWED_ENV, menubar.ENV)
 
 
 def environment(home: Path, base: Mapping[str, str]) -> dict[str, str]:

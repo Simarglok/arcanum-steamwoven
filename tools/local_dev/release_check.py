@@ -1,7 +1,7 @@
 """ARC-DEV-6398: what is inside a package before it is published (used by release.py): only the known files, no path or address of a person,
 the licence texts, FFmpeg as pinned, and the commit its BUILD.txt names. Every finding stops the publication.
 
-- `read_product`: the package opened the way a player gets it: the disk image mounted read-only, the zip unpacked into a new folder.
+- `read_product`: the package opened the way a player gets it: the disk image mounted read-only, the zip or the .tar.gz unpacked into a new folder.
 - `check_product`: its findings, each one line without the found text itself (a finding is written to a log).
 The list of files is a list of what may be there, so a file of the original game, an HD pack, a save or a report is a finding wherever it lies.
 Docs: docs/workflow/packaging.md#publishing-on-github-arc-dev-6398.
@@ -18,11 +18,12 @@ import shutil
 import stat
 import struct
 import subprocess
+import tarfile
 from typing import Iterator, Mapping
 import zipfile
 import zlib
 
-from . import ffmpeg_build, licences, mac_image, package
+from . import ffmpeg_build, licences, linux_package, mac_image, package
 
 APP = f"{package.PLAYER_NAME}.app"
 HDIUTIL_SECONDS = 600
@@ -50,8 +51,8 @@ FILES = {
     "mac": _files("mac", rf"Contents/Info\.plist|Contents/PkgInfo|Contents/_CodeSignature/CodeResources|Contents/Resources/{NAME}\.pck",
                   rf"Contents/MacOS/{NAME}|Contents/Resources/(?:icon\.icns|Assets\.car|PrivacyInfo\.xcprivacy)", "Contents/Resources/"),
     "win": _files("win", rf"{NAME}\.pck", rf"{NAME}\.exe", ""),
-    # ARC-DEV-7039: package.py and linux_start.py run the check; the release does not publish this package yet (#7041).
-    "linux": _files("linux", rf"{NAME}\.pck|BUILD\.txt|README\.txt", rf"{NAME}\.x86_64", ""),
+    # ARC-DEV-7039: package.py and linux_start.py run the check too.
+    "linux": _files("linux", rf"{NAME}\.pck|BUILD\.txt|README\.txt|install\.sh|icon\.png", rf"{NAME}\.x86_64", ""),
 }
 FONTS = {f"{package.TEXT_FONT_TARGET}/{name}" for _, name in package.text_font_files()}
 # What Godot packs of the game project: the scene, the scripts' names, the icon, the splash, the fonts, the kit of the gamepad. No other picture is part of it.
@@ -208,12 +209,33 @@ def unpack(archive: Path, folder: Path) -> list[str]:
     return []
 
 
+def untar(archive: Path, folder: Path) -> list[str]:
+    """The same for the .tar.gz; a link or special file is a finding too, as is a program that could not be started. Nothing is unpacked before all names were read."""
+    top = package.PLAYER_NAME
+    with tarfile.open(archive, "r:gz") as handle:
+        rows, size = [], 0
+        for row in handle:
+            rows.append(row)
+            size += row.size
+            if size > UNPACKED_LIMIT:
+                return ["the archive unpacks to more than 2 GB"]
+        names = [PurePosixPath(row.name) for row in rows]
+        bad = [row.name for row, name in zip(rows, names) if name.parts[:1] != (top,) or ".." in name.parts or "\\" in row.name or not (row.isreg() or row.isdir())]
+        if bad or len(set(names)) != len(rows):
+            return [f"{name}: outside the folder {top}, or a link" for name in bad] or ["the archive holds a name twice"]
+        closed = [f"{name}: no program that starts after unpacking" for name in (linux_package.EXECUTABLE, linux_package.INSTALLER)
+                  if not any(row.name == f"{top}/{name}" and row.mode & 0o100 for row in rows)]
+        folder.mkdir()
+        handle.extractall(folder, filter="data")
+    return closed
+
+
 @contextmanager
 def read_product(archive: Path, key: str, work: Path) -> Iterator[tuple[Path, list[str]]]:
     """The product inside the published file, and what is wrong around it; `work` is a folder of the caller."""
-    if key == "win":
+    if key != "mac":
         folder = work / "unpacked"
-        found = unpack(archive, folder)
+        found = (unpack if key == "win" else untar)(archive, folder)
         yield folder / package.PLAYER_NAME, found
         return
     mount = work / "mount"
@@ -239,7 +261,7 @@ def check_file(archive: Path, key: str, commit: str, work: Path, identity: Ident
             if key == "mac" and readme.is_file():
                 found = found + [f"{mac_image.README}: {kind}" for kind in personal(readme.read_bytes(), True, identity)]
             return found + check_product(product, key, commit, identity)
-    except (mac_image.ImageError, OSError, zipfile.BadZipFile, zlib.error, RuntimeError, subprocess.SubprocessError) as error:
+    except (mac_image.ImageError, OSError, zipfile.BadZipFile, tarfile.TarError, EOFError, zlib.error, RuntimeError, subprocess.SubprocessError) as error:
         return [f"cannot be read: {error}"]
 
 

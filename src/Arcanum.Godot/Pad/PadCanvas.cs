@@ -15,7 +15,7 @@ internal sealed partial class PadCanvas : CanvasLayer
     private const int LayersNumber = 10;
     // A question of the game lies over those too, as its own boxes do (22).
     private const int OverAll = 23;
-    private const int Weight = 500, HeavyWeight = 750, Probe = 200, MostMeasured = 4096;
+    private const int MostMeasured = 4096;
 
     // What lies on the ground and under everything this canvas and those above it draw.
     private readonly Control _ground = new() { Name = "PadGround", MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -30,6 +30,7 @@ internal sealed partial class PadCanvas : CanvasLayer
     private PadCanvas? _below;
     private int _kitMade;
     private Vector2 _size;
+    private float _fading = 1;
 
     // The canvas of the HUD lies under the windows and covers no hint.
     private readonly bool _overWindows;
@@ -128,8 +129,10 @@ internal sealed partial class PadCanvas : CanvasLayer
     }
 
     /// <summary>What <see cref="ShowHud"/> laid out last stands there, each frame with the pictures as they are now.</summary>
-    public void Stand(float opacity)
+    /// <param name="fading">How strongly the marks that fade are drawn (<see cref="PadMark.Fades"/>).</param>
+    public void Stand(float opacity, float fading = 1)
     {
+        if (fading != _fading) { _fading = fading; if (Marks.Any(mark => mark.Fades)) _view.QueueRedraw(); }
         if (Fit()) _view.QueueRedraw();
         var pictures = PicturesOf(Marks);
         if (!pictures.SequenceEqual(_pictures)) { _pictures = pictures; _view.QueueRedraw(); }
@@ -148,32 +151,8 @@ internal sealed partial class PadCanvas : CanvasLayer
 
     private void ReadFont()
     {
-        var data = AreaHdTextFont.ReadFile();
-        OwnFont = data is not null && AreaHdFontRaster.Open(data, Weight) is not null;
-        if (!OwnFont)
-        {
-            GD.PushWarning("The font of the gamepad interface was not read; the engine's own is used.");
-            _plain = _heavy = ThemeDB.FallbackFont;
-            (_tall, _letters) = (.74, .95);
-            return;
-        }
-        var raster = AreaHdFontRaster.Open(data!, Weight)!;
-        var (tall, hanging) = (raster.Shape("d", Probe)!.Value, raster.Shape("p", Probe)!.Value);
-        _tall = -raster.Offset(Probe, tall.Index, tall.Font).Y / (double)Probe;
-        var (picture, offset) = raster.Picture(Probe, hanging.Index, hanging.Font);
-        _letters = _tall + (offset.Y + picture!.GetHeight()) / (double)Probe;
-        var file = new FontFile { Data = data, Antialiasing = TextServer.FontAntialiasing.Gray, Hinting = TextServer.Hinting.Light, SubpixelPositioning = TextServer.SubpixelPositioning.Auto, AllowSystemFallback = false };
-        (_plain, _heavy) = (Face(Weight), Face(HeavyWeight));
-
-        Font Face(int weight)
-        {
-            var server = TextServerManager.GetPrimaryInterface();
-            return new FontVariation
-            {
-                BaseFont = file, VariationOpentype = new() { [server.NameToTag("wght")] = weight },
-                OpentypeFeatures = new() { [server.NameToTag("lnum")] = 1 },
-            };
-        }
+        var font = PadFont.Read();
+        (_plain, _heavy, _tall, _letters, OwnFont) = (font.Plain, font.Heavy, font.Tall, font.Letters, font.Own);
     }
 
     // Rounded up, so a text is never smaller than its page asks for.
@@ -212,16 +191,17 @@ internal sealed partial class PadCanvas : CanvasLayer
         Things.Begin();
         foreach (var mark in Marks)
         {
-            var colour = Of(mark.Colour);
+            var (colour, strength) = (Of(mark.Colour), mark.Fades ? _fading : 1);
+            colour.A *= strength;
             switch (mark.Kind)
             {
                 case PadMarkKind.Cover: _view.DrawRect(new(Vector2.Zero, _size), colour); break;
                 case PadMarkKind.Fill: Box(On(mark.Box), colour, null, 0, mark.Radius); break;
                 case PadMarkKind.Frame: Box(On(mark.Box), null, colour, Line(mark.Size), mark.Radius); break;
                 case PadMarkKind.Dashes: Dashes(On(mark.Box), colour, Line(mark.Size)); break;
-                case PadMarkKind.Part: Parts?.Draw(_view, mark, mark.Box == default ? new(Vector2.Zero, _size) : On(mark.Box), mark.Seen is { } seen ? On(seen) : null, _place.Scale); break;
+                case PadMarkKind.Part: Parts?.Draw(_view, mark, mark.Box == default ? new(Vector2.Zero, _size) : On(mark.Box), mark.Seen is { } seen ? On(seen) : null, _place.Scale, strength); break;
                 case PadMarkKind.Text:
-                    if (mark.Edge is { } edge) Text(mark.Text, On(mark.Box).Position + new Vector2(0, Line(1)), mark.Size, mark.Heavy, Of(edge));
+                    if (mark.Edge is { } edge) Text(mark.Text, On(mark.Box).Position + new Vector2(0, Line(1)), mark.Size, mark.Heavy, Of(edge) with { A = edge.A / 255f * strength });
                     Text(mark.Text, On(mark.Box).Position, mark.Size, mark.Heavy, colour);
                     break;
                 case PadMarkKind.Sign: Sign(mark, colour); break;
@@ -244,7 +224,6 @@ internal sealed partial class PadCanvas : CanvasLayer
             var (colour, width) = (Of(mark.Colour), Math.Max(1.5f, Length(mark.Size)));
             switch (mark.Kind)
             {
-                case PadMarkKind.Reach: if (mark.Reach is { Count: > 0 } area) Reach(mark.Box, area, colour, width); break;
                 case PadMarkKind.Ring: Ring(mark, colour); break;
                 case PadMarkKind.Ground: _ground.DrawColoredPolygon(Rhomb(mark.Box), colour); break;
                 case PadMarkKind.GroundLine: var rhomb = Rhomb(mark.Box); _ground.DrawPolyline([.. rhomb, rhomb[0]], colour, width, true); break;
@@ -272,16 +251,6 @@ internal sealed partial class PadCanvas : CanvasLayer
     {
         Vector2 At(double x, double y) => new((float)(_place.X + x * _place.Scale), (float)(_place.Y + y * _place.Scale));
         return [At(box.CentreX, box.Y), At(box.Right, box.CentreY), At(box.CentreX, box.Bottom), At(box.X, box.CentreY)];
-    }
-
-    // Each row of cells is one shape, so that no seam shows, and the line around all of them is drawn at once.
-    private void Reach(PadBox origin, PadGroundArea area, Color colour, float width)
-    {
-        Vector2 At(double x, double y) => PadGroundArea.At(origin, x, y) is var at ? new((float)(_place.X + at.X * _place.Scale), (float)(_place.Y + at.Y * _place.Scale)) : default;
-        foreach (var (y, from, to) in area.Rows) _ground.DrawColoredPolygon([At(from - .5, y - .5), At(to + .5, y - .5), At(to + .5, y + .5), At(from - .5, y + .5)], colour);
-        var lines = new Vector2[area.Edges.Count * 2];
-        for (var i = 0; i < area.Edges.Count; i++) (lines[2 * i], lines[2 * i + 1]) = (At(area.Edges[i].X1, area.Edges[i].Y1), At(area.Edges[i].X2, area.Edges[i].Y2));
-        _ground.DrawMultiline(lines, colour with { A = .75f }, width);
     }
 
     // An ellipse without its back part, which would be drawn over the legs of the one who stands in it.
