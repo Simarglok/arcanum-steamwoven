@@ -32,8 +32,8 @@ public partial class ViewerToolsApp
         public readonly List<(string Kind, int Frames, ulong At)> Runs = [];
         public readonly List<(byte[] Samples, ulong At)> Others = [];
 
-        /// <param name="filmed">A movie of the game is on the screen, whose own colours say nothing.</param>
-        public void Add(Image image, bool filmed)
+        /// <param name="shown">What is on the screen where the game's own movie or picture stands there, whose colours say nothing.</param>
+        public void Add(Image image, string? shown)
         {
             const int across = 32, down = 24;
             var samples = new byte[across * down * 3];
@@ -48,11 +48,15 @@ public partial class ViewerToolsApp
                     if (Math.Abs(colour.R8 - 77) < 4 && Math.Abs(colour.G8 - 77) < 4 && Math.Abs(colour.B8 - 77) < 4) grey++;
                 }
             var middle = image.GetPixel(image.GetWidth() / 2, image.GetHeight() / 2);
-            var kind = filmed ? "movie" : black == across * down ? "black" : grey > across * down / 20 ? "GREY" : middle is { R8: < 8, G8: < 8, B8: > 190 } ? "movie" : middle is { R8: < 8, G8: > 150, B8: < 8 } ? "picture" : "menu";
+            var kind = shown is not null ? shown : black == across * down ? "black" : grey > across * down / 20 ? "GREY" : middle is { R8: < 8, G8: < 8, B8: > 190 } ? "movie" : middle is { R8: < 8, G8: > 150, B8: < 8 } ? "picture" : "menu";
             var now = Time.GetTicksMsec();
             if (kind == "menu") Others.Add((samples, now));
             if (Runs.Count > 0 && Runs[^1].Kind == kind) Runs[^1] = Runs[^1] with { Frames = Runs[^1].Frames + 1 };
-            else Runs.Add((kind, 1, now));
+            else
+            {
+                Runs.Add((kind, 1, now));
+                if (System.Environment.GetEnvironmentVariable("ARC_START_SCREEN_CAPTURE") is { Length: > 0 } prefix) image.SavePng($"{prefix}-{Runs.Count:00}-{kind}.png");
+            }
         }
 
         public override string ToString() => string.Join(" ", Runs.Select(run => $"{run.Kind}x{run.Frames}@{run.At}"));
@@ -63,7 +67,8 @@ public partial class ViewerToolsApp
     private Task? _startScreenCases;
 
     /// <summary>The stage "start-screen" begins before the start: blue movies and a green picture stand in for the game's, and from the first frame on every drawn frame is looked at. With
-    /// ARC_START_SCREEN_REAL=1 the game's own movies and picture are shown and only the step times and the grey are of use; ARC_START_SCREEN_SKIP=1 skips each of them by a key.</summary>
+    /// ARC_START_SCREEN_REAL=1 the game's own movies and picture are shown and only the step times and the grey are of use; ARC_START_SCREEN_SKIP=1 skips each of them by a key, ARC_START_SCREEN_CAPTURE=PREFIX saves the
+    /// first frame of every screen as PREFIX-NN-KIND.png.</summary>
     private void ArmStartScreenStage()
     {
         if (System.Environment.GetEnvironmentVariable("ARC_AREA_MAP_SMOKE_ONLY")?.Split(',', StringSplitOptions.TrimEntries).Contains("start-screen") != true) return;
@@ -74,7 +79,7 @@ public partial class ViewerToolsApp
         {
             if (_startScreenRecord is not { } record) return;
             using var image = GetViewport().GetTexture().GetImage();
-            record.Add(image, real && _moviePlayback is { FramesShown: > 0 });
+            record.Add(image, !real ? null : _moviePlayback is { FramesShown: > 0 } ? "movie" : _pictureShowing ? "picture" : null);
         });
         _startScreenRecord = new();
         RenderingServer.Singleton.Connect(RenderingServer.SignalName.FramePostDraw, _startScreenDraw);
