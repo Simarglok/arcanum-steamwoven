@@ -21,7 +21,7 @@ public sealed record PadTurnView(int Points, PadTargetWord Word, PadWorldTarget 
     /// <summary>The cells the points reach, around the hero's own, whose rhomb lies in <see cref="Hero"/>.</summary>
     public PadGroundArea? Reach { get; init; }
     public PadBox Hero { get; init; }
-    /// <summary>The points A takes.</summary>
+    /// <summary>The points A takes, also where they are more than he has.</summary>
     public int Takes { get; init; }
     /// <summary>There is a foe to go on to.</summary>
     public bool Foes { get; init; }
@@ -37,6 +37,8 @@ public sealed record PadTurnView(int Points, PadTargetWord Word, PadWorldTarget 
 public interface IPadTurnPort
 {
     PadTurnView? View { get; }
+    /// <summary>The lamps of the points, whoever has the turn and while the hero acts too; null outside a round.</summary>
+    PadTurnLamps? Lamps { get; }
     void MoveMarker(NeighborDirection to);
     /// <summary>The marker goes to a place, or the target is what stands there; true when that is what was meant already.</summary>
     bool PointAt(double x, double y);
@@ -64,9 +66,7 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
     public const double Settles = .25;
 
     private const string EndWord = "End the turn";
-    private const double LampsY = 922, LampsHigh = 48, LampGap = 5;
-    private const int MostLamps = 24;
-    private static readonly PadColour Lamp = new(0x8c, 0xd9, 0x9a);
+    private const double LampsY = 922, LampsHigh = 48;
 
     // Between the values of the hero, which grow with the text, and the slots.
     private double LampsX => PadHud.Beside(world.Look);
@@ -95,19 +95,18 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
 
     public IReadOnlyList<PadElement> Elements()
     {
-        if (port.View is not { } view) { _plate.Forget(); return []; }
         var elements = new List<PadElement>();
+        if (port.View is not { } view) { _plate.Forget(); Lamps(); return elements; }
         if (view.Reach is { } reach) elements.Add(new("reach", PadElementKind.Reach, view.Hero) { Reach = reach });
         for (var i = 0; i < view.Way.Count; i++) elements.Add(new("way " + (i + 1), PadElementKind.Ground, view.Way[i].Box) { Grey = !view.Way[i].Paid });
         if (!view.AtHero && (view.OnGround || !view.Target.Ringed)) elements.Add(new("mark", view.OnGround ? PadElementKind.Ground : PadElementKind.Ring, view.Target.Ground));
         // The menu names the target itself, and at the names his stands there already.
         if (!world.MenuOpen && !world.NamesStand && !slots.IsOpen)
             elements.AddRange(_plate.Elements(view.Target, view.Word, view.Word.Acts ? ControllerButtons.A : ControllerButtons.None, world.KeepInView, world.Free, world.Family, world.Measure, world.Look));
-        var lamps = Math.Min(MostLamps, view.Points);
-        var wide = (LampsWide - 2 * 12 + LampGap) / MostLamps;
-        if (lamps > 0) elements.Add(new("lamps", PadElementKind.Panel, new(LampsX, LampsY - world.Look.Raise, 2 * 12 + lamps * wide - LampGap, LampsHigh)));
-        for (var i = 0; i < lamps; i++) elements.Add(new("lamp " + (i + 1), PadElementKind.Gauge, new(LampsX + 12 + i * wide, LampsY - world.Look.Raise + 10, wide - LampGap, LampsHigh - 20)) { Part = i < view.Points - view.Takes ? 1 : .35, Colour = Lamp });
+        Lamps();
         return elements;
+
+        void Lamps() { if (port.Lamps is { } lamps) elements.AddRange(lamps.Elements(LampsX, LampsY - world.Look.Raise, LampsHigh, LampsWide)); }
     }
 
     public bool Can(string action, string? focus) => action switch

@@ -23,6 +23,9 @@ public sealed class PadTurnPageTests
     private sealed class Turn(PadWorldPageTests.Port world) : IPadTurnPort
     {
         public PadTurnView? View { get; set; } = Foe;
+        /// <summary>The lamps while nothing of the hero's own turn is shown.</summary>
+        public PadTurnLamps? Others { get; set; }
+        public PadTurnLamps? Lamps => View is { } view ? new(view.Points, view.Takes, 8) : Others;
         public void MoveMarker(NeighborDirection to) => world.Done.Add("marker " + to);
         public (double, double)? Pointed { get; private set; }
         public bool PointAt(double x, double y) { if (Pointed == (x, y)) return true; Pointed = (x, y); world.Done.Add($"point {x},{y}"); return false; }
@@ -72,6 +75,14 @@ public sealed class PadTurnPageTests
         return (world, turn, page, pad);
     }
 
+    /// <summary>What the page draws while another one acts.</summary>
+    internal static IReadOnlyList<PadElement> OfAnothersTurn(PadTurnLamps lamps)
+    {
+        var (_, turn, page, _) = Opened();
+        (turn.View, turn.Others) = (null, lamps);
+        return page.Elements();
+    }
+
     internal static IEnumerable<Func<PadScene>> Scenes()
     {
         static PadScene Scene(string name, PadTurnView view, bool noFoe = false)
@@ -85,6 +96,7 @@ public sealed class PadTurnPageTests
         yield return () => Scene("turn, no foe", Foe, noFoe: true);
         yield return () => Scene("turn, the marker at the hero", AtHero);
         yield return () => Scene("turn, no points left", Foe with { Points = 0, Takes = 0 });
+        yield return () => Scene("turn, too few points", Foe with { Points = 3, Takes = 5 });
     }
 
     private static string Done(PadWorldPageTests.Port world) { var done = string.Join(", ", world.Done); world.Done.Clear(); return done; }

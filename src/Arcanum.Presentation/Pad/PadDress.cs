@@ -35,6 +35,8 @@ internal static class PadDress
         var lamp = element.Role ?? (box.Height > box.Width ? "lamp" : null);
         if (lamp is not null)
         {
+            // One that has no dark state is the whole picture of its own state.
+            if (kit.Names(lamp) && !kit.Names(lamp + ".off")) return Lay(marks, kit, lamp, "", box);
             if (!kit.Names(lamp) || !kit.Names(lamp + ".off") || kit.For(lamp) is null || !Lay(marks, kit, lamp, ".off", box)) return false;
             if (part <= 0) return true;
             // A standing one burns from below, a lying one from the left, between its two ends, which the smallest gain is not to vanish under.

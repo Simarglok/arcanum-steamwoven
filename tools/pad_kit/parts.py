@@ -30,7 +30,7 @@ PARTS = {
     "scroll": ("nine", 3, 0, 18, 18), "thumb": ("nine", 3, 0, 18, 18), "divider": ("nine", [3, 9, 3, 9], 0, 9, 24),
     "sign": ("three", 21, 3, 72, 48), "sign.off": ("three", 21, 3, 72, 48),
     **{"sign.pad" + arm + off: ("fixed", 0, 0, 40, 40) for arm in ("", ".up", ".right", ".down", ".left") for off in ("", ".off")},
-    "prompt": ("three", 24, 6, 108, 60), "prompt.held": ("three", 24, 6, 108, 60), "trough": ("three", 6, 0, 60, 9), "lamp": ("fixed", 0, 3, 24, 36), "lamp.off": ("fixed", 0, 3, 24, 36),
+    "prompt": ("three", 24, 6, 108, 60), "prompt.held": ("three", 24, 6, 108, 60), "trough": ("three", 6, 0, 60, 9), "lamp": ("fixed", 0, 3, 24, 36), "lamp.off": ("fixed", 0, 3, 24, 36), "lamp.cost": ("fixed", 0, 3, 24, 36), "lamp.short": ("fixed", 0, 3, 24, 36),
     "holder": ("three", 18, 6, 96, 36), "long": ("three", 12, 6, 84, 24), "long.off": ("three", 12, 6, 84, 24),
     "speech": ("nine", 48, 0, 144, 144), "band": ("nine", [0, 72, 0, 36], 0, 288, 252), "answer.focus": ("nine", [12, 12, 240, 12], 0, 300, 48), "answer.off": ("nine", [12, 12, 240, 12], 0, 300, 48),
     "answer.focus.off": ("nine", [12, 12, 240, 12], 0, 300, 48),
@@ -247,35 +247,58 @@ def _():
     return metal(empty(size, size), .8 * np.sqrt(np.clip(1 - (np.abs(edge + 1) / 1) ** 2, 0, 1)), inside(edge) * (1 - inside(edge + 2)), seed=73, tone=-.04, period=48)
 
 
-@draws("wood", "lamp")
-def _():
-    return lamp(True)
+# The lamps of the points have the three colours of the original's (arts 295, 296, 315) in both themes, and a form for each: a whole light, a thread in a dim lamp, an outline alone, a dark lamp.
+LEFT = [(0, "#004b00"), (.10, "#009100"), (.30, "#00de00"), (.50, "#3cff3c"), (.68, "#00e000"), (.86, "#00a800"), (1, "#005c00")]
+COST = [(0, "#2c1206"), (.15, "#5b280a"), (.35, "#8a3c0f"), (.50, "#ac4b13"), (.66, "#8a3c0f"), (.88, "#50250a"), (1, "#281005")]
 
 
-@draws("wood", "lamp.off")
-def _():
-    return lamp(False)
+def spent(picture, strength):
+    """The lamp of a point that is gone: weaker, its caps or its edge too."""
+    return picture * np.array([1, 1, 1, strength])
 
 
-def lamp(lit):
-    """A glass tube between two brass caps: a point of the turn, a section of the experience. 18 x 30 units."""
+def thread(picture, x, y, within):
+    """The bright thread of a point the plan takes, with a little of its light around it."""
+    across = x - 9 - 1.7 * np.sin(y * 2 * np.pi / 6)
+    length = inside(np.abs(y - 15) - 8.2) * within
+    picture = over(picture, colour("#e0661a"), np.exp(-(across / 2.4) ** 2) * .55 * length)
+    return over(picture, ramp(np.exp(-(across / .8) ** 2), [(0, "#f07a24"), (.6, "#ffa552"), (1, "#ffc88c")]), np.exp(-(across / 1.1) ** 2) * length)
+
+
+def outline(shape):
+    """A point the plan wants and the hero does not have: the outline of a lamp and no lamp."""
+    picture = over(empty(24, 36), colour("#ff1408"), np.exp(-(np.abs(shape + 1.2) / 2.0) ** 2) * .42)
+    picture = over(picture, colour("#0e0403"), inside(shape) * .6)
+    return over(picture, ramp(np.exp(-((shape + 1.2) / .9) ** 2), [(0, "#b40c04"), (.5, "#fa0000"), (1, "#ff6a5c")]), inside(np.abs(shape + 1.2) - 1.1))
+
+
+def lamp(state):
+    """A glass tube between two brass caps: a point of the turn. 18 x 30 units."""
     x, y = grid(24, 36)
     x, y = x - 3, y - 3
     tube = box(x, y, 3.5, 3, 14.5, 27, 4)
-    across = (x - 9) / 5.5
-    if lit:
-        glow = np.exp(-(np.maximum(disc(x, y, 9, 15, 6), 0) / 3.2) ** 2) * .5
-        picture = over(empty(24, 36), colour("#ff9a2e"), glow * (1 - inside(tube)))
-        core = np.exp(-(across / .42) ** 2) * (.9 + .1 * np.sin(y * 1.9))
-        glassy = ramp(np.clip(.34 + .62 * core + .10 * np.clip(-across - .3, 0, 1), 0, 1), [(0, "#5a1c04"), (.35, "#c65a10"), (.65, "#ffb347"), (1, "#fff3c8")])
-    else:
-        picture = empty(24, 36)
-        wire = np.exp(-((x - 9 - 1.3 * np.sin(y * 1.5)) / .45) ** 2) * inside(box(x, y, 4, 6, 14, 24))
-        glassy = ramp(np.clip(.25 + .5 * np.clip(-across - .2, 0, 1) ** 2 + .35 * wire, 0, 1), [(0, "#070504"), (.3, "#17110c"), (.7, "#54463a"), (1, "#b5a48c")])
-    picture = over(picture, glassy, inside(tube))
-    picture = over(picture, colour("#ffffff"), np.exp(-((across + .58) / .13) ** 2) * inside(box(x, y, 4, 6.5, 14, 19, 2)) * (.55 if lit else .30))
     caps = np.minimum(box(x, y, 1.5, 0, 16.5, 5.2, 1.3), box(x, y, 1.5, 24.8, 16.5, 30, 1.3))
+    if state == "short":
+        return outline(np.minimum(tube, caps))
+    across = (x - 9) / 5.5
+    picture = empty(24, 36)
+    if state == "left":
+        picture = over(picture, colour("#18e010"), np.exp(-(np.maximum(disc(x, y, 9, 15, 6), 0) / 3.2) ** 2) * .45 * (1 - inside(tube)))
+    if state == "off":
+        glassy = ramp(np.clip(.25 + .5 * np.clip(-across - .2, 0, 1) ** 2, 0, 1), [(0, "#070504"), (.3, "#17110c"), (.7, "#54463a"), (1, "#b5a48c")])
+    else:
+        glassy = ramp(np.clip(across / 2 + .5, 0, 1), LEFT if state == "left" else COST)
+    picture = over(picture, glassy, inside(tube))
+    if state == "cost":
+        picture = thread(picture, x, y, inside(tube))
+    picture = over(picture, colour("#ffffff"), np.exp(-((across + .58) / .13) ** 2) * inside(box(x, y, 4, 6.5, 14, 19, 2)) * (.55 if state == "left" else .30))
     return metal(picture, bevel(caps, 1.4, 1.0) + groove(y - 3.2, .4, .5) + groove(y - 26.8, .4, .5), inside(caps), seed=81, tone=.06, period=48)
+
+
+draws("wood", "lamp")(lambda: lamp("left"))
+draws("wood", "lamp.cost")(lambda: lamp("cost"))
+draws("wood", "lamp.short")(lambda: lamp("short"))
+draws("wood", "lamp.off")(lambda: spent(lamp("off"), .68))
 
 
 @draws("wood", "trough")
@@ -568,25 +591,32 @@ def _():
     return opaque(np.repeat(np.clip(.80 + .035 * rib + .16 * np.exp(-((y - 1.1) / .8) ** 2) - .07 * (y - 3) / 3, 0, 1)[..., None], 3, -1))
 
 
-def prism(lit):
-    """A cut piece of glass in a brass edge, 18 x 30 units: dark, or with a light behind it."""
+def prism(state):
+    """A cut piece of glass in a brass edge, 18 x 30 units: a point of the turn."""
     x, y = grid(24, 36)
     x, y = x - 3, y - 3
     edge = chamfer(x, y, 1, 0, 17, 30, 3)
+    if state == "short":
+        return outline(edge)
     picture = empty(24, 36)
-    if lit:
-        picture = over(picture, colour("#ffae3c"), np.exp(-(np.maximum(edge, 0) / 2.0) ** 2) * .24)
     rib = np.cos((y % 3) / 3 * 2 * np.pi)
-    if lit:
-        colours = ramp(np.clip(.70 + .07 * rib + .16 * np.exp(-((x - 9) / 4) ** 2) + .03 * noise(349, 1, 1, 24, 36), 0, 1), [(0, "#1c0d02"), (.4, "#6a3d0e"), (.7, "#a8691f"), (1, "#dca049")])
-    else:
+    if state == "left":
+        picture = over(picture, colour("#18e010"), np.exp(-(np.maximum(edge, 0) / 2.0) ** 2) * .24)
+    if state == "off":
         colours = ramp(np.clip(.36 + .08 * rib + .05 * noise(349, 1, 1, 24, 36), 0, 1), [(0, "#030506"), (.5, "#141c1d"), (1, "#3c4a48")])
+    else:
+        # Turned low, as everything that shines in this theme.
+        colours = ramp(np.clip((x - 2) / 14, 0, 1), LEFT if state == "left" else COST) * (.80 + .07 * rib)[..., None]
     picture = over(picture, colours, inside(edge))
-    return wire(shine(picture, edge + 1.6, x * 1.6, y, 40, .9, .2), edge, 1.5, 351, tone=-.02 if lit else -.12)
+    if state == "cost":
+        picture = thread(picture, x, y, inside(edge) * .9)
+    return wire(shine(picture, edge + 1.6, x * 1.6, y, 40, .9, .2), edge, 1.5, 351, tone=-.02 if state == "left" else -.12)
 
 
-draws("glass", "lamp")(lambda: prism(True))
-draws("glass", "lamp.off")(lambda: prism(False))
+draws("glass", "lamp")(lambda: prism("left"))
+draws("glass", "lamp.cost")(lambda: prism("cost"))
+draws("glass", "lamp.short")(lambda: prism("short"))
+draws("glass", "lamp.off")(lambda: spent(prism("off"), .5))
 
 
 @draws("glass", "scroll")

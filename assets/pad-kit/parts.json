@@ -319,6 +319,24 @@
    36
   ]
  },
+ "lamp.cost": {
+  "stretch": "fixed",
+  "cut": 0,
+  "out": 3,
+  "size": [
+   24,
+   36
+  ]
+ },
+ "lamp.short": {
+  "stretch": "fixed",
+  "cut": 0,
+  "out": 3,
+  "size": [
+   24,
+   36
+  ]
+ },
  "holder": {
   "stretch": "three",
   "cut": 18,

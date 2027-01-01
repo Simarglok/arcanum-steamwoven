@@ -4,7 +4,7 @@ ARC-GPAD-6629, [#6629](https://github.com/Simarglok/arcanum-steamwoven/issues/66
 Today every screen of the gamepad is drawn plainly: light lines and texts on dark plates. This page says which parts give it a look of its own, how those
 parts work in the game, and which two themes the owner chose.
 
-**Scope:** the design, and the kit as it is in the game since [#7027](https://github.com/Simarglok/arcanum-steamwoven/issues/7027): the play screen and its slots are drawn with it, in the theme of wood.
+**Scope:** the design, and the kit as it is in the game since [#7027](https://github.com/Simarglok/arcanum-steamwoven/issues/7027): the play screen and its slots are drawn with it, in the theme of wood, and since [#7030](https://github.com/Simarglok/arcanum-steamwoven/issues/7030) the turn of a round and the menu of a target.
 **Not ready:** every other layer is drawn plainly, and the strip of the experience too, until [its issue](#the-issues) names it in the style; no option chooses the theme yet.
 The launcher takes the same themes and the same kit, on [a page of its own](launcher-look.md) (owner, 2027-01-01); it is not drawn with them yet. The main menu keeps its look.
 
@@ -16,6 +16,7 @@ Three looks were shown on the same screens: brass and dark wood, thin brass on d
 - **Auto** follows the dark mode of the device.
 - Engraved paper is not wanted.
 - The experience strip has ten lamps, and the next one fills from the left.
+- The lamps of the points of the turn have the colours of the original's in both themes: green is left after the plan, orange is what the plan takes, red is missing for it, dark is spent; nothing strikes one through (owner, later on the same day).
 - The talk stays near the original: no frames, the speaker's name over the line, the answers on one half-transparent band.
 - A thin upright line parts the tabs, in both rows.
 
@@ -52,7 +53,7 @@ things get a **role**, which the layer names and the style knows: `heading`, `sp
 | `Grid` | bag, trade | usual | `cell`, around all `edge` | 61 × 61 each |
 | `Scroll` | lists, books | one | `scroll`, `thumb` | 8 × 200 to 730 |
 | `Gauge`, lying | health, fatigue, companions | `Part` 0 to 1, colour of the value | `trough`, `fill` | 256 × 7 |
-| `Gauge`, standing | points of the turn | lit, spent, will be spent | `lamp`, `lamp.off` | 19 × 28 |
+| `Gauge`, standing | points of the turn | left, will be spent, missing, spent | `lamp` (role `lamp`), `lamp.cost`, `lamp.short`, `lamp.off` | 18 × 30, 24 from one to the next, 6 more after each five in a row of 11 and more |
 | `Gauge` of the experience | ten in a holder (role `strip`) | `Part` 0 to 1, from the left | `holder`, `long`, `long.off` | 167 × 12, holder 1752 × 24 |
 | Sign of a button | prompts, tabs, slots | usual, off | `sign`, `sign.off`; the D-pad `sign.pad.up`, `.right`, `.down`, `.left` (the arm that is meant is light, the others are dark with a thin edge), `sign.pad` (all arms are light), each with `.off`; View and Menu as drawn lines | 40 to 56 × 40 |
 | Prompt | lower edge | usual, its button held (0 to 1, from the left) | `prompt`, `prompt.held`, and a sign | 110 to 340 × 48 |
@@ -62,7 +63,7 @@ things get a **role**, which the layer names and the style knows: `heading`, `sp
 | `Ring`, `Ground`, `Reach`, `Line`, `Spot`, `Cursor` | target, way and reach of a turn, maps | as today | none: drawn by code in the `ground` and `ring` colours of the theme | by the world |
 | `Land` | maps | one | none: the game's own map | by the page |
 
-That is 43 parts a theme. The plate of the talk's line loses its tail, because the line has no plate any more. `PadElement.Tail` stays for the hero's mark on a map, which code draws.
+That is 45 parts a theme. The plate of the talk's line loses its tail, because the line has no plate any more. `PadElement.Tail` stays for the hero's mark on a map, which code draws.
 
 **No state is told by colour alone**, as today:
 
@@ -75,6 +76,7 @@ That is 43 parts a theme. The plate of the talk's line loses its tail, because t
 | Chosen tab, marked row | A frame, heavy text |
 | Answer in focus | A thin whole mark at the left, heavy text |
 | Answer that is off | The mark is in pieces, in focus too |
+| Point of the turn | Left: the whole lamp burns. Will be spent: a bent thread in a dark lamp. Missing: the red outline of a lamp and no lamp. Spent: an empty, weaker lamp |
 
 ### How they stretch, and their sizes
 
@@ -95,7 +97,7 @@ That is 43 parts a theme. The plate of the talk's line loses its tail, because t
 | `prompt`, `prompt.held`, `sign`, `sign.off` | three pieces, ends 24 and 21 | 48 and 42 high | 32, 28 | 48, 42 | 96, 84 |
 | `holder`, `long`, `long.off`, `trough` | three pieces, ends 18, 12, 12, 6 | 24, 12, 12, 9 high | 16, 8, 8, 6 | 24, 12, 12, 9 | 48, 24, 24, 18 |
 | `answer.focus`, `answer.off`, `answer.focus.off` | nine pieces, left 12, right 240, above and below 12 | 300 × 48 | 8, 160 | 12, 240 | 24, 480 |
-| `lamp`, `lamp.off`, the 10 of `sign.pad` | fixed | 18 × 30, 40 × 40 | 12 × 20, 27 × 27 | as the units | twice the units |
+| `lamp`, `lamp.off`, `lamp.cost`, `lamp.short`, the 10 of `sign.pad` | fixed | 18 × 30, 40 × 40 | 12 × 20, 27 × 27 | as the units | twice the units |
 
 - **Size in units** is that of the whole file, its shadow included; for three-piece and fixed parts that of the part without it. `parts.json` has the exact numbers.
 - **A nine-piece part** keeps its corners. Its edges and its middle are repeated a whole number of times and drawn out or in by less than half a piece, so no seam shows
@@ -142,7 +144,8 @@ The names in the style:
 
 | In the style | Means |
 | --- | --- |
-| `plate`, `row`, `tab`, `thing`, `panel`, `sign` | The element: alone over the world, `Entry`, `Entry` in a strip of tabs, `Thing`, `Panel`, button sign. A role has its own name |
+| `plate`, `row`, `tab`, `thing`, `panel`, `sign` | The element: alone over the world, `Entry`, `Entry` in a strip of tabs, `Thing`, `Panel`, button sign. A role has its own name; a `Panel` with the role `plate` is a plate at every size, for texts that begin where a panel has its corners |
+| `number` | A line with a value, in the ink of the words for both; the theme names no ink of its own for it |
 | `.focus`, `.held`, `.marked`, `.grey` | The state. `.focus.grey` is off and in focus |
 | `row.free` | An `Entry` that stands over the world without a panel |
 | `panel.slot` | A `Panel` with a side under `panel_from`, or a slot |
@@ -292,7 +295,7 @@ What makes the second theme one for a dark room. Relative luminance in hundredth
 | Frame of the focus | 44.4 | 31.4 |
 | Chosen tab | 3.4 | 1.4 |
 | Lit lamp of the experience | 46.0 | 26.7 |
-| Lit lamp of a point | 40.5 | 25.1 |
+| Lit lamp of a point | 41.4 | 26.7 |
 | Sign of a button | 35.2 | 2.0 |
 | Mark of the chosen answer | 25.9 | 23.2 |
 | Text, its ink | 80.6 | 58.5 |
@@ -322,7 +325,7 @@ The composite is `ARC-GPAD-6629-proof-places.png` in the image archive.
 
 These are places, not pictures, and belong to the issues that build the screens:
 
-- The focus frame reaches 8 units over its row. Columns stand 20 apart, a second heading has 16 of air over it, rows in a panel stand 24 from its edge and a scroll bar 12 from its rows.
+- The focus frame reaches 8 units over its row. Columns stand 20 apart, a second heading has 16 of air over it, rows in a panel stand 24 from its edge, the last one 36 because of the corners, and a scroll bar 12 from its rows.
 - The plates of health and fatigue are 44 high, not 40, so the texts keep 3 from the frame and from the bar. What lies above moves up by 8 to 10.
 - In the inventory the body is drawn together by 8 units, so the lines under it have 18 above and below.
 - In the talk the line stands over the higher of the two heads, not over the speaker's alone, or it covers the other one. The world stays lifted as it is today.
