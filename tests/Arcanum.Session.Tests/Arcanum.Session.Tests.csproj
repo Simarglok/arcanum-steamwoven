@@ -16,6 +16,7 @@
     <Reference Include="$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../Arcanum.Data.Tests/Hd/SyntheticHdPack.cs" Link="Shared/SyntheticHdPack.cs" />
     <Compile Include="../Shared/PrototypeDirectoryFixture.cs" Link="Shared/PrototypeDirectoryFixture.cs" />
     <Compile Include="../Shared/EffectTablesFixture.cs" Link="Shared/EffectTablesFixture.cs" />
     <!-- ARC-DEV-008: the IL hash of oracle receipts, shared by the test that writes them and the test that checks them. -->

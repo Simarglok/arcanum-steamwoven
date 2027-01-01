@@ -9,6 +9,11 @@
     <!-- ARC-DEV-069: the launcher builds a fresh installation's prototype files from the player's executable. -->
     <ProjectReference Include="../Arcanum.Executable/Arcanum.Executable.csproj" />
   </ItemGroup>
+  <!-- ARC-DEV-7058: our name and the app icon, laid over the Steam pictures the launcher makes from the player's own game. -->
+  <ItemGroup>
+    <EmbeddedResource Include="../../assets/steam-library/logo.png" LogicalName="steam-logo.png" />
+    <EmbeddedResource Include="../../assets/app-icon/steamwoven-icon-1024.png" LogicalName="app-icon.png" />
+  </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Arcanum.Session.Tests" />
     <InternalsVisibleTo Include="Arcanum.TerrainViewer.Tests" />
