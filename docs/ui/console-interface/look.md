@@ -51,9 +51,9 @@ things get a **role**, which the layer names and the style knows: `heading`, `sp
 | `Thing` | bag, body, trade, slots | usual, focus, marked, off, in hand over cells that are taken (off and in focus) | `thing`, `focus.thing`, `held`, `thing` with `grey`, `focus.taken`; the count on `thing` | 59 to 536 × 59 to 168 |
 | `Grid` | bag, trade | usual | `cell`, around all `edge` | 61 × 61 each |
 | `Scroll` | lists, books | one | `scroll`, `thumb` | 8 × 200 to 730 |
-| `Gauge`, lying | health, fatigue, companions | `Part` 0 to 1, colour of the value | `trough`, `fill` | 256 × 7 |
+| `Gauge`, lying | health, fatigue, companions | `Part` 0 to 1, colour of the value | `trough`, `fill.off` (a dark shade of the colour), `fill` | 256 × 7 |
 | `Gauge`, standing | points of the turn | lit, spent, will be spent | `lamp`, `lamp.off` | 19 × 28 |
-| `Gauge` of the experience (role `strip.lamp`) | ten in a holder, a `Panel` with the role `strip` | lit, dark | `holder.line`, `long`, `long.off` | 165 × 12, holder 1728 × 30 |
+| `Gauge` of the experience (role `strip.lamp`) | ten in a holder, a `Panel` with the role `strip` | lit, dark | `holder`, `long`, `long.off` | 165 × 12, holder 1728 × 30 |
 | `Gauge` under the lamps (role `strip.line`) | the same holder | `Part` 0 to 1, from the left | `line`, `line.off` | 1704 × 6 |
 | Sign of a button | prompts, tabs, slots | usual, off | `sign`, `sign.off`; the D-pad `sign.pad.up`, `.right`, `.down`, `.left` (the arm that is meant is light, the others are dark with a thin edge), `sign.pad` (all arms are light), each with `.off`; View and Menu as drawn lines | 40 to 56 × 40 |
 | Prompt | lower edge | usual, its button held (0 to 1, from the left) | `prompt`, `prompt.held`, and a sign | 110 to 340 × 48 |
@@ -94,7 +94,7 @@ That is 43 parts a theme. The plate of the talk's line loses its tail, because t
 | `speech` | nine pieces, corner 48 | 144 × 144 | 32 | 48 | 96 |
 | `band` | nine pieces, upper edge 72, lower 36 | 288 × 252 | 48, 24 | 72, 36 | 144, 72 |
 | `prompt`, `prompt.held`, `sign`, `sign.off` | three pieces, ends 24 and 21 | 48 and 42 high | 32, 28 | 48, 42 | 96, 84 |
-| `holder`, `holder.line`, `long`, `long.off`, `line`, `line.off`, `trough` | three pieces, ends 18, 18, 12, 12, 6, 6, 6 | 24, 30, 12, 12, 6, 6, 9 high | 16, 20, 8, 8, 4, 4, 6 | as the units | twice the units |
+| `holder`, `holder`, `long`, `long.off`, `line`, `line.off`, `trough` | three pieces, ends 18, 18, 12, 12, 6, 6, 6 | 24, 30, 12, 12, 6, 6, 9 high | 16, 20, 8, 8, 4, 4, 6 | as the units | twice the units |
 | `answer.focus`, `answer.off`, `answer.focus.off` | nine pieces, left 12, right 240, above and below 12 | 300 × 48 | 8, 160 | 12, 240 | 24, 480 |
 | `lamp`, `lamp.off`, the 10 of `sign.pad` | fixed | 18 × 30, 40 × 40 | 12 × 20, 27 × 27 | as the units | twice the units |
 
@@ -238,7 +238,8 @@ Thirty-five parts each, on the same places. All seven screens (calm play, a roun
 **In both:** light from the upper left. The line of a talk lies over the heads on a soft dark ground, with the name of the speaker in the accent colour; the answers lie on one
 half-transparent band, and the chosen one has the accent colour and a thin mark at the left. What is off has dull signs and broken lines.
 
-In the theme of glass the strip of the experience has a cool gas light, as the marks of a fight have (owner, 2027-01-01: the accent of dark glass is blue; brass stays warm). Its focus, signs and chosen tabs are still amber.
+**Colours with a meaning are the same in both themes** (owner, 2027-01-01): health is red, fatigue blue; the lamps of the experience burn red with a light core and the line under them is orange with a light middle, as in the original's strip (arts 772 to 782). Gold in wood and blue in glass are
+accents alone: the focus, what is chosen, the signs of the buttons, who acts. Plain words and numbers are cream and grey, frames are brass. The lamps and the line move as the strip of the bar does in HD (`PadStripLight`).
 
 ### Contrast
 
@@ -294,7 +295,7 @@ What makes the second theme one for a dark room. Relative luminance in hundredth
 | Plate in focus | 42.3 | 6.0 |
 | Frame of the focus | 44.4 | 31.4 |
 | Chosen tab | 3.4 | 1.4 |
-| Lit lamp of the experience | 46.0 | 28.2 |
+| Lit lamp of the experience | 22.9 | 26.6 |
 | Lit lamp of a point | 40.5 | 25.1 |
 | Sign of a button | 35.2 | 2.0 |
 | Mark of the chosen answer | 25.9 | 23.2 |

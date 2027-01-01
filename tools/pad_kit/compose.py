@@ -366,6 +366,8 @@ class Canvas:
                 self.image.paste(full.crop((left, top, right, bottom)), (left, top))
             return
         self.dress("trough", (x - 1.5, y + h / 2 - 4.5, w + 3, 9))
+        if self.look("fill.off"):
+            self.part(self.look("fill.off")[0], None, colour, self.on((x, y + h / 2 - 3, w, 6)))
         left, top, right, bottom = self.on((x, y + h / 2 - 3, w * element["Part"], 6))
         if right > left and self.look("fill"):
             self.part(self.look("fill")[0], None, colour, (left, top, right, bottom))

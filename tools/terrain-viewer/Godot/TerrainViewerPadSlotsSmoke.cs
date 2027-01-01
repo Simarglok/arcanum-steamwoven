@@ -319,6 +319,17 @@ public partial class ViewerToolsApp
                     await HdScreenAsync(_gameBarPanel!, Frames, PadSlotsRequire, size, HdScreen.Full, true);
                     var name = $"{size.X}x{size.Y}";
                     clock += 60; await World(); await Picture(name + "-near");
+                    // A gain that lights the next lamp, a picture about every 0.3 seconds.
+                    PadStripGlow(true); await Frames(2);
+                    if (session.QueryHeroExperience()?.ToNextLevel is > 9 and var left) session.AwardHeroExperience(session.Version, left / 4);
+                    for (var i = 1; i <= 8; i++)
+                    {
+                        for (var from = Time.GetTicksMsec(); Time.GetTicksMsec() - from < 300;) await Frames(1);
+                        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                        using var image = GetViewport().GetTexture().GetImage();
+                        PadSlotsRequire(image.SavePng(System.IO.Path.GetFullPath($"{capture}-{name}-gain-{i}.png")) == Error.Ok, "saved the gain");
+                    }
+                    PadStripGlow(false);
                     await Hold(); await Picture(name + "-held"); await Release();
                     _gameSettings = _gameSettings with { PadPreferences = PadPreferences.Default with { NearSlots = PadNearSlots.Fight } }; ConfigureControllers(); await Picture(name + "-hidden");
                     _gameSettings = _gameSettings with { PadPreferences = PadPreferences.Default }; ConfigureControllers();

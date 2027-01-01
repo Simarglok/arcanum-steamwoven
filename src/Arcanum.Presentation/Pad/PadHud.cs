@@ -187,7 +187,7 @@ public static class PadHud
     private const double StripHeight = 30, HolderSide = 12, HolderEdge = 4, LampHigh = 12, LampGap = 6, LineHigh = 6;
     private const int InARow = 9, Lamps = 10;
 
-    public static readonly PadColour Health = new(0xd8, 0x62, 0x55), Fatigue = new(0x6d, 0xa0, 0xe6), Poison = new(0x86, 0xc4, 0x52), Experience = new(0xe2, 0xb0, 0x4a);
+    public static readonly PadColour Health = new(0xfe, 0x1a, 0x1a), Fatigue = new(0x21, 0x1d, 0xfe), Poison = new(0x86, 0xc4, 0x52), Lamp = new(0xff, 0x10, 0x10), LampLine = new(0xff, 0x6a, 0x06);
 
     /// <summary>Where the way to the next level lies, its holder with the lamps and the line in it: under the prompts, as far from the edge as the player wants.</summary>
     public static PadBox Strip(PadLook look) { ArgumentNullException.ThrowIfNull(look); return new(Left, PadPicture.Height - look.Edge - StripHeight, Right - Left, StripHeight); }
@@ -288,8 +288,8 @@ public static class PadHud
             elements.Add(new("experience", PadElementKind.Panel, place) { Role = "strip" });
             var wide = (place.Width - 2 * HolderSide + LampGap) / Lamps;
             for (var i = 0; i < Lamps; i++)
-                elements.Add(Gauge("experience lamp " + (i + 1), new(place.X + HolderSide + i * wide, place.Y + HolderEdge, wide - LampGap, LampHigh), i < whole ? 1 : 0, 1, Experience) with { Role = "strip.lamp" });
-            elements.Add(Gauge("experience line", new(place.X + HolderSide, place.Bottom - HolderEdge - LineHigh, place.Width - 2 * HolderSide, LineHigh), rest, 100, Experience) with { Role = "strip.line" });
+                elements.Add(Gauge("experience lamp " + (i + 1), new(place.X + HolderSide + i * wide, place.Y + HolderEdge, wide - LampGap, LampHigh), i < whole ? 1 : 0, 1, Lamp) with { Role = "strip.lamp" });
+            elements.Add(Gauge("experience line", new(place.X + HolderSide, place.Bottom - HolderEdge - LineHigh, place.Width - 2 * HolderSide, LineHigh), rest, 100, LampLine) with { Role = "strip.line" });
         }
 
         // The number stands over its column, so the column is only its picture.

@@ -819,8 +819,10 @@ Owner, 2027-01-01, after playing on the Ally X: the strip of experience was miss
   them fills from the left, and when it is full the next lamp lights and the line begins again. After the tenth lamp it runs once more, and then the level is reached (owner, 2027-01-01, ARC-GPAD-7028, after a strip whose next lamp was lit in part).
 - **Its place** (`PadHud.Strip`) is 30 units high, as wide as the HUD, and ends at the margin the player chose: in a holder ten lamps, 12 high, and 4 under them the line, 6 high. The prompts, the values, the slots, the lamps of a round and what a choice
   asks stand higher while the HUD stands, by 14 units with Screen and by 36 with Television (`PadLook.Raise`, `PadStack.LineRaise`), so that 6 units lie between them and the strip; the pages without the HUD stay as they were.
+- **Its colours and its motion** are those of the strip of the bar in HD, in both themes (owner, 2027-01-01): red lamps, an orange line. On a gain the line runs, a new lamp blinks and burns, sparks fall at the line's end; at rest the lamps tremble faintly and a current runs in the line
+  (`PadStripLight`, with the rules of `StripLineRun` and `StripMotionRules`). The player's strengths of these movements on the launcher's tab HD effects hold here too, with HD off as well; without Glow or Animation the light stands still.
 - **It follows** a gain in the next frame and starts afresh with a level. Level 50 is the highest: there it fills once more and is dark again, since the game puts the experience back to the begin of that level (XP5). Without the data of the levels no strip stands.
-- **Drawn** with the parts `holder.line`, `long`, `line` and their dark ones of the [kit](../ui/console-interface/look.md#parts-for-every-element), no art of the original, the same with HD on and off. Without the kit the lamps are plain and have no holder.
+- **Drawn** with the parts `holder`, `long`, `line` and their dark ones of the [kit](../ui/console-interface/look.md#parts-for-every-element), no art of the original, the same with HD on and off. Without the kit the lamps are plain and have no holder.
 - **Check:** `PadHudTests` and `PadTextSizeTests` (three sizes, two margins, both screens); the stage `pad` holds it to the game before and after a gain.
 
 #### Touch (ARC-GPAD-6625)

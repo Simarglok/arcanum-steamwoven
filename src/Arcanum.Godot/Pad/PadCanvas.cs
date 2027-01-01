@@ -127,6 +127,21 @@ internal sealed partial class PadCanvas : CanvasLayer
         if (resized || !marks.SequenceEqual(Marks)) { Marks = marks; _view.QueueRedraw(); }
     }
 
+    /// <summary>The light of the strip of the experience (<see cref="PadStripLight"/>); null until there is one.</summary>
+    internal PadStripLight? Strip { get; private set; }
+
+    /// <summary>The kit has the parts for that light: lamps and line are drawn by it, and not by the marks.</summary>
+    internal bool LightsStrip => Parts?.Kit is { } kit && kit.Dresses(PadLayer.World) && kit.For("strip.lamp") is not null && kit.For("strip.line") is not null;
+
+    /// <summary>Lays the light over the lamps and the line among these elements, after <see cref="ShowHud"/>.</summary>
+    public void LightStrip(IReadOnlyList<PadElement> elements, int? progress, bool atOnce)
+    {
+        if (progress is null || !LightsStrip || elements.FirstOrDefault(element => element.Role == "strip.line") is not { } line) { if (Strip is not null) Strip.Visible = false; return; }
+        if (Strip is null) _view.AddChild(Strip = new());
+        var kit = Parts!.Kit!;
+        Strip.Lay([.. elements.Where(element => element.Role == "strip.lamp").Select(element => On(element.Box))], On(line.Box), _place.Scale, Parts, kit.For("strip.lamp")![0].Part, kit.For("strip.line")![0].Part, progress, atOnce);
+    }
+
     /// <summary>What <see cref="ShowHud"/> laid out last stands there, each frame with the pictures as they are now.</summary>
     public void Stand(float opacity)
     {

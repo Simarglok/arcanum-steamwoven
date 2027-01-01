@@ -50,6 +50,9 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
     private double _seconds, _asideUntil = double.NegativeInfinity;
     private (object? Session, long Revision, long Minute, int Lights, IReadOnlyList<string> Messages, long Asked, Vector2 View, IReadOnlyList<PadElement> Slots, GlyphFamily Family, PadLook Look, int Parts)? _stamp;
 
+    // The game whose strip is lit.
+    private object? _lit;
+
     /// <summary>The HUD stands in place of the strips, by the last frame. Who asks for the place or the values of the HUD asks this.</summary>
     public bool Stands { get; private set; }
 
@@ -104,7 +107,14 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
         {
             _stamp = stamp;
             var facts = PadHudFacts.Read(session, client.HeroCounter(session), client.BarLights, client.HudCompanions(session), client.CombatantName, client.SpellName, client.DateOrder);
-            Canvas.ShowHud(measure => Elements = [.. Values = facts is null ? [] : PadHud.Elements(facts, _messages.Shown, measure, look), .. slots], family, look);
+            // What burns of the strip is drawn by its light, which moves.
+            Canvas.ShowHud(measure =>
+            {
+                Elements = [.. Values = facts is null ? [] : PadHud.Elements(facts, _messages.Shown, measure, look), .. slots];
+                return Canvas.LightsStrip ? [.. Elements.Select(element => element.Role is "strip.lamp" or "strip.line" ? element with { Part = 0 } : element)] : Elements;
+            }, family, look);
+            Canvas.LightStrip(Values, facts?.Progress, _lit != stamp.Item1);
+            _lit = stamp.Item1;
         }
         Canvas.Stand(opacity);
     }

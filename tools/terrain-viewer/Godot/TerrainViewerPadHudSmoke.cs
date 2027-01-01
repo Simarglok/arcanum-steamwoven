@@ -116,8 +116,25 @@ public partial class ViewerToolsApp
         }
         if (session.QueryHeroExperience() is not { Progress: not null, ToNextLevel: > 2 and var next }) { require(false, "the game has the data of the levels"); return; }
         Told("before");
+        // The stages have no glow, and nothing moves without it.
+        PadStripGlow(true);
+        await frames(2);
         require(session.AwardHeroExperience(session.Version, next / 2).Disposition == GameSessionDisposition.Changed, "the hero gains experience");
         await frames(2); Told("after a gain");
+        // The light of the strip comes to the same value, with nothing lit in the marks under it.
+        var (light, (whole, rest)) = (_pad.Hud.Canvas!.Strip, AreaExperienceStripLayout.Split(session.QueryHeroExperience()!.Progress));
+        require(light is { Visible: true } && !_pad.Hud.Canvas.Marks.Any(mark => mark.Part?.Name is "long" or "line"), "the light of the strip lies over its dark lamps");
+        require(PadStripLight.Alive && light!.Run is { Growing: true, Lamps: var before } && before < whole, "the line runs to the gain before a new lamp burns");
+        for (long until = 0; light!.Run.Growing && SmokeWaiting(ref until);) await frames(1);
+        require((light.Run.Lamps, light.Run.Line) == (whole, rest), $"lamps {light.Run.Lamps} and line {light.Run.Line} of {whole} and {rest}");
+        require(double.IsFinite(light.Run.Struck(whole - 1)), "the new lamp blinks before it burns");
+        PadStripGlow(false);
+    }
+
+    private void PadStripGlow(bool on)
+    {
+        _gameSettings = _gameSettings with { HdEffects = _gameSettings.HdEffects with { Glow = on } };
+        SyncInterfaceHd();
     }
 
     /// <summary>What comes over the HUD for a moment, the keys that need the strips, the pointer, and the messages the log does not keep.</summary>

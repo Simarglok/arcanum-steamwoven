@@ -44,6 +44,8 @@ internal static class PadDress
             return true;
         }
         if (kit.For("fill") is null || !Lay(marks, kit, "trough", "", new(box.X - 1.5, box.CentreY - 4.5, box.Width + 3, 9))) return false;
+        // The empty part is a dark shade of the same colour, so how much is missing is seen too.
+        if (kit.Names("fill.off")) Lay(marks, kit, "fill", ".off", new(box.X, box.CentreY - 3, box.Width, 6), kit.Of(element.Colour));
         return part <= 0 || Lay(marks, kit, "fill", "", new(box.X, box.CentreY - 3, box.Width * part, 6), kit.Of(element.Colour));
     }
 

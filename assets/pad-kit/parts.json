@@ -35,6 +35,15 @@
    6
   ]
  },
+ "fill.off": {
+  "stretch": "tile",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   48,
+   6
+  ]
+ },
  "panel": {
   "stretch": "nine",
   "cut": 48,
@@ -325,7 +334,7 @@
   "out": 6,
   "size": [
    96,
-   36
+   42
   ]
  },
  "long": {
@@ -344,15 +353,6 @@
   "size": [
    84,
    24
-  ]
- },
- "holder.line": {
-  "stretch": "three",
-  "cut": 18,
-  "out": 6,
-  "size": [
-   96,
-   42
   ]
  },
  "line": {
