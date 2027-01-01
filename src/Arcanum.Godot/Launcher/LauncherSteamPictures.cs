@@ -20,7 +20,11 @@ internal static class LauncherSteamPictures
         ViewerEngineTeardown.Work.Track(Task.Run(() =>
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            var (made, detail) = Make(module, pack, folder);
+            SteamPictureFiles? made = null;
+            string detail;
+            // Whoever waits is always answered, also after a fault nobody thought of.
+            try { (made, detail) = Make(module, pack, folder); }
+            catch (Exception error) { detail = "failed: " + error.GetType().Name; }
             if (ViewerEngineTeardown.Work.Closing) return;
             GD.Print($"ARC-DEV-7058 Steam pictures, series D: {(made is null ? "not offered" : "ready")} ({detail}) ms={clock.ElapsedMilliseconds}");
             Callable.From(() => done(made)).CallDeferred();
