@@ -118,6 +118,8 @@ public sealed class BugReportTests
             BugReportLocation.Places(true, Path.Combine(root, "Arcanum Steamwoven.app", "Contents", "MacOS", "Arcanum Steamwoven"), user));
         Assert.AreEqual(new BugReportPlaces(null, null, user), BugReportLocation.Places(false, Path.Combine(root, "godot"), user),
             "a run that is not a packaged game writes to the user folder");
+        Assert.AreEqual(new BugReportPlaces(null, null, user), BugReportLocation.Places(true, Path.Combine(root, "Arcanum Steamwoven", "Arcanum Steamwoven.x86_64"), user, linux: true),
+            "ARC-DEV-7039: nor does the packaged game on Linux write beside itself");
         var translocated = BugReportLocation.Places(true, "/private/var/folders/x/T/AppTranslocation/0A/d/Arcanum Steamwoven.app/Contents/MacOS/Arcanum Steamwoven", user);
         Assert.IsNull(translocated.Primary);
         StringAssert.Contains(translocated.PrimaryRefusal, "translocated");

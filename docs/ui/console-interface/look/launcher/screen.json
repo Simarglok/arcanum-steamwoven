@@ -1,0 +1,30 @@
+{
+ "size": [1920, 1080],
+ "text": 1,
+ "elements": [
+  {"kind": "side", "box": [32.0, 35.0, 54.0, 42.0], "text": "LB"},
+  {"kind": "tab", "box": [94.0, 24.0, 150.0, 64.0], "of": null, "texts": [{"text": "Play", "box": [116.0, 34.0, 106.0, 44.0], "size": 30.0, "ink": "text", "align": "center", "is": "name"}]},
+  {"kind": "tab", "box": [252.0, 24.0, 150.0, 64.0], "of": null, "texts": [{"text": "Screen", "box": [274.0, 34.0, 106.0, 44.0], "size": 30.0, "ink": "text", "align": "center", "heavy": true, "is": "name"}], "marked": true},
+  {"kind": "tab", "box": [410.0, 24.0, 150.0, 64.0], "of": null, "texts": [{"text": "HD", "box": [432.0, 34.0, 106.0, 44.0], "size": 30.0, "ink": "text", "align": "center", "is": "name"}]},
+  {"kind": "tab", "box": [568.0, 24.0, 150.0, 64.0], "of": null, "texts": [{"text": "Game", "box": [590.0, 34.0, 106.0, 44.0], "size": 30.0, "ink": "text", "align": "center", "is": "name"}]},
+  {"kind": "tab", "box": [726.0, 24.0, 186.0, 64.0], "of": null, "texts": [{"text": "Advanced", "box": [748.0, 34.0, 142.0, 44.0], "size": 30.0, "ink": "text", "align": "center", "is": "name"}]},
+  {"kind": "side", "box": [920.0, 35.0, 56.0, 42.0], "text": "RB"},
+  {"kind": "text", "of": null, "is": "title", "text": "Arcanum Steamwoven", "box": [960.0, 24.0, 928.0, 64.0], "size": 26.0, "ink": "dim", "align": "right"},
+  {"kind": "line", "box": [32.0, 102.0, 914.0, 76.0], "of": "list", "texts": [{"text": "Window", "box": [54.0, 112.0, 367.0, 56.0], "size": 30.0, "ink": "text", "align": "left", "wrap": true, "is": "name"}, {"text": "Fullscreen", "box": [435.0, 112.0, 460.0, 56.0], "size": 30.0, "ink": "dim", "align": "right", "wrap": true, "is": "value"}], "marked": true},
+  {"kind": "line", "box": [32.0, 192.0, 914.0, 76.0], "of": "list", "texts": [{"text": "Monitor", "box": [54.0, 202.0, 367.0, 56.0], "size": 30.0, "ink": "text", "align": "left", "wrap": true, "is": "name"}, {"text": "The system's choice", "box": [435.0, 202.0, 460.0, 56.0], "size": 30.0, "ink": "dim", "align": "right", "wrap": true, "is": "value"}]},
+  {"kind": "line", "box": [32.0, 282.0, 914.0, 76.0], "of": "list", "texts": [{"text": "World zoom", "box": [54.0, 292.0, 367.0, 56.0], "size": 30.0, "ink": "text", "align": "left", "wrap": true, "is": "name"}, {"text": "Auto", "box": [435.0, 292.0, 460.0, 56.0], "size": 30.0, "ink": "dim", "align": "right", "wrap": true, "is": "value"}]},
+  {"kind": "line", "box": [32.0, 372.0, 914.0, 76.0], "of": "list", "texts": [{"text": "Picture shape", "box": [54.0, 382.0, 367.0, 56.0], "size": 30.0, "ink": "text", "align": "left", "wrap": true, "is": "name"}, {"text": "Full width", "box": [435.0, 382.0, 460.0, 56.0], "size": 30.0, "ink": "dim", "align": "right", "wrap": true, "is": "value"}]},
+  {"kind": "panel", "box": [974.0, 102.0, 914.0, 900.0]},
+  {"kind": "text", "of": "details", "is": "detailstitle", "text": "Window", "box": [1010.0, 132.0, 842.0, 53.0], "size": 38.0, "ink": "text", "align": "left", "heavy": true, "wrap": true, "top": true},
+  {"kind": "text", "of": "details", "is": "help", "text": "The game alone on the screen; the system's bars stay away.", "box": [1010.0, 205.0, 842.0, 39.0], "size": 28.0, "ink": "text", "align": "left", "wrap": true, "top": true},
+  {"kind": "choice", "box": [1014.0, 272.0, 834.0, 72.0], "of": "details", "texts": [{"text": "Fullscreen", "box": [1074.0, 282.0, 752.0, 52.0], "size": 30.0, "ink": "focus", "align": "left", "heavy": true, "wrap": true, "is": "name"}], "marked": true, "focus": true, "mark": [1036.0, 296.0, 24.0, 24.0]},
+  {"kind": "choice", "box": [1014.0, 358.0, 834.0, 72.0], "of": "details", "texts": [{"text": "Fullscreen (Windowed)", "box": [1074.0, 368.0, 752.0, 52.0], "size": 30.0, "ink": "text", "align": "left", "wrap": true, "is": "name"}], "mark": [1036.0, 382.0, 24.0, 24.0]},
+  {"kind": "choice", "box": [1014.0, 444.0, 834.0, 72.0], "of": "details", "texts": [{"text": "Windowed", "box": [1074.0, 454.0, 752.0, 52.0], "size": 30.0, "ink": "text", "align": "left", "wrap": true, "is": "name"}], "mark": [1036.0, 468.0, 24.0, 24.0]},
+  {"kind": "text", "of": null, "is": "build", "text": "Arcanum Steamwoven alpha · main 1a2b3c4d5e · 2026-12-27", "box": [32.0, 1006.0, 1418.0, 74.0], "size": 24.0, "ink": "dim", "align": "left", "wrap": true}],
+ "prompts": [
+  {"signs": ["B"], "text": "To the list"},
+  {"signs": ["LB", "RB"], "text": "Pages"}],
+ "box": null,
+ "clip list": [20.0, 90.0, 938.0, 916.0],
+ "clip details": [976.0, 104.0, 910.0, 896.0]
+}

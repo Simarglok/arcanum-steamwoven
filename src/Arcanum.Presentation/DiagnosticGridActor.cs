@@ -171,6 +171,16 @@ public sealed class DiagnosticGridActor
         return stepped;
     }
 
+    /// <summary>The AREA actor's step under way goes on at another gait (<see cref="AreaGridSession.Repace"/>). It is drawn with that gait's ART from the same part of the stride on. False when nothing changed.</summary>
+    public bool Repace(MovementGait gait, SimulationTime now)
+    {
+        if (Session is not AreaGridSession area || !area.Repace(gait, now)) return false;
+        var timeline = Timeline(RenderState(area.State).Action, area.State.Segment!.Assessment);
+        timeline.GoOnFrom(_timeline);
+        _timeline = timeline;
+        return true;
+    }
+
     public GridAdvance Advance(SimulationTime time, ReadOnlySpan<InputBatch> batches,
         Action<ActorDiagnosticPlacementInput>? validateSelection = null)
     {

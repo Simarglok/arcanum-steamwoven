@@ -611,7 +611,7 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 
 #### The sticks in the world (ARC-GPAD-6596)
 
-- **Walk and run.** A push up to the border walks, beyond it runs: from 0.8 of the way between the deadzone and the edge, and a walk again below 0.7 (`PadGait`). The stick's speed setting does not move the border. It holds from the first push on, also when the mouse was used last.
+- **Walk and run.** A push up to the border walks, beyond it runs: from 0.8 of the way between the deadzone and the edge, and a walk again below 0.7 (`PadGait`), at once, also [within a tile](../world/gait-runtime.md#the-stick-within-a-tile-arc-gpad-7024). The stick's speed setting does not move the border. It holds from the first push on, also when the mouse was used last.
   The option **Walk and Run** (`pad gait`: `tilt` or `switch`) makes it a switch on the left stick instead, which walks at first. It stands on the page Gamepad. The choice goes into
   the hero's held walk ([gait](../world/gait-runtime.md)); what he then does is the game's.
 - **Left stick pressed:** the skill bar's Prowling button, or the switch.

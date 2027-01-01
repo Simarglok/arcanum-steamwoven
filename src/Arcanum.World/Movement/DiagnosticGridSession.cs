@@ -218,6 +218,21 @@ public sealed class AreaGridSession : IGridSession
     public bool Jumping => State.Phase != MovementPhase.Settled && State.Segment?.Assessment.Provenance.Contains(GaitTiming.VaultProvenance) == true;
 
     /// <summary>
+    /// The step under way goes on at <paramref name="gait"/>: a walk becomes a run or a run a walk, for the rest of its tile (<see cref="MovementRuntime.Repace"/>). The step stays the one that was admitted: nobody is asked again (the
+    /// step charge, the traps, the occupants). It ends after <paramref name="now"/>, the time the host works at. False, and nothing changes: no step under way, a step of that gait, a stealth walk, a window jump, no timing.
+    /// </summary>
+    public bool Repace(MovementGait gait, SimulationTime now)
+    {
+        if (gait is not (MovementGait.Walk or MovementGait.Run) || Timing is not { } timing || State.Segment is not { } segment) return false;
+        var (code, other) = (GaitTiming.Provenance(gait), GaitTiming.Provenance(gait == MovementGait.Run ? MovementGait.Walk : MovementGait.Run));
+        if (!segment.Assessment.Provenance.Contains(other)) return false;
+        if (MovementRuntime.Repace(State, timing.Paced(Pace?.Invoke() ?? GaitPace.Base).For(gait, segment.Direction),
+                [.. segment.Assessment.Provenance.Select(known => known == other ? code : known)], now) is not { } paced) return false;
+        State = paced;
+        return true;
+    }
+
+    /// <summary>
     /// ARC-DEV-287 (MIG13 tail T6): puts the actor on <paramref name="cell"/> at once, settled, with its facing, time, binding and limits kept: the hero a knockback pushed (goal 43 moves a player character through the ordinary
     /// move 0x43E770, which writes the location and the pixel offsets only, no step and no facing, goal-table.md Tail T6). A step under way is dropped and the intent is neutral (the walk's end nodes stop the route); the
     /// counters of the new state start again, as for a new session. False, and nothing changes, when the chart does not hold the cell or the terrain evidence does not admit it.

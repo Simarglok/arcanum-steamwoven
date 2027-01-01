@@ -33,8 +33,8 @@ public sealed record AreaDrawCommand(AreaVisualKey Visual, AreaFrameKey Frame, A
     /// beneath it; transparent pixels leave it unchanged.</summary>
     public bool Multiply { get; init; }
 
-    /// <summary>The colour is taken off what lies beneath, down to black (blit <c>0x20</c>): an object's shadow (<see cref="AreaObjectShadows"/>).</summary>
-    public bool Subtract { get; init; }
+    /// <summary>An object's shadow: it takes a part of what lies beneath (<see cref="AreaObjectShadows"/>; the original takes a fixed amount, blit <c>0x20</c>).</summary>
+    public bool Shadow { get; init; }
 
     /// <summary>ARC-RENDER-4992: the screen offset a moved body has left inside its present cell (the object's current pixel offsets, fields 3 and 4, on top of the visual's own),
     /// the sample point of its light (<see cref="AreaLocalLighting.Body(AreaDrawCommand, AreaAmbientChannel, AmbientPair, bool)"/>); 0 for a body at its T0 place.</summary>
@@ -67,7 +67,7 @@ public sealed record AreaDrawCommand(AreaVisualKey Visual, AreaFrameKey Frame, A
 
     /// <summary>True when the drawn pixels are not the source pixels over the destination (any blend, constant alpha
     /// or wading); pixel observations that expect source pixels skip such commands.</summary>
-    public bool Blended => Additive || Multiply || Subtract || Alpha != 255 || WadeRows > 0;
+    public bool Blended => Additive || Multiply || Shadow || Alpha != 255 || WadeRows > 0;
 }
 
 /// <summary>ARC-RENDER-022: one roof block and the command that draws its frame (drawn after every body, when the block is

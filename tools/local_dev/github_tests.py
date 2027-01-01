@@ -27,12 +27,13 @@ WORKFLOW, DAILY = ".github/workflows/tests.yml", ".github/workflows/daily.yml"
 ROOT_TESTS, VIEWER_TESTS, DOCS, SELF_TEST = "root-tests", "viewer-tests", "docs", "headless-self-test"
 JOBS = {ROOT_TESTS: "dotnet", VIEWER_TESTS: "dotnet-viewer", DOCS: "tooling", **{place: place for place in tooling_places.GITHUB}, SELF_TEST: "dotnet-viewer"}  # check -> job of the workflow
 WINDOW = "windows-window"  # ARC-DEV-6656: the check and its job
-DAILY_JOBS = {tooling_places.DAILY_MACOS: "tooling-macos", WINDOW: WINDOW}  # only in DAILY; its .NET jobs have the names of JOBS
+LINUX = "linux-start"  # ARC-DEV-7039: the same for the Linux package
+DAILY_JOBS = {tooling_places.DAILY_MACOS: "tooling-macos", WINDOW: WINDOW, LINUX: LINUX}  # only in DAILY; its .NET jobs have the names of JOBS
 STEPS = frozenset(("Restore", "Build", "Test", "Documentation check", "Probe self-test", "Oracle self-test", "Tooling tests",
-                   "Restore the viewer", "Build the viewer", "Import", "Self-test", "Export the game", "Check the window"))  # the steps whose failure says something about the commit
+                   "Restore the viewer", "Build the viewer", "Import", "Self-test", "Export the game", "Check the window", "Build the package", "Start the package"))  # the steps whose failure says something about the commit
 # The lines a self-test ends with when it passed (ARC-DEV-5856); a green job without them did not run it.
 PROBE, ORACLE, VIEWER_END = "self-test: PASS", "oracle self-test: PASS", "ARC-WORLD-001 self-test PASS combined scene/control/lifecycle"
-ENDS = {DOCS: ("docs_check: 0 problem(s)",), tooling_places.TOOLING: (PROBE, ORACLE), SELF_TEST: (VIEWER_END,), WINDOW: ("windows_window: PASS",)}
+ENDS = {DOCS: ("docs_check: 0 problem(s)",), tooling_places.TOOLING: (PROBE, ORACLE), SELF_TEST: (VIEWER_END,), WINDOW: ("windows_window: PASS",), LINUX: ("linux_start: PASS",)}
 PUSHED = "is it pushed, on a branch whose name begins with ARC- or arc-?"
 OK, RED, NONE = "ok", "red", "none"  # none: GitHub has no answer (no run, running, cancelled, unreachable), so a run on the Mac may stand in
 PR_LINE = re.compile(r"^Workflow-Change: *\S", re.MULTILINE)  # the line of a PR body that says why its workflow file differs from main's
@@ -263,8 +264,8 @@ def wait(sha: str, call: Call = github_compare.call, say: Callable[[str], None] 
 
 def daily_lines(call: Call = github_compare.call, now: Callable[[], float] = time.time) -> list[str]:
     """ARC-DEV-5856: the last scheduled run for main, for the report of `./arcanum daily`: the .NET tests on Windows, the
-    window of the exported Windows game and the tooling tests on macOS, against what that commit had to run. It decides nothing."""
-    parts = {"windows-tests": (ROOT_TESTS, VIEWER_TESTS), "windows-window": (WINDOW,), "macos-tooling-tests": (tooling_places.DAILY_MACOS,)}
+    window of the exported Windows game, the start of the Linux package and the tooling tests on macOS, against what that commit had to run. It decides nothing."""
+    parts = {"windows-tests": (ROOT_TESTS, VIEWER_TESTS), "windows-window": (WINDOW,), "linux-start": (LINUX,), "macos-tooling-tests": (tooling_places.DAILY_MACOS,)}
     try:
         listed = json.loads(call("gh", "api", f"repos/{{owner}}/{{repo}}/actions/workflows/{Path(DAILY).name}/runs?branch=main&event=schedule&per_page=1"))
         if not listed["workflow_runs"]:
