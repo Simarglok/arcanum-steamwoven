@@ -78,8 +78,13 @@ public partial class ViewerToolsApp
                 panel.TakeForSelfTest(LauncherPage.Screen, LauncherLineId.Theme, (int)PadTheme.Auto); await Is(PadTheme.Auto, PadThemes.Wood, "Auto by day");
                 // On a page that is longer than its place, and not that of the line: what is scrolled stays too.
                 stage.Pad = GlyphFamily.Xbox; panel.Open(LauncherPage.Hd); await stage.Frames(); panel.Open(LauncherPage.HdFonts); await stage.Frames(4);
-                view.Row(new(LauncherSpot.Line, Line: stage.Page.Lines[^2].Key))!._button.GrabFocus(); await stage.Frames();
-                view._details.ScrollVertical = 30; await stage.Frames();
+                // The first line with more fonts than its place has room for, both scrolled by the player's own hand.
+                foreach (var key in stage.Page.Lines.Select(font => font.Key).ToArray())
+                {
+                    view.Row(new(LauncherSpot.Line, Line: key))!._button.GrabFocus(); await stage.Frames();
+                    (view._list.ScrollVertical, view._details.ScrollVertical) = (60, 30); await stage.Frames();
+                    if (view._details.ScrollVertical > 0) break;
+                }
                 (LauncherPage, LauncherFocus?, int, int) Scrolled() => (panel.PageShown, stage.Focus, view._list.ScrollVertical, view._details.ScrollVertical);
                 var stood = Scrolled();
                 require(stood is { Item1: LauncherPage.HdFonts, Item3: > 0, Item4: > 0 }, $"the list and the details are scrolled: {stood}");
