@@ -394,7 +394,8 @@ With HD Off the text is drawn in the virtual screen and reduced with it: 18 unit
 - **A** gives the answer in focus; a new line, or other answers to the same line, begins at its first answer. **Answers Wait** (page Gamepad of the options, line `answers wait` of `arcanum.cfg`: `off`, `quarter`, `half`; 1/4 second by default) is the time after a new line, and after a menu or a question over the talk closed, in which no answer is taken, and a press that began before the line or in that time never
   gives one. Mouse and digits do not wait. With the mouse or a key in hand, A over a talk that waits for an answer only takes the pad in hand.
 - **B** moves the focus to the last answer with the transition `Exit`, `ScriptLine` or `FinalLine`, else to the last one, and gives none. An answer the runtime cannot run is grey and skipped. A talk that is over, never began or has no answer to give shows "Close".
-- **Check:** the stage `pad` plays a talk to its end in both rule modes, with HD on and off; the stage `altar` gives the answer that opens the world map in a talk a script opened.
+- **Check:** the stage `pad` plays a talk to its end in both rule modes, with HD on and off; the stage `altar` gives the answer that opens the world map in a talk a script opened,
+  and both look at every drawn frame of the windows a talk opens (`--env ARC_TALK_MAP_CAPTURE=PATH` saves the first frame of the map in `altar`).
 
 #### The whole window (ARC-GPAD-6646)
 
@@ -417,10 +418,11 @@ Owner decision 2026-12-29 ([#6646](https://github.com/Simarglok/arcanum-steamwov
 - **Menu, options and saves keep the original's picture** (`PadMenuPage`, `PadSavesPage`). Their layers draw only prompts, and the focus is the one the window has: a page takes the directions itself (`IPadPage.Move`), so there is no second focus.
 - **Options:** up and down choose, left and right change, LB and RB turn the page. Held, a slider goes on, a list changes once. B leads back to the menu, though the original's window has no Escape; options the O key opened alone end with B.
 - **Quick save:** the in-play menu has the line "Quick Save" while the pad plays by its layers (`AreaMainMenu.PadInHand`). It saves as F7 does, after a frame without the menu, so the preview shows the game. The short menu (talk, trade, map, another's turn) has no line to save, as in the original.
+  The six lines have the middle of the original's five (the first at y 118 instead of 143, `AreaMenuArtLayout.Button`), and the line in focus stays lit when the pointer only trembles (ARC-GPAD-7015).
 - **Saves:** A saves or loads, X deletes, B goes back. A new save needs no name; on its row Y [types one](#typing-arc-gpad-6623).
 - **A question of the game is one layer over all others** (`PadQuestionPage`, `ViewerPadMenu.Question`): to the main menu, out of the program, over a save, of a save to delete, and the box of an unusable HD pack. A chooses, B gives the second answer. It opens on the first answer, and on the second when the first loses something (a save, play that is not saved): `firstLoses`. The original's box stays open
   but unseen, and is there again with the mouse in hand; then it answers a press of the pad itself, but an A that would lose something only takes the pad in hand. Behind the bug report and the owner checks nothing is asked. **A new question is one entry of `PadMenuQuestions.All`.**
-- **Check:** `./arcanum smoke pr --stages pad`, `PadMenuPagesTests`.
+- **Check:** `./arcanum smoke pr --stages pad` (`--env ARC_PAD_MENU_CAPTURE=PREFIX` saves pictures of the in-play menu), `PadMenuPagesTests`.
 
 #### From the start to the end (ARC-GPAD-6624)
 
@@ -518,7 +520,7 @@ The first letter of an empty text is a capital; the key "Abc" goes on to "ABC", 
 - **What is shown:** a spell its icon, a thing its picture in the bag, a skill the icon of the original's bar (`PadSlot.Picture`, a name; `ViewerPadSlots.PictureOf`). The canvas finds the picture by its name as on every page, so they are the same ones, in HD or the original's, and no copies of files. An empty slot has none.
 - **Where:** in the four near slots, the six with LT, the two last actions and the screen that puts something on a button. The picture fills the left end of the slot, 88 units wide; the button's sign stands on the corner of the slot on a dark ground and hides little of it (`PadElement.SignOnPicture`). Name in up to two lines and what is left or what it costs stand at the right.
 - **Dimmed** (`PadPicture.Dimmed`) is the picture of a slot that cannot act now; the dashes, the grey text and the reason tell it too.
-- **Size:** a slot is 276 x 100 at the usual size of the text. The four near ones, with the HUD in calm play, stay under the 11 % of the screen of the prototype; the hero, the line of prompts and a strip of 40 units over it stay free (`PadSlotsPageTests`). The two last actions stand side by side, since a third column would reach the hero.
+- **Size:** a slot is 276 x 100 at the usual size of the text. The four near ones, with the HUD in calm play, stay under the 11 % of the screen of the prototype; the hero, the line of prompts and the strip of experience stay free (`PadSlotsPageTests`). The two last actions stand side by side, since a third column would reach the hero.
 - **Each frame** the HUD's canvas asks for its few pictures and draws again only when one is another (`PadCanvas.Stand`), so a change of HD shows at once; the stage `pad-slots` measures the cost and fails above 0.2 ms.
 
 #### A spell, a thing or a skill on a button (ARC-GPAD-6613)
@@ -739,6 +741,8 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 - **A teleport spell** opens the same page: A is the choice of its place, without cursor and journey.
 - **Parts:** LT and RT lead to [the map of the town and the notes](#the-map-of-the-town-and-the-notes-arc-gpad-6621). The map of a spell has none.
 - **Opening:** refused in the words of the game (after an encounter, under attack, in a blocked place). While the map's files are still read the pad says so and the map opens by itself.
+- **Look:** the map is never seen in another look first. It opens when its data, its pictures and, in a town, the map of the town are read or cannot be read, from a talk as from the button, and with the mouse too.
+  A window the game itself opens in the course of a frame (this map, or trade, a person's sheet, schematics and the services after a talk) has the pad's page in the same frame.
 - **Check:** `PadLandMapPageTests`; the stage `pad-map` plays an encounter, a stop, an arrival and a teleport on the installed land (`--env ARC_PAD_MAP_CAPTURE=PREFIX` saves pictures).
 
 #### The page of spells (ARC-GPAD-6612)
@@ -786,7 +790,7 @@ messages for their seconds (`src/Arcanum.Presentation/Pad`); `ViewerPadHud` (`sr
 | (told nowhere on the strips) | The sign "Prowling" |
 | Ten hotkeys | Right below: the [slots](#the-ten-slots-and-the-two-last-actions-arc-gpad-6611) |
 | Buttons of windows, spells, skills, sleep | No values; the pages and slots of the pad take their work |
-| Experience strip | Only on the sheet ([plan](../ui/console-interface/game-plan.md)) |
+| Experience strip | Along the lower edge, under everything: [the way to the next level](#the-way-to-the-next-level-arc-gpad-7018) |
 | Lamp of the hotkeys (Shift is held) | Nothing: it belongs to the keyboard |
 
 - **When it stands:** on every screen whose layer has `ShowsHud`: the world and the choice of a target. A page for one of them sets it. It goes with a window of the original, a typed order or an open menu of a follower, which need the strips; the strips do not
@@ -799,6 +803,19 @@ messages for their seconds (`src/Arcanum.Presentation/Pad`); `ViewerPadHud` (`sr
 - **What is hidden with the strips:** the vials, the lamp panel with the list of turns, the frames of the followers and, when the player hid the bar with F10, its small windows. F10 itself is not touched: `InterfaceBarVisibility` keeps its state for mouse and keyboard.
 - **Its canvas** is a second `PadCanvas` on layer 0, under the texts over the heads, the numbers of damage and the bars of life (layer 1), so no plate covers them. The pad's own layers stay on layer 10. What they mark on the ground (`PadPicture.OnGround`: the reach, the way, the area of a spell or a throw, the ring of a target) is drawn by the canvas of the HUD, under its plates (ARC-GPAD-6714); without the HUD their own canvas draws it, under all else.
 - **Size:** in calm play the plates cover about 2 % of the world, and with the four near slots less than the 11 % of the prototype; the tests measure it. The middle stays free.
+
+#### The way to the next level (ARC-GPAD-7018)
+
+Owner, 2027-01-01, after playing on the Ally X: the strip of experience was missed, and its place is the lower edge.
+
+- **What it counts** is what the original's strip counts ([experience strip](../rendering/terrain-viewer.md#experience-strip-arc-ui-1365), ledger GB13, GB14), by the same code (`AreaExperienceStripLayout.Split`): the thousandths of the way × 11 / 10; each full hundred is a
+  lamp, and the next lamp fills from the left as far as the line of the original's strip goes (owner's choice, 2027-01-01, against lamps alone and lamps over such a line). So a lamp stands for an eleventh of the way, not a tenth: the tenth lights at 91 %, and the last eleventh has no lamp of its own.
+- **Its place** (`PadHud.Strip`) is 20 units high, as wide as the HUD, and ends at the margin the player chose; its ten lamps are 12 high and leave 12 units at the sides and 4 above and below for a holder (ARC-GPAD-6629). With Screen it lies in the free room under the prompts. With Television there is none, so the prompts, the values, the slots, the lamps of a round and what a choice
+  asks stand 22 units higher while the HUD stands (`PadLook.Raise`, `PadStack.LineRaise`); the pages without the HUD stay as they were.
+- **It follows** a gain in the next frame and starts afresh with a level. Level 50 is the highest: there it fills once more and is dark again, since the game puts the experience back to the begin of that level (XP5). Without the data of the levels no strip stands.
+- **Plain elements** of the pad's interface, no art of the original, the same with HD on and off.
+- **Check:** `PadHudTests` and `PadTextSizeTests` (three sizes, two margins, both screens); the stage `pad` holds it to the game before and after a gain.
+
 #### Touch (ARC-GPAD-6625)
 
 An addition to the pad's interface: while the pad's interface plays a finger does what the pad would. With the mouse or a key in hand a finger is the mouse, as before.

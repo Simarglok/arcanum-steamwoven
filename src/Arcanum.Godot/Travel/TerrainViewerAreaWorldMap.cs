@@ -40,7 +40,7 @@ public partial class TerrainViewerApp
     // Decoded on a worker when copies are made ahead (TickDirectFrameWarm), else by the adoption; the textures and the copies share the frames.
     private Task<WorldMapFrames>? _worldMapFramesTask;
     private protected AreaWorldMapArtLook? _worldMapArtLook;
-    private bool _worldMapArtAdopted;
+    private protected bool _worldMapArtAdopted;
     // ARC-UI-084: the town-map files, opened beside the data for the same module (null without a game folder or when they did not open).
     private protected Task<AreaTownMapSource?>? _townMapTask;
     private AreaTownMapSource? _townMapSource;
@@ -54,7 +54,7 @@ public partial class TerrainViewerApp
 
     /// <summary>An <c>l:</c> reply ended the conversation (<see cref="Arcanum.Scripting.Dialog.DialogEndKind.WorldMapWindow"/>): the world map opens as
     /// for the bar's Map button (the same refusals, <see cref="OpenWorldMap"/>) once the dialog has closed.</summary>
-    private void QueueDialogWorldMap()
+    private protected void QueueDialogWorldMap()
     {
         GD.Print("ARC-SCRIPT-1358 dialog world map requested");
         _dialogWorldMapPending = ObjectMark.Of(_areaSession);
@@ -68,7 +68,7 @@ public partial class TerrainViewerApp
         if (WindowOpen(InterfaceMode.Dialog)) return;
         if (AnyWindowOpen) { _dialogWorldMapPending = null; GD.Print("ARC-SCRIPT-1358 dialog world map dropped: another window is open"); return; }
         AdoptWorldMapData();
-        if (_worldMapDataTask is not null) return; // the data still loads: wait until the load ends, however many frames that takes
+        if (WorldMapReading) return; // wait until the files are read or have failed, however many frames that takes
         _dialogWorldMapPending = null;
         OpenWorldMap();
         GD.Print($"ARC-SCRIPT-1358 dialog world map open={WorldMapOpen} status={_worldMapStatus}");
@@ -80,14 +80,16 @@ public partial class TerrainViewerApp
     private WorldMapPress? WorldMapPressNow() => WorldMapActive && _readyArea is not null
         ? new(_areaSession!, CurrentAreaMap, HeroInCombatMode, _fate.IsOpen, _interfaceWindows.Stack.Current) : null;
 
+    // What the window needs to open in its final look: the data, the art, and in a town its map. A file that failed is no longer read.
+    private bool WorldMapReading => _worldMapDataTask is not null || _worldMapArtTask is { IsCompleted: false } || PcTownMapNumber() > 0 && _townMapTask is { IsCompleted: false };
+
     /// <summary>ARC-UI-5405: opens the map for the kept press once the files are read, or forgets the press (<see cref="WorldMapPress.Next"/>). It waits for the
     /// art too, so the window opens in its final look and a hero in a town gets the town map.</summary>
     private void TakeWorldMapPress()
     {
         if (_worldMapPress is not { } press) return;
         AdoptWorldMapData();
-        var reading = _worldMapDataTask is not null || _worldMapArtTask is { IsCompleted: false } || PcTownMapNumber() > 0 && _townMapTask is { IsCompleted: false };
-        var step = press.Next(WorldMapPressNow(), WorldModal || AreaTransferPending || WindowRefusedForHero(InterfaceMode.WorldMap), reading, HeroSettledForWorldMap);
+        var step = press.Next(WorldMapPressNow(), WorldModal || AreaTransferPending || WindowRefusedForHero(InterfaceMode.WorldMap), WorldMapReading, HeroSettledForWorldMap);
         if (step == WorldMapPressStep.StopHero) { StopHeroForWorldMap(); return; }
         if (step == WorldMapPressStep.Wait) return;
         _worldMapPress = null;
@@ -257,12 +259,12 @@ public partial class TerrainViewerApp
         var townNumber = artLook is not null && !_worldMapTownGateOffForSmoke && !teleport ? PcTownMapNumber() : 0;
         var townLoading = townNumber > 0 && _townMapSource is null && _townMapTask is { IsCompleted: false };
         var townShow = townLoading ? null : TownMapShowFor(townNumber, PcCell().X, PcCell().Y);
-        // ARC-UI-5405: a hero in a town off the start map is refused below only while the art, which the town map needs, is still read.
-        var artLoading = !DebugMode && !teleport && !_worldMapTownGateOffForSmoke && _worldMapArtTask is { IsCompleted: false } && PcTownMapNumber() > 0;
+        // Without the art the plain panel would open, and no map of a town: the press waits for it, as for the data.
+        var artLoading = !DebugMode && !teleport && !_worldMapTownGateOffForSmoke && _worldMapArtTask is { IsCompleted: false };
         // The party's place on the picture (WM7): the hero's own on the start map, elsewhere the location of the map's area, where nothing but looking is possible.
         WorldMapStand? stand = _worldMapData?.Data is { } world ? WorldMapStand.At(world, CurrentAreaMap, new(pc.X, pc.Y), townNumber != 0, _areaSession!.Rules.Travel) : null;
         var (refused, why) = _worldMapData is not { Data: { } data } ? (_worldMapData is null ? WorldMapOpenRefusal.Loading : WorldMapOpenRefusal.NotAvailable, $"world-map data {(_worldMapData is null ? "loading" : _worldMapData.Status.ToString())}")
-            : townLoading || artLoading ? (WorldMapOpenRefusal.Loading, "the town maps are still loading")
+            : townLoading || artLoading ? (WorldMapOpenRefusal.Loading, "the pictures of the map are still loading")
             : stand is null && !DebugMode && !teleport && townShow is null ? (WorldMapOpenRefusal.NotAvailable, "the map belongs to no area")
             : AreaTransferPending ? (WorldMapOpenRefusal.TransferPending, "a transfer is pending")
             : !HeroSettledForWorldMap ? (WorldMapOpenRefusal.HeroMoving, "the actor is moving")

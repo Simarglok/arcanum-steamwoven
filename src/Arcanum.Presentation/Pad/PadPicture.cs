@@ -36,7 +36,7 @@ public static class PadPicture
     /// <summary>The distance from one line of a text to the next, as a part of its height.</summary>
     public const double LinePitch = 1.45;
     /// <summary>How high what the pad tells beside the prompts reaches with its most lines: two, and more where the text is larger.</summary>
-    public static double NoticeTop(PadLook look) { ArgumentNullException.ThrowIfNull(look); return PromptLine.Y - (NoticeLines(look) - 1) * PromptText * look.Text * LinePitch; }
+    public static double NoticeTop(PadLook look, double raise = 0) { ArgumentNullException.ThrowIfNull(look); return PromptLine.Y - raise - (NoticeLines(look) - 1) * PromptText * look.Text * LinePitch; }
     private static int NoticeLines(PadLook look) => look.Text > 1 ? 4 : 2;
     /// <summary>The free space beside the text of an entry or a plate.</summary>
     public const double Padding = 18;
@@ -82,8 +82,8 @@ public static class PadPicture
             foreach (var element in elements) if (element.Id != focus && !element.Hidden) Element(marks, element, false, false, Plated(page.Layer.CoversWorld, elements, element), family, measure);
             if (elements.FirstOrDefault(element => element.Id == focus) is { Hidden: false } held) Element(marks, held, true, ReferenceEquals(page, stack.Top), true, family, measure);
         }
-        var free = Prompts(marks, stack.Prompts(family, holds), measure, look, stack.LineFrom);
-        if (stack.Notice?.Invoke() is { Length: > 0 } notice) Notice(marks, notice, Math.Max(PromptLine.X, stack.LineFrom), free, measure, look);
+        var free = Prompts(marks, stack.Prompts(family, holds), measure, look, stack.LineFrom, stack.LineRaise);
+        if (stack.Notice?.Invoke() is { Length: > 0 } notice) Notice(marks, notice, Math.Max(PromptLine.X, stack.LineFrom), free, measure, look, stack.LineRaise);
         return marks;
     }
 
@@ -326,9 +326,9 @@ public static class PadPicture
     }
 
     // The left end of the prompts comes back: what is before it is free.
-    private static double Prompts(List<PadMark> marks, IReadOnlyList<PadPrompt> prompts, PadMeasure measure, PadLook look, double from)
+    private static double Prompts(List<PadMark> marks, IReadOnlyList<PadPrompt> prompts, PadMeasure measure, PadLook look, double from, double raise)
     {
-        var pills = Pills(prompts, measure, look, from);
+        var pills = Pills(prompts, measure, look, from, raise);
         var size = PromptSize(prompts, measure, look, from);
         for (var i = 0; i < prompts.Count; i++)
         {
@@ -346,7 +346,8 @@ public static class PadPicture
 
     /// <summary>Where the prompts stand in their line, each with its words.</summary>
     /// <param name="from">Where the line is free from.</param>
-    public static IReadOnlyList<(PadPrompt Prompt, PadBox Box, string Words)> Pills(IReadOnlyList<PadPrompt> prompts, PadMeasure measure, PadLook? look = null, double from = 0)
+    /// <param name="raise">How much higher than usual it stands.</param>
+    public static IReadOnlyList<(PadPrompt Prompt, PadBox Box, string Words)> Pills(IReadOnlyList<PadPrompt> prompts, PadMeasure measure, PadLook? look = null, double from = 0, double raise = 0)
     {
         ArgumentNullException.ThrowIfNull(prompts);
         ArgumentNullException.ThrowIfNull(measure);
@@ -354,7 +355,7 @@ public static class PadPicture
         var line = PromptLine;
         var x = Math.Max(line.X, line.Right - Long(widths));
         var pills = new List<(PadPrompt, PadBox, string)>();
-        for (var i = 0; i < prompts.Count; x += widths[i] + PromptGap, i++) pills.Add((prompts[i], new(x, line.Y, widths[i], line.Height), Words(prompts[i])));
+        for (var i = 0; i < prompts.Count; x += widths[i] + PromptGap, i++) pills.Add((prompts[i], new(x, line.Y - raise, widths[i], line.Height), Words(prompts[i])));
         return pills;
     }
 
@@ -387,7 +388,7 @@ public static class PadPicture
     }
 
     // What the pad tells stands at the left end of the line of prompts, in lines that grow upwards.
-    private static void Notice(List<PadMark> marks, string text, double from, double free, PadMeasure measure, PadLook look)
+    private static void Notice(List<PadMark> marks, string text, double from, double free, PadMeasure measure, PadLook look, double raise)
     {
         var (line, size) = (PromptLine, PromptText * look.Text);
         var width = Math.Min(NoticeWidth * look.Text, free - from);
@@ -395,7 +396,7 @@ public static class PadPicture
         var lines = Lines(text, width - 2 * Padding, size, false, NoticeLines(look), measure);
         var pitch = size * LinePitch;
         var height = line.Height + (lines.Count - 1) * pitch;
-        var box = new PadBox(from, line.Bottom - height, lines.Max(part => measure(part, size, false)) + 2 * Padding, height);
+        var box = new PadBox(from, line.Bottom - raise - height, lines.Max(part => measure(part, size, false)) + 2 * Padding, height);
         marks.Add(new(PadMarkKind.Fill, box, Plate));
         marks.Add(new(PadMarkKind.Frame, box, Border, 2));
         for (var i = 0; i < lines.Count; i++) marks.Add(new(PadMarkKind.Text, new(box.X + Padding, box.Y + (line.Height - size) / 2 + i * pitch, measure(lines[i], size, false), size), Light, size, lines[i]));

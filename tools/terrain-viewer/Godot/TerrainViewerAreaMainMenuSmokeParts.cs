@@ -46,6 +46,10 @@ public partial class ViewerToolsApp
             Require(_arguments?.MainMenu == true && MainMenuOpen && _mainMenu!.Window == AreaMenuWindow.Main, "the menu is open over the map (run with --main-menu true)");
             var texts = _mainMenu!.Texts;
             Require(texts.FromGame && texts.Text(10).Length > 0 && texts.Text(52).Length > 0, "the texts come from the game: " + texts.Detail);
+            // The stage "launcher" before this one leaves the pad in hand, and then the pointer moves no light: start with the mouse in hand.
+            ResetControllersForSelfTest(); ConfigureControllers();
+            for (long until = 0; (_pad.Plays || _mainMenu.PadInHand) && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            Require(!_mainMenu.PadInHand, "the mouse is in hand");
             await MainMenuArtForSmoke(Require);
             Require(_mainMenu.NewGameRefusal is null, "a new game can start on this map: " + _mainMenu.NewGameRefusal);
             // ARC-DEV-381 (O1): the menu opened while the start map loaded; the choices that need the scene wait for it.

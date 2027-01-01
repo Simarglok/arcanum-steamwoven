@@ -31,6 +31,8 @@ public sealed record PadHudFacts(AreaLife Life, FateState Fate, BarCounter3 Coun
     /// <summary>What the lit buttons of the original top strip say is new.</summary>
     public IReadOnlyList<string> News { get; init; } = [];
     public IReadOnlyList<PadHudCompanion> Companions { get; init; } = [];
+    /// <summary>The way to the next level in thousandths; null without the data of the levels.</summary>
+    public int? Progress { get; init; }
 
     /// <summary>Reads the running game; null without a hero.</summary>
     /// <param name="name">The name of somebody in the round.</param>
@@ -57,6 +59,7 @@ public sealed record PadHudFacts(AreaLife Life, FateState Fate, BarCounter3 Coun
                 .Where(look => look.Kind == AreaMaintainSlotKind.Run).Select(look => spell(look.Spell))],
             News = NewsOf(lights),
             Companions = companions,
+            Progress = session.QueryHeroExperience()?.Progress,
         };
     }
 
@@ -167,15 +170,19 @@ public sealed class PadHudMessages
 /// <summary>
 /// The HUD of the pad as elements: small plates at the edges, the middle stays free. At the left below the values of the hero, over them the companions; at the
 /// right above the clock and what holds now; at the left above the messages. Whatever a colour tells stands there as a word or a number too.
-/// At the right below stand the slots (<see cref="PadSlots"/>). The order of the turns stands in the middle above, whose turn it is in the middle below.
+/// Under all of it the way to the next level lies along the lower edge. At the right below stand the slots (<see cref="PadSlots"/>). The order of the turns stands in the middle above, whose turn it is in the middle below.
 /// </summary>
 public static class PadHud
 {
     private const double Left = 96, Right = 1824, Top = 54, Text = 22, Head = 24, Plate = 40, Clock = 48, Gap = 6, Padding = 2 * PadPicture.Padding;
     private const double VitalWidth = 280, CompanionWidth = 100, CompanionStep = 106, MessageWidth = 470;
-    private const int InARow = 9;
+    private const double StripHeight = 20, HolderSide = 12, HolderEdge = 4, LampGap = 6;
+    private const int InARow = 9, Lamps = 10;
 
-    public static readonly PadColour Health = new(0xd8, 0x62, 0x55), Fatigue = new(0x6d, 0xa0, 0xe6), Poison = new(0x86, 0xc4, 0x52);
+    public static readonly PadColour Health = new(0xd8, 0x62, 0x55), Fatigue = new(0x6d, 0xa0, 0xe6), Poison = new(0x86, 0xc4, 0x52), Experience = new(0xe2, 0xb0, 0x4a);
+
+    /// <summary>Where the way to the next level lies with room for a holder around its lamps: under the prompts, as far from the edge as the player wants.</summary>
+    public static PadBox Strip(PadLook look) { ArgumentNullException.ThrowIfNull(look); return new(Left, PadPicture.Height - look.Edge - StripHeight, Right - Left, StripHeight); }
 
     /// <summary>What the counter beside the weapon counts, by its icon in the original strip.</summary>
     private static string Stock(BarCounter3 counter) => counter.Icon switch
@@ -205,7 +212,8 @@ public static class PadHud
     /// <param name="measure">The widths of the look (<see cref="PadLook.Widths"/>).</param>
     public static IReadOnlyList<PadElement> Elements(PadHudFacts facts, IReadOnlyList<string> messages, PadMeasure measure, PadLook? look = null)
     {
-        var larger = (look ?? PadLook.Usual).Text;
+        look ??= PadLook.Usual;
+        var larger = look.Text;
         // What larger letters add to the height of a line, and the sizes that go with them.
         var add = Text * (larger - 1);
         var (plate, vital, column, step, message) = (Math.Max(Plate, Text * larger + 14), VitalWidth * larger, CompanionWidth * larger, CompanionWidth * larger + CompanionStep - CompanionWidth, MessageWidth * larger);
@@ -217,7 +225,7 @@ public static class PadHud
         PadElement Label(string id, string text, double x, double y, double size = Text, double height = 0) => new(id, PadElementKind.Label, new(x, y, Wide(text, size), height > 0 ? height : plate), text, size);
 
         var life = facts.Life;
-        var lowest = 986 - add;
+        var lowest = 986 - add - look.Raise;
         var low = lowest - 48 - add;
         Vital("fatigue", "Fatigue", lowest, life.Fatigue, life.MaxFatigue, Fatigue, false);
         Vital("health", "Health", low, life.Health, life.MaxHealth, life.Poisoned ? Poison : Health, true);
@@ -241,7 +249,7 @@ public static class PadHud
         if (facts.News.Count > 0) RightLine(["New: " + string.Join(", ", facts.News)], "news");
         for (var i = 0; i < facts.Spells.Count; i++) RightLine(["Kept up: " + facts.Spells[i]], "spell " + i);
 
-        if (larger == 1 && turn.Length > 0) elements.Add(Label("turn", turn, Beside(PadLook.Usual), 978, Head, Clock));
+        if (larger == 1 && turn.Length > 0) elements.Add(Label("turn", turn, Beside(PadLook.Usual), 978 - look.Raise, Head, Clock));
 
         // A name is cut only where all of them would not fit between the messages and the clock.
         // Larger, they have the whole line before the clock, and the messages begin below it.
@@ -262,7 +270,17 @@ public static class PadHud
             elements.Add(new("message " + i, PadElementKind.Label, box, messages[i], Head));
             top = box.Bottom + Gap;
         }
+        if (facts.Progress is { } progress) Way(progress);
         return elements;
+
+        // Each lamp is a whole piece of the original's strip, an eleventh of the way, and the next one fills as far as the line of that strip goes; the last eleventh has no lamp.
+        void Way(int progress)
+        {
+            var ((whole, rest), place) = (AreaExperienceStripLayout.Split(progress), Strip(look));
+            var wide = (place.Width - 2 * HolderSide + LampGap) / Lamps;
+            for (var i = 0; i < Lamps; i++)
+                elements.Add(Gauge("experience lamp " + (i + 1), new(place.X + HolderSide + i * wide, place.Y + HolderEdge, wide - LampGap, place.Height - 2 * HolderEdge), i < whole ? 100 : i == whole ? rest : 0, 100, Experience));
+        }
 
         // The number stands over its column, so the column is only its picture.
         void Vital(string id, string word, double at, int now, int most, PadColour colour, bool warns)

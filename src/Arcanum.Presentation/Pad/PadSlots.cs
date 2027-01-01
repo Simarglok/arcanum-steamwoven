@@ -87,14 +87,14 @@ public static class PadSlots
 
     // A plate has room for two lines of the name; the lowest plates keep their lower edge in every size of the text.
     private static double Higher(PadLook look) => Math.Ceiling(24 + PadPicture.HeightOf(2, Text * look.Text) + Text * look.Text);
-    private static double Highest(PadLook look) => Low - 2 * Higher(look) - Gap;
+    private static double Highest(PadLook look) => Low - 2 * Higher(look) - Gap - look.Raise;
     private static (double X, double Y) At(int place, PadLook look)
     {
         var (at, high) = (Thumb[place < Near ? place : place - Near], Higher(look));
         return (at.X, place >= All ? Last(look) : Highest(look) + (at.Y < 104 ? at.Y : high + (at.Y == 104 ? Gap : 28 + Gap)));
     }
     // The last actions stand side by side, so that the right one keeps away from the hero, over the values and the companions, which grow too.
-    private static double Last(PadLook look) => LastLow - 6 * Text * (look.Text - 1) - 2 * Higher(look) - 6;
+    private static double Last(PadLook look) => LastLow - 6 * Text * (look.Text - 1) - 2 * Higher(look) - 6 - look.Raise;
 
     /// <summary>The action of a row for a slot, or for a last action.</summary>
     public static string IdOf(int place) => place < All ? $"slot {place + 1}" : $"last {place - All + 1}";

@@ -371,6 +371,7 @@ internal sealed class ViewerPad
     /// <summary>The world has moved in this frame: the target in it is read, and its name stands where the target is drawn now.</summary>
     internal void FollowWorld(double seconds)
     {
+        FollowLateWindow();
         var world = Plays && Layers.Layers[0] == _worldPage;
         var turn = Plays && InTurn;
         _world.Update(world || turn, InWorld, (_now.Buttons & ControllerButtons.A) != 0, ControllerNow, seconds, turn);
@@ -385,6 +386,15 @@ internal sealed class ViewerPad
         var choice = Plays && Layers.Layers[0] == _choicePage;
         _choice.Update(choice, ControllerNow);
         if (world || choice || turn) ShowCanvas();
+    }
+
+    // A window the game itself opened in this frame, after the layers were played (a talk that ended for a trade, a map whose files are read now): its page stands there in the same frame.
+    // Else the original's window would be drawn first, and for as long as the opening takes.
+    private void FollowLateWindow()
+    {
+        if (!LayersRule || Screen is var screen && screen == Layers.Layers[0].Layer.Id) return;
+        Layers.Follow(screen, Question);
+        ShowCanvas();
     }
 
     /// <summary>The object the pad means in the world now, for the ring and the light it gets there; null without one and at a cell of the ground.</summary>
@@ -496,7 +506,7 @@ internal sealed class ViewerPad
         Canvas?.InGame(Arcanum.World.ObjectMark.Of(_scene.Session));
         Hud.Sync(Plays, Layers, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke(), Plays && (Layers.Top == _worldPage || Layers.Top == _turnPage) ? NearSlots() : [], Controllers.PadFamily, Look);
         _talk.LiftWorld(Plays, shows && Layers.Layers[0] is PadTalkPage);
-        Layers.LineFrom = Hud.LineEnd;
+        (Layers.LineFrom, Layers.LineRaise) = (Hud.LineEnd(Look), Hud.Stands ? Look.Raise : 0);
         if (shows) { EnsureCanvas().Below = Hud.Stands ? Hud.Canvas : null; Canvas!.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1); }
         else Canvas?.Clear();
         _pages.LandMap.StandBack(shows && Layers.Layers[0] is PadLandMapPage or PadTownMapPage);

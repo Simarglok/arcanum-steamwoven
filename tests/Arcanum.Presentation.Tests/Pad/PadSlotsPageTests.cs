@@ -278,13 +278,16 @@ public sealed class PadSlotsPageTests
     [TestMethod]
     public void The_slots_keep_to_the_share_of_the_screen_and_leave_the_hero_and_the_prompts_free()
     {
-        var hud = PadLayerCheck.Covered(PadHudTests.Plates(PadHudTests.Calm));
-        foreach (var look in new[] { PadLook.Usual, new PadLook(1.25), new PadLook(1.5) }) TestLook.With(look, () =>
+        var hud = PadLayerCheck.Covered(PadHudTests.Plates(PadHudTests.Calm with { Progress = 500 }));
+        foreach (var look in new[] { PadLook.Usual, new PadLook(1.25), new PadLook(1.5), new PadLook(1, true), new PadLook(1.5, true) }) TestLook.With(look, () =>
         {
             var (port, _, _, page, _) = Opened();
             foreach (var elements in new[] { page.Near, page.Elements() })
+            {
                 Assert.IsFalse(elements.Any(element => PadPlate.Meet(element.Box, new(900, 440, 120, 170))), $"{look.Text}: the hero is free");
-            Assert.IsTrue(page.Near.All(element => element.Box.Bottom <= PadPicture.PromptLine.Y - 40), $"{look.Text}: the line of prompts and a strip over it are free");
+                Assert.IsFalse(elements.Any(element => PadPlate.Meet(element.Box, PadHud.Strip(look))), $"{look.Text}: the way to the next level is free");
+            }
+            Assert.IsTrue(page.Near.All(element => element.Box.Bottom <= PadPicture.PromptLine.Y - look.Raise), $"{look.Text}: the line of prompts is free");
             var covered = PadLayerCheck.Covered([.. page.Near.Select(element => element.Box)]);
             Assert.IsTrue(look.Text > 1 || covered + hud < .11, $"{covered:P1} and {hud:P1}");
         });
