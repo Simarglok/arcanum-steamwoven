@@ -38,7 +38,7 @@ public sealed class PadFightMarksTests
     public void The_table_and_the_choice_know_the_same_styles_and_sets()
     {
         foreach (var mark in Enum.GetValues<FightMark>())
-            CollectionAssert.AreEquivalent(Table.NumbersOf(mark).SelectMany(number => Table.HasFinishes(mark, number) ? new[] { number + "a", number + "b", number + "c" } : Table.HasVariants(mark, number) ? [number, number + "b"] : [number]).ToArray(), FightMarksChoice.StylesOf(mark).ToArray(), mark.ToString());
+            CollectionAssert.AreEquivalent(Table.NumbersOf(mark).SelectMany(number => Table.HasFinishes(mark, number) ? new[] { number + "a", number + "b", number + "c" } : Table.OtherVariant(mark, number) is { } other ? [number, number + other] : [number]).ToArray(), FightMarksChoice.StylesOf(mark).ToArray(), mark.ToString());
         foreach (var set in FightMarksChoice.Sets)
         {
             var (motion, styles) = Table.SetOf(set.Set);

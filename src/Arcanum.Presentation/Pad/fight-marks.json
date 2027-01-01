@@ -1,5 +1,5 @@
 {
-  "round": 3,
+  "round": 4,
   "cell": {"width":80,"height":40},
   "themes": {
     "wood": {
@@ -69,6 +69,7 @@
       "border": "gold",
       "borderShadow": "shade",
       "borderShadowExtra": 3,
+      "leastWidth": 1.6,
       "brokenWidth": 0.8,
       "brokenDash": [11,11.36],
       "brokenDashStart": -5.6,
@@ -99,7 +100,7 @@
       "openRadius": 700,
       "farFrom": 0.7,
       "changeLight": 0.22,
-      "quietEdge": {"colour":"tint","width":1.3,"opacity":0.6}
+      "quietEdge": {"colour":"tint","width":1,"opacity":0.22}
     },
     "22": {
       "name": "Cut brass",
@@ -230,8 +231,8 @@
       "motion": {"enter":150,"change":80,"exit":50,"easing":"linear","accent":"a gleam crosses the figure inside its own outline"},
       "wash": "tint",
       "washOpacity": 0.16,
-      "hatch": {"step":4.5,"width":1.15,"colour":"lit","opacity":0.47},
-      "sheen": {"colour":"lit","stops":[[0,0],[0.32,0.07],[0.48,0.44],[0.52,0.32],[0.64,0.13],[1,0]]},
+      "hatch": {"step":4.5,"width":1.15,"colour":"lit","opacity":0.4},
+      "sheen": {"colour":"lit","beast":0.35,"stops":[[0,0],[0.32,0.07],[0.48,0.28],[0.52,0.22],[0.64,0.13],[1,0]]},
       "gleam": {"colour":"#ffffff","opacity":0.85,"width":0.3}
     },
     "26": {
@@ -493,6 +494,7 @@
     "36": {
       "name": "Turn line",
       "variants": {"a":"all pictured","b":"first only"},
+      "usual": "a",
       "motion": {"enter":100,"change":120,"exit":70,"easing":"out","accent":"the lamp lights; names and pictures at once, the plates behind them slide"},
       "slide": 6,
       "y": 20,
@@ -515,6 +517,7 @@
     "37": {
       "name": "Dispatch board",
       "variants": {"a":"all pictured","b":"first only"},
+      "usual": "b",
       "motion": {"enter":100,"change":100,"exit":60,"easing":"out","accent":"the upper row lights; text and pictures at once, its ground rises"},
       "rise": 4,
       "x": 40,
@@ -524,6 +527,8 @@
       "text": 17,
       "firstText": 19,
       "rows": [30,77,103,129],
+      "nameUp": 10,
+      "nowDown": 12,
       "rule": 60,
       "light": "gold",
       "lightOpacity": 0.16,
@@ -536,14 +541,15 @@
     "ground": "#120b07",
     "groundGlass": "#0a1418",
     "light": "tint",
-    "lightOpacity": 0.75,
+    "lightOpacity": 0.62,
     "back": "lit",
     "backOpacity": 1,
-    "sprite": 0.72,
+    "sprite": 0.84,
+    "brighter": 0.55,
     "frame": "brass",
     "frameWidth": 1.2,
-    "litFrom": 0.5,
-    "cut": {"man":[7,-2,52],"beast":[0,3,34],"hero":[60,-2,60]}
+    "litFrom": 1,
+    "cut": {"man":[17,3,36],"beast":[0,3,34],"hero":[60,-2,60]}
   },
   "experience": {
     "parts": 11,
@@ -570,10 +576,12 @@
     },
     "shortRun": 250,
     "longRun": 1100,
-    "strike": {"every":80,"spread":400,"steps":[[0,0],[40,1],[110,0.15],[200,1],[290,0.45],[600,1]]},
-    "spark": {"time":700,"radius":34,"opacity":0.95},
-    "levelNote": {"time":2600,"fade":250,"x":310,"y":658,"height":32,"word":"New level"},
-    "gain": {"press":40,"blow":25},
+    "extraRun": 180,
+    "batchLimit": 1200,
+    "strike": {"steps":[[0,0],[40,1],[110,0.5],[200,1],[290,0.5],[600,1]]},
+    "spark": {"time":320,"radius":16,"opacity":0.55},
+    "levelNote": {"time":2600,"fade":250,"x":310,"y":658,"height":32,"word":"New level","award":"Experience","between":"    ·    "},
+    "gain": {"press":40,"big":280,"blow":25,"worth":10},
     "begin": {"level":12,"progress":480}
   },
   "clock": {"day":"Day 1","time":"15:00","date":"1/1/1885","between":"    ·    ","right":1240,"y":20,"height":34,"text":18,"pad":16},
@@ -592,7 +600,7 @@
       "rest": 18.5,
       "lampsAt": 32,
       "planned": {"body":0.14,"thread":"M10 8L13.4 11L6.6 14L13.4 17L6.6 20L10 23","glow":"tint","glowWidth":5,"glowOpacity":0.38,"colour":"gold","width":1.5,"opacity":0.85},
-      "spent": 0.5,
+      "spent": {"wood":0.68,"glass":0.5},
       "glowFrom": 0.35
     },
     "39": {
@@ -630,6 +638,8 @@
     "shot": [211,64],
     "area": [214,62],
     "price": 32,
+    "priceGap": 6,
+    "keepSide": 60,
     "name": 16.2,
     "line": 18,
     "chance": 20,

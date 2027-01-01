@@ -101,7 +101,7 @@ internal sealed partial class PadFightDrawer : Node2D
             // What the point does to the ground: times `m` and plus `a`. `over` lays a colour on it, `screen` lights it.
             void over(inout vec3 m, inout vec3 a, vec3 colour, float strength) { m *= 1.0 - strength; a = a * (1.0 - strength) + colour * strength; }
             void screen(inout vec3 m, inout vec3 a, vec3 colour, float strength) { m *= 1.0 - colour * strength; a = a * (1.0 - colour * strength) + colour * strength; }
-            void at_point(vec2 p, inout vec3 mul, inout vec3 add) {
+            void at_point(vec2 p, float high, inout vec3 mul, inout vec3 add) {
                 vec2 q = p / cell_half;
                 vec2 chart = vec2(q.y - q.x, q.y + q.x) * 0.5;
                 vec2 middle = round(chart);
@@ -119,7 +119,7 @@ internal sealed partial class PadFightDrawer : Node2D
                     } else {
                         over(m, a, dark, dark_strength * strength * far_open);
                         float aside = abs(p.y - round(p.y / line_step) * line_step);
-                        over(m, a, line, line_strength * strength * far_open * step(aside, line_width * 0.5));
+                        over(m, a, line, line_strength * strength * far_open * clamp((line_width * 0.5 - aside) / high + 0.5, 0.0, 1.0));
                     }
                     over(m, a, fresh, fresh_strength * here.b * opacity);
                     if (here.a > 0.0) {
@@ -139,12 +139,14 @@ internal sealed partial class PadFightDrawer : Node2D
                 // Four points of the pixel, so that edges and fine lines are smooth.
                 vec2 x = dFdx(place);
                 vec2 y = dFdy(place);
+                // Each of them stands for a quarter of the pixel's height, of which a fine line may cover a part.
+                float high = length(y) * 0.25;
                 vec3 mul = vec3(0.0);
                 vec3 add = vec3(0.0);
-                at_point(place + 0.125 * x + 0.375 * y, mul, add);
-                at_point(place - 0.375 * x + 0.125 * y, mul, add);
-                at_point(place - 0.125 * x - 0.375 * y, mul, add);
-                at_point(place + 0.375 * x - 0.125 * y, mul, add);
+                at_point(place + 0.125 * x + 0.375 * y, high, mul, add);
+                at_point(place - 0.375 * x + 0.125 * y, high, mul, add);
+                at_point(place - 0.125 * x - 0.375 * y, high, mul, add);
+                at_point(place + 0.375 * x - 0.125 * y, high, mul, add);
                 COLOR = vec4(RESULT * 0.25, 1.0);
             }
             """;

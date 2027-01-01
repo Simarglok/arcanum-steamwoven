@@ -28,8 +28,8 @@ public partial class ViewerToolsApp
         {
             var (before, settings, hero) = (turn.Choice.Marker, _launcherSettings, _pad._world.ChartCell(ActorCell()!.Value));
             var cells = marks.DrawnForSelfTest!.Value.Reach!.Cells;
-            // The farthest cell that is paid, rather beside than above, and one twice as far that is not.
-            var far = cells.OrderByDescending(cell => cell.Value.Cost).ThenByDescending(cell => Math.Abs(cell.Key.Y - hero.Y - cell.Key.X + hero.X)).First().Key;
+            // The farthest cell to the left and below that the points pay for, and one half as far again that they do not.
+            var far = cells.Keys.OrderByDescending(cell => 2 * (cell.X - hero.X) - Math.Abs(cell.Y - hero.Y)).First();
             (long X, long Y) Map(CellCoord cell) => (ActorCell()!.Value.X + cell.X - hero.X, ActorCell()!.Value.Y + cell.Y - hero.Y);
             foreach (var style in (System.Environment.GetEnvironmentVariable("ARC_PAD_TURN_WAYS") ?? "6c").Split(','))
             {
@@ -38,7 +38,7 @@ public partial class ViewerToolsApp
                 await go(10); await picture($"marks-{style}-paid");
                 // A frame of this stage is a twentieth of a second: the second one is in the middle of the motion.
                 marks.Clear(); await go(2); await picture($"marks-{style}-opening");
-                turn.Choice.Marker = Map(new(2 * far.X - hero.X, 2 * far.Y - hero.Y));
+                turn.Choice.Marker = Map(new(far.X + (far.X - hero.X) / 2, far.Y + (far.Y - hero.Y) / 2));
                 await go(2); await go(10); await picture($"marks-{style}-short");
             }
             (_launcherSettings, turn.Choice.Marker) = (settings, before);
@@ -77,7 +77,7 @@ public partial class ViewerToolsApp
         var middle = transform * ViewerPadWorld.Middle(foot);
         for (var y = -60; y < 60; y++) for (var x = -120; x < 120; x++) if (!Same((int)middle.X + x, (int)middle.Y + y)) beside++;
         PadTurnRequire(covers > 200 && changed == 0 && beside > 500, $"{look}: what stands covers the marks: {tree.Identity} of {box}: {changed} of its {covers} pixels changed, and {beside} of the ground around it");
-        if (capture) await picture("marks-cover");
+        if (capture) with.SavePng(System.IO.Path.GetFullPath(System.Environment.GetEnvironmentVariable("ARC_PAD_TURN_CAPTURE") + "-marks-cover.png"));
         GD.Print($"pad-turn {look}: {tree.Identity} covers the marks with {covers} pixels, {beside} pixels of the ground around it are marked");
         marks.Clear();
         await go(4);

@@ -121,7 +121,9 @@ public sealed class PadFightTable
 
     internal bool HasFinishes(FightMark mark, string number) => At(mark.ToString().ToLowerInvariant(), number).TryGetProperty("finishes", out var has) && has.GetBoolean();
 
-    internal bool HasVariants(FightMark mark, string number) => At(mark.ToString().ToLowerInvariant(), number).TryGetProperty("variants", out _);
+    /// <summary>The letter that names the variant of a style that is not its usual one; null: the style has no variants.</summary>
+    internal string? OtherVariant(FightMark mark, string number) => At(mark.ToString().ToLowerInvariant(), number) is var style && style.TryGetProperty("variants", out var variants)
+        ? variants.EnumerateObject().Single(one => one.Name != style.GetProperty("usual").GetString()).Name : null;
 
     /// <summary>A style without its finish.</summary>
     internal static string Number(string style) => style.TrimEnd('a', 'b', 'c');

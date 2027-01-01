@@ -10,7 +10,7 @@ public enum FightMark { Reach, Way, Target, Area, Spell, Shot, Order, Points }
 
 /// <summary>
 /// How a fight with the gamepad looks: a style for each element, the motion, and the ready set it began from. A style is the number of the look (<c>21</c>), for the older ones with the letter of its finish:
-/// a see-through, b worn, c broken (<c>6c</c>). The order of turns has a picture of everybody, with b of the first alone (<c>36b</c>). What the numbers look like is the table of the presentation (<c>PadFightTable</c>). A general setting of the player, never in a save.
+/// a see-through, b worn, c broken (<c>6c</c>). In the order of turns a letter names the variant that is not the usual one: a has a picture of everybody, b of the first alone (<c>36b</c>, <c>37a</c>). What the numbers look like is the table of the presentation (<c>PadFightTable</c>). A general setting of the player, never in a save.
 /// </summary>
 public sealed record FightMarksChoice
 {
@@ -24,7 +24,7 @@ public sealed record FightMarksChoice
         ["1a", "1b", "1c", "30", "31"],
         ["32", "33"],
         ["34", "35"],
-        ["36", "36b", "37", "37b"],
+        ["36", "36b", "37", "37a"],
         ["38", "39"],
     ];
 
