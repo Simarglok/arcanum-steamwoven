@@ -598,12 +598,20 @@ public sealed class AreaCompanionGroup
         return companion.Grid.State.Phase != MovementPhase.Settled || companion.Follow.Route.Status == RouteFollowStatus.Following;
     }
 
-    // Whether the grid would let the body, on its way to the centre of from, begin the walk it was given from there.
+    // Whether the grid would let the body, on its way to the centre of from, walk the way it was given from there.
     private static bool WayOpen(AreaCompanion companion, CellCoord from, CellCoord next)
     {
         var route = companion.Follow.Route;
         if (route.Given) return companion.Grid.StepOpen(from, next);
-        return route.PlanWalk(from, next, straight: false).Plan is { Outcome: RouteOutcome.Found } plan && companion.Grid.StepOpen(from, RoutePlanner.Neighbor(from, plan.Segment[0]), companion.PassesCritters);
+        if (route.PlanWalk(from, next, straight: false).Plan is not { Outcome: RouteOutcome.Found } plan) return false;
+        // From a tile the body had set out to the way back takes two steps.
+        foreach (var direction in plan.Segment)
+        {
+            var to = RoutePlanner.Neighbor(from, direction);
+            if (!companion.Grid.StepOpen(from, to, companion.PassesCritters)) return false;
+            from = to;
+        }
+        return true;
     }
 
     /// <summary>The milliseconds the companion's step under way still takes from its grid's time; 0 when it stands or is not here.</summary>

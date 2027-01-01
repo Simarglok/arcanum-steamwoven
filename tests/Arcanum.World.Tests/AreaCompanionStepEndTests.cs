@@ -302,6 +302,22 @@ public sealed class AreaCompanionStepEndTests
         Refused(walk, new(11, 20), 0);
     }
 
+    // The body still counts on the tile it leaves, so the way to the first tile is two steps: the second one is asked too.
+    [TestMethod]
+    [DataRow(7), DataRow(16), DataRow(50), DataRow(Uneven)]
+    public void So_is_a_first_step_behind_the_tile_it_sets_out_from(int frameMs)
+    {
+        var walk = Runner(frameMs);
+        walk.HeroSteps(new(8, 20), new(9, 20));
+        walk.Group.HeldByAi = _ => true;
+        walk.Frame();
+        Assert.IsTrue(walk.Group.StepTo(walk.Scene.Npc, new(11, 21), running: false));
+        walk.Order(new(6, 16), GoalRunFlags.Running);
+        walk.Frames(() => walk.Given.Count == 1);
+        Assert.AreEqual((new CellCoord(9, 19), false, Start), (walk.Given[0].Next, walk.Given[0].Settled, walk.Given[0].From));
+        Refused(walk, new(11, 21), 0);
+    }
+
     [TestMethod]
     [DataRow(7), DataRow(16), DataRow(50), DataRow(90), DataRow(Uneven)]
     public void Every_step_that_begins_meets_its_trap_once(int frameMs)
