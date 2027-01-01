@@ -98,7 +98,7 @@ public sealed class PadHudRoundTests
         Assert.IsFalse(Hud(PadHudTests.Calm with { Points = 5 }, PadHudRound.Usual).Any(element => element.Id.StartsWith("order", StringComparison.Ordinal)), "an order that is hidden has nothing");
     }
 
-    // #7093: the name of the one who acts is drawn heavy and was measured at the usual weight.
+    // The name of the one who acts is drawn heavy and is measured so.
     [TestMethod]
     public void A_name_is_cut_only_where_the_line_has_no_room()
     {
