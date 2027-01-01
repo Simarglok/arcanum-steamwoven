@@ -32,7 +32,7 @@ public static partial class MasteryTestFix
 
     public const int Colleges = 16;
 
-    /// <summary>A DF12 row for each record of the NPC that begins an offer a DF13 row for the line of the unanswered one and a DF14 row for the answer to a hero whose test is pending.</summary>
+    /// <summary>A DF12 row for each record of the NPC that begins an offer, a DF13 row for the line of the unanswered one and a DF14 row for the answer to a hero whose test is pending.</summary>
     public static IReadOnlyList<DlgDataFix> Fixes { get; } =
     [
         .. Offers("mm_conveyance", 0, "cdd1dc209a3845a05e5a19cde08475d55d37c8191bdc8431153d78cc876983de", 115, 95, 101),
