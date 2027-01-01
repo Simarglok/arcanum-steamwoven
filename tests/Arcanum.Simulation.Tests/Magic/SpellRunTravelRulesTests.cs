@@ -8,12 +8,12 @@ namespace Arcanum.Simulation.Tests.Magic;
 public sealed class SpellRunTravelRulesTests
 {
     private static readonly SpellRunObject Hero = new("pc", SpellObjectFacts.PcType), Friend = new("oid:friend", SpellObjectFacts.NpcType), Stranger = new("oid:stranger", SpellObjectFacts.NpcType);
-    private static readonly SpellRunObject Wand = new("oid:wand", 10), Rock = new("oid:rock", 3);
+    private static readonly SpellRunObject Wand = new("oid:wand", 10), LeftWand = new("oid:left-wand", 10), Rock = new("oid:rock", 3);
 
     private static SpellRun Run(int id, SpellRunObject? source, SpellRunObject? parent, SpellRunObject? target, SpellRunObject? other = null, SpellRunFlags flags = SpellRunFlags.Active) =>
         new(id, 1, SpellRunAction.Maintain, source, parent, SpellLocation.None, target, SpellLocation.None, other, flags);
 
-    private static bool Travels(string id) => id is "pc" or "oid:friend";
+    private static bool Travels(string id) => id is "pc" or "oid:friend" or "oid:wand";
 
     private static IEnumerable<string> NoSummoned(SpellRun run) => [];
 
@@ -43,15 +43,20 @@ public sealed class SpellRunTravelRulesTests
     }
 
     [TestMethod]
-    public void An_item_goes_with_its_holder_and_the_summoned_list_is_tested_as_well()
+    public void An_item_is_tested_by_itself_and_not_by_the_runs_parent()
     {
-        CollectionAssert.AreEqual(Array.Empty<int>(), Left(Run(0, Wand, Hero, null)), "an item the hero holds travels with it");
-        CollectionAssert.AreEqual(new[] { 1 }, Left(Run(1, Wand, Stranger, null)), "an item a stranger holds stays");
-        CollectionAssert.AreEqual(new[] { 2 }, Left(Run(2, Rock, Hero, Hero)), "a scenery source stays behind");
-        CollectionAssert.AreEqual(new[] { 4 }, Left(Run(4, Wand, Wand, null)), "an item with no holder (its own parent, lying about) stays");
-        CollectionAssert.AreEqual(Array.Empty<int>(), Left(Run(5, Hero, Hero, Wand)), "an item target is judged by the run's parent (an approximation of the original's own-handle test)");
-        var summon = Run(3, Hero, Hero, Hero);
-        Assert.IsTrue(SpellRunTravelRules.Goes(summon, Travels, _ => ["oid:friend"]));
-        Assert.IsFalse(SpellRunTravelRules.Goes(summon, Travels, _ => ["oid:friend", "oid:imp"]), "a summoned critter that stays ends the run");
+        CollectionAssert.AreEqual(Array.Empty<int>(), Left(Run(0, Wand, Hero, null), Run(1, Hero, Hero, Wand)), "an item a traveller holds is on the list");
+        CollectionAssert.AreEqual(new[] { 2, 3, 4 }, Left(Run(2, LeftWand, Hero, null), Run(3, Hero, Hero, LeftWand), Run(4, LeftWand, LeftWand, null)), "an item that lies about or is held by someone who stays is not, whoever cast");
+        CollectionAssert.AreEqual(new[] { 5 }, Left(Run(5, Rock, Hero, Hero)), "a scenery source stays behind");
+    }
+
+    [TestMethod]
+    public void Both_object_lists_are_tested()
+    {
+        var run = Run(3, Hero, Hero, Hero);
+        Assert.IsTrue(SpellRunTravelRules.Goes(run, Travels, _ => ["oid:friend"]));
+        Assert.IsFalse(SpellRunTravelRules.Goes(run, Travels, _ => ["oid:friend", "oid:imp"]), "a summoned critter that stays ends the run");
+        CollectionAssert.AreEqual(Array.Empty<int>(), Left(run with { ObjectList = new([Friend, Hero]) }), "every listed object travels");
+        CollectionAssert.AreEqual(new[] { 3 }, Left(run with { ObjectList = new([Friend, Stranger]) }), "a listed object that stays ends the run");
     }
 }

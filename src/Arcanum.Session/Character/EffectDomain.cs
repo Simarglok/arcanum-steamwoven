@@ -78,6 +78,23 @@ internal sealed class EffectDomain
     internal void ChangeCritterEffects(string npc, IEnumerable<SessionEffect> entries, IReadOnlyDictionary<int, SessionEffectDefinition> definitions) =>
         _critters[npc] = new(entries, definitions);
 
+    /// <summary>Takes the first <paramref name="count"/> entries of <paramref name="number"/> off the list held for an NPC; returns how many went (0: no list, or none in it).</summary>
+    internal int RemoveHeld(string npc, int number, int count)
+    {
+        if (!_critters.TryGetValue(npc, out var list)) return 0;
+        var left = new List<SessionEffect>();
+        var taken = 0;
+        foreach (var entry in list.Entries)
+            if (entry.Number == number && taken < count) taken++; else left.Add(entry);
+        if (taken > 0) ChangeCritterEffects(npc, left, list.Definitions.Where(pair => left.Any(entry => entry.Number == pair.Key)).ToDictionary(pair => pair.Key, pair => pair.Value));
+        return taken;
+    }
+
+    /// <summary>Whether an entry of the rule that comes or goes moves a critter's damage or load: it changes a maximum, or a stat the maxima and the encumbrance read.</summary>
+    internal static bool MovesLife(SessionEffectDefinition rule) =>
+        rule.Changes.Any(c => c.Kind == EffectAttributeKind.Special && c.Attribute is (int)EffectSpecial.MaxHitPoints or (int)EffectSpecial.MaxFatigue)
+        || Stats(rule) is { } stats && stats.Modifiers.Any(m => m.Stat is CharacterStat.Strength or CharacterStat.Constitution or CharacterStat.Willpower);
+
     /// <summary>The rules of loaded lists are known now: a number an NPC's list holds without changes gets the rule <paramref name="loaded"/> gives, when that has some (ARC-WORLD-5360). Such a list becomes a new object, as every changed one.</summary>
     internal void LearnCritterRules(Func<int, SessionEffectDefinition> loaded)
     {

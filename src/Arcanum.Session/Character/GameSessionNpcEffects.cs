@@ -131,6 +131,22 @@ public sealed partial class GameSessionOwner
         return ChangeNpc(expected, target, null, default, 0, number, count, null);
     }
 
+    /// <summary><see cref="RemoveNpcEffect"/> for an NPC the host has no facts of (it stands outside of the loaded window): from the list the session holds for it. NoChange when it holds none of that number;
+    /// refused (<see cref="GameSessionFailure.InvalidLifeFacts"/>) for a rule that moves the NPC's damage or load, which needs the facts.</summary>
+    public SessionEffectResult RemoveHeldNpcEffect(GameSessionVersion expected, string entity, int number, int count = 1)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(entity);
+        if (count < 1) return RejectEffect(GameSessionFailure.InvalidEffect);
+        if (!IsCurrent(expected)) return RejectEffect(GameSessionFailure.StaleVersion);
+        if (!_effects.Critters.TryGetValue(entity, out var list) || !list.Definitions.TryGetValue(number, out var rule)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, 0, null, Version);
+        if (EffectDomain.MovesLife(rule)) return RejectEffect(GameSessionFailure.InvalidLifeFacts);
+        if (_revision == long.MaxValue) return RejectEffect(GameSessionFailure.RevisionExhausted);
+        var removed = _effects.RemoveHeld(entity, number, count);
+        Revise();
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, removed, null, Version);
+    }
+
     /// <summary>Removes every entry of <paramref name="number"/> (0x4EA200, EF3).</summary>
     public SessionEffectResult RemoveAllNpcEffects(GameSessionVersion expected, SessionLifeTarget target, int number)
     {

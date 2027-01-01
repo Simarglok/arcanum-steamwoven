@@ -43,6 +43,11 @@ public sealed partial class SessionSpellCaster
     private SpellTargetKind KindOf(string id) =>
         id == Hero ? SpellTargetKind.Pc : _map.Critter(id) is not null ? SpellTargetKind.Npc : SpellTargetKind.Other;
 
+    // A critter of the run's object list that the cast map does not hold, for the run's END: the original's handle reaches it wherever it stands on the map, the cast map holds the loaded window's objects only.
+    // It stands for the critter with no place and no flags, and only while the session holds an effect list for it: taking an effect off is all an END can do to it here.
+    private SpellTargetObject? OutOfWindow(SpellRun run, SpellRunObject who) =>
+        run.Action == SpellRunAction.End && who.Type == SpellTargetObject.Npc && run.ObjectList.Holds(who.Id) && _owner.QueryHeldNpcEffects(who.Id) is not null ? new(who.Id, who.Type, SpellLocation.None) : null;
+
     /// <summary>
     /// The Effect component (0x451F20, EF9) on its target object: the entry count is <c>Count:</c> plus, for a <c>Scaled:</c> above 0 and a PC or NPC parent, <c>Scaled × the parent's
     /// aptitude cached with the run / 100</c> (toward zero; 100 when the PC's armed "spell at maximum" fired, the run's parent carries it); a count of 0 or less does nothing. An add runs the
@@ -60,7 +65,8 @@ public sealed partial class SessionSpellCaster
         var isHero = obj.Id == Hero;
         // ARC-MAGIC-027 (MA-2): an NPC target has its own list since ARC-DEV-348; an object that is no critter takes nothing (the effect functions test the critter themselves).
         var npc = isHero ? null : _map.Critter(obj.Id);
-        if (!isHero && npc is null) return KindOf(obj.Id) == SpellTargetKind.Other;
+        var away = !isHero && npc is null && !data.Add && _map.Object(obj.Id) is null && OutOfWindow(run, obj) is not null;
+        if (!isHero && npc is null && !away) return KindOf(obj.Id) == SpellTargetKind.Other;
         if (data.Add)
         {
             var cause = Enum.IsDefined((EffectCause)data.Cause) ? (EffectCause)data.Cause : EffectCause.Spell;
@@ -70,7 +76,8 @@ public sealed partial class SessionSpellCaster
                 : new(SpellCastEventKind.EffectNotSaved, run.Id, (int)added.Failure, obj.Id, data.Effect));
             return true;
         }
-        var removed = isHero ? _owner.RemoveHeroEffect(_owner.Version, data.Effect, count) : _owner.RemoveNpcEffect(_owner.Version, npc!.Combat.Target, data.Effect, count);
+        var removed = isHero ? _owner.RemoveHeroEffect(_owner.Version, data.Effect, count)
+            : away ? _owner.RemoveHeldNpcEffect(_owner.Version, obj.Id, data.Effect, count) : _owner.RemoveNpcEffect(_owner.Version, npc!.Combat.Target, data.Effect, count);
         if (removed.Disposition == GameSessionDisposition.Changed) _log.Add(new(SpellCastEventKind.EffectRemoved, run.Id, data.Effect, obj.Id, count));
         else if (removed.Disposition == GameSessionDisposition.Rejected) _log.Add(new(SpellCastEventKind.EffectNotSaved, run.Id, (int)removed.Failure, obj.Id, data.Effect));
         return true;
