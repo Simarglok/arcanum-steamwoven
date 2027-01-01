@@ -53,7 +53,7 @@ states what the project implements and what it leaves out.
 | Gamepad stick | Walks, or runs when always-run is in effect (no Ctrl). Since ARC-DEV-147 (MIG13 S10c), in an AREA session with a hero host, a held walk of the goal table (see [the goal table](../architecture/goal-table.md#the-s10c-read-of-the-executable)): a tile eight cells ahead, asked again every 250 ms and when the stick turns, the gait read again at each ask; [round small obstacles](#the-held-stick-arc-gpad-6790). |
 | Gamepad stick while the [gamepad interface](../input/controller-schemes.md#the-sticks-in-the-world-arc-gpad-6596) is chosen | The stick chooses the gait itself, whatever Always Run and Num Lock say (`WalkRequest.Runs`), and a new choice is asked at once. Unlike a walk click it also slows a run under way: the run loses its run flag and its goal 4 becomes goal 3 at the same node (`GoalRun.Slowed`), because goal 4 sets the flag again at each new plan. Load, prowling and fatigue decide after that as for a click; under the Original rules an overloaded hero therefore runs from the stick's second ask on, as from a second run click (`OverloadedRunnerRunsOn`). |
 
-The gait is set when a route or approach starts; clicking the same goal again with
+The gait is set when a route or approach starts ([the gamepad's stick](#the-stick-within-a-tile-arc-gpad-7024) alone changes a step under way); clicking the same goal again with
 another modifier changes it for the next steps (the original also updates the running
 goal). The controls act only in `area`: in `world-diagnostic` Num Lock stays a
 reserved key and the palette row says it is unavailable. The HUD and the palette show
@@ -211,6 +211,23 @@ the coordinator, 2026-12-30). The walk of the mouse and its held button are as t
 - **The gate of the world's input.** After a break the game makes (the map's window moved, a window closed, another
   program was in front) the buttons, keys and triggers must rest for two frames, a stick need not
   (`InputStateReducer.Quarantine`).
+
+### The stick within a tile (ARC-GPAD-7024)
+
+A stick on its way to the edge passes the walk's part for some frames, and a step keeps the time it was admitted with, so a full push walked one whole tile first (547 or 773 ms at Speed 8). Now the gait
+the stick chooses holds from the frame it is chosen in. Only for a stick that chooses the gait itself (`WalkRequest.Runs`), outside a round, the same in both rule modes; the original has no stick.
+
+- **The step under way** goes the rest of its way at the new pace (`MovementRuntime.Repace`, `HeroAdapter.PaceStep`), from walk to run and back. It is the same step: its cells, its entry half way, and everything asked when it
+  began (the charge, the traps, the occupants, doors, scripts) stay, and nobody is asked twice. So a tile begun as a walk and ended as a run counts as a walked one for fatigue in combat mode, and the other way round.
+- **The body** stays where it is (its place is kept to 1/4096 of a tile), and the ART of the other gait goes on from the same part of its cycle (`AnimationTimeline.GoOnFrom`).
+- **The table's walk** waits for the end of the step; that wait moves with it (`GameSessionOwner.PaceGoalStep`), also for a step that is given and not begun. Without this he would stand after the quickened tile. Neither the table nor
+  the wait is saved.
+- **Which push runs** (`PadGait`): still from 0.8 on, and a walk again below 0.7. A stick that moves outward from rest without a stop and faster than 3 whole pushes a second runs from 0.7 on. A run
+  is kept while the stick moves inward so fast: it is most likely let go, and the last tile is then not walked. So an ease from a run to a walk takes effect when the stick rests.
+- **Not changed:** a stealth walk, a window jump, a step in a round, a step of the mouse's walk, a companion or an NPC. A change of Speed still shows at the next tile.
+
+No recording of a real pad is in the repository. With the deadzone as delivered a push of 1 to 6 frames at 30, 60 and 120 frames a second runs within 100 ms of its first frame past the deadzone; the slowest, 200 ms from rest to
+the edge, needs exactly that. Checks: `StickPaceTests`, `RepaceTests`, `PadGaitTests`, the stage `stick-walk`.
 
 ### An order while the stick is held (ARC-INPUT-6847)
 

@@ -17,6 +17,25 @@ public sealed class PadGaitTests
     }
 
     [TestMethod]
+    public void A_quick_push_runs_a_little_earlier_and_a_quick_way_back_keeps_the_run()
+    {
+        // Frames of a sixtieth of a second: 3 whole pushes a second are .05 each.
+        static void Plays(params (double Tilt, bool Runs)[] frames)
+        {
+            var gait = new PadGait();
+            foreach (var (tilt, runs) in frames)
+                Assert.AreEqual(runs, gait.Runs(tilt, PadGaitChoice.Tilt, 1d / 60), $"{tilt} of {string.Join(" ", frames)}");
+        }
+        Plays((.3, false), (.69, false), (.75, true), (.9, true));
+        Plays((.4, false), (.75, true), (.75, false), (.79, false));
+        Plays((.68, false), (.71, false), (.74, false), (.77, false));
+        Plays((.5, false), (.5, false), (.78, false), (.72, false), (.79, false));
+        Plays((1, true), (.6, true), (.2, true), (0, false), (.5, false));
+        Plays((1, true), (.6, true), (.6, false), (.5, false));
+        Plays((1, true), (.97, true), (.72, true), (.69, false));
+    }
+
+    [TestMethod]
     public void With_the_switch_the_tilt_chooses_nothing_and_a_press_does()
     {
         var gait = new PadGait();

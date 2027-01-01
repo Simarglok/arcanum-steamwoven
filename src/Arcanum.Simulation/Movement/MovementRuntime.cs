@@ -27,6 +27,34 @@ public static class MovementRuntime
         catch (DivideByZeroException) { return Invalid(previousState, request, new(MovementFailureKind.InvalidAssessment)); }
     }
 
+    /// <summary>The steps a tile's way is cut into where a step takes another pace, so the fractions of its times do not grow with each change.</summary>
+    private const int PaceParts = 4096;
+
+    /// <summary>
+    /// The step under way goes the rest of its way at another pace: <paramref name="duration"/> is the time of a whole step at it and <paramref name="provenance"/> names it. The actor stays where it is (to 1/4096 of the
+    /// tile, backwards), the cells, the step's identity and what was asked when it began stay too; only the times of its entry and its end move. It ends after <paramref name="after"/> at the earliest, a millisecond later, so a host that
+    /// already works at that time gives the next step before this one ends. Null, and nothing changes: no step under way, one that goes back, one whose entry is not half way (a window jump), times out of range.
+    /// </summary>
+    public static MovementState? Repace(MovementState state, StepDuration duration, IReadOnlyList<string> provenance, SimulationTime after)
+    {
+        if (!MovementValidation.IsValidState(state) || !duration.IsValid || !after.IsValid
+            || state.Phase is not (MovementPhase.OutboundBeforeEntry or MovementPhase.OutboundAfterEntry) || state.Segment is not { Assessment: { Entry: null } permit } segment) return null;
+        try
+        {
+            var now = state.Time;
+            var part = segment.OutboundProgress(now) * ExactScalar.Integer(PaceParts);
+            var progress = ExactScalar.Create(part.Numerator / part.Denominator, PaceParts);
+            var rest = ExactScalar.Integer(1) - progress;
+            var earliest = after.Value + ExactScalar.Create(1, 1000);
+            if (now.Value + rest * duration.Value < earliest) duration = new((earliest - now.Value) / rest);
+            var paced = new ActiveSegment(new(permit.Key, permit.Coverage, permit.Disposition, duration, [.. permit.Reasons], [.. provenance]), pace:
+                new(now, progress, state.Phase == MovementPhase.OutboundAfterEntry ? segment.EntryTime : null));
+            var next = MovementState.FromDescriptor(state.Descriptor with { Segment = paced, Anchor = MovementGeometry.AnchorAt(paced, now) });
+            return MovementValidation.IsValidState(next) ? next : null;
+        }
+        catch (Exception e) when (e is OverflowException or ArgumentException) { return null; }
+    }
+
     private static MovementResult Invalid(MovementState? previous, MovementRequest? request, MovementFailure failure)
     {
         ExactScalar? residual = null;
@@ -139,7 +167,7 @@ public static class MovementRuntime
         private bool Cancel()
         {
             var segment = _s.Segment!;
-            var returning = new ActiveSegment(segment.Assessment, _s.Time);
+            var returning = new ActiveSegment(segment.Assessment, _s.Time, segment.Pace);
             // Compute both time and observed anchor now: late numeric failure is transactional too.
             var end = returning.EndTime;
             Emit(MovementEventKind.StepCancelled, segment.Key, assessment: segment.Assessment);

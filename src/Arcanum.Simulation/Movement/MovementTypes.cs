@@ -115,11 +115,14 @@ public sealed class MovementRequest
     public IReadOnlyList<StepAssessmentTiming> Assessments { get; }
 }
 
+/// <summary>Where a step under way took another pace: the time, the part of its way behind it then, and the time it entered its cell when it had.</summary>
+internal sealed record SegmentPace(SimulationTime At, ExactScalar Progress, SimulationTime? Entered);
+
 public sealed class ActiveSegment
 {
-    internal ActiveSegment(StepAssessmentTiming assessment, SimulationTime? releaseTime = null)
+    internal ActiveSegment(StepAssessmentTiming assessment, SimulationTime? releaseTime = null, SegmentPace? pace = null)
     {
-        Assessment = assessment; ReleaseTime = releaseTime;
+        Assessment = assessment; ReleaseTime = releaseTime; Pace = pace;
     }
     public StepAssessmentTiming Assessment { get; }
     public AdmissionKey Key => Assessment.Key;
@@ -128,11 +131,20 @@ public sealed class ActiveSegment
     public CellCoord To => Key.To;
     public NeighborDirection Direction => Key.Direction;
     public SimulationTime StartTime => Key.StartTime;
+    /// <summary>The time the whole step takes at its pace now.</summary>
     public StepDuration Duration => Assessment.Duration!.Value;
-    public SimulationTime EntryTime => new(StartTime.Value + (Assessment.Entry is { } entry ? entry.Value : Duration.Value / ExactScalar.Integer(2)));
-    public SimulationTime ArrivalTime => new(StartTime.Value + Duration.Value);
+    /// <summary>The change of its pace (<see cref="MovementRuntime.Repace"/>); null: it goes as it was admitted.</summary>
+    internal SegmentPace? Pace { get; }
+    public SimulationTime EntryTime => Pace is { } pace ? pace.Entered ?? Reaches(pace, MovementGeometry.Half)
+        : new(StartTime.Value + (Assessment.Entry is { } entry ? entry.Value : Duration.Value / ExactScalar.Integer(2)));
+    public SimulationTime ArrivalTime => Pace is { } pace ? Reaches(pace, ExactScalar.Integer(1)) : new(StartTime.Value + Duration.Value);
     public SimulationTime? ReleaseTime { get; }
-    public SimulationTime EndTime => ReleaseTime is { } r ? new(r.Value + (r.Value - StartTime.Value)) : ArrivalTime;
+    public SimulationTime EndTime => ReleaseTime is not { } r ? ArrivalTime
+        : new(r.Value + (Pace is null ? r.Value - StartTime.Value : OutboundProgress(r) * Duration.Value));
+    /// <summary>The part of the way behind it at <paramref name="time"/>, 0 to 1, as long as it goes on to its cell.</summary>
+    internal ExactScalar OutboundProgress(SimulationTime time) => Pace is { } pace
+        ? pace.Progress + (time.Value - pace.At.Value) / Duration.Value : (time.Value - StartTime.Value) / Duration.Value;
+    private SimulationTime Reaches(SegmentPace pace, ExactScalar progress) => new(pace.At.Value + (progress - pace.Progress) * Duration.Value);
 }
 
 // Only production code and friend tests can create raw descriptors. Every runtime/query entry validates them.
@@ -217,6 +229,7 @@ public sealed class MovementResult
 
 internal static class MovementGeometry
 {
+    internal static readonly ExactScalar Half = ExactScalar.Create(1, 2);
     internal static (int X, int Y) Delta(NeighborDirection direction) => direction switch
     {
         NeighborDirection.XMinusYMinus => (-1, -1), NeighborDirection.XMinus => (-1, 0),
@@ -234,10 +247,16 @@ internal static class MovementGeometry
     internal static WorldAnchor Center(CellCoord cell) => new(ExactScalar.Integer(cell.X), ExactScalar.Integer(cell.Y));
     internal static WorldAnchor AnchorAt(ActiveSegment segment, SimulationTime time)
     {
-        var elapsed = segment.ReleaseTime is { } r
-            ? (r.Value - segment.StartTime.Value) - (time.Value - r.Value)
-            : time.Value - segment.StartTime.Value;
-        var progress = elapsed / segment.Duration.Value;
+        ExactScalar progress;
+        if (segment.Pace is not null) progress = segment.ReleaseTime is { } turned
+            ? segment.OutboundProgress(turned) - (time.Value - turned.Value) / segment.Duration.Value : segment.OutboundProgress(time);
+        else
+        {
+            var elapsed = segment.ReleaseTime is { } r
+                ? (r.Value - segment.StartTime.Value) - (time.Value - r.Value)
+                : time.Value - segment.StartTime.Value;
+            progress = elapsed / segment.Duration.Value;
+        }
         var d = Delta(segment.Direction);
         return new(ExactScalar.Integer(segment.From.X) + progress * ExactScalar.Integer(d.X),
             ExactScalar.Integer(segment.From.Y) + progress * ExactScalar.Integer(d.Y));
