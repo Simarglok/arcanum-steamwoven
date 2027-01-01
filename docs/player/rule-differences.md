@@ -227,6 +227,7 @@ difference gets the next free number, whatever its area.
 | 147 | Sent elsewhere while walking, the hero sometimes takes one step too many | He turns at once | Fix in both | It depends on a frame of the animation | `RetargetWalksOneMoreTile` |
 | 148 | To set a trap on a tile the hero always walks | He goes by the "always run" option and Ctrl | Fix in both | The only exception from a general rule | `TileUseWalks` |
 | 149 | A held button leads the hero straight into the trap he has just noticed | He waits for a new press | Fix in both | The player has no time to decide | `HeldPressSpringsNoticedTrap` |
+| 222 | A sneaking hero who never learned prowling stands still while the mouse button is held, and does not walk up to a place he cannot reach | He walks straight, as when he does not sneak | Fix in both | Control is lost | `HiddenWalkerHasNoStraightLine` |
 | 150 | Only one half of a double door opens, and one walks through the other | Both open | Fix in both | Walking through a closed door | `OtherLeafStaysShut` |
 | 151 | 2 containers and 42 doors and windows cannot be opened by a click | They can | Keep split, borderline | They stand on ground that cannot be walked on; some may be closed on purpose | `HeroRangeTestRefusesBlockedGround` |
 | 152 | Calm NPCs jump through windows on their way | They go by the door | Keep split | The price of a window was set on purpose | `CalmNpcJumpsWindows` |

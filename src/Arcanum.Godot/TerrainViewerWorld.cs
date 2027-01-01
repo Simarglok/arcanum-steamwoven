@@ -819,6 +819,7 @@ public partial class TerrainViewerApp
                 refusedStepEndsWalk: () => _areaSession?.Rules.Navigation.RefusedStepEndsWalk == true && ShownHeroRunsHost?.Approaching != true)
             {
                 // ARC-DEV-302 (GT148, D8): a held hero's route (a far goal the follower walks itself) asks for no step while the hold lasts.
+                NoStraightWhenHidden = () => !_stickHeld && _areaSession?.Rules.Navigation.HiddenWalkerHasNoStraightLine == true,
                 Held = HeroStepsHeld, WaitsBefore = HeroAdapter.WaitsAtDoor, EndsWalk = (cell, _) => HeroAdapter.RouteEnds(cell),
                 NewPieceOn = (from, direction) => AreaOccupancyRules.PieceHolds(area.Occupancy?.Invoke()?.Pieces, from, direction),
             };

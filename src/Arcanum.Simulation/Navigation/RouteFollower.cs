@@ -80,6 +80,8 @@ public sealed class RouteFollower
     public Func<CellCoord, NeighborDirection, bool>? NewPieceOn { get; set; }
     /// <summary>What ends the walk before its next step, asked where the step is chosen, of the cell it begins from (true: it needs a new plan), a given step excepted: a stop reason, or null to walk on. Null: nothing does.</summary>
     public Func<CellCoord, bool, string?>? EndsWalk { get; set; }
+    /// <summary>Whether a walker that keeps to the dark (<see cref="IRouteStepSource.Light"/>) gets no straight line now (<see cref="NavigationRuleProfile.HiddenWalkerHasNoStraightLine"/>), asked at each plan of one. Null: it gets one as any other.</summary>
+    public Func<bool>? NoStraightWhenHidden { get; set; }
     /// <summary>Whether something has to be done before a step of this follower's own goal (from a cell in a direction): the actor stops on the cell, the route stays following and asks again (<see cref="WaitingStep"/>). A given step is
     /// never asked. Null: every step goes.</summary>
     public Func<CellCoord, NeighborDirection, bool>? WaitsBefore { get; set; }
@@ -148,11 +150,11 @@ public sealed class RouteFollower
     /// </summary>
     public RouteWalkPlan PlanWalk(CellCoord from, CellCoord goal, bool straight)
     {
-        if (straight) return new(RoutePlanner.StraightRetry(_source, from, goal, _limits), false, true);
+        if (straight) return new(Straight(from, goal), false, true);
         var plan = Plan(from, goal);
         if (plan.Outcome == RouteOutcome.Found) return new(plan, false, false);
         if (_corridorLimits is not null && (_corridorAllowed?.Invoke() ?? true) && CorridorReasons.Contains(plan.ReasonCode)) return new(plan, true, false);
-        if (_straightRetry && plan.Outcome == RouteOutcome.NoRoute && RoutePlanner.StraightRetry(_source, from, goal, _limits) is { Outcome: RouteOutcome.Found } retry) return new(retry, false, true);
+        if (_straightRetry && plan.Outcome == RouteOutcome.NoRoute && Straight(from, goal) is { Outcome: RouteOutcome.Found } retry) return new(retry, false, true);
         return new(plan, false, false);
     }
 
@@ -324,7 +326,7 @@ public sealed class RouteFollower
             }
             var local = LocalGoal(cell, goal);
             if (local is null) { Finish(RouteFollowStatus.Stopped, "ROUTE_PARTIAL"); return ActorIntent.Neutral; }
-            var plan = _retried ? RoutePlanner.StraightRetry(_source, cell, local.Value, _limits) : Plan(cell, local.Value, Corridor is not null);
+            var plan = _retried ? Straight(cell, local.Value) : Plan(cell, local.Value, Corridor is not null);
             string? corridorStop = null;
             // Beyond the request's reach: a corridor over the whole source, once per goal; a leg along it that fails (an occupant
             // on its waypoint) builds it once more from here.
@@ -349,7 +351,7 @@ public sealed class RouteFollower
             if (plan.Outcome != RouteOutcome.Found && _straightRetry && !_retried && plan.Outcome == RouteOutcome.NoRoute)
             {
                 _retried = true;
-                if (RoutePlanner.StraightRetry(_source, cell, local.Value, _limits) is { Outcome: RouteOutcome.Found } retry) { plan = retry; corridorStop = null; }
+                if (Straight(cell, local.Value) is { Outcome: RouteOutcome.Found } retry) { plan = retry; corridorStop = null; }
             }
             LastPlan = plan;
             if (plan.Outcome != RouteOutcome.Found) { Finish(RouteFollowStatus.Stopped, corridorStop ?? plan.ReasonCode); return ActorIntent.Neutral; }
@@ -371,6 +373,9 @@ public sealed class RouteFollower
     // The request's refusals a longer corridor may get past (a route outside its reach, window or budget).
     private static readonly HashSet<string> CorridorReasons = new(StringComparer.Ordinal)
         { "ROUTE_TARGET_OUT_OF_RANGE", "ROUTE_SEARCH_OUT_OF_RANGE", "ROUTE_WINDOW_EXHAUSTED", "ROUTE_BUDGET_EXHAUSTED" };
+
+    private RoutePlan Straight(CellCoord from, CellCoord goal) => _source.Light is not null && NoStraightWhenHidden?.Invoke() == true
+        ? new(from, goal, RouteOutcome.NoRoute, null, "ROUTE_NOT_FOUND", [], 0, 0, 0, 0, 0, 0) : RoutePlanner.StraightRetry(_source, from, goal, _limits);
 
     // LR2: every plan asks min(4 × distance + 5, 200) from where the walker stands (and at most the host's own limit); a leg of
     // Steamwoven's corridor, which exists to pass the budget, asks the host's whole budget.

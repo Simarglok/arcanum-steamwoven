@@ -206,7 +206,7 @@ public sealed partial class AreaAiHost
             case AiPathKind.Near:
                 return NearRoute.Plan(source, ToChart(from), ToChart(to), new(request.Range, StepsAside(request.Target), request.NearOccupied, windows.OntoTarget), _session.Rules.Navigation.FollowRunEndsBesideLeader) is { } near
                     ? new([.. near.Select(ToWorld)]) : null;
-            case AiPathKind.Escape when request.Straight: return source.Light is null ? Straight(from, to) : null; // R6995-3
+            case AiPathKind.Escape when request.Straight: return source.Light is not null && _session.Rules.Navigation.HiddenWalkerHasNoStraightLine ? null : Straight(from, to);
             case AiPathKind.ToTile when request.StopsShort: plan = RoutePlanner.PlanApproach(source, ToChart(from), ToChart(to)); break;
             default: plan = RoutePlanner.Plan(source, ToChart(from), ToChart(to)); break;
         }

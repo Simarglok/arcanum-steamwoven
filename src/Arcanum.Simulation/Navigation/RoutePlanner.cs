@@ -139,7 +139,6 @@ public static class RoutePlanner
     /// The PC's retry after no path (ARC-WORLD-073, ledger LR4, 0x426040 with flags 0x78): a straight line toward the goal, one
     /// <see cref="Toward"/> step at a time, every step accepted and none tested when planned (the walk tests each as it goes and stops
     /// at the first refused one); nothing beyond 32 cells on the larger axis (the direct attempt's limit).
-    /// A walker that keeps to the dark (<see cref="IRouteStepSource.Light"/>) has no retry: its flag leaves out the straight line and the retry's own flags forbid the search, so it stays (ledger R6995-3).
     /// </summary>
     [OriginalFunction(0x426040, OriginalFunctionScope.Partial)]
     public static RoutePlan StraightRetry(IRouteStepSource source, CellCoord from, CellCoord target, RouteLimits? limits = null)
@@ -149,7 +148,6 @@ public static class RoutePlanner
         if (!source.Contains(from)) return Refused(from, target, "ROUTE_SOURCE_OUTSIDE_AREA");
         if (!source.Contains(target)) return Refused(from, target, "ROUTE_TARGET_OUTSIDE_AREA");
         if (from == target) return new(from, target, RouteOutcome.AlreadyAtTarget, null, "ROUTE_ALREADY_AT_TARGET", [], 0, 0, 0, 0, 0, 0);
-        if (source.Light is not null) return new(from, target, RouteOutcome.NoRoute, null, "ROUTE_NOT_FOUND", [], 0, 0, 0, 0, 0, 0);
         if (Math.Max(Math.Abs((long)target.X - from.X), Math.Abs((long)target.Y - from.Y)) > Math.Min(limits.AxisDistance, OriginalPathRequest.DirectLimit))
             return Refused(from, target, "ROUTE_TARGET_OUT_OF_RANGE");
         var steps = new List<NeighborDirection>();

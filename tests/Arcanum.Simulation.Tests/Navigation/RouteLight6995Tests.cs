@@ -73,7 +73,9 @@ public sealed class RouteLight6995Tests
     }
 
     [TestMethod]
-    public void A_light_with_no_way_round_is_walked_through_while_the_budget_holds_and_then_the_hero_stays()
+    [DataRow(true)]
+    [DataRow(false)]
+    public void A_light_with_no_way_round_is_walked_through_while_the_budget_holds_and_then_the_rule_mode_decides(bool original)
     {
         // Every second tile lit: 40 more and 6 less in turn, 27 a step; the walk's budget of 4 times the distance plus 5 holds that. Every step 40 more does not fit it at a distance of 7.
         var corridor = new GridSource("############", "#..........#", "############") { Light = cell => cell.X % 2 == 0 ? 200 : 30 };
@@ -82,16 +84,16 @@ public sealed class RouteLight6995Tests
         Assert.AreEqual(RouteOutcome.Found, RoutePlanner.Plan(corridor, from, to, budget).Outcome);
         corridor.Light = cell => cell.X * 25;
         Assert.AreEqual("ROUTE_BUDGET_EXHAUSTED", RoutePlanner.Plan(corridor, from, to, budget).ReasonCode);
-        // 0x200 leaves out the straight line of the retry and its own flags (0x78) the search, also in a walk that began straight.
-        var hero = new RouteFollower(corridor, straightRetry: true);
-        Assert.AreEqual((false, RouteOutcome.NoRoute), (hero.PlanWalk(from, to, straight: false).Straight, hero.PlanWalk(from, to, straight: false).Plan.Outcome));
-        Assert.AreEqual(RouteOutcome.NoRoute, hero.PlanWalk(from, to, straight: true).Plan.Outcome);
-        // The follower's own walk stays too; once he no longer hides he goes.
+        // Original: 0x200 leaves out the straight line of the retry and its own flags (0x78) the search, also in a walk that began straight.
+        var hero = new RouteFollower(corridor, straightRetry: true) { NoStraightWhenHidden = () => original };
+        Assert.AreEqual((!original, original ? RouteOutcome.NoRoute : RouteOutcome.Found), (hero.PlanWalk(from, to, straight: false).Straight, hero.PlanWalk(from, to, straight: false).Plan.Outcome));
+        Assert.AreEqual(original ? RouteOutcome.NoRoute : RouteOutcome.Found, hero.PlanWalk(from, to, straight: true).Plan.Outcome);
+        // The follower's own walk does the same; once he no longer hides he goes.
         var host = new RouteHost(corridor, from, StepDuration.Of(4));
         var t = 0;
         void Walk() { hero.SetTarget(to, host.State.Time); for (var end = t + 60; t < end;) hero.Drive(host.State, SimulationTime.At(++t), host.Advance); }
         Walk();
-        Assert.AreEqual((from, RouteFollowStatus.Stopped), (host.State.CommittedCell, hero.Status));
+        Assert.AreEqual(original ? (from, RouteFollowStatus.Stopped) : (to, RouteFollowStatus.Arrived), (host.State.CommittedCell, hero.Status));
         corridor.Light = null;
         Walk();
         Assert.AreEqual(to, host.State.CommittedCell);
