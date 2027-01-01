@@ -107,8 +107,8 @@ internal static class PadDress
     /// <summary>The plate under the sign of a button; the sign itself is the mark that follows.</summary>
     public static PadMark Sign(List<PadMark> marks, PadKit? kit, PadMark sign, bool grey)
     {
-        var (arm, state) = (PadSigns.IsArm(PadSigns.Of(sign.Text)), grey ? ".grey" : "");
-        return Lay(marks, kit, arm ? "sign.pad" : "sign", state, sign.Box) ? sign with { Colour = kit!.Ink((arm ? "sign.arm" : "sign") + state), Bare = true } : sign;
+        var (cross, state) = (PadSigns.Cross(PadSigns.Of(sign.Text)), grey ? ".grey" : "");
+        return Lay(marks, kit, cross ?? "sign", state, sign.Box) ? sign with { Colour = kit!.Ink("sign" + state), Bare = true } : sign;
     }
 
     /// <summary>A prompt, filled from the left as far as its button was held.</summary>

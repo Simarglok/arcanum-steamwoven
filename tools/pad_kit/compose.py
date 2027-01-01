@@ -242,20 +242,7 @@ class Canvas:
             draw.line([(cx - 4 * unit, cy + 8 * unit), (cx + 10 * unit, cy + 8 * unit), (cx + 10 * unit, cy - 3 * unit)], fill=colour, width=width)
 
     def pad(self, name, box, state):
-        part = "sign.pad" + state
-        if not self.dress(part, box):
-            part = "sign.pad"
-            self.dress(part, box)
-        left, top, right, bottom = self.on(box)
-        cx, cy, unit = (left + right) / 2, (top + bottom) / 2, (bottom - top) / 40
-        turn = {"pad.up": (0, -1), "pad.right": (1, 0), "pad.down": (0, 1), "pad.left": (-1, 0)}[name]
-        big = Image.new("L", (400, 400))
-        draw = ImageDraw.Draw(big)
-        def at(along, side):
-            return 200 + 10 * (turn[0] * along - turn[1] * side), 200 + 10 * (turn[1] * along + turn[0] * side)
-        draw.polygon([at(15.5, 0), at(8.5, -4.5), at(8.5, 4.5)], fill=255)
-        mask = big.resize((right - left, bottom - top), Image.Resampling.LANCZOS)
-        self.image.alpha_composite(Image.merge("RGBA", [Image.new("L", mask.size, c) for c in self.ink("sign.arm" + state)] + [mask]), (left, top))
+        self.dress("sign." + name + state, box)
 
     # ---- Elements
 
