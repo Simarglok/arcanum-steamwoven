@@ -99,7 +99,7 @@ class AnswerTests(unittest.TestCase):
 
     def test_the_daily_jobs_are_the_daily_workflows(self) -> None:  # ARC-DEV-5856
         text = (github_tests.ROOT / github_tests.DAILY).read_text()
-        self.assertEqual({github_tests.job_of(check) for check in ("root-tests", "viewer-tests", "daily-macos", "windows-window")}, set(re.findall(r"^  ([\w-]+):\n    runs-on", text, re.MULTILINE)))
+        self.assertEqual({github_tests.job_of(check) for check in ("root-tests", "viewer-tests", "daily-macos", "windows-window", "linux-start")}, set(re.findall(r"^  ([\w-]+):\n    runs-on", text, re.MULTILINE)))
         self.assertIn("--on daily-macos\n", text)
         self.assertLessEqual(set(tooling_places.ALSO_DAILY), set(tooling_places.PLACES["mac"]))
 
@@ -192,8 +192,8 @@ class DailyTests(unittest.TestCase):  # ARC-DEV-5856
 
     def line(self, hub: Hub, hours: float = 1.0) -> str:
         start = datetime.fromisoformat("2026-12-25T12:00:07Z").timestamp()
-        hub.jobs, hub.logs["9"] = [*hub.jobs[:2], job("tooling-macos", 9), job("windows-window", 10)], ends("daily-macos", *self.without)
-        hub.logs["10"] = ends("windows-window", *self.without)
+        hub.jobs, hub.logs["9"] = [*hub.jobs[:2], job("tooling-macos", 9), job("windows-window", 10), job("linux-start", 11)], ends("daily-macos", *self.without)
+        hub.logs["10"], hub.logs["11"] = ends("windows-window", *self.without), ends("linux-start")
         return "\n".join(github_tests.daily_lines(hub, lambda: start + hours * 3600))
 
     def test_the_run_is_held_to_what_its_own_commit_had(self) -> None:  # ARC-DEV-6266: a module that came or moved after the run
@@ -217,8 +217,9 @@ class DailyTests(unittest.TestCase):  # ARC-DEV-5856
         by_hand = hub.a_run(8, path=github_tests.DAILY)  # a later run of the same commit, started by hand, takes no result away
         with mock.patch.object(hub, "runs", [*hub.runs, by_hand]), mock.patch.object(hub, "other", {(8, 1): [job("windows-window", 10, "failure", "Check the window")]}):
             self.assertRegex(self.line(hub), r"windows-window PASS .*GitHub run 7, ")
-        self.assertEqual(self.line(hub, 48).count("LATE"), 3)
+        self.assertEqual(self.line(hub, 48).count("LATE"), 4)
         self.assertRegex(self.line(hub), r"\nwindows-window PASS commit aaaaaaaaaa .* job windows-window: 1 result\n")
+        self.assertRegex(self.line(hub), r"\nlinux-start PASS commit aaaaaaaaaa .* job linux-start: 1 result\n")  # ARC-DEV-7039
         with mock.patch.object(self, "without", ("windows_window: PASS",)):
             self.assertIn("windows-window FAIL", self.line(hub))
         with mock.patch.object(self, "without", (next(iter(tooling_places.ALSO_DAILY)),)):

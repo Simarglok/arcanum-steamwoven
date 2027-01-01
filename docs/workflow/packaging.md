@@ -6,8 +6,8 @@ and the original main menu. It is separate from the developer builds of the expo
 the build registry, `./arcanum area`/`map`), which it neither reads nor changes. The owner's build instruction
 (prerequisites, `main` or a chosen commit, outputs) is this page; the player
 instruction is [docs/player/alpha-build.md](../player/alpha-build.md). Platforms: **macOS** (Apple Silicon only, an ad-hoc signed `.app`, smoked on
-the Mac, and a compressed disk image of it) and **Windows 11 x64** (exported on the Mac from the installed Godot 4.7.2 .NET Windows templates, unsigned,
-checked by its files only, delivered as one zip).
+the Mac, and a compressed disk image of it), **Windows 11 x64** (exported on the Mac from the installed Godot 4.7.2 .NET Windows templates, unsigned,
+checked by its files only, delivered as one zip) and **SteamOS and other Linux x86_64** ([below](#the-linux-package-arc-dev-7039): exported on the Mac as well, one `.tar.gz`, started by a job on GitHub).
 
 ## Prerequisites on the Mac
 
@@ -27,6 +27,7 @@ into a fresh temporary folder, so uncommitted or untracked files cannot enter it
 
     ./arcanum package mac                 # fetch origin main, build that commit, smoke it, install it
     ./arcanum package win                 # the same commit flow for Windows 11 x64: file checks, zip, install
+    ./arcanum package linux               # the same commit flow for SteamOS and other Linux x86_64: file checks, .tar.gz, install
     ./arcanum package mac --ref COMMIT    # another commit (still fetched first unless --no-fetch)
     ./arcanum package mac --verbose       # the step lines here instead of the quiet run log
 
@@ -153,6 +154,26 @@ ULMO is used: a quarter smaller than ULFO for a few seconds, and the app itself 
 | The FFmpeg folder in it | 24 MB | 18 MB |
 | What a player gets | the `.app` | an image of 76 MB |
 
+### The Linux package (ARC-DEV-7039)
+
+`./arcanum package linux` makes one archive for SteamOS 3 and other 64-bit Linux systems (owner request 2027-01-01). The code is `package.py` with
+[`linux_package.py`](../../tools/local_dev/linux_package.py) and [`elf_file.py`](../../tools/local_dev/elf_file.py). `./arcanum daily`, `./arcanum release` and `build.json` do not know it yet
+([#7041](https://github.com/Simarglok/arcanum-steamwoven/issues/7041)). The launcher finds the game there and can update itself as soon as a release names the package (ARC-DEV-7040, [what it reads](#what-the-launcher-reads-arc-dev-6399)).
+
+- **What is in it.** The folder `Arcanum Steamwoven` with `Arcanum Steamwoven.x86_64`, the `.pck`, the .NET folder `data_Arcanum.TerrainViewer_linuxbsd_x86_64`, `ffmpeg` (our own build for Linux), `licences`, `README.txt`
+  (the marked part of [the player instruction](../player/alpha-build.md)) and `BUILD.txt`. Programs carry the executable bit in the archive whatever the building disk kept; every entry belongs to nobody in particular and has the commit's time.
+- **Checks on the Mac.** The program, the pack's feature and the .NET folder; the [check of a published package](#publishing-on-github-arc-dev-6398) over the finished folder, so a file that is not on the list, one of the original game
+  among them, makes no package; and every native file: x86-64, no newer C library than **glibc 2.31**, C++ library than GLIBCXX 3.4.28 (Steam Runtime 3 "sniper", which is Debian 11; SteamOS 3 is newer), and only libraries of every Linux system or of
+  its own folder. The one exception is .NET's bridge to the LTTng tracer, which is loaded only when that tracing is switched on. `BUILD.txt` names the number of native files and the newest C library one asks for.
+- **What the system must have**: OpenGL 3.3, X11 (or XWayland), fontconfig, the C++ library and **OpenSSL** (`libssl`, from which .NET takes its check sums), all of them in every desktop system; the exact list for Ubuntu 24.04 is `LIBRARIES` in
+  `linux_start.py`. Sound needs PulseAudio, PipeWire or ALSA. **ICU is not needed**: the Linux export is built with `InvariantGlobalization`, because .NET ends a program at its start where it finds no ICU. The client uses cultures for the order of a date only; on Linux
+  the country of `LC_ALL`, `LC_TIME` or `LANG` decides it (`AreaClockText.SystemDatePattern`).
+- **Where the game writes.** Settings, saves, logs, prepared game data, the map cache and bug reports: all in `$XDG_DATA_HOME/Arcanum Steamwoven Game`, by default `~/.local/share/Arcanum Steamwoven Game`, never beside the program (on macOS and Windows a bug report goes beside the game first).
+- **The start on GitHub.** The job `linux-start` of `daily.yml` (once a day for `main`; for a branch `gh workflow run daily.yml --ref BRANCH`) builds the package of its commit with the same builder ([`linux_export.py`](../../tools/local_dev/linux_export.py)), and
+  [`linux_start.py`](../../tools/local_dev/linux_start.py) starts it in a container of a clean Ubuntu 24.04 with only `LIBRARIES`, as an ordinary user, on a virtual display of 1280 x 800 drawn in software: `ldd` over every native file, a first start up to the launcher's first
+  screen, a start that finds a made-up copy of Steam in a library on another file system by Steam's own list, a start with a made-up game folder whose names are in capitals and that lies on another file system, the game's own start check with it (`--native-smoke`: the launcher, Play, the main menu opens; what follows needs the original's texts and map), and that nothing was written outside the user folder. An Ubuntu 20.04 with glibc 2.31 then
+  opens the launcher without a display. Last, a test unpacks the built package with the launcher's own update (`Linux_TheBuiltPackageIsTaken`). The run keeps `linux-start` for 14 days: the report, the game's logs, the pictures and the list of libraries. No original data is there, so no movie is played. The self-test of the tool project, which no package holds, runs on Linux for every push (`tests.yml`, job `dotnet-viewer`).
+
 ### Building another commit
 
 `--ref` is resolved in the main checkout with `git rev-parse` after `git fetch origin main`, so every commit of `main`
@@ -173,6 +194,7 @@ In the **main checkout** (also when the command runs from a worktree):
     artifacts/packages/macos/Arcanum Steamwoven.app                       to start here
     artifacts/packages/macos/Arcanum Steamwoven macOS Apple Silicon.dmg   to give to a player: the same app
     artifacts/packages/windows/Arcanum Steamwoven Windows x64.zip
+    artifacts/packages/linux/Arcanum Steamwoven Linux x86_64.tar.gz
     artifacts/packages/<platform>/BUILD.txt       commit, date, product, smoke result, map-smoke result, .NET runtime, disk image, FFmpeg
     artifacts/packages/<platform>/README.md       the player instruction of that commit
     artifacts/packages/<platform>/previous/       the build before, with its BUILD.txt and README.md
@@ -244,6 +266,7 @@ of its form is a change of both.
   `https://github.com/Simarglok/arcanum-steamwoven/releases/download/<tag>/<file>`.
 - Tags match `^nightly-YYYY-MM-DD(-N)?$`. A reader ignores a release without `build.json` and unknown keys, and takes an unknown `schema` as "no update".
 - The image holds `Arcanum Steamwoven.app` at its top, the zip the one folder `Arcanum Steamwoven`.
+- The launcher also knows the system `linux-x64` (ARC-DEV-7040): the `.tar.gz`, as `Arcanum.Steamwoven.Linux.x86_64.tar.gz`. No release names it yet ([#7041](https://github.com/Simarglok/arcanum-steamwoven/issues/7041)).
 
 ### Licence texts (ARC-DEV-6398)
 
@@ -265,8 +288,10 @@ The launcher of a player's package looks for a newer build in the repository's G
 one with a [`build.json`](#buildjson-the-file-the-launcher-reads). Of the packages it needs:
 
 - the disk image with `Arcanum Steamwoven.app` (identifier `org.arcanumsteamwoven.game`, a whole signature) at its top;
-- the zip with the one top folder `Arcanum Steamwoven` that holds the `.exe`, the `.pck` and one `data_*_windows_x86_64` folder. A top entry named `reports`, `saves` or `hd-pack`
-  is refused.
+- the zip with the one top folder `Arcanum Steamwoven` that holds the `.exe`, the `.pck` and one `data_*_windows_x86_64` folder;
+- the `.tar.gz` with the same one top folder that holds the `.x86_64` with its executable bit, the `.pck` and one `data_*_linuxbsd_x86_64` folder: files and folders only, no link; of the modes only the executable bit is taken.
+
+A top entry named `reports`, `saves` or `hd-pack` is refused.
 
 The builds are not signed: the SHA-256 finds a broken download, not a taken GitHub account.
 
@@ -451,7 +476,7 @@ replaced while they played: `RESULT SKIP`);
   custom feature `steamwoven_package`, `binary_format/architecture="arm64"` and Godot's built-in ad-hoc signature.
 - **Feature overrides** in `project.godot`, active only in a build with that feature: `config/name` "Arcanum Steamwoven"
   (the app and its window), and a custom user folder "Arcanum Steamwoven Game", so `user://` is
-  `~/Library/Application Support/Arcanum Steamwoven Game/` on macOS and `%APPDATA%\Arcanum Steamwoven Game\` on Windows.
+  `~/Library/Application Support/Arcanum Steamwoven Game/` on macOS, `%APPDATA%\Arcanum Steamwoven Game\` on Windows and `$XDG_DATA_HOME/Arcanum Steamwoven Game/` on Linux.
   It is not the developer launcher's home `~/Library/Application Support/Arcanum Steamwoven`
   ([launcher research](../project/status/session.md)), and source runs and the endpoint exports keep Godot's
   default `app_userdata/Arcanum Terrain Viewer`.
@@ -512,6 +537,8 @@ macOS packages (player, candidate, profiling) carry the icon for that beside God
   path of `actool` from the editor's settings, which belong to the machine, and this step fails with a clear message instead.
 
 ## Not done
+
+- A start of the Linux package on a real device: nobody here has one. The owner asks players after the announcement ([#7041](https://github.com/Simarglok/arcanum-steamwoven/issues/7041)).
 
 - A wider try of the Windows build. The owner started, updated and played it on one Windows 11 device, a handheld PC
   (2026-12-30, [what was seen](../requirements/coverage/FR-PRODUCT-005.md)). Not reported from there: the GOG detection

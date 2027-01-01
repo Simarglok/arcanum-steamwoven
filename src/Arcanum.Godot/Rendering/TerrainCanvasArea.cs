@@ -716,10 +716,10 @@ public partial class TerrainCanvas
             else if (roof) { var outdoor = AreaRoofLight(); (item.Ambient, item.AmbientRight, item.Lattice, item.Carried, item.WeightAmbient) = (outdoor, outdoor, null, null, null); }
             else if (index == highlightIndex) (item.Ambient, item.AmbientRight, item.Lattice, item.Carried, item.WeightAmbient) = (AreaHighlightColour, AreaHighlightColour, null, null, null);
             else if (index == ringUnderIndex || index == ringOverIndex) (item.Ambient, item.AmbientRight, item.Lattice, item.Carried, item.WeightAmbient) = (ringTint, ringTint, null, null, null);
-            else if (command.Subtract) { var grey = ShadowTint(_areaShadowDraws[index - shadowStart].Grey); (item.Ambient, item.AmbientRight, item.Lattice, item.Carried, item.WeightAmbient) = (grey, grey, null, null, null); }
+            else if (command.Shadow) { var part = _areaShadowDraws[index - shadowStart].Strength / 255f; var taken = new Color(part, part, part); (item.Ambient, item.AmbientRight, item.Lattice, item.Carried, item.WeightAmbient) = (taken, taken, null, null, null); }
             else (item.Ambient, item.AmbientRight, item.Lattice, item.Carried, item.WeightAmbient) = AreaItemLight(command, isActor);
             // What the relit look treats the item as (read only while it is on): masks, the hover highlight and the rings stay as they were.
-            item.RelightKind = mask || command.Subtract || index == highlightIndex || index == ringUnderIndex || index == ringOverIndex ? RelitSurfaceKind.None
+            item.RelightKind = mask || command.Shadow || index == highlightIndex || index == ringUnderIndex || index == ringOverIndex ? RelitSurfaceKind.None
                 : roof ? RelitSurfaceKind.Roof : isActor ? RelitSurfaceKind.Critter : RelitTuning.KindOf(command.Identity is null, command.ArtClass);
             item.RoofCorners = roof ? roofs[index - roofStart].Corners : null;
             // The source drops every alpha mode for an additive (or sub/mul) object, and a constant-alpha body
@@ -727,7 +727,6 @@ public partial class TerrainCanvas
             item.WallFade = isActor || command.Additive || command.Unlit ? AreaWallFade.None : AreaWallFadeOf(command);
             item.Submit(command, raster, rasterSize);
         }
-        SealShadows();
         TrimAreaPool();
         _areaVisibleCommands = Array.AsReadOnly(logical.Where(command => command.Identity != ActorSentinel).ToArray());
         _areaVisibleCount = _areaVisibleCommands.Count;
@@ -797,7 +796,7 @@ public partial class TerrainCanvas
     }
     private void ClearArea()
     {
-        _heroLiesFlat = false; ClearShadows();
+        _heroLiesFlat = false; _areaShadowDraws = []; // what each critter was last drawn with stays: a hidden one keeps its shadow over a move of the map's window
         _area = null; _areaFrames = null; _areaActorPlacement = null; _areaIndex = null; _areaFlat = Array.Empty<AreaDrawCommand>(); _areaAmbient = null; _areaWallFades = null; _areaHidden = null; _areaMoving = null; _areaParts = new(null); _areaMovingKeys = new HashSet<AreaObjectKey?>(); _areaAbsent = null; _areaRoofs = null; _areaCoveredTiles = null; _areaCovered = null; _areaWallsLeftOut = null; DisposeAreaLattice(); DisposeAreaCarried(); _areaCarriedNow = null; _areaCarriedBinding = null; _areaHeldLight.Clear();
         _areaView = null; _areaViewStale = false; _areaViewHeld = false; _areaUpright = null; _areaBodyIndex = null; _areaActive = 0;
         // ARC-RENDER-1355: the hover ring's frames live in the repository of the scene just cleared; the viewer sets the ring again from the next scene's own repository.

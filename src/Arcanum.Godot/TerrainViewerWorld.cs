@@ -555,7 +555,7 @@ public partial class TerrainViewerApp
         if (!double.IsFinite(pan.X) || !double.IsFinite(pan.Y)) { QuarantineWorld(sticksGoOn: false); return; }
         try
         {
-            AdvanceWorldGrid(HeroAdapter.Stick.Heard(actor, intents.Max(intent => intent.StickTilt)), _pad.StickRuns(intents.Max(intent => intent.StickTilt)));
+            AdvanceWorldGrid(HeroAdapter.Stick.Heard(actor, intents.Max(intent => intent.StickTilt)), _pad.StickRuns(intents.Max(intent => intent.StickTilt), delta));
             var triggerHeld = context.TriggersZoom && controllers.Where(raw => raw.DeviceId == active)
                 .Any(raw => InputStateReducer.EffectiveTrigger(raw.LeftTrigger) > 0 || InputStateReducer.EffectiveTrigger(raw.RightTrigger) > 0);
             // Zoom-only is neither pan nor a neutral opportunity to arm Manual

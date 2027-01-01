@@ -28,7 +28,8 @@ PARTS = {
     "focus.off": ("nine", 18, 9, 198, 198), "focus.taken": ("nine", 18, 9, 198, 198),
     "thing": ("nine", 6, 0, 60, 60), "edge": ("nine", 12, 0, 72, 72),
     "scroll": ("nine", 3, 0, 18, 18), "thumb": ("nine", 3, 0, 18, 18), "divider": ("nine", [3, 9, 3, 9], 0, 9, 24),
-    "sign": ("three", 21, 3, 72, 48), "sign.off": ("three", 21, 3, 72, 48), "sign.pad": ("fixed", 0, 0, 40, 40), "sign.pad.off": ("fixed", 0, 0, 40, 40),
+    "sign": ("three", 21, 3, 72, 48), "sign.off": ("three", 21, 3, 72, 48),
+    **{"sign.pad" + arm + off: ("fixed", 0, 0, 40, 40) for arm in ("", ".up", ".right", ".down", ".left") for off in ("", ".off")},
     "prompt": ("three", 24, 6, 108, 60), "prompt.held": ("three", 24, 6, 108, 60), "trough": ("three", 6, 0, 60, 9), "lamp": ("fixed", 0, 3, 24, 36), "lamp.off": ("fixed", 0, 3, 24, 36),
     "holder": ("three", 18, 6, 96, 36), "long": ("three", 12, 6, 84, 24), "long.off": ("three", 12, 6, 84, 24),
     "speech": ("nine", 48, 0, 144, 144), "band": ("nine", [0, 72, 0, 36], 0, 288, 252), "answer.focus": ("nine", [12, 12, 240, 12], 0, 300, 48), "answer.off": ("nine", [12, 12, 240, 12], 0, 300, 48),
@@ -294,18 +295,30 @@ def _():
     return opaque(np.repeat(np.clip(value, 0, 1)[..., None], 3, -1))
 
 
-def brass_cross():
-    return cross(lambda picture, shape, x, y: metal(over(picture, colour("#000000"), shadow(inside(shape), 1, (1, 1.4), .6)), bevel(shape, 2.4, 1.7) + groove(disc(x, y, 20, 20, 3.4), .5, .6), inside(shape), seed=77, tone=.10, period=48))
+# The arms of the D-pad, each as the side of a line that it lies beyond; without a name the whole cross is meant.
+ARMS = {"": lambda x, y: -99 + 0 * x, ".up": lambda x, y: y - 13, ".right": lambda x, y: 27 - x, ".down": lambda x, y: 27 - y, ".left": lambda x, y: x - 13}
 
 
-draws("wood", "sign.pad")(brass_cross)
-draws("wood", "sign.pad.off")(lambda: dull(brass_cross()))
+def crosses(theme, dark, edge, light):
+    """The D-pad, 40 x 40: the arm that is meant is light as a whole, the others are dark with a thin edge. Off, it is only a little lighter than they are."""
+    def sign(beyond, is_off):
+        x, y = grid(40, 40)
+        shape = np.minimum(box(x, y, 13, 2, 27, 38, 2.5), box(x, y, 2, 13, 38, 27, 2.5))
+        picture = over(empty(40, 40), colour("#000000"), shadow(inside(shape), 1, (1, 1.4), .6))
+        # A dark line round it parts it from the brass frame of a slot.
+        picture = over(picture, colour("#050302"), inside(shape - 1.3) * .85)
+        picture = over(picture, colour(dark), inside(shape))
+        rim = metal(empty(40, 40), 0 * x, inside(shape) * (1 - inside(shape + 1.5)), seed=79, tone=edge, period=48)
+        picture = over(picture, (rim * .72 if is_off else rim)[..., :3], rim[..., 3])
+        arm = np.maximum(shape, beyond(x, y))
+        lit = metal(empty(40, 40), bevel(arm, 1.8, 1.0), inside(arm), seed=77, tone=light, period=48)
+        return over(picture, (dull(lit) if is_off else lit)[..., :3], lit[..., 3])
+    for arm, beyond in ARMS.items():
+        draws(theme, "sign.pad" + arm)(lambda beyond=beyond: sign(beyond, False))
+        draws(theme, "sign.pad" + arm + ".off")(lambda beyond=beyond: sign(beyond, True))
 
 
-def cross(draw):
-    """The D-pad, 40 x 40; the arm that is meant gets its arrow from the composer."""
-    x, y = grid(40, 40)
-    return draw(empty(40, 40), np.minimum(box(x, y, 13, 2, 27, 38, 2.5), box(x, y, 2, 13, 38, 27, 2.5)), x, y)
+crosses("wood", "#1a0f08", -.03, .24)
 
 
 @draws("wood", "prompt")
@@ -507,14 +520,9 @@ def ringed(tone):
     return wire(picture, face, 2.7, 343, tone=tone)
 
 
-def glass_cross(tone):
-    return cross(lambda picture, shape, x, y: wire(over(picture, pane(341, 24, x.shape), inside(shape)), shape, 2.1, 343, tone=tone))
-
-
 draws("glass", "sign")(lambda: ringed(-.02))
 draws("glass", "sign.off")(lambda: dull(ringed(-.10)))
-draws("glass", "sign.pad")(lambda: glass_cross(-.02))
-draws("glass", "sign.pad.off")(lambda: dull(glass_cross(-.10)))
+crosses("glass", "#0a1214", -.09, .12)
 
 
 @draws("glass", "divider")

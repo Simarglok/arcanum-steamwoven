@@ -16,6 +16,7 @@ from unittest import mock
 
 from tools.local_dev import ffmpeg_build as fb
 from tools.local_dev import tidy
+from tools.local_dev.test_elf_file import elf
 
 
 def pe(dlls: list[str], machine: int = 0x8664, subsystem: int = 3, delayed: int = 0) -> bytes:
@@ -169,6 +170,12 @@ class ProgramTests(unittest.TestCase):
             with self.assertRaises(fb.BuildError):
                 fb.check_windows_program(bad)
 
+    def test_a_linux_program_needs_no_library(self):  # ARC-DEV-7039
+        fb.check_linux_program(elf(program=True))
+        for bad in (elf(), elf(program=True, machine=183), elf(program=True, libraries=("libc.so.6",)), elf(interpreter="/lib64/ld-linux-x86-64.so.2"), elf(program=True)[:80], b"MZ"):
+            with self.assertRaises(fb.BuildError):
+                fb.check_linux_program(bad)
+
     def words(self, program: str) -> bytes:
         return b"\0".join((b"", fb.LICENSE_TEXT.encode(), fb.configure_lines(fb.PLATFORMS["win"])["x86_64"].encode(), fb.VERSION.encode(), fb.PROGRAM_WORDS[Path(program).stem], b""))
 
@@ -176,7 +183,7 @@ class ProgramTests(unittest.TestCase):
         platform = fb.PLATFORMS["win"]
         for program in platform.programs:
             (folder / program).write_bytes(pe(["KERNEL32.dll"]) + self.words(program))
-        for name in fb.LICENSE_SHA256:
+        for name in (*fb.SOURCE_LICENSES, *fb.COMPILER_LICENSES["win"].values()):
             (folder / name).write_text(name)
         (folder / "SOURCE.txt").write_text(fb.source_note(platform))
         (folder / fb.SOURCE.name).write_bytes(b"source")
@@ -263,12 +270,12 @@ class StoreTests(unittest.TestCase):  # ARC-DEV-5788
 
     def test_it_is_built_once_and_again_only_when_it_is_damaged(self):
         folder = self.get()
-        self.assertEqual(folder, self.store / fb.store_key() / "win")
+        self.assertEqual(folder, self.store / fb.store_key("win") / "win")
         self.assertEqual((self.get(), self.built), (folder, ["win"]))
         (folder / "whole").unlink()
         self.get()
         self.assertEqual(self.built, ["win", "win"])
-        self.assertEqual([path.name for path in self.store.iterdir()], [fb.store_key()])  # no work folder stays
+        self.assertEqual([path.name for path in self.store.iterdir()], [fb.store_key("win")])  # no work folder stays
 
     def test_a_build_that_fails_leaves_no_folder(self):
         with mock.patch.object(fb, "build", side_effect=fb.BuildError("no network")), self.assertRaisesRegex(fb.BuildError, "no network"):
@@ -276,12 +283,18 @@ class StoreTests(unittest.TestCase):  # ARC-DEV-5788
         self.assertEqual(list(self.store.iterdir()), [])
 
     def test_another_pin_or_configure_line_is_another_folder(self):
-        key = fb.store_key()
+        key = fb.store_key("win")
         self.assertTrue(key.startswith(fb.VERSION + "-"))
         with mock.patch.object(fb, "SOURCE", replace(fb.SOURCE, sha256="0" * 64)):
-            self.assertNotEqual(fb.store_key(), key)
+            self.assertNotEqual(fb.store_key("win"), key)
         with mock.patch.object(fb, "COMMON_OPTIONS", (*fb.COMMON_OPTIONS, "--enable-x")):
-            self.assertNotEqual(fb.store_key(), key)
+            self.assertNotEqual(fb.store_key("win"), key)
+
+    def test_linux_has_a_key_of_its_own(self):  # ARC-DEV-7039: another Zig does not build the programs of the other two again
+        keys = {name: fb.store_key(name) for name in fb.PLATFORMS}
+        self.assertEqual(keys["mac"], keys["win"])
+        with mock.patch.object(fb, "ZIG", {name: replace(item, sha256="0" * 64) for name, item in fb.ZIG.items()}):
+            self.assertEqual([name for name in keys if fb.store_key(name) != keys[name]], ["linux"])
 
     def test_the_standard_folder_is_in_the_home_outside_every_worktree(self):
         with mock.patch.dict(fb.os.environ):

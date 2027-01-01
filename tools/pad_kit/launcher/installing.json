@@ -1,0 +1,26 @@
+{
+ "size": [1920, 1080],
+ "text": 1,
+ "elements": [
+  {"kind": "tab", "box": [32.0, 24.0, 150.0, 64.0], "of": null, "texts": [{"text": "Play", "box": [54.0, 34.0, 106.0, 44.0], "size": 30.0, "ink": "off", "align": "center", "heavy": true, "is": "name"}], "marked": true, "off": true},
+  {"kind": "tab", "box": [190.0, 24.0, 150.0, 64.0], "of": null, "texts": [{"text": "Screen", "box": [212.0, 34.0, 106.0, 44.0], "size": 30.0, "ink": "off", "align": "center", "is": "name"}], "off": true},
+  {"kind": "tab", "box": [348.0, 24.0, 150.0, 64.0], "of": null, "texts": [{"text": "HD", "box": [370.0, 34.0, 106.0, 44.0], "size": 30.0, "ink": "off", "align": "center", "is": "name"}], "off": true},
+  {"kind": "tab", "box": [506.0, 24.0, 150.0, 64.0], "of": null, "texts": [{"text": "Game", "box": [528.0, 34.0, 106.0, 44.0], "size": 30.0, "ink": "off", "align": "center", "is": "name"}], "off": true},
+  {"kind": "tab", "box": [664.0, 24.0, 186.0, 64.0], "of": null, "texts": [{"text": "Advanced", "box": [686.0, 34.0, 142.0, 44.0], "size": 30.0, "ink": "off", "align": "center", "is": "name"}], "off": true},
+  {"kind": "text", "of": null, "is": "title", "text": "Arcanum Steamwoven", "box": [960.0, 24.0, 928.0, 64.0], "size": 26.0, "ink": "dim", "align": "right"},
+  {"kind": "step", "box": [32.0, 102.0, 914.0, 62.0], "of": "list", "texts": [{"text": "Check the archive", "box": [54.0, 112.0, 781.0, 42.0], "size": 30.0, "ink": "text", "align": "left", "wrap": true, "is": "name"}, {"text": "done", "box": [849.0, 112.0, 75.0, 42.0], "size": 30.0, "ink": "dim", "align": "right", "heavy": true, "is": "value"}]},
+  {"kind": "step", "box": [32.0, 178.0, 914.0, 62.0], "of": "list", "texts": [{"text": "Unpack", "box": [54.0, 188.0, 793.0, 42.0], "size": 30.0, "ink": "text", "align": "left", "heavy": true, "wrap": true, "is": "name"}, {"text": "now", "box": [861.0, 188.0, 63.0, 42.0], "size": 30.0, "ink": "dim", "align": "right", "heavy": true, "is": "value"}], "marked": true},
+  {"kind": "step", "box": [32.0, 254.0, 914.0, 62.0], "of": "list", "texts": [{"text": "Put in place", "box": [54.0, 264.0, 870.0, 42.0], "size": 30.0, "ink": "off", "align": "left", "wrap": true, "is": "name"}], "off": true},
+  {"kind": "line", "box": [32.0, 330.0, 914.0, 76.0], "of": "list", "texts": [{"text": "Cancel", "box": [54.0, 340.0, 841.0, 56.0], "size": 30.0, "ink": "focus", "align": "left", "wrap": true, "is": "name"}], "focus": true},
+  {"kind": "panel", "box": [974.0, 102.0, 914.0, 900.0]},
+  {"kind": "text", "of": "details", "is": "detailstitle", "text": "Installing the HD", "box": [1010.0, 132.0, 842.0, 53.0], "size": 38.0, "ink": "text", "align": "left", "heavy": true, "wrap": true, "top": true},
+  {"kind": "progress", "box": [1010.0, 205.0, 842.0, 36.0], "of": "details", "part": 0.361},
+  {"kind": "text", "of": "details", "is": "count", "text": "1.2 of 3.4 GB", "box": [1010.0, 261.0, 842.0, 42.0], "size": 30.0, "ink": "text", "align": "left", "wrap": true, "top": true},
+  {"kind": "text", "of": "details", "is": "help", "text": "The HD you have stays until the new one is whole. Play comes back when this ends.\nCancel asks first. The HD you have stays.", "box": [1010.0, 323.0, 842.0, 123.0], "size": 28.0, "ink": "text", "align": "left", "wrap": true, "top": true},
+  {"kind": "text", "of": null, "is": "build", "text": "Arcanum Steamwoven alpha · main 1a2b3c4d5e · 2026-12-27", "box": [32.0, 1006.0, 1696.0, 74.0], "size": 24.0, "ink": "dim", "align": "left", "wrap": true}],
+ "prompts": [
+  {"signs": ["A"], "text": "Cancel"}],
+ "box": null,
+ "clip list": [20.0, 90.0, 938.0, 916.0],
+ "clip details": [976.0, 104.0, 910.0, 896.0]
+}

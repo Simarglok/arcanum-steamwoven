@@ -323,22 +323,15 @@ internal sealed partial class PadCanvas : CanvasLayer
         Vector2 P(double x, double y) => centre + new Vector2((float)x, (float)y) * unit;
         void Lines(bool closed, params Vector2[] points) => _view.DrawPolyline(closed ? [.. points, points[0]] : points, colour, line, true);
         var sign = PadSigns.Of(mark.Text);
-        if (PadSigns.IsArm(sign))
+        if (PadSigns.Cross(sign) is not null)
         {
-            // The cross stands without a circle; the arm that is meant is filled.
-            var turn = sign switch { PadSign.DpadUp => 0, PadSign.DpadRight => 1, PadSign.DpadDown => 2, _ => 3 };
+            // The part shows the arm that is meant by itself. Drawn plainly, the cross stands without a circle and the arm that is meant is filled.
+            if (mark.Bare) return;
+            var turn = sign switch { PadSign.DpadRight => 1, PadSign.DpadDown => 2, PadSign.DpadLeft => 3, _ => 0 };
             Vector2 Turned(double x, double y) => turn switch { 0 => P(x, y), 1 => P(-y, x), 2 => P(-x, -y), _ => P(y, -x) };
-            // The part is the cross; an arrow on it tells the arm.
-            // Its slanted edges are smoothed, or it is a lump at the size of a handheld.
-            if (mark.Bare)
-            {
-                Vector2[] arrow = [Turned(0, -15.5), Turned(4.5, -8.5), Turned(-4.5, -8.5)];
-                _view.DrawColoredPolygon(arrow, colour);
-                _view.DrawPolyline([.. arrow, arrow[0]], colour, 1, true);
-                return;
-            }
-            _view.DrawColoredPolygon([Turned(-6, -18), Turned(6, -18), Turned(6, -6), Turned(-6, -6)], colour);
-            Lines(true, P(-6, -18), P(6, -18), P(6, -6), P(18, -6), P(18, 6), P(6, 6), P(6, 18), P(-6, 18), P(-6, 6), P(-18, 6), P(-18, -6), P(-6, -6));
+            Vector2[] cross = [P(-6, -18), P(6, -18), P(6, -6), P(18, -6), P(18, 6), P(6, 6), P(6, 18), P(-6, 18), P(-6, 6), P(-18, 6), P(-18, -6), P(-6, -6)];
+            _view.DrawColoredPolygon(sign == PadSign.Dpad ? cross : [Turned(-6, -18), Turned(6, -18), Turned(6, -6), Turned(-6, -6)], colour);
+            Lines(true, cross);
             return;
         }
         if (!mark.Bare) Box(box, null, colour, Line(3), mark.Radius);

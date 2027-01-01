@@ -202,6 +202,78 @@
    40
   ]
  },
+ "sign.pad.up": {
+  "stretch": "fixed",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   40,
+   40
+  ]
+ },
+ "sign.pad.up.off": {
+  "stretch": "fixed",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   40,
+   40
+  ]
+ },
+ "sign.pad.right": {
+  "stretch": "fixed",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   40,
+   40
+  ]
+ },
+ "sign.pad.right.off": {
+  "stretch": "fixed",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   40,
+   40
+  ]
+ },
+ "sign.pad.down": {
+  "stretch": "fixed",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   40,
+   40
+  ]
+ },
+ "sign.pad.down.off": {
+  "stretch": "fixed",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   40,
+   40
+  ]
+ },
+ "sign.pad.left": {
+  "stretch": "fixed",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   40,
+   40
+  ]
+ },
+ "sign.pad.left.off": {
+  "stretch": "fixed",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   40,
+   40
+  ]
+ },
  "prompt": {
   "stretch": "three",
   "cut": 24,

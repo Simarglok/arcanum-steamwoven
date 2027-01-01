@@ -39,6 +39,11 @@ public sealed class LauncherUpdateSourceTests
         Assert.AreEqual((Tag, Commit, "2026-12-28"), (build.Tag, build.Commit, build.Date));
         Assert.AreEqual(new LauncherUpdatePackageInfo(LauncherUpdateSystem.WindowsX64, Zip, 300_000, Sum), build.For(LauncherUpdateSystem.WindowsX64));
         Assert.IsNull(build.For(LauncherUpdateSystem.MacArm64));
+        const string archive = "Arcanum.Steamwoven.Linux.x86_64.tar.gz";
+        var linux = Parse(Build(system: "linux-x64", file: archive))!;
+        Assert.AreEqual(new LauncherUpdatePackageInfo(LauncherUpdateSystem.LinuxX64, archive, 300_000, Sum), linux.For(LauncherUpdateSystem.LinuxX64));
+        Assert.IsNull(linux.For(LauncherUpdateSystem.WindowsX64));
+        Assert.AreEqual(linux, Parse(linux.ToJson().ToJsonString()), "a remembered build is read again");
     }
 
     [TestMethod]

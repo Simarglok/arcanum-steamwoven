@@ -525,20 +525,23 @@ public static class PadPicture
 }
 
 /// <summary>How the sign of a button is drawn: by its letters or as a shape.</summary>
-public enum PadSign { Letters, DpadUp, DpadDown, DpadLeft, DpadRight, View, Menu, Cross, Circle, Square, Triangle, Create, Minus, Plus }
+public enum PadSign { Letters, Dpad, DpadUp, DpadDown, DpadLeft, DpadRight, View, Menu, Cross, Circle, Square, Triangle, Create, Minus, Plus }
 
 /// <summary>The drawn signs, by the label <see cref="ControllerGlyphs"/> gives a button.</summary>
 public static class PadSigns
 {
     public static PadSign Of(string label) => label switch
     {
-        "D-pad Up" => PadSign.DpadUp, "D-pad Down" => PadSign.DpadDown, "D-pad Left" => PadSign.DpadLeft, "D-pad Right" => PadSign.DpadRight,
+        "D-pad" => PadSign.Dpad, "D-pad Up" => PadSign.DpadUp, "D-pad Down" => PadSign.DpadDown, "D-pad Left" => PadSign.DpadLeft, "D-pad Right" => PadSign.DpadRight,
         "View" => PadSign.View, "Menu" or "Options" => PadSign.Menu,
         "Create" => PadSign.Create, "-" => PadSign.Minus, "+" => PadSign.Plus,
         "Cross" => PadSign.Cross, "Circle" => PadSign.Circle, "Square" => PadSign.Square, "Triangle" => PadSign.Triangle,
         _ => PadSign.Letters
     };
 
-    /// <summary>The sign is the cross of the D-pad with the arm that is meant.</summary>
-    public static bool IsArm(PadSign sign) => sign is PadSign.DpadUp or PadSign.DpadDown or PadSign.DpadLeft or PadSign.DpadRight;
+    /// <summary>The kind of the style for the cross of the D-pad: the arm that is meant is light and the others dark, or all are light. Null: the sign is another one.</summary>
+    public static string? Cross(PadSign sign) => sign switch
+    {
+        PadSign.Dpad => "sign.pad", PadSign.DpadUp => "sign.pad.up", PadSign.DpadRight => "sign.pad.right", PadSign.DpadDown => "sign.pad.down", PadSign.DpadLeft => "sign.pad.left", _ => null
+    };
 }

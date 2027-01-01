@@ -312,8 +312,7 @@ public sealed class PadKitTests
         var laid = kit.For(kind, state)!.Select(one => one.Part).Select(part =>
         {
             int Side(double units) => (int)((units + part.Out) * PadPart.Master);
-            var (left, top, right, bottom) = part.Stretch switch { PadStretch.Fixed => (34, 10, 34, 58), // the arm the arrow lies on
-                PadStretch.Three => (Side(part.Cut.Left), Side(10), Side(part.Cut.Right), Side(10)), _ => (Side(part.Cut.Left), Side(part.Cut.Top), Side(part.Cut.Right), Side(part.Cut.Bottom)) };
+            var (left, top, right, bottom) = part.Stretch switch { PadStretch.Three => (Side(part.Cut.Left), Side(10), Side(part.Cut.Right), Side(10)), _ => (Side(part.Cut.Left), Side(part.Cut.Top), Side(part.Cut.Right), Side(part.Cut.Bottom)) };
             return (Image: HdPng.Decode(kit.Picture(part)!, 1 << 24).Image!, Left: left, Top: top, Wide: part.Width * PadPart.Master - left - right, High: part.Height * PadPart.Master - top - bottom);
         }).ToArray();
         var (own, all) = (Light(ink.R / 255d, ink.G / 255d, ink.B / 255d), new List<double>());
@@ -345,9 +344,39 @@ public sealed class PadKitTests
         {
             var kit = Kit(theme);
             foreach (var (kind, state, ink, asked) in new[] { ("plate", "", "text", 4.5), ("plate", "", "dim", 4.5), ("plate", ".grey", "off", 3), ("plate", ".marked", "marked", 4.5), ("panel.slot", "", "text", 4.5), ("panel.slot", ".grey", "off", 3), ("notice", "", "text", 4.5),
-                ("prompt", "", "text", 4.5), ("prompt", ".held", "text", 4.5), ("sign", "", "sign", 4.5), ("sign", ".grey", "sign.grey", 3), ("sign.pad", "", "sign.arm", 3), ("sign.pad", ".grey", "sign.arm.grey", 3) })
+                ("prompt", "", "text", 4.5), ("prompt", ".held", "text", 4.5), ("sign", "", "sign", 4.5), ("sign", ".grey", "sign.grey", 3) })
                 Assert.IsGreaterThanOrEqualTo(asked, Contrast(kit, kind, state, kit.Ink(ink)), $"{theme}: {ink} on {kind}{state}");
         }
+    }
+
+    [TestMethod]
+    public void On_the_sign_of_the_cross_the_arm_that_is_meant_is_light_and_the_others_are_dark()
+    {
+        (string Label, int X, int Y)[] arms = [("D-pad Up", 20, 7), ("D-pad Right", 33, 20), ("D-pad Down", 20, 33), ("D-pad Left", 7, 20)];
+        foreach (var theme in PadThemes.All)
+        {
+            var kit = Kit(theme);
+            // The light of the middle of an arm, 6 × 6 units.
+            double[] Arms(string kind, string state)
+            {
+                var part = kit.For(kind, state)!.Single().Part;
+                var image = HdPng.Decode(kit.Picture(part)!, 1 << 24).Image!;
+                return [.. arms.Select(arm => (from y in Enumerable.Range(arm.Y * 2 - 6, 12) from x in Enumerable.Range(arm.X * 2 - 6, 12) let at = (y * image.Width + x) * 4 select Light(image.Rgba[at] / 255d, image.Rgba[at + 1] / 255d, image.Rgba[at + 2] / 255d)).Average())];
+            }
+            for (var meant = 0; meant < arms.Length; meant++)
+            {
+                var kind = PadSigns.Cross(PadSigns.Of(arms[meant].Label))!;
+                var (usual, off) = (Arms(kind, ""), Arms(kind, ".grey"));
+                for (var other = 0; other < arms.Length; other++) if (other != meant)
+                {
+                    Assert.IsGreaterThan(4.5, (usual[meant] + .05) / (usual[other] + .05), $"{theme} {kind}");
+                    Assert.IsInRange(1.5, 4, (off[meant] + .05) / (off[other] + .05), $"{theme} {kind}, off");
+                }
+            }
+            var all = Arms(PadSigns.Cross(PadSigns.Of("D-pad"))!, "");
+            Assert.IsGreaterThan(.3, all.Min(), theme);
+        }
+        Assert.IsNull(PadSigns.Cross(PadSign.Cross));
     }
 
     // ---- The signs of every pad
