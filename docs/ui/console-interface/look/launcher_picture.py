@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
 
-from parts import bevel, colour, draws, empty, glass, grid, inside, metal, noise, over, ramp, shadow, wood
+from parts import colour, draws, empty, grid, inside, metal, noise, over, ramp, wood
 from surface import FINE
 
 WIDTH, HEIGHT = 996, 690

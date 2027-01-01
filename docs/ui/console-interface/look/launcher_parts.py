@@ -13,7 +13,7 @@ from scipy.interpolate import CubicSpline
 
 import launcher_picture  # noqa: F401  (draws the picture of the first page)
 import parts
-from parts import bevel, box, brass, chamfer, colour, cover, disc, draws, ember, empty, glass, grid, groove, inside, metal, noise, over, pane, ramp, segment, shadow, stroke, wire, wood
+from parts import bevel, colour, draws, empty, grid, inside, metal, over, ramp, shadow
 from surface import FINE
 
 PICTURE = (launcher_picture.WIDTH, launcher_picture.HEIGHT)

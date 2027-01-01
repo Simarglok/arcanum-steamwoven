@@ -9,12 +9,12 @@ The arrangement is that of today, [layout 2](launcher.md): this page moves nothi
 
 ## The choice
 
-**Open: the owner has not yet accepted the look nor chosen the first page.** Nothing is built before that. The first page stands in two versions, with the same places in both:
+Shown both versions of the first page and eight screens, in both themes, and asked whether the look is accepted and which first page it is to be, the owner answered on 2027-01-01: «B», and confirmed it in the task's own session the same day.
 
-- **A, plain:** the ground of the theme under the list.
-- **B, with a picture of our own** under and behind the list. Recommended: the rows over it stand on plates, so the texts keep their contrast, and nothing moves.
+- **The look is accepted** in both themes, with the lettering of the name as shown.
+- **The first page is version B, with a picture of our own** under and behind the list. Version A was the same page plain: the same places, only the ground of the theme under the list.
 
-The lettering of the name is the same in both. The composites are `ARC-UI-7047-first-page-v3.png` and its four neighbours in the image archive.
+The composites are in `final/` of ARC-UI-7047 in the image archive, first `ARC-UI-7047-first-page-v3.png`.
 
 ## The elements and their parts
 
@@ -24,7 +24,7 @@ What `LauncherView`, `LauncherRow`, `LauncherAside` and `LauncherQuestionBox` dr
 | Element | States | Parts | Size |
 | --- | --- | --- | --- |
 | Ground of the window | one | `page` | the window |
-| Picture of the first page | one; only in the version with a picture | `picture`, **new** | to the panel's frame, 690 high |
+| Picture of the first page | one | `picture`, **new** | to the panel's frame, 690 high |
 | Title "Arcanum Steamwoven" | one; on a page below another its name stands there instead, in the ink of a heading | `title`, **new** | 648 × 66 |
 | Page's tab | usual | none, `divider` between two | 150 and more × 64 |
 | | chosen | `held`, heavy text | |
@@ -52,9 +52,10 @@ What `LauncherView`, `LauncherRow`, `LauncherAside` and `LauncherQuestionBox` dr
 | | under the mouse | `row` and `edge` | |
 | | cannot be used | `grey` with `mark`; in focus `focus.off` | |
 | Press beside a line ("Open", "Change…") | as a choice | as a choice, without a mark | |
-| Sample of a font, sample of the strip | one | the sample as the game draws it, `edge` round it | 842 × 130 |
-| Progress | `Part` 0 to 1 | `holder` with ten `long` over `long.off`, half as large again, as the way to the next level in the game | 842 × 36 |
-| | no end known | three lamps in a row are lit and go from left to right, one place in 0.4 s | |
+| Sample of a font | one | the sample as the game draws it, `edge` round it, 2 outside | 842 × 130 |
+| Live sample of the strip | one | the three cut-outs as the game draws them; one `edge` round all three, 8 outside | the cut-outs keep their own pixels, so their size does not follow the window; in the middle of the 842 |
+| Progress | `LauncherWork.Share` 0 to 1 | `holder` with ten `long` over `long.off`, half as large again, as the way to the next level in the game | 842 × 36 |
+| | no end known (`Share` is null) | three lamps in a row are lit and go from left to right, one place in 0.4 s | |
 | Step of an installation | done | none, the word "done" | 914 × 60 |
 | | now | `held`, heavy text, the word "now" | |
 | | to come | none, ink of what is off | |
@@ -152,7 +153,8 @@ A line or a choice that is refused, in focus or not, has no screen among these; 
 
 - The smallest target is the button "To Play" that only mouse and finger have. Tabs are 64 high, not the 88 that are wanted for a finger, as [before](launcher.md#measured); they are no smaller than today.
 - The name is a picture, not a text that has to be read: the system's window has the same words. It is drawn smaller only where the tabs need the room (at 1280 × 800 with larger text, to 0.76).
-- No text is cut and none stands over another. A single word longer than its place ("setup_arcanum_….exe" at 150 % in 1280 × 800) is parted, as today.
+- The sample of a font was measured with the text at 100 % only, and no screen here has the live sample of the strip. What stands below a sample with larger text is held by the self-test of [#7052](https://github.com/Simarglok/arcanum-steamwoven/issues/7052).
+- No text of these layouts is cut and none stands over another. A single word longer than its place ("setup_arcanum_….exe" at 150 % in 1280 × 800) is parted, as today.
 
 ## Making it
 
@@ -184,10 +186,10 @@ The composites lie in the local image archive under ARC-UI-7047; the sample of a
 
 | Issue | What it builds | Waits for | Its files |
 | --- | --- | --- | --- |
-| [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420) | Ground, tabs, lines, Play, panel, choices, prompts, question box, list of folders; the plain look where the kit is missing | [#7027](https://github.com/Simarglok/arcanum-steamwoven/issues/7027), [#7047](https://github.com/Simarglok/arcanum-steamwoven/issues/7047) | `LauncherLook`, `LauncherRow`, `LauncherView`, `LauncherQuestionBox`, `style/launcher.json` |
+| [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420) | Ground, tabs, lines, Play, panel, choices, prompts, question box, list of folders; the plain look where the kit is missing | [#7027](https://github.com/Simarglok/arcanum-steamwoven/issues/7027) | `LauncherLook`, `LauncherRow`, `LauncherView`, `LauncherQuestionBox`; in `assets/pad-kit` `style/launcher.json` and the parts `mark`, `mark.on`, `rule` |
 | [#7052](https://github.com/Simarglok/arcanum-steamwoven/issues/7052) | Progress, steps, stages, samples | [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420) | `LauncherAside`, `LauncherFontSample`, `LauncherStripSample`, a file for the progress, the steps in `LauncherRow` |
-| [#7053](https://github.com/Simarglok/arcanum-steamwoven/issues/7053) | The lettering, and the picture if the owner chooses B | [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420), [#7047](https://github.com/Simarglok/arcanum-steamwoven/issues/7047) | A file of its own, two lines in `LauncherView` |
-| [#7054](https://github.com/Simarglok/arcanum-steamwoven/issues/7054) | The line Theme | [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420), [#7029](https://github.com/Simarglok/arcanum-steamwoven/issues/7029) | The line in `LauncherModelSettings` and its choice in the panel, one line in `LauncherLook` |
+| [#7053](https://github.com/Simarglok/arcanum-steamwoven/issues/7053) | The lettering and the picture of the first page | [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420) | A file of its own, two lines in `LauncherView` |
+| [#7054](https://github.com/Simarglok/arcanum-steamwoven/issues/7054) | The line Theme | [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420), [#7029](https://github.com/Simarglok/arcanum-steamwoven/issues/7029) | The line in `LauncherModelSettings`, its choice in `LauncherPanelModel`, one line in `LauncherLook` |
 
 **How a part gets to the engine's controls.** The launcher is made of them, not of the canvas of the gamepad pages. `LauncherLook.Box` gives a style box for a state today; with the kit it gives a `StyleBoxTexture` made from the part at the size of the window: `cut` are its margins, `out` its expand margins, `TileFit` its stretch.
 So places, focus, touch and scrolling stay as they are. `PadKit` answers which parts a state has, and the same code brings the masters to size.

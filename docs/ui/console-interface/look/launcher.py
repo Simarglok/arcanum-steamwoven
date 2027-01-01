@@ -25,7 +25,7 @@ from measure import luminance, ratio
 
 PITCH = 1.36
 # The height of a row before its text asks for more, and the room above and below the text (LauncherRow).
-LOW = {"line": 76, "play": 120, "choice": 72, "step": 60, "answer": 76, "tab": 64, "leave": 56}
+LOW = {"line": 76, "play": 120, "choice": 72, "step": 60, "answer": 88, "tab": 64, "leave": 56}
 INKS = {"f2f2f2ff": "text", "111111ff": "focus", "c4c4c4ff": "dim"}
 SAMPLES = ("LauncherFontSample", "LauncherStripSample")
 
@@ -257,13 +257,11 @@ class Launcher(Canvas):
             for label in element.get("texts", []):
                 if element.get("focus"):
                     label["heavy"] = True  # the second sign of the focus beside the frame
-        for column in ("list", "details", None):
-            stack = [e for e in elements if e.get("of") == column and e["kind"] != "scroll" and (column or e["kind"] in ("text", "answer"))]
+        for column in ("list", "details"):
+            stack = [e for e in elements if e.get("of") == column and e["kind"] != "scroll"]
             shift, groups = 0, {}
             for element in stack:
                 groups.setdefault(round(element["box"][1]), []).append(element)
-            if column is None:
-                continue
             for top in sorted(groups):
                 group = groups[top]
                 had = max(e["box"][3] for e in group)
@@ -511,9 +509,6 @@ def states(parts):
         def label(text, box, size=30, ink="text", align="left", **more):
             return {"text": text, "box": box, "size": size, "ink": ink, "align": align, "is": "name", **more}
 
-        def words(text, x, y):
-            canvas.say({"text": text, "size": 24, "align": "left", "ink": "heading"}, (x, y, 600, 30))
-
         def row(kind, x, y, w, h, name, value="", **state):
             texts = [label(name, [x + (58 if "mark" in state else 22), y, w * .55, h], 44 if kind == "play" else 30, "red" if state.get("problem") and not value else "text", "center" if kind in ("tab", "answer", "leave") else "left",
                            heavy=kind == "play" or state.get("focus", False) or state.get("marked", False) and kind != "line")]
@@ -547,8 +542,8 @@ def states(parts):
             box = (1020 + at * 220, 800, 206, 46)
             canvas.dress("stage" + (".marked" if marked else ""), box)
             canvas.say({"text": name, "size": 26, "align": "center", "ink": "marked" if marked else "dim", "heavy": marked}, box)
-        row("answer", 980, 896, 436, 76, "Go on", focus=True)
-        row("answer", 1444, 896, 436, 76, "Stop")
+        row("answer", 980, 890, 436, 88, "Go on", focus=True)
+        row("answer", 1444, 890, 436, 88, "Stop")
         canvas.prompt_row({"text": 1, "elements": [{"kind": "text", "is": "build", "box": [32, 1000, 900, 74]}], "prompts": [{"signs": ["A"], "text": "Play"}, {"signs": ["Esc"], "text": "Back"}, {"signs": ["LB", "RB"], "text": "Pages"}]})
         sheets.append(canvas.image.convert("RGB"))
 
