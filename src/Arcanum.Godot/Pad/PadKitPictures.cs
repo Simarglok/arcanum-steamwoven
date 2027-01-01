@@ -44,9 +44,10 @@ internal sealed class PadKitPictures
     public int Fit(double scale, bool ahead = false)
     {
         var wanted = (PadKitFiles.Theme, scale);
-        if (_asked != wanted && _making is null)
+        // Parts of another theme than the wanted one are no longer waited for.
+        if (_asked != wanted && (_making is null || _asked.Theme != wanted.Theme))
         {
-            (_otherTheme, _asked) = (Count > 0 && _asked.Theme != wanted.Theme, wanted);
+            (_otherTheme, _asked) = (Kit is { } drawn && drawn.Theme != wanted.Theme, wanted);
             _making = Task.Run(() => Make(wanted.Theme, scale));
         }
         // Without any yet the picture would be plain for a moment; and a theme the player chose is there in the next frame.

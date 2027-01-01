@@ -236,7 +236,7 @@ Thirty-five parts each, on the same places. All seven screens (calm play, a roun
 | **Thin brass on dark glass** | Old drawn glass with low waves, thin brass wire, small volutes in the corners. Everything that shines is turned low | Blue glass with a gas light turned low behind it and light letters, in a brighter blue frame. Under a thing the glass stays dark and only its rim glows, so a dark dagger is not lost |
 
 **Gold and blue are accents, not the theme** (owner, 2027-01-01). Wood has gold (`#f2d28a`, bright `#ffe9b3`), dark glass has blue (`#8ecbf0`, bright `#d9eefa`, letters on the buttons `#a9d8f5`), and both only for the focus with its frame, what is chosen,
-the signs of the buttons, the one who acts, and the rings and the plan on the ground. In both themes alike words, numbers, names and headings are cream (`#f8ebcf`), second texts grey (`#beb8a7`), frames brass, health red (`#fe1a1a`) and fatigue blue (`#211dfe`).
+the signs of the buttons, the one who acts, and the rings and the plan on the ground; the frame round the line in focus in the options and in the window of a new character follows the theme too. In both themes alike words, numbers, names and headings are cream (`#f8ebcf`), second texts grey (`#beb8a7`), frames brass, health red (`#fe1a1a`) and fatigue blue (`#211dfe`).
 The lamps have the colours of the game in both themes. The roles come from round 5 of the fight's prototype ([#7030](https://github.com/Simarglok/arcanum-steamwoven/issues/7030)).
 
 **In both:** light from the upper left. The line of a talk lies over the heads on a soft dark ground, with the name of the speaker in cream; the answers lie on one

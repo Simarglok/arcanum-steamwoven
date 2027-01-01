@@ -115,8 +115,9 @@ public sealed class PadThemeModeTests
     {
         var folder = new DirectoryInfo(AppContext.BaseDirectory);
         while (folder is not null && !File.Exists(Path.Combine(folder.FullName, "Arcanum.Steamwoven.sln"))) folder = folder.Parent;
-        string Source(string file) => File.ReadAllText(Path.Combine(folder!.FullName, "src", "Arcanum.Godot", file));
-        StringAssert.Contains(Source("Launcher/ViewerEngineTeardown.cs"), "PadKitFiles.Mode.Stop();");
-        StringAssert.Contains(Source("Pad/SystemTheme.cs"), "StopWatching() => DisplayServer.SetSystemThemeChangeCallback(new Callable());");
+        void Has(string file, string line) => CollectionAssert.Contains(File.ReadAllLines(Path.Combine(folder!.FullName, "src", "Arcanum.Godot", file)).Select(text => text.Trim()).ToArray(), line, file);
+        Has("TerrainViewerApp.cs", "if (_mainScene) ViewerEngineTeardown.Run();");
+        Has("Launcher/ViewerEngineTeardown.cs", "PadKitFiles.Mode.Stop();");
+        Has("Pad/SystemTheme.cs", "public void StopWatching() => DisplayServer.SetSystemThemeChangeCallback(new Callable());");
     }
 }

@@ -60,9 +60,9 @@ public partial class AreaNewCharacterArtView : Control
         AddChild(_rings);
     }
 
-    public override void _EnterTree() => InterfaceHd.Changed += QueueRedraw;
+    public override void _EnterTree() { InterfaceHd.Changed += QueueRedraw; PadKitFiles.Changed += QueueRedraw; }
 
-    public override void _ExitTree() => InterfaceHd.Changed -= QueueRedraw;
+    public override void _ExitTree() { InterfaceHd.Changed -= QueueRedraw; PadKitFiles.Changed -= QueueRedraw; }
 
     // The rings and the clean domes of the eight arrows, over the kit's background.
     internal readonly AreaKitFaceLayer _faces = new();

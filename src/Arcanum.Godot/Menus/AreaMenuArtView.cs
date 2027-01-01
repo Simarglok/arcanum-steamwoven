@@ -54,6 +54,9 @@ public partial class AreaMenuArtView : Control
     internal readonly AreaKitRoundPartsLayer _rings = new();
     internal bool _kitControls;
 
+    public override void _EnterTree() => PadKitFiles.Changed += QueueRedraw;
+    public override void _ExitTree() => PadKitFiles.Changed -= QueueRedraw;
+
     public override void _Ready()
     {
         Name = "MainMenuArt";
