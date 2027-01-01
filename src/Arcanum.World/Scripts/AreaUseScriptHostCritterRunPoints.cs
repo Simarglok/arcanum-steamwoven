@@ -191,7 +191,7 @@ public sealed partial class AreaUseScriptHost
         using var _host = ScrRefusalRecord.ForHost("use-script RunDying");
         ArgumentNullException.ThrowIfNull(victim); ArgumentNullException.ThrowIfNull(rules);
         var attachee = new ScrObjectRef(_shownMap, victim);
-        if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Dying) is not { Script: > 0 } useSlot) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+        if (Row(attachee) is not { } row || ScrDispatcher.SlotOf(this, attachee, ScrPoint.Dying, rules) is not { Script: > 0 } useSlot) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content", useSlot.Script, ScrPoint.Dying);
         using var nested = _nesting.Enter(ScrPoint.Dying, victim);
         if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "dying", useSlot.Script, ScrPoint.Dying);

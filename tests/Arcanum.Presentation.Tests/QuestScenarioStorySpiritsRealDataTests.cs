@@ -335,17 +335,23 @@ public sealed class QuestScenarioStorySpiritsRealDataTests
         NotRaised(s);
     }
 
-    /// <summary>His script says the last line and runs on into the talk of the living (issue 6928): the original's script, kept here as it is.</summary>
+    /// <summary>His script has no return after the last line: in Original it runs on into the talk of the living, in Steamwoven he is silent (issue 6928).</summary>
     [TestMethod, TestCategory("RealData")]
-    public void Elder_Joachim_begs_and_then_greets_as_if_alive()
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void Elder_Joachim_begs_and_then_falls_silent_in_Steamwoven_only(RuleMode rules)
     {
-        using var s = Open("caladon-mafia underground", 106, 96, world => world.SetFlag(2388, true)); if (s is null) return;
+        using var s = Open("caladon-mafia underground", 106, 96, world => { world.UseRules(rules); world.SetFlag(2388, true); }); if (s is null) return;
         KillAndCall(s, 1912);
         Assert.AreEqual("1912:50", s.Talk());
         Assert.AreEqual("51>54 55>end", s.Say(51, 55));
-        var seen = s.World.Log.Of("said").Count;
-        Assert.AreEqual("1912:1", s.CalledAgain());
-        Assert.AreEqual("1912:59", s.World.Log.Of("said").Skip(seen).Single().Detail);
+        string[] heard = rules == RuleMode.Original ? ["1912:1"] : ["said 1912:59", "said 1912:59"];
+        foreach (var answer in heard)
+        {
+            var seen = s.World.Log.Of("said").Count;
+            Assert.AreEqual(answer, s.CalledAgain());
+            Assert.AreEqual("1912:59", s.World.Log.Of("said").Skip(seen).Single().Detail);
+        }
     }
 
     private static void NotRaised(CalledSpiritScene s)

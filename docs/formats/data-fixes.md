@@ -118,10 +118,16 @@ A new case is a row, and a switch of its own name with its line in the [rule mod
 | [R6942-3](../research/ledger/ARC-SCRIPT-6942.md) | none (both modes) | 2698 line 0, and 49 added lines | The end of the mastery test in Tulla asks for the medallion only: without the five spells the one test is used up and gives no mastery. | A college counts only with its medallion and its fifth spell; when none counts, the hero is back in Tulla with nothing marked (ARC-SCRIPT-6942, owner decision 2027-01-01). |
 | [R6933](../research/ledger/ARC-SCRIPT-6933.md) | `RaisedLoghaireCountsAsDead` | 3054 line 0 | Loghaire's raise sets the flag of his death (2690) again, so the ending shows the Wheel Clan slide of a dead king (32). | The raise takes the flag off, and slide 31 is shown (ARC-SCRIPT-6933). |
 | [R6955](../research/ledger/ARC-SCRIPT-6955.md) | `SpiritWordsUnheard` | 1863 line 38; the scripts of `ScrSpirits`, below | Elder Joachim's spirit would answer with a reply of the hero's (dialog line 65); it is never heard there. | He says his own last line, 69 (ARC-SCRIPT-6955). |
+| [R6956](../research/ledger/ARC-SCRIPT-6956.md) | `RaiseScriptsMisplaced` | 2007 (kept dialog 2273), 2271 lines 1, 9, 10 and 2 added, 2717 line 2 and 2 added, 2715 lines 0, 9, 10 and 2 added, 1051 line 2; the points of `ScrPlacements`, below | A fight takes Vollinger's talk after a raise away; Sogg's gives him another man's dialog and asks one who follows to join; Jyheirad's thanks are asked for while he is dead; Bates's raise would reset the count of the Pit fights. | The talk outlasts a fight; Sogg thanks and keeps 1644; the thanks come a second later, once; the flag of Bates's death goes off (ARC-SCRIPT-6956). The lines of 2271 and 2715 hold in both modes: an Original game does not reach them unless it began under Steamwoven. |
+| [R6924-2](../research/ledger/ARC-SCRIPT-6924.md) | `SpokenOutJoachimGreetsAsAlive` | 1912 line 21 and 2 added | Elder Joachim's spirit says its last line (59), and the run goes on into the talk of the living: node 1, or his last line as a living man (44). | The run ends after line 59 (ARC-SCRIPT-6928). |
 
 `ScrSpirits.Installed` names the 15 installed dialog scripts that count as having the death speech flag 0x8 while `SpiritWordsUnheard` is off, so a called spirit says the words they hold for it: 1839, 1855, 1858, 1874, 1886, 2265, 2275, 2277, 2835, 2871, 2872,
 2887 and 3095 (companions), 1072 (Dr. Fenwick) and 1863 (Elder Joachim). A row applies only while the script has its count of lines and the lines that lead to those words. The flag counts in a talk with the spirit only; a script that calls a line of such a
-script on the dead one is refused as before.
+script on the dead one is refused as before. Two more, 2273 (Vollinger) and 2271 (Sogg Mead Mug), count so while `RaiseScriptsMisplaced` is off.
+
+`ScrPlacements.Installed` names three attachment points that run another script than the one that stands there while `RaiseScriptsMisplaced` is off: Vollinger's raise point (2273, beside dying script 2274) runs nothing, Sogg Mead Mug's
+empty dying point (beside dialog 1644) runs 2272, Gilbert Bates's empty raise point (beside dying script 1037) runs 1051. The dispatcher asks the table at the dying and raise points only. Nothing is written into the slot, so a save holds
+what is installed and an older one has the correction too. A row applies only while the script it runs, or leaves out, has its count of lines and the named line.
 
 ## Coverage
 
@@ -137,7 +143,8 @@ script on the dead one is refused as before.
 - [`SchematicProductFixTests`](../../tests/Arcanum.Data.Tests/Fixes/SchematicProductFixTests.cs) (synthetic) and `SchematicRealDataTests` (installed table: only 5040 and 5050 change): DF8 and DF9;
   `QuestScenarioCraftedArachnidRealDataTests` (`RealData`): made in the bag, thrown, it follows and heals the hero in both modes.
 - [`InventoryStockFixTests`](../../tests/Arcanum.Data.Tests/Fixes/InventoryStockFixTests.cs) (synthetic) and `IlluminatedDecoyPaperRealDataTests` (`RealData`): DF10.
-- [`ScrRepairsTests`](../../tests/Arcanum.Scripting.Tests/Scr/ScrRepairsTests.cs) (synthetic, and `RealData`: every row fits its installed script); `QuestScenarioCompanionsAfterDeathRealDataTests` plays the rows of both tables' companions (Virgil, Dante, Waromon, Torian Kel, Loghaire; DF11: Magnus, Raven) in both modes, `QuestScenarioTullaMasteryRealDataTests` the row of 2698 and DF12.
+- [`ScrRepairsTests`](../../tests/Arcanum.Scripting.Tests/Scr/ScrRepairsTests.cs) (synthetic, and `RealData`: every row fits its installed script); `QuestScenarioCompanionsAfterDeathRealDataTests` plays the rows of both tables' companions (Virgil, Dante, Waromon, Torian Kel, Loghaire, Vollinger, Sogg; DF11: Magnus, Raven) in both modes, `QuestScenarioTullaMasteryRealDataTests` the row of 2698 and DF12.
+- [`ScrPlacementsTests`](../../tests/Arcanum.Scripting.Tests/Scr/ScrPlacementsTests.cs) (synthetic, and `RealData`: every row fits its installed script); `QuestScenarioNeverHeardRealDataTests` raises Jyheirad and Bates in both modes, and Vollinger and Sogg as installed.
 - [`ScrSpiritsTests`](../../tests/Arcanum.Scripting.Tests/Scr/ScrSpiritsTests.cs) (synthetic, and `RealData`: every row fits its installed script, which lacks the flag); `QuestScenarioNeverHeardRealDataTests` calls the 15 spirits in both modes.
 
 ## Limits and NOT READY

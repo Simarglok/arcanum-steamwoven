@@ -114,6 +114,8 @@ public sealed class QuestScenarioCompanionsAfterDeathRealDataTests
         new("Gorgoth", "void", 907, 850, 1113, 2872, 17) { Spirit = 16, Counted = true, Before = EndTheBeasts },
         new("Jayna Stiles", Main, 79148, 105635, 2886, 2887, 17) { Spirit = 16 },
         new("Jormund", "qintarra", 2039, 1991, 1381, 3095, 17) { Spirit = 16, Quests = [1081] },
+        new("Vollinger", Main, 79104, 105626, 1650, 2273, 17) { Spirit = 16 }, // as installed his raise is refused and Sogg has no words: QuestScenarioNeverHeardRealDataTests
+        new("Sogg Mead Mug", Main, 90239, 84191, 1644, 2271, 17) { Spirit = 16 },
         new("The dog", Main, 32233, 62469, 2911, 3091, 12) { Spirit = null, Again = 1, Reply = 5, ReplyAgain = 5, Joined = 20, Mark = 2368, MarkComesOff = false, Forced = true, ThanksLater = true },
     ];
 
@@ -287,6 +289,50 @@ public sealed class QuestScenarioCompanionsAfterDeathRealDataTests
         world.EndTalk();
         world.Use.RunDangerPoint(ScrPoint.EnterCombat, npc, null, world.Session.Rules.Scripts);
         Assert.AreEqual(then, Dialog(), "a later fight");
+
+        int Dialog() => world.Use.Slot(new(world.MapNumber, npc), ScrPoint.Dialog)?.Script ?? 0;
+    }
+
+    /// <summary>
+    /// Vollinger raised in the party has a fight that begins before the first talk, and the game is saved and loaded: under Steamwoven the thanks are still said, then he has his own dialog. One who died under the Original rules (or in a save from
+    /// before the repair) can be raised too.
+    /// </summary>
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(RuleMode.Steamwoven)]
+    [DataRow(RuleMode.Original)]
+    public void Vollingers_thanks_outlast_a_fight_and_a_save(RuleMode death)
+    {
+        if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
+        using var world = QuestWorld.Open(root, Main, new CellCoord(79106, 105626), premade: "human-male");
+        world.UseRules(death);
+        world.UseSpells();
+        world.MakeCaster(50);
+        world.NpcsAct = false;
+        world.StartAi();
+        var npc = world.EntityOf(1650);
+        world.Session.RaisedFollowers.Bind(world.Ai.RaisedFacts, world.Ai.RaisedRefused);
+        world.Frames(5);
+        world.AgreeWith(npc);
+        world.Befriend(npc);
+        Assert.IsNull(world.JoinWillingly(npc), "he joins");
+        Assert.IsTrue(world.Slay(npc, null), "dead");
+        if (death == RuleMode.Original)
+        {
+            StringAssert.Contains(world.Raise(npc), "Message:605", "as installed the raise is refused");
+            world.SaveAndLoad();
+            world.UseRules(RuleMode.Steamwoven);
+            world.StartAi();
+            world.Session.RaisedFollowers.Bind(world.Ai.RaisedFacts, world.Ai.RaisedRefused);
+        }
+        Assert.IsNull(world.Raise(npc), "raised");
+        Assert.IsTrue(world.Session.QueryCompanion(npc).LedByPc, "back in the party");
+        world.Use.RunCombatPassPoint(ScrPoint.StartCombat, npc, null, world.Session.Rules.Scripts);
+        Assert.AreEqual(2273, Dialog(), "after the fight began");
+        world.SaveAndLoad();
+        Assert.AreEqual(new QuestHeard(QuestHeardKind.Line, 2273, 17), world.Ask(npc), "the thanks");
+        Assert.AreEqual(1650, Dialog(), "his own dialog");
+        world.Use.RunCombatPassPoint(ScrPoint.StartCombat, npc, null, world.Session.Rules.Scripts);
+        Assert.AreEqual((1650, 1650), (Dialog(), world.Ask(npc).Script), "a later fight");
 
         int Dialog() => world.Use.Slot(new(world.MapNumber, npc), ScrPoint.Dialog)?.Script ?? 0;
     }
