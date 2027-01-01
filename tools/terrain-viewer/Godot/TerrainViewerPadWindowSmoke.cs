@@ -210,9 +210,9 @@ public partial class ViewerToolsApp
                             _startupPictureForSelfTest = new StartupPictureCheck(AreaStartupPicture.Paths(stack), path => AreaStartupPicture.Read(stack, path), 0);
                             if (PlayMovieItems([new MovieItem(0, null, Picture: true)], 0, null, "capture"))
                             {
-                                _startupLoadTask = new TaskCompletionSource().Task; // the picture stays while something loads
+                                _startup.LoadTask = new TaskCompletionSource().Task; // the picture stays while something loads
                                 await Shot("loading");
-                                _startupLoadTask = null; AbortMovies();
+                                _startup.LoadTask = null; AbortMovies();
                             }
                             if (PlayMovies([8], 0, null, "capture")) { await hands.Frames(40); await Shot("movie"); AbortMovies(); }
                             (_startupPictureForSelfTest, _moviesForSelfTest) = (null, false);

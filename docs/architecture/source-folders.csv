@@ -638,6 +638,7 @@ Godot,PortraitHd.cs,Hd
 Godot,QuantityIcons.cs,Interface
 Godot,SelfTestLists.cs,Diagnostics
 Godot,SpellTargeting.cs,Magic
+Godot,StartupCover.cs,Movies
 Godot,Steamwoven*.cs,Hd
 Godot,TerminationSignal.cs,Launcher
 Godot,TerrainCameraController.cs,Rendering
