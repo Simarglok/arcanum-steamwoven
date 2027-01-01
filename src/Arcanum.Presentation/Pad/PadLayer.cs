@@ -123,6 +123,9 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     /// <summary>The element cannot act now. It still takes the focus, so the player can read why.</summary>
     public bool Grey { get; init; }
 
+    /// <summary>It is drawn as strongly as what fades away on its canvas (<see cref="PadMark.Fades"/>).</summary>
+    public bool Fades { get; init; }
+
     /// <summary>A second text at the right edge, in the same size: a price, a number, a key word.</summary>
     public string Detail { get; init; } = string.Empty;
     /// <summary>The button whose sign stands before the text, such as LB at a row of tabs or A at a thing in the world.</summary>

@@ -92,6 +92,9 @@ public sealed class PadStack : IPadLayers
 
     public IPadPage Top => _question ?? (_own.Count > 0 ? _own[^1] : _screen);
 
+    /// <summary>The id of the lowest layer: the screen the game shows.</summary>
+    public string Screen => _screen.Layer.Id;
+
     /// <summary>The layers from the lowest up, as they are drawn.</summary>
     public IReadOnlyList<IPadPage> Layers => _question is null ? [_screen, .. _own] : [_screen, .. _own, _question];
 

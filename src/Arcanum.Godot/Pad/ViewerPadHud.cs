@@ -84,7 +84,8 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
     /// <param name="notice">What stands beside the prompts now.</param>
     /// <param name="look">The size of the text the player chose.</param>
     /// <param name="slots">The slots that stand in view, the same list as long as nothing changed.</param>
-    public void Sync(bool plays, PadStack layers, double seconds, float opacity, string? notice, IReadOnlyList<PadElement> slots, GlyphFamily family, PadLook look)
+    /// <param name="fading">How strongly the empty ones of them are drawn.</param>
+    public void Sync(bool plays, PadStack layers, double seconds, float opacity, string? notice, IReadOnlyList<PadElement> slots, double fading, GlyphFamily family, PadLook look)
     {
         _seconds = seconds;
         if (!plays) _asideUntil = double.NegativeInfinity;
@@ -104,7 +105,7 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
             var facts = PadHudFacts.Read(session, client.HeroCounter(session), client.BarLights, client.HudCompanions(session), client.CombatantName, client.SpellName);
             Canvas.ShowHud(measure => Elements = [.. Values = facts is null ? [] : PadHud.Elements(facts, _messages.Shown, measure, look), .. slots], family, look);
         }
-        Canvas.Stand(opacity);
+        Canvas.Stand(opacity, (float)fading);
     }
 
     /// <summary>A key that works on the strips was pressed: they are back at once, before the keyboard counts as the device in hand.</summary>
