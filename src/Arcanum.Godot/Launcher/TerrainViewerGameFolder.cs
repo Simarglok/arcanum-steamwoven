@@ -83,7 +83,7 @@ public partial class TerrainViewerApp
         {
             var read = LauncherSettingsRead();
             ApplyStoredWindowMode(read.Settings.Display);
-            var startup = GameFolderStartup.Resolve(read.Settings, _launcherPlatformForSelfTest ?? GameFolderPlatform.Current());
+            var startup = GameFolderStartup.Resolve(read.Settings, GameMachine());
             if (startup.StoredCheck is { } stored) PrintGameFolder("stored", stored);
             foreach (var check in startup.Detection?.Checked ?? []) PrintGameFolder("candidate", check);
             if (startup.SettingsChanged)
@@ -128,19 +128,28 @@ public partial class TerrainViewerApp
         }
     }
 
+    /// <summary>Where this machine keeps installed games.</summary>
+    private GameFolderPlatform GameMachine() => _launcherPlatformForSelfTest ?? GameFolderPlatform.Current();
+
     private void OpenLauncher(LauncherScreen screen)
     {
         _launcher = screen;
         screen.SetWindowMode(_launcherSettings.Display.WindowMode, _launcherSettings.Display.Kind); // F11 works before the screen opens too
         if (_launcherPanel is null)
         {
-            _launcherPanel = new LauncherPanel { Pad = () => _pad.Controllers is { Device: Arcanum.Input.ActiveDevice.Pad } pad ? pad.PadFamily : null }; AddChild(_launcherPanel);
+            _launcherPanel = new LauncherPanel { OnLinux = GameMachine().Kind == GameFolderPlatformKind.Linux, Pad = () => _pad.Controllers is { Device: Arcanum.Input.ActiveDevice.Pad } pad ? pad.PadFamily : null }; AddChild(_launcherPanel);
             _launcherPanel.CandidateRequested += index => LauncherChange(launcher => launcher.UseCandidate(index));
             _launcherPanel.FolderChosen += path => LauncherChange(launcher =>
             {
                 var check = GameFolderLocator.Choose(path);
                 PrintGameFolder("chosen", check);
                 launcher.UseFolder(check);
+            });
+            _launcherPanel.LookAgainRequested += () => LauncherChange(launcher =>
+            {
+                var found = GameFolderLocator.Detect(GameMachine());
+                foreach (var check in found.Checked) PrintGameFolder("candidate", check);
+                launcher.LookedAgain(found);
             });
             LauncherKeptChoices.Attach(_launcherPanel, LauncherSettingsPath(), change => _launcherSettings = change(_launcherSettings), LauncherChange);
             _launcherPanel._fonts.Asked += LauncherChange;

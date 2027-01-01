@@ -89,7 +89,7 @@ public sealed class LauncherUpdateScreen(ViewerBuildInfo running, LauncherUpdate
         (State, Build) = (place.Status == LauncherUpdatePlaceStatus.Ready ? LauncherUpdateState.Offered : LauncherUpdateState.Blocked, build);
         if (State == LauncherUpdateState.Blocked)
             Say(place.Status == LauncherUpdatePlaceStatus.Renamed
-                ? $"The program was renamed to {place.Program}, so it cannot update itself. Give it its name {LauncherUpdateExchange.Product}.exe back (and the .pck file beside it), or install the new build by hand."
+                ? $"The program was renamed to {place.Program}, so it cannot update itself. Give it its name {place.PackagedProgram} back (and the .pck file beside it), or install the new build by hand."
                 : "macOS runs this app from a hidden read-only copy, so it cannot update itself there. Quit, move Arcanum Steamwoven to the Applications folder and start it from there.", problem: true);
     }
 
@@ -136,7 +136,7 @@ public sealed class LauncherUpdateScreen(ViewerBuildInfo running, LauncherUpdate
         LauncherUpdateStatus.ForeignAddress => "The download led to an address that is not GitHub's, so it was refused. Nothing was changed.",
         LauncherUpdateStatus.NoSpace => $"There is not enough free space for the new build: about {Megabytes(Package!.Bytes * 5)} MB are needed. Nothing was changed.",
         _ => $"The game cannot write into its folder ({place.Folder}). Nothing was changed. Move the game to a folder of your own, for example "
-             + (place.System == LauncherUpdateSystem.WindowsX64 ? @"C:\Games" : "Applications in your home folder") + ", or install the new build by hand.",
+             + place.System switch { LauncherUpdateSystem.WindowsX64 => @"C:\Games", LauncherUpdateSystem.LinuxX64 => "Games in your home folder", _ => "Applications in your home folder" } + ", or install the new build by hand.",
     };
 
     private void Say(string message, bool problem) => (Message, MessageIsProblem) = (message, problem);

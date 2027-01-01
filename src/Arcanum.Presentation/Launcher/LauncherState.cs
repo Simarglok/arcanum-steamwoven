@@ -36,5 +36,8 @@ public sealed record LauncherState(LauncherScreen Screen, AreaGameSettings Game)
     /// <summary>The launcher's own list of folders while it is open.</summary>
     public LauncherFolderList? Folders { get; init; }
 
+    /// <summary>SteamOS or another Linux: the game is installed there by Steam itself, by Heroic or Lutris, so the steps with Steam's console are not offered. (ARC-DEV-7040)</summary>
+    public bool Linux { get; init; }
+
     internal bool WithKeys => Hand is LauncherHand.Keys or LauncherHand.Mouse;
 }
