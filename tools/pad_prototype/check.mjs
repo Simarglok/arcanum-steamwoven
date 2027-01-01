@@ -110,6 +110,9 @@ async function plates() {
     const at = t => { const L = new S.Loop(); L.seek(t); L.tracks.id = 'plates' + t; D.side = D.wayAt = null; q = []; D.frame(c, t, L.tracks, L.state, still); return q; }, L = new S.Loop(); L.tracks.id = 'run'; let differ = 0, n = 0; D.wayAt = null;
     for (const t of [4100, 4300, 5100]) { const [a, b] = at(t).slice(-2); gaps.push(Math.max(Math.max(a[0], b[0]) - Math.min(a[0] + a[2], b[0] + b[2]), Math.max(a[1], b[1]) - Math.min(a[1] + a[3], b[1] + b[3]))); }
     for (let t = 1000; t < 9000; t += 40) { L.seek(t); q = []; D.frame(c, t, L.tracks, L.state, still); const run = JSON.stringify(q), k = D.wayAt; n++; if (run !== JSON.stringify(at(t))) differ++; D.wayAt = k; } D.plate = f; return { gaps, differ, n }; })()`);
+  const lit = await page.run(`(() => { const D = proto.draw, P = CanvasRenderingContext2D.prototype, draw = P.drawImage, c = document.createElement('canvas'), out = []; c.width = 640; c.height = 360; let n; P.drawImage = function (i, ...a) { for (const q of ['off', 'left', 'plan', 'short']) if (i === D.art['wood.bead.' + q]) n[q] = (n[q] || 0) + 1; return draw.call(this, i, ...a); };
+    for (const points of ['38', '38b']) for (const t of [13500, 4700, 18400]) { n = {}; proto.view.example(c, t, { ...proto.st, theme: 'wood', motion: 'off', points }); out.push([n.off, n.left || 0, n.plan || 0, n.short || 0].join(' ')); } P.drawImage = draw; return out.join(', '); })()`);
+  if (lit !== '20 3 4 0, 20 0 7 2, 20 3 0 0, 7 3 4 0, 9 0 7 2, 7 3 0 0') fault('the lamps of the points, places left planned short, with points left, two short, on another\'s turn: ' + lit);
   if (r.gaps.some(g => g < 0)) fault('the plates of a way beyond the points overlap: ' + r.gaps.join()); if (r.differ) fault(`${r.differ} of ${r.n} moments place the plates otherwise than the running example`);
   return `${r.n} moments placed the same, gaps ${r.gaps.join(', ')}`;
 }
@@ -122,7 +125,7 @@ const PROBE = `PadPrototype.page({
     ui.page(); ui.layer('page', () => {
       ui.tabs('logbook'); ui.parts(['Quests', 'Rumours and notes', 'People'], s.part, i => s.part = i);
       ui.list('quest', 96, 208, 700, 730, s.part === 2 ? [] : Array.from({ length: 30 }, (_, i) => ({ id: i, label: 'A rather long name of a quest that has to be cut, number ' + i, off: i % 7 === 3, right: i + ' days' })));
-      ui.panel(900, 208, 500, 400, 'Details'); ui.lines('Words that are broken into lines because they are longer than the panel is wide.', 930, 280, 440); ui.bar(930, 480, 400, .7, 'health'); ui.bar(930, 510, 400, .4, 'fatigue'); ui.bar(930, 540, 400, .4, 'accent'); ['on', 'off', 'left', 'plan', 'short'].forEach((q, i) => ui.lamp(930 + i * 30, 560, q)); ui.rule(930, 470, 400); ui.plate(900, 630, 240, 44); ui.text('12 of 30', 918, 652);
+      ui.panel(900, 208, 500, 400, 'Details'); ui.lines('Words that are broken into lines because they are longer than the panel is wide.', 930, 280, 440); ui.bar(930, 480, 400, .7, 'health'); ui.bar(930, 510, 400, .4, 'fatigue'); ui.bar(930, 540, 400, .4, 'accent'); ui.lamp(930, 560); ui.lamp(960, 560, false); ['left', 'plan', 'short', 'off'].forEach((q, i) => ui.bead(990 + i * 26, 563, q)); ui.rule(930, 470, 400); ui.plate(900, 630, 240, 44); ui.text('12 of 30', 918, 652);
       ui.grid(1440, 208, 6, 8); if (!s.gone) ui.thing('sword', 1440, 208, 61, 183, 'Sword'); ui.thing('coins', 1562, 269, 122, 122, 'Coins', { count: 120, press: () => s.gone = true }); ui.thing('off', 1440, 452, 122, 61, 'Key', { off: true }); ['D', 'Dup', 'Ddown', 'Dleft', 'Dright', 'View', 'Menu', 'LT', 'LS'].reduce((x, b) => x + ui.sign(b, x, 800, { off: b === 'LT' }) + 8, 1440);
       ui.prompts([['A', 'Read'], ['X', 'Sort', { held: ui.held('X') }], ['Y', 'Mark', { off: true }], ['B', 'Back']]);
     });

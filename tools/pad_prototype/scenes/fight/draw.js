@@ -584,13 +584,13 @@ class Draw {
     const few = (finish(this.st.order) || D.usual) === 'b', Q = D.picture, Z = D.small, glow = this.motion === 'full' ? mix(T.faces.litFrom, 1, lamp) : 1;
     if (n === 36) {
       const names = k.names.map((q, i) => i || !mine ? q : 'Your turn'), wide = (q, i) => Math.ceil(this.wide(c, q, D.text, i ? 560 : 750));
-      const w = names.map((q, i) => i ? D.pad + Z.number + (few ? 4 : Z.size + Z.gap) + wide(q, i) + D.pad : Q.at + Q.size + Q.gap + D.lampWidth + 7 + wide(q, i) + D.pad), sum = w.reduce((a, b) => a + b, 0) + D.gap * 3; let x = Math.round(640 - sum / 2);
+      const w = names.map((q, i) => i ? D.pad + Z.number + (few ? 4 : Z.size + Z.gap) + wide(q, i) + D.pad : Q.at + Q.size + Q.gap + wide(q, i) + D.pad), sum = w.reduce((a, b) => a + b, 0) + D.gap * 3; let x = Math.round(640 - sum / 2);
       this.edgeBoxes.push([x - 6, D.y - 4, w[0] + 12, D.firstHeight + 8], [x + w[0], D.y - 4, sum - w[0] + 6, D.height + 8]); if (dry) return;
       names.forEach((q, i) => {
         this.plate(c, x + moved * D.slide, D.y, w[i], i ? D.height : D.firstHeight);
         if (!i) {
-          const a = x + Q.at + Q.size + Q.gap, y = D.y + D.lampAt; this.face(c, x + Q.at, D.y + Q.at, Q.size, k.who[0], glow); c.drawImage(this.art[this.theme + '.lamp.off'], a, y, D.lampWidth, D.lampHeight); this.group(c, mix(D.lampFrom, 1, lamp), () => c.drawImage(this.art[this.theme + '.lamp'], a, y, D.lampWidth, D.lampHeight));
-          this.line(c, a + 1, D.y + D.lineAt, x + w[0] - D.pad, D.y + D.lineAt, 'gold', D.line, mix(D.lampFrom, 1, lamp)); this.text(c, q, a + D.lampWidth + 7, D.y + D.firstTextAt, D.text, 'gold', 750);
+          const a = x + Q.at + Q.size + Q.gap; this.face(c, x + Q.at, D.y + Q.at, Q.size, k.who[0], glow);
+          this.line(c, a, D.y + D.lineAt, x + w[0] - D.pad, D.y + D.lineAt, 'gold', D.line, mix(D.lineFrom, 1, lamp)); this.text(c, q, a, D.y + D.firstTextAt, D.text, 'gold', 750);
         } else {
           this.text(c, i + 1 + '', x + D.pad, D.y + D.textAt, D.text, 'dim', 560); const a = x + D.pad + Z.number; if (!few) this.face(c, a, D.y + Z.at, Z.size, k.who[i]); this.text(c, q, a + (few ? 4 : Z.size + Z.gap), D.y + D.textAt, D.text, 'cream', 560);
         }
@@ -604,33 +604,29 @@ class Draw {
       [1, 2, 3].forEach(i => { this.text(c, i === 1 ? 'Next' : i + 1 + '', D.x + 14, y + D.rows[i], D.text - 1, 'dim', 600); if (!few) this.face(c, r - Z.size, y + D.rows[i] - Z.size / 2, Z.size, k.who[i]); this.text(c, k.names[i], r - (few ? 0 : Z.size + Z.gap), y + D.rows[i], D.text, 'cream', 600, 'right'); });
     }
   }
-  // Where the lamps of the points stand: closer when there are many, and then in groups of five.
-  row(D, all) { const P = T.points, L = P[38], gap = all >= L.groupFrom ? L.groupGap : 0, room = D.width - 2 * L.margin + 3 - gap * (Math.ceil(all / L.group) - 1), step = Math.min(L.step, room / all); return { at: j => L.margin + j * step + gap * Math.floor(j / L.group), thin: Math.min(1, step / L.step) }; }
-  // The lamps that run while another one acts: three of twenty, seven apart.
-  running() { const O = T.points.others, i = this.motion === 'full' ? Math.floor(this.t / O.step) % O.lamps : 0; return [i, (i + O.apart) % O.lamps, (i - O.apart + O.lamps) % O.lamps]; }
+  // The lamps that run while another one acts: three of twenty, seven apart, and as even over fewer.
+  running(all) { const O = T.points.others, i = this.motion === 'full' ? Math.floor(this.t / O.step) % all : 0, apart = Math.max(1, Math.round(O.apart * all / O.lamps)); return [i, (i + apart) % all, (i - apart + all) % all]; }
   points(c, dry) {
-    const n = num(this.st.points), P = T.points, D = P[n], V = T.vitals, x = V.x, y = V.y - 6 - D.height; this.edgeBoxes.push([x - 6, V.y - 4, V.width + 12, 2 * V.height + V.gap + 8]); const o = this.open('points', D); this.edgeBoxes.push([x - 6, y - 6, D.width + 12, D.height + 12]); if (dry || !o) return;
+    const n = num(this.st.points), P = T.points, D = n === 38 ? { ...P[38], ...P[38][finish(this.st.points) || P[38].usual] } : P[n], V = T.vitals, x = V.x, y = V.y - 6 - D.height; this.edgeBoxes.push([x - 6, V.y - 4, V.width + 12, 2 * V.height + V.gap + 8]); const o = this.open('points', D); this.edgeBoxes.push([x - 6, y - 6, D.width + 12, D.height + 12]); if (dry || !o) return;
     const [k, p, alpha] = o, was = p.track.before, before = was && !was.other ? was : null, fade = p.change < 1 ? 1 - p.change : 0, W = T.words;
     const sum = k.other ? k.other + ' ' + P.others.word : k.items.length ? k.items.map(i => i.join('  ')).join('   ') : 'Action points', rest = k.other ? '' : k.missing ? k.missing + ' AP short' : k.left + ' AP left', restCol = k.missing ? W.short : 'cream';
     this.group(c, alpha, () => {
       this.plate(c, x, y, D.width, D.height);
       if (n === 38) {
-        const N = D.pictures, X = D.thread, lw = D.lampWidth, lh = D.lampHeight, all = k.other ? P.others.lamps : Math.min(Math.max(k.most, k.have + k.missing), P.most), { at, thin } = this.row(D, all), run = k.other ? this.running() : [];
+        const N = D.pictures, own = D.width === P[38].b.width, all = own ? Math.min(k.other ? k.most : Math.max(k.most, k.have + k.missing), P.most) : P.most, run = k.other ? this.running(all) : [];
         this.text(c, sum, x + 15, y + D.textAt, D.text, 'cream', 600); if (rest) this.text(c, rest, x + D.width - 15, y + D.textAt, D.rest, restCol, 740, 'right');
-        const y0 = y + D.lampsAt, lamp = (q, j) => c.drawImage(this.art[this.theme + '.' + q], x + at(j), y0, lw * thin, lh), halo = (q, j, a) => { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= a; c.drawImage(this.art[this.theme + '.' + q], x + at(j) - N.room * thin, y0 - N.room, (lw + 2 * N.room) * thin, lh + 2 * N.room); c.restore(); };
+        const gaps = Math.ceil(all / D.group) - 1, long = (all - 1) * D.step + D.lamp + gaps * D.groupGap, z = Math.min(1, (D.width - 2 * D.margin) / (long + 2 * D.end)), d = D.lamp * z, left = x + (D.width - long * z) / 2, my = y + D.lampsAt, at = j => left + (j * D.step + Math.floor(j / D.group) * D.groupGap) * z;
+        const pic = (q, X, w, h) => c.drawImage(this.art[this.theme + '.' + q], X, my - h / 2, w, h), lamp = (q, j) => pic(q, at(j), d, d), halo = (q, j, a) => { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= a; pic(q, at(j) - d / 2, 2 * d, 2 * d); c.restore(); };
+        pic(N.rod, left, long * z, d); for (const side of [1, -1]) { c.save(); c.translate(x + D.width / 2, 0); c.scale(side, 1); pic(N.end, -long * z / 2 - D.end * z, D.end * z, D.end * z); c.restore(); }
+        for (let j = 1; j < all; j++) { const wide = j % D.group === 0, w = d * (wide ? .5 : .25); pic(wide ? N.cross : N.joint, (at(j - 1) + d + at(j) - w) / 2, w, d); }
         const on = mix(D.glowFrom, 1, p.on), lit = (j, a) => { this.group(c, a, () => lamp(N.left, j)); halo(N.leftHalo, j, D.leftHaloOpacity * a); };
         for (let j = 0; j < all; j++) {
-          const full = k.other ? run.includes(j) : j < k.left, will = !k.other && !full && j < k.have, short = !k.other && j >= k.have && j < k.have + k.missing;
-          if (short) { this.group(c, on, () => lamp(N.missing, j)); halo(N.missingHalo, j, D.missingHaloOpacity * on); continue; }
-          this.group(c, full || will ? 1 : D.spent[this.theme], () => lamp(N.off, j));
-          if (full) lit(j, on);
-          else {
-            if (will) { lamp(N.planned, j); this.at(c, x + at(j), y0, () => { this.stroke(c, X.path, X.glow, X.glowWidth, X.glowOpacity); this.stroke(c, X.path, X.colour, X.width, X.opacity); }, thin, 1); }
-            if (fade && before && j < before.left) lit(j, fade);
-          }
+          const full = k.other ? run.includes(j) : j < k.left, will = !k.other && !full && j < k.have, short = !k.other && j >= k.have && j < k.have + k.missing; lamp(N.off, j);
+          if (short) { this.group(c, on, () => lamp(N.missing, j)); halo(N.missingHalo, j, D.missingHaloOpacity * on); } else if (full) lit(j, on);
+          else { if (will) lamp(N.planned, j); if (fade && before && j < before.left) lit(j, fade); }
         }
       } else if (k.other) {
-        this.text(c, sum, x + D.width / 2, y + 22, 18, 'cream', 600, 'center'); const K = D.tick, { at } = this.row(D, P.others.lamps), run = this.running();
+        this.text(c, sum, x + D.width / 2, y + 22, 18, 'cream', 600, 'center'); const K = D.tick, at = j => K.margin + j * K.step + K.groupGap * Math.floor(j / K.group), run = this.running(P.others.lamps);
         for (let j = 0; j < P.others.lamps; j++) { c.fillStyle = run.includes(j) ? P.colours.left : K.off; c.fillRect(x + at(j), y + K.at, K.width, K.height); }
       } else {
         const [wx, wy, ww, wh] = D.window, X = x + wx, Y = y + wy, light = k.missing ? P.colours.missing : P.colours.left, out = !k.missing && !k.left; this.text(c, k.have + '', x + 30, y + 30, D.number, 'cream', 700, 'center'); this.line(c, x + 52, y + 10, x + 52, y + 50, 'brass', 1);

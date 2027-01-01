@@ -2,9 +2,10 @@
 
 A part lies in `proposed/` while the prototype tries it; when the kit (assets/pad-kit) has taken it over, it goes from here. For each theme:
   tube.off, tube, tube.halo                     the experience, colours of arts 773 to 782
-  lamp.left (+ .halo), lamp.plan, lamp.short (+ .halo)   the points of a turn: left (art 295), what the plan takes (296), what it lacks (315, hollow)
-  lamp                                          the lamp of the one who acts, in the accent of the theme
-Drawn from numbers and the kit's own `lamp`, `lamp.off`, `long.off`; no pixel of the original is used, only its colours. Needs Pillow, NumPy and SciPy.
+  bead.off, bead.left (+ .halo), bead.plan, bead.short (+ .halo)   the points of a turn, round glass in a brass socket: spent or not there, left (colour of art 295), what the plan takes (296), what it lacks (315)
+  rod, rod.joint, rod.cross, rod.end            the brass rod the beads sit on, what joins two of them, what parts two groups of five, and its left end (the right one is its mirror)
+  lamp                                          a lamp that is on, in the accent of the theme
+The tubes and the lamp are drawn from the kit's own `long.off` and `lamp`, the beads and the rod from numbers alone; no pixel of the original is used, only its colours. Needs Pillow, NumPy and SciPy.
 Usage: python3 tools/pad_prototype/library/lamps.py [OUT FOLDER]
 """
 from __future__ import annotations
@@ -21,14 +22,10 @@ KIT = HERE.parents[2] / "assets/pad-kit/themes"
 SIZE = {"long": (113, 16), "lamp": (20, 30)}  # units on the screen
 ROOM = 12  # units of room for a halo on each side
 # The glass in a housing, in pixels: left, top, right, bottom, cut corner.
-GLASS = {("wood", "long"): (27, 14, 141, 33, 0), ("glass", "long"): (14, 14, 153, 33, 6), ("wood", "lamp"): (13, 16, 34, 54, 0), ("glass", "lamp"): (10, 8, 37, 62, 6)}
+GLASS = {("wood", "long"): (27, 14, 141, 33, 0), ("glass", "long"): (14, 14, 153, 33, 6), ("wood", "lamp"): (13, 16, 34, 54, 0)}
 # Colours across a tube: place, colour.
 RED = [(0, "#8c1611"), (.12, "#c81c13"), (.22, "#ff1010"), (.31, "#ff5151"), (.37, "#ffb4a8"), (.47, "#ffb4a8"), (.54, "#ff5151"), (.64, "#ff0f0f"), (.78, "#e00000"), (.90, "#a80000"), (1, "#6b0800")]
 DARK = [(0, "#1c0c0a"), (.25, "#3a1715"), (.38, "#6e4040"), (.48, "#4a201e"), (.75, "#2c0f0e"), (1, "#120706")]
-GREEN = [(0, "#004b00"), (.10, "#009100"), (.30, "#00de00"), (.50, "#00f600"), (.68, "#00e000"), (.86, "#00a800"), (1, "#005c00")]
-AMBER = [(0, "#2c1206"), (.15, "#5b280a"), (.35, "#8a3c0f"), (.50, "#ac4b13"), (.66, "#8a3c0f"), (.88, "#50250a"), (1, "#281005")]
-
-
 def colour(text: str) -> np.ndarray:
     return np.array([int(text[i:i + 2], 16) for i in (1, 3, 5)], float)
 
@@ -84,17 +81,6 @@ class Housing:
         out[..., :3] = out[..., :3] * (1 - self.soft * body) + light * self.soft * body
         return picture(out)
 
-    def hollow(self) -> tuple[Image.Image, np.ndarray]:
-        """Only the outline of the lamp, in red."""
-        depth = np.where(self.solid, ndimage.distance_transform_edt(np.pad(self.solid, 4))[4:-4, 4:-4], 0)
-        line = depth.clip(0, 1) * ((6.2 - depth) / 1.2).clip(0, 1)
-        out = np.zeros_like(self.off)
-        out[..., :3] = np.where((depth < 4.4)[..., None], colour("#fa0000"), colour("#b60000"))
-        out[..., :3] = np.where(((depth > 2.2) & (depth < 4.0))[..., None], colour("#ff4a40"), out[..., :3])
-        out[..., 3] = 255 * line
-        out[self.solid & (line < .5)] = [14, 4, 3, 150]
-        return picture(out), line
-
 
 def toned(theme: str, deep: str, middle: str, light: str, low: float, more: float, by_box: bool) -> Image.Image:
     """The kit's lit lamp with its light in other colours; the metal around it stays."""
@@ -117,16 +103,102 @@ def toned(theme: str, deep: str, middle: str, light: str, low: float, more: floa
     return picture(out)
 
 
+BEAD, FINE = 48, 6  # pixels of a bead's picture, and how much finer it is drawn
+RADIUS = 23.  # of the socket, in pixels of the picture
+# Glass by its state: the deep colour at the rim, the body, the light inside, and how strong the shine at the upper left is.
+GLASS_OF = {"off": ("#061008", "#123420", "#2f6b42", .50), "left": ("#008a00", "#00de00", "#2ff51e", .55), "plan": ("#4a1d06", "#a24712", "#b85a20", .24), "short": ("#8e0505", "#f01414", "#ff4030", .50)}
+# Brass: deep, middle, light; the share of the radius that is glass, unlit and lit (a lit lamp fills its socket).
+BRASS = {"wood": (("#2a1607", "#a06f34", "#f0cb86"), .70, .90), "glass": (("#15100a", "#8a6a3a", "#dcc08a"), .80, .92)}
+
+
+def brass(theme: str, light: np.ndarray, grain: np.ndarray) -> np.ndarray:
+    """Turned brass: `light` from 0 to 1, with fine scratches of the lathe."""
+    return ramp([(0, BRASS[theme][0][0]), (.52, BRASS[theme][0][1]), (1, BRASS[theme][0][2])], (light + grain).clip(0, 1))
+
+
+def smaller(values: np.ndarray, alpha: np.ndarray) -> Image.Image:
+    """From the fine drawing to the picture, without dark seams at the edge."""
+    high, wide = alpha.shape
+    box = lambda a: a.reshape(high // FINE, FINE, wide // FINE, FINE, -1).mean((1, 3))
+    share = box(alpha[..., None])
+    return picture(np.concatenate([box(values * alpha[..., None]) / share.clip(1e-6), share * 255], -1))
+
+
+def bead(theme: str, state: str) -> Image.Image:
+    size = BEAD * FINE
+    rows, columns = (np.mgrid[0:size, 0:size] + .5) / FINE - BEAD / 2
+    far, turn = np.hypot(columns, rows), np.arctan2(rows, columns)
+    deep, body, inside, shine = GLASS_OF[state]
+    lens = RADIUS * BRASS[theme][1 if state == "off" else 2]
+    # the socket: a round bar bent to a ring, lit from the upper left
+    wide = RADIUS - lens
+    across = ((far - lens) / wide).clip(0, 1) * 2 - 1
+    facing = -(np.cos(turn) + np.sin(turn)) / np.sqrt(2)
+    grain = .05 * np.sin(far * 5.5) + .035 * np.sin(turn * 47 + far)
+    metal = brass(theme, .44 + .46 * across * facing + .20 * np.sqrt(1 - across ** 2), grain)
+    metal *= (1 - .75 * (1 - (far - lens) / 1.3).clip(0, 1))[..., None]  # the dark seam where the glass is set in
+    # the glass: a shallow lens; its rim is thick and deep in colour, the light gathers at the side away from the lamp of the room
+    near = (far / lens).clip(0, 1)
+    x, y = columns / lens, rows / lens
+    pool = np.exp(-(((x - .26) ** 2 + (y - .30) ** 2) / .20))
+    glass = ramp([(0, body), (.62, body), (.86, deep), (1, deep)], near)
+    glass = glass + (colour(inside) - glass) * (pool * (.85 if state == "off" else .75))[..., None]
+    # the shine: a short bent stroke along the upper left, and a fine one opposite
+    bow = np.exp(-((near - .66) / .085) ** 2) * np.exp(-(((turn + 2.36) + np.pi) % (2 * np.pi) - np.pi) ** 2 / .22)
+    low = np.exp(-((near - .84) / .05) ** 2) * np.exp(-((turn - .80) / .42) ** 2)
+    light = (shine * bow + .30 * shine * low).clip(0, 1)[..., None]
+    glass = glass + (colour("#f4fff0") - glass) * light
+    share = ((lens - far) * 1.6 + .5).clip(0, 1)[..., None]
+    return smaller(metal * (1 - share) + glass * share, (far <= RADIUS).astype(float))
+
+
+def glow(light: str) -> Image.Image:
+    """The light around a bead, twice as wide as the bead; drawn added to what lies under it."""
+    size = BEAD * 2
+    rows, columns = np.mgrid[0:size, 0:size] + .5 - size / 2
+    far = np.hypot(rows, columns)
+    out = np.zeros((size, size, 4))
+    out[..., :3], out[..., 3] = colour(light), 255 * (.85 * np.exp(-((far - RADIUS * .7).clip(0, None) / 9.5) ** 1.3) * ((size / 2 - far) / 8).clip(0, 1))
+    return picture(out)
+
+
+def turned(theme: str, wide: int, high: int, profile: list[tuple[float, float]], ball: tuple[float, float, float] | None = None) -> Image.Image:
+    """A piece turned on a lathe, lying along the rod. profile: place along it, half its height, in pixels; ball: x, y from the middle and radius of a stud above and below."""
+    rows, columns = (np.mgrid[0:high * FINE, 0:wide * FINE] + .5) / FINE
+    rows -= high / 2
+    half = np.interp(columns, [a for a, _ in profile], [b for _, b in profile])
+    slope = np.gradient(half, 1 / FINE, axis=1).clip(-1.2, 1.2)
+    at = (rows / half.clip(.01)).clip(-1, 1)
+    light = .46 - .34 * at + .34 * np.exp(-((at + .38) / .24) ** 2) + .16 * slope
+    values, alpha = brass(theme, light, .05 * np.sin(columns * 4.1)), (np.abs(rows) <= half).astype(float)
+    if ball:
+        for side in (-1, 1):
+            x, y = (columns - ball[0]) / ball[2], (rows - side * ball[1]) / ball[2]
+            inside = x ** 2 + y ** 2 <= 1
+            lit = .42 - .36 * (x + y) / np.sqrt(2) + .55 * np.exp(-((x + .35) ** 2 + (y + .35) ** 2) / .08)
+            values, alpha = np.where(inside[..., None], brass(theme, lit, 0 * lit), values), np.maximum(alpha, inside)
+    return smaller(values, alpha)
+
+
+def rod(theme: str) -> dict[str, Image.Image]:
+    thin = 3.2 if theme == "wood" else 2.2
+    k = 1. if theme == "wood" else .8
+    return {
+        "rod": turned(theme, 12, 48, [(0, thin), (12, thin)]),
+        "rod.joint": turned(theme, 12, 48, [(0, thin), (2, thin), (3, 6.5 * k), (9, 6.5 * k), (10, thin), (12, thin)]),
+        "rod.cross": turned(theme, 24, 48, [(0, thin), (3, thin), (4, 7 * k), (8, 7 * k), (8.6, 18 * k), (15.4, 18 * k), (16, 7 * k), (20, 7 * k), (21, thin), (24, thin)]),
+        "rod.end": turned(theme, 48, 48, [(0, 1.5), (3, 3.5 * k), (10, 3.5 * k), (13, 8 * k), (17, 10 * k), (34, 10 * k), (38, 8 * k), (41, thin), (48, thin)], (25.5, 18.5, 4.4 * k)),
+    }
+
+
 def lamps() -> dict[str, Image.Image]:
     made = {"wood.lamp": toned("wood", "#8a5a1c", "#f2d28a", "#fff6d8", 0, 1, True), "glass.lamp": toned("glass", "#1c5480", "#70bae8", "#e8f7ff", .10, .66, False)}
     for theme in ("wood", "glass"):
-        tube, lamp = Housing(theme, "long"), Housing(theme, "lamp")
-        hollow, line = lamp.hollow()
-        made |= {
-            f"{theme}.tube.off": tube.lit(DARK, .8, 1., .5), f"{theme}.tube": tube.lit(RED), f"{theme}.tube.halo": halo(tube.glass * 1., "long", "#ff1408", [(1.8, .60), (4.0, 1.1)], 1.1),
-            f"{theme}.lamp.left": lamp.lit(GREEN), f"{theme}.lamp.left.halo": halo(lamp.glass * 1., "lamp", "#18e010", [(1.4, .5), (3.2, .5)], .55),
-            f"{theme}.lamp.plan": lamp.lit(AMBER, .7, .80, .5), f"{theme}.lamp.short": hollow, f"{theme}.lamp.short.halo": halo(line, "lamp", "#ff1408", [(1.5, .8)], .55),
-        }
+        tube = Housing(theme, "long")
+        made |= {f"{theme}.tube.off": tube.lit(DARK, .8, 1., .5), f"{theme}.tube": tube.lit(RED), f"{theme}.tube.halo": halo(tube.glass * 1., "long", "#ff1408", [(1.8, .60), (4.0, 1.1)], 1.1)}
+        made |= {f"{theme}.bead.{state}": bead(theme, state) for state in GLASS_OF}
+        made |= {f"{theme}.bead.left.halo": glow("#18e010"), f"{theme}.bead.short.halo": glow("#ff1408")}
+        made |= {f"{theme}.{name}": image for name, image in rod(theme).items()}
     return made
 
 

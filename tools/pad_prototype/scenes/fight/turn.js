@@ -117,7 +117,7 @@ const whoAt = (s, c) => Object.keys(s.cells).find(w => same(s.cells[w], c)) || n
 function snapshot(s) {
   const first = turns.indexOf(s.turn), order = turns.slice(0, shownTurns).map((_, i) => turns[(first + i) % turns.length]);
   const snap = { cells: s.cells, cursor: s.cursor, command: s.command, order: { key: s.turn, who: order, names: order.map(w => people[w].name) }, points: null, reach: null, way: null, target: null, area: null, spell: null, shot: null, note: null, can: false, word: '' };
-  if (s.turn !== 'hero') { snap.points = { key: 'other', other: people[s.turn].name }; return snap; }
+  if (s.turn !== 'hero') { snap.points = { key: 'other', other: people[s.turn].name, most }; return snap; }
   const hero = s.cells.hero, taken = new Set(Object.entries(s.cells).filter(([w]) => w !== 'hero').map(([, c]) => key(c)));
   // What the turn has, what the step or blow takes, and what is missing when the plan costs more than there is. `sum`: what is paid in the end; a plan that is too dear shows its whole cost in `items`.
   const spend = (items, plan = items) => { const add = l => l.reduce((a, i) => a + i[1], 0), cost = add(plan), missing = Math.max(0, cost - s.points); snap.points = { key: s.points + ':' + plan.join(), most, have: s.points, items: plan, sum: add(items), missing, left: Math.max(0, s.points - cost) }; };

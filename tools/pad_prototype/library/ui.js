@@ -136,8 +136,10 @@ class Ui {
     const rows = PP.bars[role], q = w * clamp(part); if (!rows) { this.part('trough', x, y, w, h); if (q > 0) this.part('fill', x, y, q, h, this.role(role)); return; }
     this.paint(c => { const lay = (L, n) => L.forEach((col, i) => { c.fillStyle = col; c.fillRect(x, y + h * i / L.length, n, h / L.length + .3); }); c.fillStyle = this.role('frame'); c.globalAlpha = .7; c.fillRect(x - 1, y - 1, w + 2, h + 2); c.globalAlpha = 1; lay(rows.trough, w); if (q > 0) lay(rows.rows, q); });
   }
-  // state: on (the one who acts, a choice), off, left, plan, short (the points of a turn)
-  lamp(x, y, state = 'on', w = 20, h = 30) { this.paint(c => { const A = n => this.art[this.theme + '.lamp' + n], halo = A('.' + state + '.halo'); if (halo) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= .55; c.drawImage(halo, x - 12 * w / 20, y - 12 * h / 30, w * 44 / 20, h * 54 / 30); c.restore(); } c.drawImage(A(state === 'on' ? '' : '.' + state), x, y, w, h); }); }
+  // A lamp that is on or off: a choice, a switch.
+  lamp(x, y, on = true, w = 20, h = 30) { this.paint(c => c.drawImage(this.art[this.theme + (on ? '.lamp' : '.lamp.off')], x, y, w, h)); }
+  // A point of a turn, round glass of the width d. state: left, plan (what will be taken), short (what it lacks), off (spent or not there).
+  bead(x, y, state = 'left', d = 24) { this.paint(c => { const A = n => this.art[this.theme + '.bead.' + n], halo = A(state + '.halo'); c.drawImage(A(state), x, y, d, d); if (halo) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= .5; c.drawImage(halo, x - d / 2, y - d / 2, 2 * d, 2 * d); c.restore(); } }); }
   /* A thing in its cells. name stands in for its picture; picture: one of the scene's pictures. taken: in hand over cells that are taken. */
   thing(id, x, y, w, h, name, { count = 0, off = false, marked = false, taken = false, picture = null, ...more } = {}) {
     const { on, top } = this.place(id, x, y, w, h, { off, ...more }), focus = on && top, grey = off ? '.grey' : ''; this.dress('thing' + grey, x, y, w, h); if (taken) this.part('focus.taken', x, y, w, h); else if (focus) this.focusAt(x, y, w, h, 'thing.focus' + grey); else if (on || marked) this.dress('thing.marked', x, y, w, h);

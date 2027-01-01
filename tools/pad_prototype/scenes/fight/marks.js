@@ -8,7 +8,7 @@
    Motion   enter: the line opens. change: another cell, foe or part while it is open. exit: it closes and nothing opens in its place.
             Geometry, price, chance and warning are whole on the first frame; only the accent named in `accent` takes the time. */
 window.FIGHT_MARKS = {
-  round: 5,                        // of the prototype; the line of a choice means the same in every round, but a bare 37 is 37b since round 4
+  round: 6,                        // of the prototype; the line of a choice means the same in every round, but a bare 37 is 37b since round 4
 
   cell: { width: 80, height: 40 },
 
@@ -225,8 +225,8 @@ window.FIGHT_MARKS = {
   },
 
   order: {
-    36: { name: 'Turn line', variants: { a: 'all pictured', b: 'first only' }, usual: 'a', motion: { enter: 100, change: 120, exit: 70, easing: 'out', accent: 'the lamp lights; names and pictures at once, the plates behind them slide' },
-      slide: 6, y: 20, height: 39, firstHeight: 56, gap: 5, text: 17.2, lampWidth: 18, lampHeight: 27, lampAt: 9, line: 2.2, lineAt: 47, textAt: 19, firstTextAt: 24, lampFrom: 0.35, pad: 11,
+    36: { name: 'Turn line', variants: { a: 'all pictured', b: 'first only' }, usual: 'a', motion: { enter: 100, change: 120, exit: 70, easing: 'out', accent: 'the line under the name lights; names and pictures at once, the plates behind them slide' },
+      slide: 6, y: 20, height: 39, firstHeight: 56, gap: 5, text: 17.2, line: 2.2, lineAt: 47, textAt: 19, firstTextAt: 24, lineFrom: 0.35, pad: 11,
       picture: { size: 46, at: 5, gap: 9 }, small: { size: 28, at: 5.5, gap: 8, number: 12 } },
     37: { name: 'Dispatch board', variants: { a: 'all pictured', b: 'first only' }, usual: 'b', motion: { enter: 100, change: 100, exit: 60, easing: 'out', accent: 'the upper row lights; text and pictures at once, its ground rises' },
       rise: 4, x: 40, y: 20, width: 216, height: 150, text: 17, firstText: 19, rows: [30, 77, 103, 129], nameUp: 10, nowDown: 12, rule: 60, light: 'gold', lightOpacity: 0.16, lightFrom: 0.5,
@@ -264,19 +264,20 @@ window.FIGHT_MARKS = {
   clock: { day: 'Day 1', time: '15:00', date: '1/1/1885', between: '    \u00b7    ', right: 1240, y: 20, height: 34, text: 18, pad: 16 },   // the date as the clock's tip and the saves write it: no zeros, the order of day and month is the system's
 
   points: {
-    most: 20,                      // lamps, as in the original; they stand closer when there are more than ten
+    most: 20,                      // lamps, as in the original
     colours: PadPrototype.points,       // of the words' lines in 39 and of the running lamps: green of art 295, orange of 296 (its middle is #ac4b13, here lit), red of 315
     others: { lamps: 20, step: 100, apart: 7, word: 'acts' },                    // another's turn: three green lamps run along the row, a step every 100 ms, a lap of 2 s; only in full motion
-    38: { name: 'Reserve lamps', motion: { enter: 90, change: 60, exit: 50, easing: 'out', accent: 'the lamps light; on a change those that will be taken go down to their thread' },
-      width: 256, height: 68, margin: 16, step: 22.8, lampWidth: 20, lampHeight: 30, textAt: 17, text: 18, rest: 18.5, lampsAt: 30,
-      // left: full and green; planned, what the step or blow will take: a dim orange lamp, its thread glows; missing, what the plan costs more than there is: only the outline, red; spent: dark
-      pictures: { off: 'lamp.off', left: 'lamp.left', leftHalo: 'lamp.left.halo', planned: 'lamp.plan', missing: 'lamp.short', missingHalo: 'lamp.short.halo', room: 12 }, leftHaloOpacity: 0.55, missingHaloOpacity: 0.75,
-      thread: { path: 'M10 8L13.4 11L6.6 14L13.4 17L6.6 20L10 23', glow: '#e0661a', glowWidth: 5, glowOpacity: 0.55, colour: '#ffa552', width: 1.6, opacity: 1 },
-      spent: { wood: 0.68, glass: 0.50 },   // opacity of a lamp that is out; no thread, no light
-      group: 5, groupGap: 6, groupFrom: 11,                     // from so many lamps on they stand in groups of five, as in the original
+    // round glass on a thin brass rod, as in the original: every place has its lamp, in groups of five with a cross between the groups
+    38: { name: 'Lamps on a rod', variants: { a: 'twenty places', b: 'own places, large' }, usual: 'a', motion: { enter: 90, change: 60, exit: 50, easing: 'out', accent: 'the lamps light; on a change those that will be taken turn from green to orange' },
+      // lamp: its width; step: from one to the next; groupGap: what a cross adds; lampsAt: the middle of the rod; end: the width of the piece at each end. All stands in the middle of the plate; with more places than fit it is drawn smaller
+      a: { width: 300, height: 58, lamp: 12.4, step: 12.6, groupGap: 5, lampsAt: 41, end: 11 },
+      b: { width: 256, height: 66, lamp: 22, step: 23.4, groupGap: 9, lampsAt: 45, end: 16 },
+      margin: 7, textAt: 17, text: 18, rest: 18.5, group: 5,
+      // left: green and lit; planned, what the step or blow will take: dim orange; missing, what the plan costs more than there is: red; off, spent or not there: dark glass
+      pictures: { off: 'bead.off', left: 'bead.left', leftHalo: 'bead.left.halo', planned: 'bead.plan', missing: 'bead.short', missingHalo: 'bead.short.halo', rod: 'rod', joint: 'rod.joint', cross: 'rod.cross', end: 'rod.end' }, leftHaloOpacity: 0.42, missingHaloOpacity: 0.55,
       glowFrom: 0.35 },
     39: { name: 'Adding machine', motion: { enter: 80, change: 70, exit: 50, easing: 'out', accent: 'the window lights; on a change a gleam rolls through it' },
-      width: 254, height: 60, window: [156, 6, 90, 48], windowDark: '#080805', windowOpacity: 0.62, number: 27, rest: 26, short: 21, underline: 2.4, gleamOpacity: 0.35, lightFrom: 0.5, tick: { at: 42, width: 6, height: 9, off: '#2b2018' } }
+      width: 254, height: 60, window: [156, 6, 90, 48], windowDark: '#080805', windowOpacity: 0.62, number: 27, rest: 26, short: 21, underline: 2.4, gleamOpacity: 0.35, lightFrom: 0.5, tick: { at: 42, width: 6, height: 9, off: '#2b2018', margin: 16, step: 10.35, group: 5, groupGap: 6 } }
   },
 
   // Two styles in one place. `reach` goes down to `rest` in the cells of the other mark and keeps its outer edge.

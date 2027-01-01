@@ -25,7 +25,7 @@ PadPrototype.page({
     const P = T.panel, F = T.focus[ui.style.focus], R = T.rows[ui.style.rows], inner = R.width - 2 * P.edge; ui.world(.35);
     ui.layer('page', () => {
       ui.panel(P.x, P.y, R.width, P.top + entries.length * (60 + R.gap) - R.gap + P.edge, 'Bandit');
-      entries.forEach(([id, name, why], i) => { const y = P.y + P.top + i * (60 + R.gap), here = ui.row(id, P.x + P.edge, y, inner, name, { off: !!why, right: why || '' }); if (F.lamp && !why) ui.lamp(P.x + F.at, y + (60 - F.lamp[1]) / 2, here ? 'on' : 'off', ...F.lamp); });
+      entries.forEach(([id, name, why], i) => { const y = P.y + P.top + i * (60 + R.gap), here = ui.row(id, P.x + P.edge, y, inner, name, { off: !!why, right: why || '' }); if (F.lamp && !why) ui.lamp(P.x + F.at, y + (60 - F.lamp[1]) / 2, here, ...F.lamp); });
       if (ui.run.is('page')) ui.prompts([['A', 'Choose'], ['B', 'Back']]);
     });
     ui.layer('sure', () => {
