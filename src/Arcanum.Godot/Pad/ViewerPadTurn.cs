@@ -51,10 +51,8 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     private (object, (long, long), int, long, bool)? _reachFor;
     private double _plannedAt, _now, _goesUntil;
     private bool _mayLeave;
-    // The points a turn of the hero begins with, and how long others had the turn in this fight: by that their lights run.
-    private int _grant;
+    // How long others had the turn in this fight: by that their lights run.
     private double _others;
-    private (object, long, int)? _lit;
     private PadTurn? _turn;
     private PadTurnSearch? _search;
     private PadGroundArea? _reach;
@@ -142,16 +140,14 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
         }
         Search((session, hero, round.ActionPoints, round.Turn, Choice.Walks));
         Show(round.ActionPoints, hero);
-        Lamps = new(round.ActionPoints, View!.Takes, _grant);
+        Lamps = new(round.ActionPoints, View!.Takes);
     }
 
     private void Light(double passed)
     {
-        if (!InRound || scene.Session is not { } session || session.QueryCombatRound() is not { } round) { (Lamps, _others, _lit) = (null, 0, null); return; }
-        if (!round.Actor.IsHero) { _others += passed; Lamps = new(0, 0, 0, ActionPointRules.CueIndex((long)(_others * 1000))); return; }
-        if (_lit != (session, round.SubturnStarts, round.ActionPoints))
-            (_lit, _grant) = ((session, round.SubturnStarts, round.ActionPoints), session.QueryHeroStats() is { } stats ? TurnBasedRules.ActionPointGrant(stats.GetEffective(CharacterStat.Speed)) : 0);
-        Lamps = new(round.ActionPoints, 0, _grant);
+        if (!InRound || scene.Session is not { } session || session.QueryCombatRound() is not { } round) { (Lamps, _others) = (null, 0); return; }
+        if (!round.Actor.IsHero) _others += passed;
+        Lamps = round.Actor.IsHero ? new(round.ActionPoints, 0) : new(0, 0, ActionPointRules.CueIndex((long)(_others * 1000)));
     }
 
     /// <summary>The map is left: nothing of it is held.</summary>

@@ -66,11 +66,6 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
     public const double Settles = .25;
 
     private const string EndWord = "End the turn";
-    private const double LampsY = 922, LampsHigh = 48;
-
-    // Between the values of the hero, which grow with the text, and the slots.
-    private double LampsX => PadHud.Beside(world.Look);
-    private double LampsWide => PadSlots.X - 12 - LampsX;
 
     private readonly PadTargetPlate _plate = new();
     private readonly PadStickSteps _marker = new();
@@ -106,7 +101,7 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
         Lamps();
         return elements;
 
-        void Lamps() { if (port.Lamps is { } lamps) elements.AddRange(lamps.Elements(LampsX, LampsY - world.Look.Raise, LampsHigh, LampsWide)); }
+        void Lamps() { if (port.Lamps is { } lamps) elements.AddRange(lamps.Elements(PadHud.TurnAt(world.Look))); }
     }
 
     public bool Can(string action, string? focus) => action switch

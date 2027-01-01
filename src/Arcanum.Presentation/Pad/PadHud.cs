@@ -20,6 +20,8 @@ public sealed record PadHudFacts(AreaLife Life, FateState Fate, BarCounter3 Coun
     public bool Fights { get; init; }
     /// <summary>The points the hero has left on their own turn; null at any other time.</summary>
     public int? Points { get; init; }
+    /// <summary>What the chosen step or blow takes of them, also where it is more than the hero has.</summary>
+    public int Takes { get; init; }
     /// <summary>Who has the turn when it is not the hero; null at any other time.</summary>
     public string? Acting { get; init; }
     /// <summary>The order of the turns, from the one who acts where it is long; empty without a round and where the rules show none.</summary>
@@ -204,10 +206,28 @@ public static class PadHud
         return facts.Companions.Count > 0 && (facts.Fights || facts.Companions.Any(companion => companion.Life.Health < companion.Life.MaxHealth || companion.Life.Poisoned || Down(companion.Life)));
     }
 
+    // As the lamps tell it: what the plan leaves, or what it lacks.
+    private static string Counted(int points, int takes)
+    {
+        var (number, word) = takes <= 0 ? (points, "") : takes <= points ? (points - takes, " left") : (takes - points, " short");
+        return $"{number} {(number == 1 ? "point" : "points")}{word}";
+    }
+
     private static bool Down(AreaLife life) => life.Health <= 0 || life.Fatigue <= 0;
 
     /// <summary>Where the place beside the values of the hero begins.</summary>
     public static double Beside(PadLook look) { ArgumentNullException.ThrowIfNull(look); return Left + VitalWidth * look.Text + 12; }
+
+    /// <summary>Where health and fatigue stand, one over the other.</summary>
+    public static PadBox ValuesAt(PadLook look)
+    {
+        ArgumentNullException.ThrowIfNull(look);
+        var add = Text * (look.Text - 1);
+        return new(Left, 938 - 2 * add - look.Raise, VitalWidth * look.Text, 48 + Plate + 2 * add);
+    }
+
+    /// <summary>The panel of the turn with its words and the lamps of the points: to the right of health and fatigue, level with their top and bottom (owner, 2027-01-01).</summary>
+    public static PadBox TurnAt(PadLook look) => ValuesAt(look) with { X = ValuesAt(look).Right + Gap, Width = PadTurnLamps.Wide };
 
     /// <param name="measure">The widths of the look (<see cref="PadLook.Widths"/>).</param>
     public static IReadOnlyList<PadElement> Elements(PadHudFacts facts, IReadOnlyList<string> messages, PadMeasure measure, PadLook? look = null)
@@ -242,14 +262,18 @@ public static class PadHud
         var rightFrom = Right - width - Gap - Wide(fate, Head);
         elements.Add(Label("fate", fate, rightFrom, Top, Head, Clock));
         var y = Top + Clock + Gap;
-        // Beside the values; larger, it would have no room there between the prompts, the slots and what a choice asks, and stands under the clock.
-        var turn = facts.Points is { } points ? $"Your turn: {points} {(points == 1 ? "point" : "points")}" : facts.Acting is { } acting ? acting + " acts" : string.Empty;
-        if (larger > 1 && turn.Length > 0) RightLine([turn], "turn");
         RightLine([.. facts.Fights ? ["Combat"] : Array.Empty<string>(), .. facts.Prowls ? ["Prowling"] : Array.Empty<string>()], "sign");
         if (facts.News.Count > 0) RightLine(["New: " + string.Join(", ", facts.News)], "news");
         for (var i = 0; i < facts.Spells.Count; i++) RightLine(["Kept up: " + facts.Spells[i]], "spell " + i);
 
-        if (larger == 1 && turn.Length > 0) elements.Add(Label("turn", turn, Beside(PadLook.Usual), 978 - look.Raise, Head, Clock));
+        // The lamps in the panel are those of the turn's own layer (PadTurnLamps).
+        if (facts.Points is not null || facts.Acting is not null)
+        {
+            var (panel, line) = (TurnAt(look), Head * larger + 6);
+            elements.Add(new("turn", PadElementKind.Panel, panel));
+            elements.Add(new("turn words", PadElementKind.Label, new(panel.X + 15, PadTurnLamps.WordsAt(panel) - line / 2, panel.Width - 30, line), facts.Points is null ? facts.Acting + " acts" : "Your turn", Head)
+                { Role = "number", Detail = facts.Points is { } points ? Counted(points, facts.Takes) : string.Empty });
+        }
 
         // A name is cut only where all of them would not fit between the messages and the clock.
         // Larger, they have the whole line before the clock, and the messages begin below it.

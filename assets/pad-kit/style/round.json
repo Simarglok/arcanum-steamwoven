@@ -4,6 +4,9 @@
   "lamp": ["lamp"],
   "lamp.off": ["lamp.off"],
   "lamp.cost": ["lamp.cost"],
-  "lamp.short": ["lamp.short"]
+  "lamp.short": ["lamp.short"],
+  "lamp.rod": ["lamp.rod"],
+  "lamp.light": ["lamp.light"],
+  "lamp.short.light": ["lamp.short.light"]
  }
 }

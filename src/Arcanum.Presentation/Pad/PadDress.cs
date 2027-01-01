@@ -8,7 +8,7 @@ internal static class PadDress
     private static readonly PadColour White = PadPicture.White;
 
     /// <summary>The roles whose element only adorns: without a part nothing stands there.</summary>
-    private static bool Adorns(string? role) => role is "divider" or "strip";
+    private static bool Adorns(string? role) => role is "divider" or "strip" or "lamp.rod" or "lamp.light" or "lamp.short.light";
 
     /// <summary>Lays the parts of a kind and state over a box.</summary>
     /// <param name="seen">Only what lies in here shows.</param>

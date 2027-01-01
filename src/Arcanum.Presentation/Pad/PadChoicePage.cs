@@ -59,8 +59,8 @@ public sealed class PadChoicePage(IPadChoicePort port, PadSlotsPage? slots = nul
     public const string Act = "act", Previous = "previous target", Next = "next target", Spare = "spare the party";
 
     private const double AsksSize = 24, ThingEvery = .4;
-    /// <summary>Where the choice says what it is for: beside the values of the hero, over the line of prompts.</summary>
-    private const double AsksX = 28, AsksY = 918, AsksHeight = 48;
+    /// <summary>Where the choice says what it is for: over the values of the hero and the panel of a turn.</summary>
+    private const double AsksX = 28, AsksGap = 18, AsksHeight = 48;
 
     private static readonly PromptEntry ActRow = PadLayer.Row(Act, "Use", ControllerButtons.A), BackRow = PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B), SpareRow = PadLayer.Row(Spare, "Spare the party", ControllerButtons.LB);
     private readonly PadLayer _things = Rows(ActRow, SpareRow, BackRow, PadLayer.Row(Previous, "Previous", ControllerButtons.DpadLeft), PadLayer.Row(Next, "Next", ControllerButtons.DpadRight)), _ground = Rows(ActRow, SpareRow, BackRow);
@@ -91,7 +91,7 @@ public sealed class PadChoicePage(IPadChoicePort port, PadSlotsPage? slots = nul
         // Larger, it has the line up to the edge, or up to the six slots, and goes on upwards.
         wide = Math.Min(port.Look.Text == 1 ? 900 : (slots is { IsOpen: true } ? PadSlots.X - 12 : PadPicture.Width - 96) - x, wide);
         var more = port.Look.Text == 1 ? 0 : (PadPicture.TextHeight(asks, wide - 2 * PadPicture.Padding, AsksSize, false, port.Measure) - AsksSize) * port.Look.Text;
-        elements.Add(new("asks", PadElementKind.Label, new(x, AsksY - port.Look.Raise - more, wide, AsksHeight + more), asks, AsksSize));
+        elements.Add(new("asks", PadElementKind.Label, new(x, PadHud.ValuesAt(port.Look).Y - AsksGap - AsksHeight - more, wide, AsksHeight + more), asks, AsksSize));
         return elements;
     }
 

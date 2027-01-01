@@ -25,7 +25,7 @@ public sealed class PadTurnPageTests
         public PadTurnView? View { get; set; } = Foe;
         /// <summary>The lamps while nothing of the hero's own turn is shown.</summary>
         public PadTurnLamps? Others { get; set; }
-        public PadTurnLamps? Lamps => View is { } view ? new(view.Points, view.Takes, 8) : Others;
+        public PadTurnLamps? Lamps => View is { } view ? new(view.Points, view.Takes) : Others;
         public void MoveMarker(NeighborDirection to) => world.Done.Add("marker " + to);
         public (double, double)? Pointed { get; private set; }
         public bool PointAt(double x, double y) { if (Pointed == (x, y)) return true; Pointed = (x, y); world.Done.Add($"point {x},{y}"); return false; }
@@ -310,7 +310,7 @@ public sealed class PadTurnPageTests
         var elements = page.Elements();
         Assert.AreEqual((false, true), (elements.Single(e => e.Id == "way 1").Grey, elements.Single(e => e.Id == "way 2").Grey), "the cells the points do not pay for are grey");
         Assert.AreEqual((PadElementKind.Reach, PadElementKind.Ring), (elements[0].Kind, elements.Single(e => e.Id == "mark").Kind), "the reach lies under all");
-        Assert.AreEqual((8, 3), (elements.Count(e => e.Kind == PadElementKind.Gauge), elements.Count(e => e.Kind == PadElementKind.Gauge && e.Part == 1)), "of eight points three stay");
+        Assert.AreEqual((20, 3), (elements.Count(e => e.Kind == PadElementKind.Gauge), elements.Count(e => e.Kind == PadElementKind.Gauge && e.Part == 1)), "of eight points three stay");
         var texts = string.Join(" ", PadPicture.Draw(pad.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, (text, size, heavy) => text.Length * size * .5).Where(mark => mark.Kind == PadMarkKind.Text).Select(mark => mark.Text));
         StringAssert.Contains(texts, "62%");
         var target = turn.View!.Target;

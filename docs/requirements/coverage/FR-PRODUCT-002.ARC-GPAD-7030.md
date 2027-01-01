@@ -1,6 +1,6 @@
 # [FR-PRODUCT-002](FR-PRODUCT-002.md), ARC-GPAD-7030
 
-The points of the turn, the plate of its target and the menu of a target are drawn from the kit of parts of the gamepad ([how](../../ui/console-interface/look.md#the-kit-in-the-game)). The lamps follow the rules of the mouse's combat bar (CH2 to CH5): left, taken by the plan, missing, and the running lights of another's turn; they also show what is spent. The status does not change.
+The points of the turn, the plate of its target and the menu of a target are drawn from the kit of parts of the gamepad ([how](../../ui/console-interface/look.md#the-kit-in-the-game)). The lamps follow the rules of the mouse's combat bar (CH2 to CH5): left, taken by the plan, missing, and the running lights of another's turn. The status does not change.
 
 ## Left
 
