@@ -118,6 +118,16 @@ class LinuxStartTests(unittest.TestCase):
         with redirect_stderr(io.StringIO()), mock.patch("sys.platform", "darwin"):
             self.assertEqual((linux_export.main(), linux_start.main()), (2, 2))
 
+    def test_the_build_sees_only_the_pinned_sdk(self) -> None:
+        with tempfile.TemporaryDirectory() as name:
+            machine = Path(name) / "machine"
+            for file in ("dotnet", "sdk/10.0.405/a", "sdk/11.0.101/a", "host/fxr/10.0.16/a", "host/fxr/11.0.1/a", "shared/Microsoft.NETCore.App/10.0.16/a", "shared/Microsoft.NETCore.App/11.0.1/a"):
+                (machine / file).parent.mkdir(parents=True, exist_ok=True)
+                (machine / file).touch()
+            own = linux_export.own_sdk(machine, "10.0.405", Path(name) / "own")
+            self.assertEqual(sorted(path.relative_to(own).as_posix() for path in own.rglob("*") if path.is_file()),
+                             ["dotnet", "host/fxr/10.0.16/a", "sdk/10.0.405/a", "shared/Microsoft.NETCore.App/10.0.16/a"])
+
     def test_only_the_templates_of_an_x86_64_linux_are_unpacked(self) -> None:
         names = ["templates/version.txt", "templates/linux_release.x86_64", "templates/linux_debug.x86_64", "templates/linux_release.arm64", "templates/macos.zip"]
         self.assertEqual(linux_export.templates_wanted(names), names[:3])

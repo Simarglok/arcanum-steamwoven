@@ -14,7 +14,7 @@ import sys
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from tools.local_dev import package  # noqa: E402
+from tools.local_dev import package, sdk  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "artifacts" / "linux-export"
@@ -42,13 +42,23 @@ def unpack(temp: Path, templates: Path) -> Path:
     return godot
 
 
+def own_sdk(machine: Path, version: str, target: Path) -> Path:
+    """The pinned SDK alone, in the folder it has on the Mac. The runner keeps several versions in one folder, of which Godot starts the newest."""
+    major = version.split(".")[0]
+    wanted = [machine / "sdk" / version, *machine.glob(f"host/fxr/{major}.*"), *machine.glob(f"shared/Microsoft.NETCore.App/{major}.*"), *machine.glob("sdk-manifests")]
+    for folder in wanted:
+        shutil.copytree(folder, target / folder.relative_to(machine), symlinks=True)
+    shutil.copy2(machine / "dotnet", target / "dotnet")
+    return target
+
+
 def main() -> int:
     if sys.platform != "linux" or "RUNNER_TEMP" not in os.environ:
         print("linux_export: FAIL it runs only on GitHub's Linux machine; the Mac builds with ./arcanum package linux", file=sys.stderr)
         return 2
     package.GODOT = unpack(Path(os.environ["RUNNER_TEMP"]), Path.home() / ".local" / "share" / "godot" / "export_templates")
-    if "DOTNET_ROOT" in os.environ:  # the runner's folder may be a link, and Godot names the real one in its log, which the builder reads
-        os.environ["DOTNET_ROOT"] = os.path.realpath(os.environ["DOTNET_ROOT"])
+    version = sdk.pinned_version()
+    os.environ["DOTNET_ROOT"] = str(own_sdk(Path(os.environ["DOTNET_ROOT"]), version, sdk.standard_folder(version)))
     code = package.main(["linux", "--ref", "HEAD", "--no-fetch", "--output", str(OUTPUT)])
     REPORT.mkdir(parents=True, exist_ok=True)  # kept with the report of linux_start.py, also when the build failed
     for log in (OUTPUT / "logs" / package.LINUX.folder).glob("*.log"):
