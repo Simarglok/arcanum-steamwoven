@@ -290,7 +290,9 @@ internal sealed class ViewerPad
     // Before anything is laid out with it, so that no part of a frame has the colours of the other theme.
     private void FollowTheme()
     {
-        if (PadKitFiles.Follow(Controllers.Settings.Preferences.Theme) && _parts.Count > 0) _parts.Fit(PadPicture.Place(_client.ViewSize.X, _client.ViewSize.Y).Scale);
+        if (!PadKitFiles.Follow(Controllers.Settings.Preferences.Theme)) return;
+        _client.MenuThemeChanged();
+        if (_parts.Count > 0) _parts.Fit(PadPicture.Place(_client.ViewSize.X, _client.ViewSize.Y).Scale);
     }
 
     /// <summary>Once a frame: a device change that stood for the hysteresis shows, and the prompt line follows the device in hand.</summary>

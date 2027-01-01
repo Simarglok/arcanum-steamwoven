@@ -29,6 +29,8 @@ internal interface IViewerPadMenuHost
     void PadPlays(bool on);
     /// <summary>The focused row of the open menu is lit again, after a pointer darkened it.</summary>
     void LightMenuFocus();
+    /// <summary>The theme is another one: the options name it.</summary>
+    void MenuThemeChanged();
 }
 
 /// <summary>The game menu, the list of saves and the game's questions for their pages on the pad. Every order goes the way of a key or a click.</summary>

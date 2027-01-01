@@ -1,5 +1,6 @@
 using Arcanum.Input;
 using Arcanum.Presentation;
+using Arcanum.Presentation.Pad;
 using Arcanum.Session;
 using Arcanum.Simulation.Combat;
 using Arcanum.World;
@@ -358,7 +359,7 @@ public sealed class AreaGameOptionsTests
     }
 
     [TestMethod]
-    public void The_theme_is_the_last_line_of_the_page_gamepad_and_auto_says_when_the_device_does_not_tell()
+    public void The_theme_is_the_last_line_of_the_page_gamepad_and_auto_names_the_theme_it_gives()
     {
         var menu = Options(AreaMenuWindow.InPlay);
         menu.Type('p');
@@ -367,9 +368,11 @@ public sealed class AreaGameOptionsTests
         Assert.AreSame(control, menu.Controls[^1]);
         Assert.AreEqual("Theme", texts.Label(control));
         string[] Shown() => [.. Enumerable.Range(0, 3).Select(value => texts.Value(control, value))];
-        CollectionAssert.AreEqual(new[] { "Brass and Wood", "Dark Glass", "Auto" }, Shown());
-        texts.DeviceTells = false;
-        CollectionAssert.AreEqual(new[] { "Brass and Wood", "Dark Glass", "Auto (not told)" }, Shown());
+        CollectionAssert.AreEqual(new[] { "Brass and Wood", "Dark Glass", "Auto (Wood)" }, Shown());
+        texts.ThemeNow = PadThemes.Glass;
+        CollectionAssert.AreEqual(new[] { "Brass and Wood", "Dark Glass", "Auto (Glass)" }, Shown(), "Auto names the theme it gives now");
+        (texts.DeviceTells, texts.ThemeNow) = (false, PadThemes.Wood);
+        Assert.AreEqual("Auto (Wood)", Shown()[2], "the field has no word for a device that does not tell; the notice has");
         menu.OptionsTexts = texts;
         menu.SetOptions(Values);
         Assert.IsNull(menu.Told, "a chosen theme needs no device");

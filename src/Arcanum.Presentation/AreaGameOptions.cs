@@ -426,7 +426,7 @@ public sealed class AreaOptionsTexts
         [AreaOptionTable.NearSlotsShown] = ["Always", "In a fight"],
         [AreaOptionTable.PadTexts] = ["100 %", "125 %", "150 %"],
         [AreaOptionTable.PadMargins] = ["Screen", "Television"],
-        [AreaOptionTable.PadThemesOffered] = ["Brass and Wood", "Dark Glass", "Auto"],
+        [AreaOptionTable.PadThemesOffered] = ["Brass and Wood", "Dark Glass", AutoWood],
     };
     private readonly Func<string, int, string?> _original;
 
@@ -435,11 +435,17 @@ public sealed class AreaOptionsTexts
         _original = original; FromGame = fromGame; Detail = detail;
     }
 
-    /// <summary>The value Auto of the line Theme on a device that does not tell whether it is in dark mode, as long as its field holds, and what the window says about it in its notice (<see cref="AreaMainMenu.Told"/>).</summary>
-    public const string AutoUntold = "Auto (not told)", AutoUntoldNote = "Theme: this device does not tell whether it is in dark mode, so Auto is Brass and Wood";
+    /// <summary>What the value Auto of the line Theme says, as long as its field holds: the theme it gives now.</summary>
+    public const string AutoWood = "Auto (Wood)", AutoGlass = "Auto (Glass)";
+
+    /// <summary>What the window says in its notice on a device that does not tell whether it is in dark mode (<see cref="AreaMainMenu.Told"/>).</summary>
+    public const string AutoUntoldNote = "Theme: this device does not tell whether it is in dark mode, so Auto is Brass and Wood";
 
     /// <summary>The device tells whether it is in dark mode (<see cref="Pad.PadThemeMode.Tells"/>).</summary>
     public bool DeviceTells { get; set; } = true;
+
+    /// <summary>The theme in use, one of <see cref="Pad.PadThemes.All"/>.</summary>
+    public string ThemeNow { get; set; } = Pad.PadThemes.Usual;
 
     public bool FromGame { get; }
     public string Detail { get; }
@@ -488,7 +494,7 @@ public sealed class AreaOptionsTexts
     {
         ArgumentNullException.ThrowIfNull(control);
         if (control.ValueTable is not { } table) return value.ToString(CultureInfo.InvariantCulture) + "/" + control.Max.ToString(CultureInfo.InvariantCulture);
-        if (control.Option == AreaOption.PadTheme && value == (int)Arcanum.Input.PadTheme.Auto && !DeviceTells) return AutoUntold;
+        if (control.Option == AreaOption.PadTheme && value == (int)Arcanum.Input.PadTheme.Auto) return ThemeNow == Pad.PadThemes.Glass ? AutoGlass : AutoWood;
         if (control.Project)
             return ProjectControlValues.TryGetValue(table, out var own) && value >= 0 && value < own.Length ? own[value] : $"[{value}]";
         if (_original(table, value) is { Length: > 0 } text) return text;

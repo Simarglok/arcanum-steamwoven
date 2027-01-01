@@ -56,14 +56,16 @@ public partial class ViewerToolsApp
             }
             await Press(JoyButton.DpadLeft, PadThemes.Wood, "Brass and Wood");
             await Press(JoyButton.DpadRight, PadThemes.Glass, "Dark Glass");
-            await Change(PadThemes.Wood, "Auto");
+            await Change(PadThemes.Wood, AreaOptionsTexts.AutoWood);
             device.Dark = true; await frames(2);
-            Drawn(PadThemes.Wood, "Auto");
+            Drawn(PadThemes.Wood, AreaOptionsTexts.AutoWood);
             device.Changed!(); await frames(1);
-            Drawn(PadThemes.Glass, "Auto");
+            Drawn(PadThemes.Glass, AreaOptionsTexts.AutoGlass);
+            await PadThemePictureAsync("auto-glass", frames, require);
             (device.Dark, device.Tells) = (false, false); device.Changed!(); await frames(1);
+            Drawn(PadThemes.Wood, AreaOptionsTexts.AutoWood);
             RenderMainMenu();
-            Drawn(PadThemes.Wood, AreaOptionsTexts.AutoUntold);
+            require(_mainMenu!.Told == AreaOptionsTexts.AutoUntoldNote, "the notice says that the device does not tell");
             await PadThemePictureAsync("untold", frames, require);
             PadKitFiles.Mode = real; await frames(2);
             require(Kit().Theme == (real.Tells && DisplayServer.IsDarkMode() ? PadThemes.Glass : PadThemes.Wood), $"Auto follows this device: {Kit().Theme}");
