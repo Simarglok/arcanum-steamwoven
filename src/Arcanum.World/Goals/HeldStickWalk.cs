@@ -70,8 +70,16 @@ public sealed class HeldStickWalk(Func<HeldStickGround> ground)
         var source = ground();
         var before = _looked?.Way;
         var line = frame.OnCourse && !frame.InRound && frame.Through is null ? OnLine(source, frame.Cell) : null;
-        var way = frame.InRound ? stick : line ?? Way(source, frame.Cell, stick);
+        // A stick between two directions points at no trap and no fire, so the walk in the faced one ends before it where no way leads round.
+        var harm = frame.OnCourse && !frame.InRound && frame.Through is null && line is null && !Course.Straight && HeldWay.Harms(source.Steps, frame.Cell, stick);
+        var way = frame.InRound ? stick : line ?? Way(source, frame.Cell, stick, harm);
         _looked = (frame.Cell, nowMs, way);
+        if (harm && way is null)
+        {
+            if (!frame.Walks) return new(HeroInputRules.HeldStickAction.None, Turned: turned);
+            _asked = (stick, frame.Runs, nowMs);
+            return new(HeroInputRules.HeldStickAction.Ask, null, turned);
+        }
         // Straight on the walk under way goes there by itself. Before something he cannot go round only the clock asks, which turns him to it; but a walk that led him aside ends there.
         if (!asks && (way is null ? !frame.Walks || before is null || before == stick : frame.Walks && way == before && (way == stick || way == line))) return new(HeroInputRules.HeldStickAction.None);
         _asked = (stick, frame.Runs, nowMs);
@@ -88,8 +96,8 @@ public sealed class HeldStickWalk(Func<HeldStickGround> ground)
         return free ? way : beside is { } other && HeldWay.Free(at.Steps, cell, other, at.ShutDoor) ? other : null;
     }
 
-    private NeighborDirection? Way(in HeldStickGround at, CellCoord cell, NeighborDirection stick) =>
-        at.Steps.Assess(cell, stick) == RouteStepVerdict.Open ? stick : DoorAhead(at, cell, stick) ? null : HeldWay.Next(at.Steps, cell, stick, _side, at.ShutDoor);
+    private NeighborDirection? Way(in HeldStickGround at, CellCoord cell, NeighborDirection stick, bool harm) =>
+        !harm && at.Steps.Assess(cell, stick) == RouteStepVerdict.Open ? stick : DoorAhead(at, cell, stick) ? null : HeldWay.Next(at.Steps, cell, stick, _side, at.ShutDoor, pointed: !harm);
 
     // A door he pushes at is no obstacle to go round, on either edge of a diagonal push: he stays before it.
     private static bool DoorAhead(in HeldStickGround at, CellCoord cell, NeighborDirection stick) => ((int)stick & 1) == 1 ? at.ShutDoor(cell, stick)

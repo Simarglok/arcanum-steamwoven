@@ -241,9 +241,9 @@ the keys, of the NPCs, a round and the save know nothing of it.
   what the two steps lie apart) beside the line: at most 5 degrees after ten tiles. What an obstacle put him aside counts as no more than that, so at most one step makes up for it. A new push, and a turn into another pair of directions, begin a new line.
 - **Straight.** Within 4 degrees of one of the eight directions he goes straight, and one that goes straight leaves it beyond 5, the most the criterion allows. Chosen by a count over all 360 angles in `StickCourseTests`, without a recording of a real thumb.
 - **Which way he faces** (`DiagnosticGridActor.KeepFacing`): the nearer of the two directions, on every step, and he stands so when the stick is let go; only a stick 5 degrees past the middle between them turns him, which a thumb that trembles by
-  3 degrees does not. It is the one rotation the rules, the save and the target of the pad read. After two steps in a row that an obstacle forced on him he faces his steps, and so along a wall.
+  3 degrees does not. It is the one rotation the rules, the save and the target of the pad read. After two steps in a row that an obstacle forced on him he faces his steps, and so along a wall. The first step after the stick is let go may still be drawn with the kept facing, also when a click gave it, and the tile straight on that Original takes before a turn goes along it.
 - **Obstacles.** Where the line's step is shut he takes the other one of the two; neither leads into a known trap, a fire, a window or a closed door, since he points at none of the two. Where both are shut he looks for [his way](#the-held-stick-arc-gpad-6790)
-  from the direction he faces. The push at a door and the walk through an open one go by that direction too.
+  from the direction he faces; before a known trap or a fire he stands then, and a window he faces he jumps. Only a stick straight at a trap leads into it, as with the option off. The push at a door and the walk through an open one go by that direction too.
 
 He still stands only in the middle of a tile. Checks: `StickCourseTests`, `StickPaceTests`, the stage `stick-walk` (with `ARC_STICK_COURSE_CAPTURE=PREFIX` it saves the pictures).
 

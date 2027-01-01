@@ -87,6 +87,7 @@ public sealed class StickPaceTests
             var state = Grid.State;
             var at = DiagnosticGridActor.RenderState(state);
             Faced.Add(Actor.State.Facing);
+            Assert.AreEqual(Actor.State.Facing, Actor.StandingFacing, "the rules and the save read what is drawn, in every frame");
             var way = Math.Max(Math.Abs(at.Position.X - 10), Math.Abs(at.Position.Y - 10));
             Shots.Add(new(Ms, way, state.Phase, Gait, at.Action, Actor.CurrentFrame, Actor.Profile.Resource(at.Action).FramesPerGroup, state.CommittedCell));
             return Shots[^1];

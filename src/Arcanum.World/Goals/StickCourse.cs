@@ -33,6 +33,9 @@ public sealed class StickCourse
     /// <summary>The direction he faces on this course, whatever the single step: the nearer of the two. Null without a course, and where he goes another way than the line for long.</summary>
     public NeighborDirection? Facing => _aims && _forced < ForcedTurns ? _main : null;
 
+    /// <summary>The stick points at one of the eight directions itself.</summary>
+    public bool Straight => _straight;
+
     /// <summary>The stick rests or something else moves him: the next push begins a new line.</summary>
     public void Forget() { _aims = _straight = _shut = false; _forced = 0; _off = 0; _at = null; }
 

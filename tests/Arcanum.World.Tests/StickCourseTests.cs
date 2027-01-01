@@ -37,7 +37,6 @@ public sealed class StickCourseTests
         public CellCoord At { get; private set; }
         public List<CellCoord> Cells { get; } = [default];
         public List<NeighborDirection?> Facings { get; } = [];
-        public int Asks { get; private set; }
 
         public void Frames(Func<int, double> degrees, int frames)
         {
@@ -47,7 +46,7 @@ public sealed class StickCourseTests
                 var (x, y) = Stick(degrees(i));
                 var answer = _stick.Frame(new(_stick.Course.Aim(x, y), _held, true, At, _target is not null, false, OnCourse: true), _now);
                 _held = true;
-                if (answer.Action == HeroInputRules.HeldStickAction.Ask) { Asks++; _target = answer.Target; }
+                if (answer.Action == HeroInputRules.HeldStickAction.Ask) _target = answer.Target;
                 if (_step > 0) { _step--; continue; }
                 if (_target is not { } target || target == At) { _target = null; continue; }
                 var way = RoutePlanner.Toward(At, target);
@@ -170,6 +169,32 @@ public sealed class StickCourseTests
             CollectionAssert.DoesNotContain(hero.Cells, trap, $"{angle}");
             Assert.IsTrue(hero.Cells.Count > 15);
         }
+    }
+
+    [TestMethod]
+    public void Where_traps_shut_both_steps_of_the_line_he_goes_round_or_stands()
+    {
+        var (round, stood) = (0, 0);
+        for (var angle = 0; angle < 360; angle += 5)
+        {
+            if (Nearest(angle) <= StickCourse.StraightFrom) continue;
+            var (x, y) = Stick(angle);
+            var main = new StickCourse().Aim(x, y);
+            var middle = new CellCoord(RoutePlanner.Neighbor(default, main).X * 4, RoutePlanner.Neighbor(default, main).Y * 4);
+            foreach (var wide in new[] { 2, 12 })
+            {
+                // A ring of traps round the start, or a field of a few tiles before him.
+                bool Trap(CellCoord cell) => wide == 2 ? Math.Max(Math.Abs(cell.X - middle.X), Math.Abs(cell.Y - middle.Y)) <= 1 : Math.Max(Math.Abs(cell.X), Math.Abs(cell.Y)) == 4;
+                var ground = new Ground(_ => false);
+                for (var i = -8; i <= 8; i++) for (var j = -8; j <= 8; j++) if (Trap(new(i, j))) ground.Traps.Add(new(i, j));
+                var hero = new Hero(ground);
+                hero.Frames(_ => angle, 6 * 30);
+                Assert.IsFalse(hero.Cells.Any(Trap), $"{angle}, {wide}: {string.Join(" ", hero.Cells)}");
+                if (wide == 2 && hero.Cells.Count > 25) round++;
+                if (wide == 12) { Assert.IsTrue(hero.Cells.Count < 12); stood++; }
+            }
+        }
+        Assert.IsTrue(round > 0 && stood > 0, $"round {round}, stood {stood}");
     }
 
     [TestMethod]
