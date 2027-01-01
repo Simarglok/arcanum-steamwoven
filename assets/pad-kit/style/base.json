@@ -1,0 +1,33 @@
+{
+ "panel_from": 240,
+ "parts": {
+  "panel": [{"part": "ground", "inset": 4}, "panel"],
+  "plate": ["plate"],
+  "plate.grey": ["plate", {"part": "grey", "inset": 3}],
+  "plate.marked": ["plate", {"part": "held"}],
+  "prompt": ["prompt"],
+  "row": ["row"],
+  "row.focus": ["focus"],
+  "row.free": ["plate"],
+  "row.free.grey": ["plate", {"part": "grey", "inset": 3}],
+  "row.grey": ["grey"],
+  "held": ["held"],
+  "row.held": ["held"],
+  "row.marked": ["held"],
+  "sign": ["sign"],
+  "sign.grey": ["sign.off"],
+  "sign.pad": ["sign.pad"],
+  "sign.pad.grey": ["sign.pad.off"],
+  "sign.pad.up": ["sign.pad.up"],
+  "sign.pad.up.grey": ["sign.pad.up.off"],
+  "sign.pad.right": ["sign.pad.right"],
+  "sign.pad.right.grey": ["sign.pad.right.off"],
+  "sign.pad.down": ["sign.pad.down"],
+  "sign.pad.down.grey": ["sign.pad.down.off"],
+  "sign.pad.left": ["sign.pad.left"],
+  "sign.pad.left.grey": ["sign.pad.left.off"],
+  "row.focus.grey": ["focus.off"],
+  "prompt.held": ["prompt.held"],
+  "notice": ["plate"]
+ }
+}

@@ -4,8 +4,9 @@ ARC-GPAD-6629, [#6629](https://github.com/Simarglok/arcanum-steamwoven/issues/66
 Today every screen of the gamepad is drawn plainly: light lines and texts on dark plates. This page says which parts give it a look of its own, how those
 parts work in the game, and which two themes the owner chose.
 
-**Scope:** a design with scripts that draw the parts and put screens together from them. **Not ready:** nothing of it is in the game; [the issues](#the-issues) build it.
-The launcher takes the same themes and the same kit, on [a page of its own](launcher-look.md) (owner, 2027-01-01). The main menu keeps its look.
+**Scope:** the design, and the kit as it is in the game since [#7027](https://github.com/Simarglok/arcanum-steamwoven/issues/7027): the play screen and its slots are drawn with it, in the theme of wood.
+**Not ready:** every other layer is drawn plainly, and the strip of the experience too, until [its issue](#the-issues) names it in the style; no option chooses the theme yet.
+The launcher takes the same themes and the same kit, on [a page of its own](launcher-look.md) (owner, 2027-01-01); it is not drawn with them yet. The main menu keeps its look.
 
 ## The choice
 
@@ -53,7 +54,7 @@ things get a **role**, which the layer names and the style knows: `heading`, `sp
 | `Gauge`, lying | health, fatigue, companions | `Part` 0 to 1, colour of the value | `trough`, `fill` | 256 × 7 |
 | `Gauge`, standing | points of the turn | lit, spent, will be spent | `lamp`, `lamp.off` | 19 × 28 |
 | `Gauge` of the experience | ten in a holder (role `strip`) | `Part` 0 to 1, from the left | `holder`, `long`, `long.off` | 167 × 12, holder 1752 × 24 |
-| Sign of a button | prompts, tabs, slots | usual, off | `sign`, `sign.pad`, `sign.off`, `sign.pad.off`; View and Menu as drawn lines | 40 to 56 × 40 |
+| Sign of a button | prompts, tabs, slots | usual, off | `sign`, `sign.off`; the D-pad `sign.pad.up`, `.right`, `.down`, `.left` (the arm that is meant is light, the others are dark with a thin edge), `sign.pad` (all arms are light), each with `.off`; View and Menu as drawn lines | 40 to 56 × 40 |
 | Prompt | lower edge | usual, its button held (0 to 1, from the left) | `prompt`, `prompt.held`, and a sign | 110 to 340 × 48 |
 | Notice | beside the prompts, 1 or 2 lines, with larger text to 4 | one | `plate` | to 800 × 48 to 80; at 125 % to 1000 × 168, at 150 % to 1200 × 192 |
 | `speech ground` | talk | usual | `speech` | 920 × 210 |
@@ -61,7 +62,7 @@ things get a **role**, which the layer names and the style knows: `heading`, `sp
 | `Ring`, `Ground`, `Reach`, `Line`, `Spot`, `Cursor` | target, way and reach of a turn, maps | as today | none: drawn by code in the `ground` and `ring` colours of the theme | by the world |
 | `Land` | maps | one | none: the game's own map | by the page |
 
-That is 35 parts a theme. The plate of the talk's line loses its tail, because the line has no plate any more. `PadElement.Tail` stays for the hero's mark on a map, which code draws.
+That is 43 parts a theme. The plate of the talk's line loses its tail, because the line has no plate any more. `PadElement.Tail` stays for the hero's mark on a map, which code draws.
 
 **No state is told by colour alone**, as today:
 
@@ -94,7 +95,7 @@ That is 35 parts a theme. The plate of the talk's line loses its tail, because t
 | `prompt`, `prompt.held`, `sign`, `sign.off` | three pieces, ends 24 and 21 | 48 and 42 high | 32, 28 | 48, 42 | 96, 84 |
 | `holder`, `long`, `long.off`, `trough` | three pieces, ends 18, 12, 12, 6 | 24, 12, 12, 9 high | 16, 8, 8, 6 | 24, 12, 12, 9 | 48, 24, 24, 18 |
 | `answer.focus`, `answer.off`, `answer.focus.off` | nine pieces, left 12, right 240, above and below 12 | 300 × 48 | 8, 160 | 12, 240 | 24, 480 |
-| `lamp`, `lamp.off`, `sign.pad`, `sign.pad.off` | fixed | 18 × 30, 40 × 40 | 12 × 20, 27 × 27 | as the units | twice the units |
+| `lamp`, `lamp.off`, the 10 of `sign.pad` | fixed | 18 × 30, 40 × 40 | 12 × 20, 27 × 27 | as the units | twice the units |
 
 - **Size in units** is that of the whole file, its shadow included; for three-piece and fixed parts that of the part without it. `parts.json` has the exact numbers.
 - **A nine-piece part** keeps its corners. Its edges and its middle are repeated a whole number of times and drawn out or in by less than half a piece, so no seam shows
@@ -135,6 +136,8 @@ Each group of screens has a file of its own, so groups are built beside each oth
 **layers** it dresses and the kinds it alone uses; a kind stands in one file only. A layer no group names is drawn plainly, as today. So a screen gets its look whole and at once, by the
 line in the style that names it.
 
+All the kinds of the design already stand in the files and `PadPicture` draws every one of them. So a group's issue adds its layers to `layers`, sets the places and roles on its pages, and changes no code of the kit.
+
 The names in the style:
 
 | In the style | Means |
@@ -156,11 +159,13 @@ places, because they decide how much fits ([rules](rules.md)).
 
 ### Code
 
-1. **`PadKit`** in `Arcanum.Presentation/Pad`, without Godot: reads the JSON files and answers "parts and ink for this layer, kind, role and state in this theme", or nothing for a layer that no group names.
-2. **`PadPicture`** asks it and gives a new mark `Part` (id, box, tint) where it gives `Fill` and `Frame` today. Texts and signs keep their place.
-3. **`PadCanvas`** draws the mark. When the window changes its size or the theme changes, the masters are brought to that size once, in linear light and with premultiplied transparency, and
-   kept as textures. Then every pixel of a part is a pixel of the screen and its edge is crisp. Only the theme in use is loaded.
-4. **The dividers** are made by `PadPageFrame`, where the tabs get their boxes: for each pair of neighbours one, in the middle of the gap, 12 shorter above and below than the tab,
+1. **`PadKit`** in `Arcanum.Presentation/Pad`, without Godot, a game or a page: reads the JSON files and answers "parts and ink for this layer, kind, role and state in this theme", or nothing for a layer that no group names.
+2. **`PadPicture`** asks it through `PadDress` and gives the mark `Part` (part, box, tint, what of it shows) in place of `Fill` and `Frame`. Texts and signs keep their place. An element says its role in `PadElement.Role`.
+3. **`PadCanvas`** draws the mark with `PadKitPictures`, which both canvases share; `PadPartPieces` says which piece goes where. When the window changes its size or the theme changes, the masters are brought to that size once (`PadPartSize`), in linear light and with
+   premultiplied transparency, and kept as textures. Then every pixel of a part is a pixel of the screen and its edge is crisp. Only the theme in use is loaded. It happens on a worker: the first parts are waited for, and while those of another size are made the old ones are drawn larger or smaller.
+4. **The theme** is chosen in one place, `PadKitFiles.Theme`, for the game and for the launcher. `ARC_PAD_THEME=glass` shows the other one and `ARC_PAD_KIT=FOLDER` another kit, for pictures and for work on the parts.
+5. **A package** carries the kit as `pad-kit/`, every file with `.bin` behind its name so that Godot does not import it (`tools/local_dev/pad_kit.py`).
+6. **The dividers** (to build, [#7031](https://github.com/Simarglok/arcanum-steamwoven/issues/7031)) are made by `PadPageFrame`, where the tabs get their boxes: for each pair of neighbours one, in the middle of the gap, 12 shorter above and below than the tab,
    and none where one of the two is chosen. None stands beside LB, RB, LT and RT. So they move with the tabs at every text size and in a row of any length.
 
 - **A part is missing** (no row, no file, a broken file, in the theme in use): `PadPicture` gives the marks it gives today for that element, and the log names the part once. So the game can always be played, and
@@ -168,6 +173,19 @@ places, because they decide how much fits ([rules](rules.md)).
 - **Both HD settings, all rule modes:** the kit has no other version for them and asks for neither.
 - **Text at 125 and 150 %, television margin:** the places grow, the parts follow. Nothing in the kit knows the setting.
 - **Checks:** every part of the style is in the manifest; no kind stands in two files of the style; every theme has every part at its size and every ink; cuts fit the size; every kind and state of `PadElementKind` is answered; the [contrast](#contrast) holds.
+
+### The signs of every pad
+
+The plate of a sign is the same for all makes; what stands on it is a letter of the interface's font or a plain shape drawn by code in the ink `sign`. No maker's logo and no drawing of a maker is used.
+
+| | Face, from below clockwise by place | Shoulders and triggers | Sticks | The two small buttons |
+| --- | --- | --- | --- | --- |
+| Xbox | A, X, Y, B | LB RB, LT RT | L3 R3 | Two sheets (View), three lines (Menu) |
+| PlayStation | Cross, square, triangle, circle, as shapes | L1 R1, L2 R2 | L3 R3 | Three rays over a line (Create), three lines (Options) |
+| Steam Deck | A, X, Y, B | L1 R1, L2 R2 | L3 R3 | Two sheets, three lines |
+| Nintendo | B, Y, X, A | L R, ZL ZR | L3 R3 | Minus, plus |
+
+The family follows the pad in hand, also when a second one is taken, and the line Prompt style wins over it ([controller schemes](../../input/controller-schemes.md)). A label that `PadSigns` does not know is written as its word.
 
 ### The setting and Auto
 
@@ -311,25 +329,25 @@ These are places, not pictures, and belong to the issues that build the screens:
 
 ## Making the parts
 
-The scripts are in [`look/`](look) and need Python with Pillow, NumPy and SciPy:
+The scripts are in [`tools/pad_kit`](../../../tools/pad_kit), what they make and the style in [`assets/pad-kit`](../../../assets/pad-kit/README.md). They need Python with Pillow, NumPy and SciPy:
 
 | File | What it does |
 | --- | --- |
-| [`surface.py`](look/surface.py) | Wood, brass, glass, light and shadow |
-| [`parts.py`](look/parts.py) | `python parts.py OUT` draws the parts of both themes; its table `PARTS` is the manifest |
-| [`style/`](look/style), [`themes/`](look/themes) | The style, and the inks and colours of each theme |
-| [`compose.py`](look/compose.py) | `python compose.py LAYOUT.json THEME PARTS OUT.png` puts a screen together |
-| [`measure.py`](look/measure.py) | `python measure.py PARTS` measures the tables above and fails when a contrast is too low |
-| [`example.json`](look/example.json) | The logbook as a layout, with sample texts |
+| [`surface.py`](../../../tools/pad_kit/surface.py) | Wood, brass, glass, light and shadow |
+| [`parts.py`](../../../tools/pad_kit/parts.py) | `python parts.py` draws the parts of both themes anew; its table `PARTS` is the manifest |
+| [`style/`](../../../assets/pad-kit/style), [`themes/`](../../../assets/pad-kit/themes) | The style, and the inks and colours of each theme |
+| [`compose.py`](../../../tools/pad_kit/compose.py) | `python compose.py LAYOUT.json THEME OUT.png` puts a screen together |
+| [`measure.py`](../../../tools/pad_kit/measure.py) | `python measure.py` measures the tables above and fails when a contrast is too low |
+| [`example.json`](../../../tools/pad_kit/example.json) | The logbook as a layout, with sample texts |
 
 ```sh
-cd docs/ui/console-interface/look
-python parts.py /tmp/parts && python compose.py example.json glass /tmp/parts /tmp/logbook.png
+cd tools/pad_kit
+python parts.py && python compose.py example.json glass /tmp/logbook.png
 ```
 
 **Source and licence of the art.** Every part is drawn by these scripts from numbers: seeded noise, distance shapes and one light. No picture was used as a source, neither of the
 original game nor of anybody else, and no image generator, so there are no prompts to record. The scripts and what they draw are the project's own work under its MIT licence
-and may lie in the repository. The composites show the game's world and item pictures and therefore stay in the local image archive.
+and may lie in the repository. The composites show the game's world and item pictures and therefore stay in the local image archive; the few in [`assets/readme/`](../../../assets/readme/README.md) fall under the exception of 2027-01-01 (#7056).
 
 ## The issues
 

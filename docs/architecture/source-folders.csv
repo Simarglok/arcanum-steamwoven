@@ -556,6 +556,7 @@ Godot,AreaDialogBoxView.cs,Dialog
 Godot,AreaDrawItem.cs,Rendering
 Godot,AreaExperienceStripView.cs,Hud
 Godot,AreaFallbackBox.cs,Interface
+Godot,AreaFocusMark.cs,Menus
 Godot,AreaFateCounterView.cs,Hud
 Godot,AreaFateView.cs,Character
 Godot,AreaFillLayer.cs,Items
@@ -633,6 +634,8 @@ Godot,Launcher*.cs,Launcher
 Godot,MenuMessageWindow.cs,Menus
 Godot,MetalHudSwitch.cs,Diagnostics
 Godot,PadCanvas.cs,Pad
+Godot,PadKitFiles.cs,Pad
+Godot,PadKitPictures.cs,Pad
 Godot,PadThingPictures.cs,Pad
 Godot,PassabilityOverlayLayer.cs,Diagnostics
 Godot,PortraitHd.cs,Hd

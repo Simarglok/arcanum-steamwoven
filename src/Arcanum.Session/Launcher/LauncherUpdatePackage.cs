@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Formats.Tar;
 using System.IO.Compression;
 using Arcanum.Data.Hd;
 
@@ -12,18 +13,18 @@ internal sealed record LauncherUpdateLimits
 }
 
 /// <summary>
-/// Unpacks a downloaded package into an empty folder: the zip of Windows entry by entry with checked names and sizes, the disk image of macOS with
+/// Unpacks a downloaded package into an empty folder: the zip of Windows and the .tar.gz of Linux entry by entry with checked names and sizes, the disk image of macOS with
 /// the system's own tools. The package is checked against its SHA-256 once more first, so nothing is unpacked from a file that changed on the disk,
 /// and the result must look like this game. Nothing of the package is started. (ARC-DEV-6399)
 /// </summary>
 internal static class LauncherUpdatePackage
 {
-    /// <summary>The name both packages give the game: the zip's one top folder, the app in the disk image.</summary>
+    /// <summary>The name every package gives the game: the one top folder of the zip and the .tar.gz, the app in the disk image.</summary>
     public const string Product = "Arcanum Steamwoven";
     public const string MacProduct = Product + ".app";
     public const string BundleId = "org.arcanumsteamwoven.game";
-    /// <summary>The .NET folder beside the Windows program: <c>data_*_windows_x86_64</c>.</summary>
-    public const string DataPrefix = "data_", DataSuffix = "_windows_x86_64";
+    private const UnixFileMode Plain = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead | UnixFileMode.OtherRead,
+        Runs = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
     private static readonly char[] BadNameCharacters = ['<', '>', ':', '"', '|', '?', '*', '\\'];
     private static readonly string[] Devices = ["CON", "PRN", "AUX", "NUL"];
 
@@ -36,6 +37,7 @@ internal static class LauncherUpdatePackage
         using var file = new FileStream(archive, FileMode.Open, FileAccess.Read, FileShare.Read);
         if (!LauncherUpdateSource.Matches(file, package, cancel)) throw new InvalidDataException("the package changed on the disk");
         if (package.System == LauncherUpdateSystem.WindowsX64) Unzip(file, target, limits, cancel);
+        else if (package.System == LauncherUpdateSystem.LinuxX64) Untar(file, target, limits, cancel);
         else CopyFromImage(archive, target, bundleName, limits, cancel);
     }
 
@@ -44,37 +46,78 @@ internal static class LauncherUpdatePackage
     {
         using var zip = new ZipArchive(file, ZipArchiveMode.Read, leaveOpen: true);
         if (zip.Entries.Count > limits.Files) throw new InvalidDataException($"{zip.Entries.Count} entries");
-        var root = Path.GetFullPath(target);
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        long left = limits.Bytes;
-        var buffer = new byte[128 * 1024];
+        var writer = new Writer(target, limits, cancel);
         foreach (var entry in zip.Entries)
         {
-            cancel.ThrowIfCancellationRequested();
-            var folder = entry.FullName.EndsWith('/');
-            var parts = (folder ? entry.FullName[..^1] : entry.FullName).Split('/');
-            if (parts[0] != Product || !parts.All(SafeName) || HdArchive.IsLink(entry)) throw new InvalidDataException("entry " + entry.FullName);
-            if (parts.Length == 1)
-            {
-                if (!folder) throw new InvalidDataException("entry " + entry.FullName);
-                continue;
-            }
-            var path = Path.GetFullPath(Path.Combine([root, .. parts[1..]]));
-            if (!path.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal)) throw new InvalidDataException("entry " + entry.FullName);
-            if (folder) { Directory.CreateDirectory(path); continue; }
-            if (!seen.Add(path)) throw new InvalidDataException("repeated entry " + entry.FullName);
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            if (HdArchive.IsLink(entry)) throw new InvalidDataException("entry " + entry.FullName);
+            if (writer.Place(entry.FullName, entry.FullName.EndsWith('/')) is not { } path) continue;
             using var source = entry.Open();
-            using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-            for (int read; (read = source.Read(buffer)) > 0;)
+            writer.Write(path, source, runs: false);
+        }
+        CheckParts(Path.GetFullPath(target), LauncherUpdateSystem.WindowsX64, "MZ"u8);
+    }
+
+    /// <summary>The same for the .tar.gz of Linux (ARC-DEV-7040). Files and folders only, no link; a program keeps its executable bit, and no other bit is taken from the archive.</summary>
+    internal static void Untar(Stream file, string target, LauncherUpdateLimits limits, CancellationToken cancel)
+    {
+        using var plain = new GZipStream(file, CompressionMode.Decompress, leaveOpen: true);
+        using var tar = new TarReader(plain, leaveOpen: true);
+        var writer = new Writer(target, limits, cancel);
+        var count = 0;
+        try
+        {
+            while (tar.GetNextEntry() is { } entry)
+            {
+                if (++count > limits.Files) throw new InvalidDataException($"more than {limits.Files} entries");
+                var folder = entry.EntryType == TarEntryType.Directory;
+                if (!folder && entry.EntryType is not (TarEntryType.RegularFile or TarEntryType.V7RegularFile)) throw new InvalidDataException($"entry {entry.Name} is a {entry.EntryType}");
+                if (writer.Place(entry.Name, folder) is { } path) writer.Write(path, entry.DataStream ?? Stream.Null, (entry.Mode & UnixFileMode.UserExecute) != 0);
+            }
+        }
+        // A cut-off archive is a broken one, not a disk that takes no files.
+        catch (EndOfStreamException error) { throw new InvalidDataException("the archive is cut off", error); }
+        var root = Path.GetFullPath(target);
+        CheckParts(root, LauncherUpdateSystem.LinuxX64, "\u007fELF"u8);
+        if (!OperatingSystem.IsWindows() && (File.GetUnixFileMode(Path.Combine(root, ProgramOf(LauncherUpdateSystem.LinuxX64))) & UnixFileMode.UserExecute) == 0)
+            throw new InvalidDataException("the program is not executable");
+    }
+
+    /// <summary>Puts the entries below the archive's one top folder into the target: each name checked, no file twice, and never more bytes than allowed.</summary>
+    private sealed class Writer(string target, LauncherUpdateLimits limits, CancellationToken cancel)
+    {
+        private readonly string _root = Path.GetFullPath(target);
+        private readonly HashSet<string> _seen = new(StringComparer.OrdinalIgnoreCase);
+        private readonly byte[] _buffer = new byte[128 * 1024];
+        private long _left = limits.Bytes;
+
+        /// <summary>Where the file of this name goes; null for a folder, which is made.</summary>
+        public string? Place(string name, bool folder)
+        {
+            cancel.ThrowIfCancellationRequested();
+            var parts = (folder && name.EndsWith('/') ? name[..^1] : name).Split('/');
+            if (parts[0] != Product || !parts.All(SafeName) || parts.Length == 1 && !folder) throw new InvalidDataException("entry " + name);
+            if (parts.Length == 1) return null;
+            var path = Path.GetFullPath(Path.Combine([_root, .. parts[1..]]));
+            if (!path.StartsWith(_root + Path.DirectorySeparatorChar, StringComparison.Ordinal)) throw new InvalidDataException("entry " + name);
+            if (folder) { Directory.CreateDirectory(path); return null; }
+            if (!_seen.Add(path)) throw new InvalidDataException("repeated entry " + name);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            return path;
+        }
+
+        public void Write(string path, Stream source, bool runs)
+        {
+            var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+            if (!OperatingSystem.IsWindows()) options.UnixCreateMode = runs ? Plain | Runs : Plain;
+            using var output = new FileStream(path, options);
+            for (int read; (read = source.Read(_buffer)) > 0;)
             {
                 cancel.ThrowIfCancellationRequested();
                 // Counted as unpacked, never as the entry says.
-                if ((left -= read) < 0) throw new InvalidDataException($"more than {limits.Bytes} bytes unpacked");
-                output.Write(buffer, 0, read);
+                if ((_left -= read) < 0) throw new InvalidDataException($"more than {limits.Bytes} bytes unpacked");
+                output.Write(_buffer, 0, read);
             }
         }
-        CheckWindows(root);
     }
 
     private static bool SafeName(string name)
@@ -82,15 +125,19 @@ internal static class LauncherUpdatePackage
            && !Devices.Contains(name.Split('.')[0], StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The program, its pack and one .NET folder with the game's code lie at the top.</summary>
-    private static void CheckWindows(string folder)
+    private static void CheckParts(string folder, LauncherUpdateSystem system, ReadOnlySpan<byte> mark)
     {
-        var program = Path.Combine(folder, Product + ".exe");
-        if (!File.Exists(program) || !StartsWith(program, "MZ"u8)) throw new InvalidDataException("no " + Product + ".exe");
+        if (!StartsWith(Path.Combine(folder, ProgramOf(system)), mark)) throw new InvalidDataException("no " + ProgramOf(system));
         if (!StartsWith(Path.Combine(folder, Product + ".pck"), "GDPC"u8)) throw new InvalidDataException("no " + Product + ".pck");
-        if (Directory.GetDirectories(folder).Count(path => IsDataFolder(Path.GetFileName(path))) != 1) throw new InvalidDataException("no .NET folder");
+        if (Directory.GetDirectories(folder).Count(path => IsDataFolder(system, Path.GetFileName(path))) != 1) throw new InvalidDataException("no .NET folder");
     }
 
-    public static bool IsDataFolder(string name) => name.StartsWith(DataPrefix, StringComparison.OrdinalIgnoreCase) && name.EndsWith(DataSuffix, StringComparison.OrdinalIgnoreCase);
+    /// <summary>The name of the started file in a package.</summary>
+    public static string ProgramOf(LauncherUpdateSystem system) => system switch { LauncherUpdateSystem.MacArm64 => MacProduct, LauncherUpdateSystem.WindowsX64 => Product + ".exe", _ => Product + ".x86_64" };
+
+    /// <summary>The .NET folder beside the program: <c>data_*_windows_x86_64</c> or <c>data_*_linuxbsd_x86_64</c>.</summary>
+    public static bool IsDataFolder(LauncherUpdateSystem system, string name)
+        => name.StartsWith("data_", StringComparison.OrdinalIgnoreCase) && name.EndsWith(system == LauncherUpdateSystem.LinuxX64 ? "_linuxbsd_x86_64" : "_windows_x86_64", StringComparison.OrdinalIgnoreCase);
 
     private static bool StartsWith(string path, ReadOnlySpan<byte> mark)
     {

@@ -11,6 +11,11 @@ from pathlib import Path
 import shutil
 import sys
 
+try:
+    from . import pad_kit
+except ImportError:  # run as a script
+    import pad_kit  # type: ignore[no-redef]
+
 # Each row: the folder under assets/fonts, the font's file and its packaged name (the viewer's AreaHdTextFontSpec and AreaHdFontPlaces
 # name the same three; a unit test compares them).
 TEXT_FONTS = (
@@ -76,7 +81,8 @@ def main(arguments: list[str]) -> int:
         return 2
     try:
         place(Path(arguments[0]), Path(arguments[1]))
-    except (TextFontError, OSError) as error:
+        pad_kit.place(Path(arguments[0]), Path(arguments[1]))  # the export gates have the package's gamepad kit too
+    except (TextFontError, pad_kit.PadKitError, OSError) as error:
         print(f"text_fonts: FAIL {error}", file=sys.stderr)
         return 1
     return 0

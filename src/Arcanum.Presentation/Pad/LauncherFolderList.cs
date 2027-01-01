@@ -111,18 +111,31 @@ public sealed class LauncherFolderList
         Focus = from is null ? 0 : Math.Max(0, _places.ToList().FindIndex(place => Same(place.Path, from)));
     }
 
-    /// <summary>The top of the list: the home folder and the downloads, then every drive of Windows, the disks of macOS (/Volumes), or the root elsewhere.</summary>
-    public static IReadOnlyList<LauncherPlace> PlacesOf(bool windows, bool mac, string? home, string? downloads, Func<IEnumerable<string>> drives)
+    /// <summary>The top of the list: the home folder and the downloads, then every drive of Windows, the disks of macOS (/Volumes), or elsewhere the folders memory cards and other disks are put into, as far as they are there, and the root.</summary>
+    public static IReadOnlyList<LauncherPlace> PlacesOf(bool windows, bool mac, string? home, string? downloads, Func<IEnumerable<string>> drives, Func<string, bool>? there = null)
     {
         var places = new List<LauncherPlace>();
         if (Full(home) is { } own) places.Add(new($"Home ({own})", own));
         if (Full(downloads) is { } loads && !places.Any(place => Same(place.Path, loads))) places.Add(new($"Downloads ({loads})", loads));
         if (mac) places.Add(new("Disks (/Volumes)", "/Volumes"));
-        else if (!windows) places.Add(new("The whole system (/)", "/"));
+        else if (!windows)
+        {
+            places.AddRange(Disks.Where(there ?? Directory.Exists).Select(disks => new LauncherPlace($"Memory cards and disks ({disks})", disks)));
+            places.Add(new("The whole system (/)", "/"));
+        }
         else
             try { places.AddRange(drives().Select(drive => new LauncherPlace($"Drive {drive}", drive))); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         return places;
+    }
+
+    private static readonly string[] Disks = ["/run/media", "/media", "/mnt"];
+
+    /// <summary>Whether the game runs in the gaming mode of SteamOS, by what that mode tells every program.</summary>
+    public static bool GamingMode(Func<string, string?> variable)
+    {
+        ArgumentNullException.ThrowIfNull(variable);
+        return variable("GAMESCOPE_WAYLAND_DISPLAY") is { Length: > 0 } || (variable("XDG_CURRENT_DESKTOP") ?? "").Split(':').Contains("gamescope", StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>The names in a folder without the system's own and those that begin with a dot. A folder merely marked as hidden is shown: Steam and CrossOver keep games under such ones.</summary>

@@ -32,6 +32,8 @@ public enum LauncherAsk
     Open,
     /// <summary>The page with the line <see cref="LauncherCommand.Line"/>, and the focus on it.</summary>
     ToLine,
+    /// <summary>The usual places of an installed game are looked at once more.</summary>
+    LookAgain,
     ChooseFolder, UseCandidate, UnpackInstaller, OpenSteamConsole, CopySteamCommand, ChooseSteamTarget, ImportSteamDownload, ChooseSteamDownload,
     /// <summary>The newer HD that was found, else the player picks an archive.</summary>
     InstallHd,

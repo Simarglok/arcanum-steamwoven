@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace Arcanum.Session.Launcher;
@@ -11,15 +12,17 @@ public enum LauncherUpdatePlaceStatus
     NoPackage,
     /// <summary>macOS runs the app from a hidden read-only copy (App Translocation).</summary>
     Translocated,
-    /// <summary>The player renamed the Windows program, so a package has nothing of its name to put in its place.</summary>
+    /// <summary>The player renamed the program of Windows or Linux, so a package has nothing of its name to put in its place.</summary>
     Renamed,
 }
 
 /// <summary>Where the running build lies. <see cref="Folder"/> is the folder whose entries are exchanged: on macOS the one holding the app
-/// (<see cref="Program"/> is the app's name), on Windows the game folder (<see cref="Program"/> is the <c>.exe</c>'s name).</summary>
+/// (<see cref="Program"/> is the app's name), on Windows and Linux the game folder (<see cref="Program"/> is the program's file name).</summary>
 public sealed record LauncherUpdatePlace(LauncherUpdatePlaceStatus Status, LauncherUpdateSystem System, string Folder, string Program)
 {
     public string Start => Path.Combine(Folder, Program);
+    /// <summary>The name the program has in a package of this system.</summary>
+    public string PackagedProgram => LauncherUpdatePackage.ProgramOf(System);
 }
 
 /// <summary>How the last exchange ended, read once by the next start.</summary>
@@ -54,7 +57,8 @@ public static class LauncherUpdateExchange
     /// player asks for the update, because macOS may then ask them about the folder.</summary>
     /// <param name="packaged">A player's package with a build stamp, not a source run.</param>
     public static LauncherUpdatePlace Locate(bool packaged, string executable)
-        => Locate(packaged, executable, OperatingSystem.IsMacOS() ? LauncherUpdateSystem.MacArm64 : OperatingSystem.IsWindows() ? LauncherUpdateSystem.WindowsX64 : null);
+        => Locate(packaged, executable, OperatingSystem.IsMacOS() ? LauncherUpdateSystem.MacArm64 : OperatingSystem.IsWindows() ? LauncherUpdateSystem.WindowsX64
+            : OperatingSystem.IsLinux() && RuntimeInformation.ProcessArchitecture == Architecture.X64 ? LauncherUpdateSystem.LinuxX64 : null);
 
     internal static LauncherUpdatePlace Locate(bool packaged, string executable, LauncherUpdateSystem? on)
     {
@@ -70,8 +74,8 @@ public static class LauncherUpdateExchange
         }
         if (Path.GetDirectoryName(program) is not { } folder) return none;
         var place = new LauncherUpdatePlace(LauncherUpdatePlaceStatus.Ready, system, folder, Path.GetFileName(program));
-        if (system == LauncherUpdateSystem.WindowsX64 && !place.Program.Equals(Product + ".exe", StringComparison.OrdinalIgnoreCase)) return place with { Status = LauncherUpdatePlaceStatus.Renamed };
-        return program.Contains("/AppTranslocation/", StringComparison.Ordinal) ? place with { Status = LauncherUpdatePlaceStatus.Translocated } : place;
+        if (system != LauncherUpdateSystem.MacArm64 && !place.Program.Equals(LauncherUpdatePackage.ProgramOf(system), system == LauncherUpdateSystem.LinuxX64 ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase)) return place with { Status = LauncherUpdatePlaceStatus.Renamed };
+        return system == LauncherUpdateSystem.MacArm64 && program.Contains("/AppTranslocation/", StringComparison.Ordinal) ? place with { Status = LauncherUpdatePlaceStatus.Translocated } : place;
     }
 
     /// <summary>Downloads and unpacks the package beside the build. After <see cref="LauncherUpdateStatus.Done"/> only <see cref="StartHelper"/> is
@@ -120,12 +124,14 @@ public static class LauncherUpdateExchange
     }
 
     /// <summary>Tells the helper what to move: the entries of the build, and those of the build before in the previous folder. On macOS an entry is the
-    /// app; on Windows it is what a package of this game consists of and whatever a new entry would replace. Anything else stays where it is. A package that
+    /// app; on Windows and Linux it is what a package of this game consists of and whatever a new entry would replace. Anything else stays where it is. A package that
     /// wants the place of the player's own things is refused.</summary>
     internal static async Task WriteListsAsync(LauncherUpdatePlace place, CancellationToken cancel)
     {
         var staging = Path.Combine(place.Folder, StagingName);
-        var added = new DirectoryInfo(Path.Combine(staging, NewName)).EnumerateFileSystemInfos().Select(entry => entry.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var added = new DirectoryInfo(Path.Combine(staging, NewName)).EnumerateFileSystemInfos().Select(entry => entry.Name)
+            // On Linux readme.txt of the player is another file than README.txt of the package, and stays.
+            .ToHashSet(place.System == LauncherUpdateSystem.LinuxX64 ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
         if (added.FirstOrDefault(name => PlayersOwn.Contains(name, StringComparer.OrdinalIgnoreCase)) is { } taken) throw new InvalidDataException("the package holds " + taken);
         if (!added.Contains(place.Program)) throw new InvalidDataException("the package has no " + place.Program);
         var current = Own(place.Folder);
@@ -135,8 +141,8 @@ public static class LauncherUpdateExchange
         await WriteAsync(ListName, current).ConfigureAwait(false);
 
         string[] Own(string folder) => new DirectoryInfo(folder).EnumerateFileSystemInfos().Select(entry => entry.Name)
-            .Where(name => added.Contains(name) || place.System == LauncherUpdateSystem.WindowsX64
-                && (name.Equals("ffmpeg", StringComparison.OrdinalIgnoreCase) || LauncherUpdatePackage.IsDataFolder(name)))
+            .Where(name => added.Contains(name) || place.System != LauncherUpdateSystem.MacArm64
+                && (name.Equals("ffmpeg", StringComparison.OrdinalIgnoreCase) || LauncherUpdatePackage.IsDataFolder(place.System, name)))
             .Order(StringComparer.Ordinal).ToArray();
         Task WriteAsync(string list, string[] names)
             => File.WriteAllTextAsync(Path.Combine(staging, list), string.Concat(names.Select(name => name + "\n")), new UTF8Encoding(false), cancel);

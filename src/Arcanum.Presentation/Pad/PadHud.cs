@@ -279,7 +279,7 @@ public static class PadHud
             var ((whole, rest), place) = (AreaExperienceStripLayout.Split(progress), Strip(look));
             var wide = (place.Width - 2 * HolderSide + LampGap) / Lamps;
             for (var i = 0; i < Lamps; i++)
-                elements.Add(Gauge("experience lamp " + (i + 1), new(place.X + HolderSide + i * wide, place.Y + HolderEdge, wide - LampGap, place.Height - 2 * HolderEdge), i < whole ? 100 : i == whole ? rest : 0, 100, Experience));
+                elements.Add(Gauge("experience lamp " + (i + 1), new(place.X + HolderSide + i * wide, place.Y + HolderEdge, wide - LampGap, place.Height - 2 * HolderEdge), i < whole ? 100 : i == whole ? rest : 0, 100, Experience) with { Role = "strip.lamp" });
         }
 
         // The number stands over its column, so the column is only its picture.

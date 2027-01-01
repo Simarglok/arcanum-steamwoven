@@ -85,7 +85,7 @@ What `LauncherView`, `LauncherRow`, `LauncherAside` and `LauncherQuestionBox` dr
 | `title` | fixed, smaller where the tabs need the room | 648 × 66 | The name as a lettering of its own; the kit has no letters |
 | `picture` | fixed, drawn as wide as the list's side | 996 × 690 | Only the first page has one |
 
-They join the manifest `parts.json`, and the style gets a file `launcher.json` ([as it is](look/style/launcher.json)) for the layer `launcher`, so it is built beside the other groups.
+They join the manifest `parts.json`, and the style gets a file `launcher.json` ([as it is](../../../tools/pad_kit/launcher-style.json)) for the layer `launcher`, so it is built beside the other groups.
 A theme has to have them as it has every other part. Together they are 0.9 MB for wood and 1.0 MB for glass, most of it the picture.
 
 **The lettering** is drawn for this project: capitals with thick and thin strokes, wedges for feet, a small spur at half height and a taller first letter, and below it two threads woven into each other, for the second half of the name.
@@ -158,17 +158,17 @@ A line or a choice that is refused, in focus or not, has no screen among these; 
 
 ## Making it
 
-The scripts stand beside those of the kit in [`look/`](look) and need Python with Pillow (with Raqm), NumPy and SciPy:
+The scripts stand beside those of the kit in [`tools/pad_kit`](../../../tools/pad_kit) and need Python with Pillow (with Raqm), NumPy and SciPy:
 
 | File | What it does |
 | --- | --- |
-| [`launcher_parts.py`](look/launcher_parts.py) | `python launcher_parts.py OUT`, after `parts.py OUT`: the new parts of both themes |
-| [`launcher_picture.py`](look/launcher_picture.py) | The picture of the first page; the script above calls it |
-| [`launcher.py`](look/launcher.py) | `compose` puts a screen together, `states` draws every state, `measure` gives the tables above and fails when a number is too low, `read` makes a layout from a dump |
-| [`launcher/`](look/launcher) | The eight screens as layouts: what stands where, without a part or a colour |
+| [`launcher_parts.py`](../../../tools/pad_kit/launcher_parts.py) | `python launcher_parts.py OUT`, after `parts.py OUT`: the new parts of both themes |
+| [`launcher_picture.py`](../../../tools/pad_kit/launcher_picture.py) | The picture of the first page; the script above calls it |
+| [`launcher.py`](../../../tools/pad_kit/launcher.py) | `compose` puts a screen together, `states` draws every state, `measure` gives the tables above and fails when a number is too low, `read` makes a layout from a dump |
+| [`launcher/`](../../../tools/pad_kit/launcher) | The eight screens as layouts: what stands where, without a part or a colour |
 
 ```sh
-cd docs/ui/console-interface/look
+cd tools/pad_kit
 python parts.py /tmp/parts && python launcher_parts.py /tmp/parts
 python launcher.py compose launcher/ready.json wood /tmp/parts /tmp/ready.png --picture
 python launcher.py measure /tmp/parts launcher/*.json

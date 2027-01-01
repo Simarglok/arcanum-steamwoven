@@ -137,8 +137,8 @@ public partial class ViewerToolsApp
         for (long until = 0; _mainMenu!.Window != AreaMenuWindow.NewCharacter && SmokeWaiting(ref until);) await frames(1);
         require(_mainMenu.Window == AreaMenuWindow.NewCharacter, "the window of a new character is open: " + _mainMenu.Notice);
         // The window's own focus on the row of the name, where a press of A opens it.
-        for (var i = 0; i < 10 && _mainMenu.Focus != 4; i++) MainMenuCommand(() => { _mainMenu.Move(1); return AreaMenuCommand.Nothing; });
-        require(_mainMenu.Focus == 4, "the row of the name has the focus: " + _mainMenu.Focus);
+        for (var i = 0; i < 10 && _mainMenu.CreationRow != AreaNewCharacterRow.Name; i++) MainMenuCommand(() => { _mainMenu.Move(1); return AreaMenuCommand.Nothing; });
+        require(_mainMenu.CreationRow == AreaNewCharacterRow.Name, "the row of the name has the focus: " + _mainMenu.CreationRow);
         MainMenuCommand(() => { _mainMenu.BeginName(); return AreaMenuCommand.Nothing; }); await frames(2);
     }
 

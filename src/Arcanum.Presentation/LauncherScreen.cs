@@ -24,7 +24,7 @@ public enum SteamInstallStage { Waiting, Downloading, Found, Importing, Done }
 /// </summary>
 public sealed class LauncherScreen
 {
-    private readonly List<GameFolderCheck> _candidates;
+    private List<GameFolderCheck> _candidates;
 
     public LauncherScreen(LauncherSettingsRead read, GameFolderStartup startup, LauncherShowReason reason)
     {
@@ -183,11 +183,28 @@ public sealed class LauncherScreen
     public LauncherSettings Reset() => Settings = LauncherSettings.DefaultsKeeping(Settings);
 
     /// <summary>ARC-DEV-074: no <c>innoextract</c> on this machine; the install option cannot start (nothing was picked yet).</summary>
-    public void InstallToolMissing()
+    /// <param name="on">The system whose way to the tool is named; this one when null.</param>
+    public void InstallToolMissing(GameFolderPlatformKind? on = null)
     {
-        Say("Installing from the GOG installer needs the free innoextract tool, which was not found. "
-                 + (OperatingSystem.IsMacOS() ? "Install it with: brew install innoextract" : OperatingSystem.IsWindows() ? "Install innoextract and put it on PATH." : "Install the innoextract package of your system.")
-                 + " Then open this screen again, or unpack the installer by hand as the alpha instructions say.", LauncherTrouble.Installer);
+        const string needs = "Installing from the GOG installer needs the free innoextract tool, which was not found. ", then = " Then open this screen again, or unpack the installer by hand as the alpha instructions say.";
+        Say((on ?? GameFolderPlatform.Current().Kind) switch
+        {
+            GameFolderPlatformKind.MacOS => needs + "Install it with: brew install innoextract" + then,
+            GameFolderPlatformKind.Windows => needs + "Install innoextract and put it on PATH." + then,
+            // SteamOS lets nobody install into the system.
+            _ => "The free tool innoextract was not found. Easier without it: install your GOG copy with Heroic or Lutris and press \"Look again\". Or put innoextract (constexpr.org/innoextract) into .local/bin in your home folder and allow it to be run.",
+        }, LauncherTrouble.Installer);
+    }
+
+    /// <summary>The usual places were looked at once more: the player has just installed the game there. A folder that can be played stays; without one the first found is taken. (ARC-DEV-7040)</summary>
+    public void LookedAgain(GameFolderDetection detection)
+    {
+        ArgumentNullException.ThrowIfNull(detection);
+        if (Busy) return;
+        _candidates = [.. detection.Checked.Where(check => check.Ready)];
+        if (!CanPlay && detection.Found is { } found) UseFolder(found);
+        Say(_candidates.Count == 0 ? "Arcanum was not found in the libraries of Steam nor in the folders of Heroic and Lutris. If it is installed elsewhere, choose its folder."
+            : _candidates.Any(check => check.Path != Folder?.Path) ? $"Arcanum was found. The game folder is {Folder!.Path}; the others are on the page Game." : $"Arcanum was found in {Folder!.Path}.");
     }
 
     /// <summary>ARC-DEV-074: the unpack of <paramref name="installer"/> into <paramref name="target"/> starts; false (and nothing changes)
