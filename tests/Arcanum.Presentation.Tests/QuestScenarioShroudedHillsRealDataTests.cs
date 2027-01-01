@@ -30,7 +30,7 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
     private static readonly CellCoord Clinic = new(90218, 84155);
     private static readonly CellCoord FarFromClinic = new(90250, 84179), OneTileCloser = new(90249, 84179), DocSector = new(90250, 84179);
     private const int ToTheClinic = 1200;
-    private const int AtOnce = 300, ToTheBank = 900;
+    private const int AtOnce = 300, ToTheBank = 900, UntilHeIsUp = 900;
     // The robbery talk: the reply that agrees to throw in (the first of the list the turn offers), then the reply that sets off with no action of its own.
     private static readonly int[] RobberyReplies = [153, 154, 155, 266, 268];
     // The replies of Doc's first talk up to the agreement, by response id (the first of the list the turn offers is chosen).
@@ -139,7 +139,13 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
     [
         .. mode == RuleMode.Original ? OriginalWalk() : SteamwovenWalk(),
         .. OneTileCloser_(mode),
-        new("the fight is over: Virgil follows the hero and can be talked to", world => world.TalkTo(Virgil), [new("dialog-open", "1324")]),
+        new("the fight is over: Virgil follows the hero and can be talked to", world =>
+        {
+            // A robber may have knocked him out (seed 0): he lies until he comes to, gets up and follows again. One who never does is not talked to, and the step fails.
+            var virgil = world.EntityOf(Virgil);
+            world.WaitUntil(() => world.Ai.Active(virgil) && !world.Ai.Holds(virgil), UntilHeIsUp);
+            world.TalkTo(Virgil);
+        }, [new("dialog-open", "1324")]),
     ];
 
     // The far-walk rule's edge (ledger DOC4): the search refuses an axis offset of 32 (the step before this one: Original stays, Steamwoven walks); one tile nearer the path plans in both modes. Steamwoven walks the whole way (the corridor);
