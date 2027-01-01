@@ -275,15 +275,16 @@ class InstallerTests(unittest.TestCase):
     def test_a_running_game_is_not_exchanged(self) -> None:
         self.run_it(self.unpacked)
         program = self.target / linux_package.EXECUTABLE
-        shutil.copyfile(shutil.which("sleep"), program)
+        shutil.copyfile(shutil.which("bash"), program)  # one that runs under another name; the sleep of a new Ubuntu does not
         program.chmod(0o755)
-        game = subprocess.Popen([str(program), str(HANG_GUARD_SECONDS)])
+        game = subprocess.Popen([str(program), "-c", "echo ready; read line"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         try:
+            self.assertEqual(game.stdout.readline(), b"ready\n")
             for arguments in ((), ("--remove",)):
                 self.assertIn("The game is running", self.run_it(self.unpacked, *arguments, code=1))
         finally:
             game.kill()
-            game.wait()
+            game.communicate()
         self.run_it(self.unpacked, "--remove")
 
     def test_its_list_is_what_the_package_holds(self) -> None:
