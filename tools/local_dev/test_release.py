@@ -11,12 +11,13 @@ import os
 from pathlib import Path
 import struct
 import subprocess
+import tarfile
 import tempfile
 import unittest
 from unittest import mock
 import zipfile
 
-from tools.local_dev import licences, package, release, release_check
+from tools.local_dev import licences, linux_package, package, release, release_check
 from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
 
 NOBODY = release_check.Identity(("/Users/somebody", "some.body@example.org"))
@@ -128,7 +129,7 @@ class ReleaseTests(unittest.TestCase):
         return self.git("rev-parse", "HEAD")
 
     def install(self, commit: str, map_smoke: str = PASSED, only: str | None = None) -> None:
-        for key, platform in package.PLATFORMS.items():
+        for key, platform in package.TARGETS.items():
             if only in (None, key):
                 folder = self.output / platform.folder
                 folder.mkdir(parents=True, exist_ok=True)
@@ -151,7 +152,7 @@ class ReleaseTests(unittest.TestCase):
             self.release()
         self.assertEqual(list(self.scratch.iterdir()), [])
 
-    def test_both_packages_and_build_json_become_one_visible_prerelease(self) -> None:
+    def test_the_packages_and_build_json_become_one_visible_prerelease(self) -> None:
         self.assertEqual(self.release(), "nightly-2026-12-28")
         self.assertEqual(self.hub.visible(), ["nightly-2026-12-28"])
         self.assertEqual(self.hub.tags, {"nightly-2026-12-28": self.head})
@@ -159,12 +160,13 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual({key: described[key] for key in ("schema", "tag", "commit", "date", "time")},
                          {"schema": 1, "tag": "nightly-2026-12-28", "commit": self.head, "date": "2026-12-27", "time": "2026-12-27T22:30:00Z"})  # UTC
         self.assertEqual([(row["system"], row["file"]) for row in described["packages"]],
-                         [("macos-arm64", "Arcanum.Steamwoven.macOS.Apple.Silicon.dmg"), ("windows-x64", "Arcanum.Steamwoven.Windows.x64.zip")])
+                         [("macos-arm64", "Arcanum.Steamwoven.macOS.Apple.Silicon.dmg"), ("windows-x64", "Arcanum.Steamwoven.Windows.x64.zip"),
+                          ("linux-x64", "Arcanum.Steamwoven.Linux.x86_64.tar.gz")])
         for row in described["packages"]:
             content = self.hub.uploaded.pop(row["file"])
             self.assertEqual((row["bytes"], row["sha256"]), (len(content), release.hashlib.sha256(content).hexdigest()))
         self.assertEqual(self.hub.uploaded, {})
-        self.assertEqual([key for _, key in self.checked], ["mac", "win"])
+        self.assertEqual([key for _, key in self.checked], ["mac", "win", "linux"])
         self.assertEqual(list(self.scratch.iterdir()), [])
 
     def test_a_dry_run_shows_everything_and_sends_nothing(self) -> None:
@@ -258,6 +260,65 @@ class ReleaseTests(unittest.TestCase):
         with mock.patch.object(release.shutil, "copyfile", replaced):
             self.refused("replaced while it was read")
         self.assertEqual(self.checked, [])
+
+    def test_whatever_is_wrong_with_the_linux_package_the_others_are_published_and_it_is_told(self) -> None:  # ARC-DEV-7041
+        folder = self.output / "linux"
+        archive = folder / package.LINUX.installed
+
+        def other_commit() -> None: self.install(self.second, only="linux")
+        def candidate() -> None: (folder / "BUILD.txt").write_text((folder / "BUILD.txt").read_text() + package.CANDIDATE_NOTE + "\n")
+        def unreadable() -> None: (folder / "BUILD.txt").write_bytes(b"\xff")
+        def missing() -> None: archive.unlink()
+        def no_folder() -> None: release.shutil.rmtree(folder)
+        for spoil, reason in ((other_commit, "it is of"), (candidate, "candidate build"), (unreadable, "no linux package"), (missing, "no whole linux package"), (no_folder, "no linux package"),
+                              (None, "1 findings"), (None, "ValueError-like"), (None, "replaced while it was read")):
+            self.install(self.head)
+            self.hub, self.checked = FakeGitHub(), []
+            if spoil:
+                spoil()
+
+            def check(path: Path, key: str, commit: str, work: Path, identity: object) -> list[str]:
+                if key == "linux" and reason == "ValueError-like":
+                    raise ValueError("ValueError-like")
+                if key == "linux":
+                    (work / "unpacked").write_text("much")
+                return ["a file"] if key == "linux" else []
+            described = release_check.check_text
+
+            def texts(*arguments: object) -> list[str]:  # build.json is written after this, so what the left-out package took must be gone
+                left = [path.name for path in self.scratch.rglob("*") if "inux" in path.name]
+                self.assertEqual(left, [], reason)
+                return described(*arguments)
+            copy = release.shutil.copyfile
+
+            def copied(source: Path, target: Path) -> Path:
+                if source == archive and reason.startswith("replaced"):
+                    self.install(self.second, only="linux")
+                return copy(source, target)
+            with mock.patch.object(self, "check", check), mock.patch.object(release.shutil, "copyfile", copied), mock.patch.object(release_check, "check_text", texts):
+                self.assertEqual(self.release(), "nightly-2026-12-28", reason)
+            self.assertEqual(self.hub.visible(), ["nightly-2026-12-28"])
+            self.assertEqual(sorted(self.hub.uploaded), ["Arcanum.Steamwoven.Windows.x64.zip", "Arcanum.Steamwoven.macOS.Apple.Silicon.dmg", "build.json"])
+            self.assertEqual([row["system"] for row in json.loads(self.hub.uploaded["build.json"])["packages"]], ["macos-arm64", "windows-x64"])
+            self.assertRegex(self.printed.getvalue(), f"RELEASE WARNING the linux package is left out, the others go on: .*{reason}")
+            self.assertIn("SteamOS and Linux: no build in this release", self.hub.notes)
+            self.assertNotIn("steamos.md", self.hub.notes)
+            self.assertEqual(list(self.scratch.iterdir()), [])
+        self.install(self.head)
+        self.hub = FakeGitHub()
+        self.release()
+        self.assertIn(f"/blob/{self.head}/docs/player/steamos.md", self.hub.notes)
+        self.assertIn("**a first test build**", self.hub.notes)
+        self.assertTrue((package.ROOT / package.STEAMOS_PAGE).is_file())
+
+    def test_a_stop_while_the_linux_package_is_read_ends_the_run(self) -> None:  # ARC-DEV-7041
+        def check(_path: Path, key: str, *_: object) -> list[str]:
+            if key == "linux":
+                raise release.Stopped("stopped by signal 15")
+            return []
+        with mock.patch.object(self, "check", check), self.assertRaises(release.Stopped):
+            self.release()
+        self.assertEqual(self.hub.releases, [])
 
     def test_a_stop_signal_ends_the_command_and_gh_failures_are_named(self) -> None:
         def stop(**_: object) -> str:
@@ -357,14 +418,15 @@ class PackageCheckTests(unittest.TestCase):
 
     def product(self, key: str) -> Path:
         self.count += 1
-        product = self.root / str(self.count) / package.PLATFORMS[key].product
+        product = self.root / str(self.count) / package.TARGETS[key].product
         inside = Path("Contents/Resources") if key == "mac" else Path()
         data = inside / f"data_Arcanum.TerrainViewer_{package.DATA_FOLDERS[key][0]}"
         self.data, self.pck = data, inside / f"{package.PLAYER_NAME}.pck"
         files = {data / "Arcanum.TerrainViewer.dll": self.COMMIT.encode() + b" /var/folders/x", data / "System.Private.CoreLib.dll": b"built in /Users/runner/work by a@b.com",
                  self.pck: self.packed({}), **{licences.FOLDERS[key] / name: b"text, mail author@example.org" for name in licences.needed(key)},
                  package.MOVIE_FOLDERS[key] / "SOURCE.txt": b"x"}
-        files |= ({Path("Contents/Info.plist"): b"x", Path("Contents/Resources/Assets.car"): b"x", Path("Contents/MacOS") / package.PLAYER_NAME: b"x"} if key == "mac" else {Path(f"{package.PLAYER_NAME}.exe"): b"x"})
+        files |= ({Path("Contents/Info.plist"): b"x", Path("Contents/Resources/Assets.car"): b"x", Path("Contents/MacOS") / package.PLAYER_NAME: b"x"} if key == "mac" else
+                  {Path(package.TARGETS[key].executable): b"x", **({Path(name): b"x" for name in ("install.sh", "icon.png")} if key == "linux" else {})})
         for path, content in files.items():
             (product / path).parent.mkdir(parents=True, exist_ok=True)
             (product / path).write_bytes(content)
@@ -379,11 +441,11 @@ class PackageCheckTests(unittest.TestCase):
         return release_check.check_product(product, key, self.COMMIT, NOBODY)
 
     def test_a_whole_package_has_no_finding(self) -> None:
-        for key in package.PLATFORMS:
+        for key in package.TARGETS:
             self.assertEqual(self.findings(self.product(key), key), [])
 
     def test_a_planted_file_is_found_wherever_it_lies(self) -> None:
-        for key in package.PLATFORMS:
+        for key in package.TARGETS:
             self.product(key)
             for name, words in (("Arcanum.dat", "original game's kind"), ("art/hero.ART", "original game's kind"), ("hd-pack/pack.json", "no known file"),
                                 ("saves/slot1.json", "no known file"), ("reports/bug-1.txt", "no known file"), (".env", "no known file")):
@@ -457,6 +519,35 @@ class PackageCheckTests(unittest.TestCase):
         self.assertIn("cannot be read", check(8)[0])
         archive.write_bytes(b"no zip")
         self.assertIn("cannot be read", check(9)[0])
+
+    def test_the_linux_archive_is_read_as_a_player_gets_it(self) -> None:  # ARC-DEV-7041
+        product, archive, top = self.product("linux"), self.root / "x.tar.gz", package.PLAYER_NAME
+        linux_package.write_archive(product, archive, 0)
+        count = iter(range(99))
+
+        def check() -> list[str]:
+            work = self.root / f"tar{next(count)}"
+            work.mkdir()
+            return release_check.check_file(archive, "linux", self.COMMIT, work, NOBODY)
+
+        def written(*rows: tuple[str, bytes, int]) -> None:
+            with tarfile.open(archive, "w:gz") as handle:
+                for name, kind, mode in rows:
+                    row = tarfile.TarInfo(name)
+                    row.type, row.mode, row.linkname = kind, mode, "/etc/hosts" if kind == tarfile.SYMTYPE else ""
+                    handle.addfile(row)
+        self.assertEqual(check(), ["Arcanum Steamwoven.x86_64: no program that starts after unpacking"])  # the made-up program is no ELF file, so it got no bit
+        for name, kind in (("../out", tarfile.REGTYPE), ("Other/x", tarfile.REGTYPE), ("/abs", tarfile.REGTYPE), (f"{top}/../../out", tarfile.REGTYPE), (f"{top}/link", tarfile.SYMTYPE)):
+            written((name, kind, 0o755))
+            self.assertIn("outside the folder", check()[0], name)
+        written((f"{top}/a", tarfile.REGTYPE, 0o644), (f"{top}/a", tarfile.REGTYPE, 0o644))
+        self.assertIn("a name twice", check()[0])
+        self.assertFalse((self.root / "out").exists())
+        linux_package.write_archive(product, archive, 0)
+        archive.write_bytes(archive.read_bytes()[:-400])
+        self.assertIn("cannot be read", check()[0])
+        archive.write_bytes(b"no archive")
+        self.assertIn("cannot be read", check()[0])
 
     def test_the_image_is_read_with_everything_beside_the_app(self) -> None:
         product = self.product("mac")

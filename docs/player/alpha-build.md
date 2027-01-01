@@ -24,7 +24,7 @@ with it yet. The bug report (section 9) needs a keyboard.
 ## 1. Get the build
 
 The builds are published on GitHub, the newest first: [Releases](https://github.com/Simarglok/arcanum-steamwoven/releases). Take the
-`.dmg` for a Mac or the `.zip` for Windows 11 from **Assets**; dots stand for the spaces of the names below.
+`.dmg` for a Mac, the `.zip` for Windows 11 or the `.tar.gz` for SteamOS and Linux from **Assets**; dots stand for the spaces of the names below.
 
 Both builds are made on the developer's Mac with `./arcanum package mac` and `./arcanum package win`, from `main` or from
 a chosen commit. How to build them, where they land and which commit they come from is in the repository:
@@ -99,27 +99,29 @@ unknown publisher once, at the first start. How Smart App Control treats this bu
 
 ## 3a. First start on SteamOS and other Linux systems
 
-This build is new: it starts on a clean Ubuntu in an automatic check, and nobody has played it on a real device yet. The releases page does not have this build
-yet, so the launcher has no update to offer there either ([#7041](https://github.com/Simarglok/arcanum-steamwoven/issues/7041)).
+This build is a first test: it starts on a clean Ubuntu in an automatic check, and nobody of the project has tried it on a real device. Every step for a Steam Deck with pictures, what to try
+and how to report it is on [the page for SteamOS](https://github.com/Simarglok/arcanum-steamwoven/blob/main/docs/player/steamos.md).
 
 <!-- The part between the two marks is also the README.txt of the Linux archive (tools/local_dev/linux_package.py): plain ASCII. -->
 <!-- linux-readme:start -->
 This build is for SteamOS 3 and other 64-bit Linux systems with an x86-64 processor (glibc 2.31 or later, OpenGL 3.3, OpenSSL as
-every desktop system has it). Nothing is installed and no administrator password is needed: the .NET runtime and FFmpeg are inside.
+every desktop system has it). No administrator password is needed and nothing of the system changes: the .NET runtime and FFmpeg are inside.
 It holds no file of the original game; you need your own copy of Arcanum.
 
-1. Unpack the archive into a folder of your own, for example your home folder: in the file manager **Extract here**, or in a
-   terminal: `tar -xzf "Arcanum Steamwoven Linux x86_64.tar.gz"`
-2. Open the new folder **Arcanum Steamwoven** and start **Arcanum Steamwoven.x86_64**. Keep everything in the folder together.
-   If the system says that the file may not be run, allow it: right-click, **Properties**, **Permissions**, **Is executable**.
-3. On SteamOS do this in Desktop Mode. To play in Gaming Mode, add the program to Steam: in Steam **Games**,
-   **Add a Non-Steam Game to My Library**, **Browse**, choose **Arcanum Steamwoven.x86_64**.
+1. Unpack the archive: in the file manager **Extract here**, or in a terminal: `tar -xzf "Arcanum Steamwoven Linux x86_64.tar.gz"`
+   (from the releases page the name has dots for the spaces). On SteamOS do this and the next two steps in Desktop Mode.
+2. Open the new folder **Arcanum Steamwoven** and start **install.sh**. It copies the game into `Games/Arcanum Steamwoven` in your home folder
+   and puts it into the menu. Start it again for a newer build. To take the game away: `./install.sh --remove`; your saves stay.
+   Or install nothing and start **Arcanum Steamwoven.x86_64** right here; then keep everything in the folder together.
+   If the system says that a file may not be run, allow it: right-click, **Properties**, **Permissions**, **Is executable**.
+3. To play in Gaming Mode, add the program to Steam: in Steam **Games**, **Add a Non-Steam Game to My Library**, and tick
+   **Arcanum Steamwoven**, or **Browse** to **Arcanum Steamwoven.x86_64**.
 4. Install your own Arcanum with Steam like any other game, or your GOG copy with Heroic or Lutris; it may lie on a memory card. The
    launcher finds it by itself. If you installed it while the launcher was open, press **Look again**. Elsewhere: press **Choose folder...**
    and pick the folder that holds `Arcanum.exe`.
 
 Your settings, saves and bug reports are in `~/.local/share/Arcanum Steamwoven Game` (or in `$XDG_DATA_HOME`, if you set it), never
-beside the program. To remove the game, delete its folder; your saves stay until you delete that one too.
+beside the program. They stay until you delete that folder.
 <!-- linux-readme:end -->
 
 ## 4. Point the game at your Arcanum files
@@ -334,6 +336,8 @@ press first, then pauses and opens a small window with one text field:
 
 - Write what you did and what happened, then press **Send** (or Ctrl+Enter). **Cancel** (or Escape) drops the report and
   nothing is written.
+- **Copy short text** takes a few lines to the clipboard that you may post in public: the build, the device, the screen, the drawing driver, the
+  frame rate and the last errors, without texts in quotes and the names of personal folders (ARC-DEV-7041). Read them before you post them.
 - After Send the window says where the report went; **Close** (or Escape) returns to the game.
 
 The game always keeps the last 120 seconds of its log and of its own events (map, cell, combat and window changes, message
@@ -360,11 +364,12 @@ app); if you refuse, the report goes to the user folder as above.
 | --- | --- |
 | `report.md` | Your text; the build (commit and date); the time; the rules mode; the map; the hero's position (map, cell, facing, sector); the combat state (combat mode, turn-based round); the open windows; the game time; the platform. It also lists what is missing and why (for example no save in the main menu before a game). |
 | `log.txt` | The last 120 seconds before the key press, one line each: UTC time, seconds before the key, `log`, `error` or `event`, text. Patterns the game's log watchdog counted over the whole session (beyond those 120 seconds) are in the section "Log watchdog (whole session)" of `report.md`: rule, severity, count, object, first and last time. |
+| `short.txt` | The short text of the button **Copy short text**, the only file of the folder that may be posted in public. |
 | `screenshot.png` | The screen as it was when the key was pressed, before the report window opened. |
 | `save/slot0000.json` (with `slot0000.meta.json` and `slot0000.png`) | The game saved at that moment the way F7 saves it, as a save of the ordinary save list. Unlike F7 it is also taken while a window is open, but a save holds the game, not the window: an open dialog, barter or map window is closed after loading it. There is no save in the main menu before a game, and none while a map change, a cast or a spell missile is under way; `report.md` then says why. The same save is also written into the game's own save list as a new slot named "Bug report DATE TIME - first words of your text" (your Russian letters are written in Latin ones there), so you can load it from Load Game without copying; an existing save is never overwritten. |
 
 The folder contains pictures and texts of your own copy of Arcanum. Keep it to yourself and the developers; never publish it
-or put it into the project's repository.
+or put it into the project's repository. To report something, use [the form for players](https://github.com/Simarglok/arcanum-steamwoven/issues/new?template=player-report.yml) with the short text.
 
 **Loading the report's save.** Copy the three `slot0000.*` files into the save folder of section 5 (`saves/map/` in the
 packaged game), renaming all three to a slot number that is not taken there (for example `slot0042.json`,

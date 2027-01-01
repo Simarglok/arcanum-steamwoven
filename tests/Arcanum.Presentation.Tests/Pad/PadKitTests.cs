@@ -26,7 +26,7 @@ public sealed class PadKitTests
 
     private static byte[]? File_(string name) => File.Exists(Path.Combine(Folder, name)) ? File.ReadAllBytes(Path.Combine(Folder, name)) : null;
 
-    private static PadKit Kit(string theme, Func<string, byte[]?>? read = null, List<string>? said = null)
+    internal static PadKit Kit(string theme, Func<string, byte[]?>? read = null, List<string>? said = null)
     {
         var told = said ?? [];
         var kit = PadKit.Read(theme, read ?? File_, told.Add);
@@ -126,7 +126,7 @@ public sealed class PadKitTests
     }
 
     [TestMethod]
-    public void The_values_over_the_world_keep_their_colours_and_the_strip_waits_for_its_own_parts()
+    public void The_values_over_the_world_keep_their_colours_and_nothing_of_the_hud_is_plain()
     {
         foreach (var theme in PadThemes.All)
         {
@@ -135,8 +135,13 @@ public sealed class PadKitTests
             PadElement[] elements = [.. PadHud.Elements(PadHudTests.Full with { Progress = 550 }, ["The door is locked."], Measure), .. PadSlots.NearElements(slots)];
             var marks = PadPicture.DrawHud(elements, Measure, kit: kit);
             CollectionAssert.IsSubsetOf(new[] { kit.Of(PadHud.Poison), kit.Of(PadHud.Fatigue) }, marks.Where(mark => mark.Text == "fill").Select(mark => mark.Colour).ToArray(), "the hero of the test is poisoned");
-            Assert.IsTrue(marks.Where(mark => mark.Kind == PadMarkKind.Fill).All(mark => mark.Box.Y >= PadHud.Strip(PadLook.Usual).Y), "only the strip is plain");
-            Assert.AreEqual(10 + elements.Count(element => element.Role == "strip.lamp" && element.Part > 0), marks.Count(mark => mark.Kind == PadMarkKind.Fill), "ten beds and what is lit of them");
+            Assert.IsFalse(marks.Any(mark => mark.Kind is PadMarkKind.Fill or PadMarkKind.Frame or PadMarkKind.Dashes), "nothing is plain");
+            Assert.AreEqual(PadHud.Strip(PadLook.Usual), marks.Single(mark => mark.Text == "holder").Box);
+            var lit = marks.Where(mark => mark.Text == "long").ToArray();
+            Assert.AreEqual((10, 6), (marks.Count(mark => mark.Text == "long.off"), lit.Length), "550 thousandths are six elevenths and a twentieth of the next");
+            Assert.IsTrue(lit.All(mark => mark.Seen is null), "a lamp is lit or dark");
+            var (bed, line) = (marks.Single(mark => mark.Text == "line.off"), marks.Single(mark => mark.Text == "line"));
+            Assert.IsTrue(line.Box == bed.Box && line.Seen is { } seen && seen.Right > bed.Box.X && seen.Right < bed.Box.X + bed.Box.Width * .1, "the line runs from the left");
         }
     }
 

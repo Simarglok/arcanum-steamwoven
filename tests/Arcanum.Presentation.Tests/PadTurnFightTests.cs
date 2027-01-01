@@ -47,6 +47,7 @@ public sealed partial class PadTurnTests
         public bool FoeLives => !_fight.Target.Dead;
         private bool Mine => _fight.HeroTurn && !_fight.Acts;
 
+
         public PadTurnView? View
         {
             get

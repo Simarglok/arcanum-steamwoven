@@ -57,6 +57,9 @@ public sealed class StickPaceTests
         public AreaGridSession Grid => (AreaGridSession)Actor.Session!;
         public double Ms => _frame * 1000d / _rate;
         public string? Gait => Grid.State.Segment?.Assessment.Provenance.Single(code => code.StartsWith("GAIT_", StringComparison.Ordinal));
+        /// <summary>Where the stick points on the screen, in degrees clockwise from the right, when he keeps the line (the option "Any angle"); null: one of the eight directions.</summary>
+        public double? Degrees { get; set; }
+        public List<int> Faced { get; } = [];
         public static double Tilt(double push) => Vec2.CircularDeadzone(new(push, 0), Deadzone).Length;
 
         /// <summary>One frame in the viewer's order: the table, the stick, the body.</summary>
@@ -68,7 +71,10 @@ public sealed class StickPaceTests
             _step.AdvanceHost(_frame * 1000 / _rate - before);
             var tilt = Tilt(push);
             var runs = _gait.Chosen(tilt, new ControlSchemeSettings(), 1d / _rate);
-            var answer = _walk.Frame(new(tilt > 0 ? _way : null, Live.StickHeld, runs, StickDoorPush.StepCell(Grid), Live.Runs.WalkRun is not null, false), Ms);
+            var line = tilt > 0 ? Degrees * Math.PI / 180 : null;
+            NeighborDirection? way = tilt <= 0 ? null : line is { } aim ? _walk.Course.Aim(Math.Cos(aim), Math.Sin(aim)) : _way;
+            Actor.KeepFacing(line is null ? null : _walk.Course.Facing);
+            var answer = _walk.Frame(new(way, Live.StickHeld, runs, StickDoorPush.StepCell(Grid), Live.Runs.WalkRun is not null, false, OnCourse: line is not null), Ms);
             Live.StickHeld = tilt > 0;
             if (answer.Action == HeroInputRules.HeldStickAction.Release) Live.Requests.Apply(new ReleaseWalkRequest());
             else if (answer.Target is { } target) Live.Requests.Apply(new WalkRequest(target, Ctrl: false, Held: true, Runs: runs));
@@ -80,6 +86,8 @@ public sealed class StickPaceTests
             Live.Frame(_frame, _rate);
             var state = Grid.State;
             var at = DiagnosticGridActor.RenderState(state);
+            Faced.Add(Actor.State.Facing);
+            Assert.AreEqual(Actor.State.Facing, Actor.StandingFacing, "the rules and the save read what is drawn, in every frame");
             var way = Math.Max(Math.Abs(at.Position.X - 10), Math.Abs(at.Position.Y - 10));
             Shots.Add(new(Ms, way, state.Phase, Gait, at.Action, Actor.CurrentFrame, Actor.Profile.Resource(at.Action).FramesPerGroup, state.CommittedCell));
             return Shots[^1];
@@ -287,5 +295,45 @@ public sealed class StickPaceTests
         Assert.AreEqual(GameSessionDisposition.Changed, hand.Session.StartCombatRound(hand.Session.Version, new Alone()).Disposition);
         hand.Live.Requests.Apply(new WalkRequest(new(16, 10), Ctrl: false, Held: true, Runs: true));
         Assert.AreSame(step, hand.Grid.State.Segment!.Assessment);
+    }
+
+    [TestMethod]
+    [DataRow(30), DataRow(60), DataRow(120)]
+    public void OnALineBetweenTwoDirectionsHeRunsWithoutAStandAndKeepsOneFacing(int rate)
+    {
+        foreach (var rules in new[] { RuleMode.Original, RuleMode.Steamwoven })
+            foreach (var degrees in new[] { 10.0, 15, 45, 58, 60, 75 })
+            {
+                // From the corner of the ground to the right and down on the screen: both coordinates of the steps grow, or X falls by less than the ground has.
+                using var hand = new Hand(rate, rules: rules) { Degrees = degrees };
+                for (var i = 0; i < 2 * rate; i++) hand.Push(1);
+                var label = $"{rules} {rate}/s {degrees}: {string.Join(" ", hand.Entered)}";
+                var begun = hand.Shots.FindIndex(shot => shot.Phase != MovementPhase.Settled);
+                Assert.IsTrue(hand.Shots.Skip(begun).All(shot => shot.Phase != MovementPhase.Settled && shot.Action == ActorDiagnosticAction.Run), label);
+                Assert.IsTrue(hand.Entered.Count >= 6, label);
+                Assert.IsTrue(hand.Entered.Prepend(new(10, 10)).Zip(hand.Entered).Select(step => RoutePlanner.Toward(step.First, step.Second)).Distinct().Count() == 2, "two directions: " + label);
+                Assert.AreEqual(1, hand.Faced.Skip(begun).Distinct().Count(), "one facing: " + label + " faced " + string.Join(" ", hand.Faced));
+                Assert.AreEqual(hand.Entered.Count, hand.Charged.Count, 1, "no step is asked twice: " + label);
+
+                // Let go he ends his step and stands as he went; the walk of the mouse that follows faces its steps.
+                var kept = hand.Faced[^1];
+                for (var i = 0; i < rate; i++) hand.Push(0);
+                Assert.AreEqual((MovementPhase.Settled, kept), (hand.Shots[^1].Phase, hand.Faced[^1]), label);
+                Assert.AreEqual(kept, hand.Actor.StandingFacing, "the rules read what is drawn");
+            }
+    }
+
+    [TestMethod]
+    public void AStepThatIsNotTheSticksIsFaced()
+    {
+        using var hand = new Hand(60) { Degrees = 60 };
+        for (var i = 0; i < 60; i++) hand.Push(1);
+        var at = hand.Grid.State.CommittedCell;
+        hand.Actor.KeepFacing(null);
+        hand.Live.StickHeld = false;
+        // A click on the tile beside the line while his last step is under way.
+        hand.Mouse(new WalkRequest(new(at.X, at.Y + 8), Ctrl: false));
+        for (var i = 0; i < 90; i++) hand.Mouse();
+        Assert.AreEqual((int)hand.Grid.State.Facing, hand.Faced[^1], string.Join(" ", hand.Entered));
     }
 }

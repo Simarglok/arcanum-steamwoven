@@ -78,6 +78,7 @@ public partial class TerrainViewerApp : IObjectPressPort
         public AreaHeroRunsHost? Runs => app.HeroRunsHost();
         public AreaGridSession? Grid => app._worldActor.Session as AreaGridSession;
         public int ActorFacing => app._worldActor.State.Facing;
+        public int StepFacing(int rotation) => app._worldActor.StepFacing(rotation);
         public bool FastTurnBased => app._gameSettings.FastTurnBased;
         // ARC-COMBAT-5524: the fast walk. A step taken at once is published as an advance's step is; the hold of a jump or a push on the view ends, as with any step.
         public bool StepAtOnce(CellCoord cell)

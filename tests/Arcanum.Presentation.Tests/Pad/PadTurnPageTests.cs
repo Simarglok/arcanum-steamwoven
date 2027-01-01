@@ -85,6 +85,7 @@ public sealed class PadTurnPageTests
         yield return () => Scene("turn, no foe", Foe, noFoe: true);
         yield return () => Scene("turn, the marker at the hero", AtHero);
         yield return () => Scene("turn, no points left", Foe with { Points = 0, Takes = 0 });
+        yield return () => Scene("turn, too few points", Foe with { Points = 3, Takes = 5 });
     }
 
     private static string Done(PadWorldPageTests.Port world) { var done = string.Join(", ", world.Done); world.Done.Clear(); return done; }
@@ -292,12 +293,11 @@ public sealed class PadTurnPageTests
     }
 
     [TestMethod]
-    public void The_page_shows_the_target_and_the_points_and_leaves_the_ground_to_the_marks_of_the_fight()
+    public void The_page_shows_the_target_and_leaves_the_ground_to_the_marks_of_the_fight()
     {
         var (_, turn, page, pad) = Opened();
         var elements = page.Elements();
         Assert.AreEqual(PadElementKind.Ring, elements.Single(e => e.Id == "mark").Kind);
-        Assert.AreEqual((8, 3), (elements.Count(e => e.Kind == PadElementKind.Gauge), elements.Count(e => e.Kind == PadElementKind.Gauge && e.Part == 1)), "of eight points three stay");
         var texts = string.Join(" ", PadPicture.Draw(pad.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, (text, size, heavy) => text.Length * size * .5).Where(mark => mark.Kind == PadMarkKind.Text).Select(mark => mark.Text));
         StringAssert.Contains(texts, "62%");
         var target = turn.View!.Target;

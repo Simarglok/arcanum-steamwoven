@@ -18,7 +18,7 @@ public sealed record PadTurnView(int Points, PadTargetWord Word, PadWorldTarget 
     public bool AtHero { get; init; }
     /// <summary>What lies on the ground, drawn among the bodies of the world and not by the page.</summary>
     public PadFightPicture Marks { get; init; } = new();
-    /// <summary>The points A takes.</summary>
+    /// <summary>The points A takes, also where they are more than he has.</summary>
     public int Takes { get; init; }
     /// <summary>There is a foe to go on to.</summary>
     public bool Foes { get; init; }
@@ -61,13 +61,6 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
     public const double Settles = .25;
 
     private const string EndWord = "End the turn";
-    private const double LampsY = 922, LampsHigh = 48, LampGap = 5;
-    private const int MostLamps = 24;
-    private static readonly PadColour Lamp = new(0x8c, 0xd9, 0x9a);
-
-    // Between the values of the hero, which grow with the text, and the slots.
-    private double LampsX => PadHud.Beside(world.Look);
-    private double LampsWide => PadSlots.X - 12 - LampsX;
 
     private readonly PadTargetPlate _plate = new();
     private readonly PadStickSteps _marker = new();
@@ -99,10 +92,6 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
         // The menu names the target itself, and at the names his stands there already.
         if (!world.MenuOpen && !world.NamesStand && !slots.IsOpen)
             elements.AddRange(_plate.Elements(view.Target, view.Word, view.Word.Acts ? ControllerButtons.A : ControllerButtons.None, world.KeepInView, world.Free, world.Family, world.Measure, world.Look));
-        var lamps = Math.Min(MostLamps, view.Points);
-        var wide = (LampsWide - 2 * 12 + LampGap) / MostLamps;
-        if (lamps > 0) elements.Add(new("lamps", PadElementKind.Panel, new(LampsX, LampsY - world.Look.Raise, 2 * 12 + lamps * wide - LampGap, LampsHigh)));
-        for (var i = 0; i < lamps; i++) elements.Add(new("lamp " + (i + 1), PadElementKind.Gauge, new(LampsX + 12 + i * wide, LampsY - world.Look.Raise + 10, wide - LampGap, LampsHigh - 20)) { Part = i < view.Points - view.Takes ? 1 : .35, Colour = Lamp });
         return elements;
     }
 

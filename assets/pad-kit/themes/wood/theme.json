@@ -1,31 +1,29 @@
 {
  "name": "wood",
  "ink": {
-  "text": "#f3e7cd",
-  "dim": "#d2bd96",
+  "text": "#f8ebcf",
+  "dim": "#beb8a7",
   "off": "#a8957a",
-  "title": "#f7dfa8",
-  "marked": "#f9e6b8",
+  "title": "#f8ebcf",
+  "marked": "#f2d28a",
   "focus": "#1c0f04",
   "focus.off": "#33210a",
-  "count": "#f9e6b8",
-  "sign": "#1f1105",
+  "count": "#f8ebcf",
+  "sign": "#1e0f07",
   "sign.grey": "#d3c097",
-  "speaker": "#f6cf80",
-  "speech": "#f3e7cd",
-  "answer": "#f3e7cd",
-  "answer.focus": "#ffe0a0",
+  "speaker": "#f8ebcf",
+  "speech": "#f8ebcf",
+  "answer": "#f8ebcf",
+  "answer.focus": "#ffe9b3",
   "answer.grey": "#a8957a",
-  "heading": "#f6cf80",
+  "heading": "#f8ebcf",
   "answer.focus.grey": "#cdb27c"
  },
  "colours": {
-  "#d86255": "#d4553f",
-  "#6da0e6": "#5f97df",
-  "ground": "#9cc4ff",
-  "ring": "#f6dfa0",
+  "ground": "#f2d28a",
+  "ring": "#f2d28a",
   "#9cc4ff": "#a9ccff",
-  "#c4c4c4": "#d2bd96"
+  "#c4c4c4": "#beb8a7"
  },
  "cut": "#fff2c4"
 }

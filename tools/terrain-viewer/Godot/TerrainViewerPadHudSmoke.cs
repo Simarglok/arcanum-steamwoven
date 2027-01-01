@@ -49,7 +49,8 @@ public partial class ViewerToolsApp
         var life = AreaLife.From(session.QueryHeroLife()!);
         Shows($"Health{(LifeBarRules.PortraitTinted(life.Health, life.MaxHealth) ? ", low" : "")} {life.Health} of {life.MaxHealth}", "the health of the game");
         Shows($"Fatigue {life.Fatigue} of {life.MaxFatigue}", "the fatigue of the game");
-        Shows(PadHud.TimeOf(session.QueryClockSnapshot().GameTimestampMs), "the time of the game");
+        var clock = session.QueryClockSnapshot();
+        Shows($"{PadHud.TimeOf(clock.GameTimestampMs)} {AreaClockText.Date(clock.GameTimestampMs, clock.ProfileBinding.StartYear, ClockDateOrder)}", "the time and the date of the game");
         Shows($"Fate {session.QueryHeroFate()?.Points ?? 0}", "the fate points of the game");
         Shows($" {((IViewerPadHudPort)this).HeroCounter(session).Value}", "the counter of the strip");
         await PadExperienceAsync(require, frames);
@@ -108,14 +109,32 @@ public partial class ViewerToolsApp
         void Told(string when)
         {
             var (whole, rest) = AreaExperienceStripLayout.Split(session.QueryHeroExperience()!.Progress);
+            var line = _pad.Hud.Elements.Single(element => element.Id == "experience line").Part;
             var lamps = _pad.Hud.Elements.Where(element => element.Id.StartsWith("experience lamp", StringComparison.Ordinal)).Select(element => element.Part).ToArray();
-            require(lamps.SequenceEqual(Enumerable.Range(0, 10).Select(i => i < whole ? 1 : i == whole ? rest / 100d : 0)), $"{when}: {whole} lamps and {rest} percent of the next, shown {string.Join(" ", lamps)}");
+            require(lamps.SequenceEqual(Enumerable.Range(0, 10).Select(i => i < whole ? 1d : 0)) && line == rest / 100d, $"{when}: {whole} lamps and {rest} percent of the line, shown {string.Join(" ", lamps)} and {line}");
             require(_pad.Canvas!.Marks.All(mark => mark.Kind != PadMarkKind.Text || mark.Box.Bottom <= PadHud.Strip(_pad.Look).Y), $"{when}: no prompt lies on the strip");
         }
         if (session.QueryHeroExperience() is not { Progress: not null, ToNextLevel: > 2 and var next }) { require(false, "the game has the data of the levels"); return; }
         Told("before");
+        // The stages have no glow, and nothing moves without it.
+        PadStripGlow(true);
+        await frames(2);
         require(session.AwardHeroExperience(session.Version, next / 2).Disposition == GameSessionDisposition.Changed, "the hero gains experience");
         await frames(2); Told("after a gain");
+        // The light of the strip comes to the same value, with nothing lit in the marks under it.
+        var (light, (whole, rest)) = (_pad.Hud.Canvas!.Strip, AreaExperienceStripLayout.Split(session.QueryHeroExperience()!.Progress));
+        require(light is { Visible: true } && !_pad.Hud.Canvas.Marks.Any(mark => mark.Part?.Name is "long" or "line"), "the light of the strip lies over its dark lamps");
+        require(PadStripLight.Alive && light!.Run is { Growing: true, Lamps: var before } && before < whole, "the line runs to the gain before a new lamp burns");
+        for (long until = 0; light!.Run.Growing && SmokeWaiting(ref until);) await frames(1);
+        require((light.Run.Lamps, light.Run.Line) == (whole, rest), $"lamps {light.Run.Lamps} and line {light.Run.Line} of {whole} and {rest}");
+        require(double.IsFinite(light.Run.Struck(whole - 1)), "the new lamp blinks before it burns");
+        PadStripGlow(false);
+    }
+
+    private void PadStripGlow(bool on)
+    {
+        _gameSettings = _gameSettings with { HdEffects = _gameSettings.HdEffects with { Glow = on } };
+        SyncInterfaceHd();
     }
 
     /// <summary>What comes over the HUD for a moment, the keys that need the strips, the pointer, and the messages the log does not keep.</summary>

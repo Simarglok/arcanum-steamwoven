@@ -84,13 +84,15 @@ public partial class ViewerToolsApp
             PadSlotsRequire(image.SavePng(path) == Error.Ok, "saved " + path);
             GD.Print("pad-slots capture " + path);
         }
+        // The empty ones always stand in view, but where the stage looks at the choice itself.
+        var usual = PadPreferences.Default with { EmptySlots = PadEmptySlots.Always };
         const int harm = 33, strength = 15, dagger = 6072;
         try
         {
             ResetControllersForSelfTest();
             (_controllerClockForSelfTest, _worldFocusSimulationForSelfTest, _worldFocused, _turnBasedSetting, _aiForSmoke) = (() => clock, true, true, false, true);
             SelectSimulatedPadForSelfTest();
-            _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = PadPreferences.Default }; ConfigureControllers();
+            _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = usual }; ConfigureControllers();
             _gameBarForSelfTest = true;
             for (long until = 0; _gameBarPanel is not { Visible: true } && SmokeWaiting(ref until);) await Frames(1);
             for (long until = 0; (_hoverNames is null || AreaAiHostNow() is null) && SmokeWaiting(ref until);) { await Frames(1); AdoptHoverNames(); }
@@ -281,8 +283,9 @@ public partial class ViewerToolsApp
                 await Frames(20);
                 PadSlotsRequire(Near("slot 1") is not null, $"{look}: and brings them in a fight: {State()}");
                 if (!fought) session.SetCombatMode(session.Version, SessionCombatant.Hero, false, SessionCombatModeContext.RealTime);
-                _gameSettings = _gameSettings with { PadPreferences = PadPreferences.Default }; ConfigureControllers(); await World();
-                done.Add(look);
+                _gameSettings = _gameSettings with { PadPreferences = usual }; ConfigureControllers(); await World();
+                await PadEmptySlotsAsync(look, usual, PadSlotsRequire, Frames, Hold, Release, Slot, Put);
+                await World(); done.Add(look);
             }
 
             // Things laid on the slots with the pad. After the looks above: the person they aim at walks on while the pages are read.
@@ -312,14 +315,37 @@ public partial class ViewerToolsApp
                 for (var i = 0; i < PadSlots.All; i++) Put(i, HotkeyEntry.Empty);
                 Put(0, HotkeyEntry.ForSpell(strength)); Put(1, HotkeyEntry.ForItem(drunk)); Put(2, HotkeyEntry.ForSkill(SkillBarButton.Prowling));
                 Put(4, HotkeyEntry.ForSpell(harm)); Put(5, HotkeyEntry.ForSkill(SkillBarButton.PickPocket)); Put(6, HotkeyEntry.ForItem(worn)); Put(9, HotkeyEntry.ForSpell(strength));
+                // Some lamps of the way to the next level are lit, and one in part.
+                void Experienced() { if (session.QueryHeroExperience() is { Progress: < 600, ToNextLevel: > 9 and var next }) session.AwardHeroExperience(session.Version, next * 64 / 100); }
+                Experienced();
                 foreach (var size in new[] { new Vector2I(1920, 1080), new Vector2I(1280, 800) })
                 {
                     await HdScreenAsync(_gameBarPanel!, Frames, PadSlotsRequire, size, HdScreen.Full, true);
                     var name = $"{size.X}x{size.Y}";
                     clock += 60; await World(); await Picture(name + "-near");
+                    // A gain that lights the next lamp, a picture about every 0.3 seconds.
+                    PadStripGlow(true); await Frames(2);
+                    if (session.QueryHeroExperience()?.ToNextLevel is > 9 and var left) session.AwardHeroExperience(session.Version, left / 4);
+                    for (var i = 1; i <= 8; i++)
+                    {
+                        for (var from = Time.GetTicksMsec(); Time.GetTicksMsec() - from < 300;) await Frames(1);
+                        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                        using var image = GetViewport().GetTexture().GetImage();
+                        PadSlotsRequire(image.SavePng(System.IO.Path.GetFullPath($"{capture}-{name}-gain-{i}.png")) == Error.Ok, "saved the gain");
+                    }
+                    // And one that brings a level.
+                    session.AwardHeroExperience(session.Version, session.QueryHeroExperience()!.ToNextLevel ?? 0);
+                    // A gain of many lamps tells its sum first and the level when the last run ends.
+                    bool Told() => _pad.Hud.Elements.Any(element => element.Id == "gain" && element.Text.StartsWith("New level: ", StringComparison.Ordinal));
+                    for (long until = 0; !Told() && SmokeWaiting(ref until);) await Frames(1);
+                    PadSlotsRequire(Told(), "the new level is told");
+                    await Picture(name + "-level");
+                    PadStripGlow(false);
+                    Experienced(); await Frames(2);
                     await Hold(); await Picture(name + "-held"); await Release();
-                    _gameSettings = _gameSettings with { PadPreferences = PadPreferences.Default with { NearSlots = PadNearSlots.Fight } }; ConfigureControllers(); await Picture(name + "-hidden");
-                    _gameSettings = _gameSettings with { PadPreferences = PadPreferences.Default }; ConfigureControllers();
+                    await PadEmptySlotsPicturesAsync(name, usual, Frames, Hold, Release, Picture); await World();
+                    _gameSettings = _gameSettings with { PadPreferences = usual with { NearSlots = PadNearSlots.Fight } }; ConfigureControllers(); await Picture(name + "-hidden");
+                    _gameSettings = _gameSettings with { PadPreferences = usual }; ConfigureControllers();
                     await Slot(0); await Picture(name + "-choice"); await Press(JoyButton.B); Settle(); await World();
                     await Slot(3); await Picture(name + "-empty"); clock += 60; await World();
                     Put(3, HotkeyEntry.ForSpell(dear)); Tire();
@@ -329,6 +355,8 @@ public partial class ViewerToolsApp
                     var shown = TechSmokeGive(data, 15101);
                     await PadPutPicturesAsync(shown, PadSlotsRequire, Frames, Press, value => Pull(JoyAxis.TriggerLeft, value, 0), what => Picture($"{name}-{what}"));
                     session.DestroyItem(session.Version, shown, new Arcanum.Simulation.Items.ItemCondition(20, 0, 0, false)); await World();
+                    await PadHudCapturesAsync(capture, name, Frames, Press, () => { clock += 2.5; return Send(new InputEventMouseMotion { Position = new(400, 300), GlobalPosition = new(400, 300), Relative = new(40, 0) }); }, PadSlotsRequire);
+                    Settle(); Rest(); await World();
                 }
                 foreach (var item in new[] { drunk, worn }) session.DestroyItem(session.Version, item, new Arcanum.Simulation.Items.ItemCondition(20, 0, 0, false));
             }

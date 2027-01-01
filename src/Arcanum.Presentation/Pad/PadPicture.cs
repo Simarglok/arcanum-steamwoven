@@ -25,6 +25,10 @@ public sealed record PadMark(PadMarkKind Kind, PadBox Box, PadColour Colour, dou
     public PadBox? Seen { get; init; }
     /// <summary>A sign without its own outline: a part lies under it.</summary>
     public bool Bare { get; init; }
+    /// <summary>A text between the usual and the heavy weight.</summary>
+    public bool Firm { get; init; }
+    /// <summary>It goes away little by little: the canvas draws it with the strength it is told.</summary>
+    public bool Fades { get; init; }
     /// <summary>The light lower edge of letters cut into metal.</summary>
     public PadColour? Edge { get; init; }
 }
@@ -111,7 +115,12 @@ public static class PadPicture
         ArgumentNullException.ThrowIfNull(measure);
         if (look is { Text: > 1 }) elements = [.. PadGrowth.Sized(elements, false, new(look, measure, family))];
         var (marks, dress) = (new List<PadMark>(), Of(kit, PadLayer.World));
-        foreach (var element in elements) { var own = OnOwnPlate(elements, element); Element(marks, element, false, false, own, family, measure, dress, own); }
+        foreach (var element in elements)
+        {
+            var (own, from) = (OnOwnPlate(elements, element), marks.Count);
+            Element(marks, element, false, false, own, family, measure, dress, own);
+            for (var i = from; element.Fades && i < marks.Count; i++) marks[i] = marks[i] with { Fades = true };
+        }
         return marks;
     }
 
@@ -235,25 +244,28 @@ public static class PadPicture
         {
             var detail = Short(element.Detail, right - left, size, heavy, measure);
             var width = measure(detail, size, heavy);
-            marks.Add(new(PadMarkKind.Text, new(right - width, box.CentreY - size / 2, width, size), second, size, detail, heavy) { Edge = edge });
+            marks.Add(new(PadMarkKind.Text, new(right - width, box.CentreY - size / 2, width, size), second, size, detail, heavy) { Edge = edge, Firm = element.Firm });
             right -= width + DetailGap;
         }
         if (element.Text.Length == 0 && below.Count == 0 || right <= left) return;
-        var lines = element.Text.Length == 0 ? [] : Lines(element.Text, right - left, size, heavy, Math.Max(1, most - below.Count), measure);
+        // On a slot the note under the name stays, however long the name is.
+        var note = element.SignOnPicture && most > 1 ? element.Text.LastIndexOf('\n') : -1;
+        var lines = element.Text.Length == 0 ? [] : note > 0 ? [.. Lines(element.Text[..note], right - left, size, heavy, most - 1, measure), .. Lines(element.Text[(note + 1)..], right - left, size, heavy, 1, measure)]
+            : Lines(element.Text, right - left, size, heavy, Math.Max(1, most - below.Count), measure);
         // Text to read starts at the top; everything else stands in the middle of its box.
         var y = element.Kind == PadElementKind.Reading ? box.Y + (plated ? Padding / 2 : 0) : box.CentreY - ((lines.Count + below.Count - 1) * pitch + size) / 2;
         foreach (var line in lines)
         {
             var width = measure(line, size, heavy);
             var from = element.Centred ? (left + right - width) / 2 : left;
-            marks.Add(new(PadMarkKind.Text, new(from, y, width, size), ink, size, line, heavy) { Edge = edge });
+            marks.Add(new(PadMarkKind.Text, new(from, y, width, size), ink, size, line, heavy) { Edge = edge, Firm = element.Firm });
             if (element.Struck && line.Length > 0) marks.Add(new(PadMarkKind.Fill, new(from, y + size * .58, width, 2), ink));
             y += pitch;
         }
         foreach (var line in below)
         {
             var width = measure(line, size, heavy);
-            marks.Add(new(PadMarkKind.Text, new(right - width, y, width, size), second, size, line, heavy) { Edge = edge });
+            marks.Add(new(PadMarkKind.Text, new(right - width, y, width, size), second, size, line, heavy) { Edge = edge, Firm = element.Firm });
             y += pitch;
         }
 
