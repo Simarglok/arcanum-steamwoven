@@ -20,7 +20,7 @@ cast, build, steal, trade, travel. You will also meet bugs and missing pieces, s
 This is an unofficial fan project. It is not affiliated with the owners of the game, and none of the game's files are here:
 without your own copy there is nothing to play.
 
-![A frame of the game: @TOWN@](assets/readme/town-day.webp)
+![A frame of the game: a street in Ashbury by day, with brick shops, palms and street lamps, between the two bars of the original interface.](assets/readme/town-day.webp)
 
 ## What you can do in it
 
@@ -36,9 +36,9 @@ without your own copy there is nothing to play.
 - **Watch and listen**: the original music, sounds, movies and ending slides.
 - **Save and load**, with a quick save.
 
-![A frame of the game: @NIGHT@](assets/readme/town-night.webp)
+![A frame of the game: Tarant at night, with a look into a lit house with a library and a fire, and street lamps outside.](assets/readme/town-night.webp)
 
-![A frame of the game: @TRADE@](assets/readme/trade.webp)
+![A frame of the game: trading with a villager: his goods at the left, what the hero wears at the right, and his price in words.](assets/readme/trade.webp)
 
 These three pictures are frames of our own build, played with the mouse and without HD.
 
@@ -81,9 +81,9 @@ Pick up a gamepad and the screen changes: large texts, lists you walk through wi
 the buttons. It shows the signs of your own gamepad: Xbox, PlayStation, Steam Deck or Nintendo. Everything is put together from one
 kit of separate parts, so a panel can move or grow without being drawn anew, and a theme is only another set of the same parts.
 
-![A frame of the game: the play screen for the gamepad in brass and dark wood, with health, fatigue, gold and the quick slots over the world.](assets/readme/play-wood.webp)
+![A frame of the game: the play screen for the gamepad in brass and dark wood at the railway station of Ashbury, with health, fatigue, gold, the quick slots and the button prompts over the world.](assets/readme/play-wood.webp)
 
-![A frame of the game with the theme that cannot be chosen yet: the same play screen in thin brass on dark glass.](assets/readme/play-glass.webp)
+![A frame of the game with the theme that cannot be chosen yet: the same place and the same screen in thin brass on dark glass.](assets/readme/play-glass.webp)
 
 The first picture is the play screen as it is now. The second is the same program with the glass, which
 [cannot be chosen yet](https://github.com/Simarglok/arcanum-steamwoven/issues/7029). The bag, the character, the talks and the other screens are next ([#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417)).
