@@ -12,7 +12,7 @@ const T = {
   page: { 1: { name: 'A list beside the map', motion: { accent: 'the map glides to the place in focus; on a journey it goes along' } }, 2: { name: 'The map over the whole page', motion: { accent: 'the cross jumps from mark to mark, the stick moves freely; LS shows all of it' } } },
   names: { 3: { name: 'Names on plates' }, 4: { name: 'Names written on the map' } },
   where: { 5: { name: 'On the road' }, 6: { name: 'In a town' } },
-  glide: 180, speed: 520, still: .2, step: 10, hours: 60,      // milliseconds; units a second of the cursor; the lean that is none; a step of the cross; hours of a journey in a second
+  glide: 180, speed: 520, still: .2, step: 10, hours: 180,      // milliseconds; units a second of the cursor; the lean that is none; a step of the cross; hours of a journey in a second
   loop: { length: 16000, parts: [[0, 'The places'], [2400, 'Two points of a way'], [4600, 'The cursor, anywhere'], [7400, 'A note'], [9000, 'The journey'], [12600, 'The other map']], focus: { page: [[0, 9000]], names: [[0, 9000]], where: [[0, 9000]] } }
 };
 // name, x, y, what it is; far: no way leads there on foot
@@ -26,7 +26,7 @@ const LAND = {
 const TOWN = {
   title: 'The town', art: 'town', w: 2304, h: 960, scale: 2, most: 6, edge: 'ground', ink: 'text',
   hero: [1330, 600], party: [[1302, 612]], places: [], dark: 1830,      // how far he has walked: beyond it the map is black
-  notes: [{ id: 11, x: 1550, y: 420, text: 'General Store' }, { id: 12, x: 1640, y: 752, text: 'Inn' }, { id: 13, x: 1262, y: 712, text: 'Smithy' }, { id: 14, x: 950, y: 862, text: 'Doctor' }, { id: 15, x: 1110, y: 545, text: 'The smith owes me forty coins, ask him in the evening', mine: true }]
+  notes: [{ id: 11, x: 1550, y: 420, text: 'General Store' }, { id: 12, x: 1436, y: 772, text: 'Inn' }, { id: 13, x: 1262, y: 712, text: 'Smithy' }, { id: 14, x: 950, y: 862, text: 'Doctor' }, { id: 15, x: 1110, y: 545, text: 'The smith owes me forty coins, ask him in the evening', mine: true }]
 };
 
 // ---- our own pictures: a sheet with a coast, hills and a river; a village on a meadow

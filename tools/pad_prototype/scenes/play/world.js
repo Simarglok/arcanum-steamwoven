@@ -16,7 +16,7 @@ const T = {
 };
 const PEOPLE = {
   chest: { name: 'Iron-bound Chest', x: 640, y: 800, w: 120, h: 84, act: 'Open', lines: [['Unlocked', '']], to: ['search', { kind: 'chest' }] },
-  trader: { name: 'Mr. Pettibone', x: 1120, y: 560, w: 60, h: 148, act: 'Talk', lines: [['Level', '12'], ['Reaction', 'courteous']], to: ['trade'], living: true },
+  trader: { name: 'Mr. Pettibone', x: 1120, y: 560, w: 60, h: 148, act: 'Talk', lines: [['Level', '12'], ['Reaction', 'courteous']], to: ['talk'], living: true },
   body: { name: 'Dead Highwayman', x: 1400, y: 470, w: 150, h: 56, act: 'Search', lines: [['Dead', '']], to: ['search', { kind: 'body' }] }
 };
 // A place of the picture on the screen.

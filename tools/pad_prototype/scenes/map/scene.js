@@ -15,7 +15,7 @@ function rows(s) {
     ...(s.part ? [{ id: 'here', label: 'Where you stand', x: q.hero.x, y: q.hero.y }] : []),
     ...m.places.map(p => ({ id: 'place ' + p.name, label: p.name, right: near(p) >= 0 ? 'on the way' : '', x: p.x, y: p.y, place: p })),
     ...q.notes.map(n => ({ id: 'note ' + n.id, label: n.text, right: n.mine ? 'your note' : 'note', role: 'good', x: n.x, y: n.y, note: n })),
-    ...q.points.map((p, i) => ({ id: 'point ' + (i + 1), label: `Point ${i + 1}` + (p.place ? ': ' + p.place : ''), role: 'magick', x: p.x, y: p.y, point: i }))
+    ...q.points.map((p, i) => ({ id: 'point ' + (i + 1), label: `Point ${i + 1}` + (p.place ? ': ' + p.place : ''), role: 'magick', x: p.x, y: p.y, point: i, note: q.notes.find(n => n.x === p.x && n.y === p.y) }))
   ];
 }
 const focused = (run, s) => s.cursor && run.focused === 'cursor' ? { id: 'cursor', ...s.cursor } : rows(s).find(r => 'mark ' + r.id === run.focused) || null;
@@ -40,9 +40,9 @@ function picture(ui, s) {
     const line = (L, done) => ui.paint(() => { c.lineJoin = c.lineCap = 'round'; for (const [col, w] of [['ground', 8], [done ? 'quiet' : 'accent', 4]]) { c.strokeStyle = ui.role(col); c.globalAlpha = done && col === 'ground' ? .5 : .95; c.lineWidth = w; c.beginPath(); L.forEach(p => c.lineTo(...on(p.x, p.y))); c.stroke(); } });
     if (s.go) { line([...s.go.past, s.go], true); line([s.go, ...q.points]); } else if (q.points.length) line([q.hero, ...q.points]);
   });
-  const R = rows(s).filter(r => !(big && r.place && q.points.some(p => p.place === r.label))), at = id => f && f.id === id, marks = [], over = [], names = []; const mark = (r, x, y, d) => { const hit = Math.max(44, d), a = { over: true, list: big ? 'marks' : undefined, aside: !big || !!s.go }, seen = fits(x, y, d / 2); if (big || seen) ui.place((big ? 'mark ' : 'on the map ') + r.id, x - hit / 2, y - hit / 2, hit, hit, { ...a, hidden: !seen, press: big ? undefined : () => { s.cursor = null; run.focus('mark ' + r.id); act(run, s, 'A'); } }); return seen; };
+  const R = rows(s).filter(r => !(big && r.point === undefined && q.points.some(p => p.x === r.x && p.y === r.y))), at = id => f && f.id === id, marks = [], over = [], names = []; const mark = (r, x, y, d) => { const hit = Math.max(44, d), a = { over: true, list: big ? 'marks' : undefined, aside: !big || !!s.go }, seen = fits(x, y, d / 2); if (big || seen) ui.place((big ? 'mark ' : 'on the map ') + r.id, x - hit / 2, y - hit / 2, hit, hit, { ...a, hidden: !seen, press: big ? undefined : () => { s.cursor = null; run.focus('mark ' + r.id); act(run, s, 'A'); } }); return seen; };
   for (const r of [...R].sort((a, b) => (b.id === (f && f.id)) - (a.id === (f && f.id)))) {
-    const [x, y] = on(r.x, r.y); if (r.id === 'here') { mark(r, x, y - 20, 44); continue; } const d = r.point !== undefined ? POINT : r.note ? SIGN : SPOT; if (!mark(r, x, y, d)) continue; if (r.point !== undefined) { over.push([r, x, y, d]); if (big && q.points[r.point].place) names.push([{ ...r, label: q.points[r.point].place }, x, y, d]); } else { marks.push([r, x, y, d]); names.push([r, x, y, d]); }
+    const [x, y] = on(r.x, r.y); if (r.id === 'here') { mark(r, x, y - 20, 44); continue; } const d = r.point !== undefined ? POINT : r.note ? SIGN : SPOT; if (!mark(r, x, y, d)) continue; if (r.point !== undefined) { over.push([r, x, y, d]); const name = q.points[r.point].place || r.note && r.note.text; if (big && name) names.push([{ ...r, label: name }, x, y, d]); } else { marks.push([r, x, y, d]); names.push([r, x, y, d]); }
   }
   const hero = s.go || q.hero, [hx, hy] = on(hero.x, hero.y), busy = [...over.map(([, x, y, d]) => [x - d / 2, y - d / 2, d, d]), [hx - 15, hy - 32, 30, 32]], taken = [], cross = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3], plates = [];
   for (const [r, x, y, d] of names) {
@@ -87,8 +87,8 @@ PP.page({
         else card(ui, s, focused(run, s));
       });
       if (!run.is('page')) return; const f = focused(run, s), pts = q.points.length, go = s.part ? 'Walk there' : 'Travel', over = s.cursor && under(s, s.cursor); if (s.go) { ui.prompts([['B', 'Stop here']]); return; } if (none) { ui.prompts([['B', 'Back']]); return; }
-      const note = f && (f.note || over) ? 'Note' : 'Write a note', set = f && f.point !== undefined ? 'Take back' : 'Set a point', can = walks(s) || f && f.point !== undefined;
-      ui.prompts(big ? [['A', set, { off: !can }], ['X', `Take back${pts ? ' point ' + pts : ''}`, { off: !pts }], ['Y', go, { off: !pts }], ['LS', s.whole ? 'Nearer' : 'All of it'], ['RS', note], ['B', 'Back']]
+      const note = big || f && (f.note || over) ? 'Note' : 'Write a note', set = f && f.point !== undefined ? 'Take back' : 'Set a point', can = walks(s) || f && f.point !== undefined;
+      ui.prompts(big ? [['A', set, { off: !can }], ['X', 'Take back', { off: !pts }], ['Y', go, { off: !pts }], ['LS', s.whole ? 'Nearer' : 'Whole map'], ['RS', note], ['B', 'Back']]
         : s.cursor ? [['A', 'Set a point', { off: !walks(s) }], ['X', pts ? `Take back point ${chosen(s) + 1}` : 'Take back', { off: !pts }], ['Y', go, { off: !pts }], ['RS', note], ['B', 'To the list']]
           : [['A', set, { off: !can }], ['X', s.part || !walks(s) ? 'Cursor' : 'Free point'], ['Y', go, { off: !pts }], ['RS', 'Note', { off: !(f && f.note) }], ['B', 'Back']]);
     });
