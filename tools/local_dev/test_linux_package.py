@@ -11,7 +11,7 @@ import unittest
 from unittest import mock
 import zlib
 
-from tools.local_dev import linux_export, linux_package, linux_start, package
+from tools.local_dev import linux_export, linux_package, linux_start, package, release_check
 from tools.local_dev.test_elf_file import elf
 
 DATA = f"data_Arcanum.TerrainViewer_{linux_package.DATA_SYSTEM}"
@@ -80,6 +80,13 @@ class LinuxPackageTests(unittest.TestCase):
             self.assertIn(needed, text)
         with self.assertRaises(package.mac_image.ImageError):
             linux_package.readme("no marks")
+
+    def test_the_home_folder_of_githubs_machine_names_nobody_but_is_not_in_our_files(self) -> None:
+        with mock.patch.object(release_check.Path, "home", return_value=Path("/home/runner")), mock.patch.object(release_check.pwd, "getpwuid", return_value=mock.Mock(pw_dir="/home/runner", pw_gecos="")):
+            identity = release_check.Identity.of_this_machine(package.ROOT)
+        self.assertNotIn("/home/runner", identity.secrets)
+        self.assertEqual(release_check.personal(b"/home/runner/x", False, identity), [])
+        self.assertEqual(release_check.personal(b"/home/runner/x", True, identity), ["a home path"])
 
     def test_daily_and_release_do_not_take_it_yet(self) -> None:  # #7041
         self.assertNotIn("linux", package.PLATFORMS)

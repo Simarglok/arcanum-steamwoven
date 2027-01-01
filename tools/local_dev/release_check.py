@@ -70,6 +70,10 @@ MAIL = re.compile(rb"@(?<=[A-Za-z0-9._%+-]@)(?:[A-Za-z0-9-]{1,63}\.){1,6}"
                   rb"(?:com|org|net|io|dev|me|ru|de|uk|fr|eu|us|edu|gov|info|app|gg|co|su|by|ua|kz)(?![A-Za-z0-9-])", re.IGNORECASE)
 
 
+# ARC-DEV-7039: the home folder of GitHub's Linux machine, where linux_export.py runs the check, and where Godot was built: it names no person.
+BUILD_MACHINE = "/home/runner"
+
+
 @dataclass(frozen=True)
 class Identity:
     """What names the person of this Mac; read when needed, never written."""
@@ -81,7 +85,7 @@ class Identity:
         person = pwd.getpwuid(os.getuid())
         name = person.pw_gecos.split(",")[0].strip()
         found = [str(Path.home()), person.pw_dir, done.stdout.strip(), name if " " in name else ""]
-        return cls(tuple(sorted({text for text in found if len(text) > 4})))
+        return cls(tuple(sorted({text for text in found if len(text) > 4 and text != BUILD_MACHINE})))
 
 
 FOREIGN_HOME_BYTES, ANY_HOME_BYTES = re.compile(FOREIGN_HOME.encode()), re.compile(ANY_HOME.encode())
