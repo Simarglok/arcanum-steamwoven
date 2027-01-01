@@ -24,7 +24,7 @@ public sealed class PadPutPageTests
         public bool Hero { get; set; } = true;
         public bool AnothersTurn { get; set; }
         public IReadOnlyList<PadSlot> Slots => Hero ? [.. Entries.Select(entry => entry.IsEmpty ? PadSlot.Nothing : new PadSlot(NameOf(entry), "note", Picture: NameOf(entry))), PadSlot.Nothing, PadSlot.Nothing] : [];
-        public GlyphFamily Family => GlyphFamily.Xbox;
+        public GlyphFamily Family => TestLook.Family;
         public string NameOf(HotkeyEntry entry) => entry.Kind switch { HotkeyKind.Item => entry.Item!, HotkeyKind.Skill => $"skill {entry.Index}", _ => $"spell {entry.Index}" };
         public int? PlaceOf(HotkeyEntry entry) => Array.IndexOf(Entries, entry) is >= 0 and var at ? at : null;
         public HotkeyRefusal Refusal(int place, HotkeyEntry entry) => entry.Kind != HotkeyKind.Item ? HotkeyRefusal.None : Gone.Contains(entry.Item!) ? HotkeyRefusal.NotHeld : Worn.Contains(entry.Item!) ? HotkeyRefusal.Worn

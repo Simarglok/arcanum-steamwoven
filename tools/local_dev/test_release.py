@@ -372,7 +372,8 @@ class PackageCheckTests(unittest.TestCase):
 
     @staticmethod
     def packed(more: dict[str, bytes]) -> bytes:
-        return pack({"project.binary": b"x", "ProjectArt/splash.png": b"x", "Ai/Some.cs": b"\n", "hd-text/yrsa-wght.bin": b"\0\1\0\0x@example.org", "hd-text/yrsa-OFL.txt": b"mail@example.org", **more})
+        return pack({"project.binary": b"x", "ProjectArt/splash.png": b"x", "Ai/Some.cs": b"\n", "hd-text/yrsa-wght.bin": b"\0\1\0\0x@example.org", "hd-text/yrsa-OFL.txt": b"mail@example.org",
+                     "pad-kit/parts.json.bin": b"{}", "pad-kit/themes/wood/answer.focus.off.png.bin": b"\x89PNG", **more})
 
     def findings(self, product: Path, key: str) -> list[str]:
         return release_check.check_product(product, key, self.COMMIT, NOBODY)
@@ -393,7 +394,7 @@ class PackageCheckTests(unittest.TestCase):
                     found = self.findings(product, key)
                     self.assertEqual(len(found), 1, found)
                     self.assertIn(words, found[0])
-            for name in ("art/hero.png", "Main.dat", "hd-text/other.bin"):
+            for name in ("art/hero.png", "Main.dat", "hd-text/other.bin", "pad-kit/themes/wood/plate.png.bin", "pad-kit/plate.png.bin", "pad-kit/style/notes.txt.bin"):
                 product = self.product(key)
                 (product / self.pck).write_bytes(self.packed({name: b"x"}))
                 self.assertEqual(len(self.findings(product, key)), 1, name)

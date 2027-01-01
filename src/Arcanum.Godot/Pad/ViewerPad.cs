@@ -88,7 +88,7 @@ internal sealed class ViewerPad
         _menu = new(client);
         _typing = new([.. _menu.Fields, new PadNoteText(client)]);
         _pages.PartOf(this);
-        Hud.Picture = _pages.Picture;
+        (Hud.Picture, Hud.Parts) = (_pages.Picture, _parts);
         _world.PartOf(this);
         Put = new(new ViewerPadPut(scene, client, choice.Client, _bar, this), () => Layers!, () => Controllers.Settings.Preferences.Holds);
         _worldPage = new(_world, client, _gait, () => Controllers.Settings.Preferences.Gait, _slots);
@@ -195,6 +195,9 @@ internal sealed class ViewerPad
     internal bool Played => _played;
 
     private readonly PadWindow _window = new();
+
+    // The kit both canvases draw with: one theme at the size of the window.
+    private readonly PadKitPictures _parts = new();
 
     /// <summary>The game takes the whole window, never a 4:3 picture: the layers play, and have for as long as <see cref="PadWindow.Settles"/>.</summary>
     public bool WholeWindow => _window.Whole;
@@ -494,7 +497,7 @@ internal sealed class ViewerPad
 
     internal PadCanvas EnsureCanvas()
     {
-        if (Canvas is null) _client.AddLayer(Canvas = new() { Picture = _pages.Picture, Land = _pages.TownMap.Draw });
+        if (Canvas is null) _client.AddLayer(Canvas = new() { Parts = _parts, Picture = _pages.Picture, Land = _pages.TownMap.Draw });
         return Canvas;
     }
 

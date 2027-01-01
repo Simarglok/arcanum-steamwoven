@@ -166,7 +166,9 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public bool DetailBelow { get; init; }
     /// <summary>The line of names it is one of, such as the tabs, which share their width.</summary>
     public string? Strip { get; init; }
-    internal bool Heavy => Kind == PadElementKind.Title || Marked;
+    /// <summary>What it is where elements that are drawn alike mean different things, by the names of the style of the kit (docs/ui/console-interface/look.md, parts for every element).</summary>
+    public string? Role { get; init; }
+    internal bool Heavy => Kind == PadElementKind.Title || Marked || Role == "heading";
 
     /// <summary>What a finger does here; null: the focus and A on what takes the focus, else the button whose sign stands here.</summary>
     public PadTap? Tap { get; init; }
