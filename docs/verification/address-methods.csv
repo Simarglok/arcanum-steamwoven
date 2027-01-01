@@ -824,7 +824,6 @@ Arcanum.TerrainViewer,RightReleaseClosesTarget,,exempt,host
 Arcanum.TerrainViewer,RouteKey,,exempt,reference
 Arcanum.TerrainViewer,RouteOptionsKey,,exempt,host
 Arcanum.TerrainViewer,RouteOrderLineKey,,exempt,host
-Arcanum.TerrainViewer,RouteQuickSaveOverWindow,,pending,
 Arcanum.TerrainViewer,RouteSkillKey,,exempt,host
 Arcanum.TerrainViewer,RunMapEnteredSteps,,pending,
 Arcanum.TerrainViewer,SayFollowerLine,,exempt,host

@@ -111,7 +111,7 @@ public sealed class AreaViewerRulesTests
     [TestMethod]
     public void A_key_over_an_open_window_takes_the_global_route()
     {
-        var open = new AreaOverKeyFacts(true, false, InterfaceMode.Inventory, false, true, false, InventoryOpen: true, SleepActive: true, WindowActive: true);
+        var open = new AreaOverKeyFacts(true, false, InterfaceMode.Inventory, false, true, false, SleepActive: true, WindowActive: true);
         AreaOverKeyStep Step(AreaOverKey key, AreaOverKeyFacts facts) => AreaInterfaceRules.OverKey(key, facts);
         Assert.AreEqual(AreaOverKeyStep.NotTaken, Step(AreaOverKey.Escape, open with { AnyWindowOpen = false }));
         Assert.AreEqual(AreaOverKeyStep.NotTaken, Step(AreaOverKey.Escape, open with { PanelOutsideStack = true }));
@@ -120,10 +120,10 @@ public sealed class AreaViewerRulesTests
         Assert.AreEqual(AreaOverKeyStep.Options, Step(AreaOverKey.Other, open with { OptionsKey = true, Pressed = false, Conversation = true }));
         Assert.AreEqual(AreaOverKeyStep.NotTaken, Step(AreaOverKey.Other, open with { OptionsKey = true, Asking = true }));
         Assert.AreEqual(AreaOverKeyStep.NotTaken, Step(AreaOverKey.Other, open with { OptionsKey = true, OptionsTried = true }));
-        var steal = open with { Mode = InterfaceMode.Steal, Pressed = false };
-        Assert.AreEqual(AreaOverKeyStep.QuickSave, Step(AreaOverKey.QuickSave, steal));
-        Assert.AreEqual(AreaOverKeyStep.NotTaken, Step(AreaOverKey.QuickSave, steal with { Conversation = true }));
-        Assert.AreEqual(AreaOverKeyStep.NotTaken, Step(AreaOverKey.QuickSave, steal with { InventoryOpen = false }));
+        var saving = open with { QuickSaveCloses = true, Pressed = false };
+        Assert.AreEqual(AreaOverKeyStep.QuickSave, Step(AreaOverKey.QuickSave, saving));
+        Assert.AreEqual(AreaOverKeyStep.QuickSave, Step(AreaOverKey.QuickSave, saving with { Mode = InterfaceMode.QuantityPicker, Asking = true }));
+        Assert.AreEqual(AreaOverKeyStep.NotTaken, Step(AreaOverKey.QuickSave, saving with { Conversation = true }));
         Assert.AreEqual(AreaOverKeyStep.NotTaken, Step(AreaOverKey.QuickSave, open with { Pressed = false }));
         foreach (var ignored in new[] { open with { Conversation = true }, open with { Pressed = false }, open with { Echo = true }, open with { Silenced = true } })
         {
@@ -148,6 +148,33 @@ public sealed class AreaViewerRulesTests
         }
         Assert.AreEqual(AreaOverKeyStep.NotTaken, Step(AreaOverKey.Other, open));
         Assert.IsNull(AreaInterfaceRules.WindowOf(AreaOverKey.Digit));
+    }
+
+    [TestMethod]
+    public void The_quick_save_closes_every_window_but_the_dialog_and_what_stands_over_it()
+    {
+        foreach (var window in Enum.GetValues<InterfaceMode>().Where(InterfaceModes.IsWindow))
+        {
+            var windows = new AreaInterfaceWindows();
+            Assert.IsFalse(windows.QuickSaveCloses);
+            Assert.AreEqual(AreaWindowOpen.Opened, windows.Open(window, () => { }, () => { }), window.ToString());
+            Assert.AreEqual(window != InterfaceMode.Dialog, windows.QuickSaveCloses, window.ToString());
+        }
+        // A cursor or a question over the window: the stack's top is not the window, and the window's close takes both.
+        foreach (var (window, over) in new[] { (InterfaceMode.Inventory, InterfaceMode.ItemTarget), (InterfaceMode.Inventory, InterfaceMode.SpellTarget),
+                     (InterfaceMode.Loot, InterfaceMode.SpellTarget), (InterfaceMode.Barter, InterfaceMode.QuantityPicker) })
+        {
+            var (windows, hidden, left) = (new AreaInterfaceWindows(), 0, 0);
+            windows.Open(window, () => { }, () => hidden++);
+            Assert.AreEqual(AreaTargetOpen.Opened, over == InterfaceMode.QuantityPicker ? windows.OpenOverlay(over, _ => left++) : windows.OpenTarget(over, true, _ => left++));
+            Assert.IsTrue(windows.QuickSaveCloses, $"{over} over {window}");
+            Assert.IsTrue(windows.Close(window));
+            Assert.AreEqual((1, 1, 1), (hidden, left, windows.Stack.Depth), $"{over} over {window}");
+            Assert.IsFalse(windows.QuickSaveCloses);
+        }
+        var aiming = new AreaInterfaceWindows();
+        aiming.OpenTarget(InterfaceMode.SpellTarget, false);
+        Assert.IsFalse(aiming.QuickSaveCloses, "a cursor over the world is no window");
     }
 
     [TestMethod]

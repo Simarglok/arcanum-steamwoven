@@ -814,10 +814,8 @@ public sealed partial class GameSessionOwner
     {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(entity);
-        var spell = QueryObjectFlags(entity).Spell(dataSpellFlags);
-        return (spell & BodyOfEarthSpell) != 0 ? UnarmedBodySpell.BodyOfEarth : (spell & BodyOfFireSpell) != 0 ? UnarmedBodySpell.BodyOfFire
-            : (spell & BodyOfWaterSpell) != 0 ? UnarmedBodySpell.BodyOfWater : (spell & HardenedHandsSpell) != 0 ? UnarmedBodySpell.HardenedHands : UnarmedBodySpell.None;
+        return UnarmedBodyRules.Of(QueryObjectFlags(entity).Spell(dataSpellFlags));
     }
 
-    private const int BodyOfEarthSpell = 0x8, BodyOfFireSpell = 0x10, BodyOfWaterSpell = 0x20, HardenedHandsSpell = unchecked((int)0x80000000), TempusFugitSpell = FollowerSpellFlags.TempusFugit;
+    private const int TempusFugitSpell = FollowerSpellFlags.TempusFugit;
 }

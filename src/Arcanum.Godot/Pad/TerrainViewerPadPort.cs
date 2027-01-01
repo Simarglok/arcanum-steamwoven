@@ -94,9 +94,12 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     }
     AreaMessageLog IViewerPadSpellsHost.MessageLog => _messageLog;
     SpellData? IViewerPadSpellsHost.SpellData { get { AdoptSpellData(); return _spellData?.Data; } }
+    SessionSpellCaster? IViewerPadSpellsHost.SpellCaster => SpellCasterNow();
     int IViewerPadSpellsHost.SpellCollege { get => _spellCollege; set => ChooseSpellCollege(value); }
     AreaWeaponSpellPane? IViewerPadSpellsHost.HeldSpells => WeaponPaneNow();
     string IViewerPadSpellsHost.ItemName(string item) => ItemAimHost.NameOf(item);
+    private readonly AreaCreatureNames _creatureNames = new();
+    string? IViewerPadSpellsHost.CreatureName(int prototype) => _creatureNames.Of(_createdPrototypeRead, _hoverNames?.Catalog, prototype);
     bool IViewerPadSpellsHost.PressSpell(int spell) => PressPaneSpell(spell);
     bool IViewerPadSpellsHost.PressHeldSpell(string item, int slot) => ActivateItemSlot(item, slot);
     void IViewerPadSpellsHost.EndKeptUp(int slot) { _maintainBar.Stop(slot, "pad"); RefreshAreaStatus(); }

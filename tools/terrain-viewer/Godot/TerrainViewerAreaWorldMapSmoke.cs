@@ -603,6 +603,7 @@ public partial class ViewerToolsApp
                 Target = target, Far = far, Steps = steps, Followed = followed.Count, Hours = hours, ElapsedMs = elapsed, RealMs = realGained, BehindPause = behindPause, WasKnown = wasKnown,
                 Known = session.QueryKnownAreas().Count, ActorOff = off, Rules = session.Rules.Travel.Name }));
             await RunTravelCancelSmokeAsync();
+            await RunQuickSaveJourneySmokeAsync();
         }
         finally
         {

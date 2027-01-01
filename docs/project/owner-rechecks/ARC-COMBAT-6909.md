@@ -4,7 +4,7 @@ Raised, it was still drawn lying until it moved, and it did not fall when it die
 
 | # | Step | Expected, as in the original | Status |
 | --- | --- | --- | --- |
-| 1 | In the mines cast Resurrect on a body that lay there when you came. | It stands at once where it lay, without a get-up animation. The other bodies stay as they are. (The blood under it stays too, that is [#6916](https://github.com/Simarglok/arcanum-steamwoven/issues/6916).) | open |
+| 1 | In the mines cast Resurrect on a body that lay there when you came. | It stands at once where it lay, without a get-up animation. The other bodies stay as they are. The blood under it goes ([ARC-COMBAT-6916](ARC-COMBAT-6916.md)). | open |
 | 2 | Save and load before it walks away. | It stands. | open |
 | 3 | Kill it. | It falls with its dying animation and lies with a pool of blood. | open |
 | 4 | Save and load again. | It lies. | open |

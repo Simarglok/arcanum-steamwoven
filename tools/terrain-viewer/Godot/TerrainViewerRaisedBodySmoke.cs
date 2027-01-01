@@ -55,6 +55,9 @@ public partial class ViewerToolsApp
             AreaSmokePlace(map, stand!.Value);
             Frames(3);
             Require(Lies(key) && !Holds(), "the body lies as the map has it and holds no cell");
+            // The blood the map's data has under the two bodies (0x4B5E90 takes the raised one's).
+            var (blood, otherBlood) = (Blood(cell), Blood(other.Origin));
+            Require(blood is not null && otherBlood is not null && !BloodGone(blood) && !BloodGone(otherBlood), "each body lies on a pool of the map");
             await Show("lying");
 
             // The first tick of the cast smoke's clock jumps ahead; it is taken before the cast. Then only the clock and the callbacks of the eye candy step (one of them heals), so that its own AI does not lead it away.
@@ -110,6 +113,9 @@ public partial class ViewerToolsApp
                 Require(moving.Length <= 1, $"{of.SourceIndex} is drawn once: {moving.Length}");
                 return moving.Length == 1 ? moving[0] : NpcT0Body(of)!;
             }
+            Arcanum.Data.Area.AreaObjectKey? Blood(CellCoord at) => _readyArea!.Snapshot.Objects.FirstOrDefault(o => o.Type == 3 && o.WorldX == at.X && o.WorldY == at.Y
+                && o.EffectiveFields.Any(f => f.Slot == 0 && f.Number is { } art && AreaUseScriptHost.IsPoolArt(unchecked((uint)art))))?.Key;
+            bool BloodGone(Arcanum.Data.Area.AreaObjectKey? pool) => pool is { } of && ObjectTargets()!.Gone(session).Contains(of);
             bool Lies(Arcanum.Data.Area.AreaObjectKey of) => _fallenBodies.ContainsKey(of) || TryBodyVisual(Command(of).Visual, out var visual) && WeaponArtRules.AnimationOf(visual.RawArt) == AreaFallenPoses.FallDown;
             // The cells a mover that does not pass living critters (combat mode) finds held.
             bool Holds() => PcOverlay.Pc()?.Occupied.Contains(((AreaGridSession)_worldActor.Session!).Chart.ToChart(new(cell.X, cell.Y))) == true;
@@ -119,6 +125,7 @@ public partial class ViewerToolsApp
                 Require(!_fallenBodies.ContainsKey(key) && !Lies(key) && command.Phase == 4 && (command.MapX, command.MapY) == (cell.X, cell.Y), $"{when}: it is drawn standing, upright, on {cell}: phase {command.Phase} on {command.MapX},{command.MapY}");
                 AreaAiHostNow();
                 Require(Holds(), $"{when}: it holds its cell in combat mode");
+                Require(BloodGone(blood) && !BloodGone(otherBlood), $"{when}: the blood under it is gone, the other body's is not");
             }
             async Task Show(string name)
             {

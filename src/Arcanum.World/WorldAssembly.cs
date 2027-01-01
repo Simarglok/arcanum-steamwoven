@@ -34,6 +34,14 @@ public static class WorldAssembly
         session.NpcLoadFacts = npc => combat() is { } host && host.StoredStats(npc) is { Count: SessionCritterIndexedWrites.StatCount } stored && host.Critter(npc)?.Target is { } target ? new(target, stored) : null;
     }
 
+    /// <summary>The blood under a raised critter: the tile it lies on and the pools the shown map's data has there come from the shown map's use host (null while none is shown).</summary>
+    public static void LinkRaisedPools(GameSessionOwner session, Func<AreaUseScriptHost?> use)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(use);
+        session.RaisedPools.Bind(critter => use()?.RaisedTile(critter), tile => use()?.DestroyFirstMapPool(tile) == true);
+    }
+
     /// <summary>The talk's guard conditions, random draws, float lines and get area are answered by the shown map's use host (null while none is shown: the viewer's cave swap).</summary>
     public static void LinkTalkScripts(AreaConversationHost talk, Func<AreaUseScriptHost?> use)
     {
@@ -179,7 +187,7 @@ public static class WorldAssembly
     public static void ReleaseReplaced(GameSessionOwner? previous)
     {
         if (previous is null) return;
-        previous.KillNotice = null; previous.RaisedFollowers.Bind(null, null); previous.DyingScript = null; previous.KillStarted = null; previous.DangerHookScript = null; previous.NpcLifeTarget = null;
+        previous.KillNotice = null; previous.RaisedFollowers.Bind(null, null); previous.RaisedPools.Bind(null, null); previous.DyingScript = null; previous.KillStarted = null; previous.DangerHookScript = null; previous.NpcLifeTarget = null;
         previous.Dispose();
     }
 

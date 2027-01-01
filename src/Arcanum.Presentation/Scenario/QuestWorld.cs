@@ -163,7 +163,8 @@ public sealed partial class QuestWorld : IDisposable
         var worldMap = AreaWorldMap.LoadData(module);
         var entry = MapList.Read(stack).ByRuntime(area.Snapshot.RuntimeMap);
         var mapArea = entry is null ? ((int, bool)?)null : (entry.Area, MapList.Read(stack).OfType(MapListType.Start)?.Runtime == entry.Runtime);
-        var events = new AreaEventWorld(() => current.Value!.Combat, () => current.Value!.Talk, ai: () => current.Value?._ai, encounter: () => current.Value?._encounterHost);
+        var events = new AreaEventWorld(() => current.Value!.Combat, () => current.Value!.Talk, ai: () => current.Value?._ai, encounter: () => current.Value?._encounterHost,
+            callDialog: asked => current.Value!.Dialog.Flow.AskTalk(asked)); // the talk of a deferred call, as the viewer's
         // The tile scripts an AI-host mover enters run with it as the triggerer, as the viewer's StartMapTransfers wires them (ARC-SCRIPT-046): Doc Roberts' own exit tiles send him to the bank.
         var transfers = load.MapTransitions is { } transitions && load.MapDestinations is { } destinations
             ? new AreaMapTransfers(new(area.Snapshot, steps, area.Plan.Chart), transitions, destinations, load.MapTemplateScripts) : null;
@@ -225,6 +226,8 @@ public sealed partial class QuestWorld : IDisposable
             HealFatigue = (obj, amount) => ScriptWrites.HealFatigue(obj, amount),
             ScriptHealLife = (victim, fatigue, poison) => ScriptWrites.HealLife(victim, fatigue, poison),
             Vitals = npc => ScriptWrites.Vitals(npc),
+            // A script's get stat of an NPC, as the viewer's ScriptNpcStats and ScriptSectorAptitude.
+            NpcStats = npc => Combat.Critter(npc)?.Target is { } target && Combat.StoredStats(npc) is { } stats ? new(target, stats) : null, SectorAptitude = cell => AreaHeroGround.SectorAptitude(Area.Snapshot, cell),
             CarryVitals = (entity, hitPointPercent, fatiguePercent) => ScriptWrites.CarryTransformVitals(Session, entity, hitPointPercent, fatiguePercent),
             MapArea = () => _mapArea, StartMapAreaAt = cell => _worldMap.Data is null ? null : AreaStartMapAreas.AreaAt(_worldMap.Data, Area.Snapshot.Sectors, cell),
             Companions = () => _bodies?.ScriptRows() ?? [],
@@ -257,6 +260,7 @@ public sealed partial class QuestWorld : IDisposable
                 return $"{ai.ScriptAttack(attacker, victim)}";
             },
             ScriptReaction = aiHooks.Reaction,
+            ScriptStopSpell = (obj, spell) => _ai?.ScriptStopSpell(obj, spell) ?? "no AI host",
             CanSee = aiHooks.CanSee, CanHear = aiHooks.CanHear, StandardReaction = aiHooks.StandardReaction,
             // A script's teleport of an NPC alone waits in the AI host for the next ping (PingNpcChange), as the viewer's does.
             NpcTeleportRefusal = teleport => _ai is { } ai ? ai.ScriptTeleportRefusal(teleport.Object.Code, teleport.RuntimeMap, new(teleport.X, teleport.Y)) : "no AI host",
@@ -264,7 +268,10 @@ public sealed partial class QuestWorld : IDisposable
             {
                 var (flags, seconds) = AreaChangeOfPlace.Flags(teleport.Fade);
                 _ai?.RequestScriptTeleport(teleport.Object.Code, teleport.RuntimeMap, new(teleport.X, teleport.Y), flags, seconds);
-            } };
+            },
+            // The hero's teleport of a dying, bust or item script (TT20) is queued as the map transfer, as the viewer's use-script host does.
+            HeroTeleportRefusal = teleport => AreaMapChange.HeroTeleportRefusal(_transfers, teleport),
+            RequestHeroTeleport = teleport => AreaMapChange.RequestHeroTeleport(_transfers, teleport) };
         var use = Use = new AreaUseScriptHost(session, map, Area.Snapshot.Objects, [_records], _content, world)
         {
             Known = () => Known,
@@ -280,6 +287,7 @@ public sealed partial class QuestWorld : IDisposable
         WorldAssembly.LinkInventoryScripts(Inventory, () => Use);
         session.DyingScript = request => DyingGoesOn(request);
         WorldAssembly.LinkNpcLives(session, () => Combat); // ARC-WORLD-4665
+        WorldAssembly.LinkRaisedPools(session, () => Use);
         session.DangerHookScript = hook => RunDangerHook(hook);
         BindScriptHooks(session);
         // The viewer's SpellCasterForEvents: a timed spell event runs through the cast host, built for it when the session holds runs (a scenario that asked for spells).
@@ -546,8 +554,13 @@ public sealed partial class QuestWorld : IDisposable
         {
             if (ran.Outcome != AreaScriptedUseOutcome.NoTeleport || ran.Dialog is not null || ran.Lines.Count > 0)
                 world.Note(new("tile-script", world.ScriptOf(companion.Entity), $"{cell.X},{cell.Y} {ran.Outcome}"));
+            if (ran.Dialog is { } dialog) world.Dialog.Flow.BeginScriptedConversation(dialog); // as the viewer's: a companion's step may start its talk
         }
-        public void NpcRan(string npc, int? homeMap, AreaStepCell at, AreaScriptedUse ran) => world.Note(new("tile-script", world.ScriptOf(npc), $"{at.X},{at.Y} {ran.Outcome}"));
+        public void NpcRan(string npc, int? homeMap, AreaStepCell at, AreaScriptedUse ran)
+        {
+            world.Note(new("tile-script", world.ScriptOf(npc), $"{at.X},{at.Y} {ran.Outcome}"));
+            if (ran.Dialog is { } dialog) world.Dialog.Flow.BeginScriptedConversation(dialog);
+        }
         public bool NpcGone(string npc, bool carried) => world._ai is not { } ai || (!carried && ai.Gone(npc));
         public bool NpcGoneOrDead(string npc, bool carried) => world._ai is not { } ai || (carried ? world.Session.QueryNpcDead(npc) : ai.Gone(npc) || ai.DeadCritter(npc));
     }
@@ -590,6 +603,8 @@ public sealed partial class QuestWorld : IDisposable
         // A companion of the group stands where its own walk put it (the viewer's SpeakerCell: the group's live cell first).
         if (_bodies?.Group?.Companions.FirstOrDefault(c => c.Entity == entity) is { } follower && Chart.ToWorld(follower.Grid.State.CommittedCell) is var live) return new(checked((int)live.X), checked((int)live.Y));
         if (_ai?.Tile(entity) is { } at) return at;
+        // One of another map that lies here outside the group (Virgil in the cellar of Caladon).
+        if (Known.Place(entity) is { } placed) return placed.Cell;
         return Talk.Speakers.FirstOrDefault(s => AreaConversationState.EntityId(s.Row) == entity) is { } speaker ? new(checked((int)speaker.WorldX), checked((int)speaker.WorldY)) : null;
     }
 

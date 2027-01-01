@@ -50,12 +50,15 @@ public sealed partial class QuestWorld
         _transfers.Clear();
         if (transfer.BeyondWindow) return LandBeyondWindow(transfer);
         if (transfer.SameMap) throw new InvalidOperationException("QUEST_SAME_MAP_TRANSFER_NOT_MODELLED");
+        // The viewer's ProcessAreaMapTransfer and BeginMapLoadTransfer: a change of map ends the hero's fight, and the followers that travel leave combat mode.
+        _round?.LeaveForMapChange();
         var facing = Hero.StandingDirection;
         AreaMapChangeCarry? carry = null;
         var live = new MapLive(this, (request, destination, moveList) =>
         {
             // The viewer's BeginMapLoadTransfer: the companions that leave (their places recorded first) and the followers the group holds no body for.
             var leaving = AreaMapChange.LeavingCompanions(Live, moveList);
+            _ai?.LeaveCombatModeForAnotherMap(moveList.Travelling);
             carry = new(MapNumber, facing, false, leaving, AreaMapChange.BodylessFollowers(Live, moveList));
             return ChangeOfPlaceReadiness.Pending;
         });

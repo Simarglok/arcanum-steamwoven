@@ -198,7 +198,7 @@ public sealed partial class AreaUseScriptHost
     public static bool? UnlockRefused(AreaScriptedUse ran)
     {
         ArgumentNullException.ThrowIfNull(ran);
-        return AnswerStands(ran) || ran.Outcome is AreaScriptedUseOutcome.Teleport ? UseStops(ran) : null;
+        return AnswerStands(ran) ? UseStops(ran) : null;
     }
 
     /// <summary>
@@ -352,7 +352,7 @@ public sealed partial class AreaUseScriptHost
         ArgumentNullException.ThrowIfNull(ran);
         // The dispatcher's stop at a native trap script (30000..30007) is no answer of a script: the trap code runs those, and a trap whose meeting could not be made here (no cast host, a critter the host cannot apply
         // it for) was left unmet, so the use goes on as before and the door opens (a divergence: the original fires and, for a self-removing trap, consumes it).
-        return (AnswerStands(ran) || ran.Outcome is AreaScriptedUseOutcome.Teleport) && ran.Run is { } run && run.Outcome == ScrOutcome.SkipDefault && run.Stop != ScrStop.TrapScript;
+        return AnswerStands(ran) && ran.Run is { } run && run.Outcome == ScrOutcome.SkipDefault && run.Stop != ScrStop.TrapScript;
     }
 
     /// <summary>
@@ -366,7 +366,7 @@ public sealed partial class AreaUseScriptHost
         ArgumentNullException.ThrowIfNull(ran);
         // a refused teleport keeps the reading stopped, as NpcItemUseGoesOn does (ARC-SCRIPT-4372): the run wanted the hero elsewhere
         if (ran.Outcome == AreaScriptedUseOutcome.TeleportRefused) return false;
-        return ran.Outcome is AreaScriptedUseOutcome.Teleport || AnswerStands(ran) ? ran.Run?.Outcome != ScrOutcome.SkipDefault : ran.Outcome == AreaScriptedUseOutcome.Refused;
+        return AnswerStands(ran) ? ran.Run?.Outcome != ScrOutcome.SkipDefault : ran.Outcome == AreaScriptedUseOutcome.Refused;
     }
 
     /// <summary>ARC-DEV-326: whether an examine run (<see cref="RunExamine"/>) leaves the object without a description: the dispatcher's

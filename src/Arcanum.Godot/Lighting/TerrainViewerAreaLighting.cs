@@ -413,7 +413,7 @@ public partial class TerrainViewerApp
     private protected void TickCarriedLight()
     {
         if (_canvas is null) return;
-        TickWispGlow();
+        _wispGlow.Tick();
         var lighting = _readyArea?.Lighting;
         var lit = _areaAmbient is { Enabled: true };
         var size = HeroCarriedSize();
