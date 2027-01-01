@@ -24,12 +24,12 @@ public interface IOriginalPathMap
     bool DestinationOpen(CellCoord to);
     /// <summary>The request's flag 0x200 (ledger LR9): the mover keeps to the dark, so the straight attempt is left out and the search asks <see cref="Light"/>.</summary>
     bool KeepsToDark => false;
-    /// <summary>The light level of a tile (0x4D9240), asked only when <see cref="KeepsToDark"/>.</summary>
+    /// <summary>The light level of a tile, asked only when <see cref="KeepsToDark"/>.</summary>
     int Light(CellCoord cell) => 0;
 }
 
 /// <summary>How a request ended: found by the direct attempt or the search, or why it found nothing.</summary>
-public enum OriginalPathEnd { Same, Gate, Direct, Search, SearchOutOfRange, SearchExhausted, SearchPruned, BufferFull }
+public enum OriginalPathEnd { Same, Gate, Direct, Search, SearchOutOfRange, SearchExhausted, SearchPruned }
 
 /// <summary>
 /// The result of one path request (ARC-WORLD-073): the count it returns (<see cref="Result"/>, capped at
@@ -151,7 +151,7 @@ public static class OriginalPathRequest
         if (found.Path is not { } path)
             return new(0, found.Pruned ? OriginalPathEnd.SearchPruned : OriginalPathEnd.SearchExhausted, found.WindowEdge, found.Expansions);
         // Steps into the dark cost less than 10, so a route within the budget's cost can have more steps than the budget, which the original refuses.
-        if (path.Count > budget) return new(0, OriginalPathEnd.BufferFull, found.WindowEdge, found.Expansions);
+        if (path.Count > budget) return new(0, OriginalPathEnd.SearchPruned, found.WindowEdge, found.Expansions);
         for (var i = 0; i < path.Count; i++) rotations[i] = path[i];
         // With flag 0x1 the route's length less the step onto the goal (0x420089).
         return new(intoGoal ? path.Count - 1 : path.Count, OriginalPathEnd.Search, found.WindowEdge, found.Expansions);

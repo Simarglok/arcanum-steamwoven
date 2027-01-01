@@ -121,6 +121,7 @@ public partial class ViewerToolsApp
 
             var heroCell = HeroWorldCell() ?? throw new InvalidOperationException("AREA_EYE_LIGHT_NO_HERO_CELL");
             // The way of a hidden hero without prowling training reads the same light as the checks, the effect's own included (ledger LR9).
+            var wayLightMs = 0d;
             int WayLightCells()
             {
                 if (HeroConcealed) throw new InvalidOperationException("AREA_EYE_LIGHT_HERO_HIDDEN");
@@ -131,6 +132,10 @@ public partial class ViewerToolsApp
                 {
                     if (session.QueryHeroSkills()![Arcanum.Simulation.Skills.Skill.Prowling].Training != Arcanum.Simulation.Combat.SkillTraining.None) throw new InvalidOperationException("AREA_EYE_LIGHT_HERO_TRAINED");
                     var light = RouteSourceFor(grid).Light ?? throw new InvalidOperationException("AREA_EYE_LIGHT_NO_WAY_LIGHT");
+                    _cellLights = null;
+                    var took = System.Diagnostics.Stopwatch.StartNew();
+                    light(grid.Chart.ToChart(new(heroCell.X, heroCell.Y)));
+                    wayLightMs = took.Elapsed.TotalMilliseconds;
                     var cells = 0;
                     for (var y = heroCell.Y - 12; y <= heroCell.Y + 12; y++)
                         for (var x = heroCell.X - 12; x <= heroCell.X + 12; x++, cells++)
@@ -140,7 +145,7 @@ public partial class ViewerToolsApp
                 finally { session.ToggleHeroConcealment(session.Version); }
             }
             await Probe("hero", SessionSpellCaster.Hero, () => { WayLightCells(); return AreaCellLightLevel(heroCell.X, heroCell.Y); });
-            GD.Print($"{EyeLightCode} way-light cells={WayLightCells()} equal");
+            GD.Print($"{EyeLightCode} way-light cells={WayLightCells()} equal first-cell-ms={wayLightMs:0.00}");
 
             // The nearest living NPC whose cell the lighting covers and whose own level the night leaves room above.
             var here = new CellCoord(heroCell.X, heroCell.Y);

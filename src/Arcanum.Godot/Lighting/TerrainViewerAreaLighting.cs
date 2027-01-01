@@ -83,7 +83,7 @@ public partial class TerrainViewerApp
 
     private void StopAreaAmbient()
     {
-        _areaAmbient = null; _frameTap = null;
+        _areaAmbient = null; _frameTap = null; _cellLights = null;
         _canvas?.SetAreaAmbient(null); BindAreaAmbientPalette();
     }
 
@@ -248,7 +248,7 @@ public partial class TerrainViewerApp
         // A map without lighting inputs is drawn unlit; the driver never stays bound to the other map.
         if (_readyArea?.Lighting is not { } lighting) { StopAreaAmbient(); GD.Print("ARC-RENDER-012 lighting-map none (unlit)"); return; }
         _areaAmbient.Rebind(lighting.Source, ActiveAreaSector());
-        ResetLightAnimation();
+        ResetLightAnimation(); _cellLights = null;
         PushAreaAmbient(); BindAreaAmbientPalette();
         GD.Print("ARC-RENDER-012 lighting-map " + AreaAmbientReceipt());
     }
@@ -394,7 +394,7 @@ public partial class TerrainViewerApp
     private AreaLocalLighting WithCarriedLights(AreaLocalLighting local, TerrainRect reach) =>
         _canvas?.AreaActorPlacementNow is { } placement && CarriedLightSource(HeroCarriedSize(), _readyArea?.Lighting, true, gameplay: true) is { } carried ? carried(placement, reach) ?? local : local;
 
-    private ((ulong Frame, AreaLightingPlan Lighting, int Hour, long? X, long? Y) Key, Func<CellCoord, int> Levels)? _cellLights;
+    private protected ((ulong Frame, AreaLightingPlan Lighting, int Hour, long? X, long? Y) Key, Func<CellCoord, int> Levels)? _cellLights;
 
     /// <summary>
     /// <see cref="AreaCellLightLevel"/> for the many cells of a route plan: the same answers from one view over the whole lighting, each cell read once. Kept for the frame, in which the creatures' lights stand as they

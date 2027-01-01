@@ -48,8 +48,11 @@ public sealed class AreaDarkWay6995Tests
         Assert.AreEqual(0, live!.Lights, "no light is read for it");
         Toggle(session);
         foreach (var kind in kinds) Assert.IsFalse(Through(kind), $"{kind}: round the light");
+        var straight = new AiPathRequest(AiPathKind.Escape, null, East(6), 1, false, false) { Straight = true };
+        Assert.IsNull(scene.Host.PlanPath(scene.Npc, straight), "a hidden one has no straight line of escape");
         live.Training = SkillTraining.Apprentice;
         foreach (var kind in kinds) Assert.IsTrue(Through(kind), $"{kind}: trained");
+        Assert.IsNotNull(scene.Host.PlanPath(scene.Npc, straight));
         live.Training = SkillTraining.None;
         Toggle(session);
         foreach (var kind in kinds) Assert.IsTrue(Through(kind), $"{kind}: no longer hidden");

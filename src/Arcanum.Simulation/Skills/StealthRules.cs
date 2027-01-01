@@ -33,8 +33,7 @@ public static class StealthRules
         _ => throw new ArgumentOutOfRangeException(nameof(prowling)),
     };
 
-    /// <summary>Whether a critter keeps to the dark on its way (the path request's flag 0x200, ledger LR9): it is concealed (0x45EDE0) and never learned prowling (0x4C60C0).</summary>
-    [OriginalFunction(0x425BF0, OriginalFunctionScope.Partial)]
+    /// <summary>Whether a critter keeps to the dark on its way (the path request's flag 0x200, ledger LR9): it is concealed and never learned prowling.</summary>
     public static bool KeepsToDark(bool concealed, SkillTraining prowling) => concealed && prowling == SkillTraining.None;
 
     /// <summary>The prowler's margin over one observer (AW4): <c>clamp(effectiveness − difficulty, 0, 100)</c>, where both are the
