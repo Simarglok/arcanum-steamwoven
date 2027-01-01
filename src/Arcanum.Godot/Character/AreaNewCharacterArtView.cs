@@ -126,8 +126,9 @@ public partial class AreaNewCharacterArtView : Control
     internal int Frame(AreaNewCharacterArtButton button)
     {
         var frames = _art.TryGetValue(AreaNewCharacterArtLayout.Button(button).Art, out var art) ? art.Length : 1;
-        return AreaCharacterArtDraw.Frame(frames, _pressed is not null || _pressedName, _pressed == button, _hovered == button,
-            _focusLit && AreaNewCharacterArtLayout.Focused(_focus).Contains(button));
+        var held = _pressed is not null || _pressedName;
+        return AreaCharacterArtDraw.Frame(frames, held, _pressed == button, _hovered == button && (held || !PadInHand),
+            (_focusLit || PadInHand) && AreaNewCharacterArtLayout.Focused(_focus).Contains(button));
     }
 
     public override void _Draw()
@@ -189,6 +190,9 @@ public partial class AreaNewCharacterArtView : Control
         HintChanged?.Invoke(null);
         QueueRedraw();
     }
+
+    /// <summary>The gamepad is in hand: the light stays on the focused row. A pointer that only trembles takes the pad from nobody's hand, so it may not take the light.</summary>
+    internal bool PadInHand { get; set; }
 
     /// <summary>Lights the focused row again after the pointer had darkened it: the gamepad is in hand.</summary>
     internal void LightFocus() { _focusLit = true; QueueRedraw(); }

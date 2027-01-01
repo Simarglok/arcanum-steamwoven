@@ -36,6 +36,14 @@ public static class AreaExperienceStripLayout
     /// truncating, as the original's (0x556CA0, a LEA product then a multiply-by-reciprocal division).</summary>
     public static int Scaled(int progress) => unchecked(progress * 11) / 10;
 
+    /// <summary>How many of the table's rows are drawn whole, at most all eleven, and how many percent of its last row after them; nothing for a scaled value of 0 or below. So a whole piece stands for an eleventh of the
+    /// way, about 91 thousandths, and the last row for how far the next one is.</summary>
+    public static (int Whole, int Percent) Split(int? progress)
+    {
+        var scaled = Math.Max(0, Scaled(progress ?? 0));
+        return (Math.Min(scaled / 100, Rows.Count), scaled % 100);
+    }
+
     /// <summary>
     /// The pieces to draw for a hero whose progress toward the next level is <paramref name="progress"/> thousandths (null: nothing,
     /// no experience data): the whole pieces of the table's first rows, one for each full hundred of the scaled value (at most the
@@ -44,12 +52,9 @@ public static class AreaExperienceStripLayout
     /// </summary>
     public static IReadOnlyList<AreaExperiencePiece> Pieces(int? progress)
     {
-        if (progress is not { } thousandths) return [];
-        var scaled = Scaled(thousandths);
+        var (whole, remainder) = Split(progress);
         var pieces = new List<AreaExperiencePiece>();
-        var whole = Math.Min(scaled / 100, Rows.Count);
         for (var index = 0; index < whole; index++) pieces.Add(new(Rows[index].Art, Rows[index].X, Rows[index].Y, 100));
-        var remainder = scaled % 100;
         if (remainder > 0)
         {
             var last = Rows[^1];

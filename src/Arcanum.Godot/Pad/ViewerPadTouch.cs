@@ -91,7 +91,7 @@ internal sealed partial class ViewerPadTouch : CanvasLayer
                 view.PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = pressed, ButtonMask = pressed ? MouseButtonMask.Left : 0, Position = at, GlobalPosition = at }, inLocalCoords: true);
         }
         finally { _clicks = false; }
-        // The pushed motion darkened the row the pad stands on.
+        // The click may have taken the light from the line the pad stands on.
         if (_pad.Plays) _pad.Client.LightMenuFocus();
     }
 

@@ -141,7 +141,9 @@ public partial class ViewerToolsApp
                 PadSlotsRequire(slots.Length > 8 && slots.All(slot => others.All(other => !PadSlotsMeet(slot.Box, other.Box))), $"{look}: no slot lies on another part of the HUD");
 
                 var room = Near("slot 3 name")!.Box.Width;
-                PadSlotsRequire(names.All(name => name.Width <= room), $"{look}: every spell's name has room in the {room} beside the widest sign: {names[0]}");
+                var crowded = names.Where(name => PadPicture.TextHeight(name.Name, room, 22, false, _pad.EnsureCanvas().Measure) > 22 * (1 + PadPicture.LinePitch) + .01 || name.Name.Split(' ').Any(word => _pad.EnsureCanvas().Measure(word, 22, false) > room)).ToArray();
+                PadSlotsRequire(crowded.Length == 0, $"{look}: every spell's name has room in two lines of {room} beside the picture: {string.Join(", ", crowded)}");
+                await PadSlotPicturesAsync(look, PadSlotsRequire, Frames);
 
                 // A spell: the choice opens, the slot's own button casts.
                 var casts = _spellCasts;
@@ -304,6 +306,11 @@ public partial class ViewerToolsApp
                 await Press(JoyButton.Misc1); session.SelectRules(RuleMode.Steamwoven);
                 if (_hud is not null) _hud.Visible = false;
                 sized = true;
+                // A thing to drink and one to wear stand beside the spells and the skills.
+                var (drunk, worn) = (TechSmokeGive(data, number, kind), TechSmokeGive(data, dagger, new(SessionItemType.Weapon, dagger, CombatPrototype(dagger)!.Object.Name, CombatPrototype(dagger)!.Object.Description)));
+                for (var i = 0; i < PadSlots.All; i++) Put(i, HotkeyEntry.Empty);
+                Put(0, HotkeyEntry.ForSpell(strength)); Put(1, HotkeyEntry.ForItem(drunk)); Put(2, HotkeyEntry.ForSkill(SkillBarButton.Prowling));
+                Put(4, HotkeyEntry.ForSpell(harm)); Put(5, HotkeyEntry.ForSkill(SkillBarButton.PickPocket)); Put(6, HotkeyEntry.ForItem(worn)); Put(9, HotkeyEntry.ForSpell(strength));
                 foreach (var size in new[] { new Vector2I(1920, 1080), new Vector2I(1280, 800) })
                 {
                     await HdScreenAsync(_gameBarPanel!, Frames, PadSlotsRequire, size, HdScreen.Full, true);
@@ -321,6 +328,7 @@ public partial class ViewerToolsApp
                     await PadPutPicturesAsync(shown, PadSlotsRequire, Frames, Press, value => Pull(JoyAxis.TriggerLeft, value, 0), what => Picture($"{name}-{what}"));
                     session.DestroyItem(session.Version, shown, new Arcanum.Simulation.Items.ItemCondition(20, 0, 0, false)); await World();
                 }
+                foreach (var item in new[] { drunk, worn }) session.DestroyItem(session.Version, item, new Arcanum.Simulation.Items.ItemCondition(20, 0, 0, false));
             }
             GD.Print("native-smoke pad-slots PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Done = done }));
         }

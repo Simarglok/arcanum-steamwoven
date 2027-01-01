@@ -36,7 +36,7 @@ public static class PadPicture
     /// <summary>The distance from one line of a text to the next, as a part of its height.</summary>
     public const double LinePitch = 1.45;
     /// <summary>How high what the pad tells beside the prompts reaches with its most lines: two, and more where the text is larger.</summary>
-    public static double NoticeTop(PadLook look) { ArgumentNullException.ThrowIfNull(look); return PromptLine.Y - (NoticeLines(look) - 1) * PromptText * look.Text * LinePitch; }
+    public static double NoticeTop(PadLook look, double raise = 0) { ArgumentNullException.ThrowIfNull(look); return PromptLine.Y - raise - (NoticeLines(look) - 1) * PromptText * look.Text * LinePitch; }
     private static int NoticeLines(PadLook look) => look.Text > 1 ? 4 : 2;
     /// <summary>The free space beside the text of an entry or a plate.</summary>
     public const double Padding = 18;
@@ -44,12 +44,14 @@ public static class PadPicture
     public const double Tail = 26;
 
     public static readonly PadColour Page = new(0x26, 0x26, 0x26), Plate = new(0x20, 0x20, 0x20), Border = new(0x6a, 0x6a, 0x6a), Light = new(0xf2, 0xf2, 0xf2), Dark = new(0x11, 0x11, 0x11),
-        White = new(255, 255, 255), Faint = new(255, 255, 255, 70), Ground = new(0x1b, 0x1b, 0x1b), Line = new(0x44, 0x44, 0x44),
+        White = new(255, 255, 255), Faint = new(255, 255, 255, 70), Dimmed = new(255, 255, 255, 96), Ground = new(0x1b, 0x1b, 0x1b), Line = new(0x44, 0x44, 0x44),
         Dim = new(0xc4, 0xc4, 0xc4), Off = new(0xa6, 0xa6, 0xa6), OffDark = new(0x50, 0x50, 0x50), Shade = new(0, 0, 0, 115), Lit = new(0xf2, 0xf2, 0xf2, 70), Reached = new(0x9c, 0xc4, 0xff, 44),
         Blue = new(0x9c, 0xc4, 0xff), Green = new(0x8c, 0xd9, 0x9a), Red = new(0xff, 0xa5, 0x9c);
 
     private const double FocusGap = 4, FocusLine = 4, PromptText = 22, SignHeight = 40, PromptGap = 12, PictureWidth = 88, NoticeWidth = 800, RingLine = 5, GroundLine = 3, ThingText = 22;
     internal const double Margin = 4, DetailGap = 14;
+    /// <summary>The free space around what stands on a slot, how far the sign on its corner stands out of it, and where its texts begin.</summary>
+    internal const double SlotSide = 6, SignOut = 4, SlotText = SlotSide + PictureWidth + 8;
     private const string Cut = "…";
 
     /// <summary>Where the 1920 × 1080 of the layers lie in a view: as large as they fit, in its middle. A view of 16:10 has a free strip above and below.</summary>
@@ -80,8 +82,8 @@ public static class PadPicture
             foreach (var element in elements) if (element.Id != focus && !element.Hidden) Element(marks, element, false, false, Plated(page.Layer.CoversWorld, elements, element), family, measure);
             if (elements.FirstOrDefault(element => element.Id == focus) is { Hidden: false } held) Element(marks, held, true, ReferenceEquals(page, stack.Top), true, family, measure);
         }
-        var free = Prompts(marks, stack.Prompts(family, holds), measure, look, stack.LineFrom);
-        if (stack.Notice?.Invoke() is { Length: > 0 } notice) Notice(marks, notice, Math.Max(PromptLine.X, stack.LineFrom), free, measure, look);
+        var free = Prompts(marks, stack.Prompts(family, holds), measure, look, stack.LineFrom, stack.LineRaise);
+        if (stack.Notice?.Invoke() is { Length: > 0 } notice) Notice(marks, notice, Math.Max(PromptLine.X, stack.LineFrom), free, measure, look, stack.LineRaise);
         return marks;
     }
 
@@ -213,8 +215,9 @@ public static class PadPicture
         if (!HasText(element) && !HasSign(element) && element.Picture is null) return;
         var ink = on ? element.Grey ? OffDark : Dark : element.Grey ? Off : element.Ink ?? Light;
         var (left, right) = Room(element, plated, family, measure);
-        if (HasSign(element)) marks.Add(Sign(Label(element, family), Side(element, plated) + box.X, box.CentreY, ink, measure, element.Larger).Mark);
-        if (element.Picture is { Length: > 0 } picture) marks.Add(new(PadMarkKind.Picture, new(left - PictureWidth - 14, box.Y + Margin, PictureWidth, box.Height - 2 * Margin), White, Text: picture));
+        if (element.SignOnPicture) SlotHead(marks, element, on, ink, family, measure);
+        else if (HasSign(element)) marks.Add(Sign(Label(element, family), Side(element, plated) + box.X, box.CentreY, ink, measure, element.Larger).Mark);
+        if (!element.SignOnPicture && element.Picture is { Length: > 0 } picture) marks.Add(new(PadMarkKind.Picture, new(left - PictureWidth - 14, box.Y + Margin, PictureWidth, box.Height - 2 * Margin), White, Text: picture));
         var (size, heavy) = (element.TextSize, on || element.Heavy);
         var pitch = size * LinePitch;
         var most = Math.Max(1, (int)((box.Height - 2 * Margin + pitch - size) / pitch));
@@ -255,6 +258,18 @@ public static class PadPicture
         }
     }
 
+    // The picture as large as the slot, and the sign over the corner of the slot on a ground of its own, so that it is read over any picture and hides little of it. Without a picture the sign stands in the middle of its place.
+    private static void SlotHead(List<PadMark> marks, PadElement element, bool on, PadColour ink, GlyphFamily family, PadMeasure measure)
+    {
+        var place = new PadBox(element.Box.X + SlotSide, element.Box.Y + SlotSide, PictureWidth, element.Box.Height - 2 * SlotSide);
+        if (element.Picture is { Length: > 0 } picture) marks.Add(new(PadMarkKind.Picture, place, element.Grey ? Dimmed : White, Text: picture));
+        if (!HasSign(element)) return;
+        var (sign, width) = Sign(Label(element, family), element.Box.X - SignOut, element.Box.Y - SignOut + SignHeight / 2, ink, measure, element.Larger);
+        if (element.Picture is { Length: > 0 }) marks.Add(new(PadMarkKind.Fill, sign.Box, on ? Light : Dark, Radius: sign.Radius));
+        else sign = sign with { Box = sign.Box with { X = place.CentreX - width / 2, Y = place.CentreY - SignHeight / 2 } };
+        marks.Add(sign);
+    }
+
     private static double Side(PadElement element, bool plated) => plated || element.Kind == PadElementKind.Panel ? Padding : 0;
 
     private static string Label(PadElement element, GlyphFamily family) => PromptStrip.PadInputLabel(family, new(element.Id, PromptContext.Modal, string.Empty, element.Button, element.Trigger));
@@ -262,6 +277,7 @@ public static class PadPicture
     /// <summary>From where to where the texts of an element go, beside its sign and its picture.</summary>
     internal static (double Left, double Right) Room(PadElement element, bool plated, GlyphFamily family, PadMeasure measure)
     {
+        if (element.SignOnPicture) return (element.Box.X + SlotText, element.Box.Right - SlotSide);
         var side = Side(element, plated);
         return (element.Box.X + side + (HasSign(element) ? Sign(Label(element, family), 0, 0, Light, measure, element.Larger).Width + 10 : 0) + (element.Picture is null ? 0 : PictureWidth + 14), element.Box.Right - side);
     }
@@ -310,9 +326,9 @@ public static class PadPicture
     }
 
     // The left end of the prompts comes back: what is before it is free.
-    private static double Prompts(List<PadMark> marks, IReadOnlyList<PadPrompt> prompts, PadMeasure measure, PadLook look, double from)
+    private static double Prompts(List<PadMark> marks, IReadOnlyList<PadPrompt> prompts, PadMeasure measure, PadLook look, double from, double raise)
     {
-        var pills = Pills(prompts, measure, look, from);
+        var pills = Pills(prompts, measure, look, from, raise);
         var size = PromptSize(prompts, measure, look, from);
         for (var i = 0; i < prompts.Count; i++)
         {
@@ -330,7 +346,8 @@ public static class PadPicture
 
     /// <summary>Where the prompts stand in their line, each with its words.</summary>
     /// <param name="from">Where the line is free from.</param>
-    public static IReadOnlyList<(PadPrompt Prompt, PadBox Box, string Words)> Pills(IReadOnlyList<PadPrompt> prompts, PadMeasure measure, PadLook? look = null, double from = 0)
+    /// <param name="raise">How much higher than usual it stands.</param>
+    public static IReadOnlyList<(PadPrompt Prompt, PadBox Box, string Words)> Pills(IReadOnlyList<PadPrompt> prompts, PadMeasure measure, PadLook? look = null, double from = 0, double raise = 0)
     {
         ArgumentNullException.ThrowIfNull(prompts);
         ArgumentNullException.ThrowIfNull(measure);
@@ -338,7 +355,7 @@ public static class PadPicture
         var line = PromptLine;
         var x = Math.Max(line.X, line.Right - Long(widths));
         var pills = new List<(PadPrompt, PadBox, string)>();
-        for (var i = 0; i < prompts.Count; x += widths[i] + PromptGap, i++) pills.Add((prompts[i], new(x, line.Y, widths[i], line.Height), Words(prompts[i])));
+        for (var i = 0; i < prompts.Count; x += widths[i] + PromptGap, i++) pills.Add((prompts[i], new(x, line.Y - raise, widths[i], line.Height), Words(prompts[i])));
         return pills;
     }
 
@@ -371,7 +388,7 @@ public static class PadPicture
     }
 
     // What the pad tells stands at the left end of the line of prompts, in lines that grow upwards.
-    private static void Notice(List<PadMark> marks, string text, double from, double free, PadMeasure measure, PadLook look)
+    private static void Notice(List<PadMark> marks, string text, double from, double free, PadMeasure measure, PadLook look, double raise)
     {
         var (line, size) = (PromptLine, PromptText * look.Text);
         var width = Math.Min(NoticeWidth * look.Text, free - from);
@@ -379,7 +396,7 @@ public static class PadPicture
         var lines = Lines(text, width - 2 * Padding, size, false, NoticeLines(look), measure);
         var pitch = size * LinePitch;
         var height = line.Height + (lines.Count - 1) * pitch;
-        var box = new PadBox(from, line.Bottom - height, lines.Max(part => measure(part, size, false)) + 2 * Padding, height);
+        var box = new PadBox(from, line.Bottom - raise - height, lines.Max(part => measure(part, size, false)) + 2 * Padding, height);
         marks.Add(new(PadMarkKind.Fill, box, Plate));
         marks.Add(new(PadMarkKind.Frame, box, Border, 2));
         for (var i = 0; i < lines.Count; i++) marks.Add(new(PadMarkKind.Text, new(box.X + Padding, box.Y + (line.Height - size) / 2 + i * pitch, measure(lines[i], size, false), size), Light, size, lines[i]));
