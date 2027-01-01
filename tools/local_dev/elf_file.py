@@ -16,6 +16,7 @@ DT_NEEDED, DT_STRTAB, DT_VERNEED, DT_VERNEEDNUM = 1, 5, 0x6FFFFFFE, 0x6FFFFFFF
 NEWEST = {"GLIBC": (2, 31), "GLIBCXX": (3, 4, 28), "CXXABI": (1, 3, 12), "GCC": (10,)}
 # Of every x86-64 Linux: the C library's own parts and the compiler's runtime (packages libc6, libgcc-s1, libstdc++6).
 SYSTEM = frozenset("ld-linux-x86-64.so.2 libc.so.6 libdl.so.2 libm.so.6 libpthread.so.0 librt.so.1 libgcc_s.so.1 libstdc++.so.6".split())
+MAX_LIBRARIES = 256  # with versions, of one file; a real one has under ten
 VERSION = re.compile(r"([A-Z]+)_(\d+(?:\.\d+)*)")
 
 
@@ -50,6 +51,9 @@ def read(data: bytes) -> Elf:
         # type, file offset, address, bytes in the file
         parts = [(row[0], row[2], row[3], row[5]) for row in (struct.unpack_from("<IIQQQQ", data, table + size * index) for index in range(count))]
 
+        if not any(kind == PT_LOAD and length for kind, _, _, length in parts):
+            raise ElfError("no part of the file is loaded")
+
         def place(address: int) -> int:
             for kind, offset, start, length in parts:
                 if kind == PT_LOAD and start <= address < start + length:
@@ -71,6 +75,8 @@ def read(data: bytes) -> Elf:
         strings = place(single[DT_STRTAB])
         versions: list[str] = []
         at = place(single[DT_VERNEED]) if DT_VERNEED in single else 0
+        if single.get(DT_VERNEEDNUM, 0) > MAX_LIBRARIES:
+            raise ElfError(f"{single[DT_VERNEEDNUM]} libraries with versions")
         for _ in range(single.get(DT_VERNEEDNUM, 0)):
             _, rows, _, first, following = struct.unpack_from("<HHIII", data, at)
             row = at + first
@@ -80,7 +86,7 @@ def read(data: bytes) -> Elf:
                 row += step
             at += following
         return Elf(machine, program, interpreter, tuple(text(strings + value) for tag, value in entries if tag == DT_NEEDED), tuple(sorted(set(versions))))
-    except (struct.error, ValueError, KeyError) as error:
+    except (struct.error, ValueError, KeyError, OverflowError) as error:
         raise error if isinstance(error, ElfError) else ElfError(f"damaged Linux file: {error!r}") from error
 
 
@@ -88,6 +94,8 @@ def faults(elf: Elf, allowed: frozenset[str] = SYSTEM) -> list[str]:
     """Why the file does not run on the systems of the package: another processor, a library outside `allowed`, a symbol newer than theirs."""
     found = [] if elf.machine == X86_64 else [f"machine {elf.machine}, not x86-64"]
     found += [f"needs the library {name}" for name in elf.libraries if name not in allowed]
+    # GLIBC_ABI_DT_RELR (glibc 2.36) and the like: no number to compare, and an older loader refuses the file. GLIBC_PRIVATE belongs to one glibc alone.
+    found += [f"needs {name}, which is no numbered version" for name in elf.versions if name.split("_")[0] in NEWEST and not VERSION.fullmatch(name)]
     for family, newest in NEWEST.items():
         asked = elf.newest(family)
         if asked is not None and asked > newest:

@@ -32,7 +32,7 @@ def elf(libraries: tuple[str, ...] = (), versions: tuple[str, ...] = (), *, prog
 
 class ElfTests(unittest.TestCase):
     def test_a_library_names_what_it_needs(self) -> None:
-        found = elf_file.read(elf(("libc.so.6", "libm.so.6"), ("GLIBC_2.4", "GLIBC_2.17", "GLIBCXX_3.4.21", "GLIBC_PRIVATE")))
+        found = elf_file.read(elf(("libc.so.6", "libm.so.6"), ("GLIBC_2.4", "GLIBC_2.17", "GLIBCXX_3.4.21")))
         self.assertEqual((found.libraries, found.program, found.newest("GLIBC"), found.newest("GLIBCXX"), found.newest("GCC")), (("libc.so.6", "libm.so.6"), False, (2, 17), (3, 4, 21), None))
         self.assertEqual(elf_file.faults(found), [])
 
@@ -42,12 +42,17 @@ class ElfTests(unittest.TestCase):
 
     def test_what_the_systems_of_the_package_lack_is_a_fault(self) -> None:
         for data, fault in ((elf(("libc.so.6",), ("GLIBC_2.32",)), "needs GLIBC 2.32, newer than 2.31"), (elf(("libstdc++.so.6",), ("GLIBCXX_3.4.29",)), "needs GLIBCXX 3.4.29, newer than 3.4.28"),
+                            (elf(("libc.so.6",), ("GLIBC_2.17", "GLIBC_ABI_DT_RELR")), "needs GLIBC_ABI_DT_RELR, which is no numbered version"),
                             (elf(("libicuuc.so.74",)), "needs the library libicuuc.so.74"), (elf(machine=183), "machine 183, not x86-64")):
             self.assertEqual(elf_file.faults(elf_file.read(data)), [fault])
 
     def test_a_damaged_file_is_an_error_and_never_a_pass(self) -> None:
         whole = elf(("libc.so.6",), ("GLIBC_2.4",))
-        for bad in (b"", b"MZ" + bytes(200), whole[:70], whole[:-20], whole.replace(struct.pack("<Q", 0x10000 + 64 + 56 * 3), struct.pack("<Q", 1 << 40)), b"\x7fELF\1\1" + bytes(200)):
+        many = whole.replace(struct.pack("<QQ", 0x6FFFFFFF, 1), struct.pack("<QQ", 0x6FFFFFFF, 1 << 60))
+        far = whole[:32] + b"\xff" * 8 + whole[40:]
+        empty = whole[:56] + bytes(2) + whole[58:]
+        self.assertTrue(whole not in (many, far, empty))
+        for bad in (many, far, empty, b"", b"MZ" + bytes(200), whole[:70], whole[:-20], whole.replace(struct.pack("<Q", 0x10000 + 64 + 56 * 3), struct.pack("<Q", 1 << 40)), b"\x7fELF\1\1" + bytes(200)):
             with self.assertRaises(elf_file.ElfError):
                 elf_file.read(bad)
 
