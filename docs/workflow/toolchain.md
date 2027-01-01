@@ -1219,7 +1219,25 @@ median time outside the stages (`outsideStagesSeconds`) of the passing runs of 2
 | `main-menu-perf-menu` | 5.4 | `perf-menu` | measures the process start itself |
 | `town-perf` | 5.9 | `perf` | measures the start and the first opening of each window |
 
-@@MEASURED@@
+- **The longest step divided (ARC-DEV-7091).** `stages-main-alone` was 49 stages and 482 s beside other lanes (338 to 600 s in the day's runs),
+  so no set was shorter than it. `pad` and `pad-turn` went to `stages-main-pad`, and three waits for something that never came went away: each ran to its
+  bound of 60 s in every set and the stage passed. All three waited, after a stage that had set the world's test time, for what only
+  the world's own frame does; they now ask for it themselves and check it afterwards.
+
+  | What | Before, s | After, s |
+  | --- | --- | --- |
+  | `map`: the hover rings wait for the AI host | 95 (median of the day) | 29 |
+  | `created-critter`: the decoy's blast waits for its eye candy's callback | 66 | 7 |
+  | `companion-click`: the hero who stands up again | 66 | 8 |
+  | `pad` | 122 to 242 | 64 |
+  | `stages-main-alone` / `stages-main-pad` | 482 | 99 / 103 |
+  | `stages-main` | 177 | 93 |
+
+  `pad` waits by frames, about 12,050 of them, and a process that presents its window spends at least 9 ms on each: in a sample of 5 s
+  at least 36 % of the main thread's time was the wait for the window's next picture (`CAMetalLayer nextDrawable`), with vsync on or off. It now draws
+  without presenting, as the self-test does, and the release of a button takes one frame instead of two (about 9,600 frames).
+- **The declared seconds decide what runs side by side**: the queue runs one step declared over 90 s at a time, so `SLOW_STAGES` names the
+  long stages by the journal, and `stages-main-pad`, `stages-town` and `stages-main-menu-slides` take turns while the others run beside them.
 - **What the reasons that did not hold were.** "Moves the clock", "replaces the session", "leaves state behind", "fails in a longer
   list" are older than the baseline load at each stage boundary (ARC-DEV-1187, ARC-DEV-5001), which puts the session and its clock
   back. "Moves the window" holds, so the viewer now undoes it: before `dead-window`, `debug-travel`, `follower-far`,
