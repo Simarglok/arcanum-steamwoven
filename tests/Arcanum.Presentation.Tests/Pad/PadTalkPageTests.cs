@@ -24,6 +24,8 @@ public sealed class PadTalkPageTests
 
         public DialogNpcLine? Line { get; private set; }
         public string Notice { get; set; } = string.Empty;
+        public string? Name { get; set; }
+        public (double X, double Y)? Hero { get; set; }
         public IReadOnlyList<DialogOption> Answers { get; private set; } = [];
         public bool CanLeave => Answers.All(answer => answer.Block is not null);
         public (double X, double Y)? Speaker { get; set; }
@@ -76,7 +78,7 @@ public sealed class PadTalkPageTests
     {
         var sentence = "I have heard of a stranger who walked away from the wreck in the mountains, and of those who look for him. ";
         var talk = Open(string.Concat(Enumerable.Repeat(sentence, 6)).Trim(), [.. Enumerable.Range(1, 5).Select(i => ($"Answer {i}: " + sentence + sentence.Trim(), Direct))]);
-        talk.Speaker = (900, 480);
+        (talk.Name, talk.Speaker, talk.Hero) = ("A stranger with a long description", (900, 480), (980, 420));
         talk.Driver.Wait(.5);
         return new("long talk", talk.Driver, () => string.Join(", ", talk.Chosen), () => { });
     }
@@ -87,7 +89,7 @@ public sealed class PadTalkPageTests
     public void The_answers_stand_in_the_order_of_the_talk_without_a_number_and_A_gives_the_one_in_focus()
     {
         var talk = Open("You are standing on my rope.", Three);
-        CollectionAssert.AreEqual(new[] { "You are standing on my rope.", "Who are you?", "Good evening.", "Show me your goods." }, talk.Driver.Stack.Top.Elements().Select(element => element.Text).ToArray());
+        CollectionAssert.AreEqual(new[] { "You are standing on my rope.", "Who are you?", "Good evening.", "Show me your goods." }, talk.Driver.Stack.Top.Elements().Select(element => element.Text).Where(text => text.Length > 0).ToArray());
         Assert.IsTrue(talk.Driver.Stack.Top.Elements().All(element => element.Detail.Length == 0));
         talk.Driver.Wait(.3).Press(DpadDown, DpadDown, A);
         CollectionAssert.AreEqual(new[] { 3 }, talk.Chosen);
@@ -217,34 +219,97 @@ public sealed class PadTalkPageTests
         }
     }
 
+    private static PadElement At(Talk talk, string id) => talk.Driver.Stack.Top.Elements().Single(element => element.Id == id);
+
+    private static PadElement[] Given(Talk talk) => [.. talk.Driver.Stack.Top.Elements().Where(element => element.TakesFocus)];
+
     [TestMethod]
     public void The_line_stands_over_the_speaker_inside_the_edges_and_over_the_answers()
     {
         var talk = Open("You are standing on my rope.", Three);
-        PadElement Line((double, double)? at) { talk.Speaker = at; return talk.Driver.Stack.Top.Elements()[0]; }
-        var over = Line((900, 500));
-        Assert.AreEqual((900d, 500d, 900d), (over.Box.CentreX, over.Box.Bottom + PadPicture.Tail, over.Tail));
-        Assert.AreEqual(40, Line((10, 500)).Box.X);
-        Assert.AreEqual(1880, Line((1900, 500)).Box.Right);
-        var low = Line((900, 1000));
-        Assert.IsTrue(low.Box.Bottom < talk.Driver.Stack.Top.Elements()[1].Box.Y && low.Tail == 900);
-        Assert.IsNull(Line((900, 20)).Tail, "the head is behind the line or over it");
-        Assert.IsNull(Line(null).Tail);
-        Assert.AreEqual(90, Line(null).Box.Y, .01);
+        talk.Name = "Captain";
+        (PadBox Ground, PadBox Line) Said((double, double)? at) { talk.Speaker = at; return (At(talk, "line ground").Box, At(talk, "line").Box); }
+        var over = Said((900, 500));
+        Assert.AreEqual((900d, 500d), (over.Ground.CentreX, over.Ground.Bottom));
+        Assert.IsTrue(PadPicture.Holds(over.Ground, over.Line) && PadPicture.Holds(over.Ground, At(talk, "speaker").Box) && At(talk, "speaker").Box.Bottom <= over.Line.Y, "the name stands over the line, both on one ground");
+        Assert.AreEqual(40, Said((10, 500)).Line.X);
+        Assert.AreEqual(1880, Said((1900, 500)).Line.Right);
+        Assert.IsTrue(Said((900, 1000)).Ground.Bottom < Given(talk)[0].Box.Y);
+        Said((900, 20));
+        Assert.AreEqual(40, At(talk, "speaker").Box.Y, "a head at the upper edge lies under it");
+        Said(null);
+        Assert.AreEqual(90, At(talk, "speaker").Box.Y);
+        talk.Name = null;
+        Assert.IsFalse(talk.Driver.Stack.Top.Elements().Any(element => element.Id == "speaker"));
+        Assert.AreEqual(90, At(talk, "line").Box.Y);
+    }
+
+    [TestMethod]
+    public void The_line_covers_neither_of_the_two_heads()
+    {
+        var talk = Open("You are standing on my rope.", Three);
+        talk.Name = "Captain";
+        (talk.Speaker, talk.Hero) = ((900, 500), (1000, 420));
+        Assert.AreEqual((420d, 900d), (At(talk, "line ground").Box.Bottom, At(talk, "line ground").Box.CentreX), "over the higher one, at the one who speaks");
+        talk.Hero = (1000, 560);
+        Assert.AreEqual(500, At(talk, "line ground").Box.Bottom);
+        talk.Hero = (1500, 200);
+        Assert.AreEqual(500, At(talk, "line ground").Box.Bottom, "a hero beside it is in nobody's way");
+        // Eight rows of the usual width reach from the edge over the head; wider ones do not.
+        talk.Say(string.Concat(Enumerable.Repeat("That is either bad manners or an opening offer. ", 9)).Trim(), Three);
+        (talk.Speaker, talk.Hero) = ((900, 300), (1000, 380));
+        var wide = At(talk, "line ground").Box;
+        Assert.IsTrue(wide.Bottom <= 300 && wide.Width > 920, $"{wide}");
+        talk.Speaker = (900, 600); talk.Hero = (1000, 700);
+        Assert.AreEqual(wide.Width, At(talk, "line ground").Box.Width, "the same line does not break anew when there is more room");
+        talk.Say("One.", Three);
+        Assert.IsLessThan(300, At(talk, "line ground").Box.Width, "the ground is as wide as what is said");
+    }
+
+    [TestMethod]
+    public void The_talk_is_drawn_with_a_soft_ground_one_band_and_a_mark_at_the_answer_in_focus()
+    {
+        foreach (var theme in PadThemes.All)
+        {
+            var kit = PadKitTests.Kit(theme);
+            var talk = Open("You are standing on my rope.", Three);
+            (talk.Name, talk.Speaker) = ("Captain", (900, 500));
+            talk.Block(2);
+            talk.Driver.Wait(1);
+            PadMark[] Marks() => [.. PadPicture.Draw(talk.Driver.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, talk.Measure, kit)];
+            string[] Own(PadMark[] marks) => [.. marks.Where(mark => mark.Kind == PadMarkKind.Part && !mark.Text.StartsWith("prompt", StringComparison.Ordinal) && !mark.Text.StartsWith("sign", StringComparison.Ordinal)).Select(mark => mark.Text)];
+            PadMark Words(PadMark[] marks, string text) => marks.Single(mark => mark.Kind == PadMarkKind.Text && mark.Text == text);
+            var marks = Marks();
+            CollectionAssert.AreEqual(new[] { "band", "speech", "answer.off", "answer.focus" }, Own(marks));
+            Assert.IsFalse(marks.Any(mark => mark.Kind is PadMarkKind.Fill or PadMarkKind.Frame or PadMarkKind.Dashes or PadMarkKind.Tail), "no frame, no plate, no tail");
+            Assert.IsTrue(Words(marks, "Captain") is { Heavy: true } name && name.Colour == kit.Ink("speaker"));
+            Assert.AreEqual(kit.Ink("speech"), Words(marks, "You are standing on my rope.").Colour);
+            Assert.IsTrue(Words(marks, "Who are you?") is { Heavy: true, Edge: null } held && held.Colour == kit.Ink("answer.focus"), "light letters on a dark ground have no cut edge");
+            Assert.AreEqual(kit.Ink("answer.grey"), Words(marks, "Good evening.").Colour);
+            Assert.AreEqual(kit.Ink("answer"), Words(marks, "Show me your goods.").Colour);
+            talk.Driver.Press(DpadDown);
+            marks = Marks();
+            CollectionAssert.AreEqual(new[] { "band", "speech", "answer.focus.off" }, Own(marks));
+            Assert.AreEqual(kit.Ink("answer.focus.grey"), Words(marks, "Good evening.").Colour);
+        }
     }
 
     [TestMethod]
     public void The_world_goes_up_behind_a_talk_until_five_short_answers_leave_the_speakers_free()
     {
         var talk = Open("You are standing on my rope.", [.. Enumerable.Range(1, 5).Select(i => ("answer " + i, Direct))]);
-        var answers = talk.Driver.Stack.Top.Elements()[1].Box.Y;
-        var lift = PadTalkPage.Lift(feet: 610, overHead: 450, room: 1000);
-        Assert.IsTrue(lift > 0 && 610 - lift < answers, $"{610 - lift} over {answers}");
+        talk.Name = "Captain";
+        var band = At(talk, "band").Box.Y;
+        var lift = PadTalkPage.Lift(feet: 700, overHead: 450, room: 1000);
+        Assert.IsTrue(lift > 0 && 700 - lift <= band + 20, $"{700 - lift} over {band}");
         Assert.AreEqual(0, PadTalkPage.Lift(420, 300, 1000), "they stand high enough");
-        Assert.AreEqual(30, PadTalkPage.Lift(610, 450, 30), "no further than the ground goes");
+        Assert.AreEqual(30, PadTalkPage.Lift(700, 450, 30), "no further than the ground goes");
         Assert.AreEqual(260, PadTalkPage.Lift(1000, 900, 1000), "a speaker far away does not take the hero out of the view");
+        // Three rows with the name still fit over the head.
+        talk.Say("You are standing on my rope. That is either bad manners or an opening offer, and I have no patience for the first. Say it.", Three);
         talk.Speaker = (900, 450 - PadTalkPage.Lift(900, 450, 1000));
-        Assert.AreEqual(900d, talk.Driver.Stack.Top.Elements()[0].Tail, "the line still fits over the head of the speaker");
+        Assert.AreEqual(talk.Speaker.Value.Y, At(talk, "line ground").Box.Bottom, .01);
+        Assert.IsGreaterThanOrEqualTo(40d, At(talk, "speaker").Box.Y + .01);
         Assert.AreEqual(0, PadTalkPage.Lift(900, 100, 1000));
     }
 
@@ -255,12 +320,12 @@ public sealed class PadTalkPageTests
     {
         var talk = Open("You are standing on my rope. That is either bad manners or an opening offer, and I have no patience for the first.",
             [.. new[] { "I am looking for a passage up the river, and I can pay for it.", "Who asked about the gentleman with the grey case, and what did you tell them?", "What do you have to sell?", "Good evening, Captain.", "Goodbye." }.Select(text => (text, Direct))]);
-        var lift = PadTalkPage.Lift(feet: 610, overHead: 450, room: 1000, talk.Look);
-        talk.Speaker = (900, 450 - lift);
+        var lift = PadTalkPage.Lift(feet: 660, overHead: 480, room: 1000, talk.Look);
+        talk.Speaker = (900, 480 - lift);
         var answers = talk.Driver.Stack.Top.Elements().Where(element => element.Kind == PadElementKind.Entry).ToArray();
         Assert.HasCount(5, answers);
         Assert.IsTrue(answers.All(answer => answer.Box.Height == answers[0].Box.Height), "one row each");
-        Assert.IsLessThan(answers[0].Box.Y, 610 - lift);
+        Assert.IsLessThan(answers[0].Box.Y, 660 - lift);
     });
 
     [TestMethod]
@@ -297,10 +362,9 @@ public sealed class PadTalkPageTests
     public void The_talk_keeps_the_sizes_of_the_rules()
     {
         var talk = Open("You are standing on my rope.", Three);
-        talk.Speaker = (900, 500);
+        (talk.Name, talk.Speaker) = ("Captain", (900, 500));
         talk.Driver.Wait(1);
         Assert.IsEmpty(PadLayerCheck.Faults(talk.Driver.Stack.Top));
-        Assert.AreEqual(1, PadPicture.Draw(talk.Driver.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, talk.Measure).Count(mark => mark.Kind == PadMarkKind.Tail), "the plate points at the speaker");
     }
 
     /// <summary>Opt-in (<c>DAT_ROOT</c>, the game folder): each line of the installed talks with the five longest of the answers that follow it, more than any talk can offer at once. Only counts and sizes are compared.</summary>
@@ -311,6 +375,7 @@ public sealed class PadTalkPageTests
         if (string.IsNullOrWhiteSpace(root)) Assert.Fail("DAT_ROOT is required for the opt-in check of the talks; this is not a synthetic pass.");
         using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
         var (talk, lines, longest, answer, faults) = (Open("One.", Three), 0, 0, 0, new List<string>());
+        talk.Name = "A stranger with a long description";
         void Check(string where, string line, List<string> answers)
         {
             talk.Say(line, [.. answers.OrderByDescending(text => text.Length).Take(5).Select(text => (text, Direct))]);
@@ -318,7 +383,7 @@ public sealed class PadTalkPageTests
             var elements = talk.Driver.Stack.Top.Elements();
             var marks = PadPicture.Draw(talk.Driver.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, talk.Measure);
             if (marks.Any(mark => mark.Text.EndsWith('…') && !line.EndsWith('…') && !answers.Any(text => text.EndsWith('…')))) faults.Add(where + " is cut: " + marks.First(mark => mark.Text.EndsWith('…')).Text.Length + " of " + line.Length + ", longest word " + line.Split(' ').Max(word => word.Length));
-            if (elements.Any(element => element.Box.Y < 40 || element.Box.Bottom > 962) || elements.Count > 1 && elements[0].Id == "line" && elements[0].Box.Bottom > elements[1].Box.Y) faults.Add(where + " overlaps");
+            if (elements.Any(element => element.Kind != PadElementKind.Panel && (element.Box.Y < 40 || element.Box.Bottom > 962)) || elements.FirstOrDefault(element => element.Id == "line") is { } said && elements.Any(element => element.TakesFocus && element.Box.Y < said.Box.Bottom)) faults.Add(where + " overlaps");
             // One line of an unhappy voice is a single word of a hundred letters, which stays smaller.
             if (line.Split(' ').Max(word => word.Length) < 80) PadTextSizeTests.Larger(talk.Driver, where, faults, everyFocus: true);
         }

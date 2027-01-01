@@ -26,7 +26,7 @@ public sealed class PadKitTests
 
     private static byte[]? File_(string name) => File.Exists(Path.Combine(Folder, name)) ? File.ReadAllBytes(Path.Combine(Folder, name)) : null;
 
-    private static PadKit Kit(string theme, Func<string, byte[]?>? read = null, List<string>? said = null)
+    internal static PadKit Kit(string theme, Func<string, byte[]?>? read = null, List<string>? said = null)
     {
         var told = said ?? [];
         var kit = PadKit.Read(theme, read ?? File_, told.Add);

@@ -80,7 +80,7 @@ public partial class ViewerToolsApp
         _floaters?.Bubbles.Remove(AreaConversationState.EntityId(PadTalker().Speaker.Row));
     }
 
-    /// <summary>In the open talk no answer lies over the feet of the two who talk.</summary>
+    /// <summary>In the open talk no answer lies over the feet of the two who talk, and the line over neither head.</summary>
     private void RequirePadSpeakersFree(string when, Action<bool, string> require)
     {
         var (view, client) = (GetViewport().GetVisibleRect().Size, (IViewerPadPort)this);
@@ -88,5 +88,9 @@ public partial class ViewerToolsApp
         require(client.TalkFeet is not null, when + ": the two who talk stand on the map");
         foreach (var at in new[] { client.TalkFeet!.Value.Hero, client.TalkFeet!.Value.Speaker })
             require(!_pad.Layers.Top.Elements().Any(element => element.Kind == PadElementKind.Entry && element.Box.X * scale + x < at.X && element.Box.Right * scale + x > at.X && element.Box.Y * scale + y < at.Y), $"{when}: the answers leave {at} free, lifted by {client.WorldLift} of {client.WorldLiftRoom}");
+        var said = _pad.Layers.Top.Elements().Single(element => element.Id == "line ground").Box;
+        var (speaker, hero) = client.TalkHeads!.Value;
+        foreach (var head in new[] { speaker, hero!.Value })
+            require(said.X * scale + x > head.X || said.Right * scale + x < head.X || said.Bottom * scale + y <= head.Y + 2, $"{when}: the line {said} leaves the head at {head} free");
     }
 }

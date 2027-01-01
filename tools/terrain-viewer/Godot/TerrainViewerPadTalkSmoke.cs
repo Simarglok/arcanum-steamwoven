@@ -95,7 +95,12 @@ public partial class ViewerToolsApp
         var talk = _conversationPanel!.Conversation!;
         var expected = talk.Options.Select(option => AreaConversationText.OptionText(option, false)).ToList();
         if (talk.NpcLine is { Text.Length: > 0 } line) expected.Insert(0, line.Text);
-        var shown = _pad.Layers.Top.Elements().Select(element => element.Text).ToArray();
+        var elements = _pad.Layers.Top.Elements();
+        var shown = elements.Where(element => element.Text.Length > 0 && element.Id != "speaker").Select(element => element.Text).ToArray();
+        // The name over the line is the one the map shows for them.
+        var row = _conversationSpeaker!.Row;
+        var name = HoverIndex() is { } index && index.Contains(row.Key) ? index.Name(row.Key) : null;
+        require(name is { Length: > 0 } && elements.SingleOrDefault(element => element.Id == "speaker")?.Text == name, $"{when}: the name of the speaker stands over the line: {name}");
         require(_pad.Canvas is { Visible: true } && _pad.Layers.Top is PadTalkPage && shown.SequenceEqual(expected), $"{when}: the layer shows the talk: {string.Join("|", shown)}");
         require(PromptStripForSelfTest.Length == 0 && !_pad.Canvas!.Marks.Any(mark => mark.Text.EndsWith('…') && !expected.Any(text => text.EndsWith('…'))), $"{when}: nothing is cut: '{PromptStripForSelfTest}'");
         require(!_conversationPanel._band.Visible && !_conversationPanel._panel.Visible && !PadBubble(AreaConversationState.EntityId(_conversationSpeaker!.Row)), $"{when}: the original's band and bubble are away");
