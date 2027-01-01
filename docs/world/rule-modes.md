@@ -7,7 +7,8 @@ owner on 2026-10-17): **Steamwoven**, the original game with the recorded fixes,
 the launcher screen or the settings menu and change it during play without a restart (both built in the AREA viewer
 by ARC-UI-014, see [Not ready](#not-ready) for what is left); the mechanism below allows it. This contract fixes the mechanism every domain uses and
 keeps the registry of mode differences. The architecture decision is recorded in
-[architecture direction](../architecture/decisions.md).
+[architecture direction](../architecture/decisions.md). For a reader who only wants to know what differs, the page
+[how the two sets of rules differ](../player/rule-differences.md) says it in plain words.
 
 ## What is a mode difference
 
@@ -73,7 +74,9 @@ How it is applied:
 3. **Not saved.** The snapshot does not record the mode; any save loads under either mode. Switching moves no session
    revision and draws no random number.
 4. **One switch, one difference.** A domain adds a switch only for a ledger row whose verdict makes it a mode
-   difference (table above), and adds its profile to `GameRules` in the same PR, with tests for both modes.
+   difference (table above), and adds its profile to `GameRules` in the same PR, with tests for both modes. In the same PR the switch gets its
+   row in the registry below and its line on [the player's page](../player/rule-differences.md), in the table of its area with
+   the next free number (a line that stands in "Decided, not built yet" moves and keeps its number); `tools/docs_check.py` compares the two.
 
 ## Rule options
 

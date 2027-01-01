@@ -106,6 +106,7 @@ Pages are grouped below by kind: project (status, plans, decisions), development
 
 - [Alpha install and first start](player/alpha-build.md)
 - [Hotkeys](player/hotkeys.md)
+- [How the two sets of rules differ](player/rule-differences.md): every difference between Original and Steamwoven, in plain words
 
 ## Standalone labs
 
