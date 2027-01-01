@@ -9,7 +9,12 @@ The arrangement is that of today, [layout 2](launcher.md): this page moves nothi
 
 ## The choice
 
-OWNER_CHOICE
+**Open: the owner has not yet accepted the look nor chosen the first page.** Nothing is built before that. The first page stands in two versions, with the same places in both:
+
+- **A, plain:** the ground of the theme under the list.
+- **B, with a picture of our own** under and behind the list. Recommended: the rows over it stand on plates, so the texts keep their contrast, and nothing moves.
+
+The lettering of the name is the same in both. The composites are `ARC-UI-7047-first-page-v3.png` and its four neighbours in the image archive.
 
 ## The elements and their parts
 
@@ -175,9 +180,14 @@ The composites lie in the local image archive under ARC-UI-7047; the sample of a
 
 ## The building
 
-[#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420) is too big for one PR, so it is the first of BUILD_COUNT:
+[#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420) is too big for one PR, so it is the first of four:
 
-BUILD_TABLE
+| Issue | What it builds | Waits for | Its files |
+| --- | --- | --- | --- |
+| [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420) | Ground, tabs, lines, Play, panel, choices, prompts, question box, list of folders; the plain look where the kit is missing | [#7027](https://github.com/Simarglok/arcanum-steamwoven/issues/7027), [#7047](https://github.com/Simarglok/arcanum-steamwoven/issues/7047) | `LauncherLook`, `LauncherRow`, `LauncherView`, `LauncherQuestionBox`, `style/launcher.json` |
+| [#7052](https://github.com/Simarglok/arcanum-steamwoven/issues/7052) | Progress, steps, stages, samples | [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420) | `LauncherAside`, `LauncherFontSample`, `LauncherStripSample`, a file for the progress, the steps in `LauncherRow` |
+| [#7053](https://github.com/Simarglok/arcanum-steamwoven/issues/7053) | The lettering, and the picture if the owner chooses B | [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420), [#7047](https://github.com/Simarglok/arcanum-steamwoven/issues/7047) | A file of its own, two lines in `LauncherView` |
+| [#7054](https://github.com/Simarglok/arcanum-steamwoven/issues/7054) | The line Theme | [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420), [#7029](https://github.com/Simarglok/arcanum-steamwoven/issues/7029) | The line in `LauncherModelSettings` and its choice in the panel, one line in `LauncherLook` |
 
 **How a part gets to the engine's controls.** The launcher is made of them, not of the canvas of the gamepad pages. `LauncherLook.Box` gives a style box for a state today; with the kit it gives a `StyleBoxTexture` made from the part at the size of the window: `cut` are its margins, `out` its expand margins, `TileFit` its stretch.
 So places, focus, touch and scrolling stay as they are. `PadKit` answers which parts a state has, and the same code brings the masters to size.
