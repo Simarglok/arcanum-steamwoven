@@ -219,6 +219,23 @@ class InstallerTests(unittest.TestCase):
         self.run_it(newer)
         self.assertEqual((self.target / linux_package.PACK).read_text(), "two")
 
+    def test_a_run_that_was_killed_in_the_exchange_loses_no_old_build(self) -> None:
+        files = lambda: {path.relative_to(self.target): path.read_bytes() for path in self.target.rglob("*") if path.is_file()}
+        self.run_it(self.unpacked)
+        before, newer, counter = files(), self.build("two"), self.root / "counter"
+        for number in (1, 2, 8, 9, 10, 14, 18):
+            counter.write_text("0")
+            self.fake("mv", f'n=$(($(cat "{counter}") + 1)); echo $n > "{counter}"; [ $n != {number} ] || {{ kill -KILL $(ps -o ppid= -p $PPID) $PPID; exit 1; }}; exec /bin/mv "$@"')
+            subprocess.run(["sh", str(newer / "install.sh")], capture_output=True, check=False, cwd=self.root, timeout=HANG_GUARD_SECONDS, env={"HOME": str(self.home), "PATH": f"{self.programs}:/usr/bin:/bin"})
+            self.assertTrue((self.target.parent / ".arcanum-steamwoven-install").is_dir(), f"killed at {number}")
+            (self.programs / "mv").unlink()
+            self.fake("cp", "exit 1")
+            self.assertIn("Nothing was changed", self.run_it(newer, code=1))
+            self.assertEqual(files(), before, number)
+            (self.programs / "cp").unlink()
+        self.run_it(newer)
+        self.assertEqual((self.target / linux_package.PACK).read_text(), "two")
+
     def test_what_it_refuses_changes_nothing(self) -> None:
         (self.unpacked / "icon.png").rename(self.root / "icon.png")
         self.assertIn("does not hold the whole game", self.run_it(self.unpacked, code=1))

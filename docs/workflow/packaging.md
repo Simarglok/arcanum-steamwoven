@@ -422,7 +422,7 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
    whether or not the mode is on, unless it is given `--hold-while-playing`.
 
    After both, `package-linux` (ARC-DEV-7041), with a limit of 120 minutes that counts its wait in the queue. When it fails, is stopped, or is held because the owner plays, the report has
-   `WARNING no package linux of this commit`, the release goes out without it and the day still ends `RESULT PASS packaged ... for mac, win, WITHOUT linux`. It is not built after a failed or held package of the other two.
+   `WARNING no package linux of this commit`, the release goes out without it and the day still ends `RESULT PASS packaged ... for mac, win, WITHOUT linux`. It is not built after a failed or held package of the other two. A stop of the whole daily in this step leaves the two installed and unpublished; the next daily publishes them.
 
 7. `./arcanum release --daily` ([publishing](#publishing-on-github-arc-dev-6398), ARC-DEV-6398), only when the packages for macOS and Windows of this day were made and installed. When it fails, the
    packages stay installed, the report names the failure and ends `RESULT FAIL release failed`, and nothing is recorded against the commit. **The next daily repeats it**, also

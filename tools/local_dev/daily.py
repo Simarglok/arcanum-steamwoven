@@ -731,7 +731,7 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
                 code = PASS
                 day.note(f"RESULT PASS {made}")
             else:
-                day.note(f"RESULT FAIL release failed: {made}, all installed; the next daily publishes them")
+                day.note(f"RESULT FAIL release failed: {made}; these are installed, and the next daily publishes them")
         return code
     except package.PackageError as error:
         day.note(f"RESULT {'STOPPED' if str(error).startswith('stopped by signal') else 'FAIL'} {error}")

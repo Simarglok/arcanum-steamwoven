@@ -48,8 +48,8 @@ public static partial class BugReportShort
         return PersonalFolder().Replace(text, "<folder>");
     }
 
-    // A quote that is never closed (the line was cut) hides the rest.
-    [GeneratedRegex("\"[^\"]*(?:\"|$)|\u201C[^\u201D]*(?:\u201D|$)|\u00AB[^\u00BB]*(?:\u00BB|$)", RegexOptions.CultureInvariant)]
+    // From the first double quote to the last one, as a text may hold quotes itself; a quote that is never closed (the line was cut) hides the rest.
+    [GeneratedRegex("\"(?:.*\"|.*$)|\u201C[^\u201D]*(?:\u201D|$)|\u00AB[^\u00BB]*(?:\u00BB|$)", RegexOptions.CultureInvariant)]
     private static partial Regex Quoted();
 
     [GeneratedRegex(@"(?<=^|[\s(=:\[])'(?:(?!'(?:$|[\s).,;:|\]])).)*(?:'|$)", RegexOptions.CultureInvariant)]
@@ -59,6 +59,6 @@ public static partial class BugReportShort
     private static partial Regex PathStart();
 
     // The folder of a person, or a disk or card with a name of its own, up to the next separator; a name may hold spaces.
-    [GeneratedRegex(@"(?:/(?:Users|home)|/(?:run/)?media(?:/[^/\r\n:""']+(?=/))?|/mnt|/Volumes|[A-Za-z]:[\\/]{1,2}Users)[\\/]{1,2}[^\\/\r\n:""']+", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?:/(?:Users|home)|/(?:run/)?media(?:/[^/\r\n:""']+(?=/))?|/mnt|/Volumes|[A-Za-z]:[\\/]{1,2}Users|\\\\[^\\/\s:""']+)[\\/]{1,2}(?:[^\\/\r\n:""']|'(?=\p{L}))+", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex PersonalFolder();
 }

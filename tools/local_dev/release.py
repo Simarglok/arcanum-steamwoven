@@ -315,6 +315,9 @@ def extra_is_right(build: Build, copy: Path, output: Path, work: Path, check: Ca
     except Stopped:
         raise
     except Exception as error:  # whatever is wrong with it
+        # On a full disk what it took is needed for the files of the others.
+        copy.unlink(missing_ok=True)
+        shutil.rmtree(work / f"check-{build.key}", ignore_errors=True)
         left_out(build.key, error)
         return False
 
@@ -330,12 +333,12 @@ def release(*, root: Path, output: Path, dry_run: bool, fetch: bool = True, call
         raise ReleaseError("the packages are of two commits: " + ", ".join(f"{build.key} {build.commit[:10]}" for build in builds))
     if not is_ancestor(root, commit, "origin/main"):
         raise ReleaseError(f"{commit[:10]} is not on origin/main")
-    extras = extra_builds(output, commit)
     check_account(call)
     published, drafts, taken = read_releases(call)
     done = next((row for row in published if row.commit == commit), None)
     if done:
         raise AlreadyPublished(f"{commit[:10]} is already published as {done.tag}")
+    extras = extra_builds(output, commit)
     tag = next_tag(now().strftime("%Y-%m-%d"), taken)
     moment = commit_time(root, commit)
     identity = identity or release_check.Identity.of_this_machine(root)

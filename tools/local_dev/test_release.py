@@ -280,14 +280,22 @@ class ReleaseTests(unittest.TestCase):
             def check(path: Path, key: str, commit: str, work: Path, identity: object) -> list[str]:
                 if key == "linux" and reason == "ValueError-like":
                     raise ValueError("ValueError-like")
+                if key == "linux":
+                    (work / "unpacked").write_text("much")
                 return ["a file"] if key == "linux" else []
+            described = release_check.check_text
+
+            def texts(*arguments: object) -> list[str]:  # build.json is written after this, so what the left-out package took must be gone
+                left = [path.name for path in self.scratch.rglob("*") if "inux" in path.name]
+                self.assertEqual(left, [], reason)
+                return described(*arguments)
             copy = release.shutil.copyfile
 
             def copied(source: Path, target: Path) -> Path:
                 if source == archive and reason.startswith("replaced"):
                     self.install(self.second, only="linux")
                 return copy(source, target)
-            with mock.patch.object(self, "check", check), mock.patch.object(release.shutil, "copyfile", copied):
+            with mock.patch.object(self, "check", check), mock.patch.object(release.shutil, "copyfile", copied), mock.patch.object(release_check, "check_text", texts):
                 self.assertEqual(self.release(), "nightly-2026-12-28", reason)
             self.assertEqual(self.hub.visible(), ["nightly-2026-12-28"])
             self.assertEqual(sorted(self.hub.uploaded), ["Arcanum.Steamwoven.Windows.x64.zip", "Arcanum.Steamwoven.macOS.Apple.Silicon.dmg", "build.json"])

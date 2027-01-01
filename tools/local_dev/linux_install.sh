@@ -72,7 +72,17 @@ undo() {
 }
 give_up() { trap - HUP INT TERM; undo; die "$1"; }
 
+# After a run that was cut off in the exchange (no power, killed) the old build is partly or wholly in $work/old: back with it before $work is used again.
+recover() {
+    [ -d "$work/old" ] || return 0
+    entries | while IFS= read -r name; do
+        is_there "$work/old/$name" || continue
+        mkdir -p "$target" && rm -rf "${target:?}/$name" && mv "$work/old/$name" "$target/$name" || exit 1
+    done || die "A run before was cut off, and the old build could not be put back; it lies in $work/old"
+}
+
 install_files() {
+    recover
     entries | while IFS= read -r name; do is_there "$here/$name" || exit 1; done ||
         die "This folder does not hold the whole game. Unpack the archive again and start install.sh in the new folder."
     [ "$here" != "$target" ] || { chmod +x "$target/$program"; return; }
@@ -124,6 +134,7 @@ main() {
     entry='arcanum-steamwoven.desktop'
     [ ! -L "$target" ] || die "$target is a link to another place; move it away first."
     ! is_there "$target" || [ -d "$target" ] || die "$target is no folder; move it away first."
+    [ ! -d "$target" ] || target=$(cd "$target" && pwd -P) || die "$target cannot be opened."
     case ${1:-} in
         '') ;;
         --remove)
@@ -145,7 +156,6 @@ main() {
         *[\"\\\`\$%[:cntrl:]]*) die "The path of your home folder holds a character that a menu entry cannot have. Start $program where you unpacked it." ;;
     esac
     here=$(cd "$(dirname "$0")" && pwd -P) || die "The folder of install.sh cannot be read."
-    [ ! -d "$target" ] || target=$(cd "$target" && pwd -P) || die "$target cannot be opened."
     ! running || die "The game is running. Close it first."
     install_files
     write_menu_entry || die "The game is in $target, but its menu entry could not be written into $menu."
