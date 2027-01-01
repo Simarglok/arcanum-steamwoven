@@ -7,8 +7,8 @@ reimplementation: the game can be played, but it is an alpha and not complete
 The copy may be from GOG or Steam, and the launcher can import both ([section 4](#4-point-the-game-at-your-arcanum-files)). The game is tested with the GOG release
 1.0.7.4; the Steam copy is less tried.
 
-Platforms: **macOS on Apple Silicon** (M1 or later; a compressed disk image, `.dmg`) and **Windows 11 x64** (a folder with
-`Arcanum Steamwoven.exe`, delivered as one zip).
+Platforms: **macOS on Apple Silicon** (M1 or later; a compressed disk image, `.dmg`), **Windows 11 x64** (a folder with
+`Arcanum Steamwoven.exe`, delivered as one zip) and, new and untried on a device, **SteamOS and other Linux x86-64** (a `.tar.gz`, section 3a).
 
 The macOS app needs a Mac with **Apple Silicon** and **macOS 13 or later**; it does not start on an Intel Mac. .NET 10, which is inside, is
 supported by Microsoft on macOS 15 and later. The build is tried on macOS 27 only.
@@ -97,6 +97,31 @@ The Windows build is **not signed** (a code-signing certificate costs money), so
 These steps follow Microsoft's documentation. The game has been played on one Windows 11 device, a handheld PC, where Windows asked about the
 unknown publisher once, at the first start. How Smart App Control treats this build has not been reported yet.
 
+## 3a. First start on SteamOS and other Linux systems
+
+This build is new: it starts on a clean Ubuntu in an automatic check, and nobody has played it on a real device yet. The releases page does not have this build
+yet, so the launcher has no update to offer there either ([#7041](https://github.com/Simarglok/arcanum-steamwoven/issues/7041)).
+
+<!-- The part between the two marks is also the README.txt of the Linux archive (tools/local_dev/linux_package.py): plain ASCII. -->
+<!-- linux-readme:start -->
+This build is for SteamOS 3 and other 64-bit Linux systems with an x86-64 processor (glibc 2.31 or later, OpenGL 3.3, OpenSSL as
+every desktop system has it). Nothing is installed and no administrator password is needed: the .NET runtime and FFmpeg are inside.
+It holds no file of the original game; you need your own copy of Arcanum.
+
+1. Unpack the archive into a folder of your own, for example your home folder: in the file manager **Extract here**, or in a
+   terminal: `tar -xzf "Arcanum Steamwoven Linux x86_64.tar.gz"`
+2. Open the new folder **Arcanum Steamwoven** and start **Arcanum Steamwoven.x86_64**. Keep everything in the folder together.
+   If the system says that the file may not be run, allow it: right-click, **Properties**, **Permissions**, **Is executable**.
+3. On SteamOS do this in Desktop Mode. To play in Gaming Mode, add the program to Steam: in Steam **Games**,
+   **Add a Non-Steam Game to My Library**, **Browse**, choose **Arcanum Steamwoven.x86_64**.
+4. Install your own Arcanum with Steam like any other game, or your GOG copy with Heroic or Lutris; it may lie on a memory card. The
+   launcher finds it by itself. If you installed it while the launcher was open, press **Look again**. Elsewhere: press **Choose folder...**
+   and pick the folder that holds `Arcanum.exe`.
+
+Your settings, saves and bug reports are in `~/.local/share/Arcanum Steamwoven Game` (or in `$XDG_DATA_HOME`, if you set it), never
+beside the program. To remove the game, delete its folder; your saves stay until you delete that one too.
+<!-- linux-readme:end -->
+
 ## 4. Point the game at your Arcanum files
 
 The game needs the folder of your own Arcanum (GOG or Steam): the folder that holds `Arcanum.exe`, `arcanum1.dat`,
@@ -115,6 +140,10 @@ Start Steam and sign in to the account that owns the game. In the launcher press
 
 The launcher never asks for your Steam password. This route has not been tried with a real Steam download yet. The first
 **Play** may need the 1.0.7.4 `Arcanum.exe` (see below); if the Steam files carry another executable, the screen says so.
+
+**On SteamOS and other Linux systems** install the game itself: from Steam like any other game (it is listed as a game for Windows; only its files are needed), or your GOG copy with Heroic or Lutris.
+The launcher looks into all libraries of Steam, on a memory card too, into the folder Heroic has on its list, and into the folders called Arcanum in `~/Games`, `~/Games/Heroic` and `~/Games/gog`. The offline installer
+of GOG can be unpacked as on a Mac (C below); for that put the program `innoextract` from [its page](https://constexpr.org/innoextract/) into `~/.local/bin`. This search has been tested with made-up folders only.
 
 **From GOG on Windows**, install Arcanum from GOG as usual (GOG Galaxy or the offline installer). The launcher looks, in this order,
 at the install folder GOG records in the registry (the GOG game key of Arcanum), then at `C:\GOG Games\Arcanum` (the
@@ -205,6 +234,7 @@ The build keeps its own folder, separate from any developer build:
 
     macOS:    ~/Library/Application Support/Arcanum Steamwoven Game/
     Windows:  %APPDATA%\Arcanum Steamwoven Game\      (C:\Users\<you>\AppData\Roaming\Arcanum Steamwoven Game)
+    Linux:    ~/.local/share/Arcanum Steamwoven Game/    ($XDG_DATA_HOME, if it is set; bug reports always go here)
 
 It holds your settings (`arcanum.cfg`: the launcher settings, the options, Always Run, the volumes and the HD choices), the game data prepared from your `Arcanum.exe` (`prototypes/`, built once; it is
 rebuilt by itself when the executable or the game's data change), the options, the saves (`saves/`) and Godot's log of the last runs
@@ -231,7 +261,7 @@ To see the offer at any other time, hold **Shift**, or **View** on a gamepad, wh
   name, no number of your device, not even which build you have. Like every web site, GitHub sees your internet address.
 - **Your things stay:** saves and settings are in the folder of section 5. The `reports` folder, an HD pack and any file of yours beside the game are
   not moved.
-- **The way back:** the build before is kept once, in the folder `Arcanum Steamwoven previous build` beside the app (Windows: inside the game folder).
+- **The way back:** the build before is kept once, in the folder `Arcanum Steamwoven previous build` beside the app (Windows and Linux: inside the game folder).
   To return to it, close the game, take the new files away and move the old ones back. Do not keep anything of your own there. If a step of the update fails, the game puts the old build back
   by itself and says so. Only a computer that goes off in the very seconds of the exchange can leave the game without its program: then move the
   content of that folder back by hand.

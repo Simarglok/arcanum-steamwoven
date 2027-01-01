@@ -61,7 +61,7 @@ internal static class LauncherUpdateScripts
         current || exit 1
         : > "$staging/began-$attempt"
         tries=$((seconds * 5))
-        while ps -p "$parent" >/dev/null 2>&1; do
+        while kill -0 "$parent" 2>/dev/null; do # the shell's own: a small system has no ps
             tries=$((tries - 1))
             if [ "$tries" -le 0 ]; then say "failed:the launcher did not end"; exit 1; fi
             sleep 0.2

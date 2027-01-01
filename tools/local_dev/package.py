@@ -1,4 +1,4 @@
-"""ARC-DEV-047/ARC-DEV-048: the packaged alpha build for a player (`./arcanum package mac|win`).
+"""ARC-DEV-047/ARC-DEV-048: the packaged alpha build for a player (`./arcanum package mac|win|linux`).
 
 Builds the game (the terrain viewer project, which starts at the launcher and the original main menu without inputs) from
 one commit of origin/main, never from the working tree: `git fetch origin main`, `git archive` of that commit into a fresh
@@ -27,6 +27,8 @@ ARC-DEV-5808: the macOS packages are Apple Silicon only, and the player's one al
 beside its .app by the same run. An image that cannot be made, checked or unmounted installs nothing.
 
 ARC-DEV-6398: every package holds the licence texts that publishing it needs (licences.py); without one of them nothing is installed.
+ARC-DEV-7039: `package linux` makes the .tar.gz for SteamOS and other x86-64 Linux systems (linux_package.py). GitHub's job linux-start runs this same
+builder on Linux (linux_export.py) and starts what it made. `./arcanum daily` and `./arcanum release` do not know this package yet (#7041).
 ARC-DEV-3472: the macOS packages also hold the app icon as Assets.car, compiled by Xcode's actool from AppIcon.icon.
 """
 from __future__ import annotations
@@ -51,14 +53,16 @@ from xml.parsers.expat import ExpatError
 import zipfile
 
 try:  # imported by the launcher modules, or run as a script (python3 package.py)
-    from . import ffmpeg_build, focus_guard, licences, mac_image, sdk as sdk_folder, temp_folders, text_fonts
+    from . import ffmpeg_build, focus_guard, licences, linux_package, mac_image, pad_kit, sdk as sdk_folder, temp_folders, text_fonts
 except ImportError:
     import ffmpeg_build  # type: ignore[no-redef]
     import focus_guard  # type: ignore[no-redef]
     import licences  # type: ignore[no-redef]
+    import linux_package  # type: ignore[no-redef]
     import mac_image  # type: ignore[no-redef]
     import sdk as sdk_folder  # type: ignore[no-redef]
     import temp_folders  # type: ignore[no-redef]
+    import pad_kit  # type: ignore[no-redef]
     import text_fonts  # type: ignore[no-redef]
 try:
     from tools.hd_pack import pack_fonts
@@ -104,7 +108,7 @@ DEBUG_ENTITLEMENT = "com.apple.security.get-task-allow"
 SMOKE_PASS = ("ARC-DEV-4710 start check launcher PASS", "ARC-DEV-4710 start check main menu PASS")
 # ARC-DEV-5788: the FFmpeg folder inside the product (FfmpegLocator.PackageFolder names the same two), and the start check's line that the
 # packaged programs opened an installed movie, asked of every commit whose start check has it.
-MOVIE_FOLDERS = {"mac": Path("Contents/Resources/ffmpeg"), "win": Path("ffmpeg")}
+MOVIE_FOLDERS = {"mac": Path("Contents/Resources/ffmpeg"), "win": Path("ffmpeg"), "linux": Path("ffmpeg")}
 MOVIE_PASS = "ARC-DEV-5788 start check movie PASS"
 START_CHECK = "TerrainViewerStartCheck.cs"  # in the folder of its topic, or in PROJECT itself in an older commit
 RENDERER_LINE = re.compile(r"^(?:Metal|OpenGL|Vulkan|D3D)\S*.*$", re.MULTILINE)  # Godot's renderer banner, e.g. "Metal 4.0 - Forward Mobile - ..."
@@ -140,7 +144,7 @@ class Platform:
         return (self.installed, *([self.image] if self.image else []))
 
     def export_target(self, product: Path) -> Path:
-        """The path given to the export: the bundle on macOS, the .exe (beside it the .pck and data folder) on Windows."""
+        """The path given to the export: the bundle on macOS, the .exe (beside it the .pck and data folder) on Windows, the .x86_64 on Linux."""
         return product if self.key == "mac" else product / self.executable
 
 
@@ -149,12 +153,15 @@ PLATFORMS = {
                     image=f"{PLAYER_NAME} macOS Apple Silicon.dmg"),
     "win": Platform("win", "Windows package", "windows", PLAYER_NAME, f"{PLAYER_NAME}.exe", f"{PLAYER_NAME} Windows x64.zip"),
 }
+# ARC-DEV-7039: a platform of the command alone. PLATFORMS is what `daily` builds and `release` publishes.
+LINUX = Platform("linux", "Linux package", "linux", PLAYER_NAME, linux_package.EXECUTABLE, f"{PLAYER_NAME} Linux x86_64.tar.gz")
+TARGETS = {**PLATFORMS, "linux": LINUX}
 # Not in PLATFORMS: it is not a platform of the command (`mac --profiling` selects it), and `daily` never builds it.
 PROFILING = Platform("mac", "macOS profiling", "macos-profiling", f"{PROFILING_NAME}.app", f"Contents/MacOS/{PROFILING_NAME}",
                      f"{PROFILING_NAME}.app", export="--export-debug", user_folder=PROFILING_NAME,
                      instruction=PROFILING_INSTRUCTION, profiling=True)
 # The architectures whose .NET data folder each product must hold: data_*_<name>.
-DATA_FOLDERS = {"mac": ("macos_arm64",), "win": ("windows_x86_64",)}
+DATA_FOLDERS = {"mac": ("macos_arm64",), "win": ("windows_x86_64",), "linux": (linux_package.DATA_SYSTEM,)}
 RUNTIME = "Microsoft.NETCore.App"
 WINDOWS_ASSEMBLIES = ("Arcanum.TerrainViewer.dll", "GodotSharp.dll", "coreclr.dll", "hostfxr.dll")
 
@@ -351,6 +358,14 @@ def place_text_font(source: Path) -> None:
         raise PackageError(str(error)) from error
 
 
+def place_pad_kit(source: Path) -> None:
+    """The commit's kit of the gamepad interface, copied into the extracted viewer project (pad_kit.place)."""
+    try:
+        pad_kit.place(source, PROJECT)
+    except pad_kit.PadKitError as error:
+        raise PackageError(str(error)) from error
+
+
 def refuse_restricted_fonts(folder: Path) -> None:
     """ARC-UI-6531: no file of the folder is one of the fonts that may not be passed on (tools/hd_pack/restricted_fonts.json), whatever its name."""
     found = pack_fonts.carried(folder, sorted(path.relative_to(folder) for path in folder.rglob("*")))
@@ -470,6 +485,31 @@ def check_windows(product: Path) -> None:
         raise PackageError(f"{data[0].name} lacks {', '.join(missing)}")
 
 
+def linux_readme(source: Path, platform: Platform) -> str:
+    """The README.txt of the Linux archive, and that the commit has the Linux preset, both before the long build."""
+    presets = source / PROJECT / "export_presets.cfg"
+    if not presets.is_file() or f'name="{platform.preset}"' not in presets.read_text(encoding="utf-8"):
+        raise PackageError(f"this commit has no export preset {platform.preset!r}: it is older than ARC-DEV-7039")
+    try:
+        return linux_package.readme((source / platform.instruction).read_text(encoding="utf-8"))
+    except (mac_image.ImageError, OSError) as error:
+        raise PackageError(str(error)) from error
+
+
+def check_linux(product: Path) -> None:
+    try:
+        linux_package.check_export(product, FEATURE.encode())
+    except (linux_package.LinuxError, OSError) as error:
+        raise PackageError(str(error)) from error
+
+
+def check_native(product: Path) -> str:
+    try:
+        return linux_package.check_native(product)
+    except (linux_package.LinuxError, OSError) as error:
+        raise PackageError(str(error)) from error
+
+
 def check_runtime(platform: Platform, product: Path, version: str) -> str:
     """ARC-DEV-3856: the .NET runtime inside the export, for BUILD.txt. Every architecture's data folder holds the same runtime, of the
     major version of the pinned SDK `version`, and every file its own deps.json lists, so a build that cannot start here
@@ -553,6 +593,21 @@ def zip_folder(folder: Path, archive: Path) -> None:
             handle.write(path, Path(folder.name) / path.relative_to(folder))
 
 
+def linux_archive(product: Path, archive: Path, commit: str, build: str, stamp: str) -> None:
+    """ARC-DEV-7039: the finished folder with its BUILD.txt and README.txt, checked as a published package is, as one .tar.gz."""
+    if not __package__ and str(ROOT) not in sys.path:  # run as a script (`./arcanum package`)
+        sys.path.insert(0, str(ROOT))
+    from tools.local_dev import release_check
+    try:
+        (product / "BUILD.txt").write_text(build, encoding="utf-8")
+        found = release_check.check_product(product, "linux", commit, release_check.Identity.of_this_machine(ROOT))
+        if found:
+            raise PackageError("the package may not be passed on: " + "; ".join(found[:5]))
+        linux_package.write_archive(product, archive, int(datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%S%z").timestamp()))
+    except (linux_package.LinuxError, OSError) as error:
+        raise PackageError(f"no Linux archive: {error}") from error
+
+
 Runner = Callable[[Sequence[str], Path, dict[str, str], Path, float | None], int]
 
 
@@ -613,6 +668,11 @@ def remove(path: Path) -> None:
         path.unlink()
 
 
+def build_text(commit: str, date: str, product: str, smoke: str, map_smoke: str, notes: Sequence[str]) -> str:
+    """The content of BUILD.txt."""
+    return f"commit {commit}\ndate {date}\nproduct {product}\nsmoke {smoke}\nmap-smoke {map_smoke}\n" + "".join(f"{note}\n" for note in notes)
+
+
 def install(built: Path | Sequence[Path], destination: Path, commit: str, date: str, smoke: str, instruction: Path,
             map_smoke: str = MAP_SMOKE_NOT_RUN, notes: Sequence[str] = (),
             held: Callable[[], str | None] | None = None) -> Path:
@@ -647,8 +707,7 @@ def install(built: Path | Sequence[Path], destination: Path, commit: str, date: 
                 current.rename(previous / current.name)
     for product, place in zip(products, incoming):
         place.rename(destination / product.name)
-    (destination / "BUILD.txt").write_text(f"commit {commit}\ndate {date}\nproduct {products[0].name}\nsmoke {smoke}\n"
-                                           f"map-smoke {map_smoke}\n" + "".join(f"{note}\n" for note in notes), encoding="utf-8")
+    (destination / "BUILD.txt").write_text(build_text(commit, date, products[0].name, smoke, map_smoke, notes), encoding="utf-8")
     if instruction.is_file():
         shutil.copyfile(instruction, destination / "README.md")
     return destination / products[0].name
@@ -693,10 +752,12 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
             mark_candidate(source, platform.user_folder)
         if platform.key == "mac":
             use_arm_template(platform, source, work)
+        linux_text = linux_readme(source, platform) if platform.key == "linux" else ""
         image_text = image_readme(source / platform.instruction) if platform.image else ""  # before the long build
         place_app_icon(source)
         mac_icon = platform.key == "mac" and find_actool(source, environment, logs, runner)
         place_text_font(source)
+        place_pad_kit(source)
         refuse_restricted_fonts(source)  # what the export packs into the .pck comes from here
         programs = movie_programs(platform.key)  # before the build too
         product = work / "out" / platform.product
@@ -708,6 +769,8 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
         executable = product / platform.executable
         if platform.key == "win":
             check_windows(product)
+        elif platform.key == "linux":
+            check_linux(product)
         elif not os.access(executable, os.X_OK):
             raise PackageError(f"the export has no executable {platform.executable}")
         runtime = check_runtime(platform, product, version)
@@ -735,9 +798,17 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
                 if not re.search(f"<key>{re.escape(DEBUG_ENTITLEMENT)}</key>\\s*<true/>", entitlements):
                     raise PackageError(f"the bundle lacks the entitlement {DEBUG_ENTITLEMENT}")
             check_apple_silicon(product, step("lipo", ["/usr/bin/lipo", "-archs", str(executable)], source, environment, logs, runner))
+        native = ""
+        if platform.key == "linux":
+            native = check_native(product)
+            say(native)
+            (product / "README.txt").write_text(linux_text, encoding="ascii")
         folder = game_folder() if smoke and platform.key == "mac" else None
         if platform.key == "win":
             smoked = "NOT RUN (a Windows build cannot start on the Mac: file checks only)"
+            say(f"smoke {smoked}")
+        elif platform.key == "linux":
+            smoked = "NOT RUN (file checks only; the job linux-start of .github/workflows/daily.yml builds and starts a commit's package)"
             say(f"smoke {smoked}")
         elif folder is None:
             smoked = "SKIPPED (" + ("--no-smoke" if not smoke else "no game in /Applications/Arcanum, ~/Applications/Arcanum or a CrossOver bottle") + ")"
@@ -764,10 +835,15 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
             say(f"renderer {check_renderer(text)}")
             smoked = f"PASS (launcher and main menu, own user folder {platform.user_folder})"
             say(f"smoke {smoked}")
+        more = [*([native] if native else []), *([CANDIDATE_NOTE] if platform.candidate else [])]
         if platform.installed != platform.product:
             say(f"zip {platform.installed}")
             built = product.parent / platform.installed
-            zip_folder(product, built)
+            if platform.key == "linux":
+                linux_archive(product, built, commit, build_text(commit, date, platform.installed, smoked, map_smoke, [runtime, *movies, *more]),
+                              commit_time(root, commit))
+            else:
+                zip_folder(product, built)
             product = built
         products = [product]
         if platform.image:
@@ -775,7 +851,7 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
             movies = [f"image {platform.image} ({mac_image.FORMAT}, {products[1].stat().st_size / 1e6:.0f} MB)", *movies]
             say(movies[0])
         try:
-            notes = [runtime, *movies, *([CANDIDATE_NOTE] if platform.candidate else [])]
+            notes = [runtime, *movies, *more]
             notes += (["profiling debug export with get-task-allow: for this Mac's own measurements, never distributed"]
                      if platform.profiling else [])
             installed = install(products, output / platform.folder, commit, date, smoked, source / platform.instruction, map_smoke, notes,
@@ -861,7 +937,7 @@ CANDIDATE_HELP = ("ARC-DEV-3856: a build for a check: everything goes into this 
 
 def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser(prog="package", description="Build the packaged alpha from a commit of origin/main.")
-    result.add_argument("platform", choices=sorted(PLATFORMS))
+    result.add_argument("platform", choices=sorted(TARGETS))
     result.add_argument("--profiling", action="store_true", help=PROFILING_HELP)
     result.add_argument("--ref", default="origin/main", help="the commit to package (default origin/main, after a fetch)")
     result.add_argument("--no-fetch", action="store_true", help="do not fetch origin main first")
@@ -892,7 +968,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         root = main_checkout()
         output = args.output or root / "artifacts" / "packages"
-        platform = PROFILING if args.profiling else PLATFORMS[args.platform]
+        platform = PROFILING if args.profiling else TARGETS[args.platform]
         if args.candidate:
             output = candidate_output(args.candidate, root)
             platform = replace(platform, user_folder=CANDIDATE_USER_FOLDER, candidate=True)

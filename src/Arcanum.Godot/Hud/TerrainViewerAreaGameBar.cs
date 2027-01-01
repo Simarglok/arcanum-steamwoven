@@ -29,7 +29,7 @@ public partial class TerrainViewerApp
     // ARC-UI-1111: the clock window's refresh chain (GB10) follows the area session; the date order is the system's (GB11).
     private protected AreaGameClock _gameClock = new();
     private ObjectMark? _gameClockSession;
-    private readonly AreaClockDateOrder _clockDateOrder = AreaClockText.OrderOf(System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern);
+    private readonly AreaClockDateOrder _clockDateOrder = AreaClockText.OrderOf(AreaClockText.SystemDatePattern());
     internal AreaClockDateOrder? ClockDateOrderForSelfTest { get; set; }
     internal string? ClockLineForSelfTest { get; private protected set; }
 

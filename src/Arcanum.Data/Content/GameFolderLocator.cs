@@ -5,10 +5,10 @@ using System.Text;
 namespace Arcanum.Data.Content;
 
 /// <summary>The operating system a game folder is looked for on (ARC-DEV-046). GOG ships the game for Windows only; on macOS the
-/// player copies or extracts the Windows files, or runs them in a Wine wrapper.</summary>
-public enum GameFolderPlatformKind { MacOS, Windows, Other }
+/// player copies or extracts the Windows files, or runs them in a Wine wrapper; on Linux Steam, Heroic and Lutris install them (ARC-DEV-7040).</summary>
+public enum GameFolderPlatformKind { MacOS, Windows, Linux, Other }
 
-/// <summary>The machine facts <see cref="GameFolderLocator"/> reads: the platform, the home and system applications folders (macOS),
+/// <summary>The machine facts <see cref="GameFolderLocator"/> reads: the platform, the home folder (macOS, Linux) and the system applications folder (macOS),
 /// the Windows system drive and 32-bit program folder, and the reader of the GOG install path in the Windows registry (a key under
 /// <c>HKEY_LOCAL_MACHINE</c> to its <c>path</c> value, null when absent) and of Steam's install folder there (ARC-DEV-3517). Tests pass
 /// a synthetic one.</summary>
@@ -24,7 +24,7 @@ public sealed record GameFolderPlatform(GameFolderPlatformKind Kind, string? Hom
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         return OperatingSystem.IsMacOS()
             ? new(GameFolderPlatformKind.MacOS, string.IsNullOrEmpty(home) ? null : home, "/Applications", null, null, static _ => null)
-            : new(GameFolderPlatformKind.Other, null, null, null, null, static _ => null);
+            : new(OperatingSystem.IsLinux() ? GameFolderPlatformKind.Linux : GameFolderPlatformKind.Other, string.IsNullOrEmpty(home) ? null : home, null, null, null, static _ => null);
     }
 
     [SupportedOSPlatform("windows")]
@@ -121,23 +121,25 @@ public static class GameFolderLocator
     /// <summary>The subfolder that holds the game in a downloaded Steam depot (<c>depot_500811/Arcanum</c>, ARC-DEV-3522).</summary>
     public const string GameSubfolderName = "Arcanum";
 
-    private static readonly string[][] InstallFolders = [["GOG Games", "Arcanum"], ["Program Files (x86)", "GOG Galaxy", "Games", "Arcanum"]];
+    internal static readonly string[][] InstallFolders = [["GOG Games", "Arcanum"], ["Program Files (x86)", "GOG Galaxy", "Games", "Arcanum"]];
     private static readonly string[][] WrapperDrives = [["Contents", "SharedSupport", "prefix", "drive_c"], ["Contents", "Resources", "drive_c"]];
 
     /// <summary>The fixed candidates of <paramref name="platform"/>, in the order they are tried, each path once. Windows: the GOG
     /// registry path, then <c>C:\GOG Games\Arcanum</c> and the GOG Galaxy folder. macOS: <c>/Applications/Arcanum</c>,
     /// <c>~/Applications/Arcanum</c>, then the GOG folders inside each CrossOver bottle. Last, on both, the existing installed copies of
     /// the Windows Steam (on macOS of each bottle) in its library folders (<see cref="SteamLibraries"/>, ARC-DEV-3517). Whisky bottles live in another app's
-    /// container (macOS would ask the player for access), so they are only looked at when chosen.</summary>
+    /// container (macOS would ask the player for access), so they are only looked at when chosen. Linux: the places of <see cref="LinuxGameFolders"/>; there a folder reached by two links is one candidate.</summary>
     public static IReadOnlyList<GameFolderCandidate> Candidates(GameFolderPlatform platform)
     {
         ArgumentNullException.ThrowIfNull(platform);
         var candidates = new List<GameFolderCandidate>();
+        var linux = platform.Kind == GameFolderPlatformKind.Linux;
+        var seen = new HashSet<string>(linux ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
         void Add(string? path, GameFolderOrigin origin)
         {
             if (!Admissible(path)) return;
             var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path!));
-            if (candidates.All(candidate => !string.Equals(candidate.Path, full, StringComparison.OrdinalIgnoreCase))) candidates.Add(new(full, origin));
+            if (seen.Add(linux ? FolderPaths.Real(full) : full)) candidates.Add(new(full, origin));
         }
         try
         {
@@ -164,6 +166,10 @@ public static class GameFolderLocator
                         foreach (var folder in SteamLibraries.GameFolders(Path.Combine(bottle, "drive_c", "Program Files (x86)", "Steam"), bottle))
                             Add(folder, GameFolderOrigin.CrossOverBottle);
                     break;
+                case GameFolderPlatformKind.Linux:
+                    if (!Admissible(platform.Home) || !Path.IsPathFullyQualified(platform.Home!)) break;
+                    foreach (var folder in LinuxGameFolders.Find(platform.Home!)) Add(folder, GameFolderOrigin.DefaultFolder);
+                    break;
             }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException or NotSupportedException) { }
@@ -184,8 +190,7 @@ public static class GameFolderLocator
         if (check.Status != GameFolderStatus.MissingTig) return folder;
         try
         {
-            var inner = new DirectoryInfo(Path.Combine(check.Path, GameSubfolderName));
-            return inner.Exists && inner.LinkTarget is null ? inner.FullName : folder;
+            return FolderPaths.Existing(check.Path, GameSubfolderName) is { } inner && new DirectoryInfo(inner) is { Exists: true, LinkTarget: null } ? Path.GetFullPath(inner) : folder;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or System.Security.SecurityException or NotSupportedException)
         { return folder; }

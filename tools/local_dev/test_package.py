@@ -12,12 +12,15 @@ import shutil
 import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from unittest import mock
 import zipfile
 
-from tools.local_dev import daily, focus_guard, licences, mac_image, own_home, package, run_queue
+from tools.local_dev import daily, focus_guard, licences, linux_package, mac_image, own_home, package, run_queue
+
+from tools.local_dev.test_linux_package import export as linux_export_files
 
 own_home.use()  # ARC-DEV-5658: never the machine's playing mode, queue or settings
 
@@ -38,7 +41,7 @@ class PackageTests(unittest.TestCase):
             subprocess.run(["git", *arguments], cwd=self.repo, check=True, capture_output=True, env=environment)
         git("init", "-q", "-b", "main")
         (self.repo / package.INSTRUCTION).parent.mkdir(parents=True)
-        self.instruction = f"instruction\n{mac_image.README_START}\nDrag **it**.\n{mac_image.README_END}\n"
+        self.instruction = f"instruction\n{mac_image.README_START}\nDrag **it**.\n{mac_image.README_END}\n{linux_package.README_START}\nUnpack **it**.\n{linux_package.README_END}\n"
         (self.repo / package.INSTRUCTION).write_text(self.instruction)
         presets = self.repo / package.PROJECT / "export_presets.cfg"
         presets.parent.mkdir(parents=True)
@@ -47,7 +50,7 @@ class PackageTests(unittest.TestCase):
         (self.repo / "global.json").write_text('{"sdk": {"version": "10.0.405"}}')
         for name in ("LICENSE", "THIRD-PARTY-NOTICES.md"):  # ARC-DEV-6398
             (self.repo / name).write_text(f"{name} of the commit\n")
-        for name in ("osx-arm64", "win-x64"):  # the runtime packs an export restores
+        for name in ("osx-arm64", "win-x64", "linux-x64"):  # the runtime packs an export restores
             pack = self.root / ".nuget" / "packages" / f"{package.RUNTIME}.Runtime.{name}".lower() / "10.0.16"
             pack.mkdir(parents=True)
             for text in ("LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT"):
@@ -66,7 +69,7 @@ class PackageTests(unittest.TestCase):
         self.signature = "Signature=adhoc\n"
         self.entitlements = ('Executable=/x\n<?xml version="1.0"?><plist><dict><key>com.apple.security.cs.allow-jit</key><true/>'
                              '<key>com.apple.security.get-task-allow</key><true/></dict></plist>\n')
-        self.runtimes = {"macos_arm64": "10.0.16", "windows_x86_64": "10.0.16"}
+        self.runtimes = {"macos_arm64": "10.0.16", "windows_x86_64": "10.0.16", "linuxbsd_x86_64": "10.0.16"}
         self.worktree: Path | None = None  # where a candidate run is called from (None: the main checkout)
         self.lost: tuple[str, str] | None = None  # (architecture, file) the export loses
         self.windows = {"machine": 0x8664, "subsystem": 2, "name": package.PLAYER_NAME, "description": "Arcanum Steamwoven alpha",
@@ -118,6 +121,14 @@ class PackageTests(unittest.TestCase):
         if "--export-release" in command and command[-2] == "Windows package":
             self.write_windows_export(Path(command[-1]))
             text = self.export_text
+        elif "--export-release" in command and command[-2] == "Linux package":  # ARC-DEV-7039
+            product = Path(command[-1]).parent
+            product.rmdir()
+            linux_export_files(product)
+            (product / "ffmpeg" / "ffmpeg").unlink()
+            (product / "ffmpeg").rmdir()
+            self.write_runtime(product / "data_Arcanum.TerrainViewer_linuxbsd_x86_64", "linuxbsd_x86_64")
+            text = self.export_text
         elif "--export-release" in command or "--export-debug" in command:
             product = Path(command[-1])
             platform = package.PROFILING if "--export-debug" in command else package.PLATFORMS["mac"]
@@ -157,7 +168,7 @@ class PackageTests(unittest.TestCase):
     def write_runtime(self, data: Path, name: str) -> None:
         """The .NET part of a data folder as a self-contained publish writes it: runtimeconfig.json, deps.json and the listed files."""
         data.mkdir(parents=True, exist_ok=True)
-        version, rid = self.runtimes[name], {"macos_arm64": "osx-arm64", "windows_x86_64": "win-x64"}[name]
+        version, rid = self.runtimes[name], {"macos_arm64": "osx-arm64", "windows_x86_64": "win-x64", "linuxbsd_x86_64": "linux-x64"}[name]
         pack = {"runtime": {"System.Runtime.dll": {}}, "native": {"coreclr": {}}}
         (data / "Arcanum.TerrainViewer.runtimeconfig.json").write_text(json.dumps(
             {"runtimeOptions": {"includedFrameworks": [{"name": package.RUNTIME, "version": version}]}}))
@@ -191,7 +202,7 @@ class PackageTests(unittest.TestCase):
 
     def run_package(self, smoke_folder: Path | None = None, platform: str = "mac", **options) -> Path:
         with mock.patch.object(package, "game_folder", return_value=smoke_folder):
-            return package.package(package.PLATFORMS[platform], root=self.repo, output=self.root / "out", ref="HEAD", fetch=False,
+            return package.package(package.TARGETS[platform], root=self.repo, output=self.root / "out", ref="HEAD", fetch=False,
                                    smoke=True, keep_work=False, runner=self.runner, base=self.base, **options)
 
     def test_steps_build_from_the_archive_with_the_pinned_toolchain_and_stamp(self) -> None:
@@ -807,10 +818,10 @@ class PackageTests(unittest.TestCase):
             self.assertFalse((Path(folder) / package.PROJECT / package.TEXT_FONT_TARGET).exists())
 
     def test_the_repository_exports_the_text_font_folder_in_every_package_preset(self) -> None:
-        for project in (package.PROJECT, Path("tools/terrain-viewer/Godot")):  # the packages (mac, win, profiling) and the export gates' build
+        for project in (package.PROJECT, Path("tools/terrain-viewer/Godot")):  # the packages (mac, win, profiling, linux) and the export gates' build
             presets = (package.ROOT / project / "export_presets.cfg").read_text()
-            self.assertEqual(presets.count("include_filter="), 3 if project == package.PROJECT else 1)
-            self.assertEqual(presets.count(f'include_filter="{package.TEXT_FONT_TARGET}/*"'), presets.count("include_filter="), project)
+            self.assertEqual(presets.count("include_filter="), 4 if project == package.PROJECT else 1)
+            self.assertEqual(presets.count(f'include_filter="{package.TEXT_FONT_TARGET}/*,{package.pad_kit.TARGET}/*"'), presets.count("include_filter="), project)
         for _, _, name in package.TEXT_FONTS:
             self.assertFalse(name.endswith((".ttf", ".otf")))  # a font extension would be imported and not exported as a file
 
@@ -821,7 +832,8 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(script.count(command), 1)
         self.assertLess(script.index("run_log source-graphical.log"), script.index(command))
         self.assertLess(script.index(command), script.index("run_log export.log"))
-        self.assertIn(f"clean -f -d -q -- tools/terrain-viewer/Godot/{package.TEXT_FONT_TARGET}\n", script)
+        for target in (package.TEXT_FONT_TARGET, package.pad_kit.TARGET):
+            self.assertIn(f"clean -f -d -q -- tools/terrain-viewer/Godot/{target}\n", script)
         tool = package.ROOT / "tools/local_dev/text_fonts.py"
         with tempfile.TemporaryDirectory() as folder:
             source = Path(folder)
@@ -829,10 +841,35 @@ class PackageTests(unittest.TestCase):
             run = lambda: subprocess.run([sys.executable, "-B", str(tool), folder, "viewer"], capture_output=True, text=True)
             self.assertEqual(run().returncode, 0)
             self.assertEqual({file.name for file in (source / "viewer" / package.TEXT_FONT_TARGET).iterdir()}, {shipped for _, shipped in package.text_font_files()})
+            self.assertFalse((source / "viewer" / package.pad_kit.TARGET).exists())  # a commit without a kit
+            (source / package.pad_kit.ROOT).mkdir()
+            (source / package.pad_kit.ROOT / "parts.json").write_text("{}")
+            self.assertEqual(run().returncode, 0)
+            self.assertTrue((source / "viewer" / package.pad_kit.TARGET / "parts.json.bin").is_file())
             (source / package.TEXT_FONT_ROOT / "yrsa" / "OFL.txt").unlink()
             failed = run()
             self.assertEqual(failed.returncode, 1)
             self.assertIn("licence and the font ship together", failed.stderr)
+
+    def test_the_package_holds_the_kit_of_the_gamepad_under_names_Godot_does_not_import(self) -> None:
+        kit = package.pad_kit
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder)
+            package.place_pad_kit(source)  # a commit without one
+            self.assertFalse((source / package.PROJECT).exists())
+            shutil.copytree(package.ROOT / kit.ROOT, source / kit.ROOT)
+            package.place_pad_kit(source)
+            placed = source / package.PROJECT / kit.TARGET
+            names = {path.relative_to(placed).as_posix() for path in placed.rglob("*") if path.is_file()}
+            self.assertEqual(names, {path.as_posix() + kit.PACKED for path in kit.files(package.ROOT)})
+            self.assertLess({"parts.json.bin", "style/base.json.bin", "themes/wood/theme.json.bin", "themes/glass/plate.png.bin"}, names)
+            (source / kit.ROOT / "themes/wood/hero.art").write_bytes(b"x")
+            with self.assertRaisesRegex(package.PackageError, "hero.art is no file"):
+                package.place_pad_kit(source)
+        reader = (package.ROOT / "src/Arcanum.Godot/Pad/PadKitFiles.cs").read_text()
+        self.assertIn(f'PackageFolder = "{kit.TARGET}", Packed = "{kit.PACKED}"', reader)
+        script = (package.ROOT / "tools/local_dev/windows_export.py").read_text()
+        self.assertIn("    pad_kit.place(ROOT, project)\n", script)
 
     def test_the_repository_holds_every_packaged_font_with_its_licence_and_the_viewer_names_the_same_files(self) -> None:
         for path, _ in package.text_font_files():
@@ -949,6 +986,36 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(sorted(path.name for path in (self.root / "out" / "windows").iterdir()),
                          ["Arcanum Steamwoven Windows x64.zip", "BUILD.txt", "README.md", "previous"])
         self.assertTrue((self.root / "out" / "windows" / "previous" / "Arcanum Steamwoven Windows x64.zip").is_file())
+
+    def test_the_linux_build_is_checked_packed_with_its_texts_and_installed(self) -> None:  # ARC-DEV-7039
+        findings: list[str] = []
+        from tools.local_dev import release_check
+        with mock.patch.object(release_check, "check_product", side_effect=lambda *_: findings) as checked:
+            installed = self.run_package(smoke_folder=self.root, platform="linux")
+            self.assertEqual([Path(command[0]).name for command, _ in self.calls], ["dotnet", "dotnet", "Godot", "Godot", "Godot"])  # no signing, no smoke
+            self.assertEqual(Path(self.calls[3][0][-1]).name, "Arcanum Steamwoven.x86_64")
+            self.assertEqual(installed, self.root / "out" / "linux" / "Arcanum Steamwoven Linux x86_64.tar.gz")
+            self.assertEqual(checked.call_args.args[1:3], ("linux", self.commit))
+            with tarfile.open(installed) as archive:
+                texts = {name: archive.extractfile(f"Arcanum Steamwoven/{name}").read().decode() for name in ("BUILD.txt", "README.txt", "licences/dotnet-LICENSE.txt", "ffmpeg/ffmpeg")}
+                modes = {member.name.split("/", 1)[1]: member.mode for member in archive.getmembers() if member.isfile()}
+            self.assertEqual((modes["Arcanum Steamwoven.x86_64"], modes["Arcanum Steamwoven.pck"]), (0o755, 0o644))
+            self.assertIn("Unpack it.", texts["README.txt"])
+            self.assertEqual(texts["licences/dotnet-LICENSE.txt"], "linux-x64 LICENSE.TXT\n")
+            beside = (self.root / "out" / "linux" / "BUILD.txt").read_text()
+            for text in (texts["BUILD.txt"], beside):
+                for line in (f"commit {self.commit}", "smoke NOT RUN", "runtime .NET 10.0.16 (linuxbsd_x86_64)", "native files ", "ffmpeg sha256 ffmpeg aa"):
+                    self.assertIn(line, text)
+            findings.append("save.gsi: a file of the original game's kind")
+            with self.assertRaisesRegex(package.PackageError, "may not be passed on: save.gsi"):
+                self.run_package(platform="linux")
+            self.assertTrue(installed.is_file())
+
+    def test_a_commit_without_the_linux_preset_is_refused_before_the_build(self) -> None:  # ARC-DEV-7039
+        self.commit_viewer_files(presets='name="macOS package"\n')
+        with self.assertRaisesRegex(package.PackageError, "older than ARC-DEV-7039"):
+            self.run_package(platform="linux")
+        self.assertEqual(self.calls, [])
 
     def test_a_windows_export_with_a_wrong_file_is_refused_and_nothing_installed(self) -> None:
         good = dict(self.windows)

@@ -79,8 +79,9 @@ cleanup_candidate() {
   # is such a generated file; git removes those (untracked only, never a tracked file) so the finalize phase finds the
   # candidate clean.
   git -C "$candidate_root" clean -f -q -- 'tools/terrain-viewer/Godot/*.uid'
-  # The fonts copied for the export (untracked too).
+  # The fonts and the kit copied for the export (untracked too).
   git -C "$candidate_root" clean -f -d -q -- tools/terrain-viewer/Godot/hd-text
+  git -C "$candidate_root" clean -f -d -q -- tools/terrain-viewer/Godot/pad-kit
 }
 trap cleanup_candidate EXIT HUP INT TERM
 # Each step's whole output goes to its evidence log; the synthetic and persistence WORLD validations also keep the raw

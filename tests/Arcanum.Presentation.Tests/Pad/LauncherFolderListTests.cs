@@ -126,10 +126,21 @@ public sealed class LauncherFolderListTests
     [TestMethod]
     public void The_places_reach_every_drive_the_disks_and_the_home_folder()
     {
-        string[] Paths(bool windows, bool mac, Func<IEnumerable<string>> drives) => [.. LauncherFolderList.PlacesOf(windows, mac, _root, At("empty"), drives).Select(place => place.Path)];
+        string[] Paths(bool windows, bool mac, Func<IEnumerable<string>> drives, string there = "") => [.. LauncherFolderList.PlacesOf(windows, mac, _root, At("empty"), drives, path => path == there).Select(place => place.Path)];
         CollectionAssert.AreEqual(new[] { _root, At("empty"), @"C:\", @"D:\" }, Paths(true, false, () => [@"C:\", @"D:\"]));
         CollectionAssert.AreEqual(new[] { _root, At("empty"), "/Volumes" }, Paths(false, true, () => throw new InvalidOperationException()));
         CollectionAssert.AreEqual(new[] { _root, At("empty"), "/" }, Paths(false, false, () => throw new InvalidOperationException()));
+        CollectionAssert.AreEqual(new[] { _root, At("empty"), "/run/media", "/" }, Paths(false, false, () => throw new InvalidOperationException(), "/run/media"), "the memory card of SteamOS");
         CollectionAssert.AreEqual(new[] { _root, At("empty") }, Paths(true, false, () => throw new IOException()));
+    }
+
+    [TestMethod]
+    public void The_gaming_mode_is_known_by_what_it_tells_a_program()
+    {
+        static bool Says(string name, string value) => LauncherFolderList.GamingMode(asked => asked == name ? value : null);
+        Assert.IsTrue(Says("XDG_CURRENT_DESKTOP", "gamescope"));
+        Assert.IsTrue(Says("GAMESCOPE_WAYLAND_DISPLAY", "gamescope-0"));
+        Assert.IsFalse(Says("XDG_CURRENT_DESKTOP", "KDE"));
+        Assert.IsFalse(Says("PATH", "gamescope"));
     }
 }

@@ -8,8 +8,9 @@ public readonly record struct PadColour(byte R, byte G, byte B, byte A = 255);
 /// <summary>What a mark is: the whole view in one colour, a filled box, its frame, a frame of dashes, one line of text, the sign of a button, a filled triangle that
 /// points down, the picture of a thing by its name in <see cref="PadMark.Text"/>, as large as its box allows, in its own proportions and tinted by the colour,
 /// a ring that lies on the ground and is open at the back, where the thing it goes around stands, a part of the ground: the rhomb that touches the middle of each side of its box, filled or as a line,
-/// a part of the original's map, a line from the corner of the box to the opposite one (its sizes may be negative), and many cells of the ground around the one in the box as one shape.</summary>
-public enum PadMarkKind { Cover, Fill, Frame, Dashes, Text, Sign, Tail, Picture, Ring, Ground, GroundLine, Land, Line, Reach }
+/// a part of the original's map, a line from the corner of the box to the opposite one (its sizes may be negative), many cells of the ground around the one in the box as one shape,
+/// and a part of the kit (<see cref="PadMark.Part"/>) over its box, or over the whole view where the box is empty, tinted by any colour but white.</summary>
+public enum PadMarkKind { Cover, Fill, Frame, Dashes, Text, Sign, Tail, Picture, Ring, Ground, GroundLine, Land, Line, Reach, Part }
 
 /// <summary>One thing the canvas draws, in units of 1920 × 1080.</summary>
 /// <param name="Size">Of a text and a sign the height of the letters from the top of a tall one to the bottom of a hanging one; of a frame, a ring and a line on the ground the width of its line.</param>
@@ -19,6 +20,14 @@ public sealed record PadMark(PadMarkKind Kind, PadBox Box, PadColour Colour, dou
     public PadGroundArea? Reach { get; init; }
     /// <summary>The part of the original's map a <see cref="PadMarkKind.Land"/> shows, in pixels of its picture.</summary>
     public PadBox Source { get; init; }
+    /// <summary>The part of the kit, for a <see cref="PadMarkKind.Part"/>.</summary>
+    public PadPart? Part { get; init; }
+    /// <summary>Only what lies in here of a part shows; null: all.</summary>
+    public PadBox? Seen { get; init; }
+    /// <summary>A sign without its own outline: a part lies under it.</summary>
+    public bool Bare { get; init; }
+    /// <summary>The light lower edge of letters cut into metal.</summary>
+    public PadColour? Edge { get; init; }
 }
 
 /// <summary>How wide a text is in units of 1920 × 1080, by the font that draws it.</summary>
@@ -62,7 +71,8 @@ public static class PadPicture
     }
 
     /// <summary>The marks of the layers that show now, in the order they are drawn. Empty while the original's screen is on top.</summary>
-    public static IReadOnlyList<PadMark> Draw(PadStack stack, GlyphFamily family, PadHoldMode holds, PadMeasure measure)
+    /// <param name="kit">The parts the layers are drawn with that the kit names (<see cref="PadKit.Dresses"/>); null: everything is drawn plainly.</param>
+    public static IReadOnlyList<PadMark> Draw(PadStack stack, GlyphFamily family, PadHoldMode holds, PadMeasure measure, PadKit? kit = null)
     {
         ArgumentNullException.ThrowIfNull(stack);
         ArgumentNullException.ThrowIfNull(measure);
@@ -74,30 +84,35 @@ public static class PadPicture
         for (var i = from; i < layers.Count; i++)
         {
             var page = layers[i];
-            if (page.Layer.CoversWorld) marks.Add(new(PadMarkKind.Cover, default, Page));
+            var dress = Of(kit, page.Layer.Id);
+            if (page.Layer.CoversWorld) { marks.Add(new(PadMarkKind.Cover, default, Page)); PadDress.Page(marks, dress); }
             else if (page.Layer.StopsWorld) marks.Add(new(PadMarkKind.Cover, default, Shade));
             var elements = stack.Elements(page);
             var focus = stack.FocusOn(page);
             // The focus is drawn last, so its frame lies over the neighbours.
-            foreach (var element in elements) if (element.Id != focus && !element.Hidden) Element(marks, element, false, false, Plated(page.Layer.CoversWorld, elements, element), family, measure);
-            if (elements.FirstOrDefault(element => element.Id == focus) is { Hidden: false } held) Element(marks, held, true, ReferenceEquals(page, stack.Top), true, family, measure);
+            foreach (var element in elements) if (element.Id != focus && !element.Hidden) Element(marks, element, false, false, Plated(page.Layer.CoversWorld, elements, element), family, measure, dress, Free(element));
+            if (elements.FirstOrDefault(element => element.Id == focus) is { Hidden: false } held) Element(marks, held, true, ReferenceEquals(page, stack.Top), true, family, measure, dress, Free(held));
+            bool Free(PadElement element) => dress is not null && !page.Layer.CoversWorld && OnOwnPlate(elements, element);
         }
-        var free = Prompts(marks, stack.Prompts(family, holds), measure, look, stack.LineFrom, stack.LineRaise);
-        if (stack.Notice?.Invoke() is { Length: > 0 } notice) Notice(marks, notice, Math.Max(PromptLine.X, stack.LineFrom), free, measure, look, stack.LineRaise);
+        var top = Of(kit, stack.Top.Layer.Id);
+        var free = Prompts(marks, stack.Prompts(family, holds), measure, look, stack.LineFrom, stack.LineRaise, top);
+        if (stack.Notice?.Invoke() is { Length: > 0 } notice) Notice(marks, notice, Math.Max(PromptLine.X, stack.LineFrom), free, measure, look, stack.LineRaise, top);
         return marks;
     }
+
+    private static PadKit? Of(PadKit? kit, string layer) => kit is not null && kit.Dresses(layer) ? kit : null;
 
     /// <summary>The mark lies on the ground: it is drawn under every plate, word and prompt, those of the HUD too.</summary>
     public static bool OnGround(PadMark mark) { ArgumentNullException.ThrowIfNull(mark); return mark.Kind is PadMarkKind.Reach or PadMarkKind.Ground or PadMarkKind.GroundLine or PadMarkKind.Ring; }
 
     /// <summary>The marks of the HUD, which lies over the world on a canvas of its own and never has the focus.</summary>
-    public static IReadOnlyList<PadMark> DrawHud(IReadOnlyList<PadElement> elements, PadMeasure measure, GlyphFamily family = GlyphFamily.Xbox, PadLook? look = null)
+    public static IReadOnlyList<PadMark> DrawHud(IReadOnlyList<PadElement> elements, PadMeasure measure, GlyphFamily family = GlyphFamily.Xbox, PadLook? look = null, PadKit? kit = null)
     {
         ArgumentNullException.ThrowIfNull(elements);
         ArgumentNullException.ThrowIfNull(measure);
         if (look is { Text: > 1 }) elements = [.. PadGrowth.Sized(elements, false, new(look, measure, family))];
-        var marks = new List<PadMark>();
-        foreach (var element in elements) Element(marks, element, false, false, OnOwnPlate(elements, element), family, measure);
+        var (marks, dress) = (new List<PadMark>(), Of(kit, PadLayer.World));
+        foreach (var element in elements) { var own = OnOwnPlate(elements, element); Element(marks, element, false, false, own, family, measure, dress, own); }
         return marks;
     }
 
@@ -117,17 +132,19 @@ public static class PadPicture
 
     /// <param name="focus">The element has the focus of its layer.</param>
     /// <param name="top">Its layer is the top one. The focus of a layer below stays marked by a light border alone.</param>
-    private static void Element(List<PadMark> marks, PadElement element, bool focus, bool top, bool plated, GlyphFamily family, PadMeasure measure)
+    private static void Element(List<PadMark> marks, PadElement element, bool focus, bool top, bool plated, GlyphFamily family, PadMeasure measure, PadKit? kit, bool free)
     {
         var box = element.Box;
         if (element.Kind == PadElementKind.Scroll)
         {
+            if (PadDress.Scroll(marks, kit, element)) return;
             marks.Add(new(PadMarkKind.Fill, box, Dark));
             marks.Add(new(PadMarkKind.Fill, element.Thumb, Dim));
             return;
         }
         if (element.Kind == PadElementKind.Gauge)
         {
+            if (PadDress.Gauge(marks, kit, element)) return;
             marks.Add(new(PadMarkKind.Fill, box, Dark));
             if (element.Part > 0) marks.Add(new(PadMarkKind.Fill, box with { Width = box.Width * element.Part }, element.Colour));
             marks.Add(new(PadMarkKind.Frame, box, Border, 1));
@@ -171,6 +188,7 @@ public static class PadPicture
         }
         if (element.Kind == PadElementKind.Grid)
         {
+            if (PadDress.Grid(marks, kit, element)) return;
             marks.Add(new(PadMarkKind.Fill, box, Ground));
             for (var i = 0; i <= element.Cells.Columns; i++) marks.Add(new(PadMarkKind.Fill, new(box.X + i * box.Width / element.Cells.Columns - 1, box.Y, 2, box.Height), Line));
             var whole = element.WholeGrid ?? box;
@@ -180,7 +198,7 @@ public static class PadPicture
         }
         if (element.Kind == PadElementKind.Reach)
         {
-            marks.Add(new(PadMarkKind.Reach, box, Reached, 2) { Reach = element.Reach });
+            marks.Add(new(PadMarkKind.Reach, box, kit?.Mark("ground", Reached) ?? Reached, 2) { Reach = element.Reach });
             return;
         }
         if (element.Kind == PadElementKind.Ground)
@@ -194,15 +212,18 @@ public static class PadPicture
             }
             marks.Add(new(PadMarkKind.Ground, box, Lit));
             marks.Add(new(PadMarkKind.GroundLine, box, Dark, GroundLine + 4));
-            marks.Add(new(PadMarkKind.GroundLine, box, Light, GroundLine));
+            marks.Add(new(PadMarkKind.GroundLine, box, kit?.Mark("ring", Light) ?? Light, GroundLine));
             return;
         }
         var on = focus && top;
-        if (element.Kind == PadElementKind.Thing) { Thing(marks, element, focus, on, measure); return; }
+        if (element.Kind == PadElementKind.Thing) { Thing(marks, element, focus, on, measure, kit); return; }
         // The frame of the focus lies on a dark ground of its own, so it stands out from a light world as well.
         const double outside = FocusGap + FocusLine;
-        if (on) marks.Add(new(PadMarkKind.Fill, Around(box, outside + 2), Plate));
-        if (plated || element.Kind == PadElementKind.Panel)
+        var dressed = PadDress.Plate(marks, kit, element, focus, on, plated, free, out var bare);
+        if (bare) return;
+        if (!dressed) kit = null;
+        if (on && !dressed) marks.Add(new(PadMarkKind.Fill, Around(box, outside + 2), Plate));
+        if (!dressed && (plated || element.Kind == PadElementKind.Panel))
         {
             marks.Add(new(PadMarkKind.Fill, box, on ? Light : Plate));
             if (element.Part > 0) marks.Add(new(PadMarkKind.Fill, box with { Width = box.Width * element.Part }, on ? Off : OffDark));
@@ -211,12 +232,13 @@ public static class PadPicture
         }
         // It begins inside the lower border, so the plate and its tail are one shape.
         if (element.Tail is { } tail) marks.Add(new(PadMarkKind.Tail, new(tail - 22, box.Bottom - 2, 44, Tail), Plate));
-        if (on) marks.Add(new(PadMarkKind.Frame, Around(box, outside), Light, FocusLine));
+        if (on && !dressed) marks.Add(new(PadMarkKind.Frame, Around(box, outside), Light, FocusLine));
         if (!HasText(element) && !HasSign(element) && element.Picture is null) return;
-        var ink = on ? element.Grey ? OffDark : Dark : element.Grey ? Off : element.Ink ?? Light;
+        var (ink, second) = kit is not null ? PadDress.Inks(kit, element, on) : on ? element.Grey ? (OffDark, OffDark) : (Dark, Dark) : element.Grey ? (Off, Off) : (element.Ink ?? Light, element.Ink ?? Dim);
+        var edge = on && !element.Grey ? kit?.Edge : null;
         var (left, right) = Room(element, plated, family, measure);
-        if (element.SignOnPicture) SlotHead(marks, element, on, ink, family, measure);
-        else if (HasSign(element)) marks.Add(Sign(Label(element, family), Side(element, plated) + box.X, box.CentreY, ink, measure, element.Larger).Mark);
+        if (element.SignOnPicture) SlotHead(marks, element, on, ink, family, measure, kit);
+        else if (HasSign(element)) marks.Add(PadDress.Sign(marks, kit, Sign(Label(element, family), Side(element, plated) + box.X, box.CentreY, ink, measure, element.Larger).Mark, element.Grey));
         if (!element.SignOnPicture && element.Picture is { Length: > 0 } picture) marks.Add(new(PadMarkKind.Picture, new(left - PictureWidth - 14, box.Y + Margin, PictureWidth, box.Height - 2 * Margin), White, Text: picture));
         var (size, heavy) = (element.TextSize, on || element.Heavy);
         var pitch = size * LinePitch;
@@ -226,7 +248,7 @@ public static class PadPicture
         {
             var detail = Short(element.Detail, right - left, size, heavy, measure);
             var width = measure(detail, size, heavy);
-            marks.Add(new(PadMarkKind.Text, new(right - width, box.CentreY - size / 2, width, size), Second(), size, detail, heavy));
+            marks.Add(new(PadMarkKind.Text, new(right - width, box.CentreY - size / 2, width, size), second, size, detail, heavy) { Edge = edge });
             right -= width + DetailGap;
         }
         if (element.Text.Length == 0 && below.Count == 0 || right <= left) return;
@@ -237,37 +259,37 @@ public static class PadPicture
         {
             var width = measure(line, size, heavy);
             var from = element.Centred ? (left + right - width) / 2 : left;
-            marks.Add(new(PadMarkKind.Text, new(from, y, width, size), ink, size, line, heavy));
+            marks.Add(new(PadMarkKind.Text, new(from, y, width, size), ink, size, line, heavy) { Edge = edge });
             if (element.Struck && line.Length > 0) marks.Add(new(PadMarkKind.Fill, new(from, y + size * .58, width, 2), ink));
             y += pitch;
         }
         foreach (var line in below)
         {
             var width = measure(line, size, heavy);
-            marks.Add(new(PadMarkKind.Text, new(right - width, y, width, size), Second(), size, line, heavy));
+            marks.Add(new(PadMarkKind.Text, new(right - width, y, width, size), second, size, line, heavy) { Edge = edge });
             y += pitch;
         }
-
-        PadColour Second() => on ? ink : element.Grey ? Off : element.Ink ?? Dim;
 
         // Dark around light, so it is seen on snow and at night.
         void Edged(PadMarkKind kind, PadBox at, double line, double radius)
         {
             marks.Add(new(kind, at, Dark, line + 4, Radius: radius));
-            marks.Add(new(kind, at, Light, line, Radius: radius));
+            marks.Add(new(kind, at, kit?.Mark("ring", Light) ?? Light, line, Radius: radius));
         }
     }
 
     // The picture as large as the slot, and the sign over the corner of the slot on a ground of its own, so that it is read over any picture and hides little of it. Without a picture the sign stands in the middle of its place.
-    private static void SlotHead(List<PadMark> marks, PadElement element, bool on, PadColour ink, GlyphFamily family, PadMeasure measure)
+    private static void SlotHead(List<PadMark> marks, PadElement element, bool on, PadColour ink, GlyphFamily family, PadMeasure measure, PadKit? kit)
     {
         var place = new PadBox(element.Box.X + SlotSide, element.Box.Y + SlotSide, PictureWidth, element.Box.Height - 2 * SlotSide);
+        if (element.Picture is { Length: > 0 } && PadDress.Lay(marks, kit, "slot.picture", "", place)) place = Around(place, -3);
         if (element.Picture is { Length: > 0 } picture) marks.Add(new(PadMarkKind.Picture, place, element.Grey ? Dimmed : White, Text: picture));
         if (!HasSign(element)) return;
         var (sign, width) = Sign(Label(element, family), element.Box.X - SignOut, element.Box.Y - SignOut + SignHeight / 2, ink, measure, element.Larger);
-        if (element.Picture is { Length: > 0 }) marks.Add(new(PadMarkKind.Fill, sign.Box, on ? Light : Dark, Radius: sign.Radius));
-        else sign = sign with { Box = sign.Box with { X = place.CentreX - width / 2, Y = place.CentreY - SignHeight / 2 } };
-        marks.Add(sign);
+        if (element.Picture is not { Length: > 0 }) sign = sign with { Box = sign.Box with { X = place.CentreX - width / 2, Y = place.CentreY - SignHeight / 2 } };
+        var laid = PadDress.Sign(marks, kit, sign, element.Grey);
+        if (!laid.Bare && element.Picture is { Length: > 0 }) marks.Add(new(PadMarkKind.Fill, sign.Box, on ? Light : Dark, Radius: sign.Radius));
+        marks.Add(laid);
     }
 
     private static double Side(PadElement element, bool plated) => plated || element.Kind == PadElementKind.Panel ? Padding : 0;
@@ -298,14 +320,19 @@ public static class PadPicture
     }
 
     // A thing in its cells or in its place on the body. In focus and grey it is in hand over cells that are taken: its outline is red and of dashes. Out of focus its count stands on a dark ground, so it is read over any picture.
-    private static void Thing(List<PadMark> marks, PadElement element, bool focus, bool on, PadMeasure measure)
+    private static void Thing(List<PadMark> marks, PadElement element, bool focus, bool on, PadMeasure measure, PadKit? kit)
     {
         var box = element.Box;
         const double outside = FocusGap + FocusLine;
-        if (on) marks.Add(new(PadMarkKind.Fill, Around(box, outside + 2), Plate));
-        marks.Add(new(PadMarkKind.Fill, box, on ? Light : Plate));
-        marks.Add(new(PadMarkKind.Frame, box, on || focus || element.Marked ? Light : element.Grey ? Line : Border, 2));
-        if (on) marks.Add(new(element.Grey ? PadMarkKind.Dashes : PadMarkKind.Frame, Around(box, outside), element.Grey ? Red : Light, FocusLine));
+        if (!PadDress.Thing(marks, kit, element, focus, on))
+        {
+            kit = null;
+            if (on) marks.Add(new(PadMarkKind.Fill, Around(box, outside + 2), Plate));
+            marks.Add(new(PadMarkKind.Fill, box, on ? Light : Plate));
+            marks.Add(new(PadMarkKind.Frame, box, on || focus || element.Marked ? Light : element.Grey ? Line : Border, 2));
+            if (on) marks.Add(new(element.Grey ? PadMarkKind.Dashes : PadMarkKind.Frame, Around(box, outside), element.Grey ? Red : Light, FocusLine));
+        }
+        var state = element.Grey ? "off" : on ? "focus" : null;
         var inside = Around(box, -Margin);
         if (element.Detail.Length > 0)
         {
@@ -314,32 +341,38 @@ public static class PadPicture
             while (size > ThingText && measure(element.Detail, size, true) > inside.Width) size = Math.Max(ThingText, size - 1);
             var name = Short(element.Detail, inside.Width, size, on, measure);
             var width = measure(name, size, on);
-            marks.Add(new(PadMarkKind.Text, new(box.CentreX - width / 2, inside.Y, width, size), on ? Dark : element.Grey ? Off : Dim, size, name, on));
+            marks.Add(new(PadMarkKind.Text, new(box.CentreX - width / 2, inside.Y, width, size), kit?.Ink(state ?? "dim") ?? (on ? Dark : element.Grey ? Off : Dim), size, name, on));
             inside = inside with { Y = inside.Y + size + 4, Height = inside.Height - size - 4 };
         }
         if (element.Picture is { Length: > 0 } picture) marks.Add(new(PadMarkKind.Picture, inside, element.Grey && !on ? Faint : element.Ink ?? White, Text: picture));
         if (element.Text.Length == 0) return;
         var wide = measure(element.Text, element.TextSize, true);
         var count = new PadBox(inside.Right - wide - 4, inside.Bottom - element.TextSize - 4, wide + 4, element.TextSize + 4);
-        marks.Add(new(PadMarkKind.Fill, count, on ? Light : Plate));
-        marks.Add(new(PadMarkKind.Text, new(count.X + 2, count.Y + 2, wide, element.TextSize), on ? Dark : element.Grey ? Off : Light, element.TextSize, element.Text, true));
+        // The plate of the kit has a frame, from which the number keeps a little more away.
+        if (!PadDress.Lay(marks, kit, "count", on && !element.Grey ? ".focus" : "", count with { X = count.X - 2, Width = count.Width + 4 })) marks.Add(new(PadMarkKind.Fill, count, on ? Light : Plate));
+        marks.Add(new(PadMarkKind.Text, new(count.X + 2, count.Y + 2, wide, element.TextSize), kit?.Ink(state ?? "count") ?? (on ? Dark : element.Grey ? Off : Light), element.TextSize, element.Text, true));
     }
 
     // The left end of the prompts comes back: what is before it is free.
-    private static double Prompts(List<PadMark> marks, IReadOnlyList<PadPrompt> prompts, PadMeasure measure, PadLook look, double from, double raise)
+    private static double Prompts(List<PadMark> marks, IReadOnlyList<PadPrompt> prompts, PadMeasure measure, PadLook look, double from, double raise, PadKit? kit)
     {
         var pills = Pills(prompts, measure, look, from, raise);
         var size = PromptSize(prompts, measure, look, from);
         for (var i = 0; i < prompts.Count; i++)
         {
             var (prompt, pill, words) = pills[i];
-            marks.Add(new(PadMarkKind.Fill, pill, Plate, Radius: pill.Height / 2));
-            // How far the hold is: the pill fills from the left.
-            if (prompt.Held > 0) marks.Add(new(PadMarkKind.Fill, pill with { Width = Math.Max(pill.Height, pill.Width * Math.Min(1, prompt.Held)) }, OffDark, Radius: pill.Height / 2));
-            marks.Add(new(PadMarkKind.Frame, pill, Border, 2, Radius: pill.Height / 2));
-            var (sign, width) = Sign(prompt.Sign, pill.X + 4, pill.CentreY, Light, measure, size / PromptText);
-            marks.Add(sign);
-            marks.Add(new(PadMarkKind.Text, new(pill.X + 4 + width + 8, pill.CentreY - size / 2, pill.Width - width - 28, size), Light, size, words));
+            var dressed = PadDress.Prompt(marks, kit, pill, prompt.Held);
+            if (!dressed)
+            {
+                marks.Add(new(PadMarkKind.Fill, pill, Plate, Radius: pill.Height / 2));
+                // How far the hold is: the pill fills from the left.
+                if (prompt.Held > 0) marks.Add(new(PadMarkKind.Fill, pill with { Width = Math.Max(pill.Height, pill.Width * Math.Min(1, prompt.Held)) }, OffDark, Radius: pill.Height / 2));
+                marks.Add(new(PadMarkKind.Frame, pill, Border, 2, Radius: pill.Height / 2));
+            }
+            var ink = dressed ? kit!.Ink("text") : Light;
+            var (sign, width) = Sign(prompt.Sign, pill.X + 4, pill.CentreY, ink, measure, size / PromptText);
+            marks.Add(PadDress.Sign(marks, dressed ? kit : null, sign, false));
+            marks.Add(new(PadMarkKind.Text, new(pill.X + 4 + width + 8, pill.CentreY - size / 2, pill.Width - width - 28, size), ink, size, words));
         }
         return (pills.Count > 0 ? pills[0].Box.X : PromptLine.Right) - PromptGap;
     }
@@ -388,7 +421,7 @@ public static class PadPicture
     }
 
     // What the pad tells stands at the left end of the line of prompts, in lines that grow upwards.
-    private static void Notice(List<PadMark> marks, string text, double from, double free, PadMeasure measure, PadLook look, double raise)
+    private static void Notice(List<PadMark> marks, string text, double from, double free, PadMeasure measure, PadLook look, double raise, PadKit? kit)
     {
         var (line, size) = (PromptLine, PromptText * look.Text);
         var width = Math.Min(NoticeWidth * look.Text, free - from);
@@ -397,9 +430,13 @@ public static class PadPicture
         var pitch = size * LinePitch;
         var height = line.Height + (lines.Count - 1) * pitch;
         var box = new PadBox(from, line.Bottom - raise - height, lines.Max(part => measure(part, size, false)) + 2 * Padding, height);
-        marks.Add(new(PadMarkKind.Fill, box, Plate));
-        marks.Add(new(PadMarkKind.Frame, box, Border, 2));
-        for (var i = 0; i < lines.Count; i++) marks.Add(new(PadMarkKind.Text, new(box.X + Padding, box.Y + (line.Height - size) / 2 + i * pitch, measure(lines[i], size, false), size), Light, size, lines[i]));
+        var dressed = PadDress.Lay(marks, kit, "notice", "", box);
+        if (!dressed)
+        {
+            marks.Add(new(PadMarkKind.Fill, box, Plate));
+            marks.Add(new(PadMarkKind.Frame, box, Border, 2));
+        }
+        for (var i = 0; i < lines.Count; i++) marks.Add(new(PadMarkKind.Text, new(box.X + Padding, box.Y + (line.Height - size) / 2 + i * pitch, measure(lines[i], size, false), size), dressed ? kit!.Ink("text") : Light, size, lines[i]));
     }
 
     /// <summary>How wide the plate of a text is that a button's sign stands before; without a button only its text.</summary>
@@ -481,16 +518,23 @@ public static class PadPicture
 }
 
 /// <summary>How the sign of a button is drawn: by its letters or as a shape.</summary>
-public enum PadSign { Letters, DpadUp, DpadDown, DpadLeft, DpadRight, View, Menu, Cross, Circle, Square, Triangle }
+public enum PadSign { Letters, Dpad, DpadUp, DpadDown, DpadLeft, DpadRight, View, Menu, Cross, Circle, Square, Triangle, Create, Minus, Plus }
 
 /// <summary>The drawn signs, by the label <see cref="ControllerGlyphs"/> gives a button.</summary>
 public static class PadSigns
 {
     public static PadSign Of(string label) => label switch
     {
-        "D-pad Up" => PadSign.DpadUp, "D-pad Down" => PadSign.DpadDown, "D-pad Left" => PadSign.DpadLeft, "D-pad Right" => PadSign.DpadRight,
+        "D-pad" => PadSign.Dpad, "D-pad Up" => PadSign.DpadUp, "D-pad Down" => PadSign.DpadDown, "D-pad Left" => PadSign.DpadLeft, "D-pad Right" => PadSign.DpadRight,
         "View" => PadSign.View, "Menu" or "Options" => PadSign.Menu,
+        "Create" => PadSign.Create, "-" => PadSign.Minus, "+" => PadSign.Plus,
         "Cross" => PadSign.Cross, "Circle" => PadSign.Circle, "Square" => PadSign.Square, "Triangle" => PadSign.Triangle,
         _ => PadSign.Letters
+    };
+
+    /// <summary>The kind of the style for the cross of the D-pad: the arm that is meant is light and the others dark, or all are light. Null: the sign is another one.</summary>
+    public static string? Cross(PadSign sign) => sign switch
+    {
+        PadSign.Dpad => "sign.pad", PadSign.DpadUp => "sign.pad.up", PadSign.DpadRight => "sign.pad.right", PadSign.DpadDown => "sign.pad.down", PadSign.DpadLeft => "sign.pad.left", _ => null
     };
 }
