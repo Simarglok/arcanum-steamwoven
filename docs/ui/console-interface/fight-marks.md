@@ -26,6 +26,17 @@ In the hero's turn the gamepad shows what the points reach, the way, the target 
 The prototype of the epic is the working tool for the look. Its `fight-marks.js` is turned into the table by `node tools/pad_kit/fight_marks.js SOURCE src/Arcanum.Presentation/Pad/fight-marks.json`;
 nothing is written into the JSON by hand. A test holds the styles and sets of the table and those of the setting together. A unit is a pixel of the world at its usual zoom, a cell is 80 by 40, a time is in milliseconds.
 
+So a number the prototype changes is one line here. In the code stand only the shapes' own geometry and the smoothness of an edge.
+
+## How a slice adds a style
+
+1. **Table.** The numbers are in the JSON already. Add a record with the fields the style is drawn by and one line in the constructor of `PadFightTable` that reads it. Colours are names of the theme, asked with `Colour(theme, name)`.
+2. **What it shows.** A way is a class under `PadWayStyle`: `Stamps` gives small SVG pictures with place, turn and opacity, `Shade` a soft shadow under them; `Of` makes it and `Drawn` names it. A reach takes `PadReachMap` and a shader of its own beside
+   `ReachLayer`. A new kind of element (target, area, line of fire) gets a layer of its own in `PadFightDrawer`; what stands above the bodies does not belong under `GroundMarks` and needs a second node.
+3. **Motion.** `PadFightTracks` needs a track for a new element; `PadFightTrack.At` gives the phase from the `motion` of the style. Place, price and end never depend on the phase.
+4. **Picture of the turn.** `ViewerPadTurn.Show` fills the field of `PadFightPicture`. Area, line and order are empty today.
+5. **Test.** In `PadFightMarksTests`: the marks of a picture made by hand, at rest, opening and after a change, in both themes. Then the pictures of the stage `pad-turn` ([check](#check)).
+
 ## The place in the picture
 
 Ground, black masks, what lies under all, the low ring, lying bodies, shadows, **the marks**, then all that stands (figures, trees, walls), the lit second draw, the upper ring, roofs. So a tree, a wall, a figure and a roof
