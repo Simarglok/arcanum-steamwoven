@@ -11,7 +11,7 @@ const proposed = ['lamp', 'bead.off', 'bead.left', 'bead.left.halo', 'bead.plan'
 const roles = {
   text: 'cream', quiet: 'dim', off: 'dull', title: 'cream', frame: 'brass', ground: 'shade',                                // words, numbers, headings and lists are cream and grey; frames are brass
   accent: 'gold', bright: 'lit', onFocus: 'onFocus',                                                                            // only the focus, the chosen thing, the signs of buttons, the one who acts, the plan on the ground
-  danger: 'red', good: 'good', health: 'health', fatigue: 'fatigue', poison: 'poison', lamp: 'lamp', line: 'lampLine', left: 'left', taken: 'taken', missing: 'missing'      // what has a colour of its own in the game keeps it, in both themes
+  danger: 'red', good: 'good', magick: 'magick', health: 'health', fatigue: 'fatigue', poison: 'poison', lamp: 'lamp', line: 'lampLine', left: 'left', taken: 'taken', missing: 'missing'      // what has a colour of its own in the game keeps it, in both themes
 };
 
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
@@ -26,14 +26,17 @@ async function pictures(scene, plain) {
   for (const theme of ['wood', 'glass']) for (const n of P.kit || new Set([...Object.keys(window.PadPrototype.kit.parts), ...proposed])) wait.push(part(theme, n).then(i => art[theme + '.' + n] = i));
   for (const n of P.own || []) wait.push(once(scene.id + '/' + n, () => load('scenes/' + scene.id + '/' + n + '.png')).then(i => art[n] = i));
   await Promise.all(wait);
-  if (!P.game) return { art, missing: null };
-  const game = plain ? [] : await Promise.allSettled(P.game.map(n => once('game/' + scene.id + '/' + n, () => load(GAME + scene.id + '/' + n + '.png')))), bad = game.find(r => r.status === 'rejected');
-  if (!plain && !bad) P.game.forEach((n, i) => art[n] = game[i].value); else Object.assign(art, scene.plain());      // all of them or none, never a mixture
+  // [folder, the name in `art`, the file]: the scene's own and those of a group that several scenes show, as `things/dagger`
+  const all = [...(P.game || []).map(n => [scene.id, n, n]), ...(P.shared || []).flatMap(g => window.PadPrototype.shared[g].names.map(n => [g, g + '/' + n, n]))]; if (!all.length) return { art, missing: null };
+  const game = plain ? [] : await Promise.allSettled(all.map(([folder, , n]) => once('game/' + folder + '/' + n, () => load(GAME + folder + '/' + n + '.png')))), bad = game.find(r => r.status === 'rejected');
+  if (!plain && !bad) all.forEach(([, n], i) => art[n] = game[i].value);      // all of them or none, never a mixture
+  else { if (P.game) Object.assign(art, scene.plain()); for (const g of P.shared || []) for (const [n, c] of Object.entries(once('plain/' + g, () => window.PadPrototype.shared[g].plain()))) art[g + '/' + n] = c; }
   return { art, missing: plain ? 'asked for' : bad ? bad.reason.message : null };
 }
 
 window.PadPrototype = {
   scenes, roles, proposed, canvas, pictures,
+  shared: {},      // groups of pictures for several scenes: { names, plain() }, see things.js
   kit: null, themes: null, bars: null, points: null,      // kit.data.js and colours.js fill these
   add(scene) {
     for (const k of ['id', 'title', 'numbers', 'elements', 'view', 'open']) if (!scene[k]) throw new Error(`A scene without ${k}`);

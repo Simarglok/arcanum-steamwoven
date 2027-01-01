@@ -141,10 +141,11 @@ function fit() {
   stage.style.width = w + 'px'; stage.style.height = Math.round(w * R) + 'px'; if (stage.width !== W || stage.height !== W * R) { stage.width = W; stage.height = W * R; }
 }
 new ResizeObserver(fit).observe($('room'));
-let frames = [], shown = '';
+let frames = [], shown = '', parting = null;      // parting: the last picture of the page that was left; it fades over the next one, which has the hand already
 function paint() {
   const use = showKept && kept ? kept : st;
   if (mode === 'hand') free.frame(stage, now, use); else view.example(stage, round * L + local, use);
+  if (parting) { const q = (now - parting.at) / (st.motion === 'calm' ? PP.motion.calm : PP.motion.close); if (q >= 1 || st.motion === 'off' || parting.picture.width !== stage.width || parting.picture.height !== stage.height) parting = null; else { const c = stage.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1 - q; c.drawImage(parting.picture, 0, 0); c.globalAlpha = 1; } }
 }
 function tick(at) {
   const ms = Math.min(100, at - last); last = at; now += ms;
@@ -159,19 +160,20 @@ const fail = s => { $('bad').hidden = false; $('bad').textContent = s; };
 // Opens a scene; until its pictures are there the old one goes on. `line`: a choice to begin with; the theme, the motion and the sizes are kept otherwise.
 let turn = 0;
 const go = (...a) => { drop(); const at = turn + 1; enter(...a).catch(e => at === turn && fail(e.message)); };      // a scene that was given up meanwhile says nothing
-async function enter(id, line = '', example = true) {
+async function enter(id, line = '', example = true, word) {
   const mine = ++turn, next = sceneOf(id), got = await PP.pictures(next, PLAIN); if (mine !== turn) return;
   const keep = st && { theme: st.theme, motion: st.motion, text: st.text, screen: st.screen }; scene = next; T = scene.numbers; VIEW = scene.view; L = T.loop.length; rows = scene.elements; missing = got.missing; kept = null; showKept = false; own = false; $('bad').hidden = true; $('keep').textContent = 'Keep to compare';
+  if (mode === 'hand' && !example && stage.width) { const picture = PP.canvas(stage.width, stage.height); picture.getContext('2d').drawImage(stage, 0, 0); parting = { picture, at: now }; } else parting = null;
   styles = Object.fromEntries(rows.map(([l]) => [l, Object.keys(T[l]).filter(k => /^\d+$/.test(k))])); finishes = {}; for (const [l] of rows) for (const n of styles[l]) if (T[l][n].finishes) finishes[l + n] = 'a';
   shape = new RegExp(`(wood|glass)\\.(full|calm|off)((\\.\\d+[abc]?){${rows.length}})${scene.sizes ? '(/125|/150)?(/800)?' : ''}(?![./\\w])`);
   $('plain').hidden = !missing; if (missing) $('plain').textContent = 'A simple scene of our own: the pictures of the game are ' + (missing === 'asked for' ? 'left out on purpose.' : 'not here. ./arcanum pad-prototype brings them.');
   st = { ...strip(Object.values(T.sets)[0]), ...(keep ? { theme: keep.theme, motion: keep.motion } : {}), ...(scene.sizes ? { text: keep && keep.text || 1, screen: keep && keep.screen || '1080' } : {}) }; if (!scene.sizes && keep) { delete st.text; delete st.screen; }
-  view = scene.open(got.art); free = view.free; local = part = 0; round = 1; focus = null; playing = true; shown = ''; if (example) mode = 'loop'; else { mode = 'hand'; free.start(now, st); }
+  view = scene.open(got.art); free = view.free; local = part = 0; round = 1; focus = null; playing = true; shown = ''; if (example) mode = 'loop'; else { mode = 'hand'; free.start(now, st, word); }
   list(); const s = read(line); choose(s || {}, !s && !keep); fit();
   window.proto = { ...view.inside, view, scene, T, styles, missing, choose, read, write, setMode, setFocus, get mode() { return mode; }, get st() { return st; }, get now() { return now; }, still(t) { mode = 'loop'; playing = false; focus = null; part = 0; local = t; round = 1; show(); paint(); }, size(w) { stage.width = w; stage.height = w * (st.screen === '800' ? 10 : 9) / 16; } };
 }
 // A scene goes to another one: false when there is none of that name yet. From a page the hand keeps the lead.
-PP.visit = (id, example = mode === 'loop') => { if (!sceneOf(id)) return false; if (scene.id === id) turn++; else go(id, '', example); return true; };      // the scene that is open already: one that still loads is given up
+PP.visit = (id, example = mode === 'loop', word) => { if (!sceneOf(id)) return false; if (scene.id === id) turn++; else go(id, '', example, word); return true; };      // the scene that is open already: one that still loads is given up
 async function open() {
   await Promise.all([500, 600, 700, 750, 800].map(w => document.fonts.load(w + ' 18px Book'))).catch(() => {}); PP.fontReady();      // without it the page is set in Georgia
   await enter(sceneOf(named(location.hash)) ? named(location.hash) : FIRST, location.hash); last = performance.now(); requestAnimationFrame(t => { last = t; tick(t); }); window.ready = true;

@@ -4,13 +4,13 @@ PadPrototype.folders = {
   fight: 'marks turn draw plain scene',
   menu: 'scene',
   // #7085: the play screen with its HUD and slots
-  play: '',
+  play: 'world hud scene',
   // the bag
-  bag: '',
+  bag: 'scene',
   // trade
-  trade: '',
+  trade: 'scene',
   // searching a body or a chest, picking a pocket
-  search: '',
+  search: 'scene',
   // #7087: the character
   character: '',
   // spells

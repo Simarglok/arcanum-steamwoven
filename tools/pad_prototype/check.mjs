@@ -1,5 +1,5 @@
 // The checks of the prototype of the gamepad's interface, in headless Chrome without a package and without the game's art:
-//   node tools/pad_prototype/check.mjs [--only kit,library,styles,first,plates,pages,choice,hands]
+//   node tools/pad_prototype/check.mjs [--only kit,library,styles,first,plates,pages,things,choice,hands]
 //   node tools/pad_prototype/check.mjs --pictures FOLDER [--at MS,MS] [--art] [LINE ...]     pictures of choices at moments of the example; never into git
 //   node tools/pad_prototype/check.mjs --pace [--art] [LINE ...]                             frames a second over one whole example
 import { spawn } from 'node:child_process';
@@ -14,7 +14,7 @@ const value = name => { const i = given.indexOf(name); return i < 0 ? null : giv
 const art = flag('--art'), pace = flag('--pace'), folder = value('--pictures'), at = value('--at'), only = value('--only')?.split(',');
 // All of it: three browsers side by side, each with its own part.
 if (!folder && !pace && !only) {
-  const parts = ['kit,library,styles,pages', 'first,plates,choice', 'hands'].map(part => new Promise(done => { let said = ''; const run = spawn(process.execPath, [fileURLToPath(import.meta.url), '--only', part, ...(art ? ['--art'] : [])]); for (const s of [run.stdout, run.stderr]) s.on('data', d => said += d); run.on('close', code => done([code, said])); }));
+  const parts = ['kit,library,styles,pages', 'first,plates,choice,things', 'hands'].map(part => new Promise(done => { let said = ''; const run = spawn(process.execPath, [fileURLToPath(import.meta.url), '--only', part, ...(art ? ['--art'] : [])]); for (const s of [run.stdout, run.stderr]) s.on('data', d => said += d); run.on('close', code => done([code, said])); }));
   const all = await Promise.all(parts), bad = all.filter(([code]) => code !== 0).length;
   for (const [, said] of all) process.stdout.write(said.replace(/^PAD PROTOTYPE PASS\n/m, ''));
   console.log(bad ? `PAD PROTOTYPE FAIL in ${bad} of ${all.length} parts` : 'PAD PROTOTYPE PASS'); process.exit(bad ? 1 : 0);
@@ -33,10 +33,10 @@ const want = name => !only || only.includes(name);
 // ---- every picture of the game is named for the script that brings it, every part of the kit and every colour can be had
 async function kit() {
   const real = JSON.parse(readFileSync(join(here, '../../assets/pad-kit/parts.json'))), source = JSON.parse(readFileSync(join(here, 'sources.json')));
-  const mine = await page.run('({ game: Object.fromEntries(PadPrototype.scenes.filter(s => s.pictures?.game).map(s => [s.id, s.pictures.game])), corner: window.FIGHT_MARKS.plate.corner, roles: Object.keys(PadPrototype.roles).flatMap(r => ["wood", "glass"].filter(t => !/^#/.test(PadPrototype.themes[t][PadPrototype.roles[r]])).map(t => t + " " + r)) })');
+  const mine = await page.run('({ game: Object.fromEntries([...PadPrototype.scenes.filter(s => s.pictures?.game).map(s => [s.id, s.pictures.game]), ...Object.entries(PadPrototype.shared).map(([g, s]) => [g, s.names])]), corner: window.FIGHT_MARKS.plate.corner, roles: Object.keys(PadPrototype.roles).flatMap(r => ["wood", "glass"].filter(t => !/^#/.test(PadPrototype.themes[t][PadPrototype.roles[r]])).map(t => t + " " + r)) })');
   if (mine.corner !== real.plate.cut * 2) fault(`the plates of the fight cut ${mine.corner} pixels, the kit ${real.plate.cut * 2}`); for (const r of mine.roles) fault('no colour for the role ' + r);
-  for (const id of new Set([...Object.keys(mine.game), ...Object.keys(source)])) if ([...(mine.game[id] ?? [])].sort().join() !== [...(source[id]?.names ?? [])].sort().join()) fault(`the pictures of the scene ${id} are not those of sources.json`);
-  return `${Object.keys(real).length} parts, ${Object.keys(mine.game).length} scene with pictures of the game`;
+  for (const id of new Set([...Object.keys(mine.game), ...Object.keys(source)])) if ([...(mine.game[id] ?? [])].sort().join() !== [...(source[id]?.names ?? [])].sort().join()) fault(`the pictures of ${id} are not those of sources.json`);
+  return `${Object.keys(real).length} parts, ${Object.keys(mine.game).length} groups of pictures of the game`;
 }
 
 // ---- every style of every element, with its finishes and variants, in both themes and every motion, over the whole example
@@ -177,18 +177,40 @@ async function pages() {
         for (const t of log) { least = Math.min(least, t.size); if (t.size < 18) bad.add('text of ' + t.size + ' units: ' + t.s); if (t.s && (t.x < -1 || t.x + t.w > 1921 || t.y < low[0] || t.y > low[1])) bad.add('text beyond the screen ' + where + ': ' + t.s); } PP.log = null;
         const here = run.standing(), seen = run.places.filter(p => p.layer === run.top.name && !p.hidden); if (!run.place()) bad.add('no focus ' + where + ' on ' + run.top.name);
         for (const p of seen) { if (p.x < -1 || p.x + p.w > 1921 || p.y < low[0] - 1 || p.y + p.h > low[1] + 1) bad.add(p.id + ' stands beyond the screen ' + where); if (p.w < 44 || p.h < 44) bad.add(p.id + ' is too small for a finger: ' + [p.w, p.h].map(Math.round)); }
-        for (const t of log) if (t.s && t.layer === run.top.name) for (const p of seen) { const h = t.size * run.choice.text * .4, x = t.x + t.w / 2; if (t.x + t.w > p.x + 2 && t.x < p.x + p.w - 2 && t.y + h > p.y + 2 && t.y - h < p.y + p.h - 2 && !(x > p.x && x < p.x + p.w && t.y > p.y && t.y < p.y + p.h)) bad.add('the words ' + t.s + ' run into ' + p.id + ' ' + where); }
+        for (const t of log) if (t.s && t.layer === run.top.name) for (const p of seen) if (!p.over) { const h = t.size * run.choice.text * .4, x = t.x + t.w / 2; if (t.x + t.w > p.x + 2 && t.x < p.x + p.w - 2 && t.y + h > p.y + 2 && t.y - h < p.y + p.h - 2 && !(x > p.x && x < p.x + p.w && t.y > p.y && t.y < p.y + p.h)) bad.add('the words ' + t.s + ' run into ' + p.id + ' ' + where); }
         for (let i = 0; i < seen.length; i++) for (let j = 0; j < i; j++) { const a = seen[i], b = seen[j]; if (Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 2 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 2 && !a.over && !b.over) bad.add(a.id + ' and ' + b.id + ' lie over each other ' + where); }
         return here;
       };
-      const reach = (run, where) => { const here = run.standing(), from = new Set([run.focused]), q = [run.place()]; while (q.length) { const a = q.pop(); if (!a) break; for (const d of dirs) { const b = PP.next(here, a, d); if (b && !from.has(b.id)) { from.add(b.id); q.push(b); } } } for (const p of here) if (!from.has(p.id)) bad.add(p.id + ' cannot be reached ' + where); };
+      const reach = (run, where) => { const here = run.standing(), from = new Set([run.focused]), q = [run.place()]; while (q.length) { const a = q.pop(); if (!a) break; for (const d of dirs) { const b = (P.scene.next || PP.next)(here, a, d, false, run); if (b && !from.has(b.id)) { from.add(b.id); q.push(b); } } } for (const p of here) if (!from.has(p.id)) bad.add(p.id + ' cannot be reached ' + where); };
       for (const text of [1, 1.25, 1.5]) for (const screen of ['1080', '800']) for (const set of Object.values(P.T.sets)) { const { name, ...one } = set, st = { ...one, text, screen, motion: 'full' }, where = 'at ' + text * 100 + ' % on ' + screen;
-        try { const E = P.example; E.key = null; for (let t = 0; t < P.T.loop.length; t += 100) { E.seek(t, st); if (!E.run.place()) bad.add('the example loses the focus at ' + t); if (t % 500 === 0) { look(E.run, where); if (t % 2000 === 0 && !P.scene.ownSteps) reach(E.run, where); } }
+        try { const E = P.example; E.key = null; for (let t = 0; t < P.T.loop.length; t += 100) { E.seek(t, st); if (!E.run.place()) bad.add('the example loses the focus at ' + t); if (t % 500 === 0) { look(E.run, where); if (t % 2000 === 0) reach(E.run, where); } }
           const run = new Run(P.scene, P.run.art, false); run.begin(0, st); let now = 0; for (let i = 0; i < 250; i++) { const b = all[r(all.length)]; now += 30 + r(200); run.press(b, now); now += r(8) ? 40 : 600; run.update(now, { left: [0, 0], right: [0, 0] }, 20); if (!dirs.includes(b)) run.release(b, now); if (i % 10 === 0) look(run, where + ' after chance'); else if (!run.place()) bad.add('no focus after ' + b + ' ' + where); } for (let i = 0; i < 12 && run.layers.length > 1; i++) { run.press('B', now += 50); run.release('B', now); } if (run.layers.length > 1) bad.add('B does not lead out of ' + run.top.name); } catch (e) { bad.add(where + ': ' + e.stack.slice(0, 300)); }
       } return { bad: [...bad], n, least }; })()`);
     r.bad.slice(0, 12).forEach(b => fault(id + ': ' + b)); if (r.bad.length > 12) fault(`${id}: ${r.bad.length - 12} more`); said.push(`${id}: ${r.n} states, smallest text ${r.least}`);
   }
   return said.join(', ');
+}
+
+// ---- the things: bags by chance (nothing over another, nothing lost by sorting or dividing, every thing in reach of every other), then what the four scenes do with them, with the free hand
+async function things() {
+  await open(); const wrong = await page.run(`(() => { const PP = PadPrototype, all = Object.keys(PP.things), bad = new Set(); let seed = 11; const r = k => (seed = seed * 48271 % 2147483647) % k, sum = b => b.items.map(i => i.thing + i.count).sort().join();
+    for (let n = 0; n < 250; n++) { const b = new PP.Bag(); for (let i = 0; i < 3 + n % 45; i++) b.add(all[r(all.length)], 1 + r(5)); for (let i = 0; i < n % 9; i++) if (b.items.length > 2) b.take(b.items[r(b.items.length)].id);
+      const fine = what => { const cells = new Set(); for (const i of b.items) { const t = PP.things[i.thing]; for (let x = 0; x < t.w; x++) for (let y = 0; y < t.h; y++) { const k = (i.x + x) + ',' + (i.y + y); if (i.x + x > 9 || i.y + y > 11 || cells.has(k)) bad.add(what + ': a thing over another or outside'); cells.add(k); } } };
+      fine('added'); const P = b.items.map(i => ({ id: i.id, ...PP.cellBox(0, i) })), way = PP.walk(P), seen = new Set([P[0].id]), q = [P[0].id]; while (q.length) { const a = q.pop(); for (const d of ['up', 'down', 'left', 'right']) { const to = way(a, d); if (to && !seen.has(to)) { seen.add(to); q.push(to); } } } if (seen.size !== P.length) bad.add('a thing out of reach in bag ' + n);
+      const was = sum(b); b.sort(); fine('sorted'); if (sum(b) !== was) bad.add('sorting loses a thing'); if (b.sort()) bad.add('a bag in order is sorted again'); const pile = b.items.find(i => i.count > 1); if (pile) { const c = b.count(pile.thing), d = b.divide(pile.id, 1); fine('divided'); if (b.count(pile.thing) !== c || d && d.count !== 1) bad.add('dividing loses a part'); } }
+    return [...bad]; })()`); wrong.forEach(fault);
+  // Buttons for the hand in the scene that is open, then what came of it.
+  const play = async (what, buttons, code, right) => { const v = await page.run(`(() => { const r = proto.run; for (const b of ${JSON.stringify(buttons.split(' ').filter(Boolean))}) { const hold = b.endsWith('!'), k = b.replace('!', ''), t = r.now + 60; r.press(k, t); if (hold) r.update(t + 500, { left: [0, 0], right: [0, 0] }, 20); r.release(k, r.now + 40); r.update(r.now + 200, { left: [0, 0], right: [0, 0] }, 20); } const s = r.state; return ${code}; })()`); if (JSON.stringify(v) !== JSON.stringify(right)) fault(`${what}: ${JSON.stringify(v)} for ${JSON.stringify(right)}`); };
+  const hand = async id => { await open(`#${id}:`); await page.run('proto.setMode("hand"); proto.run.begin(proto.now, proto.st); 0'); }, there = id => page.until(`proto.scene.id === "${id}"`);
+  await hand('bag'); await play('RS takes the rifle up, B lays it back', 'RS down B', '[s.lift, s.bag.find("rifle0").y, r.focused]', [null, 0, 'bag rifle0']); await play('it cannot lie on another', 'RS down A', '[!!s.lift, r.said.text]', [true, 'In the way: Leather Armour']); await play('down to free cells', 'B RS down down down down down down down down down down down A', '[s.lift, s.bag.find("rifle0").y]', [null, 11]);
+  await page.run('proto.run.begin(proto.now, proto.st); proto.run.focus("bag gold7"); proto.run.look(); 0'); await play('a pile is divided', 'X down A A', '[s.bag.items.filter(i => i.thing === "gold").map(i => i.count), r.top.name]', [[180, 180], 'page']); await play('LS held puts in order', 'LS!', '[r.said.text, s.bag.count("gold")]', ['Your bag is in order', 360]);
+  await page.run('proto.run.begin(proto.now, proto.st); proto.run.focus("bag shield12"); proto.run.look(); 0'); await play('what is broken is not worn', 'A', '[s.worn.shield, !!s.bag.find("shield12")]', [null, true]); await play('a filter passes over the rest and keeps a focus that fits', 'RT RT RT', 'PadPrototype.things[s.bag.find(r.focused.slice(4)).thing].type', 'food');
+  await hand('trade'); const money = 's.coins + s.bag.count("gold")'; await play('a dagger is bought', 'A', `[${money}, s.bag.count("gold"), s.bag.count("dagger")]`, [1040, 786, 1]); await play('a sale for less asks, with the harmless answer first', 'RT A', '[r.top.name, r.focused]', ['ask', 'no']); await play('B keeps it', 'B', '[r.top.name, s.bag.count("rifle")]', ['page', 1]); await play('sold for what he has', 'A left A', `[${money}, s.coins, s.bag.count("rifle")]`, [1040, 0, 0]);
+  await hand('search'); await play('all of the chest', 'Y', '[s.theirs.length, s.bag.count("gold")]', [1, 505]);
+  await hand('play'); await play('one target, then the next', 'right right', 'r.focused !== "ground"', true); await play('A held opens what can be done', 'A!', 'r.top.name', 'more'); await play('B closes it and nothing is done', 'B', '[r.top.name, s.goal]', ['page', null]); await play('LT tapped stays for one use', 'LT X', '[s.six, r.said.text]', [false, 'You now wear Dagger of the Quiet Hand']); await play('B drops the target', 'B', 'r.focused', 'ground');
+  await page.run('proto.run.press("View", proto.now); 0'); await there('bag'); await page.run('proto.run.press("View", proto.now); 0'); await there('play'); await page.run('proto.run.focus("trader"); proto.run.look(); proto.run.press("A", proto.now); proto.run.release("A", proto.now + 50); 0'); await there('trade'); await page.run('proto.run.press("B", proto.now); 0'); await there('play');
+  await page.run('proto.run.focus("trader"); proto.run.look(); proto.run.press("A", proto.now); proto.run.update(proto.now + 500, { left: [0, 0], right: [0, 0] }, 20); proto.run.focus("more 3"); proto.run.press("A", proto.now); 0'); await there('search'); await play('the pocket is the one that was asked for', '', 's.kind', 'pocket'); await play('each attempt asks, the harmless answer first', 'A', '[r.top.name, r.focused]', ['ask', 'no']); await page.run('proto.run.press("left", proto.now); proto.run.press("A", proto.now); 0'); await there('play'); await play('the world tells what came of it', '', '!!r.said', true);
+  return '250 bags, moving, dividing, sorting, buying, selling, searching, stealing, and the way between the scenes';
 }
 
 // ---- the line of choice: every set and some old lines are read and written the same, it stays in the address, and it leads to its scene
@@ -260,7 +282,7 @@ try {
     }
   } else {
     await open(); if (!art && (await page.run('document.querySelector("#plain").hidden'))) fault('the page does not say that the game\'s pictures are left out');
-    for (const [name, check] of Object.entries({ kit, library, styles, first, plates, pages, choice, hands })) if (want(name)) { const t = Date.now(), before = faults.length, said = await check(); console.log(`${faults.length > before ? 'FAIL' : 'ok  '} ${name}: ${said} (${((Date.now() - t) / 1000).toFixed(1)} s)`); }
+    for (const [name, check] of Object.entries({ kit, library, styles, first, plates, pages, things, choice, hands })) if (want(name)) { const t = Date.now(), before = faults.length, said = await check(); console.log(`${faults.length > before ? 'FAIL' : 'ok  '} ${name}: ${said} (${((Date.now() - t) / 1000).toFixed(1)} s)`); }
   }
   for (const e of new Set(page.errors)) fault('error in the page: ' + e);
   for (const u of page.requests) if (/^https?:/.test(u)) fault('the page asks the network for ' + u);

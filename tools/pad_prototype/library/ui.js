@@ -97,7 +97,7 @@ class Ui {
   list(name, x, y, w, h, items, { empty = 'Nothing here', pitch = M.row.height + M.row.gap, ...rest } = {}) {
     if (!items.length) items = [{ id: 'nothing', label: empty, off: true }]; const rowH = pitch - M.row.gap, shown = Math.max(1, Math.floor((h + M.row.gap) / pitch)), ids = items.map(i => name + ' ' + i.id), L = this.level, K = this.run.lists, last = Math.max(0, items.length - shown);
     const now = L ? ids.indexOf(L.focus) : -1; let { top = 0, chosen = null } = K[name] || {}; if (now >= 0) chosen = ids[now]; const at = ids.indexOf(chosen); top = clamp(top, 0, last); if (at >= 0) top = clamp(top, Math.max(0, at - shown + 1), Math.min(at, last)); K[name] = { top, chosen };
-    items.forEach((q, i) => { const yy = y + (i - top) * pitch, { id, label, ...more } = q; if (i >= top && i < top + shown) this.row(ids[i], x, yy, w, label, { h: rowH, marked: now < 0 && ids[i] === chosen, list: name, ...rest, ...more }); else this.place(ids[i], x, yy, w, rowH, { off: more.off, list: name, hidden: true, press: more.press }); });
+    items.forEach((q, i) => { const yy = y + (i - top) * pitch, { id, label, ...more } = q; if (i >= top && i < top + shown) this.row(ids[i], x, yy, w, label, { h: rowH, marked: now < 0 && ids[i] === chosen, list: name, ...rest, ...more }); else this.place(ids[i], x, yy, w, rowH, { off: more.off, list: name, hidden: true, aside: more.aside, press: more.press }); });
     if (last) this.scroll(x + w + M.scroll.gap, y, shown * pitch - M.row.gap, top / items.length, shown / items.length);
     return { top, shown, chosen: at >= 0 ? items[at] : null };
   }
@@ -122,9 +122,9 @@ class Ui {
     if (b === 'View' || b === 'Menu') this.paint(c => { const a = x + w / 2; c.strokeStyle = this.role(off ? 'off' : 'signText'); c.lineWidth = 3; c.beginPath(); if (b === 'Menu') for (const q of [-7, 0, 7]) { c.moveTo(a - 9, middle + q); c.lineTo(a + 9, middle + q); } else { c.rect(a - 10, middle - 8, 14, 11); c.moveTo(a - 4, middle + 8); c.lineTo(a + 10, middle + 8); c.lineTo(a + 10, middle - 3); } c.stroke(); });
     else { const z = this.size; this.size = 1; this.text(b, x + w / 2, middle, { size: M.prompt.text, heavy: true, role: off ? 'off' : 'signText', align: 'center' }); this.size = z; } return w;
   }
-  /* The line of prompts at the lower right: [['A', 'Use'], ['X', 'Sort', { held: 0.4 }], ['B', 'Back', { off: true }]]. A finger on one is its button. Words too long for the line get smaller, down to the size at 100 %. */
-  prompts(list) {
-    const P = M.prompt, z = this.size, sum = () => list.map(([b, s]) => 4 + this.signWidth(b) + 8 + this.wide(s, P.text) + 16); let w = sum(); while (this.size > 1 && w.reduce((a, b) => a + b + P.gap, -P.gap) > M.inner) { this.size = Math.max(1, this.size - .02); w = sum(); }
+  /* The line of prompts at the lower right: [['A', 'Use'], ['X', 'Sort', { held: 0.4 }], ['B', 'Back', { off: true }]]. A finger on one is its button. Words too long for the line get smaller, down to the size at 100 %. room: how wide the line may be. */
+  prompts(list, room = M.inner) {
+    const P = M.prompt, z = this.size, sum = () => list.map(([b, s]) => 4 + this.signWidth(b) + 8 + this.wide(s, P.text) + 16); let w = sum(); while (this.size > 1 && w.reduce((a, b) => a + b + P.gap, -P.gap) > room) { this.size = Math.max(1, this.size - .02); w = sum(); }
     let x = M.left + M.inner - w.reduce((a, b) => a + b + P.gap, -P.gap); const from = x;
     list.forEach(([b, s, { off = false, held = 0 } = {}], i) => { this.place('prompt ' + b, x, P.y, w[i], P.height, { aside: true, button: b }); this.dress('prompt', x, P.y, w[i], P.height); if (held > 0) this.part('prompt.held', x, P.y, Math.max(48, w[i] * clamp(held)), P.height); const q = this.sign(b, x + 4, P.y + P.height / 2, { off }); this.text(s, x + 4 + q + 8, P.y + P.height / 2, { size: P.text, role: off ? 'off' : 'text' }); x += w[i] + P.gap; });
     this.size = z; return from;
@@ -140,11 +140,11 @@ class Ui {
   lamp(x, y, on = true, w = 20, h = 30) { this.paint(c => c.drawImage(this.art[this.theme + (on ? '.lamp' : '.lamp.off')], x, y, w, h)); }
   // A point of a turn, round glass of the width d. state: left, plan (what will be taken), short (what it lacks), off (spent or not there).
   bead(x, y, state = 'left', d = 24) { this.paint(c => { const A = n => this.art[this.theme + '.bead.' + n], halo = A(state + '.halo'); c.drawImage(A(state), x, y, d, d); if (halo) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= .5; c.drawImage(halo, x - d / 2, y - d / 2, 2 * d, 2 * d); c.restore(); } }); }
-  /* A thing in its cells. name stands in for its picture; picture: one of the scene's pictures. taken: in hand over cells that are taken. */
-  thing(id, x, y, w, h, name, { count = 0, off = false, marked = false, taken = false, picture = null, ...more } = {}) {
+  /* A thing in its cells. name stands in for its picture; picture: one of the scene's pictures. taken: in hand over cells that are taken; head: what stays free above the picture; faint: the picture of what only could lie there. */
+  thing(id, x, y, w, h, name, { count = 0, off = false, marked = false, taken = false, picture = null, head = 0, faint = false, ...more } = {}) {
     const { on, top } = this.place(id, x, y, w, h, { off, ...more }), focus = on && top, grey = off ? '.grey' : ''; this.dress('thing' + grey, x, y, w, h); if (taken) this.part('focus.taken', x, y, w, h); else if (focus) this.focusAt(x, y, w, h, 'thing.focus' + grey); else if (on || marked) this.dress('thing.marked', x, y, w, h);
-    const i = picture && this.art[picture]; if (i) this.paint(c => { const k = Math.min((w - 12) / i.width, (h - 12) / i.height); c.globalAlpha = off ? .45 : 1; c.drawImage(i, x + (w - i.width * k) / 2, y + (h - i.height * k) / 2, i.width * k, i.height * k); }); else if (name) { const L = this.wrap(name, w - 12, 18).slice(0, Math.max(1, Math.floor(h / 24))); L.forEach((s, n) => this.text(s, x + w / 2, y + h / 2 + (n - (L.length - 1) / 2) * 22 * this.size, { size: 18, align: 'center', w: w - 8, heavy: focus, role: off ? 'off' : focus ? 'onFocus' : 'text' })); }
-    if (count > 1) this.text(count, x + w - 6, y + h - 14, { size: 20, heavy: true, align: 'right' }); return focus;
+    const i = picture && this.art[picture]; if (i) this.paint(c => { const k = Math.min((w - 8) / i.width, (h - 8 - head) / i.height); c.globalAlpha *= faint ? .3 : off ? .38 : 1; c.drawImage(i, x + (w - i.width * k) / 2, y + head + (h - head - i.height * k) / 2, i.width * k, i.height * k); }); else if (name) { const L = this.wrap(name, w - 12, 18).slice(0, Math.max(1, Math.floor(h / 24))); L.forEach((s, n) => this.text(s, x + w / 2, y + h / 2 + (n - (L.length - 1) / 2) * 22 * this.size, { size: 18, align: 'center', w: w - 8, heavy: focus, role: off ? 'off' : focus ? 'onFocus' : 'text' })); }
+    if (count > 1) { const q = this.wide(count, 20, true) + 10, high = 20 * this.size + 6; this.paint(c => { c.globalAlpha *= .78; c.fillStyle = this.role('ground'); c.fillRect(x + w - q - 2, y + h - high - 2, q, high); }); this.text(count, x + w - 7, y + h - high / 2 - 2, { size: 20, heavy: true, align: 'right', role: off ? 'off' : 'text' }); } return focus;
   }
   grid(x, y, columns, rows, side = M.cell) { for (let a = 0; a < columns; a++) for (let b = 0; b < rows; b++) this.part('cell', x + a * side, y + b * side, side, side); this.part('edge', x, y, columns * side, rows * side); }
 
@@ -159,6 +159,12 @@ class Ui {
   }
   // 0 to 1 since the scene called run.changed(name), for its own short movements (a page turned, a thing laid down); 1 in Calm and Off.
   since(name, ms = PP.motion.tab) { const t = this.run.changes[name]; return t === undefined || this.choice.motion !== 'full' ? 1 : ease((this.now - t) / ms); }
+  // Draws what came by a change (a part turned to) as it slides in from the side: by 1 from the right, by -1 from the left. Places stand where they will be, at once.
+  slide(name, by, draw) { const q = this.since(name); if (this.dry || q >= 1) { draw(); return; } this.paint(c => { c.globalAlpha *= mix(.4, 1, q); c.translate((1 - q) * by * PP.motion.slide * 2, 0); draw(); }); }
+  // One line that gets smaller, down to the size at 100 %, before it is cut: names that must be read whole.
+  whole(s, x, y, w, more = {}) { const z = this.size; while (this.size > 1 && this.wide(s, more.size, more.heavy) > w) this.size = Math.max(1, this.size - .05); this.text(s, x, y, { ...more, w }); this.size = z; }
+  // Draws in the largest size of the text, from the chosen one down to `least`, in which it is no higher than `h`. draw gives back its height; so does this.
+  fitted(h, draw, least = 1) { const z = this.size, dry = this.dry, log = PP.log, places = this.places; this.dry = true; PP.log = null; this.places = []; while (draw() > h && this.size > least) this.size = Math.max(least, this.size - .05); this.dry = dry; PP.log = log; this.places = places; const used = draw(); this.size = z; return used; }
   // 0 to 1 while the button is held down.
   held(button) { const t = this.run.down[button]; return t === undefined || this.run.home[button] !== this.run.top ? 0 : clamp((this.now - t) / PP.motion.hold); }
 }

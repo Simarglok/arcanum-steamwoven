@@ -37,13 +37,15 @@ class Run {
   is(name) { return this.top.name === name; }
   changed(name) { this.changes[name] = this.now; }
   tell(text) { this.said = { text, until: this.now + 5000 }; }
-  leave() { if (!this.live || !PP.visit('play')) this.tell('Back to the world'); }
+  leave(word) { if (!this.live || !this.go('play', word)) this.tell(word && word.say || 'Back to the world'); }
+  // To another scene, with a word for its enter(run, word, state). false: there is none yet, or this is the example.
+  go(scene, word) { return this.live && PP.visit(scene, undefined, word); }
   turn(i) { const p = PP.pages[i]; if (p.scene === this.page.id) return; if (!this.live) this.tell('To ' + p.title); else if (!PP.visit(p.scene)) this.tell(p.title + ' has no scene yet'); }
 
   // Draws nothing and learns where everything stands now; a focus whose place is gone goes to the nearest one.
   look() {
     const old = this.places, ui = new PP.Ui(null, this.art, this.choice, this, this.now); this.page.draw(ui, this.state); this.places = ui.places; const L = this.top, here = this.standing();
-    if (here.length && !here.some(p => p.id === L.focus)) { const was = old.find(p => p.layer === L.name && p.id === L.focus); let to = here[0]; if (was) { const far = p => Math.hypot(p.x - was.x, p.y - was.y) + (p.list === was.list ? 0 : 4000); to = here.reduce((a, b) => far(b) < far(a) ? b : a); } L.focus = to.id; L.from = null; L.since = -1e9; const again = new PP.Ui(null, this.art, this.choice, this, this.now); this.page.draw(again, this.state); this.places = again.places; }
+    if (here.length && !here.some(p => p.id === L.focus)) { const was = old.find(p => p.layer === L.name && p.id === L.focus); let to = here[0]; if (was) { const far = p => Math.hypot(p.x - was.x, p.y - was.y) + (p.list === was.list && p.field === was.field ? 0 : 4000); to = here.reduce((a, b) => far(b) < far(a) ? b : a); } L.focus = to.id; L.from = null; L.since = -1e9; const again = new PP.Ui(null, this.art, this.choice, this, this.now); this.page.draw(again, this.state); this.places = again.places; }
   }
   standing() { return this.places.filter(p => p.layer === this.top.name && !p.aside); }
   place(id = this.focused) { return this.places.find(p => p.layer === this.top.name && p.id === id) || null; }
@@ -51,8 +53,8 @@ class Run {
   // again: a direction that is held and repeats
   press(b, now, again = false) {
     this.now = now; if (!DIRS[b]) { this.down[b] = now; this.done[b] = false; this.home[b] = this.top; }
-    const at = this.place(), did = this.page.press && this.page.press(this, b, this.state);
-    if (!did) { if (DIRS[b]) { const to = at && PP.next(this.standing(), at, b, again); if (to) this.focus(to.id); } else if (b === 'A') { if (at && at.press && !at.off) at.press(); } else if (b === 'B') this.close(); else if (this.page.tab && this.layers.length === 1) { const n = PP.pages.length, i = PP.pages.findIndex(p => p.scene === this.page.id); if (b === 'LB') this.turn((i + n - 1) % n); else if (b === 'RB') this.turn((i + 1) % n); else if (b === 'View') this.leave(); } }
+    const at = this.place(), did = this.page.press && this.page.press(this, b, this.state, again);
+    if (!did) { if (DIRS[b]) { const to = at && (this.page.next || PP.next)(this.standing(), at, b, again, this); if (to) this.focus(to.id); } else if (b === 'A') { if (at && at.press && !at.off) at.press(); } else if (b === 'B') this.close(); else if (this.page.tab && this.layers.length === 1) { const n = PP.pages.length, i = PP.pages.findIndex(p => p.scene === this.page.id); if (b === 'LB') this.turn((i + n - 1) % n); else if (b === 'RB') this.turn((i + 1) % n); else if (b === 'View') this.leave(); } }
     this.look();
   }
   // A button that was not pressed here, or was dropped, is not let go here either.
@@ -74,7 +76,7 @@ class Run {
     this.now = now; if (this.choice !== choice) { const other = JSON.stringify(this.choice) !== JSON.stringify(choice); this.choice = choice; if (other) this.look(); }
     const c = stage.getContext('2d'), k = stage.width / 1920, tall = stage.height / k; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.fillStyle = '#000'; c.fillRect(0, 0, stage.width, stage.height); c.setTransform(k, 0, 0, k, 0, (tall - 1080) / 2 * k);
     const ui = new PP.Ui(c, this.art, choice, this, now); this.page.draw(ui, this.state);
-    if (this.said) { const P = ui.places.filter(p => p.id.startsWith('prompt ')); ui.notice(this.said.text, P.length ? Math.min(...P.map(p => p.x)) : 1824); } return ui;
+    if (this.said && !this.page.tells) { const P = ui.places.filter(p => p.id.startsWith('prompt ')); ui.notice(this.said.text, P.length ? Math.min(...P.map(p => p.x)) : 1824); } return ui;
   }
 }
 
@@ -88,13 +90,13 @@ class Example {
     while (this.at < t) {      // small equal steps, so a moment looks the same however it was reached
       const to = Math.min(t, this.at + TICK - (this.at - start) % TICK), whole = (to - start) % TICK === 0;
       while (this.i < this.list.length && start + this.list[this.i][0] <= to) { const [when, what, b] = this.list[this.i++]; if (what === 'lean') this.lean = b; else this.run[what](b, start + when); }
-      if (whole) this.run.update(to, this.lean && { left: [0, 0], right: [0, 0], ...this.lean }, TICK); this.at = to;
+      if (whole) this.run.update(to, { left: [0, 0], right: [0, 0], ...this.lean }, TICK); this.at = to;
     }
   }
   frame(stage, t, choice) { this.seek(t, choice); this.run.paint(stage, t, choice); }
 }
 
-/* page: { id, title, numbers, elements, steps, begin(), draw(ui, state), press(run, button, state), ... }; see docs/ui/console-interface/pad-prototype.md. */
+/* page: { id, title, numbers, elements, steps, begin(), draw(ui, state), press(run, button, state), ... }; tells: it shows run.said itself; see docs/ui/console-interface/pad-prototype.md. */
 PP.page = page => PP.add({
   ...page, view: page.view || { w: 1920, h: 1080 }, sizes: true,
   open(art) {
@@ -104,7 +106,7 @@ PP.page = page => PP.add({
       example: (stage, t, choice) => example.frame(stage, t, choice),
       free: {
         repeat: PP.repeat, help: page.help || 'Mouse, arrows or left stick: the focus; I J K L or right stick. <b>Enter A</b>, <b>Esc B</b>, <b>X</b>, <b>T Y</b>, <b>Q E LB RB</b>, <b>W S LT RT</b>, <b>V View</b>, <b>M Menu</b>, <b>Z R</b> the sticks pressed, <b>F</b> full screen.',
-        start: (now, choice) => { if (!run.state) run.begin(now, choice); },
+        start: (now, choice, word) => { if (!run.state) run.begin(now, choice); else if (run.layers.length === 1) run.top.opened = now; if (page.enter && word !== undefined) { run.now = now; page.enter(run, word, run.state); run.look(); } },      // a page that is opened again opens anew; word: what the scene before said to it
         update: (now, sticks, ms) => run.update(now, sticks, ms),
         frame: (stage, now, choice) => run.paint(stage, now, choice),
         step: ([dx, dy], now, again) => run.press(dy ? (dy > 0 ? 'down' : 'up') : dx > 0 ? 'right' : 'left', now, again), drop: () => run.drop(),

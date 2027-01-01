@@ -78,9 +78,9 @@ class PadPrototypeTests(unittest.TestCase):
             art = root / prepare.LOCAL / "art/fight"
             self.assertEqual(sorted(p.name for p in art.iterdir()), sorted(f"{n}.png" for n in source["names"][1:]))
             (archive / source["from"] / f"{source['names'][0]}.png").write_bytes(PICTURE)
-            self.assertEqual(prepare.bring(archive, root), {"fight": []})
+            self.assertEqual(prepare.bring(archive, root)["fight"], [])
             shutil.rmtree(archive)  # what was brought once stays
-            self.assertEqual(prepare.bring(archive, root), {"fight": []})
+            self.assertEqual(prepare.bring(archive, root)["fight"], [])
             self.assertTrue((root / prepare.LOCAL / prepare.MARKER).is_file())
 
 
