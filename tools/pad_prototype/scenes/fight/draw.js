@@ -606,8 +606,11 @@ class Draw {
   }
   // The lamps that run while another one acts: three of twenty, seven apart, and as even over fewer.
   running(all) { const O = T.points.others, i = this.motion === 'full' ? Math.floor(this.t / O.step) % all : 0, apart = Math.max(1, Math.round(O.apart * all / O.lamps)); return [i, (i + apart) % all, (i - apart + all) % all]; }
+  // The numbers of the points in their variant, and the width of Health and Fatigue under them: as wide as the points, so the three plates stand as one.
+  pointsNow() { const P = T.points, n = num(this.st.points); return n === 38 ? { ...P[38], ...P[38][finish(this.st.points) || P[38].usual] } : P[n]; }
+  under() { return this.pointsNow().width; }
   points(c, dry) {
-    const n = num(this.st.points), P = T.points, D = n === 38 ? { ...P[38], ...P[38][finish(this.st.points) || P[38].usual] } : P[n], V = T.vitals, x = V.x, y = V.y - 6 - D.height; this.edgeBoxes.push([x - 6, V.y - 4, V.width + 12, 2 * V.height + V.gap + 8]); const o = this.open('points', D); this.edgeBoxes.push([x - 6, y - 6, D.width + 12, D.height + 12]); if (dry || !o) return;
+    const n = num(this.st.points), P = T.points, D = this.pointsNow(), V = T.vitals, x = V.x, y = V.y - 6 - D.height; this.edgeBoxes.push([x - 6, V.y - 4, this.under() + 12, 2 * V.height + V.gap + 8]); const o = this.open('points', D); this.edgeBoxes.push([x - 6, y - 6, D.width + 12, D.height + 12]); if (dry || !o) return;
     const [k, p, alpha] = o, was = p.track.before, before = was && !was.other ? was : null, fade = p.change < 1 ? 1 - p.change : 0, W = T.words;
     const sum = k.other ? k.other + ' ' + P.others.word : k.items.length ? k.items.map(i => i.join('  ')).join('   ') : 'Action points', rest = k.other ? '' : k.missing ? k.missing + ' AP short' : k.left + ' AP left', restCol = k.missing ? W.short : 'cream';
     this.group(c, alpha, () => {
@@ -640,9 +643,9 @@ class Draw {
   }
   // Health and fatigue: a plate for each, the name, a small number, the bar.
   vitals(c) {
-    const V = T.vitals, B = V.bar; [V.health, V.fatigue].forEach((q, i) => {
-      const y = V.y + i * (V.height + V.gap), X = V.x + B.side, w = V.width - 2 * B.side, Y = y + B.at, fill = (l, n) => { const g = c.createLinearGradient(0, Y, 0, Y + B.height); l.forEach((s, j) => g.addColorStop(j / (l.length - 1), s)); c.fillStyle = g; c.fillRect(X, Y, n, B.height); };
-      this.plate(c, V.x, y, V.width, V.height); this.text(c, q.name, V.x + V.pad, y + V.textAt, V.text, 'cream', 600); this.text(c, `${q.now} of ${q.full}`, V.x + V.width - V.pad, y + V.textAt, V.number, 'cream', 560, 'right');
+    const V = T.vitals, B = V.bar, wide = this.under(); [V.health, V.fatigue].forEach((q, i) => {
+      const y = V.y + i * (V.height + V.gap), X = V.x + B.side, w = wide - 2 * B.side, Y = y + B.at, fill = (l, n) => { const g = c.createLinearGradient(0, Y, 0, Y + B.height); l.forEach((s, j) => g.addColorStop(j / (l.length - 1), s)); c.fillStyle = g; c.fillRect(X, Y, n, B.height); };
+      this.plate(c, V.x, y, wide, V.height); this.text(c, q.name, V.x + V.pad, y + V.textAt, V.text, 'cream', 600); this.text(c, `${q.now} of ${q.full}`, V.x + wide - V.pad, y + V.textAt, V.number, 'cream', 560, 'right');
       c.save(); fill(q.trough, w); fill(q.rows, w * clamp(q.now / q.full)); c.globalAlpha *= B.edgeOpacity; c.strokeStyle = this.col(B.edge); c.lineWidth = B.edgeWidth; c.strokeRect(X - .5, Y - .5, w + 1, B.height + 1); c.restore();
     });
   }
