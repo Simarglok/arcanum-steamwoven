@@ -349,7 +349,8 @@ public static class AreaMessageLayout
                 .. entry.Value.Length == 0 ? Array.Empty<AreaMessageText>() : [new(Title, AreaMessageFont.Text, entry.Value, false, true, AreaMessageColour.Red)]], false);
         if (entry.Kind == AreaMessageKind.SpellHint)
             return new(entry.Icon ?? Icon(entry.Kind), [new(Title, AreaMessageFont.Title, entry.Title, false), new(Second, AreaMessageFont.Text, entry.Line, false),
-                new(Second, AreaMessageFont.Text, entry.Value, false, true), new(SpellBody, AreaMessageFont.Text, entry.Detail, false)], false);
+                new(Second, AreaMessageFont.Text, entry.Value, false, true), new(SpellBody, AreaMessageFont.Text, entry.Detail, false),
+                .. Line(entry.Amount, Title, true, AreaMessageColour.Red)], false);
         // ARC-UI-035 (HK22): the item window's first part, the type icon and the name in its colour. ARC-UI-108 (OH12–OH18): then the lines of
         // 0x554F10: a weapon's speed (red, right-aligned on the title's rectangle), the second line (290, 528) and the third (290, 546) in the
         // text font, white (the third's right part right-aligned), the fourth (290, 564) red: the weight left and the hit points right.

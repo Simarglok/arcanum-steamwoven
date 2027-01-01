@@ -40,7 +40,7 @@ public partial class TerrainViewerApp
 
     /// <summary>0x550150 for <paramref name="entry"/>: the skill or spell hint is posted (shown only in the message mode and when no entry
     /// was stored in the last 3 s), the item window drawn; in a pane mode the name goes into the pane's text area.</summary>
-    private void DescribeHotkey(GameSessionOwner session, HotkeyEntry entry, bool dragged)
+    private protected void DescribeHotkey(GameSessionOwner session, HotkeyEntry entry, bool dragged)
     {
         if (!HotkeysActive || _gameBarContent is not { } content) return;
         var hover = AreaHoverDescriptions.Dispatch(entry, dragged);
@@ -57,9 +57,14 @@ public partial class TerrainViewerApp
         var data = _spellData?.Data;
         var hint = hover.Kind == AreaHotkeyHoverKind.Skill
             ? AreaHoverDescriptions.SkillHint(_skillTexts?.Texts, content.Texts, hover.Index)
-            : AreaHoverDescriptions.SpellHint(hover.Index, AreaHoverDescriptions.SpellRow(session, data, hover.Index), data, content.Texts);
+            : AreaHoverDescriptions.SpellHint(hover.Index, AreaHoverDescriptions.SpellRow(session, data, hover.Index), data, content.Texts)
+                with { Amount = SpellHintAmount(hover.Index, entry.Kind == HotkeyKind.ItemSpell ? entry.Item : null) };
         PostMessage(hint, hover.Kind == AreaHotkeyHoverKind.Skill ? "skill hint" : "spell hint", ofPointer: true);
     }
+
+    /// <summary>What the hero's spell, or that of an item he holds, does now. Only the spells of the sixteen colleges: the names of the other records leave no room for it.</summary>
+    private protected string SpellHintAmount(int spell, string? item = null) =>
+        spell is >= 0 and < Arcanum.Data.Magic.SpellRecord.CollegeSpells ? SpellAmountText.Headline(SpellCasterNow()?.ForecastAmounts(spell, item)) : string.Empty;
 
     /// <summary>The weapon's spells replaced the spells or the other way round: the old mode's name goes (0x5506C0's mode build).</summary>
     private protected void ClearMessagePaneName()
