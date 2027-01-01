@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+import re
 import shutil
 import sys
 import zipfile
@@ -44,11 +45,10 @@ def unpack(temp: Path, templates: Path) -> Path:
 
 def own_sdk(machine: Path, version: str, target: Path) -> Path:
     """The pinned SDK alone, in the folder it has on the Mac. The runner keeps several versions in one folder, of which Godot starts the newest."""
-    major = version.split(".")[0]
-    wanted = [machine / "sdk" / version, *machine.glob(f"host/fxr/{major}.*"), *machine.glob(f"shared/Microsoft.NETCore.App/{major}.*"), *machine.glob("sdk-manifests")]
-    for folder in wanted:
-        shutil.copytree(folder, target / folder.relative_to(machine), symlinks=True)
-    shutil.copy2(machine / "dotnet", target / "dotnet")
+    def others(folder: str, names: list[str]) -> set[str]:
+        keep = version if Path(folder) == machine / "sdk" else version.split(".")[0] + "."
+        return {name for name in names if re.match(r"\d+\.", name) and not name.startswith(keep)}
+    shutil.copytree(machine, target, symlinks=True, ignore=others)
     return target
 
 
