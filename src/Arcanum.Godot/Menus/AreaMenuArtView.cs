@@ -83,6 +83,9 @@ public partial class AreaMenuArtView : Control
     /// <summary>True when the art is set and <paramref name="window"/> is one this look draws.</summary>
     public bool Draws(AreaMenuWindow window) => _font is not null && AreaMenuArtLayout.Background(window) is { } art && _backgrounds.ContainsKey(art);
 
+    /// <summary>The gamepad is in hand: the light stays on the focused label. A pointer that only trembles takes the pad from nobody's hand, so it may not put the light out.</summary>
+    internal bool PadInHand { get; set; }
+
     /// <summary>Lights the focused label again after the pointer had taken the light: the gamepad is in hand.</summary>
     internal void LightFocus() { _hovered = _focus; QueueRedraw(); }
 
@@ -105,7 +108,7 @@ public partial class AreaMenuArtView : Control
         // The line of the pad came or went: a place held by the mouse is another label now.
         if (labels.Count != _labels.Count) _pressed = -1;
         (_window, _focus, _background, _labels) = (window, focus, background, labels);
-        _buttons = [.. labels.Select((label, slot) => AreaMenuArtLayout.Button(window, slot, _font.Font.Measure(label)))];
+        _buttons = [.. labels.Select((label, slot) => AreaMenuArtLayout.Button(window, slot, _font.Font.Measure(label), labels.Count))];
         if (_hovered >= _buttons.Count) _hovered = -1;
         // ARC-UI-061: a page change or a new window lets a held arrow go (no release reaches it).
         if (opened || controls.Count != _controls.Count) { _arrowHovered = -1; _arrowHeld = -1; }
@@ -351,8 +354,9 @@ public partial class AreaMenuArtView : Control
         }
         if (what != NotificationMouseExit) return;
         _pointer = -1;
-        if (_hovered < 0 && _arrowHovered < 0) return;
-        _hovered = -1; _arrowHovered = -1;
+        if ((_hovered < 0 || PadInHand) && _arrowHovered < 0) return;
+        if (!PadInHand) _hovered = -1;
+        _arrowHovered = -1;
         QueueRedraw();
     }
 
@@ -371,7 +375,7 @@ public partial class AreaMenuArtView : Control
                     _pointer = over;
                     if (over >= 0) SoundRequested?.Invoke(AreaGameBarLayout.MenuHoverSound);
                 }
-                if (over == _hovered) break;
+                if (PadInHand || over == _hovered) break;
                 _hovered = over;
                 QueueRedraw();
                 break;

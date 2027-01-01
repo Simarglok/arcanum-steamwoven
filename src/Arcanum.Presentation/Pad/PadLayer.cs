@@ -141,6 +141,8 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public bool Marked { get; init; }
     /// <summary>The thing whose own picture stands before the text; empty: room for a picture is kept, null: none.</summary>
     public string? Picture { get; init; }
+    /// <summary>The picture fills the left end of the box and the sign of the button stands on a corner of it, as on a slot. The room of the picture is kept without one.</summary>
+    public bool SignOnPicture { get; init; }
     /// <summary>How many columns and rows a <see cref="PadElementKind.Grid"/> has.</summary>
     public (int Columns, int Rows) Cells { get; init; }
     /// <summary>Where all of the grid would stand, when its box is only the part in sight; null: all of it is.</summary>

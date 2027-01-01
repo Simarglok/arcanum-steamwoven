@@ -114,5 +114,10 @@ internal sealed class ViewerPadSlots(ViewerScene scene, IViewerPadSlotsPort clie
     public HotkeyItemAction? ItemAction(string item) => client.PlanOf(item)?.Action;
     public int ThrowCost => scene.Session?.QueryHeroThrowCost() ?? 0;
     public string SkillName(SkillBarButton skill) => client.SkillName((int)skill);
+    // A thing by itself, as in the bag; a skill by the icon the original's bar gives it.
+    public string PictureOf(HotkeyEntry entry) => entry.Kind switch
+    {
+        HotkeyKind.Item => entry.Item!, HotkeyKind.Skill => ViewerPadSpells.IconName(HotkeyBarRules.SkillIcon(entry.Index)), _ => ViewerPadSpells.PictureOf(entry.Index),
+    };
     public bool Prowls => scene.Session?.IsConcealed(SessionCombatant.Hero) == true;
 }

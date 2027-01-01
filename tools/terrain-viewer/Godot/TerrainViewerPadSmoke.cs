@@ -60,6 +60,7 @@ public partial class ViewerToolsApp
             var seen = await PadWindowsAsync(Require, Frames, Press);
             await PadTalkAsync(Require, Frames, Press, Mouse, Shift, Drawn);
             seen.Add(nameof(InterfaceMode.Dialog));
+            await PadTalkWindowsAsync(Require);
             await PadPagesAsync(Require, Frames, Press, Mouse, Shift, Drawn, Twice);
             await PadSpellsAsync(Require, Frames, Press, Shift, Drawn);
             await PadHudAsync(Require, Frames, Press, Mouse, Shift);
