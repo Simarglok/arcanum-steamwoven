@@ -4,7 +4,21 @@ ARC-UI-7042, [#7042](https://github.com/Simarglok/arcanum-steamwoven/issues/7042
 A game that is added to Steam by hand has no cover and no background until somebody gives it some. This page says which pictures Steam takes and how
 pictures are cut from the player's own files.
 
-**Scope:** sizes, file names and a rule. **Not ready:** nothing puts the pictures into Steam yet, and no launcher code follows the rule.
+**Scope:** sizes, file names, our own series and a rule. **Not ready:** nothing puts the pictures into Steam yet ([#7043](https://github.com/Simarglok/arcanum-steamwoven/issues/7043)), and no code follows
+the rule ([#7058](https://github.com/Simarglok/arcanum-steamwoven/issues/7058)).
+
+## The choice
+
+Owner decision 2027-01-01, relayed by the coordinator: «Я бы сейчас оставил все 4, и версию A по умолчанию - она такая же как лаунчер. Перед установкой в Steam предпросмотр и выбор в лаунчере».
+
+| Series | Idea | Where it lies |
+| --- | --- | --- |
+| A, **the default** | The inlaid town of the launcher's first page | [`assets/steam-library/inlaid-town/`](../../assets/steam-library/README.md) |
+| B | A city whose steam weaves itself into cloth in the sky | `assets/steam-library/woven-city/` |
+| C | A loom that weaves steam | `assets/steam-library/steam-loom/` |
+| D | The game's own menu frame and engine | Nowhere in the repository: [made on the device](#pictures-from-the-players-own-game) |
+
+The launcher shows all four before it adds the game to Steam, and the player chooses there (#7043).
 
 ## Sizes
 
@@ -26,7 +40,7 @@ They lie in `userdata/<user>/config/grid/` of the Steam folder. `<id>` is the nu
 | --- | --- | --- |
 | `<id>p.png` | tall cover | [steamgrid](https://github.com/boppreh/steamgrid), its README |
 | `<id>.png` | wide cover | the same |
-| `<id>_hero.png` | background | the same; `_hero` is also in the client |
+| `<id>_hero.png` | background. Ours is a JPEG, so whoever writes this file converts it | the same; `_hero` is also in the client |
 | `<id>_logo.png` | logo | the same; `_logo` is also in the client |
 | `<id>.json` | place of the logo | keys read in the client's own script; **the file name is not confirmed** |
 
@@ -37,13 +51,13 @@ None of these names was tried in a running client here. Whoever writes the files
 
 ## Pictures from the player's own game
 
-The rule is ours, the pictures are not. They are made on the player's device from the files of their own game and stay there: **never in git, in a package, in a
+This is series D. The rule is ours, the pictures are not. They are made on the player's device from the files of their own game and stay there: **never in git, in a package, in a
 release, in a pull request or in the README.** Only our name and the app icon are laid over them.
 
 | Picture | From the HD pack | Without an HD pack | Cut, in parts of the source |
 | --- | --- | --- | --- |
 | Tall cover | `main-menu-16x9.png` | `art/interface/mainmenuback.art`, 800 × 600 | Whole height, 2:3, middle at x 0.519 (0.515 without HD): the empty frame of the menu fills the cover. In it the app icon 262 wide with its middle at (286, 300), the name 344 wide at (286, 552); without HD both at x 300. The last 5 % at the right falls into the dark, so the lamp there is not cut |
-| Wide cover | `splash/splash1-16x9.png` | `art/splash/splash1.bmp`, 800 × 400 | From the upper left corner, 0.72 of the height, without 0.005 of the width at the left, where the original has a dark strip. The upper right is darkened, the name 430 wide at (672, 104) |
+| Wide cover | `splash/splash1-16x9.png` | `art/splash/splash1.bmp`, 800 × 400 | From the upper left corner, 0.72 of the height, without 0.005 of the width at the left, where the original has a dark strip. The upper right is darkened by up to 0.66, fully from x 0.60 and above y 0.32, not at all before x 0.35 and below y 0.62; the name 430 wide at (672, 104) |
 | Background | the same | the same | From 0.10 of the height; the whole width but 0.005 at each side |
 | Logo | ours | ours | Pinned at `UpperCenter`, so the engine stays free |
 
