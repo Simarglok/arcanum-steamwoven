@@ -2756,7 +2756,7 @@ python3 -B tools/local_dev/ffmpeg_build.py compare --movies FOLDER [--movies FOL
 - **Output.** `out/mac` and `out/win` are each complete: the two programs, the source archive, `COPYING.LGPLv2.1`, FFmpeg's `LICENSE.md`, `SOURCE.txt` (version, source
   archive, configure line), for Windows the two notices of the compiler's runtime, and `build.json` (version, licence, configure line, components, compiler, SHA-256 of
   the source archive and of every file). An unfinished or failed build never replaces an output. A second build from another folder gave the same bytes for all four programs (2026-12-25).
-- **Linux** (ARC-DEV-7039). The same pinned source is built on the Mac and by the job `linux-start` on GitHub's Linux, each time with that system's archive of the same Zig. The programs are linked statically
+- **Linux** (ARC-DEV-7039). The same pinned source is built on the Mac and by the job `linux-start` on GitHub's Linux, each time with that system's archive of the same Zig; both gave the same bytes (2027-01-01). The programs are linked statically
   with Zig's C library musl, so they need no library of the system at all, of no version; the check refuses a program that names one. (With glibc 2.28 as the target FFmpeg 9 does not compile: its configure finds
   `sysctl`, whose header newer glibc headers no longer have, and the source stays unmodified.) The licence texts of Zig and musl lie beside the programs. Linux has a store folder of its own digest, so a change of its pins does not build the
   other two again.

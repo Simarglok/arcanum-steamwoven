@@ -4,8 +4,8 @@
 
 .github/workflows/daily.yml runs it on the archive linux_export.py made. In a container of a clean Ubuntu, with only the libraries of LIBRARIES,
 an ordinary user unpacks the archive and starts the game on a virtual display drawn in software: a first start (the launcher's first screen),
-then a start with a game folder whose names are in capitals and that lies on another disk (launcher, main menu), and the game's own start
-check. A Debian 11, which has the C library of the Steam Runtime, opens the launcher too, without a display. artifacts/linux-start keeps the
+then a start with a game folder whose names are in capitals and that lies on another disk, and the game's own start check with it (launcher,
+Play, main menu). An Ubuntu 20.04, which has the C library of the Steam Runtime, opens the launcher too, without a display. artifacts/linux-start keeps the
 report, the game's logs and the pictures; anyone can read them, and they show only the project's own screens.
 Docs: docs/workflow/packaging.md#the-linux-package-arc-dev-7039.
 """
@@ -29,11 +29,11 @@ from tools.local_dev.linux_export import ARCHIVE, REPORT as OUT  # noqa: E402
 from tools.local_dev.windows_window import game_folder  # noqa: E402
 
 UBUNTU = "ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09"
-DEBIAN = "debian:11-slim@sha256:e5b6442dd2e9684cf5e87d8338b5968f3b348636fc0be6d7850a381e3731a2bd"
+OLDEST = "ubuntu:20.04@sha256:8feb4d8ca5354def3d8fce243717141ce31e2c428701f6682bd2fafe15388214"  # glibc 2.31, as in the Steam Runtime 3
 # What the game needs of a system, as the packages of Ubuntu 24.04 are called: every desktop has them. The display is added for the check.
 LIBRARIES = ("libgl1 libglx-mesa0 libgl1-mesa-dri libx11-6 libxcursor1 libxext6 libxi6 libxinerama1 libxrandr2 libxrender1 libxkbcommon0 "
              "libfontconfig1 libstdc++6 libssl3t64").split()
-DEBIAN_LIBRARIES = "libfontconfig1 libstdc++6 libssl1.1".split()  # without a display
+OLDEST_LIBRARIES = "libfontconfig1 libstdc++6 libssl1.1".split()  # without a display
 DISPLAY = ["xvfb"]
 PLAYER, HOME = "1000:1000", "/home/player"
 GAME = f"{HOME}/{linux_package.NAME}"
@@ -45,8 +45,8 @@ LAUNCHER_OPEN, LAUNCHER_READY = "ARC-UI-014 launcher open reason=", "folder=Read
 MENU_OPEN, START_CHECK = "ARC-UI-011 main menu open", "ARC-DEV-4710 start check launcher PASS"
 SOFTWARE = re.compile(r"^OpenGL API .*llvmpipe", re.MULTILINE)
 BROKEN = re.compile(r"Unhandled exception|handle_crash|^\s*at Arcanum\.|DllNotFoundException|cannot open shared object", re.MULTILINE)
-# Starts the game and ends this one child as a desktop does, when the check makes the stop file or the time is up.
-START = ('"{program}" {arguments} & child=$!; left={seconds}; while [ ! -e "{stop}" ] && [ "$left" -gt 0 ] && [ -d "/proc/$child" ]; do sleep 1; left=$((left - 1)); done; '
+# Starts the game, its log written line by line, and ends this one child as a desktop does, when the check makes the stop file or the time is up.
+START = ('stdbuf -oL "{program}" {arguments} & child=$!; left={seconds}; while [ ! -e "{stop}" ] && [ "$left" -gt 0 ] && [ -d "/proc/$child" ]; do sleep 1; left=$((left - 1)); done; '
          'kill -TERM "$child" 2>/dev/null; wait "$child"')
 PASS = "linux_start: PASS"  # github_tests.py looks for it in the job's log
 
@@ -160,21 +160,22 @@ class Check:
         self.failed |= not good
         self.say(f"{'ok  ' if good else 'FAIL'} {what}")
 
-    def start(self, box: Box, name: str, wanted: str, arguments: str = "", shot: bool = True, **variables: str) -> str:
+    def start(self, box: Box, name: str, wanted: str, arguments: str = "", shot: bool = True, ends: bool = False, **variables: str) -> str:
         """Starts the game until its log says `wanted`, photographs the screen, and has it ended; gives the log."""
         log = self.work / f"{name}.log"
         script = START.format(program=f"{GAME}/{linux_package.EXECUTABLE}", arguments=arguments, stop=f"/shared/stop-{name}", seconds=START_SECONDS + 15)
         with log.open("wb") as output:
             process = subprocess.Popen(box.player(script, **variables), stdout=output, stderr=subprocess.STDOUT)
             end = time.monotonic() + START_SECONDS
-            while (found := wanted not in log.read_text(encoding="utf-8", errors="replace")) and process.poll() is None and time.monotonic() < end:
+            while (missing := wanted not in log.read_text(encoding="utf-8", errors="replace")) and process.poll() is None and time.monotonic() < end:
                 time.sleep(0.5)
-            if not found and shot:
+            if shot and not missing:
                 time.sleep(SHOW_SECONDS)
                 width, height, pixels = picture((self.shared / "Xvfb_screen0").read_bytes())
                 (OUT / f"{name}.png").write_bytes(png(width, height, pixels))
                 self.expect((width, height) == SCREEN and drawn(pixels), f"{name}: the screen shows a picture ({name}.png)")
-            self.expect(not shot or process.poll() is None, f"{name}: the game goes on running")
+            if not ends:
+                self.expect(process.poll() is None, f"{name}: the game goes on running")
             (self.shared / f"stop-{name}").touch()
             code = process.wait(START_SECONDS + 30)
         text = log.read_text(encoding="utf-8", errors="replace")
@@ -216,20 +217,21 @@ class Check:
         game_folder(source)
         for path in sorted(source.rglob("*"), key=lambda one: -len(one.parts)):
             path.rename(path.with_name(path.name.upper()))
-        settings = {"schema": 1, "gameRoot": f"{OTHER_DISK}/ARCANUM", "gameSource": "other", "showAtStart": False}
+        settings = {"schema": 1, "gameRoot": f"{OTHER_DISK}/ARCANUM", "gameSource": "other", "showAtStart": True}
         (self.shared / "arcanum.cfg").write_text("launcher=" + json.dumps(settings) + "\n", encoding="utf-8")
         run(box.player(f'cp -r /shared/synthetic "{OTHER_DISK}/ARCANUM" && mkdir -p "{DATA_HOME}/{USER}" && cp /shared/arcanum.cfg "{DATA_HOME}/{USER}/"'), 60)
         others = self.files(box, f"{OTHER_DISK}/ARCANUM")
         text = self.start(box, "launcher", LAUNCHER_OPEN, XDG_DATA_HOME=DATA_HOME)
         self.expect(LAUNCHER_READY in text, "the launcher takes a game folder in capitals on another disk")
-        self.start(box, "main-menu", MENU_OPEN, XDG_DATA_HOME=DATA_HOME)
-        check = self.start(box, "start-check", START_CHECK, "-- --native-smoke", shot=False, LAUNCHER_SETTINGS_TEST_PATH=f"{DATA_HOME}/{USER}/arcanum.cfg", XDG_DATA_HOME=DATA_HOME)
+        # Its later parts need the texts and the map of the original, so the game ends it as failed behind the menu.
+        check = self.start(box, "start-check", MENU_OPEN, "-- --native-smoke", shot=False, ends=True, LAUNCHER_SETTINGS_TEST_PATH=f"{DATA_HOME}/{USER}/arcanum.cfg", XDG_DATA_HOME=DATA_HOME)
+        self.expect(START_CHECK in check, "the start check's launcher part passed: the folder was found and Play started the game")
         self.expect("user=" + DATA_HOME in check, "the user folder follows XDG_DATA_HOME")
         self.expect(self.files(box, f"{OTHER_DISK}/ARCANUM") == others, "the game folder is only read")
         self.expect(self.files(box, GAME) == before, "nothing is written beside the program")
 
-    def debian(self, box: Box) -> None:
-        box.install(DEBIAN_LIBRARIES)
+    def oldest(self, box: Box) -> None:
+        box.install(OLDEST_LIBRARIES)
         box.unpack()
         self.start(box, "c-library-2.31", LAUNCHER_OPEN, "--headless", shot=False)
 
@@ -255,7 +257,7 @@ def main() -> int:
         boxes: list[Box] = []
         try:
             check.content()
-            for image, part in ((UBUNTU, check.ubuntu), (DEBIAN, check.debian)):
+            for image, part in ((UBUNTU, check.ubuntu), (OLDEST, check.oldest)):
                 check.say(f"in {image}")
                 boxes.append(Box(image, check.shared))
                 part(boxes[-1])
