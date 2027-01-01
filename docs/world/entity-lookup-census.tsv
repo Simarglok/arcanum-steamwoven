@@ -52,6 +52,7 @@ src/Arcanum.Session/Items/GameSessionNpcCarry.cs	NpcCarryMap	actor-seed	1	right	
 src/Arcanum.Session/Items/GameSessionNpcPickup.cs	PickUpByNpcMove	actor-seed	1	never	the item on the ground of the map; the NPC itself is found by identity
 src/Arcanum.Session/Items/GameSessionNpcTransfer.cs	HostAnswersHolderScript	actor-seed	1	right	an unlisted holder is asked of the script host by identity
 src/Arcanum.Session/GameSessionOwner.cs	AttachWindowHolder	actor-seed	1	right	adds the holder to the seed of its own map
+src/Arcanum.Session/GameSessionOwner.cs	GiveToPc	actor-seed	1	never	the substitute container of the NPC, a container of the map; the NPC itself is found by NpcHolderSeed
 src/Arcanum.Session/GameSessionOwner.cs	Loot	actor-seed	1	right	the container of the map; a body is found by NpcHolderSeed
 src/Arcanum.Session/GameSessionOwner.cs	Loot	record-of-map	1	right	asked under the home map NpcHolderSeed found
 src/Arcanum.Session/GameSessionOwner.cs	PickUp	actor-seed	1	never	an item on the ground of the map
