@@ -28,7 +28,10 @@ public sealed partial class QuestWorld
             if (failure != GameSessionFailure.None) world.Note(new("companions-record-refused", reason, failure.ToString()));
         }
         public bool RunStep(ChangeOfPlaceStep step, Arcanum.Scripting.Scr.ScrTeleportFade? fade) => true;
-        public void CarrySpellRuns(SessionMoveList moveList) { }
+        public void CarrySpellRuns(SessionMoveList moveList)
+        {
+            if (world._spellsAsked) world.SpellCaster.EndRunsLeavingMap(moveList.Travelling);
+        }
         public ChangeOfPlaceReadiness ReadyDestination(ChangeOfPlaceRequest request, SessionMapId destination, SessionMoveList moveList) =>
             ready?.Invoke(request, destination, moveList) ?? ChangeOfPlaceReadiness.Ready;
         public void Log(string line) { }

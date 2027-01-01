@@ -42,7 +42,7 @@ public sealed class SessionSpellRunListTests
         public int Direction(SpellLocation from, SpellLocation to) => 0;
         public IReadOnlyList<SpellTargetObject> Party(SpellTargetObject source) => [];
         public SpellLineOfFire LineOfFire(SpellObjectFacts parent, SpellLocation tile) => new(0, null);
-        public SpellCastCritter? Critter(string entity) => entity is Npc or Near or Far ? new(SessionCritterCombat.From(entity, AttackStateTests.Npc(Thinker())).Combat!, 0, 0, 0, 0, 0) : null;
+        public SpellCastCritter? Critter(string entity) => entity is Npc || entity is Near or Far && !Gone ? new(SessionCritterCombat.From(entity, AttackStateTests.Npc(Thinker())).Combat!, 0, 0, 0, 0, 0) : null;
 
         private static int[] Thinker() { var stats = AttackStateTests.Stats(); stats[4] = 10; return stats; }
         public CombatWeapon WieldedWeapon(string entity) => CombatWeapon.Unarmed();
@@ -66,14 +66,14 @@ public sealed class SessionSpellRunListTests
             DisallowedCasterSpellFlags = 0, DisallowedTargetSpellFlags = 0, DisallowedTargetCritterFlags = 0, CancelsSpellFlags = 0, SpellFlagsSet = 0,
             Areas = [new(ListBit | 0x10000054UL, 0, 0, 9, -1), new(ListBit, 0, 0, 0, -1), new(ListBit, 0, 0, 0, -1), new(0, 0, 0, 0, -1), new(0, 0, 0, 0, -1)] });
 
-    private static (GameSessionOwner Owner, SessionSpellCaster Caster, Map Map) Setup()
+    private static (GameSessionOwner Owner, SessionSpellCaster Caster, Map Map) Setup(EffectChange? change = null)
     {
         var owner = HeroStateTests.CreateWith(HeroStateTests.HalfElf());
         var map = new Map(owner);
         var record = Congeal();
         var caster = new SessionSpellCaster(owner, n => n == Number ? record : null, map, new Events())
         {
-            EffectDefinitions = n => n == Effect ? new SessionEffectDefinition(Effect, [new EffectChange(EffectAttributeKind.Stat, 11, EffectChangeOperator.Add, -5)]) : null,
+            EffectDefinitions = n => n == Effect ? new SessionEffectDefinition(Effect, [change ?? new EffectChange(EffectAttributeKind.Stat, 11, EffectChangeOperator.Add, -5)]) : null,
         };
         return (owner, caster, map);
     }
@@ -120,16 +120,48 @@ public sealed class SessionSpellRunListTests
     }
 
     [TestMethod]
-    public void A_stored_list_is_never_rebuilt_even_when_its_objects_are_gone_from_the_map()
+    public void The_end_reaches_the_listed_critters_outside_of_the_loaded_window()
     {
         var (owner, caster, map) = Setup();
         using var _ = owner;
         var run = Cast(owner, caster);
         map.Gone = true;
         caster.Act(new(SessionSpellRunActionKind.Interrupt, run));
-        Assert.IsNull(owner.QuerySpellRuns()[run], "the END ran with no listed object on the map");
+        Assert.IsNull(owner.QuerySpellRuns()[run], "the END ran with no listed object in the window");
         map.Gone = false;
-        Assert.AreEqual((1, 1), (Count(owner, Near), Count(owner, Far)), "nothing was gathered anew and nothing took the effect off the objects that were away");
+        Assert.AreEqual((0, 0), (Count(owner, Near), Count(owner, Far)), "the effect is off both by the lists the session holds");
+    }
+
+    [TestMethod]
+    public void An_effect_on_a_maximum_stays_on_a_critter_outside_of_the_window_and_the_log_says_so()
+    {
+        var (owner, caster, map) = Setup(new EffectChange(EffectAttributeKind.Special, 0, EffectChangeOperator.Add, 5));
+        using var _ = owner;
+        var run = Cast(owner, caster);
+        Assert.AreEqual((1, 1), (Count(owner, Near), Count(owner, Far)), string.Join(" | ", caster.Log.Select(e => $"{e.Kind}:{e.Value}:{e.Object}:{e.Detail}")));
+        map.Gone = true;
+        caster.Act(new(SessionSpellRunActionKind.Interrupt, run));
+        map.Gone = false;
+        Assert.AreEqual((1, 1), (Count(owner, Near), Count(owner, Far)), "a change of the maximum moves the damage, which needs the critter's facts");
+        Assert.AreEqual(2, caster.Log.Count(e => e.Kind == SpellCastEventKind.EffectNotSaved), string.Join(" | ", caster.Log.Select(e => $"{e.Kind}:{e.Value}:{e.Object}:{e.Detail}")));
+    }
+
+    [TestMethod]
+    public void The_heros_change_of_map_ends_the_run_when_a_listed_critter_stays_and_takes_the_effect_off()
+    {
+        foreach (var gone in new[] { false, true })
+        {
+            var (owner, caster, map) = Setup();
+            using var _ = owner;
+            var run = Cast(owner, caster);
+            Assert.AreEqual(0, caster.EndRunsLeavingMap([Npc, Near, Far]).Count, "all its objects travel");
+            Assert.AreEqual((1, 1), (Count(owner, Near), Count(owner, Far)));
+            map.Gone = gone;
+            CollectionAssert.AreEqual(new[] { run }, caster.EndRunsLeavingMap([Npc, Near]).ToArray(), "one listed critter stays");
+            map.Gone = false;
+            Assert.IsNull(owner.QuerySpellRuns()[run]);
+            Assert.AreEqual((0, 0), (Count(owner, Near), Count(owner, Far)), "the one who travels loses it as well");
+        }
     }
 
     [TestMethod]

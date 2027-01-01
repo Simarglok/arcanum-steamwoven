@@ -13,6 +13,9 @@ namespace Arcanum.Session.Tests;
 public sealed class SessionSpellCasterTravelTests
 {
     private const string Target = "oid:target", Stays = "oid:stays";
+    // Items: in the follower's inventory, in the stranger's, on the ground, in a container.
+    private const string Carried = "oid:carried", Kept = "oid:kept", Lying = "oid:lying", Boxed = "oid:boxed";
+    private const int ItemType = 5;
     private const string Hero = SessionSpellCaster.Hero;
     private const int DispelNumber = 94, PlainNumber = 95, TechnologyNumber = 96;
     private static readonly SpellLocation HeroTile = new(5, 5), TargetTile = new(8, 5);
@@ -23,6 +26,7 @@ public sealed class SessionSpellCasterTravelTests
         {
             Hero => new(id, SpellTargetObject.Pc, HeroTile, HitPoints: owner.QueryHeroLife()!.Status.HitPoints),
             Target or Stays => new(id, SpellTargetObject.Npc, TargetTile, HitPoints: 5),
+            Carried or Kept or Lying or Boxed => new(id, ItemType, TargetTile, HitPoints: 5),
             _ => null,
         };
         public IReadOnlyList<SpellTargetObject> ObjectsInSquare(SpellLocation centre, int radius, int typeMask) => [];
@@ -123,5 +127,21 @@ public sealed class SessionSpellCasterTravelTests
         var run = Idle(owner, caster, PlainNumber, Hero, Hero, Target);
         Assert.AreEqual(0, caster.EndRunsLeavingMap([Target]).Count);
         Assert.IsNotNull(owner.QuerySpellRuns()[run]);
+    }
+
+    [TestMethod]
+    public void A_run_on_an_item_goes_only_with_a_traveller_who_holds_the_item()
+    {
+        var (owner, caster) = Session();
+        using var _ = owner;
+        var item = new SessionItemFacts(new(SessionItemType.Food, 1000, 1, 30001), 1, 0, 0, null, []);
+        Assert.AreEqual(GameSessionFailure.None, owner.AttachMapInventory(owner.QueryActor().Map, new(
+            [new(Target, SessionHolderKind.Npc, false, false, [], [Carried]), new(Stays, SessionHolderKind.Npc, false, false, [], [Kept]), new("oid:box", SessionHolderKind.Container, false, false, [], [Boxed])],
+            [new(Carried, item, null), new(Kept, item, null), new(Boxed, item, null), new(Lying, item, new CellCoord(8, 5))])).Failure);
+        int On(string target) => Idle(owner, caster, PlainNumber, Hero, Hero, target);
+        var (carried, kept, lying, boxed) = (On(Carried), On(Kept), On(Lying), On(Boxed));
+        CollectionAssert.AreEqual(new[] { kept, lying, boxed }, caster.EndRunsLeavingMap([Target]).ToArray(), "the caster travels, the items do not");
+        Assert.IsNotNull(owner.QuerySpellRuns()[carried], "the follower's item travels");
+        CollectionAssert.AreEqual(new[] { carried }, caster.EndRunsLeavingMap([]).ToArray(), "and stays with a follower who stays");
     }
 }

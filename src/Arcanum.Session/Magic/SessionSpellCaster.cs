@@ -527,7 +527,7 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
     {
         ArgumentNullException.ThrowIfNull(run);
         if (_records(run.Spell)?.Component(run.Action, component) is not { } c) return new(false, target);
-        var context = Context(run, c.Area) with { Candidate = target.Object is { } o ? _map.Object(o.Id) : null, CandidateTile = target.Tile };
+        var context = Context(run, c.Area) with { Candidate = target.Object is { } o ? _map.Object(o.Id) ?? OutOfWindow(run, o) : null, CandidateTile = target.Tile };
         if (!SpellTargetRules.Test(context, _map, Profile).Passes) return new(false, target, c.ItemTriggers);
         var (aimed, tile) = SpellTargetRules.ReAim(c.ApplyTargets, context.Candidate, target.Tile, context.Self, context.Source, context.Summoned, run.TargetTile,
             context.Target);
@@ -1477,7 +1477,7 @@ public sealed partial class SessionSpellCaster : ISpellRunHost, ISpellDamageWorl
         var origin = source?.Location ?? run.StartLocation;
         return new(area, self, source, origin, Target: run.Target is { } t ? _map.Object(t.Id) : null, TargetTile: run.TargetTile,
             Other: run.Other is { } o ? _map.Object(o.Id) : null, Summoned: LastSummoned, SummonedList: SummonedOf(run),
-            RunList: run.ObjectList.Items.Select(o => _map.Object(o.Id)).OfType<SpellTargetObject>().ToArray());
+            RunList: run.ObjectList.Items.Select(o => _map.Object(o.Id) ?? OutOfWindow(run, o)).OfType<SpellTargetObject>().ToArray());
     }
 
     /// <summary>The session's life target of a critter (the hero, or an NPC of the map), or null.</summary>
