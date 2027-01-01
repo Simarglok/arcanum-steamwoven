@@ -479,6 +479,8 @@ def data_report(output: Path, environ: dict[str, str], runner: Runner) -> None:
     step, logs = data_report_step(), output / "logs" / "daily"
     log = logs / f"{step.name}.log"
     try:
+        if logs.is_symlink():
+            raise OSError(f"{logs} is a link")
         logs.mkdir(parents=True, exist_ok=True)
         code = runner(step.command, package.ROOT, dict(environ), log, step.minutes)
         lines = log.read_text(encoding="utf-8", errors="replace").splitlines() if log.is_file() else []
@@ -823,7 +825,10 @@ def run(args: argparse.Namespace) -> int:
         sys.stdout.write(launchd_plist(package.main_checkout(), dict(os.environ)).decode("utf-8"))
         return PASS
 
+    stops: list[int] = []
+
     def stopped(number: int, _frame: object) -> None:
+        stops.append(number)
         for other in (signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):  # once: a second stop must not cut the cleanup short
             signal.signal(other, signal.SIG_IGN)
         raise package.PackageError(f"stopped by signal {number}")
@@ -837,14 +842,13 @@ def run(args: argparse.Namespace) -> int:
         try:
             output = root / "artifacts" / "packages"
             try:
-                code = daily(root=root, output=output, fetch=not args.no_fetch, force=args.force, keep_work=args.keep_work, dry_run=args.dry_run)
-            except package.PackageError as error:  # such as a fetch without a network: the disk fills all the same
-                if not args.dry_run and not str(error).startswith("stopped by signal"):
-                    data_report(output, dict(os.environ), run_logged)
+                return daily(root=root, output=output, fetch=not args.no_fetch, force=args.force, keep_work=args.keep_work, dry_run=args.dry_run)
+            except KeyboardInterrupt:
+                stops.append(signal.SIGINT)
                 raise
-            if not args.dry_run:
-                data_report(output, dict(os.environ), run_logged)
-            return code
+            finally:  # also after a day that could not start, such as one without a network: the disk fills all the same
+                if not args.dry_run and not stops:
+                    data_report(output, dict(os.environ), run_logged)
         finally:
             if handle is not None:
                 os.close(handle)

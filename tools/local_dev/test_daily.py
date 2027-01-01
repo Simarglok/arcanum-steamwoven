@@ -1069,15 +1069,47 @@ class DataReportTests(unittest.TestCase):
             if dry_run:
                 os.close(handle)
 
-    def test_a_day_that_could_not_start_makes_the_report_and_a_stopped_one_does_not(self) -> None:
+    def day(self, work: Callable[..., int]) -> tuple[int, int]:
+        """(exit code, how many reports were made) of a run whose build is `work`."""
         args = mock.Mock(print_launchd=False, no_fetch=False, force=False, keep_work=False, dry_run=False)
-        for message, count in (("git fetch: no network", 1), ("stopped by signal 15", 0)):
-            handle = os.open(os.devnull, os.O_RDONLY)
+        handle = os.open(os.devnull, os.O_RDONLY)
+        before = {number: signal.getsignal(number) for number in daily.STOP_SIGNALS}
+        try:
             with mock.patch.object(daily.package, "main_checkout", return_value=self.root), mock.patch.object(daily, "lock", return_value=handle), \
-                    mock.patch.object(daily, "daily", side_effect=package.PackageError(message)), mock.patch.object(daily, "data_report") as made, \
-                    mock.patch.object(daily.signal, "signal"), mock.patch("sys.stderr"):
-                self.assertEqual(daily.run(args), daily.FAIL)
-            self.assertEqual(made.call_count, count)
+                    mock.patch.object(daily, "daily", side_effect=work), mock.patch.object(daily, "data_report") as made, mock.patch("sys.stderr"):
+                return daily.run(args), made.call_count
+        finally:
+            for number, handler in before.items():
+                signal.signal(number, handler)
+
+    def test_a_day_that_could_not_start_makes_the_report(self) -> None:
+        self.assertEqual(self.day(mock.Mock(side_effect=package.PackageError("git fetch: no network"))), (daily.FAIL, 1))
+
+    def test_a_stopped_day_makes_none_whether_the_build_caught_the_stop_or_not(self) -> None:
+        def caught(**_options) -> int:
+            try:
+                signal.raise_signal(signal.SIGTERM)
+            except package.PackageError:
+                return daily.FAIL
+            return daily.PASS
+
+        def raised(**_options) -> int:
+            signal.raise_signal(signal.SIGTERM)
+            return daily.PASS
+        for work in (caught, raised):
+            self.assertEqual(self.day(work), (daily.FAIL, 0))
+
+    def test_a_link_in_place_of_the_logs_is_not_written_through(self) -> None:
+        target = self.root / "elsewhere"
+        target.mkdir()
+        self.report.parent.parent.mkdir(parents=True)
+        self.report.parent.symlink_to(target)
+        runner = mock.Mock()
+        with redirect_stdout(io.StringIO()) as out:
+            daily.data_report(self.output, {}, runner)
+        runner.assert_not_called()
+        self.assertIn("is a link", out.getvalue())
+        self.assertEqual([], list(target.iterdir()))
 
 
 if __name__ == "__main__":
