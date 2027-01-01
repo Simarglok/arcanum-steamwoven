@@ -7,7 +7,7 @@ What Arcanum Steamwoven uses that others made: where it comes from, under which 
 - The [MIT licence](https://github.com/Simarglok/arcanum-steamwoven/blob/main/LICENSE) covers **only the project's own code and documentation**.
 - A product of others stays under its own licence, also when its file lies in this repository or in a package. The project's MIT licence gives no rights to it.
 - A product that is free only for non-commercial use is marked **NON-COMMERCIAL ONLY** in the column "Limits". Whoever uses the project commercially has to remove such a product or get a licence for it. Today these are the three fonts [only on the player's machine](#only-on-the-players-machine).
-- *Arcanum: Of Steamworks and Magick Obscura* and its files belong to their owners. The player brings their own copy; apart from the [app icon](#pictures) nothing made from the game is in the repository or in a package.
+- *Arcanum: Of Steamworks and Magick Obscura* and its files belong to their owners. The player brings their own copy; apart from the [app icon](#pictures) nothing made from the game is in a package, and apart from it and the [frames in the README](assets/readme/README.md) nothing made from the game is in the repository.
 
 The full licence texts for what a package ships (Godot and everything compiled into it, .NET, SharpZipLib, the fonts) are in its folder `licences`, FFmpeg's in its folder `ffmpeg`.
 
