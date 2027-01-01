@@ -189,7 +189,7 @@ public sealed partial class GameSessionOwner
                     if (following.Standing != CompanionStanding.Free) _followerFlags.Leave(entity, SessionSpellCaster.Hero);
                     if (following.WaitBit) CancelWaitTimers(entity);
                 }
-                // ARC-DEV-371: the flags written on it (the encounter flag every script-made critter carries) go with it, so a long run of created critters does not fill the written-flags bound; its other state records stay (E1-c1).
+                // ARC-DEV-371: the flags written on it (the encounter flag every script-made critter carries) go with it, so a long run of created critters does not fill the written-flags bound; its other state records stay (E1-c1) but for those below.
                 DropObjectFlags(entity);
                 // ARC-MAGIC-5751: so do the alignment every critter the hero summons is written and the place every encounter creature is, and a recorded home (the map-change budget).
                 foreach (var key in new[] { MapChangeKey.ForEntity(entity, SessionCritterIndexedWrites.StatProperty(ScriptStatAlignment)), SessionNpcPlacement.Key(entity),
