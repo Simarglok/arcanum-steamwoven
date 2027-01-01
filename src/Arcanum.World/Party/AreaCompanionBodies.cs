@@ -22,6 +22,8 @@ public interface ICompanionBodiesLive
     IReadOnlySet<CellCoord>? KnownTraps(AreaChart chart);
     /// <summary>The burning cells of the chart the companion keeps out of (<see cref="AreaPcOverlay.Fires"/>).</summary>
     IReadOnlySet<CellCoord>? Fires(AreaChart chart, string entity);
+    /// <summary>The light of the chart's cells when the companion keeps to the dark (<see cref="AreaPcOverlay.WayLight"/>).</summary>
+    Func<CellCoord, int>? WayLight(AreaChart chart, string entity);
     /// <summary>ARC-WORLD-075: whether a T0 critter record is dead now (outside combat mode they walk through living critters; the dead are not checked on a goal or a segment end).</summary>
     bool CritterDead(AreaObjectKey key);
     /// <summary>ARC-WORLD-115: the AI host holds this companion while it fights: it walks only the host's steps.</summary>
@@ -215,6 +217,7 @@ public sealed class AreaCompanionBodies(ICompanionBodiesLive live)
         var chart = grid.Chart;
         group.KnownTraps = () => live.KnownTraps(chart);
         group.Fires = entity => live.Fires(chart, entity);
+        group.WayLight = entity => live.WayLight(chart, entity);
         group.Dead = live.CritterDead;
         group.HeldByAi = live.HeldByAi;
         group.HoldOf = live.HoldOf;

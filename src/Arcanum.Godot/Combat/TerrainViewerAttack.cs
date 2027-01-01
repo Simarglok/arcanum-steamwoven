@@ -396,6 +396,8 @@ public partial class TerrainViewerApp
         public AreaCompanionGroup? Companions => app._areaCompanions;
         public AreaCombatHost? Combat => app._combatHost;
         public Func<int, SessionSummonPrototype?>? CreatedPrototypes => app._createdPrototypeRead is null ? null : app._summonPrototypeOf ??= app.SummonPrototypeOf;
+        public Func<CellCoord, int> CellLights() => app.AreaCellLightLevels();
+        public Arcanum.Simulation.Combat.SkillTraining ProwlingTraining(string entity) => app.ProwlingTrainingOf(entity);
     }
     private Func<int, SessionSummonPrototype?>? _summonPrototypeOf;
 
@@ -958,6 +960,10 @@ public partial class TerrainViewerApp
             ShowFollowerRewields(applied);
         }
     }
+
+    // The prowling training of an NPC by its own sheet (0x4C60C0, skill 6); none reads as untrained.
+    private Arcanum.Simulation.Combat.SkillTraining ProwlingTrainingOf(string entity) => _areaSession is { } session && AreaFollowerSheet(entity) is { } sheet
+        ? session.QueryNpcSkills(sheet.Loaded, sheet.Modifiers)[Arcanum.Simulation.Skills.Skill.Prowling].Training : Arcanum.Simulation.Combat.SkillTraining.None;
 
     // An NPC's loaded sheet and effects by identity (ARC-DEV-076, MIG3: the resolver's record, wherever it stands), or null without a record.
     private (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)? AreaFollowerSheet(string entity) =>

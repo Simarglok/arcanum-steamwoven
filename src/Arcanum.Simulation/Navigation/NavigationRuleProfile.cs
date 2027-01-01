@@ -167,9 +167,16 @@ public sealed record NavigationRuleProfile
     /// </summary>
     public bool OtherLeafStaysShut { get; init; }
 
+    /// <summary>
+    /// The flag that keeps a hidden walker without prowling training to the dark leaves out the original's straight line, and the flags of a straight walk forbid the search. So such a hero gets no way at all from the first repeat of
+    /// a held button on and toward a place no way leads to, and a flight has no straight line either. Original keeps it; in Steamwoven the straight line goes as for anyone else. The owner's rule for doubtful behaviour of
+    /// 2026-12-27. Read at each plan; a stick, which the original does not have, walks in both (ledger R6995-3, 0x426560 and 0x41F3C0).
+    /// </summary>
+    public bool HiddenWalkerHasNoStraightLine { get; init; }
+
     public static readonly NavigationRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
-    public static readonly NavigationRuleProfile Original = new() { Name = "original", CalmNpcJumpsWindows = true, FollowWaitsForAiPass = true, FollowRunEndsBesideLeader = true, RangeTestPassesLockedDoors = true, HeroRangeTestRefusesBlockedGround = true, FollowerAlwaysRuns = true, OffCentreFlightStepsBack = true, OffCentreWalkLosesClick = true, RetargetWalksOneMoreTile = true, FastWalkIsOneJump = true, FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true, PlannedStepPassesNewPieces = true, BrokenPieceStillBlocks = true, OverloadedRunnerRunsOn = true, TileUseWalks = true, HeldPressSpringsNoticedTrap = true, OtherLeafStaysShut = true };
+    public static readonly NavigationRuleProfile Original = new() { Name = "original", HiddenWalkerHasNoStraightLine = true, CalmNpcJumpsWindows = true, FollowWaitsForAiPass = true, FollowRunEndsBesideLeader = true, RangeTestPassesLockedDoors = true, HeroRangeTestRefusesBlockedGround = true, FollowerAlwaysRuns = true, OffCentreFlightStepsBack = true, OffCentreWalkLosesClick = true, RetargetWalksOneMoreTile = true, FastWalkIsOneJump = true, FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true, PlannedStepPassesNewPieces = true, BrokenPieceStillBlocks = true, OverloadedRunnerRunsOn = true, TileUseWalks = true, HeldPressSpringsNoticedTrap = true, OtherLeafStaysShut = true };
 
     public static IReadOnlyList<NavigationRuleProfile> All { get; } = new[] { Steamwoven, Original };
 

@@ -4,6 +4,7 @@ using Arcanum.Data.Terrain;
 using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Clock;
+using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using Godot;
 
@@ -82,7 +83,7 @@ public partial class TerrainViewerApp
 
     private void StopAreaAmbient()
     {
-        _areaAmbient = null; _frameTap = null;
+        _areaAmbient = null; _frameTap = null; _cellLights = null;
         _canvas?.SetAreaAmbient(null); BindAreaAmbientPalette();
     }
 
@@ -247,7 +248,7 @@ public partial class TerrainViewerApp
         // A map without lighting inputs is drawn unlit; the driver never stays bound to the other map.
         if (_readyArea?.Lighting is not { } lighting) { StopAreaAmbient(); GD.Print("ARC-RENDER-012 lighting-map none (unlit)"); return; }
         _areaAmbient.Rebind(lighting.Source, ActiveAreaSector());
-        ResetLightAnimation();
+        ResetLightAnimation(); _cellLights = null;
         PushAreaAmbient(); BindAreaAmbientPalette();
         GD.Print("ARC-RENDER-012 lighting-map " + AreaAmbientReceipt());
     }
@@ -304,7 +305,7 @@ public partial class TerrainViewerApp
     private protected (CarriedLightSize Size, AreaLightingPlan? Lighting, bool Lit, int EyeCandy, int Npcs, IReadOnlySet<AreaObjectKey> Dark)? _carriedKey;
 
     // ARC-RENDER-5680: a map's start and a load make every object's colour anew.
-    private void ResetCarriedLight() { _carriedKey = null; _canvas?._areaHeldLight.Clear(); }
+    private void ResetCarriedLight() { _carriedKey = null; _cellLights = null; _canvas?._areaHeldLight.Clear(); }
 
     // ARC-MAGIC-1561 (ledger RM3c, IE5): the carried light of an NPC whose worn items the session recalculated (its best-items wield, a magick or tech point write): the size the recalculation
     // 0x467E80 gives (None: no light), at the NPC's T0 cell with the offsets of its row, where the AI host's step or the companion group stands it elsewhere. Read again when the session changes.
@@ -381,16 +382,39 @@ public partial class TerrainViewerApp
     {
         const int Full = Arcanum.Simulation.Combat.AttackRules.MaxLightLevel, Reach = 1024;
         if (_cellLightForSelfTest is { } fixedLevel) return fixedLevel;
-        if (_areaAmbient is not { } driver || _readyArea?.Lighting is not { Local: { } basis } lighting || LightsNow(basis, driver) is not { } local) return Full;
+        if (_areaAmbient is not { } driver || _readyArea?.Lighting is not { Local: { } basis } || LightsNow(basis, driver) is not { } local) return Full;
         // A cell the shown lighting has no tile for (a row of another map's snapshot, a body outside the loaded window) is lit by nothing here: full light.
         if (!local.HasTile(worldX, worldY)) return Full;
-        var view = local;
-        if (_canvas?.AreaActorPlacementNow is { } placement && CarriedLightSource(HeroCarriedSize(), lighting, true, gameplay: true) is { } carried)
-        {
-            var tile = Arcanum.Data.Terrain.TerrainGeometry.Project(checked((int)(worldX - local.Chart.OriginX)), checked((int)(worldY - local.Chart.OriginY)));
-            view = carried(placement, new TerrainRect(tile.X + 40 - Reach, tile.Y + 20 - Reach, 2 * Reach, 2 * Reach)) ?? local;
-        }
+        var tile = Arcanum.Data.Terrain.TerrainGeometry.Project(checked((int)(worldX - local.Chart.OriginX)), checked((int)(worldY - local.Chart.OriginY)));
+        var view = WithCarriedLights(local, new TerrainRect(tile.X + 40 - Reach, tile.Y + 20 - Reach, 2 * Reach, 2 * Reach));
         return portalRotation is { } rotation ? view.PortalLightLevel(worldX, worldY, rotation, driver.Selection.Pair) : view.LightLevel(worldX, worldY, driver.Selection.Pair);
+    }
+
+    // The lighting with the lights the creatures carry within reach, as a light-aware check reads it.
+    private AreaLocalLighting WithCarriedLights(AreaLocalLighting local, TerrainRect reach) =>
+        _canvas?.AreaActorPlacementNow is { } placement && CarriedLightSource(HeroCarriedSize(), _readyArea?.Lighting, true, gameplay: true) is { } carried ? carried(placement, reach) ?? local : local;
+
+    private protected ((ulong Frame, AreaLightingPlan Lighting, int Hour, long? X, long? Y) Key, Func<CellCoord, int> Levels)? _cellLights;
+
+    /// <summary>
+    /// <see cref="AreaCellLightLevel"/> for the many cells of a route plan: the same answers from one view over the whole lighting, each cell read once. Kept for the frame, in which the creatures' lights stand as they
+    /// were at the first plan, while the hero stays on its tile.
+    /// </summary>
+    private protected Func<CellCoord, int> AreaCellLightLevels()
+    {
+        const int Full = Arcanum.Simulation.Combat.AttackRules.MaxLightLevel;
+        if (_cellLightForSelfTest is { } fixedLevel) return _ => fixedLevel;
+        if (_areaAmbient is not { } driver || _readyArea?.Lighting is not { Local: { } basis } lighting) return static _ => Full;
+        var hero = _canvas?.AreaActorPlacementNow;
+        var key = (Engine.GetProcessFrames(), lighting, driver.Selection.Hour, hero?.MapX, hero?.MapY);
+        if (_cellLights is { } kept && kept.Key == key) return kept.Levels;
+        if (LightsNow(basis, driver) is not { } local) return static _ => Full;
+        var view = WithCarriedLights(local, new TerrainRect(int.MinValue / 2, int.MinValue / 2, int.MaxValue, int.MaxValue));
+        var pair = driver.Selection.Pair;
+        var levels = new Dictionary<CellCoord, int>();
+        int Level(CellCoord cell) => levels.TryGetValue(cell, out var known) ? known : levels[cell] = view.HasTile(cell.X, cell.Y) ? view.LightLevel(cell.X, cell.Y, pair) : Full;
+        _cellLights = (key, Level);
+        return Level;
     }
 
     /// <summary>The light level a check reads for a door or window (ledger R6385-1): of the light it is drawn with, not of its own tile.</summary>

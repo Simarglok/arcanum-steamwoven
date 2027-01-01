@@ -91,7 +91,7 @@ public static class RoutePlanner
 
     /// <summary>
     /// Steamwoven's way to a blow at <paramref name="target"/> (<see cref="Combat.CombatAnomalyProfile.BlockedAttackerStandsStill"/>): the cheapest route to a cell beside the target from which
-    /// <paramref name="strikesFrom"/> holds, at most <see cref="StrikeSteps"/> steps and never over a trap the walker knows. It goes round a fire the walker keeps out of when a way of that length is left (a fire counts as eight steps), else through it. The limit is the same wherever the walker stands, so a walker on its way
+    /// <paramref name="strikesFrom"/> holds, at most <see cref="StrikeSteps"/> steps and never over a trap the walker knows. It goes round a fire the walker keeps out of when a way of that length is left (a fire counts as eight steps), else through it. The light is not priced: the way is bounded by its steps. The limit is the same wherever the walker stands, so a walker on its way
     /// finds the rest of the same way and does not turn back. None when no such cell is reached, or when the walker stands on one.
     /// </summary>
     public static RoutePlan PlanStrike(IRouteStepSource source, CellCoord from, CellCoord target, Func<CellCoord, bool> strikesFrom, RouteLimits? limits = null)
@@ -244,6 +244,18 @@ public static class RoutePlanner
         private readonly IReadOnlySet<CellCoord>? _traps = source.KnownTraps is { Count: > 0 } traps ? traps : null;
 
         private readonly IReadOnlySet<CellCoord>? _fires = fire && source.Fires is { Count: > 0 } fires ? fires : null;
+
+        private readonly Func<CellCoord, int>? _light = source.Light;
+        private Dictionary<CellCoord, int>? _levels;
+
+        public bool KeepsToDark => _light is not null;
+
+        public int Light(CellCoord cell)
+        {
+            if (_light is null) return 0;
+            if (!(_levels ??= []).TryGetValue(cell, out var level)) _levels[cell] = level = _light(cell);
+            return level;
+        }
 
         internal bool HoldsTrap(CellCoord cell) => _traps?.Contains(cell) == true;
 

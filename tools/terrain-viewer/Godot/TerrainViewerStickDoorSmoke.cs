@@ -106,6 +106,11 @@ public partial class ViewerToolsApp
             if (conceals) PaletteProwlToggle();
             Require(session.IsConcealed(SessionCombatant.Hero), "the hero prowls: " + _prowlNotice);
             Goes("prowl", far, toward, .6);
+            // A hidden hero without training has no straight line under Original, but the stick is not the original's.
+            var ruled = session.Rules.Navigation.HiddenWalkerHasNoStraightLine ? RuleMode.Original : RuleMode.Steamwoven;
+            session.SelectRules(RuleMode.Original);
+            try { Goes("prowl under Original", far, toward, .6); }
+            finally { session.SelectRules(ruled); }
             if (conceals && session.IsConcealed(SessionCombatant.Hero)) PaletteProwlToggle();
             Goes("aslant", stand, slanting, .6);
             // The held walk slides along the wall beside the door: it must end at the door and go through, not past it.

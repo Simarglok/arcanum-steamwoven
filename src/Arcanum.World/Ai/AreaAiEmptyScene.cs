@@ -44,7 +44,7 @@ internal static class AreaAiEmptyScene
     {
         DoorWorld = () => null, ShutDoorOf = (_, _) => null, OpenRestOf = (_, _) => { }, PassagesOf = _ => null,
         Companions = () => [], Followers = null, FollowFacts = _ => null,
-        Slippery = _ => false, Removed = () => NoObjects, IsRemoved = _ => false, SwitchedOn = () => [], Pieces = () => AreaOccupancy.None.Pieces, KnownTraps = () => AreaTrapCells.None, Fires = _ => null,
+        Slippery = _ => false, Removed = () => NoObjects, IsRemoved = _ => false, SwitchedOn = () => [], Pieces = () => AreaOccupancy.None.Pieces, KnownTraps = () => AreaTrapCells.None, Fires = _ => null, WayLight = _ => null,
         // Without the table every NPC reads row values 0; without timing a step takes the live step's time.
         Parameters = null, Timing = null, BodyTiming = (_, _) => null, NpcSheet = _ => null,
         Heartbeat = (_, _) => true, CombatScript = (_, _, _) => { },

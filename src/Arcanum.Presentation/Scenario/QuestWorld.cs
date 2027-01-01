@@ -150,7 +150,7 @@ public sealed partial class QuestWorld : IDisposable
         // ARC-DEV-4765: and, as the viewer's CombatPrototype, an item with no object row (one the session made or added to an NPC) reads its prototype's fields.
         var combat = WorldAssembly.Combat(inventory, () => current.Value!.Session, prototype => current.Value?.PrototypeFieldsOfCombat(prototype));
         // ARC-SCRIPT-4325: the hero's steps are admitted against the one overlay of Arcanum.World the viewer's hero meets (companions, AI movers, switched-on and removed objects).
-        var hero = new DiagnosticGridActor { AreaOccupancy = () => current.Value?.PcOverlay.Pc(), AreaKnownTraps = () => current.Value?.PcOverlay.HeroKnownTraps(), AreaFires = () => current.Value?.PcOverlay.HeroFires(), AreaDead = key => current.Value?.PcOverlay.CritterDead(key) == true };
+        var hero = new DiagnosticGridActor { AreaOccupancy = () => current.Value?.PcOverlay.Pc(), AreaKnownTraps = () => current.Value?.PcOverlay.HeroKnownTraps(), AreaFires = () => current.Value?.PcOverlay.HeroFires(), AreaLight = () => current.Value?.PcOverlay.HeroWayLight(), AreaDead = key => current.Value?.PcOverlay.CritterDead(key) == true };
         // ARC-DEV-4551: and, as the viewer's (ARC-WORLD-073, ARC-WORLD-3897), its steps pass living critters outside combat mode.
         hero.AreaCrittersPass = () => current.Value?.Actions.InCombatMode != true;
         hero.AreaStepPassesCritters = (from, to) => current.Value?.Actions.FollowedRoute?.GivenStepPassesCritters(from, to) == true;

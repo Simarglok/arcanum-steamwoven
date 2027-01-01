@@ -33,6 +33,9 @@ public static class StealthRules
         _ => throw new ArgumentOutOfRangeException(nameof(prowling)),
     };
 
+    /// <summary>Whether a critter keeps to the dark on its way (the path request's flag 0x200, ledger LR9): it is concealed and never learned prowling.</summary>
+    public static bool KeepsToDark(bool concealed, SkillTraining prowling) => concealed && prowling == SkillTraining.None;
+
     /// <summary>The prowler's margin over one observer (AW4): <c>clamp(effectiveness − difficulty, 0, 100)</c>, where both are the
     /// shared check's for prowling with the prowler as source and the observer as target (a sight or hearing check).</summary>
     public static int Margin(int effectiveness, int difficulty) => (int)Math.Clamp((long)effectiveness - difficulty, 0, 100);

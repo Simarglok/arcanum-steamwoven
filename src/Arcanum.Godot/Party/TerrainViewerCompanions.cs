@@ -291,14 +291,14 @@ public partial class TerrainViewerApp
         public IReadOnlySet<AreaObjectKey> Removed() => app.AreaRemovedObjects();
         public IReadOnlySet<CellCoord>? KnownTraps(AreaChart chart) => app.PcOverlay.KnownTraps(chart).PcSide;
         public IReadOnlySet<CellCoord>? Fires(AreaChart chart, string entity) => app.PcOverlay.Fires(chart, entity);
+        public Func<CellCoord, int>? WayLight(AreaChart chart, string entity) => app.PcOverlay.WayLight(chart, entity);
         public bool CritterDead(AreaObjectKey key) => app.AreaCritterDeadNow(key);
         public bool HeldByAi(string entity) => app._aiHost?.Holds(entity) == true;
         public FollowHold HoldOf(string entity) => app._aiHost?.FollowHoldOf(entity) ?? FollowHold.None;
         public bool WalkGoesOn(string entity) => app._aiHost?.WalkGoesOn(entity) == true;
         public GaitPace PaceOf(string entity) => WalkPaces.Npc(app._areaSession, app._combatHost, entity);
         public GaitTiming? TimingOf(string entity, AreaObjectRecord row) => app.NpcBodyTiming(entity, row);
-        public Arcanum.Simulation.Combat.SkillTraining ProwlingTraining(string entity) => app._areaSession is { } session && app.AreaFollowerSheet(entity) is { } sheet
-            ? session.QueryNpcSkills(sheet.Loaded, sheet.Modifiers)[Arcanum.Simulation.Skills.Skill.Prowling].Training : Arcanum.Simulation.Combat.SkillTraining.None;
+        public Arcanum.Simulation.Combat.SkillTraining ProwlingTraining(string entity) => app.ProwlingTrainingOf(entity);
         public AreaOccupancy WithAiMovers(AreaOccupancy occupancy) => app.PcOverlay.ForCompanion(occupancy);
         public IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>? Passages(string entity) => app._areaPortals is { } portals && app._areaSession is { } shown ? portals.Passages(shown, entity) : null;
         public bool StepDoors(string entity, AreaStepAssessment step) => app.OpenCompanionDoors(entity, step);
