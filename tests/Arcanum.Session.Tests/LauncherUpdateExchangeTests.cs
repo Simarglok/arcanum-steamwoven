@@ -196,6 +196,21 @@ public sealed class LauncherUpdateExchangeTests
         Assert.ThrowsExactly<InvalidDataException>(() => Untar(cut.ToArray()), "cut off");
     }
 
+    [TestMethod]
+    public async Task Lists_TellLettersApartOnLinuxAlone()
+    {
+        foreach (var system in new[] { LauncherUpdateSystem.LinuxX64, LauncherUpdateSystem.WindowsX64 })
+        {
+            Write(Path.Combine(_game, "readme.txt"), "mine");
+            foreach (var name in new[] { LauncherUpdatePackage.ProgramOf(system), "README.txt" }) Write(Path.Combine(Staging, "new", name), "new");
+            await LauncherUpdateExchange.WriteListsAsync(new(LauncherUpdatePlaceStatus.Ready, system, _game, LauncherUpdatePackage.ProgramOf(system)), TestContext.CancellationToken);
+            Assert.AreEqual(system == LauncherUpdateSystem.LinuxX64 ? "" : "readme.txt\n", await File.ReadAllTextAsync(Path.Combine(Staging, "entries.txt"), TestContext.CancellationToken), system.ToString());
+            Write(Path.Combine(Staging, "new", "Saves", "x"), "theirs");
+            await Assert.ThrowsExactlyAsync<InvalidDataException>(() => LauncherUpdateExchange.WriteListsAsync(new(LauncherUpdatePlaceStatus.Ready, system, _game, LauncherUpdatePackage.ProgramOf(system)), TestContext.CancellationToken), "the player's saves, whatever the letters");
+            Directory.Delete(Staging, recursive: true);
+        }
+    }
+
     /// <summary>The package linux_export.py builds on GitHub's Linux (daily.yml, linux-start) is one this update takes. (ARC-DEV-7040)</summary>
     [TestMethod]
     [OSCondition(ConditionMode.Exclude, OperatingSystems.Windows)]

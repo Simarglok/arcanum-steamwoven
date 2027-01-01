@@ -192,7 +192,7 @@ public sealed class LauncherScreen
             GameFolderPlatformKind.MacOS => needs + "Install it with: brew install innoextract" + then,
             GameFolderPlatformKind.Windows => needs + "Install innoextract and put it on PATH." + then,
             // SteamOS lets nobody install into the system.
-            _ => "The free tool innoextract was not found. Easier without it: install your GOG copy with Heroic or Lutris and press \"Look again\". Or put innoextract (constexpr.org/innoextract) into .local/bin in your home folder.",
+            _ => "The free tool innoextract was not found. Easier without it: install your GOG copy with Heroic or Lutris and press \"Look again\". Or put innoextract (constexpr.org/innoextract) into .local/bin in your home folder and allow it to be run.",
         }, LauncherTrouble.Installer);
     }
 

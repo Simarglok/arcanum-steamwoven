@@ -129,7 +129,9 @@ public static class LauncherUpdateExchange
     internal static async Task WriteListsAsync(LauncherUpdatePlace place, CancellationToken cancel)
     {
         var staging = Path.Combine(place.Folder, StagingName);
-        var added = new DirectoryInfo(Path.Combine(staging, NewName)).EnumerateFileSystemInfos().Select(entry => entry.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var added = new DirectoryInfo(Path.Combine(staging, NewName)).EnumerateFileSystemInfos().Select(entry => entry.Name)
+            // On Linux readme.txt of the player is another file than README.txt of the package, and stays.
+            .ToHashSet(place.System == LauncherUpdateSystem.LinuxX64 ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase);
         if (added.FirstOrDefault(name => PlayersOwn.Contains(name, StringComparer.OrdinalIgnoreCase)) is { } taken) throw new InvalidDataException("the package holds " + taken);
         if (!added.Contains(place.Program)) throw new InvalidDataException("the package has no " + place.Program);
         var current = Own(place.Folder);

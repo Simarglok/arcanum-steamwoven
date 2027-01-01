@@ -12,6 +12,7 @@ Docs: docs/workflow/packaging.md#the-linux-package-arc-dev-7039.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -40,6 +41,7 @@ GAME = f"{HOME}/{linux_package.NAME}"
 OTHER_DISK, DATA_HOME = "/media/card", "/media/data"  # each a file system of its own
 USER = "Arcanum Steamwoven Game"
 SCREEN = (1280, 800)
+UPDATE_TEST, UPDATE_SECONDS = "Linux_TheBuiltPackageIsTaken", 300  # builds the test project first
 START_SECONDS, INSTALL_SECONDS, SHOW_SECONDS = 60, 180, 3.0
 LAUNCHER_OPEN, LAUNCHER_READY = "ARC-UI-014 launcher open reason=", "folder=Ready canPlay=True"
 MENU_OPEN, START_CHECK = "ARC-UI-011 main menu open", "ARC-DEV-4710 start check launcher PASS"
@@ -251,6 +253,11 @@ class Check:
         found = release_check.check_product(product, "linux", commit[1] if commit else "", release_check.Identity.of_this_machine(ROOT))
         self.expect(not found and commit is not None and [path.name for path in folder.iterdir()] == [linux_package.NAME], f"only the known files are in the archive {found or ''}".rstrip())
         self.say(linux_package.check_native(product))
+        answer = subprocess.run(["dotnet", "test", "tests/Arcanum.Session.Tests", "--nologo", "--logger", "console;verbosity=normal", "--filter", f"FullyQualifiedName~{UPDATE_TEST}"],
+                                cwd=ROOT, env={**os.environ, "ARC_LINUX_PACKAGE": str(ARCHIVE)}, capture_output=True, text=True, errors="replace", timeout=UPDATE_SECONDS, check=False)
+        (OUT / "update.txt").write_text(answer.stdout + answer.stderr, encoding="utf-8")
+        # A test that skips itself ends well too, so its own line is asked for.
+        self.expect(answer.returncode == 0 and f"Passed {UPDATE_TEST}" in answer.stdout, "the launcher's update takes the package (update.txt)")
         shutil.copyfile(product / "BUILD.txt", OUT / "BUILD.txt")
 
 
