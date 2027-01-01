@@ -55,6 +55,8 @@ public sealed record PadPreferences(bool PauseRealTime = true, PadHoldMode Holds
     public PadAnswersWait AnswersWait { get; init; } = PadAnswersWait.Quarter;
     public double AnswersWaitSeconds => AnswersWait switch { PadAnswersWait.Off => 0, PadAnswersWait.Half => .5, _ => .25 };
     public PadGaitChoice Gait { get; init; } = PadGaitChoice.Tilt;
+    /// <summary>The hero goes where the stick points, by a mix of steps, and not along the nearest of eight directions.</summary>
+    public bool AnyAngle { get; init; }
     public PadNearSlots NearSlots { get; init; } = PadNearSlots.Always;
     public PadEmptySlots EmptySlots { get; init; } = PadEmptySlots.Briefly;
     public PadTextSize TextSize { get; init; } = PadTextSize.Normal;

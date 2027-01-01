@@ -625,6 +625,7 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 - **Walk and run.** A push up to the border walks, beyond it runs: from 0.8 of the way between the deadzone and the edge, and a walk again below 0.7 (`PadGait`), at once, also [within a tile](../world/gait-runtime.md#the-stick-within-a-tile-arc-gpad-7024). The stick's speed setting does not move the border. It holds from the first push on, also when the mouse was used last.
   The option **Walk and Run** (`pad gait`: `tilt` or `switch`) makes it a switch on the left stick instead, which walks at first. It stands on the page Gamepad. The choice goes into
   the hero's held walk ([gait](../world/gait-runtime.md)); what he then does is the game's.
+- **Any angle.** The option **Stick Walks** (page Gamepad, `stick way`; 8 directions by default) lets him go [where the stick points](../world/gait-runtime.md#the-line-of-the-stick-arc-gpad-7025) instead of along the nearest of eight directions.
 - **Left stick pressed:** the skill bar's Prowling button, or the switch.
 - **Right stick:** it pans. Pressed it shows the next step of the zoom, after the last the first: the whole steps of the Steamwoven look, else 1, 2 and 4 times. Held it centres the view on the hero, as the key Home does. With Pad Holds on Toggle
   nothing is held, so it only zooms; the view goes back to the hero when he walks.

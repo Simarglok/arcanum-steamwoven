@@ -4,6 +4,7 @@ using Arcanum.Input.Godot;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Pad;
 using Arcanum.Scripting.Dialog;
+using Arcanum.Simulation.Movement;
 using Arcanum.World;
 using GamepadLab.Core;
 using Godot;
@@ -114,6 +115,15 @@ internal sealed class ViewerPad
 
     /// <summary>A pad's stick moves the hero in this frame, not the keyboard.</summary>
     internal bool StickPushed { get; private set; }
+
+    /// <summary>The line the stick keeps in this frame (the option Stick Walks, outside a round): true when it does, and then <paramref name="direction"/> is the direction he faces on it.</summary>
+    internal bool KeepsCourse(HeldStickWalk walk, DiagnosticGridActor hero, Vec2 stick, bool inRound, ref NeighborDirection? direction)
+    {
+        var keeps = direction is not null && StickPushed && !inRound && Controllers.Settings is { Choice: ControlChoice.Gamepad, Preferences.AnyAngle: true };
+        if (keeps) direction = walk.Course.Aim(stick.X, stick.Y); else walk.Course.Forget();
+        hero.KeepFacing(keeps ? walk.Course.Facing : null);
+        return keeps;
+    }
 
     /// <summary>The stick at a door.</summary>
     internal StickDoorPush Doors { get; } = new();

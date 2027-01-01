@@ -285,6 +285,7 @@ World,SectorTerrain.cs,Residency
 World,ShownCastMap.cs,Magic
 World,SizedFilter.cs,Maps
 World,StaticSceneryScenePlan.cs,Maps
+World,StickCourse.cs,Goals
 World,StickDoorPush.cs,Locks
 World,StickSilence.cs,Goals
 World,TerrainCachePolicy.cs,Rendering
