@@ -144,6 +144,9 @@ public partial class ViewerToolsApp
                         Require(walkArts.Count > 0, look + ": his walk is drawn");
                         // A foe of the case before may have struck the hero in real time meanwhile: nobody fights when the case begins, and the host sees it for a frame.
                         Calm(); Frame();
+                        // A blow begun in that frame put the hero into combat mode in real time, where no foe begins a round any more: peace is made again.
+                        for (var i = 0; i < 20 && HeroInCombatMode; i++) { Calm(); Frame(); }
+                        Require(!HeroInCombatMode, look + ": the hero is out of combat mode before the round");
                         _turnBasedSetting = true;
                         if (how == "switch") ToggleCombatMode();
                         // By sight or with a blow the foe goes over by itself and no follower knows of it yet; the alarm (the hero's attack) sets the followers on it first, so the AI host holds them when the round begins.
@@ -161,11 +164,12 @@ public partial class ViewerToolsApp
                             Frame();
                         }
                         Require(session.QueryCombatRound() is not null, $"{look}: the round began (hero at {session.QueryActor().Cell}, foe at {host.Tile(foe!)}, {session.QueryDanger(foe!)}): {host.TraceOf(foe!)?.Perform} {host.TraceOf(foe!)?.Step}");
-                        caught = Walking();
+                        // Another foe's blow on the follower may begin the round before the sight does: the hero then has its first turn (0x4B3F50), and that is not this case.
+                        caught = Walking() && (fast || how != "sight" || session.QueryCombatRound() is { Actor.IsHero: false });
                         if (how is "blow" or "alarm") break;
                     }
                     // A follower the alarm or the fight in real time already took up may have ended his step just then.
-                    Require(caught || how is "blow" or "alarm", look + ": the round caught the follower in a step");
+                    Require(caught || how is "blow" or "alarm", look + ": the round caught the follower in a step, by sight in a foe's turn");
                     if (capture is { Length: > 0 } && lines.Count + failed.Count == 0)
                     {
                         var body = AreaMovingCommands()!.First(c => c.Identity == template.Key).Destination;
