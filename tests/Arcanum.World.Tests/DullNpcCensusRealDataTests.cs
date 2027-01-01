@@ -26,7 +26,7 @@ public sealed class DullNpcCensusRealDataTests
         using var session = ConversationSessionFixture.CreateWithHero();
         AreaSpellCasterHost.AttachNpcEffectRules(session, AreaInsertDestroyOriginalTests.InstalledEffects(root));
 
-        int npcs = 0, dulled = 0, cleared = 0, mainMap = 0, genderOrRace = 0;
+        int npcs = 0, skipped = 0, dulled = 0, cleared = 0, mainMap = 0, genderOrRace = 0;
         var kinds = new SortedDictionary<string, int>(StringComparer.Ordinal);
         var clamped = new SortedDictionary<string, int>(StringComparer.Ordinal);
         foreach (var map in catalog.Maps)
@@ -37,7 +37,7 @@ public sealed class DullNpcCensusRealDataTests
                 var npc = mobiles[index];
                 if (npc.Type != CombatFieldReader.NpcType || npc.PrototypeNumber is not { } number || prototypes.GetValueOrDefault((int)number) is not { } prototype) continue;
                 var row = InstalledCompanions.Effective(npc, prototype, index);
-                if (CombatFieldReader.Read(row).Fields is not { Critter: { } critter } fields || SessionCritterCombat.From(AreaConversationState.EntityId(row), fields).Combat is not { } built) continue;
+                if (CombatFieldReader.Read(row).Fields is not { Critter: { } critter } fields || SessionCritterCombat.From(AreaConversationState.EntityId(row), fields).Combat is not { } built) { skipped++; continue; }
                 npcs++;
                 var list = session.QueryNpcEffects(built.Target);
                 if (AreaAiHost.EffectChangesOf(list, GenderStat).Count + AreaAiHost.EffectChangesOf(list, RaceStat).Count > 0) genderOrRace++;
@@ -61,7 +61,7 @@ public sealed class DullNpcCensusRealDataTests
         }
         foreach (var (kind, count) in kinds) Console.WriteLine($"ARC-SCRIPT-6947 {kind} x{count}");
         foreach (var (line, count) in clamped) Console.WriteLine($"ARC-SCRIPT-6947 clamp {line} x{count}");
-        Console.WriteLine($"ARC-SCRIPT-6947 npcs={npcs} dulled={dulled} cleared={cleared} main-map={mainMap} gender-or-race={genderOrRace} clamped={clamped.Values.Sum()}");
-        Assert.AreEqual((55, 0, 0), (dulled, cleared, genderOrRace), "dull by their effects, clever by them, gender or race changed");
+        Console.WriteLine($"ARC-SCRIPT-6947 npcs={npcs} skipped={skipped} dulled={dulled} cleared={cleared} main-map={mainMap} gender-or-race={genderOrRace} clamped={clamped.Values.Sum()}");
+        Assert.AreEqual((0, 55, 0, 0), (skipped, dulled, cleared, genderOrRace), "NPCs without life facts, dull by their effects, clever by them, gender or race changed");
     }
 }
