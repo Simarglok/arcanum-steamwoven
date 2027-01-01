@@ -166,6 +166,7 @@ async function enter(id, line = '', example = true, word) {
   if (mode === 'hand' && !example && stage.width) { const picture = PP.canvas(stage.width, stage.height); picture.getContext('2d').drawImage(stage, 0, 0); parting = { picture, at: now }; } else parting = null;
   styles = Object.fromEntries(rows.map(([l]) => [l, Object.keys(T[l]).filter(k => /^\d+$/.test(k))])); finishes = {}; for (const [l] of rows) for (const n of styles[l]) if (T[l][n].finishes) finishes[l + n] = 'a';
   shape = new RegExp(`(wood|glass)\\.(full|calm|off)((\\.\\d+[abc]?){${rows.length}})${scene.sizes ? '(/125|/150)?(/800)?' : ''}(?![./\\w])`);
+  $('note').hidden = !next.note; $('note').textContent = next.note || '';
   $('plain').hidden = !missing; if (missing) $('plain').textContent = 'A simple scene of our own: the pictures of the game are ' + (missing === 'asked for' ? 'left out on purpose.' : 'not here. ./arcanum pad-prototype brings them.');
   st = { ...strip(Object.values(T.sets)[0]), ...(keep ? { theme: keep.theme, motion: keep.motion } : {}), ...(scene.sizes ? { text: keep && keep.text || 1, screen: keep && keep.screen || '1080' } : {}) }; if (!scene.sizes && keep) { delete st.text; delete st.screen; }
   view = scene.open(got.art); free = view.free; local = part = 0; round = 1; focus = null; playing = true; shown = ''; if (example) mode = 'loop'; else { mode = 'hand'; free.start(now, st, word); }

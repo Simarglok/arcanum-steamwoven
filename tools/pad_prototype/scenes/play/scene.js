@@ -13,13 +13,14 @@ function use(run, s, i) {
   b.count--; b.note = b.count + ' left'; if (!b.count) s.slots[i] = null; if (b.thing === 'salve') s.health = Math.min(30, s.health + 4); if (b.thing === 'blue-potion') s.fatigue = 36; run.changed('slot'); run.tell(`You used ${b.name}`);
 }
 function menu(run, s, id) {
-  const p = people[id], go = to => () => { if (!run.go(...to)) run.tell('To ' + to[0]); }; PP.more(run, s, p.name, p.living ? [[p.act, '', go(p.to)], ['Trade', '', go(['trade'])], ['Attack', '', () => run.tell('The fight has a scene of its own: Marks of a fight')], ['Pick the pocket', '46 %', go(['search', { kind: 'pocket' }])], ['Look closely', '', () => message(s, 'A merchant in a good coat. He counts his coins twice.')]] : [[p.act, '', go(p.to)], ['Look closely', '', () => message(s, id === 'chest' ? 'The lock has been forced. The lid is not quite shut.' : 'He has been dead for a day at most.')], ['Without walking up', 'out of reach', () => {}, true]]);
+  const p = people[id], go = to => () => { if (!run.go(...to)) run.tell('To ' + to[0]); }; PP.more(run, s, p.name, p.living ? [[p.act, '', go(p.to)], ['Trade', '', go(['trade'])], ['Attack', '', () => run.tell('The fight has a scene of its own: Marks of a fight')], ['Pick the pocket', '', go(['search', { kind: 'pocket' }])], ['Look closely', '', () => message(s, 'A merchant in a good coat. He counts his coins twice.')]] : [[p.act, '', go(p.to)], ['Look closely', '', () => message(s, id === 'chest' ? 'The lock has been forced. The lid is not quite shut.' : 'He has been dead for a day at most.')], ['Without walking up', 'out of reach', () => {}, true]]);
 }
 
 PP.page({
   id: 'play', title: 'Play screen', tells: true, numbers: T, pictures: { shared: ['things', 'world'] },
   elements: [['slots', 'Slots'], ['target', 'The target']],
   steps: [[200, { left: [.9, -.45] }, 800], [4200, 'right'], [5000, 'right'], [6000, 'X'], [7600, 'LT', 1900], [9800, 'A', 700], [10800, 'down'], [11300, 'down'], [12000, 'B'], [12500, 'A']],
+  note: 'New against the game: slots as pictures alone (2), the target\u2019s plate in one place (4).',
   help: 'Left stick or <b>I J K L</b>: walk. Arrows: <b>left right</b> the next target. <b>Enter A</b>, held: all that can be done; <b>Esc B</b> drops the target, <b>V View</b> the bag, <b>X T E S</b> slots, <b>W LT</b> six more, <b>Q LB</b> combat, <b>Z</b> prowl, <b>R</b> zoom, <b>F</b> full screen.',
   begin: () => ({ x: 800, y: 740, left: false, zoom: 1, view: [0, 0], health: 22, fatigue: 31, slots: PP.slots(), six: false, keeps: false, goal: null, dropped: null, messages: ['Somewhere behind the rocks a shutter falls closed.'] }),
   enter(run, word, s) { Object.assign(s, { six: false, goal: null }); while (run.layers.length > 1) run.layers.pop(); if (word && word.say) run.tell(word.say); },

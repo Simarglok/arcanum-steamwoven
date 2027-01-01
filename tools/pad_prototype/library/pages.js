@@ -96,7 +96,7 @@ class Example {
   frame(stage, t, choice) { this.seek(t, choice); this.run.paint(stage, t, choice); }
 }
 
-/* page: { id, title, numbers, elements, steps, begin(), draw(ui, state), press(run, button, state), ... }; tells: it shows run.said itself; see docs/ui/console-interface/pad-prototype.md. */
+/* page: { id, title, numbers, elements, steps, begin(), draw(ui, state), press(run, button, state), ... }; tells: it shows run.said itself; note: a line above the list, what here is new against the game; see docs/ui/console-interface/pad-prototype.md. */
 PP.page = page => PP.add({
   ...page, view: page.view || { w: 1920, h: 1080 }, sizes: true,
   open(art) {

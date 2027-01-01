@@ -15,8 +15,8 @@ const T = {
   loop: { length: 15000, parts: [[0, 'Walking'], [2600, 'The nearest one is named'], [4200, 'The next one'], [6000, 'A slot'], [7600, 'LT: six more'], [9800, 'All that can be done'], [12500, 'A goes there and does it']], focus: { slots: [[500, 7600]], target: [[2600, 6000]] } }
 };
 const people = {
-  chest: { name: 'Iron-bound Chest', x: 640, y: 800, w: 120, h: 84, act: 'Open', lines: [['Locked', 'no']], to: ['search', { kind: 'chest' }] },
-  trader: { name: 'Mr. Pettibone', x: 1120, y: 560, w: 60, h: 148, act: 'Talk', lines: [['Human, a merchant', ''], ['Reaction', 'courteous']], to: ['trade'], living: true },
+  chest: { name: 'Iron-bound Chest', x: 640, y: 800, w: 120, h: 84, act: 'Open', lines: [['Unlocked', '']], to: ['search', { kind: 'chest' }] },
+  trader: { name: 'Mr. Pettibone', x: 1120, y: 560, w: 60, h: 148, act: 'Talk', lines: [['Level', '12'], ['Reaction', 'courteous']], to: ['trade'], living: true },
   body: { name: 'Dead Highwayman', x: 1400, y: 470, w: 150, h: 56, act: 'Search', lines: [['Dead', '']], to: ['search', { kind: 'body' }] }
 };
 // A place of the picture on the screen.
