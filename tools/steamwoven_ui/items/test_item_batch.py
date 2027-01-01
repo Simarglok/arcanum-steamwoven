@@ -54,7 +54,7 @@ class Case(unittest.TestCase):
         self.pictures = item_source.Pictures(self.game, self.root)
         self.said = []
 
-    def inbox(self, name="ARC-UI-1-a", only=None, **more):
+    def inbox(self, name="ARC-UI-7001-a", only=None, **more):
         rows = [r for r in item_source.choose(self.rows, only) if r.make == "draw"]
         return item_batch.build_inbox(name, rows, self.pictures, self.root, say=self.said.append, **more)
 
@@ -137,7 +137,7 @@ class Batch(Case):
 
     def test_the_inbox_is_one_the_runner_takes_and_holds(self):
         made = self.inbox(hold="the owner has not said go")
-        _, items = codex_batch.load_batch(self.root, "ARC-UI-1-a")
+        _, items = codex_batch.load_batch(self.root, "ARC-UI-7001-a")
         self.assertEqual([i.id for i in items], ["inventory-3", "paper-3", "sheet-inventory-1-x2"])
         for item in items:
             text, references = codex_batch.item_inputs(made, item)
@@ -146,9 +146,9 @@ class Batch(Case):
         self.assertEqual(sorted(p.name for p in (made / "refs/inventory-3").iterdir()), ["original.png", "soft.png", "worn.png"])
         self.assertEqual(sorted(p.name for p in (made / "refs/sheet-inventory-1-x2").iterdir()), ["original.png", "soft.png"])      # the ground picture serves two items
         with self.assertRaisesRegex(codex_batch.BatchError, "on hold"):
-            codex_batch.run_batch(self.root, "ARC-UI-1-a", codex="no-such-program", out=self.said.append)
+            codex_batch.run_batch(self.root, "ARC-UI-7001-a", codex="no-such-program", out=self.said.append)
         self.said.clear()
-        codex_batch.run_batch(self.root, "ARC-UI-1-a", codex="no-such-program", dry_run=True, out=self.said.append)
+        codex_batch.run_batch(self.root, "ARC-UI-7001-a", codex="no-such-program", dry_run=True, out=self.said.append)
         self.assertTrue(any("ON HOLD" in line for line in self.said))
         self.assertFalse((self.root / "outbox").exists() or (self.root / "codex-work").exists())
         with self.assertRaises(batch_folder.BatchError):
@@ -176,6 +176,12 @@ class Batch(Case):
 class Results(Case):
     """AC2 to AC5 from the outbox to the sheet."""
 
+    def test_the_pictures_go_into_the_folder_of_the_task(self):  # ARC-DEV-6951
+        self.assertEqual(item_batch.build_folder(self.root, "ARC-UI-7001-a"), self.root / "work/ARC-UI-7001/item-pictures/ARC-UI-7001-a")
+        old = self.root / "work/item-pictures/ARC-UI-7001-a"
+        old.mkdir(parents=True)
+        self.assertEqual(item_batch.build_folder(self.root, "ARC-UI-7001-a"), old)
+
     def results(self, batch):
         out = self.root / "outbox" / batch
         out.mkdir(parents=True, exist_ok=True)
@@ -192,9 +198,9 @@ class Results(Case):
 
     def test_from_the_outbox_to_the_owner_sheet(self):
         self.inbox(only="inventory:1,inventory:2")
-        self.results("ARC-UI-1-a")
+        self.results("ARC-UI-7001-a")
         out = self.root / "masters"
-        self.assertEqual(item_batch.build("ARC-UI-1-a", self.root, out, say=self.said.append), 0, self.said)
+        self.assertEqual(item_batch.build("ARC-UI-7001-a", self.root, out, say=self.said.append), 0, self.said)
         self.assertEqual(item_batch.make_variants(self.rows, item_source.choose(self.rows, "inventory:1,inventory:4"), self.pictures, out, say=self.said.append), 0, self.said)
         self.assertEqual(sorted(p.stem for p in out.glob("*.png")), ["inventory-1", "inventory-1-p2", "inventory-2", "inventory-4"])
         metrics = json.loads((out / "metrics.json").read_text())
@@ -222,15 +228,15 @@ class Results(Case):
 
     def test_a_missing_result_and_a_missing_master_are_failures(self):
         self.inbox(only="inventory:3")
-        self.assertEqual(item_batch.build("ARC-UI-1-a", self.root, self.root / "m", say=self.said.append), 1)
+        self.assertEqual(item_batch.build("ARC-UI-7001-a", self.root, self.root / "m", say=self.said.append), 1)
         self.assertIn("no result", self.said[-1])
         self.assertEqual(item_batch.make_variants(self.rows, [self.rows[4]], self.pictures, self.root / "m", say=self.said.append), 1)
 
     def test_what_is_made_from_a_failed_master_fails(self):
         self.inbox(only="inventory:1")
-        self.results("ARC-UI-1-a")
+        self.results("ARC-UI-7001-a")
         out = self.root / "m"
-        self.assertEqual(item_batch.build("ARC-UI-1-a", self.root, out, say=self.said.append), 0)
+        self.assertEqual(item_batch.build("ARC-UI-7001-a", self.root, out, say=self.said.append), 0)
         numbers = item_batch.read_metrics(out)
         numbers["inventory-1"]["failures"] = ["smooth"]
         item_batch.write_metrics(out, numbers)
@@ -240,13 +246,13 @@ class Results(Case):
 
     def test_a_result_that_cannot_be_cut_marks_the_older_master(self):
         self.inbox(only="inventory:1")
-        self.results("ARC-UI-1-a")
-        out, result = self.root / "m", self.root / "outbox/ARC-UI-1-a/inventory-1.png"
-        self.assertEqual(item_batch.build("ARC-UI-1-a", self.root, out, say=self.said.append), 0)
+        self.results("ARC-UI-7001-a")
+        out, result = self.root / "m", self.root / "outbox/ARC-UI-7001-a/inventory-1.png"
+        self.assertEqual(item_batch.build("ARC-UI-7001-a", self.root, out, say=self.said.append), 0)
         with Image.open(result) as picture:
             blank = Image.new("RGB", picture.size, (0, 255, 0))
         blank.save(result)
-        self.assertEqual(item_batch.build("ARC-UI-1-a", self.root, out, say=self.said.append), 1)
+        self.assertEqual(item_batch.build("ARC-UI-7001-a", self.root, out, say=self.said.append), 1)
         self.assertIn("not cut", item_batch.read_metrics(out)["inventory-1"]["failures"][0])
 
     def test_a_master_made_by_a_rule_comes_before_what_is_made_from_it(self):
@@ -254,9 +260,9 @@ class Results(Case):
         rows = [item_source.Row("inventory", 4, "i_flask_s.art", "potion", make="size", master="inventory:6"), item_source.Row("inventory", 6, "i_blue.art", "potion", make="recolour", master="inventory:1"),
                 item_source.Row("inventory", 1, "i_flask.art", "potion"), item_source.Row("paper", 1, "i_flask.art", "potion", make="same", master="inventory:1")]
         self.inbox(only="inventory:1")
-        self.results("ARC-UI-1-a")
+        self.results("ARC-UI-7001-a")
         out = self.root / "m"
-        item_batch.build("ARC-UI-1-a", self.root, out, say=self.said.append)
+        item_batch.build("ARC-UI-7001-a", self.root, out, say=self.said.append)
         self.said.clear()
         item_batch.make_variants(rows, rows, self.pictures, out, say=self.said.append)
         self.assertEqual([line.split()[0] for line in self.said], ["inventory-6", "inventory-4", "item"])
@@ -265,7 +271,7 @@ class Results(Case):
 
     def test_a_refusal_is_set_aside_at_once_picture_by_picture(self):
         self.inbox()
-        batch, sheet = "ARC-UI-1-a", "sheet-inventory-1-x2"
+        batch, sheet = "ARC-UI-7001-a", "sheet-inventory-1-x2"
         self.record(batch, sheet, outcome="refused", refusal_text="blocked by our content policy")
         self.record(batch, "inventory-3", outcome="failed", detail="exit code 1")
         item_batch.build(batch, self.root, self.root / "m", sheet, say=self.said.append)

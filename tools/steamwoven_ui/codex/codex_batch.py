@@ -40,6 +40,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.local_dev import folder_names
 from tools.steamwoven_ui.codex import band_crop, prompt_library
 from tools.steamwoven_ui import image_archive
 
@@ -433,6 +434,9 @@ def run_batch(local_root: Path, batch: str, codex: str = "codex", only: list[str
     hold = json.loads((inbox / "batch.json").read_text(encoding="utf-8")).get("hold")
     if hold and not dry_run:
         raise BatchError(f"batch {batch} is on hold: {hold} (take \"hold\" out of its batch.json when the owner says go)")
+    unnamed = folder_names.refusal(inbox, any((local_root / folder / batch).exists() for folder in ("outbox", "codex-work")))  # a batch that ran before goes on
+    if unnamed and not dry_run:
+        raise BatchError(unnamed)
     if only is not None:
         unknown = [name for name in only if name not in {item.id for item in items}]
         if unknown:
@@ -458,6 +462,8 @@ def run_batch(local_root: Path, batch: str, codex: str = "codex", only: list[str
             raise
         out(f"PRECHECK would FAIL: {error}")
     out(f"BATCH {batch}: {len(todo)} to run, {len(results)} skipped; workdir {workdir}; time-out {timeout:g} s per item")
+    if unnamed:
+        out(f"NO TASK, a real run is refused: {unnamed}")
     if hold:
         out(f"ON HOLD, a real run is refused: {hold}")
     if dry_run:

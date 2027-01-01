@@ -16,7 +16,7 @@ import time
 import unittest
 from unittest import mock
 
-from tools.local_dev import local_sweep, tidy
+from tools.local_dev import local_sweep, protected_data, tidy
 from tools.local_dev.local_audit import Rule, Rules
 from tools.local_dev.local_sweep import Issue, SweepError, World
 from tools.steamwoven_ui import image_archive
@@ -113,11 +113,11 @@ class SweepTests(SweepCase):
         self.assertEqual(1, (self.local / "trash/MANIFEST.tsv").read_text().count("from\t"))
 
     def test_periods_run_from_the_close_and_from_the_last_write(self):
-        self.issues[2000] = Issue(False, NOW - 29 * DAY, "2026-11-20")
+        self.issues[2000] = Issue(False, NOW - 13 * DAY, "2026-11-20")
         self.issues[2001] = Issue(False, NOW - 13 * DAY, "2026-11-20")
         self.put("res3000/new.bin", 13)
         self.assertEqual((set(), 4), (self.planned(), self.plan().waiting))
-        self.issues[2000] = Issue(False, NOW - 30 * DAY, "2026-11-20")
+        self.issues[2000] = Issue(False, NOW - 14 * DAY, "2026-11-20")
         self.issues[2001] = Issue(False, NOW - 14 * DAY, "2026-11-20")
         self.assertEqual(self.ALL - {"res3000"}, self.planned())
 
@@ -151,6 +151,32 @@ class SweepTests(SweepCase):
         self.tracked = 'run local/res3000/tool.py\nDIR = ROOT / "ARC-UI-2000"\n'
         for rel in ("res3000", f"{UI}/archive/ARC-UI-2000/composite", f"{UI}/composites/ARC-UI-2000"):
             self.assertEqual("a tracked file on origin/main names it", self.reason(rel))
+
+    def test_protected_data_is_refused(self):  # ARC-DEV-6941
+        paths = {f"{UI}/archive/ARC-UI-2000/composite": "a path"}
+        self.put("res3000/deep/Other-Service/a.bin")
+        self.put(f"{UI}/outbox/B-KIT-2001/set/kept/a.png")
+        listed = protected_data.ProtectedData({"other-service": "a name"}, {key.casefold(): why for key, why in {**paths, f"{UI}/outbox/B-KIT-2001/set/kept": "held"}.items()})
+        world = self.world()
+        world.protected = listed
+        self.world = lambda: world
+        self.assertEqual("holds deep/Other-Service/, which is protected (a name)", self.reason("res3000"))
+        self.assertEqual("is protected (a path)", self.reason(f"{UI}/archive/ARC-UI-2000/composite"))
+        self.assertEqual("holds set/kept/, which is protected (held)", self.reason(f"{UI}/outbox/B-KIT-2001"))
+        self.assertEqual({f"{UI}/composites/ARC-UI-2000"}, self.planned())
+
+    def test_protected_data_that_came_after_the_plan_stays(self):
+        plan = self.plan()
+        self.put("res3000/other-service/a.bin")
+        lines, failed = local_sweep.apply_moves(self.main, plan, self.world(), NOW)
+        self.assertEqual(0, failed)
+        self.assertTrue(any(line.startswith("kept local/res3000: holds other-service/, which is protected") for line in lines), lines)
+        self.assertTrue((self.local / "res3000/other-service/a.bin").is_file())
+
+    def test_no_list_no_sweep(self):
+        with mock.patch.object(protected_data, "LIST_PATH", self.main / "none.json"), self.assertRaises(protected_data.ProtectedDataError):
+            self.run_sweep(True)
+        self.assertEqual(self.ALL, self.planned())
 
     def test_links_are_refused(self):
         outside = self.main / "outside"
@@ -191,6 +217,33 @@ class SweepTests(SweepCase):
         plan = self.plan()
         self.assertEqual(self.ALL, {move.item.rel for move in plan.moves})
         self.assertEqual(([], []), (plan.refused, plan.unknown))
+
+    def test_a_task_code_decides_whose_a_batch_is(self):  # ARC-DEV-6951
+        self.issues |= {n: Issue(False, NOW - 40 * DAY, "2026-11-20") for n in (2026, 2048, 2705, 2900)}
+        self.issues[2900] = Issue(True, 0, "2026-11-20")
+        for name in ("ARC-UI-3000-g9001", "ARC-UI-3000-g2705t", "arc-ui-3000-a", "surface-3000-look"):
+            self.put(f"{UI}/outbox/{name}/a.png")
+        held = ("ARC-UI-3000-g2900b",)
+        nobody = ("captures-2026-12-25", "look-2048", "statue-9124", "g2705t")
+        for name in (*held, *nobody):
+            self.put(f"{UI}/outbox/{name}/a.png")
+        plan = self.plan()
+        moves = {move.item.rel.rpartition("/")[2]: move.item.issues for move in plan.moves}
+        self.assertEqual({name: (3000,) for name in ("ARC-UI-3000-g9001", "ARC-UI-3000-g2705t", "arc-ui-3000-a", "surface-3000-look")},
+                         {name: issues for name, issues in moves.items() if "3000" in name and name != "res3000"})
+        self.assertEqual({f"{UI}/outbox/{name}" for name in nobody}, set(plan.unknown))
+        self.assertEqual([f"{UI}/outbox/{name}" for name in held], [rel for rel, _, _ in plan.later])
+
+    def test_work_and_pack_out_folders_without_a_task_are_only_listed(self):  # ARC-DEV-6951
+        for rel in (f"{UI}/work/ARC-UI-2000/a", f"{UI}/work/item-pictures/a", f"{UI}/work/kit-install.lock", "res095/pack-out/interface-redraw-4x/a", "res095/pack-out/fonts-20261112-171/a",
+                    "res095/pack-out/kit-pilot-3000/a"):
+            self.put(rel)
+        before = self.files()
+        code, lines = self.run_sweep(apply=True)
+        self.assertEqual([f"{UI}/work/item-pictures", "res095/pack-out/fonts-20261112-171"], self.plan().unknown)
+        self.assertTrue(any(f"local/{UI}/work/item-pictures" in line and line.startswith("no known task") for line in lines))
+        after = self.files()
+        self.assertEqual({rel for rel in before if "/work/" in rel or "pack-out" in rel} - set(after), set())
 
     def test_no_lsof_answer_moves_nothing(self):
         self.held = None

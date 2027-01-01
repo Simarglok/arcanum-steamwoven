@@ -422,7 +422,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "self-test":
         return self_test()
     root = args.local_root or default_local_root()
-    out = args.out or root / "work" / "2929" / "masters"
+    out = args.out or root / "work" / "ARC-UI-2929" / "masters"
     if root.resolve() not in out.resolve().parents:
         print("the output folder must lie below the ignored local/steamwoven-ui folder", file=sys.stderr)
         return 2

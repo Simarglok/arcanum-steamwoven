@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.local_dev import folder_names
 from tools.steamwoven_ui.kit import census
 from tools.steamwoven_ui.shared import pngio
 
@@ -355,7 +356,7 @@ def main(argv: list[str] | None = None) -> int:
         print("PACK-PLAN DRY-RUN PASS: nothing written")
     else:
         print(f"PACK-PLAN PASS: wrote {len(written)} files")
-    stage = f"python3 -B tools/hd_pack/hd_pack.py stage --plan {out_dir / PLAN_NAME} --staging local/res095/pack-out/{args.pack_id}"
+    stage = f"python3 -B tools/hd_pack/hd_pack.py stage --plan {out_dir / PLAN_NAME} --staging local/res095/pack-out/{folder_names.staging_name(args.pack_id)}"
     print(f"next (docs/workflow/hd-pack.md#kit-assembled-frames-in-the-pack-arc-ui-3077):\n  {stage} --dry-run\n  {stage} --fresh\n"
           f"  then hd_pack.py plan --staged <the staging folder> --base INSTALLED, and apply")
     return 0
