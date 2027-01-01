@@ -88,7 +88,7 @@ public sealed record AreaWorldMapStep(TravelStepResult Step, long GameMs, int Di
 /// ARC-UI-048: the viewer's world-map journey over the rules of ARC-WORLD-056, Godot-free. It holds one
 /// <see cref="WorldJourney"/> from the PC's location on the start map, adds waypoints at a picture pixel or an area, and runs
 /// the travel step the host calls every <see cref="WorldJourney.StepRealMs"/>: the step's game time goes to the host's clock,
-/// a discovered area becomes known in the session and the session's last discovered area is cleared again (ledger WT3). The
+/// a discovered area becomes known in the session and is not kept as the session's last discovered area (ledger WT3). The
 /// rules setting is the session's (<see cref="GameRules.Travel"/>). The journey itself is not saved (as the original's lives
 /// in its interface).
 /// </summary>
@@ -268,12 +268,11 @@ public sealed class AreaWorldMap
 
     /// <summary>
     /// One travel step: the journey moves, <paramref name="advance"/> applies the game time (the host's clock and event passes),
-    /// a newly discovered area becomes known and the last discovered record is cleared, and a finished journey sets
+    /// the area there becomes known and leaves the last discovered record (<see cref="TownSectorDiscovery.Discover"/>), and a finished journey sets
     /// <see cref="Landing"/>. While a fired encounter waits for the host (<see cref="GameSessionOwner.QueryEncounterAwaitsHost"/>) nothing moves: one long
     /// frame holds several steps, and the host closes the map only after it, so the party stays where the roll fell (ARC-DEV-3736).
     /// A host that never takes the encounter notices (<c>TakeEncounterNotices</c>) leaves the hold on for good: its journey stops for good, so the host must take them every frame.
     /// </summary>
-    [OriginalFunction(0x564A70, OriginalFunctionScope.Partial)]
     public AreaWorldMapStep Step(Action<long> advance)
     {
         ArgumentNullException.ThrowIfNull(advance);
@@ -282,9 +281,7 @@ public sealed class AreaWorldMap
         var step = _journey.Step(_session.IsAreaKnown, Rules, TravelCheck);
         Steps++;
         if (step.GameMs > 0) { advance(step.GameMs); GameMs = checked(GameMs + step.GameMs); }
-        var discovered = 0;
-        if (step.Discovered > 0 && _session.DiscoverArea(_session.Version, step.Discovered).Disposition == GameSessionDisposition.Changed) discovered = step.Discovered;
-        if (_session.QueryLastDiscoveredArea() != 0) _session.ClearLastDiscoveredArea(_session.Version);
+        var discovered = TownSectorDiscovery.Discover(_session, _data.TravelAreas, step.Location);
         if (step.Landing is { } landing) { EndTravel(); Landing = landing; }
         return new(step, step.GameMs, discovered);
     }

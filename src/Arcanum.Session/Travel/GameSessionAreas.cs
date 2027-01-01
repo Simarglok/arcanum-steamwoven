@@ -43,7 +43,7 @@ public sealed partial class GameSessionOwner
         return Changed();
     }
 
-    /// <summary>Clears the last discovered area (0x4CB160), as each travel step does after its discovery (ledger WT3). One
+    /// <summary>Clears the last discovered area (0x4CB160), as a discovery does when the record names the area it found (ledger WT3). One
     /// revision; NoChange when there is none.</summary>
     [OriginalFunction(0x4CB160, OriginalFunctionScope.Full)]
     public GameSessionMutationResult ClearLastDiscoveredArea(GameSessionVersion expected)

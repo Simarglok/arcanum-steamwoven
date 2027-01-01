@@ -1135,7 +1135,8 @@ On the start map (runtime map 1, `arcanum1-024-fixed` installed, the map the wor
   with no session has no clock to run it and refuses the journey ("no game clock on this map").
   - Each step's game time is a jump of game and animation time together (TL26). The events it made due fire in the same
     frame, right after the step.
-  - An area the step discovers becomes known in the session, and the last discovered record is cleared again.
+  - An area the step discovers becomes known in the session and is not kept as the last discovered one; a record of another area stays when
+    the step finds nothing new.
 - **Landing.** At the end the panel closes and the start map loads around the landing location, as a transfer does:
   the session is carried and following companions arrive with the PC. W, Escape or cancel during the journey lands
   where it stands, by the setting's cancel rule (A4). Since ARC-DEV-115 (MIG11 S4) the landing is the session's

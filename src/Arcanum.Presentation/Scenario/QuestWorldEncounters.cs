@@ -75,10 +75,15 @@ public sealed partial class QuestWorld
         });
     }
 
+    // As the viewer's ViewerTownWalk: a town's sector the hero walks into or is loaded into makes its area known.
+    private TownSectorDiscovery _townDiscovery = new();
+    private void DiscoverWalkedTown() => _townDiscovery.Stand(Session, MapNumber, Area.Snapshot.Sectors, new(HeroCell.X, HeroCell.Y), _worldMap.Data);
+
     private QuestEncounterLive EncounterLive => new(this);
 
     private void AfterFrameEncounters()
     {
+        DiscoverWalkedTown();
         // The viewer syncs its created critters every frame, with or without encounters.
         if (_encounterHost is not null) Aftermath.Handle(Session.TakeEncounterNotices(), _hostMs, EncounterLive);
         SyncCreatedCritters();

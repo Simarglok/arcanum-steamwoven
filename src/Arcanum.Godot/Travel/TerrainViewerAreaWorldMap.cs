@@ -298,24 +298,13 @@ public partial class TerrainViewerApp
         RefreshReadyStatus();
     }
 
-    // ARC-WORLD-122 (WM78): whenever the PC changes location in a sector with a town map, the tile under the new location is revealed in the session (one tile, no
-    // radius). The viewer watches the hero's committed cell once per frame; a cell outside the town's picture reveals nothing.
-    private (ObjectMark? Session, long X, long Y, int Town) _townRevealLast;
+    private ViewerTownWalk? _townWalk;
 
     private protected void RevealWalkedTownMapCell()
     {
-        if (!WorldMapActive || _areaSession is not { } session || _worldActor.Session is not AreaGridSession) return;
-        var (x, y) = PcCell();
-        var number = PcTownMapNumber();
-        if (_townRevealLast == (ObjectMark.Of(session), x, y, number)) return;
-        // The town files open in the background: until they have, the cell is asked again next frame (a hero standing still must not miss its tile).
-        var source = number > 0 ? AdoptTownMapSource() : null;
-        if (number > 0 && source is null && _townMapTask is { IsCompleted: false }) return;
-        _townRevealLast = (ObjectMark.Of(session), x, y, number);
-        if (source is null || source.Prepare(number) is not { } plan || AreaTownMapLayout.CellOf(plan.Info, x, y) is not { } cell) return;
-        var result = session.RevealTownMapCell(session.Version, number, cell);
-        if (result.Disposition == GameSessionDisposition.Changed) GD.Print($"ARC-WORLD-122 town map {number} cell {cell} revealed at ({x},{y})");
-        else if (result.Disposition == GameSessionDisposition.Rejected) GD.Print($"ARC-WORLD-122 town map {number} cell {cell} refused: {result.Failure}");
+        if (!WorldMapActive || _areaSession is not { } session || _readyArea is not { } area || _worldActor.Session is not AreaGridSession) return;
+        _townWalk ??= new(AdoptTownMapSource, () => _townMapTask is { IsCompleted: false });
+        _townWalk.Stand(session, CurrentAreaMap, area.Snapshot.Sectors, PcCell(), _worldMapData?.Data);
     }
 
     /// <summary>WM65: the town-map number of the sector the PC stands in, read from the sectors the shown map loaded (0 = none).</summary>

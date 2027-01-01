@@ -500,6 +500,7 @@ public partial class ViewerToolsApp
             var before = session.QueryClockSnapshot().GameTimestampMs;
             var realBefore = session.QueryFrameClocks().RealMs;
             var wasKnown = session.IsAreaKnown(target);
+            var toldLast = session.QueryLastDiscoveredArea();
             var started = System.Environment.TickCount64;
             // ARC-MAGIC-059 (0x565140 → 0x457450): entering the travel state ends the spells the hero maintains. A maintained spell of the hero (any data spell the stage can start; the stage tolerates a map with no spell data) is running when Enter is pressed.
             var heroSpell = SpellCasterNow() is not null && _spellRecords is { Length: > 0 } ? StartMaintainedSpellForSmoke(session, SessionSpellCaster.Hero) : null;
@@ -581,7 +582,8 @@ public partial class ViewerToolsApp
             Require(ReferenceEquals(_areaSession, session), "the session is carried");
             RequireLandingSoundForSmoke("arrival");
             RequireViewRests("the landing from the world map");
-            Require(session.IsAreaKnown(target) && session.QueryLastDiscoveredArea() == 0, "the target is known, the last record cleared");
+            var last = session.QueryLastDiscoveredArea();
+            Require(session.IsAreaKnown(target) && last != target && (last == 0 || last == toldLast), $"the target is known and not the last record, which is empty or still the area told of before: {last}, before {toldLast}");
             // The jumps are the journey's hours; the game clock also flows at 8x real time behind the open map (it is no pause) except for the time the
             // menu held it (the 8x share of a real millisecond is the frame step's carry, so a few milliseconds of rounding are allowed).
             var ordinary = (realGained - pausedReal) * 8;
