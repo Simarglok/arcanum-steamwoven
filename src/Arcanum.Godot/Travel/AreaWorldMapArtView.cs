@@ -743,8 +743,8 @@ public partial class AreaWorldMapArtView : Control
     {
         // WM98: in the quill state the right release only leaves it (an open text entry is cancelled with it).
         if (_quill) { EndQuill(); Redraw(); return; }
-        // ARC-UI-105: the right release acts in the continent view too (WM98: anywhere, the map view's list, no test of the view).
-        if (_map is { Walkable: true } && _kind is AreaWorldMapKind.Map or AreaWorldMapKind.Continent) RemoveRequested?.Invoke();
+        // ARC-UI-105: the right release acts in the continent view too (WM98: anywhere, the map view's list, no test of the view), and where no journey can start.
+        if (_map is not null && _kind is AreaWorldMapKind.Map or AreaWorldMapKind.Continent) RemoveRequested?.Invoke();
         else if (_kind == AreaWorldMapKind.Town && _town is { } town)
         {
             _message = "";

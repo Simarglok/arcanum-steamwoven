@@ -208,6 +208,7 @@ public sealed class AreaWorldMap
     /// selection then stays in range. During a journey the selection is empty, so the last goes, and the journey is left (landing as
     /// <see cref="Cancel"/>). Whether the following segments keep the deleted waypoint's steps is the travel setting's
     /// <see cref="TravelRuleProfile.DeletedWaypointKeepsSteps"/> (WM97).
+    /// A map that is not <see cref="Walkable"/> removes one too, and plans nothing from its place, which is not where the journey goes on: the next open that can start one plans the way (<see cref="TakeUp"/>).
     /// </summary>
     [OriginalFunction(0x5618B0, OriginalFunctionScope.Partial)]
     public AreaWorldMapRemoval RemoveWaypoint()
@@ -215,7 +216,7 @@ public sealed class AreaWorldMap
         var count = _journey.Waypoints.Count;
         if (count == 0) return new(AreaWorldMapRemoved.Nothing, null);
         var index = Travelling || Selected < 0 ? count - 1 : Selected;
-        if (_journey.RemoveWaypoint(index, Passes, Rules) != TravelWaypointRefusal.None) return new(AreaWorldMapRemoved.NoRoute, null);
+        if (_journey.RemoveWaypoint(index, Passes, Walkable ? Rules : Rules with { DeletedWaypointKeepsSteps = true }) != TravelWaypointRefusal.None) return new(AreaWorldMapRemoved.NoRoute, null);
         Selected = Math.Min(index, _journey.Waypoints.Count - 1);
         if (!Travelling) return new(AreaWorldMapRemoved.Removed, null);
         Selected = -1;

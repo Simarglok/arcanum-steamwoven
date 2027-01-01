@@ -547,6 +547,43 @@ public sealed class AreaWorldMapTests
         Assert.AreEqual(0, Reopened(session, kept).Waypoints.Count);
     }
 
+    [TestMethod]
+    [DataRow(RuleMode.Steamwoven)]
+    [DataRow(RuleMode.Original)]
+    public void A_map_that_starts_no_journey_takes_points_back_and_the_next_open_plans_the_rest(RuleMode mode)
+    {
+        using var session = ConversationSessionFixture.Create();
+        session.SelectRules(mode);
+        var kept = new KeptWorldRoute();
+        var map = Travelling(session, kept);
+        Assert.AreEqual(AreaWorldMapRemoved.RemovedAndLeftTravel, map.RemoveWaypoint().Result);
+        Assert.AreEqual(AreaWorldMapRefusal.None, map.AddWaypoint(WorldTravelGeometry.Pixel(Sector(17, 17), Width)));
+        Assert.AreEqual(AreaWorldMapRefusal.None, map.AddWaypoint(WorldTravelGeometry.Pixel(Sector(18, 25), Width)));
+        kept.Leave(map);
+        var left = map.Waypoints.ToArray();
+
+        // No way leads out of the sector of this map's area: nothing may be planned from there.
+        var town = new AreaWorldMap(Data(), session, Sector(35, 2), walkable: false);
+        for (var x = 34; x <= 36; x++) for (var y = 1; y <= 3; y++) if ((x, y) != (35, 2)) session.SetSectorBlocked(session.Version, new(1), x, y, true);
+        Assert.IsTrue(kept.TakeUp(town));
+        Assert.AreEqual(AreaWorldMapRemoved.Removed, town.RemoveWaypoint().Result);
+        CollectionAssert.AreEqual(left[..2], town.Waypoints.ToArray(), "none is selected: the last goes");
+        Assert.IsTrue(town.Select(0));
+        Assert.AreEqual(AreaWorldMapRemoved.Removed, town.RemoveWaypoint().Result);
+        CollectionAssert.AreEqual(left[1..2], town.Waypoints.ToArray(), "the first goes, and the other keeps its steps");
+        kept.Leave(town);
+
+        var open = Reopened(session, kept);
+        CollectionAssert.AreEqual(new[] { left[1].Pixel }, open.Waypoints.Select(w => w.Pixel).ToArray());
+        Assert.AreEqual(mode == RuleMode.Original ? left[1].Start : 0, open.Waypoints[0].Start, "Steamwoven plans the way from the hero, Original keeps the old steps");
+        kept.Leave(open);
+        Assert.IsTrue(kept.TakeUp(town = new(Data(), session, Sector(35, 2), walkable: false)));
+        Assert.AreEqual(AreaWorldMapRemoved.Removed, town.RemoveWaypoint().Result);
+        Assert.AreEqual(AreaWorldMapRemoved.Nothing, town.RemoveWaypoint().Result, "an empty list does nothing");
+        kept.Leave(town);
+        Assert.AreEqual(0, Reopened(session, kept).Waypoints.Count);
+    }
+
     // Two steps into a journey from (5, 10) to area 1 at (10, 10) and on to (17, 17).
     private static AreaWorldMap Travelling(GameSessionOwner session, KeptWorldRoute kept)
     {

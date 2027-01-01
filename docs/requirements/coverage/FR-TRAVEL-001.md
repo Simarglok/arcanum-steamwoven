@@ -28,7 +28,7 @@ The right button in the continent view removes a point as in the window (ARC-UI-
 
 ## Left
 
-The points of a kept route cannot be taken back where no journey can start ([#6970](https://github.com/Simarglok/arcanum-steamwoven/issues/6970)).
+None.
 
 ## Documents
 

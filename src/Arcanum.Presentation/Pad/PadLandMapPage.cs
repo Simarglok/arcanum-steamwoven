@@ -188,7 +188,7 @@ public sealed class PadLandMapPage : IPadPage, IPadCursorMap
         PadPageFrame.PartBefore or PadPageFrame.PartAfter => !_port.Teleports,
         _ when PadPageFrame.Leads(action) => true,
         _ when _townless => false,
-        Set => PlaceOf(focus) > 0 ? _port.Teleports || map.Walkable : map.Walkable && TargetOf(map, focus) is not null,
+        Set => PlaceOf(focus) > 0 ? _port.Teleports || map.Walkable : (map.Walkable || PointOf(focus) >= 0) && TargetOf(map, focus) is not null,
         Free => !_port.Teleports,
         Go => map.Walkable && !_port.Teleports && map.Waypoints.Count > 0,
         PadMapNotes.Act => _notes.Writes && _notes.Of(focus) is not null,
