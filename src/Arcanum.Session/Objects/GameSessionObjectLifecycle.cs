@@ -191,8 +191,9 @@ public sealed partial class GameSessionOwner
                 }
                 // ARC-DEV-371: the flags written on it (the encounter flag every script-made critter carries) go with it, so a long run of created critters does not fill the written-flags bound; its other state records stay (E1-c1).
                 DropObjectFlags(entity);
-                // ARC-MAGIC-5751: so do the alignment every critter the hero summons is written and the place every encounter creature is (the map-change budget).
-                foreach (var key in new[] { MapChangeKey.ForEntity(entity, SessionCritterIndexedWrites.StatProperty(ScriptStatAlignment)), SessionNpcPlacement.Key(entity) })
+                // ARC-MAGIC-5751: so do the alignment every critter the hero summons is written and the place every encounter creature is, and a recorded home (the map-change budget).
+                foreach (var key in new[] { MapChangeKey.ForEntity(entity, SessionCritterIndexedWrites.StatProperty(ScriptStatAlignment)), SessionNpcPlacement.Key(entity),
+                    SessionNpcStandpoint.Key(entity, day: true), SessionNpcStandpoint.Key(entity, day: false) })
                     if (_maps.RecordMap(key) is { } written) _maps.Remove(written, key);
                 // ARC-MAGIC-040: the monster body a Trait component put on it goes too (the same bound).
                 DropTraitArt(entity);

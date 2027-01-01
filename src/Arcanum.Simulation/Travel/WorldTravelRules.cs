@@ -47,6 +47,10 @@ public sealed record TravelRuleProfile
     /// during a journey is the tile the party left, so the creature stands far from the encounter. Steamwoven searches round the place of the roll.</summary>
     public bool EncounterSearchStartsAtHero { get; init; }
 
+    /// <summary>Ledger R6996-1 (doubtful behaviour): a creature of a random encounter moved off its blocked tile keeps that tile as its day and night standpoint,
+    /// so the forced standpoint step puts it back where nobody can stand. Steamwoven: its home is the tile it was moved to.</summary>
+    public bool MovedEncounterCreatureKeepsBlockedHome { get; init; }
+
     /// <summary>Ledger R6388-3 (doubtful behaviour): a route left by an encounter or a close is walked on with the steps planned from the place it was left at,
     /// so from another place it runs beside its line and jumps onto the waypoint at the segment's end. Steamwoven plans it anew from the hero's place.</summary>
     public bool ReopenedRouteKeepsSteps { get; init; }
@@ -61,7 +65,7 @@ public sealed record TravelRuleProfile
     {
         Name = "original", DiscoveryUsesBestRadius = true, DetourKeepsStaleStep = true, SegmentEndAddsNoTime = true, CancelSkipsAreaSnap = true,
         DeletedWaypointKeepsSteps = true, MapWithoutAreaOpensWorldMap = true, EncounterSearchStartsAtHero = true, ReopenedRouteKeepsSteps = true,
-        SectorOfAnyMapDiscoversArea = true,
+        SectorOfAnyMapDiscoversArea = true, MovedEncounterCreatureKeepsBlockedHome = true,
     };
 
     public static IReadOnlyList<TravelRuleProfile> All { get; } = new[] { Steamwoven, Original };
