@@ -836,7 +836,12 @@ def run(args: argparse.Namespace) -> int:
         handle = lock(root) if not args.dry_run else None
         try:
             output = root / "artifacts" / "packages"
-            code = daily(root=root, output=output, fetch=not args.no_fetch, force=args.force, keep_work=args.keep_work, dry_run=args.dry_run)
+            try:
+                code = daily(root=root, output=output, fetch=not args.no_fetch, force=args.force, keep_work=args.keep_work, dry_run=args.dry_run)
+            except package.PackageError as error:  # such as a fetch without a network: the disk fills all the same
+                if not args.dry_run and not str(error).startswith("stopped by signal"):
+                    data_report(output, dict(os.environ), run_logged)
+                raise
             if not args.dry_run:
                 data_report(output, dict(os.environ), run_logged)
             return code

@@ -2,8 +2,9 @@
 
 Two files with the same physical first block are clones, so their space comes back only when all of them go. macOS also says how many
 clones a file has, which shows a clone outside the scanned folders. Opens files to ask for the block, never reads their content and
-never writes. Off macOS and off APFS the answer is None, "unknown". Not seen: blocks shared in part (the whole file counts as shared)
-and local snapshots, which hold deleted space until they expire.
+never writes. Off macOS and off APFS the answer is None, "unknown". Not seen: blocks shared in part (a clone
+changed later counts as shared whole, or as not shared at all when its first block was changed) and local snapshots, which hold deleted
+space until they expire.
 """
 from __future__ import annotations
 

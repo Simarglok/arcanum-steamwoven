@@ -226,7 +226,7 @@ def _table(title: str, rows: list[Row] | None, total: bool, real: dict[Path, int
         name = row.name.replace("|", "\\|")
         closed = used.unreadable and not used.size  # nothing could be read: 0.00 would be a false size
         size, recent = ("unreadable",) * 2 if closed else (_gb(used.size), _gb(used.recent))
-        free = "" if real is None else f" {'unreadable' if closed else _real(real[row.path]) if row.path in real else 'not asked'} |"
+        free = "" if real is None else f" {'unreadable' if closed else _real(real[row.path]) if row.path in real else 'only a link' if row.path.is_symlink() else 'not asked'} |"
         lines.append(f"| `{name}` | {size} |{free} {recent} | {day} | {row.kind} | {why} |")
     if total:
         lines.append(f"| total | {_gb(sum(r.usage.size for r in rows))} |{' |' if extra else ''} {_gb(sum(r.usage.recent for r in rows))} | | | |")

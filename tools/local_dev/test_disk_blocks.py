@@ -72,6 +72,14 @@ class DiskBlocksTests(unittest.TestCase):
             os.fsync(handle.fileno())
         self.assertEqual([0, 0], self.freed("kit", "copy"))
 
+    def test_a_clone_whose_first_block_was_changed_counts_as_not_shared(self) -> None:
+        changed = self.clone(self.put("kit/one"), "copy/one")
+        with changed.open("r+b") as handle:
+            handle.write(b"z" * 4096)
+            handle.flush()
+            os.fsync(handle.fileno())
+        self.assertEqual([SIZE, SIZE], self.freed("kit", "copy"))  # too much: the limit the report and the page name
+
     def test_a_file_that_does_not_show_its_block_counts_as_not_shared_and_is_told(self) -> None:
         self.put("kit/one")
         with mock.patch.object(disk_blocks, "first_block", return_value=None):

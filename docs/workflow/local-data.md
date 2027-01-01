@@ -48,14 +48,16 @@ clones and hard links a file has, so a copy outside the folders of the tables is
 the block, and their content is never read. Below the tables stand the free space, what all folders take together, the sizes of `~/.claude`
 and `~/.codex` (no file there is opened), the local Time Machine snapshots, and git's merged local branches and loose objects.
 
-- **What it cannot see:** a file that shares only a part of its blocks counts as shared whole, so the number can be too small. Local snapshots
+- **What it cannot see:** blocks shared in part. A clone that was changed later counts as shared whole, or as not shared at all when its first block was
+  changed, so a number can be too small or too large. Local snapshots
   hold deleted space until they expire, so the disk may gain it only days later.
+- A row that is a link says `only a link`: deleting it frees nothing of its target.
 - Off macOS and on another file system the column says `unknown`.
 
 ## Weekly report (ARC-DEV-6953)
 
 `./arcanum local-audit --weekly` makes the report when the last one is 7 days old, else it says "not due". `./arcanum daily` runs it after
-every day's work, also on a day without a build; its lines go under the day's report. A report that fails is a `WARNING` there, never a
+every day's work, also on a day without a build or with a failed one, but not when it was stopped; its lines go under the day's report. A report that fails is a `WARNING` there, never a
 failed build, and the next day tries again; while the owner plays it waits for the next day. `--weekly --dry-run` makes it on any day and saves nothing.
 
 - **It removes and moves nothing.** It writes only `local/data-report/<day>.json` (the numbers) and `<day>.md` (the whole report with all

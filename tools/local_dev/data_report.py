@@ -29,7 +29,8 @@ FREE_LIMIT = 80 * 10 ** 9
 NAMED = 15  # folders a printed report names for each command; the saved one names all
 HOMES = ("~/.claude", "~/.codex")  # the owner's own tools: their sizes only, no file of them is opened
 SNAPSHOT = re.compile(r"^com\.apple\.TimeMachine\.(\d{4}-\d\d-\d\d)-\d{6}", re.MULTILINE)
-NOT_SEEN = ("not seen: a file that shares only a part of its blocks counts as shared; local Time Machine snapshots hold deleted space until they "
+NOT_SEEN = ("not seen: blocks shared in part: a clone that was changed later counts as shared whole, or as not shared at all when its beginning was changed, so "
+            "a number can be too small or too large; local Time Machine snapshots hold deleted space until they "
             "expire; hard links and clones outside these folders count as outside")
 NO_TASK = "ARC-DEV-0000"  # no such issue: a folder that names no task has no archive folder either
 Real = dict[Path, int | None]
@@ -98,12 +99,13 @@ def measure(main: Path, home: Path, rules: local_audit.Rules, now: float) -> Fac
     rows = local_audit.audit(main, home, rules, now)
     asked = [row.path for name, row in _rows(rows) if not any(name == place or name.startswith(place + "/") for place in HOMES)]
     blocks = disk_blocks.scan(asked)
-    answers = disk_blocks.freed(blocks, {str(path): [path] for path in asked})
+    alone = [path for path in asked if not path.is_symlink()]  # deleting a link frees nothing of its target
+    answers = disk_blocks.freed(blocks, {path: [path] for path in alone})
     homes = {}
     for place in HOMES:
         usage = local_audit.measure(home / place[2:], now) if (home / place[2:]).exists() else local_audit.Usage(0, 0, 0.0, 0)
         homes[place] = None if _closed(usage) else usage.size
-    return Facts(rows, blocks, {path: answers[str(path)] for path in asked}, shutil.disk_usage(main).free, homes, snapshots(), git_numbers(main))
+    return Facts(rows, blocks, answers, shutil.disk_usage(main).free, homes, snapshots(), git_numbers(main))
 
 
 def _gb(value: int | None) -> str:

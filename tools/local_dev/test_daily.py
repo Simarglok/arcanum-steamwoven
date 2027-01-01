@@ -1069,6 +1069,16 @@ class DataReportTests(unittest.TestCase):
             if dry_run:
                 os.close(handle)
 
+    def test_a_day_that_could_not_start_makes_the_report_and_a_stopped_one_does_not(self) -> None:
+        args = mock.Mock(print_launchd=False, no_fetch=False, force=False, keep_work=False, dry_run=False)
+        for message, count in (("git fetch: no network", 1), ("stopped by signal 15", 0)):
+            handle = os.open(os.devnull, os.O_RDONLY)
+            with mock.patch.object(daily.package, "main_checkout", return_value=self.root), mock.patch.object(daily, "lock", return_value=handle), \
+                    mock.patch.object(daily, "daily", side_effect=package.PackageError(message)), mock.patch.object(daily, "data_report") as made, \
+                    mock.patch.object(daily.signal, "signal"), mock.patch("sys.stderr"):
+                self.assertEqual(daily.run(args), daily.FAIL)
+            self.assertEqual(made.call_count, count)
+
 
 if __name__ == "__main__":
     unittest.main()

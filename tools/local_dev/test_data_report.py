@@ -188,6 +188,12 @@ class ReportTests(unittest.TestCase):
                 self.assertEqual(8, line.count("|"), line)
         self.assertIn("| `~/.codex` | 0.00 | not asked |", "\n".join(text))
 
+    def test_a_row_that_is_a_link_frees_nothing(self) -> None:
+        self.put(self.home / "pack/a", 20_000)
+        (self.main / "local/pack").symlink_to(self.home / "pack")
+        text = "\n".join(data_report.real_report(data_report.measure(self.main, self.home, RULES, NOW)))
+        self.assertIn("| `pack (link)` | 0.00 | only a link |", text)
+
     def test_a_link_in_place_of_the_folder_is_refused(self) -> None:
         (self.main / "local/data-report").symlink_to(self.home)
         with self.assertRaises(data_report.ReportError):
