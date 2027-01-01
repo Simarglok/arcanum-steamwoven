@@ -189,6 +189,8 @@ public static partial class TerrainViewerSelfTest
             AssertWorldMapHd();
             Stage("TownMapHd");
             await AssertTownMapHdAsync(host);
+            Stage("HdWebp");
+            AssertHdWebp();
             Stage("DirectFrameArea");
             await AssertDirectFrameAreaAsync(host);
             await AssertItemPicturesAsync(host);

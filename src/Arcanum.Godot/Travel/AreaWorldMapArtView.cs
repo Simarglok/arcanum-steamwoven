@@ -50,6 +50,7 @@ public partial class AreaWorldMapArtView : Control
     private (int X, int Y) _townParty;
     internal readonly Dictionary<int, Texture2D?> _townTextures = [];
     private readonly Dictionary<int, bool> _townFiles = [];
+    private readonly TownMapSharedTiles _townShared = new();
     private const int MaxTownTextures = 6000;
     internal AreaWorldMapKind _kind;
     // ARC-MAGIC-1147 (TP6, WM2): the window was opened by a Teleportation cast (0x560790): no journey, so no Travel button.
@@ -1084,24 +1085,25 @@ public partial class AreaWorldMapArtView : Control
         var entry = _town!.Plan.Entry;
         if (_town.Source.ReadTile(entry, index) is { } bytes)
         {
-            texture = TownMapHd.Texture(AreaTownMapLayout.TilePath(entry.Name, TownFile(index) ? index : 0), bytes);
+            texture = TownMapHd.Texture(AreaTownMapLayout.TilePath(entry.Name, TownFile(index) ? index : 0), bytes, _townShared);
             if (texture is HdInterfaceTexture hd)
             {
                 hd.ScaleSource = _deviceScale ??= DeviceScale;
                 _onTextureChanged ??= TextureChanged;
-                hd.Changed += _onTextureChanged;
+                if (_townShared.IsNew(hd)) hd.Changed += _onTextureChanged;
             }
         }
         _townTextures[index] = texture;
         return texture;
     }
 
-    internal void TrimTownTextures() { if (_townTextures.Count >= MaxTownTextures - 512) DropTownTextures(); }
+    internal void TrimTownTextures() { if (_townTextures.Count >= MaxTownTextures - 512 || _townShared.Stale) DropTownTextures(); }
 
     // Frees the tile textures of the town (an HD tile's handler is taken off first: it holds this view).
     private void DropTownTextures()
     {
-        foreach (var texture in _townTextures.Values)
+        _townShared.Clear();
+        foreach (var texture in _townTextures.Values.Distinct())
         {
             // An HD tile is registered with the HD layer (a refresh may still reach it): it lets go of its images and is freed by the collector; the others are freed now.
             if (texture is HdInterfaceTexture hd) { if (_onTextureChanged is not null) hd.Changed -= _onTextureChanged; hd.Release(); }

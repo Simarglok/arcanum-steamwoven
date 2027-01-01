@@ -27,11 +27,24 @@ public sealed partial class HdArchiveTests
     public void Remove() => Directory.Delete(_root, recursive: true);
 
     /// <summary>The files of an HD whose kit and pictures carry <paramref name="mark"/>.</summary>
-    private SortedDictionary<string, byte[]> Files(string mark)
+    /// <param name="shared">A pack of version 2 whose two pictures are one WebP file.</param>
+    private SortedDictionary<string, byte[]> Files(string mark, bool shared = false)
     {
         var pack = new SyntheticHdPack(Path.Combine(_root, "source-" + Guid.NewGuid().ToString("N")), id: Id);
         pack.Add(SyntheticHdPack.Legacy("critter" + mark, 6, 4, seed: 2), file: "interface/hud/a.png");
         pack.Add(SyntheticHdPack.Legacy("item" + mark, 3, 3, seed: 4));
+        if (shared)
+        {
+            var webp = Encoding.ASCII.GetBytes("no picture: an install hashes the files and decodes none");
+            pack.Manifest["schema"] = 2;
+            foreach (var entry in pack.Entries)
+            {
+                File.Delete(Path.Combine(pack.Directory, (string)entry!["file"]!));
+                (entry["file"], entry["sha256"], entry["bytes"]) = ("interface/hud/a.webp", SyntheticHdPack.Sha(webp), webp.Length);
+                (entry["legacy"]!["width"], entry["legacy"]!["height"]) = (3, 3);
+            }
+            pack.WriteFile("interface/hud/a.webp", webp);
+        }
         pack.Write();
         var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
         foreach (var file in Directory.GetFiles(pack.Directory, "*", SearchOption.AllDirectories))
@@ -105,6 +118,18 @@ public sealed partial class HdArchiveTests
     }
 
     [TestMethod]
+    public void An_archive_of_version_2_installs_a_pack_with_webp_and_shared_files()
+    {
+        var (png, webp) = (Files("one"), Files("two", shared: true));
+        Assert.AreEqual(HdArchiveStatus.Installed, Install(Archive(png)).Status);
+        Assert.AreEqual(HdArchiveStatus.Installed, Install(Archive(webp, head: h => h["schema"] = 2)).Status);
+        AssertInstalled(webp);
+        Assert.IsNotNull(Installer().Inspect().Installed, "the note of version 2 is read again");
+        Assert.AreEqual(HdArchiveStatus.DoesNotFit, Install(Archive(webp, head: h => h["schema"] = 2), Installer(kitProblem: "x")).Status);
+        AssertInstalled(webp, "a refused archive leaves it");
+    }
+
+    [TestMethod]
     public void An_archive_installs_whole_over_nothing_and_over_an_older_one()
     {
         var (first, second) = (Files("one"), Files("two"));
@@ -155,7 +180,7 @@ public sealed partial class HdArchiveTests
         var whole = File.ReadAllBytes(Archive(files));
         Refused(HdArchiveStatus.Damaged, Raw(whole[..^40]), "cut off at the end");
         Refused(HdArchiveStatus.Damaged, Raw(whole[..(whole.Length / 2)]), "cut off in the middle");
-        Refused(HdArchiveStatus.OtherVersion, Archive(files, head: h => { h["schema"] = 2; h["more"] = 1; }), "a later version");
+        Refused(HdArchiveStatus.OtherVersion, Archive(files, head: h => { h["schema"] = HdArchive.NewestSchema + 1; h["more"] = 1; }), "a later version");
         Refused(HdArchiveStatus.NotAnArchive, Archive(files, head: h => h["pack"]!["id"] = "../up"), "a pack id that leads out");
         Refused(HdArchiveStatus.NotAnArchive, Archive(files, head: h => h["pack"]!["id"] = "aux"), "a pack id that is a device");
         Refused(HdArchiveStatus.NotAnArchive, Archive(files), "too many files", Installer(limits: new() { Files = 5 }));
