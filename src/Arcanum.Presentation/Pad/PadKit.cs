@@ -139,7 +139,7 @@ public sealed class PadKit
             take(json.RootElement);
             return true;
         }
-        catch (Exception error) when (error is JsonException or InvalidOperationException or FormatException or KeyNotFoundException)
+        catch (Exception error) when (error is JsonException or InvalidOperationException or FormatException or KeyNotFoundException or ArgumentException or IndexOutOfRangeException)
         {
             _say($"the file '{name}' of the gamepad's kit was not read: {error.Message}");
             return false;
@@ -187,7 +187,7 @@ public sealed class PadKit
             }
             rows.Add(row.Name, [.. laid]);
         }
-        string[] layers = root.TryGetProperty("layers", out var named) ? [.. named.EnumerateArray().Select(layer => layer.GetString()!)] : [];
+        string[] layers = root.TryGetProperty("layers", out var named) ? [.. named.EnumerateArray().Select(layer => layer.GetString() ?? throw new FormatException("a layer has no name"))] : [];
         if (root.TryGetProperty("panel_from", out var from)) PanelFrom = from.GetDouble();
         foreach (var (name, laid) in rows) (_style[name], _groupOf[name]) = (laid, group);
         _layers.UnionWith(layers);

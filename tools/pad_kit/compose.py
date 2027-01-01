@@ -253,7 +253,7 @@ class Canvas:
         draw = ImageDraw.Draw(big)
         def at(along, side):
             return 200 + 10 * (turn[0] * along - turn[1] * side), 200 + 10 * (turn[1] * along + turn[0] * side)
-        draw.polygon([at(15.5, 0), at(9.5, -3.6), at(9.5, 3.6)], fill=255)
+        draw.polygon([at(15.5, 0), at(8.5, -4.5), at(8.5, 4.5)], fill=255)
         mask = big.resize((right - left, bottom - top), Image.Resampling.LANCZOS)
         self.image.alpha_composite(Image.merge("RGBA", [Image.new("L", mask.size, c) for c in self.ink("sign.arm" + state)] + [mask]), (left, top))
 

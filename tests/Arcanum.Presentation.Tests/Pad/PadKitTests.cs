@@ -181,6 +181,8 @@ public sealed class PadKitTests
                 var stack = new PadStack(new PadPages(screen => new PadOriginalPage(screen), page));
                 stack.Follow(PadLayer.World);
                 var marks = PadPicture.Draw(stack, GlyphFamily.Xbox, PadHoldMode.Hold, Measure, kit);
+                // How long a button is held shows on a row too, as wide as its share.
+                if (kind == PadElementKind.Entry && !marks.Any(mark => mark.Part?.Name == "held" && mark.Box == box with { Width = 200 })) wrong.Add($"{kind} grey {grey} marked {marked} focus {focus}: no share");
                 if (marks.Any(mark => mark.Kind is PadMarkKind.Fill or PadMarkKind.Frame or PadMarkKind.Dashes) || Parts(marks).Length == 0) wrong.Add($"{kind} grey {grey} marked {marked} focus {focus}: {string.Join(" ", marks.Select(mark => mark.Kind))}");
             }
         Assert.AreEqual("", string.Join("\n", wrong));
@@ -210,6 +212,22 @@ public sealed class PadKitTests
             var said = new List<string>();
             Assert.IsNull(PadKit.Read(PadThemes.Wood, name => name == file ? bytes : File_(name), said.Add));
             Assert.HasCount(1, said);
+        }
+        // Right as JSON, but not what the kit asks for.
+        const string Row = "\"stretch\": \"fixed\", \"cut\": 0, \"out\": 0, \"size\": [4, 4]";
+        foreach (var text in new[] { "{\"a\": {" + Row.Replace("[4, 4]", "[60]") + "}}", "{\"a\": {" + Row.Replace("\"cut\": 0", "\"cut\": [3, 9]") + "}}", "{\"a\": {" + Row.Replace("fixed", "rubber") + "}}", "{\"a\": {" + Row + "}, \"a\": {" + Row + "}}" })
+        {
+            var said = new List<string>();
+            Assert.IsNull(PadKit.Read(PadThemes.Wood, name => name == "parts.json" ? Encoding.UTF8.GetBytes(text) : File_(name), said.Add), text);
+            Assert.HasCount(1, said, text);
+        }
+        foreach (var text in new[] { "{\"layers\": [\"world\"], \"parts\": {\"fill\": [{\"part\": null}]}}", "{\"layers\": [null], \"parts\": {}}" })
+        {
+            var said = new List<string>();
+            var kit = Kit(PadThemes.Wood, name => name == "style/hud.json" ? Encoding.UTF8.GetBytes(text) : File_(name), said);
+            Assert.IsFalse(kit.Dresses(PadLayer.World), text);
+            Assert.IsNotNull(kit.For("plate"), text);
+            Assert.HasCount(1, said, text);
         }
         // Without the file of a group its layers are as they were.
         var without = new List<string>();

@@ -48,8 +48,15 @@ internal sealed class PadKitPictures
             _making = Task.Run(() => Make(wanted.Theme, scale));
         }
         // Without any yet the picture would be plain for a moment.
-        if (_making is { } making && (making.IsCompleted || Count == 0 && !ahead)) { _making = null; Take(making.GetAwaiter().GetResult()); }
+        if (_making is { } making && (making.IsCompleted || Count == 0 && !ahead)) { _making = null; Take(Result(making)); }
         return Count;
+    }
+
+    // Whatever went wrong on the worker, the pad is drawn plainly and goes on.
+    private Made Result(Task<Made> making)
+    {
+        try { return making.GetAwaiter().GetResult(); }
+        catch (Exception error) { GD.PushWarning($"the gamepad's kit was not made: {error.Message}"); return new(_asked.Theme, _asked.Scale, null, [], 0); }
     }
 
     private Made Make(string theme, double scale)

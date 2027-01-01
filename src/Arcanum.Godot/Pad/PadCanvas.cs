@@ -325,7 +325,14 @@ internal sealed partial class PadCanvas : CanvasLayer
             var turn = sign switch { PadSign.DpadUp => 0, PadSign.DpadRight => 1, PadSign.DpadDown => 2, _ => 3 };
             Vector2 Turned(double x, double y) => turn switch { 0 => P(x, y), 1 => P(-y, x), 2 => P(-x, -y), _ => P(y, -x) };
             // The part is the cross; an arrow on it tells the arm.
-            if (mark.Bare) { _view.DrawColoredPolygon([Turned(0, -15.5), Turned(3.6, -9.5), Turned(-3.6, -9.5)], colour); return; }
+            // Its slanted edges are smoothed, or it is a lump at the size of a handheld.
+            if (mark.Bare)
+            {
+                Vector2[] arrow = [Turned(0, -15.5), Turned(4.5, -8.5), Turned(-4.5, -8.5)];
+                _view.DrawColoredPolygon(arrow, colour);
+                _view.DrawPolyline([.. arrow, arrow[0]], colour, 1, true);
+                return;
+            }
             _view.DrawColoredPolygon([Turned(-6, -18), Turned(6, -18), Turned(6, -6), Turned(-6, -6)], colour);
             Lines(true, P(-6, -18), P(6, -18), P(6, -6), P(18, -6), P(18, 6), P(6, 6), P(6, 18), P(-6, 18), P(-6, 6), P(-18, 6), P(-18, -6), P(-6, -6));
             return;

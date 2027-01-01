@@ -11,6 +11,7 @@
   "row.free": ["plate"],
   "row.free.grey": ["plate", {"part": "grey", "inset": 3}],
   "row.grey": ["grey"],
+  "held": ["held"],
   "row.held": ["held"],
   "row.marked": ["held"],
   "sign": ["sign"],
