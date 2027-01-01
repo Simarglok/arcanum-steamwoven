@@ -120,7 +120,27 @@ public partial class ViewerToolsApp
             }
 
             var heroCell = HeroWorldCell() ?? throw new InvalidOperationException("AREA_EYE_LIGHT_NO_HERO_CELL");
-            await Probe("hero", SessionSpellCaster.Hero, () => AreaCellLightLevel(heroCell.X, heroCell.Y));
+            // The way of a hidden hero without prowling training reads the same light as the checks, the effect's own included (ledger LR9).
+            int WayLightCells()
+            {
+                if (HeroConcealed) throw new InvalidOperationException("AREA_EYE_LIGHT_HERO_HIDDEN");
+                var grid = (AreaGridSession)_worldActor.Session!;
+                Require(RouteSourceFor(grid).Light is null, "the way of a hero who does not hide asks for no light");
+                session.ToggleHeroConcealment(session.Version);
+                try
+                {
+                    if (session.QueryHeroSkills()![Arcanum.Simulation.Skills.Skill.Prowling].Training != Arcanum.Simulation.Combat.SkillTraining.None) throw new InvalidOperationException("AREA_EYE_LIGHT_HERO_TRAINED");
+                    var light = RouteSourceFor(grid).Light ?? throw new InvalidOperationException("AREA_EYE_LIGHT_NO_WAY_LIGHT");
+                    var cells = 0;
+                    for (var y = heroCell.Y - 12; y <= heroCell.Y + 12; y++)
+                        for (var x = heroCell.X - 12; x <= heroCell.X + 12; x++, cells++)
+                            Require(light(grid.Chart.ToChart(new(x, y))) == AreaCellLightLevel(x, y), $"the way's light at {x},{y} is the check's");
+                    return cells;
+                }
+                finally { session.ToggleHeroConcealment(session.Version); }
+            }
+            await Probe("hero", SessionSpellCaster.Hero, () => { WayLightCells(); return AreaCellLightLevel(heroCell.X, heroCell.Y); });
+            GD.Print($"{EyeLightCode} way-light cells={WayLightCells()} equal");
 
             // The nearest living NPC whose cell the lighting covers and whose own level the night leaves room above.
             var here = new CellCoord(heroCell.X, heroCell.Y);

@@ -75,6 +75,7 @@ public sealed partial class QuestWorld
         public IReadOnlySet<AreaObjectKey> Removed() => world.PcOverlay.Removed();
         public IReadOnlySet<CellCoord>? KnownTraps(AreaChart chart) => world.PcOverlay.KnownTraps(chart).PcSide;
         public IReadOnlySet<CellCoord>? Fires(AreaChart chart, string entity) => world.PcOverlay.Fires(chart, entity);
+        public Func<CellCoord, int>? WayLight(AreaChart chart, string entity) => world.PcOverlay.WayLight(chart, entity);
         public bool CritterDead(AreaObjectKey key) => world.PcOverlay.CritterDead(key);
         public bool HeldByAi(string entity) => world._ai?.Holds(entity) == true;
         public FollowHold HoldOf(string entity) => world._ai?.FollowHoldOf(entity) ?? FollowHold.None;

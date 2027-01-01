@@ -22,11 +22,13 @@ ARC-WORLD-073: the original's path request (0x41F3C0, the gate, the direct attem
 the retail executable ([ledger](../research/ledger/world.md#long-and-far-routes-arc-world-060) LR1–LR9 and
 DC2–DC8, two readers, F2). One search, `OriginalPathRequest` (`Arcanum.Simulation.Navigation`), serves the click route, its
 corridor's core and the drop's placement (ARC-COMBAT-010, `AreaDropMap`); a test checks it returns what the drop's own port
-returned on random invented maps. The code is independently written. The request's flags 0x200 (light costs)
-and 0x1000 (another routine, unused) are not modelled; the step source decides every step (doors and windows by
+returned on random invented maps. The code is independently written. The request's flag 0x1000
+(another routine, unused) is not modelled; the step source decides every step (doors and windows by
 their runtime passage). Its `KnownTraps` (ARC-WORLD-5470) cost 90 instead of 10 and its `Fires` 80 more: the burning
 scenery of the map (`AreaBurningTiles`), for a walker whose fire resistance is below 45, the hero, a companion or an NPC
-([R5779](../research/ledger/ARC-AI-5779.md)).
+([R5779](../research/ledger/ARC-AI-5779.md)). Its `Light` is the request's flag 0x200: a concealed walker without prowling
+training makes no straight attempt and pays 40 more onto a tile more than 20 brighter, 6 less onto one more than 20 darker
+(`AreaPcOverlay.WayLight`, [R6995](../research/ledger/ARC-AI-6995.md)).
 
 ## Planner: `RoutePlanner.Plan`
 

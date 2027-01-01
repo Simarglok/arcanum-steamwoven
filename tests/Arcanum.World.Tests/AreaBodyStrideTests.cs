@@ -263,6 +263,10 @@ public sealed class AreaBodyStrideTests
         Assert.IsFalse(round.Cells.Contains(fire), string.Join(" ", round.Cells));
         live.Burning = _ => null;
         Assert.AreEqual(RouteMethod.Direct, Follow(way).Plan!.Method, "one that does not mind fire");
+        live.Lit = entity => entity == straight.Companion.Entity ? cell => cell == fire ? 200 : 30 : null;
+        var dark = Follow(way).Plan!;
+        Assert.AreEqual((RouteOutcome.Found, RouteMethod.LocalSearch), (dark.Outcome, dark.Method!.Value));
+        Assert.IsFalse(dark.Cells.Contains(fire), "and one that keeps to the dark goes round a lit tile");
     }
 
     /// <summary>Opt-in (DAT_ROOT = the game folder): the walk, run and stealth ARTs of every installed critter, monster and unique NPC body: which carry a stride, and how the walk's tile time compares with the human's.</summary>
@@ -324,6 +328,8 @@ public sealed class AreaBodyStrideTests
         public IReadOnlySet<CellCoord>? KnownTraps(AreaChart chart) => null;
         public Func<string, IReadOnlySet<CellCoord>?>? Burning { get; set; }
         public IReadOnlySet<CellCoord>? Fires(AreaChart chart, string entity) => Burning?.Invoke(entity);
+        public Func<string, Func<CellCoord, int>?>? Lit { get; set; }
+        public Func<CellCoord, int>? WayLight(AreaChart chart, string entity) => Lit?.Invoke(entity);
         public bool CritterDead(AreaObjectKey key) => false;
         public bool HeldByAi(string entity) => false;
         public Arcanum.Simulation.Party.FollowHold HoldOf(string entity) => Arcanum.Simulation.Party.FollowHold.None;

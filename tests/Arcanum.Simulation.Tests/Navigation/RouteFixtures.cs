@@ -25,6 +25,8 @@ internal sealed class GridSource(params string[] rows) : IRouteStepSource
     public IReadOnlySet<CellCoord>? KnownTraps => Traps;
     /// <summary>The burning cells the walker keeps out of; a new set stands for a fire that began or ended.</summary>
     public IReadOnlySet<CellCoord>? Fires { get; set; }
+    /// <summary>The light of the cells for a walker that keeps to the dark; null for any other.</summary>
+    public Func<CellCoord, int>? Light { get; set; }
     public int OriginX { get; init; }
     public int OriginY { get; init; }
     private char At(CellCoord c)

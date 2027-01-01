@@ -170,6 +170,7 @@ public partial class TerrainViewerApp
         // ARC-WORLD-5470: its routes go round the traps it knows.
         _worldActor.AreaKnownTraps = () => PcOverlay.HeroKnownTraps();
         _worldActor.AreaFires = () => PcOverlay.HeroFires();
+        _worldActor.AreaLight = () => PcOverlay.HeroWayLight();
         // ARC-WORLD-074: outside combat mode the PC steps through living NPCs and companions (the owner's decision 2026-10-21).
         _worldActor.AreaCrittersPass = () => !HeroInCombatMode;
         // ARC-WORLD-3897: the walk's step given to pass living critters (a middle step in combat under the Original rule mode).
@@ -828,7 +829,7 @@ public partial class TerrainViewerApp
 
     /// <summary>The same live occupancy, portals, critter rule and death state for route planning and object approach selection.</summary>
     private protected AreaRouteSource RouteSourceFor(AreaGridSession area, Func<IReadOnlyDictionary<Arcanum.Data.Area.AreaObjectKey, Arcanum.Data.Traversal.AreaPortalPassage>?>? portals = null) => new(area.Snapshot, area.Chart, area.Occupancy,
-        portals ?? (() => area.Portals?.Invoke()), () => !HeroInCombatMode, AreaCritterDeadNow, area.KnownTraps, area.Fires);
+        portals ?? (() => area.Portals?.Invoke()), () => !HeroInCombatMode, AreaCritterDeadNow, area.KnownTraps, area.Fires, light: area.Light);
 
     // ARC-DEV-323: set while the steal window's close quarantines the input gate: the route stops, the hero's goal runs (a walking theft) are not interrupted.
     private bool _quarantineKeepsRuns;

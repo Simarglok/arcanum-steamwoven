@@ -2,8 +2,10 @@ using Arcanum.Data.Area;
 using Arcanum.Data.Traversal;
 using Arcanum.Session;
 using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
+using Arcanum.Simulation.Skills;
 
 namespace Arcanum.World;
 
@@ -31,6 +33,10 @@ public interface IPcOccupancyLive
     AreaCombatHost? Combat { get; }
     /// <summary>ARC-MAGIC-5460: the type and flags of a prototype file by its number, which say whether a created scenery blocks; null while the module's prototypes cannot be read yet.</summary>
     Func<int, SessionSummonPrototype?>? CreatedPrototypes => null;
+    /// <summary>The light level (0..255) of the shown map's world cells as the light-aware checks read it now, for the many cells of one route plan. Full light everywhere for a world without lighting.</summary>
+    Func<CellCoord, int> CellLights() => static _ => AttackRules.MaxLightLevel;
+    /// <summary>The prowling training of an NPC by its own sheet; none reads as untrained.</summary>
+    SkillTraining ProwlingTraining(string entity) => SkillTraining.None;
 }
 
 /// <summary>
@@ -89,6 +95,23 @@ public sealed class AreaPcOverlay(IPcOccupancyLive live)
 
     /// <summary>The burning cells the hero keeps out of, on its grid's chart (<see cref="AreaGridSession.Fires"/>); null without a grid.</summary>
     public IReadOnlySet<CellCoord>? HeroFires() => live.Grid is { } grid ? Fires(grid.Chart, AiSchedulerRules.Pc) : null;
+
+    /// <summary>
+    /// The light of the cells of <paramref name="chart"/> when the critter <paramref name="walker"/> (the hero is <see cref="AiSchedulerRules.Pc"/>) keeps to the dark now (<see cref="StealthRules.KeepsToDark"/>); null for any other.
+    /// The light is taken at the first cell asked, so an answer that is only looked at costs nothing.
+    /// </summary>
+    public Func<CellCoord, int>? WayLight(AreaChart chart, string walker)
+    {
+        if (live.Session is not { } session) return null;
+        var hero = walker == AiSchedulerRules.Pc;
+        if (!session.IsConcealed(hero ? SessionCombatant.Hero : SessionCombatant.Critter(walker))
+            || !StealthRules.KeepsToDark(true, hero ? session.QueryHeroSkills()?[Skill.Prowling].Training ?? SkillTraining.None : live.ProwlingTraining(walker))) return null;
+        Func<CellCoord, int>? levels = null;
+        return cell => chart.ToWorld(cell) is var at ? (levels ??= live.CellLights())(new(checked((int)at.X), checked((int)at.Y))) : default;
+    }
+
+    /// <summary><see cref="WayLight"/> of the hero on its grid's chart (<see cref="AreaGridSession.Light"/>); null without a grid.</summary>
+    public Func<CellCoord, int>? HeroWayLight() => live.Grid is { } grid ? WayLight(grid.Chart, AiSchedulerRules.Pc) : null;
 
     /// <summary>ARC-MAGIC-5460: the overlay of <see cref="Pieces"/> alone, for a reader that asks no live actor (the pointer over the ground); null without a piece.</summary>
     public AreaOccupancy? PiecesOnly() => WithPieces(null);

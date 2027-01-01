@@ -323,7 +323,7 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
     private AreaRouteSource Seen(IReadOnlyCollection<(AreaObjectKey Key, CellCoord Cell)> hidden)
     {
         var occupancy = Known(hidden);
-        return new(Grid.Snapshot, Grid.Chart, () => occupancy, () => Grid.Portals?.Invoke(), dead: Grid.Dead, knownTraps: Grid.KnownTraps, fires: Grid.Fires);
+        return new(Grid.Snapshot, Grid.Chart, () => occupancy, () => Grid.Portals?.Invoke(), dead: Grid.Dead, knownTraps: Grid.KnownTraps, fires: Grid.Fires, light: Grid.Light);
     }
 
     private AreaGridSession Grid => hero.Grid!;

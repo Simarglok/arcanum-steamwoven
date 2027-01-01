@@ -386,7 +386,7 @@ public static class AreaHeroAttackSteps
     /// <param name="from">The chart cell the walk would begin on.</param>
     internal static CellCoord? ApproachCell(AreaGridSession session, CellCoord from, long worldX, long worldY)
     {
-        var routes = new AreaRouteSource(session.Snapshot, session.Chart, session.Occupancy, () => session.Portals?.Invoke(), knownTraps: session.KnownTraps, fires: session.Fires);
+        var routes = new AreaRouteSource(session.Snapshot, session.Chart, session.Occupancy, () => session.Portals?.Invoke(), knownTraps: session.KnownTraps, fires: session.Fires, light: session.Light);
         var target = session.Chart.ToChart(new(worldX, worldY));
         return RoutePlanner.PlanApproach(routes, from, target) is { Outcome: RouteOutcome.Found } plan ? plan.Target : null;
     }

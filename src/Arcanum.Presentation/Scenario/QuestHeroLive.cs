@@ -78,7 +78,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     /// <summary>In combat mode, and so in a round, the hero's walk goes round living critters, as the viewer's RouteSourceFor plans it.</summary>
     internal bool InCombatMode => _session.QueryHero() is not null && _session.QueryCombatMode(SessionCombatant.Hero);
 
-    private AreaRouteSource Source(AreaGridSession grid) => new(grid.Snapshot, grid.Chart, grid.Occupancy, () => grid.Portals?.Invoke(), () => !InCombatMode, _critterDead, grid.KnownTraps, grid.Fires);
+    private AreaRouteSource Source(AreaGridSession grid) => new(grid.Snapshot, grid.Chart, grid.Occupancy, () => grid.Portals?.Invoke(), () => !InCombatMode, _critterDead, grid.KnownTraps, grid.Fires, light: grid.Light);
 
     private RouteFollower Route()
     {
