@@ -7,6 +7,9 @@ namespace Arcanum.Data.Objects;
 /// creature <see cref="ScriptMakes"/> it makes <see cref="Creature"/> instead (prototype file numbers all).</summary>
 public sealed record OwnItemRow(int Number, int ActsAs, int ScriptMakes, int Creature);
 
+/// <summary>An item of our own, made from the installed item <see cref="Model"/> as the map data make one of theirs: it has its own name, description and pictures, is identified and of the complexity given. It has no worth, so no merchant pays for it.</summary>
+public sealed record OwnNamedItemRow(int Number, int Model, int Name, int Description, int Complexity, long GroundArt, long InventoryArt, long WornArt);
+
 /// <summary>A creature of our own: the installed creature <see cref="Model"/> under the number <see cref="Number"/>, shown with the description of the item <see cref="NamedAs"/>. <see cref="DeathCharge"/> is the item that goes off on its tile
 /// when it dies, as one the hero threw there, and <see cref="Spent"/> the creature it is from then on (both null: its death is an ordinary one).</summary>
 public sealed record OwnCreatureRow(int Number, int Model, int NamedAs, int? DeathCharge = null, int? Spent = null)
@@ -28,7 +31,7 @@ public sealed record OwnCreatureRow(int Number, int Model, int NamedAs, int? Dea
 /// </summary>
 public static class OwnPrototypes
 {
-    /// <summary>The numbers of our own creatures (the highest thousand but nine of the six-digit numbers, where no installed file is).</summary>
+    /// <summary>The numbers of our own creatures and named items (the highest thousand but nine of the six-digit numbers, where no installed file is).</summary>
     public const int FirstNumber = 990_000, LastNumber = 990_999;
 
     /// <summary>The Explosive Decoy: the item schematic 5060 makes, the creature it becomes where it lands and that creature after its blast.</summary>
@@ -36,6 +39,9 @@ public static class OwnPrototypes
 
     /// <summary>The Illuminated Decoy: the item schematic 5050 makes and the lit creature that follows the hero.</summary>
     public const int IlluminatedDecoyItem = 15190, IlluminatedDecoy = 990_193;
+
+    /// <summary>The medallion a master in Tulla gives again for a lost one, by college: the first number, the others follow.</summary>
+    public const int FirstMedallion = 990_100;
 
     private const int ClockworkDecoyItem = 15136, ClockworkDecoy = 27411, ExplosiveGrenade = 15152, MechanizedArachnidItem = 15086, MechanizedArachnid = 28480, ElectricLight = 15090;
 
@@ -52,6 +58,18 @@ public static class OwnPrototypes
         new(IlluminatedDecoy, ClockworkDecoy, IlluminatedDecoyItem) { FollowsAs = MechanizedArachnid, LitBy = ElectricLight, NeverFights = true },
     ]);
 
+    // The place of each college's medallion in the order of the pictures.
+    private static ReadOnlySpan<byte> MedallionPictures => [0, 1, 15, 2, 3, 14, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
+
+    /// <summary>The medallions of the sixteen colleges, as the installed ones in the Tulla interior are made.</summary>
+    public static IReadOnlyList<OwnNamedItemRow> NamedItems { get; } = Array.AsReadOnly(Enumerable.Range(0, Fixes.MasteryTestFix.Colleges).Select(college =>
+    {
+        const long First = 1611370498, Step = 0x20000, Use = 0x1000;
+        var picture = First + MedallionPictures[college] * Step;
+        return new OwnNamedItemRow(FirstMedallion + college, 8075, Fixes.MasteryTestFix.FirstMedallion + college, 30567 + college, 50, picture - Use, picture, picture + Use);
+    }).ToArray());
+
+    private static readonly Dictionary<int, OwnNamedItemRow> NamedByNumber = NamedItems.ToDictionary(row => row.Number);
     private static readonly Dictionary<int, OwnItemRow> ItemByNumber = Items.ToDictionary(row => row.Number);
     private static readonly Dictionary<int, OwnCreatureRow> CreatureByNumber = Creatures.ToDictionary(row => row.Number);
 
@@ -59,7 +77,7 @@ public static class OwnPrototypes
     public static IReadOnlyList<int> Clashes(Func<int, PrototypeFile> lookup)
     {
         ArgumentNullException.ThrowIfNull(lookup);
-        return Array.AsReadOnly(Creatures.Select(row => row.Number).Where(number => !Free(lookup, number)).Order().ToArray());
+        return Array.AsReadOnly(Creatures.Select(row => row.Number).Concat(NamedItems.Select(row => row.Number)).Where(number => !Free(lookup, number)).Order().ToArray());
     }
 
     /// <summary>The creature row of <paramref name="prototype"/> when it is ours in this data; null for any other prototype and for a number an installed file holds.</summary>
@@ -91,12 +109,15 @@ public static class OwnPrototypes
     {
         if (ItemByNumber.TryGetValue(number, out var item))
             return PrototypeRecords.ReadFile(lookup, number, out var file) == PrototypeFileStatus.Found ? Derived(lookup, item, file!) : null;
+        if (NamedByNumber.TryGetValue(number, out var named)) return Free(lookup, number) ? Derived(lookup, named) : null;
         return Creature(lookup, number) is { } creature ? Derived(lookup, creature) : null;
     }
 
     private static bool Free(Func<int, PrototypeFile> lookup, int number) => lookup(number) is null or { Status: PrototypeFileStatus.Missing };
 
     private const int NameSlot = 21, DescriptionSlot = 22, ScriptsSlot = 31, ItemFlagsSlot = 36, UnknownDescriptionSlot = 58, GenericFlagsSlot = 59;
+    private const int CurrentArtSlot = 0, ArtSlot = 23, WorthSlot = 40, InventoryArtSlot = 42, UseArtSlot = 44, ComplexitySlot = 45, ItemUnknownDescriptionSlot = 47, WornArtSlot = 60;
+    private const long Identified = 1;
     private const int CritterFlagsSlot = 36, StatsSlot = 38, SpeedStat = 17, NpcFlagsSlot = 69, AiDataSlot = 71;
     private const long NoFlee = 0x8000000, NoAttack = 0x20000000;
 
@@ -107,6 +128,16 @@ public static class OwnPrototypes
         if (Creature(lookup, row.Creature) is not { } creature || Derived(lookup, creature) is null) return null;
         if (PrototypeRecords.ReadFile(lookup, row.ActsAs, out var model) != PrototypeFileStatus.Found || model!.Type != file.Type) return null;
         return file with { Fields = With(file.Fields, new[] { ScriptsSlot, ItemFlagsSlot, GenericFlagsSlot }.Where(model.Fields.ContainsKey).Select(slot => (slot, model.Fields[slot]))) };
+    }
+
+    private static ObjectWireRecord? Derived(Func<int, PrototypeFile> lookup, OwnNamedItemRow row)
+    {
+        if (PrototypeRecords.ReadFile(lookup, row.Model, out var model) != PrototypeFileStatus.Found) return null;
+        return model! with { Own = model.Own with { Number = row.Number }, Fields = With(model.Fields, new (int, long)[]
+        {
+            (NameSlot, row.Name), (DescriptionSlot, row.Description), (ItemUnknownDescriptionSlot, row.Description), (ItemFlagsSlot, (model.Fields.GetValueOrDefault(ItemFlagsSlot)?.Number ?? 0) | Identified),
+            (WorthSlot, 0), (ComplexitySlot, row.Complexity), (CurrentArtSlot, row.GroundArt), (ArtSlot, row.GroundArt), (InventoryArtSlot, row.InventoryArt), (UseArtSlot, row.InventoryArt), (WornArtSlot, row.WornArt),
+        }.Select(field => (field.Item1, Number(field.Item2)))) };
     }
 
     private static ObjectWireRecord? Derived(Func<int, PrototypeFile> lookup, OwnCreatureRow row)

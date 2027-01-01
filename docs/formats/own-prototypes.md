@@ -1,6 +1,6 @@
 # Our own prototypes
 
-Status: **Implemented bounded component** (ARC-TECHNOLOGY-6775, ARC-TECHNOLOGY-6636, ARC-TECHNOLOGY-6788). What the game adds to the installed prototypes: items that lie dead in the original and creatures of our own. Not taken from any patch; nothing is written into the player's files.
+Status: **Implemented bounded component** (ARC-TECHNOLOGY-6775, ARC-TECHNOLOGY-6636, ARC-TECHNOLOGY-6788, ARC-SCRIPT-7001). What the game adds to the installed prototypes: items that lie dead in the original, creatures of our own and the medallions the masters in Tulla give again. Not taken from any patch; nothing is written into the player's files.
 
 `OwnPrototypes` (`Arcanum.Data/Objects`) is one small table of numbers. Each row is **derived from installed prototypes** when a prototype record is read (`PrototypeRecords.Read`, the one reader behind the throw, the art, the AI, the name, the sounds and the save), so no rule asks for an item number. The rows of a mod would go here; no file is read for it yet, and the table is no plugin interface.
 
@@ -10,6 +10,7 @@ Status: **Implemented bounded component** (ARC-TECHNOLOGY-6775, ARC-TECHNOLOGY-6
 | --- | --- |
 | `OwnItemRow` | An installed item takes the scripts, the item flags and the generic flags of another installed item. Where the script it took makes one creature, it makes ours instead (`OwnPrototypes.Made`, asked by the run of a thrown item), and where the talk script of ours names the item it acts as, it gives its own back (`OwnPrototypes.TakenBack`, asked by the transform of a talk; [R6788-5](../research/ledger/ARC-TECHNOLOGY-6788.md)). |
 | `OwnCreatureRow` | A creature of ours: an installed creature under our number, with the description of an item as its name (known and unknown). `DeathCharge` is the item that goes off at its death, `Spent` the creature it is afterwards. `FollowsAs` is an installed follower whose internal name, scripts, AI values and Speed it has; `LitBy` an item whose light it gives off; `NeverFights` sets the NPC flag NO_ATTACK and the critter flag NO_FLEE. |
+| `OwnNamedItemRow` | An item of ours: an installed item under our number with its own name, description and pictures, identified, of the complexity given, without worth and without scripts of its own beyond the model's. |
 
 | Number | Row | Derived from |
 | --- | --- | --- |
@@ -19,7 +20,9 @@ Status: **Implemented bounded component** (ARC-TECHNOLOGY-6775, ARC-TECHNOLOGY-6
 | 15190 | the item of schematic 5050, Illuminated Decoy | acts as the Mechanized Arachnid item 15086 (script 1022, a forced follow outside the follower limit); its creature 28480 becomes 990193 |
 | 990193 | the Illuminated Decoy, following | the body, the look and the life of creature 27411, named as 15190; internal name 6400, talk script 1023, AI values and Speed of the Mechanized Arachnid 28480; the light of 15090, the Electric Light that schematic 5050 uses up |
 
-**Numbers.** Our creatures have the prototype files 990000 to 990999 (`FirstNumber`, `LastNumber`); a new row takes a free number there. A number once given is in saves and is never given another meaning.
+**Medallions.** 990100 to 990115, by college: item 8075 with the name (2832 on), the description (30567 on), the pictures and the complexity 50 the map data give the medallion of that college. Two things differ from the installed one: its worth is 0, not 500, so no merchant pays for it and losing one again earns nothing; and it lacks the insert script 3030, which only turns on an object that stands switched off in the map data. `AreaMasteryMedallion` says when one is made ([DF14](data-fixes.md#fixes)).
+
+**Numbers.** Our creatures and named items have the prototype files 990000 to 990999 (`FirstNumber`, `LastNumber`); a new row takes a free number there. A number once given is in saves and is never given another meaning.
 
 ## The player's data goes first
 

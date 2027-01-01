@@ -153,4 +153,23 @@ public sealed class OwnPrototypesTests
         Assert.IsTrue(OwnPrototypes.Creatures.All(row => row.Number is >= OwnPrototypes.FirstNumber and <= OwnPrototypes.LastNumber && (row.DeathCharge is null) == (row.Spent is null)));
         Assert.AreEqual(PrototypeFileStatus.Missing, PrototypeRecords.Read(Lookup(Installed()), OwnPrototypes.LastNumber, out _));
     }
+
+    /// <summary>A medallion of ours is its model with its own name, description and pictures; an installed file under its number is read instead.</summary>
+    [TestMethod]
+    public void A_named_item_is_its_model_with_its_own_name_and_pictures()
+    {
+        const int Model = 8075, Armor = 7, Number = OwnPrototypes.FirstMedallion + 5;
+        var files = Installed();
+        Assert.IsNull(Read(files, Number), "no model");
+        files[Model] = PremadeHeroTests.Prototype(Model, Armor, new Dictionary<int, object> { [21] = 2800, [22] = 8055, [40] = 100 });
+        var item = Read(files, Number)!;
+        Assert.AreEqual((Number, Armor), (item.Own.Number!.Value, item.Type));
+        CollectionAssert.AreEqual(new long[] { 1613201410, 2837, 30572, 1613201410, 1, 0, 1613205506, 1613205506, 50, 30572, 1613209602 }, new[] { 0, 21, 22, 23, 36, 40, 42, 44, 45, 47, 60 }.Select(slot => item.Fields[slot].Number!.Value).ToArray());
+        Assert.AreEqual(2800L, Read(files, Model)!.Fields[21].Number, "the model stays");
+        Assert.IsTrue(OwnPrototypes.NamedItems.Count == 16 && OwnPrototypes.NamedItems.Select(row => row.InventoryArt).Distinct().Count() == 16
+            && OwnPrototypes.NamedItems.All(row => row.Number is >= OwnPrototypes.FirstNumber and <= OwnPrototypes.LastNumber));
+        files[Number] = PremadeHeroTests.Prototype(Number, Armor, new Dictionary<int, object> { [22] = 77 });
+        Assert.AreEqual(77L, Read(files, Number)!.Fields[22].Number);
+        CollectionAssert.AreEqual(new[] { Number }, OwnPrototypes.Clashes(Lookup(files)).ToArray());
+    }
 }

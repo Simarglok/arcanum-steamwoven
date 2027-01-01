@@ -15,6 +15,8 @@ namespace Arcanum.Session;
 /// ARC-SCRIPT-1987: an item the NPC wears is taken off it by the move; <paramref name="npcWearer"/> gives the NPC's script context for the item's wield-off run (as a looted body's).
 /// ARC-SCRIPT-6944 (ledger DAC5): an item the NPC does not hold is looked for in its substitute container, which <paramref name="substituteOf"/> names (0x45F650; the same answer as the <c>in</c> condition's,
 /// <see cref="SessionDialogItemHoldPort"/>); without a container, or when it has none either, nothing changes and the string goes on.
+/// <paramref name="givenAgain"/> names, by the asked name, the item a speaker gives once more for a lost one (the medallion of a pending test in Tulla, Steamwoven): a party that holds one gets none, and a speaker who has none left gets
+/// one made for the hero (<see cref="GameSessionOwner.CreateItemForHero"/>). Null, for every other name too: the gift as above.
 /// </summary>
 public sealed class SessionDialogInventoryPort(
     GameSessionOwner session,
@@ -24,7 +26,8 @@ public sealed class SessionDialogInventoryPort(
     ISessionItemScriptHost? scripts = null,
     Action<string>? prepare = null,
     Func<string, SessionNpcWieldScripts?>? npcWearer = null,
-    Func<string, string?>? substituteOf = null) : IDialogInventoryPort
+    Func<string, string?>? substituteOf = null,
+    Func<int, SessionItemKind?>? givenAgain = null) : IDialogInventoryPort
 {
     private readonly GameSessionOwner _session = session ?? throw new ArgumentNullException(nameof(session));
     private readonly Func<DialogParticipantId, string?> _entityOf = entityOf ?? throw new ArgumentNullException(nameof(entityOf));
@@ -39,7 +42,10 @@ public sealed class SessionDialogInventoryPort(
         LastResult = null;
         if (command.PlayerCharacter != playerCharacter || _entityOf(command.Npc) is not { } entity) return DialogCommandResult.Rejected;
         prepare?.Invoke(entity);
+        var again = givenAgain?.Invoke(command.ItemName);
+        if (again is not null && SessionDialogItemHoldPort.PartyHolds(_session, command.ItemName, prepare)) return DialogCommandResult.Applied;
         var result = _session.GiveItemToPc(_session.Version, entity, command.ItemName, _insertCheck, scripts, npcWearer: npcWearer?.Invoke(entity), substitute: substituteOf?.Invoke(entity));
+        if (again is { } kind && result.Disposition == GameSessionDisposition.NoChange) result = _session.CreateItemForHero(_session.Version, kind, _insertCheck, scripts);
         LastResult = result;
         return result.Disposition == GameSessionDisposition.Rejected ? DialogCommandResult.Rejected : DialogCommandResult.Applied;
     }

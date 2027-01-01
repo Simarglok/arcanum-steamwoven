@@ -6,7 +6,7 @@ count records|15291
 count responses|39472
 count records-opened|15291
 count responses-chosen|39466
-count effects-run|26364
+count effects-run|26396
 count script-resumes|10868
 count chosen-to-AwaitingSelection|25666
 count chosen-to-BarterWindow|280
