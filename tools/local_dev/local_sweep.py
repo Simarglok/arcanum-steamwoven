@@ -4,7 +4,7 @@ Dry run by default. --apply renames each listed path to local/trash/<same relati
 local/trash/MANIFEST.tsv; the image registry then notes the rows of moved images. A rename never copies and never leaves the disk; the sweep deletes nothing (`./arcanum tidy --trash` empties the trash, R10). The end of a
 task is the closing of its GitHub issue; a period runs from the later of that and the newest write below the path.
 A path stays when it is or holds protected data (ARC-DEV-6941, protected_data.json), is open in a process, named by an open issue, an open workspace or a tracked file, or cannot be
-judged. work/<TASK> is not handled here: `./arcanum tidy --task` removes it (T1, which replaced R1).
+judged. work/<TASK> and pack-out/ are not handled here: `./arcanum tidy --task` removes a task's (T1, which replaced R1). Their folders without a task are only listed.
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ import subprocess
 import time
 from typing import Callable
 
-from tools.local_dev import local_audit, protected_data, tidy
+from tools.local_dev import folder_names, local_audit, protected_data, tidy
 from tools.steamwoven_ui import image_archive
 
 DAY = 86400
@@ -33,10 +33,9 @@ TRASH = "trash"
 MANIFEST = "MANIFEST.tsv"
 HEADER = image_archive.TRASH_HEADER
 RULE_DAYS = {"R4": 14, "R5": 14, "R6": 14, "R8": 14}
-BATCH_FOLDERS = ("inbox", "outbox", "codex-work")
+PACK_OUT = "res095/pack-out"
 TASK_CODE = re.compile(r"ARC-[A-Z]+-(\d+)(?:-[A-Za-z0-9]+)?")
 TASK_FOLDER = re.compile(r"(?:arc-[a-z]+-(\d+)(?:-.*)?|res(\d{4,}))", re.IGNORECASE)
-ISSUE_IN_NAME = re.compile(r"(?<!\d)\d{4,}(?!\d)")
 CODES_ARE_ISSUES_SINCE = "2026-11-12"  # an older code is no issue number (docs/workflow/task-naming.md)
 # The inventory lists every folder it once saw, the audit rules only class them and the protected list is checked by itself: none reads the data.
 NOT_READERS = ("docs/workflow/local-data.md", "tools/local_dev/local_audit_rules.json", "tools/local_dev/protected_data.json")
@@ -181,7 +180,7 @@ def load_registry(local: Path) -> list[dict] | None:
         return None
 
 
-def candidates(local: Path, rules: local_audit.Rules, registry: list[dict] | None) -> tuple[list[Item], list[str]]:
+def candidates(local: Path, rules: local_audit.Rules, registry: list[dict] | None, known: dict[int, Issue]) -> tuple[list[Item], list[str]]:
     """Every path the rules can name, and the ones whose task nobody can tell."""
     items: list[Item] = []
     unknown: list[str] = []
@@ -208,16 +207,20 @@ def candidates(local: Path, rules: local_audit.Rules, registry: list[dict] | Non
         found = TASK_CODE.fullmatch(row["task"])
         if row.get("location") == "pipeline" and found:
             folder, _, below = row["file"].partition("/")
-            if folder in BATCH_FOLDERS:  # one batch has the same name in all three
+            if folder in folder_names.BATCHES:  # one batch has the same name in all three
                 owners.setdefault(below.split("/")[0].casefold(), set()).add(int(found[1]))
-    for folder in BATCH_FOLDERS:
+    for folder in folder_names.BATCHES:
         for name in _names(local / UI / folder):
             rel = f"{UI}/{folder}/{name}"
-            issues = {int(number) for number in ISSUE_IN_NAME.findall(name)} | owners.get(name.casefold(), set())
-            if issues:
-                items.append(_item(rel, "R6", issues, rel))
+            mine, others = folder_names.owners(name, known)
+            if mine := mine | owners.get(name.casefold(), set()):
+                items.append(_item(rel, "R6", mine | {number for number in others if known[number].open}, rel))
             else:
                 unknown.append(rel)
+    for folder in (f"{UI}/work", PACK_OUT):  # nothing of these is moved here: `tidy --task` clears a task's, and only this list shows the others
+        for name in _names(local / folder):
+            if (local / folder / name).is_dir() and name not in folder_names.STANDING and not folder_names.owners(name, known)[0]:
+                unknown.append(f"{folder}/{name}")
     return items, unknown
 
 
@@ -303,7 +306,7 @@ def make_plan(main: Path, rules: local_audit.Rules, world: World, now: float, on
     if local.is_symlink():
         raise SweepError("local/ is a link")
     registry = load_registry(local)
-    items, unknown = candidates(local, rules, registry)
+    items, unknown = candidates(local, rules, registry, world.issues)
     if only is None:
         plan.unknown = unknown
     else:

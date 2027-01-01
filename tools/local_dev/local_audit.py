@@ -60,6 +60,7 @@ class Row:
     usage: Usage
     kind: str
     why: str
+    path: Path = Path()
 
 
 def load_rules(path: Path = RULES_PATH) -> Rules:
@@ -196,7 +197,7 @@ def _measure_groups(groups: list[tuple[list[tuple[str, Path]], tuple[Rule, ...],
             rows = []
             for name, path, usage in items:
                 kind, why = classify(prefix + name, group_rules)
-                rows.append(Row(name + (" (link)" if path.is_symlink() else ""), usage.result(), kind, why))
+                rows.append(Row(name + (" (link)" if path.is_symlink() else ""), usage.result(), kind, why, path))
             result.append(rows)
     return result
 
@@ -205,13 +206,19 @@ def _gb(value: int) -> str:
     return f"{value / 1e9:.2f}"
 
 
-def _table(title: str, rows: list[Row] | None, total: bool) -> list[str]:
+def _real(value: int | None) -> str:
+    return "unknown" if value is None else _gb(value)
+
+
+def _table(title: str, rows: list[Row] | None, total: bool, real: dict[Path, int | None] | None = None) -> list[str]:
+    """With `real`, one column more: what deleting the folder would free; a row that is not in it was not asked."""
     lines = [f"## {title}", ""]
     if rows is None:
         return lines + ["WARNING: this folder cannot be listed; its entries are missing here", ""]
     if not rows:
         return lines + ["nothing here", ""]
-    lines += ["| Folder | Size as du, GB | 30 d, GB | Last write | Class | Why |", "| --- | --- | --- | --- | --- | --- |"]
+    extra = "" if real is None else " Deleting frees, GB |"
+    lines += [f"| Folder | Size as du, GB |{extra} 30 d, GB | Last write | Class | Why |", "| --- | --- | --- | --- | --- | --- |" + (" --- |" if extra else "")]
     for row in rows:
         used = row.usage
         why = row.why + (f"; {used.unreadable} unreadable, size incomplete" if used.unreadable else "")
@@ -219,21 +226,26 @@ def _table(title: str, rows: list[Row] | None, total: bool) -> list[str]:
         name = row.name.replace("|", "\\|")
         closed = used.unreadable and not used.size  # nothing could be read: 0.00 would be a false size
         size, recent = ("unreadable",) * 2 if closed else (_gb(used.size), _gb(used.recent))
-        lines.append(f"| `{name}` | {size} | {recent} | {day} | {row.kind} | {why} |")
+        free = "" if real is None else f" {'unreadable' if closed else _real(real[row.path]) if row.path in real else 'only a link' if row.path.is_symlink() else 'not asked'} |"
+        lines.append(f"| `{name}` | {size} |{free} {recent} | {day} | {row.kind} | {why} |")
     if total:
-        lines.append(f"| total | {_gb(sum(r.usage.size for r in rows))} | {_gb(sum(r.usage.recent for r in rows))} | | | |")
+        lines.append(f"| total | {_gb(sum(r.usage.size for r in rows))} |{' |' if extra else ''} {_gb(sum(r.usage.recent for r in rows))} | | | |")
     return lines + [""]
 
 
 def report(main: Path, home: Path, rules: Rules, now: float) -> list[str]:
-    local, split, outside = audit(main, home, rules, now)
-    lines = _table("local/", local, True) + _table(f"local/{SPLIT}/", split, True)
-    lines += _table(OUTSIDE_TITLE, outside, False)
+    return tables(audit(main, home, rules, now)) + list(NOTES)
+
+
+def tables(rows: tuple[list[Row], list[Row] | None, list[Row]], real: dict[Path, int | None] | None = None) -> list[str]:
+    local, split, outside = rows
+    lines = _table("local/", local, True, real) + _table(f"local/{SPLIT}/", split, True, real)
+    lines += _table(OUTSIDE_TITLE, outside, False, real)
     unknown = [r.name for r in local if r.kind == UNCLASSIFIED]
     unknown += [f"{SPLIT}/{r.name}" for r in split or () if r.kind == UNCLASSIFIED]
     unknown += [r.name for r in outside if r.kind == UNCLASSIFIED]
     lines.append(f"unclassified: {len(unknown)}" + (f" ({', '.join(unknown)})" if unknown else ""))
-    return lines + list(NOTES)
+    return lines
 
 
 def outside_report(home: Path, rules: Rules, now: float) -> list[str]:

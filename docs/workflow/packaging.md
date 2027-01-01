@@ -429,6 +429,10 @@ of context and last error, and a `RESULT` line, to
 `artifacts/packages/logs/daily/report.txt` (the next run that builds replaces the folder); stdout shows the same
 `DAILY` lines.
 
+After that, whatever the day ended with (but a stop signal), `daily` runs `./arcanum local-audit --weekly`, the
+[weekly report of the working data](local-data.md#weekly-report-arc-dev-6953) (ARC-DEV-6953; "not due" on most days, left out while the owner plays).
+Its lines go under `report.txt`; a failure is a `WARNING` and never changes the day's result or exit code.
+
 Nothing else under `artifacts/packages` is written by `daily` itself, so the bug reports beside a package
 (`artifacts/packages/macos/reports/`) are never touched. Exit codes: 0 `RESULT PASS`, `SKIP` of a packaged commit or a
 playing owner (at the start, before the export gates, an export that failed while the owner played, or a package not

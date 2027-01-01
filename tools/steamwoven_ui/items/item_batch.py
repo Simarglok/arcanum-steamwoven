@@ -29,6 +29,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.local_dev import folder_names  # noqa: E402
 from tools.steamwoven_ui.codex import batch_folder, prompt_library  # noqa: E402
 from tools.steamwoven_ui.schematics import schematic  # noqa: E402
 
@@ -199,6 +200,13 @@ def build_inbox(batch: str, rows: list, pictures, local_root: Path, accepted: Pa
         return items
 
     return batch_folder.write_batch(local_root, batch, make, hold)
+
+
+def build_folder(local_root: Path, batch: str) -> Path:
+    """Where `build` puts the pictures of a batch without `--out`: the task's folder; what an old batch has in work/item-pictures/ goes on there."""
+    old = local_root / "work" / "item-pictures" / batch_folder.check_batch_name(batch)
+    task = folder_names.task_code(batch)
+    return old if old.exists() or task is None else local_root / "work" / task / "item-pictures" / batch
 
 
 def read_layout(local_root: Path, batch: str, only: str | None = None) -> tuple[Path, list[dict]]:
@@ -552,7 +560,7 @@ def parser() -> argparse.ArgumentParser:
     add["inbox"].add_argument("--accepted", help="a folder of accepted masters: the item's other view is shown to the painter")
     add["inbox"].add_argument("--hold", help="the reason why the batch may not run yet")
     add["build"].add_argument("--inside", action="store_true", help="a point or knob that runs over the frame by a rim's width is drawn whole inside it")
-    add["build"].add_argument("--out", help="default: <local root>/work/item-pictures/<batch>")
+    add["build"].add_argument("--out", help="default: <local root>/work/<TASK of the batch>/item-pictures/<batch>")
     for name in ("variants", "sheet"):
         add[name].add_argument("--masters", required=True)
     add["sheet"].add_argument("--out", required=True)
@@ -586,7 +594,7 @@ def run(args: argparse.Namespace) -> int:
         return size_survey(pictures, *part_of(args.part), say=lambda line: print(line, flush=True))
     root = schematic.checked_out_dir(local_root)
     if args.command == "build":
-        return int(build(args.batch, root, schematic.checked_out_dir(Path(args.out) if args.out else root / "work" / "item-pictures" / args.batch), args.only, inside=args.inside) > 0)
+        return int(build(args.batch, root, schematic.checked_out_dir(Path(args.out) if args.out else build_folder(root, args.batch)), args.only, inside=args.inside) > 0)
     if args.command == "refused":
         return set_aside(args.batch, root, args.only)
     rows = item_source.read_list(Path(args.list).expanduser())

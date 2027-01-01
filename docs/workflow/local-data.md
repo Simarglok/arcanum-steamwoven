@@ -41,6 +41,35 @@ updated.
 owner, who decides. A missing place is skipped. A place that macOS keeps closed to the terminal prints as `unreadable`,
 not as 0.
 
+`./arcanum local-audit --real` (ARC-DEV-6953) adds the column "Deleting frees": the space that comes back when that folder alone is
+deleted. APFS clones share their blocks, so on 2027-01-01 three full kit copies looked like 2.5 GB and took 0.02 GB. Files with the same
+physical first block are clones; such a file counts only when all its clones are in the folder. macOS also says how many
+clones and hard links a file has, so a copy outside the folders of the tables is noticed too. Files are opened to ask for
+the block, and their content is never read. Below the tables stand the free space, what all folders take together, the sizes of `~/.claude`
+and `~/.codex` (no file there is opened), the local Time Machine snapshots, and git's merged local branches and loose objects.
+
+- **What it cannot see:** blocks shared in part. A clone that was changed later counts as shared whole, or as not shared at all when its first block was
+  changed, so a number can be too small or too large. Local snapshots
+  hold deleted space until they expire, so the disk may gain it only days later.
+- A row that is a link says `only a link`: deleting it frees nothing of its target.
+- Off macOS and on another file system the column says `unknown`.
+
+## Weekly report (ARC-DEV-6953)
+
+`./arcanum local-audit --weekly` makes the report when the last one is 7 days old, else it says "not due". `./arcanum daily` runs it after
+every day's work, also on a day without a build or with a failed one, but not when it was stopped; its lines go under the day's report. A report that fails is a `WARNING` there, never a
+failed build, and the next day tries again; while the owner plays it waits for the next day. `--weekly --dry-run` makes it on any day and saves nothing.
+
+- **It removes and moves nothing.** It writes only `local/data-report/<day>.json` (the numbers) and `<day>.md` (the whole report with all
+  tables and folders) in the main checkout.
+- **The five largest changes** since the last report. A change is the smaller one of the changes of both sizes, because a new clone
+  makes its own folder look larger and the folder of the other copy look smaller, and neither is growth. A folder with rows of its own inside counts without them.
+- **What the rules would let go**, as estimates without reading a picture: `local-sweep` (its own plan), `tidy --task` for the folders
+  of closed tasks and `tidy --trash`. The last two are upper bounds: a file whose content is nowhere else, or that the image registry does not know,
+  stays. [Protected data](#protected-working-data-arc-dev-6941) is never in them. When GitHub, git or `lsof` does not answer, the line says `unknown` with the reason.
+  Before a clean-up the dry run of the command itself decides.
+- **A `WARNING` below 80 GB free** (10^9 bytes), with the largest folders of each command by name.
+
 ## Protected working data (ARC-DEV-6941)
 
 [`tools/local_dev/protected_data.json`](../../tools/local_dev/protected_data.json) is the one list of working data that no
@@ -72,19 +101,35 @@ and `./arcanum tidy --scratch` removes orphan Claude scratch folders (T3).
 
 - **When a period starts:** when the task's GitHub issue closed, or at the newest write below the path if that is later.
   Codes from before 2026-11-12 are no issue numbers.
-- **Whose batch (R6):** the issue number in the batch name plus the tasks that hold its files in the image registry; all
+- **Whose batch (R6):** the task [its name](#names-of-working-folders-arc-dev-6951) says plus the tasks that hold its files in the image registry; all
   of them must be closed. The closing of the issue stands for "installed or rejected".
 - **Refused, with the reason:** a path that is or holds [protected data](#protected-working-data-arc-dev-6941), one a process has open (`lsof`), one that an open issue (title, text, comments), an
   open workspace or a tracked file on `origin/main` names (this page, the audit rules and the protected list do not count; a bare task code
   is prose, `archive/<TASK>` or the quoted name is the folder), a link, a folder with unreadable files, the only copy of
   an image marked `final`, and `composites/<TASK>` without images in `archive/<TASK>/`.
-- **Left for the owner:** a path whose task nobody can tell, such as a batch without a number, is listed and stays.
+- **Left for the owner:** a path whose task nobody can tell, such as a batch without a number, is listed and stays; so are the folders of `work/` and `res095/pack-out/`
+  without a task, which the sweep never moves.
 - `archive/<TASK>/final/` always stays. The image registry keeps the rows of moved files and `--apply` notes on each
   where its file went (ARC-DEV-5378). `image_archive.py verify` counts them as `quarantined`, also after `local/trash/`
   left the checkout; a file missing without such a note still fails. When the sweep was killed before it wrote the notes,
   run `python3 -B tools/steamwoven_ui/image_archive.py quarantine` while `local/trash/` is still there.
 - When GitHub, git or `lsof` does not answer, nothing moves and the command exits 1. `--apply` asks `lsof` and reads the
   file dates again right before each move.
+
+## Names of working folders (ARC-DEV-6951)
+
+Owner decision 2027-01-01 («да, начинай остальные улучшения по уборке»): a new working folder says in its name whose it is. This holds for each folder
+directly in `steamwoven-ui/inbox/`, `outbox/`, `codex-work/`, `work/` and in `res095/pack-out/`.
+
+- **The name holds a task code**, anywhere in it: `ARC-UI-6951`, `ARC-UI-6951-buttons`, `interface-items-ARC-UI-6951`. A number alone is not enough for a new folder.
+- **The tools refuse another name** and make nothing: every tool of `tools/steamwoven_ui` at the moment it makes the folder (`kit_guard.py`), `codex_batch.py run` before anything is sent, and
+  `hd_pack.py stage`. A folder made by hand, by a shell command or by another program is not stopped: the same rule holds, and the sweep lists it.
+- **An old folder goes on:** a tool reads and writes a folder that exists. An old batch also goes on in the other batch folders and in `work/`, but `codex_batch.py run` needs its `outbox/` or `codex-work/`
+  folder; a dry run always works. When the folder is gone, the old name (also one written in a tool or in the prompt library) is refused: give the batch a new name, or `--out work/<TASK>/...`.
+- **One standing name:** `pack-out/interface-redraw-4x`, the staging build of the HD pack, belongs to no task.
+- **Whose a folder is** (`tools/local_dev/folder_names.py`, for the sweep and `tidy --task`): the task code decides, whatever other numbers follow (`ARC-UI-6216-a9095` is 6216's). Without a code, a number that
+  stands alone counts when there is such an issue and it is no date, year or usual picture size. Any other number of an open issue in the name holds the folder back.
+- **The old folders without a task** are listed at the end of the sweep's dry run (`no known task`), those of `work/` and `pack-out/` too. Nothing touches them without the owner's word on the list.
 
 ## The image registry (ARC-DEV-6952)
 
@@ -245,10 +290,12 @@ Writers: `tools/steamwoven_ui/*` and the HD kit tasks (`steamwoven-hd` agent, [H
 ## What was moved
 
 On 2026-12-13 the owner archived the whole quarantine of 2026-12-10, with its `MANIFEST.tsv` and `README.txt`, into
-one archive outside the checkout. So `local/trash/` does not exist in the main checkout now: a missing folder is a
+one archive outside the checkout. So `local/trash/` did not exist in the main checkout after that: a missing folder is a
 normal state for every tool and rule here, and the next move creates it again with a new manifest.
 
-`MANIFEST.tsv` holds one row per move with from, to, size, class evidence and date. The moves of this task:
+On 2027-01-01 (ARC-DEV-6985, by the owner's word) 61 old places without a task, 308 trash files without a registry row and the three `registry.jsonl.bak-*` copies (74 997 files, 3.04 GB) went into one archive on the owner's external disk, compared by SHA-256 before the originals were removed, and 7 places (0.25 GB) into `local/trash/`; each of the 68 places has its row in the new `MANIFEST.tsv`, the other 34 on the list of [#6951](https://github.com/Simarglok/arcanum-steamwoven/issues/6951) stay.
+
+`MANIFEST.tsv` holds one row per move with from, to, size, class evidence and date. The moves of 2026-12-10:
 
 | Group | What | Count | Size |
 | --- | --- | --- | --- |
@@ -292,6 +339,7 @@ is a follow-up issue ([below](#scripts-and-rules-still-missing)).
 | Tool | Enforces | Does not |
 | --- | --- | --- |
 | `./arcanum clean` ([build-retention](build-retention.md)) | `artifacts/`: removes only DISPOSABLE and FAILED build payloads and outdated packages | nothing in `local/`, nothing outside `artifacts/` |
+| `./arcanum local-audit --weekly` ([above](#weekly-report-arc-dev-6953)) | the weekly report: growth, real sizes, a warning below 80 GB free | removes and moves nothing |
 | `./arcanum local-sweep` ([above](#moving-outdated-data-arcanum-local-sweep)) | R4, R5, R6, R8: moves into `local/trash/` with a manifest row (dry run unless `--apply`) | deletes nothing; leaves `work/` to `tidy --task` |
 | `./arcanum tidy --task` ([below](#what-a-finished-task-leaves-arc-dev-6949)) | T1 and all other places of one finished task, with a list of what it removed (dry run unless `--apply`) | no copies of the kit, no `final/`, no file whose content is nowhere else |
 | `./arcanum tidy --trash` ([above](#emptying-the-trash-by-age-arc-dev-6950)) | R10: empties `local/trash/` by the age of the manifest rows, with a list of what it removed (dry run unless `--apply`) | no file the registry does not know, no last copy of an accepted picture, no protected data |
@@ -312,6 +360,7 @@ Each is a GitHub issue (numbers in the PR).
 | M4 | done by #4433: the `steamwoven-hd` agent, the `steamwoven-kit` rule and the [HD playbook](../ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca): captures only in `work/<TASK>/cap*`, accepted results to `masters/` and `archive/<TASK>/final/` before the PR, the sweep dry run and the size left in `work/<TASK>` before `worker_done` | #4433 |
 | M5 | done by #5128: `./arcanum tidy --task TASK` and `--scratch` ([T1-T5](#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128)) | #4434 |
 | M6 | done by #4435: [`./arcanum local-audit --outside`](#current-inventory-arcanum-local-audit), the monthly report of R9: sizes only, no removal | #4435 |
+| M7 | done by #6953: [`./arcanum local-audit --real` and `--weekly`](#weekly-report-arc-dev-6953), the real sizes and the weekly report | #6953 |
 
 ## Temporary files of a worker: rules T1-T5 (ARC-DEV-5128)
 
@@ -380,7 +429,7 @@ would happen to it and why. It runs from any worktree and is a dry run; only `--
 - **"Elsewhere"** is a file with the same SHA-256 in `masters/`, `baked/`, `masters-rejected/`, `archive/` or the installed HD pack, or a copy the same run leaves.
   A copy of the kit, a pack backup (but for `pack-out/`) and what goes to the trash in the same run prove nothing; while a candidate set goes, the archive drafts wait for the next run. What stays in a batch folder goes to the trash by R6.
 - **A file the image registry lists where it lies** goes only when it is not `final` and an archive file has its content; its row is dropped.
-- **Whose folder:** the task code in its name, also with an ending (`ARC-UI-6216-i9138b`), or a number of an issue that stands alone (`interface-items-6216`; not a date, a year or a usual picture size), or
+- **Whose folder** ([names](#names-of-working-folders-arc-dev-6951)): the task code in its name, also with an ending (`ARC-UI-6216-i9138b`), or a number of an issue that stands alone (`interface-items-6216`; not a date, a year or a usual picture size), or
   the registry's rows of a batch. A folder of two tasks stays until both are closed, and so does one with the number of any other open issue in its name. When
   the number is there but the owner is not clear, the folder is named and stays.
 - **Refused whole, with the reason:** its issue is open or unknown; it is or holds [protected data](#protected-working-data-arc-dev-6941); a file in it is open; a link is on

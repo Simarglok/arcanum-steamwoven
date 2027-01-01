@@ -316,7 +316,7 @@ class PromptAndInbox(unittest.TestCase):
                 Image.new("RGB", (core.UW, core.UH), (200, 180, 140)).save(root / "census/frames" / name / "f0.png")
             (root / "work").mkdir()
             Image.new("RGBA", (30, 20), (90, 60, 30, 255)).save(root / "work/icon.png")
-            made = schematic_batch.build_inbox("ARC-UI-1-a", [700], root, root / "no-pack", prompts)
+            made = schematic_batch.build_inbox("ARC-UI-7001-a", [700], root, root / "no-pack", prompts)
             item = json.loads((made / "batch.json").read_text())["items"][0]
             self.assertEqual([r["slot"] for r in item["references"]], ["DETAIL ART", "SCHEMATIC"])
             self.assertEqual(item["prompt_sha256"], prompt_library.sha256_file(made / item["prompt_file"]))
@@ -324,10 +324,10 @@ class PromptAndInbox(unittest.TestCase):
                 with Image.open(made / ref["file"]) as picture:
                     self.assertEqual(picture.size, schematic_batch.CANVAS)
             with self.assertRaises(core.InputError):               # an existing batch is not touched
-                schematic_batch.build_inbox("ARC-UI-1-a", [700], root, root / "no-pack", prompts)
+                schematic_batch.build_inbox("ARC-UI-7001-a", [700], root, root / "no-pack", prompts)
             with self.assertRaises(core.InputError):               # a reference outside the local folder; nothing half made is left
-                schematic_batch.build_inbox("ARC-UI-1-b", [701], root, root / "no-pack", prompts)
-            self.assertEqual([p.name for p in (root / "inbox").iterdir()], ["ARC-UI-1-a"])
+                schematic_batch.build_inbox("ARC-UI-7001-b", [701], root, root / "no-pack", prompts)
+            self.assertEqual([p.name for p in (root / "inbox").iterdir()], ["ARC-UI-7001-a"])
 
 
 def prototype(current: int, inventory: int, kind: int = 5) -> bytes:
@@ -510,7 +510,7 @@ class LocalEdit(unittest.TestCase):
             Image.new("RGB", (core.UW, core.UH), (200, 180, 140)).save(root / "census/frames/366-thing/f0.png")
             Image.new("RGB", (400, 300), (0, 255, 0)).save(root / "base.png")
             Image.new("RGB", (300, 300), (0, 255, 0)).save(root / "square.png")
-            made = schematic_batch.build_edit_inbox("e1", 366, root / "base.png", self.EDIT, root)
+            made = schematic_batch.build_edit_inbox("ARC-UI-7001-e1", 366, root / "base.png", self.EDIT, root)
             item = json.loads((made / "batch.json").read_text())["items"][0]
             text = (made / item["prompt_file"]).read_text()
             self.assertEqual([r["slot"] for r in item["references"]], ["BASE", "SCHEMATIC"])
@@ -519,13 +519,13 @@ class LocalEdit(unittest.TestCase):
             self.assertNotIn("{", text)
             for name, colour, word in (("green", (17, 240, 20), "pure green"), ("magenta", (240, 10, 235), "pure magenta")):   # the ground of the base, not of the record
                 Image.new("RGB", (400, 300), colour).save(root / "other.png")
-                made = schematic_batch.build_edit_inbox(name, 366, root / "other.png", self.EDIT, root)
+                made = schematic_batch.build_edit_inbox(f"ARC-UI-7001-{name}", 366, root / "other.png", self.EDIT, root)
                 self.assertIn(word, (made / item["prompt_file"]).read_text())
             Image.new("RGB", (400, 300), (200, 180, 140)).save(root / "paper.png")
             with self.assertRaises(core.InputError):
-                schematic_batch.build_edit_inbox("e3", 366, root / "paper.png", self.EDIT, root)
+                schematic_batch.build_edit_inbox("ARC-UI-7001-e3", 366, root / "paper.png", self.EDIT, root)
             with self.assertRaises(core.InputError):
-                schematic_batch.build_edit_inbox("e2", 366, root / "square.png", self.EDIT, root)
+                schematic_batch.build_edit_inbox("ARC-UI-7001-e2", 366, root / "square.png", self.EDIT, root)
             path = root / "edit.json"
             path.write_text(json.dumps(self.EDIT))
             self.assertEqual(schematic_batch.load_edit(path), self.EDIT)

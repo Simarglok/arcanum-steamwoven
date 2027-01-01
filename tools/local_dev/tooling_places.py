@@ -23,6 +23,7 @@ def _in(folder: str, names: str) -> tuple[str, ...]:
 # and on the Mac they add 5 s: they count for a merge from the Mac, and GitHub runs them once a day (owner decision 2026-12-25).
 ALSO_DAILY = {
     "tools.local_dev.test_clean_failed": "the boot session of macOS",
+    "tools.local_dev.test_disk_blocks": "the clones of APFS",
     "tools.local_dev.test_focus_guard_queue": "the queue's run wrapper of macOS and its signed programs",
     "tools.local_dev.test_local_sweep": "macOS's rename that never replaces",
     "tools.local_dev.test_mac_image": "hdiutil",
@@ -59,7 +60,7 @@ PLACES: dict[str, tuple[str, ...]] = {
         "tools.research.audio_resource_probe_tests",
         "tools.terrain-viewer.Godot.tools.test_hostfxr_validate",
     ) + _in("local_dev", """
-    apt_install area_full_comparator area_metadata area_runner area_validation bar_windows clean_dev copy_hang_reports crash_report daily data_checks entity_lookup_census ffmpeg_build focus_guard follow_main
+    apt_install area_full_comparator area_metadata area_runner area_validation bar_windows clean_dev copy_hang_reports crash_report daily data_checks data_report entity_lookup_census ffmpeg_build focus_guard follow_main
     foreign_kill_guard gamepad_export_gates gamepad_matrix_authority git_env github_compare github_tests godot_uids grid_authority grid_dev human_dev
     il_compare kit_copies_tidy launcher_bytecode local_audit local_dev log_watchdog markdown_reads memory_state merge_turn merge_turn_order move_sources notices owner_checks perf_correlate port_report protected_data qa release render007_dev sdk session_trace smoke smoke_history
     smoke_pair smoke_verify smoke_waits smoke_zones start_check structure_check task_cleanup temp_folders tidy trash_cleanup ui_tool_folders universal_dev viewer_projects viewer_tests windows_window windowserver_report world_clock_sync
