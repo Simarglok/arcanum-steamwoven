@@ -28,7 +28,8 @@ public sealed class LauncherLinuxTests
                     var view = LauncherModel.Page(page, state);
                     var words = view.Lines.SelectMany(line => new[] { line.Name, line.Help, line.Refused }.Concat(line.Choices.Select(choice => choice.Name + choice.Help)).Concat(line.Actions.Select(action => action.Text)))
                         .Concat(view.Sentences.SelectMany(sentence => new[] { sentence.Text, sentence.Help, sentence.Action?.Text ?? "" })).Append(view.Said);
-                    foreach (var text in words)
+                    // The folders of the test lie in the temporary folder of whatever system runs it.
+                    foreach (var text in words.Select(text => text.Replace(At(""), "", StringComparison.Ordinal)))
                         foreach (var foreign in new[] { "brew", "Mac", "Cmd", "PATH", "registry", "Explorer", "Finder", "Steam console", ".app", @"C:\" })
                             Assert.IsFalse(text.Contains(foreign, StringComparison.Ordinal), $"{page}: {foreign} in: {text}");
                     Assert.IsFalse(view.Lines.Any(line => line.Opens == LauncherPage.Steam), "the steps with Steam's console are for the other systems");

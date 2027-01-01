@@ -29,8 +29,8 @@ public partial class ViewerToolsApp
         GD.Print($"ARC-DEV-7040 self-test launcher linux PASS the whole launcher by the pad alone and by a finger alone at 1280x800, {Time.GetTicksMsec() - begun} ms");
     }
 
-    /// <summary>A copy that is not really there, so the list of folders opens on the nearest folder above it.</summary>
-    private static string FoundByLook(string directory) => System.IO.Path.Combine(directory, "SteamLibrary", "steamapps", "common", "Arcanum");
+    /// <summary>A copy that is not really there, so the list of folders opens on the nearest folder above it. Its long path pushes Quit out of the list, which then has to be moved.</summary>
+    private static string FoundByLook(string directory) => System.IO.Path.Combine(directory, "a memory card with a long name", "and a folder on it with another long name", "SteamLibrary", "steamapps", "common", "Arcanum");
 
     private LauncherStage LinuxStage(SubViewport window, string directory, bool linux, LauncherHand hand, List<FileDialog> windows, Func<bool>? gaming = null)
     {
@@ -94,17 +94,18 @@ public partial class ViewerToolsApp
             {
                 var row = view.Row(wanted);
                 require(row is not null, $"there is {wanted} ({At()})");
-                foreach (var scroll in new[] { view._list, view._details }) if (scroll.IsAncestorOf(row)) scroll.EnsureControlVisible(row);
-                // A page that was just opened takes some frames to lay its rows out; a tap goes where the row stands at last.
+                var scroll = new[] { view._list, view._details }.FirstOrDefault(scroll => scroll.IsAncestorOf(row));
+                // A page that was just opened takes some frames to lay its rows out, which can push a row out of its list again; a tap goes where the row stands at last.
                 var (place, still) = (row!._button.GetGlobalRect(), 0);
                 // frames: until the row has not moved for five, at most sixty
                 for (var at = 0; at < 60 && still < 5; at++)
                 {
+                    scroll?.EnsureControlVisible(row);
                     await stage.Frames(1);
                     still = row._button.GetGlobalRect() == place ? still + 1 : 0;
                     place = row._button.GetGlobalRect();
                 }
-                require(still == 5 && new Rect2(Vector2.Zero, window.Size).Encloses(row._button.GetGlobalRect()), $"{wanted} can be tapped: {row._button.GetGlobalRect()} ({At()})");
+                require(still == 5 && (scroll?.GetGlobalRect().Grow(1) ?? new Rect2(Vector2.Zero, window.Size)).Encloses(row._button.GetGlobalRect()), $"{wanted} can be tapped: {row._button.GetGlobalRect()} ({At()})");
                 await stage.Click(row._button, finger: true);
                 return;
             }
