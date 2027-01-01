@@ -4,8 +4,7 @@ ARC-UI-7042, [#7042](https://github.com/Simarglok/arcanum-steamwoven/issues/7042
 A game that is added to Steam by hand has no cover and no background until somebody gives it some. This page says which pictures Steam takes and how
 pictures are cut from the player's own files.
 
-**Scope:** sizes, file names, our own series and a rule. **Not ready:** nothing puts the pictures into Steam yet ([#7043](https://github.com/Simarglok/arcanum-steamwoven/issues/7043)), and no code follows
-the rule ([#7058](https://github.com/Simarglok/arcanum-steamwoven/issues/7058)).
+**Scope:** sizes, file names, our own series and a rule. **Not ready:** nothing puts the pictures into Steam yet ([#7043](https://github.com/Simarglok/arcanum-steamwoven/issues/7043)). Series D is [made by the launcher's code](#how-the-launcher-makes-them), but no page of it asks for it yet.
 
 ## The choice
 
@@ -73,3 +72,15 @@ release, in a pull request or in the README.** Only our name and the app icon ar
 - `splash2` is a magazine cover with a name of its own and `splash3` has its words at the top, so neither is used.
 - Without an HD pack the background is enlarged 4.8 times and looks coarse.
 - The files are found in the order of [content precedence](../research/content-precedence.md), and only read.
+
+### How the launcher makes them
+
+ARC-DEV-7058. `LauncherSteamPictures.SeriesD(module, pack, done)` is the one call for the page of #7043. It works beside the window and hands over the four files, or null
+when the series is not offered. The rule and the drawing are `SteamSeriesD` and `SteamPictureCanvas`, without the engine; our name and the icon lie in the program.
+
+- **Where:** `steam-pictures/series-d/` in the user folder: `tall.png`, `wide.png`, `hero.png`, `logo.png` and `made.txt`. All PNG, so the background needs no conversion.
+- **When again:** `made.txt` names what the files came from (the rule's number, the pack, the bytes of its two pictures and of the game's two) and the files themselves. Anything else there makes all four anew.
+- **Two sources:** a picture the pack lacks, or that is broken there, is taken from the game. Only when the game's is missing or broken too is the series not offered: one line in the log
+  names the file, and files of an earlier call are removed. A picture under 300 high, or of a shape the cuts do not fit, counts as broken.
+- **Time:** about 0.7 s without and 1 s with the HD pack on the owner's Mac (release build, 2027-01-01), plus the opening of the game's archives.
+- **Against the sheets of #7042:** the covers are the same. The sheets' background reached the right edge of the source; here it ends 0.005 before it, as the table says.
