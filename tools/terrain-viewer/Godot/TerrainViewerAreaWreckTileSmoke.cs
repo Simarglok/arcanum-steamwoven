@@ -96,7 +96,7 @@ public partial class ViewerToolsApp
             var node = _conversationPanel!.Conversation?.CurrentNode.Value;
             RequireConversationArtFonts(Require);
             // ARC-SCRIPT-1358 (ledger VA1-VA5): at the altar Virgil's node 250 offers its `l:` reply as the world map reply: it is not blocked, and the pad giving it ends the
-            // talk for the world map (no script line resumed), which opens through the Map button's own function (refusals of the open apply, so only the request is required).
+            // talk for the world map (no script line resumed), which opens through the Map button's own function.
             var worldMapOpened = false; string? worldMapStatus = null;
             if (place == "altar")
             {

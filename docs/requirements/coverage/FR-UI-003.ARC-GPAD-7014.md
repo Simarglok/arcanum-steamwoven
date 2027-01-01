@@ -6,7 +6,7 @@ Evidence: smoke stage `altar` (`TalkMapAsync`: Virgil's `l:` reply by the pad, t
 
 ## Left
 
-[The owner's check](../../project/owner-rechecks/ARC-GPAD-7014.md) is open. The map of a Teleportation spell does not wait for the pictures: cast in the first moments after the start it opens without them.
+[The owner's check](../../project/owner-rechecks/ARC-GPAD-7014.md) is open. The map of a Teleportation spell does not wait for the pictures: cast in the first moments after the start it opens without them ([#7019](https://github.com/Simarglok/arcanum-steamwoven/issues/7019)).
 
 ## Documents
 

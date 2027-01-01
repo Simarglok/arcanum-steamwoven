@@ -91,7 +91,7 @@ public partial class ViewerToolsApp
         var bars = _gameBarForSelfTest;
         void OnMapPage(string what) => require(WorldMapOpen && (!_pad.Plays || _pad.Layers.Top is PadLandMapPage or PadTownMapPage), $"{what}: the map is open: {StackText()} {_pad.Layers.Top.Layer.Id} {_worldMapStatus}");
 
-        for (long until = 0; (_worldMapData is null || _worldMapArtTask is { IsCompleted: false } || AdoptTownMapSource() is null) && SmokeWaiting(ref until, 10_000);) { AdoptWorldMapData(); System.Threading.Thread.Sleep(20); }
+        for (long until = 0; (_worldMapData is null || _worldMapArtTask is { IsCompleted: false } || _townMapTask is { IsCompleted: false }) && SmokeWaiting(ref until);) { AdoptWorldMapData(); System.Threading.Thread.Sleep(20); }
         var read = _worldMapArtTask;
         require(read is { IsCompletedSuccessfully: true } && read.Result.Ready && _worldMapData?.Data is not null, "the files of the map are read");
         using var watch = new DrawnWindows(this, require);
