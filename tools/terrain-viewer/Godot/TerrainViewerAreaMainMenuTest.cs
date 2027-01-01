@@ -160,15 +160,15 @@ public partial class ViewerToolsApp
             // ARC-UI-030: New Character opens its window with the generic human man; its arrows change him; Escape goes back.
             Letter('n');
             Require(_mainMenu!.Window == AreaMenuWindow.NewCharacter && Buttons().Length == 0
-                && _mainMenuPanel!.CreationForSelfTest().SequenceEqual(["Gender: Male", "Race: Human", "Background: Default (0)", "Portrait: HUM3 (1005)",
-                    "Name: Enter Name", "plain"]),
+                && _mainMenuPanel!.CreationForSelfTest().SequenceEqual(["Portrait: HUM3 (1005)", "Name: Enter Name", "Gender: Male", "Race: Human",
+                    "Background: Default (0)", "plain"]),
                 "the new-character window: " + string.Join("|", _mainMenuPanel!.CreationForSelfTest()));
             // ARC-UI-068: without a game folder the window keeps its diagnostic look.
             Require(!_mainMenuPanel!.NewCharacterArtMode && _mainMenuPanel.PanelVisibleForSelfTest(), "the new-character window without art shows the diagnostic window");
             _mainMenuPanel.CreationPressForSelfTest(AreaNewCharacterButton.RaceNext);
             _mainMenuPanel.CreationPressForSelfTest(AreaNewCharacterButton.BackgroundNext);
-            Require(_mainMenuPanel.CreationForSelfTest().SequenceEqual(["Gender: Male", "Race: Dwarf", "Background: Stout (1)", "Portrait: ANY1 (1006)",
-                    "Name: Enter Name", "stub"]),
+            Require(_mainMenuPanel.CreationForSelfTest().SequenceEqual(["Portrait: ANY1 (1006)", "Name: Enter Name", "Gender: Male", "Race: Dwarf",
+                    "Background: Stout (1)", "stub"]),
                 "race and background arrows: " + string.Join("|", _mainMenuPanel.CreationForSelfTest()));
             Letter('p');
             Require(_mainMenu!.Window == AreaMenuWindow.NewCharacter, "the new-character window takes no letters");
