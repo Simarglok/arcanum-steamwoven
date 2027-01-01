@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TOOLING = {
     "THIRD-PARTY-NOTICES.md": "tools.hd_pack.test_pack_fonts",
     "assets/fonts/": "tools.local_dev.test_package",
+    "assets/pad-kit/": "tools.local_dev.test_package",
     "docs/architecture/source-folders.md": "tools.local_dev.test_move_sources",
     "docs/player/alpha-build.md": "tools.local_dev.test_mac_image",
     "docs/research/area-inventory.md": "tools.local_dev.test_launcher_sync",
