@@ -292,6 +292,8 @@ internal sealed class ViewerPad
     {
         var controllers = Controllers;
         controllers.Update(ControllerNow);
+        // The parts are ready before the first press, so taking the pad in hand does not wait for them.
+        if (_parts.Count == 0 && ConnectedPads.Ids.Length > 0) _parts.Fit(PadPicture.Place(_client.ViewSize.X, _client.ViewSize.Y).Scale, ahead: true);
         _window.Update(Plays, ControllerNow);
         _pages.Follow();
         PlayLayers();

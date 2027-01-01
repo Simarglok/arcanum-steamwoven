@@ -37,8 +37,9 @@ internal sealed class PadKitPictures
     internal (double Worker, double Upload) Milliseconds { get; private set; }
 
     /// <summary>Asks for the parts at so many pixels a unit, in the theme in use.</summary>
+    /// <param name="ahead">Nothing is drawn with them yet, so the first ones are not waited for.</param>
     /// <returns><see cref="Count"/>.</returns>
-    public int Fit(double scale)
+    public int Fit(double scale, bool ahead = false)
     {
         var wanted = (PadKitFiles.Theme, scale);
         if (_asked != wanted && _making is null)
@@ -47,7 +48,7 @@ internal sealed class PadKitPictures
             _making = Task.Run(() => Make(wanted.Theme, scale));
         }
         // Without any yet the picture would be plain for a moment.
-        if (_making is { } making && (making.IsCompleted || Count == 0)) { _making = null; Take(making.GetAwaiter().GetResult()); }
+        if (_making is { } making && (making.IsCompleted || Count == 0 && !ahead)) { _making = null; Take(making.GetAwaiter().GetResult()); }
         return Count;
     }
 

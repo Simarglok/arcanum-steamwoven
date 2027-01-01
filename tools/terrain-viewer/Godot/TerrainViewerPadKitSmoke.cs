@@ -28,6 +28,7 @@ public partial class ViewerToolsApp
             await hold(); await picture($"{size}-{family}-slots"); await release(); await frames(4);
             await PadGoToAsync(PadTab.Logbook, require, press); await picture($"{size}-{family}-tabs");
             await press(JoyButton.B); await frames(4);
+            await PadSignsAsync($"{size}-{family}-signs", frames, picture);
         }
         _gameSettings = settings; ConfigureControllers(); await frames(30);
         await PadFrameCostAsync(size + " play", frames);
@@ -35,6 +36,19 @@ public partial class ViewerToolsApp
         await picture(size + "-bag");
         await PadFrameCostAsync(size + " inventory", frames);
         await press(JoyButton.B); await frames(4);
+    }
+
+    // All signs of the family side by side, usual and off, with their plates on a canvas of their own.
+    private async Task PadSignsAsync(string name, Func<int, Task> frames, Func<string, Task> picture)
+    {
+        ControllerButtons[] buttons = [ControllerButtons.A, ControllerButtons.B, ControllerButtons.X, ControllerButtons.Y, ControllerButtons.LB, ControllerButtons.RB, ControllerButtons.None, ControllerButtons.None, ControllerButtons.L3, ControllerButtons.R3,
+            ControllerButtons.View, ControllerButtons.Menu, ControllerButtons.DpadUp, ControllerButtons.DpadDown, ControllerButtons.DpadLeft, ControllerButtons.DpadRight];
+        var signs = new PadCanvas("PadSigns", 30) { Parts = _pad.Canvas!.Parts };
+        ((IViewerPadPort)this).AddLayer(signs);
+        signs.ShowHud(_ => [.. buttons.SelectMany((button, at) => new[] { false, true }.Select(grey => new PadElement($"sign {at} {grey}", PadElementKind.Label, new(160 + at * 100, grey ? 160 : 100, 96, 52), " ", 22)
+            { Button = button, Trigger = button != ControllerButtons.None ? PromptTrigger.None : at == 6 ? PromptTrigger.Left : PromptTrigger.Right, Grey = grey }))], _pad.Controllers.PadFamily, PadLook.Usual);
+        signs.Stand(1); await picture(name);
+        signs.QueueFree(); await frames(2);
     }
 
     private async Task PadFrameCostAsync(string what, Func<int, Task> frames)

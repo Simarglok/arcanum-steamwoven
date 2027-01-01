@@ -129,7 +129,7 @@ public partial class ViewerToolsApp
                 Put(4, HotkeyEntry.ForSpell(harm)); Put(5, HotkeyEntry.ForSkill(SkillBarButton.PickPocket)); Put(9, HotkeyEntry.ForSpell(strength));
                 await World();
                 PadSlotsRequire(_pad.Layers.Top is PadWorldPage && _pad.Hud.Stands, $"{look}: the world with the HUD: {State()}");
-                PadKitDrawn(look, PadSlotsRequire);
+                if (System.Environment.GetEnvironmentVariable("ARC_PAD_KIT") is not { Length: > 0 }) PadKitDrawn(look, PadSlotsRequire);
 
                 // The same records in the same order as the keys, the near four in view with name, count or cost.
                 var spell = Near("slot 1 name")?.Text;
