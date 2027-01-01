@@ -44,6 +44,12 @@ public partial class ViewerToolsApp
                 TerrainViewerSmokeStageSet only = new(MapSmokeStages(), SmokeStageBoundary);
                 stageClock = only;
                 await ApplySmokeLookAsync(); // ARC-UI-4283: a capture run's window size and HD switch from the environment
+                // A hero who begins in a town discovers it once the world-map data is read (ViewerTownWalk), one session revision. Let that happen before the first stage: many compare revisions.
+                if (WorldMapActive && _areaSession is not null)
+                {
+                    for (long until = 0; _worldMapData is null && SmokeWaiting(ref until);) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); AdoptWorldMapData(); }
+                    RevealWalkedTownMapCell();
+                }
                 bool Stage(string name) => only!.Stage(name); // "!": the ?. tests below make the compiler see a captured non-null `only` as maybe null
                 if (_readyMapName is not null)
                 {
