@@ -168,7 +168,7 @@ The original's goals 26 and 82 (`ag_throw_spell`, with the record's casting anim
 The AREA viewer (`--hero`, exterior, cave and `--area-map`) casts as the original's spell UI does (ledger SU1–SU14):
 
 1. **The spell pane.** `M`, on its release as in the original (SU14), shows or hides a pane with one button per spell the hero
-   knows (the spell book's ranks, college by college) and the cost the original's UI shows (`CastCost`). The original switches
+   knows (the spell book's ranks, college by college) and the cost the windows tell (`SpellCostRules.ToldCost`). The original switches
    its interface bar to the spell pane; the viewer has no bar, so the key toggles the pane. The pane is no window: the world
    keeps its clicks.
 2. **The activation** (`SpellUiRules.Activate`, SU1–SU3). Nothing for a hero that is dead or unconscious or a disabled spell. A BEGIN

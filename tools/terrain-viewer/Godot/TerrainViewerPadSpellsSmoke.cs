@@ -55,7 +55,7 @@ public partial class ViewerToolsApp
                 {
                     var number = int.Parse(row.Id["spell ".Length..], System.Globalization.CultureInfo.InvariantCulture);
                     var one = spells.FirstOrDefault(spell => spell.Spell == number);
-                    require(one is null ? row is { Grey: true, Detail: "not learned" } : !row.Grey && row.Text == one.Name && row.Detail.EndsWith($"{SpellCasterNow()!.ForecastCost(number) ?? one.Cost} fatigue", StringComparison.Ordinal), $"{look}: '{row.Text}' '{row.Detail}' is as the pane has it, with what the cast takes");
+                    require(one is null ? row is { Grey: true, Detail: "not learned" } : !row.Grey && row.Text == one.Name && row.Detail.EndsWith($"{one.Cost} fatigue", StringComparison.Ordinal), $"{look}: '{row.Text}' '{row.Detail}' is as the pane has it, with what the cast takes");
                     require(_pad.Canvas!.Picture(row.Picture!) == Art(HotkeyBarRules.SpellIcon(number)!.Value)?[0] && _pad.Canvas.Picture(row.Picture!) is not null, $"{look}: its icon is the pane's");
                 }
                 await press(JoyButton.DpadLeft);

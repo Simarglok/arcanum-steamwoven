@@ -128,11 +128,17 @@ public sealed record InterfaceRuleProfile
     /// </summary>
     public bool RefusedQuickSaveClosesMap { get; init; }
 
+    /// <summary>
+    /// Ledger MG2 (ARC-UI-6936): the original's windows tell a spell's cost by 0x4B1660, which halves an odd cost in the mastered college downwards, while the cast (0x4507D0) halves it upwards: 2 told, 3 taken.
+    /// Steamwoven tells what the cast takes (doubtful behaviour, owner rule 2026-12-27); Original keeps the lower number. The payment is the same.
+    /// </summary>
+    public bool MasteredSpellCostToldShort { get; init; }
+
     /// <summary>The original with every recorded fix and addition; the default setting.</summary>
     public static readonly InterfaceRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
-    public static readonly InterfaceRuleProfile Original = new() { Name = "original", RefusedQuickSaveClosesMap = true, SheetEndsHeroFall = true, CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true, HotkeyLampNeverLit = true, CastActionPointRefusalSilent = true, HeldDegreeStepAlternates = true, HeldListPressRepeats = true, QuantityAskedInHiddenBar = true, EscapeLeavesAskingShop = true, ActionChancesHidden = true, FollowerCycleButtonsSilent = true, QuickSlotClickIgnoresTurn = true, QuickSlotPackTargetUnseen = true, MapQuillUnreachable = true };
+    public static readonly InterfaceRuleProfile Original = new() { Name = "original", MasteredSpellCostToldShort = true, RefusedQuickSaveClosesMap = true, SheetEndsHeroFall = true, CalledShotCursorsSwapped = true, TurnOrderListHidden = true, DialogRepliesUnnumbered = true, DialogReplyRowsDrift = true, WideWordBlanksWrittenText = true, HotkeyLampNeverLit = true, CastActionPointRefusalSilent = true, HeldDegreeStepAlternates = true, HeldListPressRepeats = true, QuantityAskedInHiddenBar = true, EscapeLeavesAskingShop = true, ActionChancesHidden = true, FollowerCycleButtonsSilent = true, QuickSlotClickIgnoresTurn = true, QuickSlotPackTargetUnseen = true, MapQuillUnreachable = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<InterfaceRuleProfile> All { get; } = new[] { Steamwoven, Original };
