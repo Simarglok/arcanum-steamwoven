@@ -117,4 +117,50 @@ public sealed class QuestScenarioIceRealDataTests
         Console.WriteLine($"{follower}: tiles {moved}, falls {falls}");
         Assert.IsTrue(falls > 3 && moved > falls, $"{falls} of {moved}");
     }
+
+    private sealed class OpenGate : IGoalStartPorts
+    {
+        public bool GatePasses(GoalStartRequest request) => true;
+        public bool Loading => false;
+        public bool IsDestroyed(string owner) => false;
+    }
+
+    // The host's timer and the follower's grid do not end a step together: each tile asks once all the same, whoever walks it.
+    [TestMethod, TestCategory("RealData")]
+    public void A_follower_the_host_walks_is_asked_once_on_each_tile()
+    {
+        if (Open(RuleMode.Steamwoven, ColdPlace) is not { } opened) return;
+        using var world = opened;
+        world.StartKnockdown();
+        var follower = world.JoinLedNpc("") ?? throw new AssertFailedException("nobody near the ice to lead");
+        world.StartAi();
+        world.NpcsAct = false;
+        Clear(world, build => build.Target.Entity != follower);
+        var (a, b) = Lane(world, ColdPlace);
+        Assert.IsTrue(world.Actions.Place(b));
+        List<CellCoord> asked = [], walked = [];
+        bool Walks() => world.Session.QueryGoals().RunsOf(follower).Any(run => run.Bottom.Goal == GoalType.RunToTile);
+        var (slips, hostWalks) = (0, 0);
+        for (var way = 0; way < 16; way++)
+        {
+            Assert.IsTrue(world.Group()!.JumpTo(follower, world.Chart.ToChart(new(a.X, a.Y))));
+            var ask = world.Group()!.StepSlips!;
+            world.Group()!.StepSlips = (who, cell) => { asked.Add(cell); var slipped = ask(who, cell); if (slipped) slips++; return slipped; };
+            asked.Clear(); walked.Clear();
+            var (at, before) = (world.CellOf(follower)!.Value, slips);
+            for (var i = 0; i < 160; i++)
+            {
+                // The host takes over after another number of frames each time, also in the middle of a step of the follower's own.
+                if (i == way) Assert.AreEqual(slips == before, world.Session.StartGoal(new(follower, GoalStarters.Generic, new GoalFrame(GoalType.RunToTile, tile: b with { X = b.X - 1 })), new OpenGate()).Started, "only its fall refuses it");
+                world.Frames(1);
+                if (Walks()) hostWalks++;
+                if (world.CellOf(follower) is { } now && now != at) { walked.Add(now); at = now; }
+            }
+            CollectionAssert.AreEqual(walked, asked, $"way {way}: walked {string.Join(" ", walked)}, asked {string.Join(" ", asked)}");
+            if (slips > before) Assert.AreEqual(asked[^1], world.CellOf(follower), "it fell where it slipped");
+            world.Group()!.StepSlips = ask;
+        }
+        Console.WriteLine($"{follower}: frames of the host's walk {hostWalks}, slips {slips}");
+        Assert.IsTrue(hostWalks > 20 && slips > 2, $"{hostWalks}, {slips}");
+    }
 }

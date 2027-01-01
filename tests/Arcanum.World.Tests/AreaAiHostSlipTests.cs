@@ -86,7 +86,20 @@ public sealed class AreaAiHostSlipTests
         var scene = Open(_ => true, companion: true);
         var asked = 0;
         while (asked++ < 200 && !scene.Host.SlipsOn(scene.Npc, new(10, 20))) { }
-        Assert.IsTrue(Falls(scene), $"after {asked} tiles");
+        Assert.IsTrue(asked < 200 && !Falls(scene), "the caller lets it fall");
+        scene.Host.KnockDown(scene.Npc);
+        Assert.IsTrue(Falls(scene));
         Assert.IsTrue(scene.Host.Holds(scene.Npc), "the host has it while it falls, so it follows nobody");
+    }
+
+    [TestMethod]
+    public void The_hosts_walk_does_not_ask_for_a_companion_whose_own_grid_does()
+    {
+        var scene = Open(_ => true, companion: true);
+        var before = scene.Session.QueryRandom().Draws;
+        scene.Host.BeginStep(scene.Npc, new(11, 20), false);
+        Assert.AreEqual((CellCoord?)new CellCoord(11, 20), scene.Host.Tile(scene.Npc));
+        Assert.IsFalse(scene.Host.SlipsOnArrival(scene.Npc));
+        Assert.AreEqual(before, scene.Session.QueryRandom().Draws);
     }
 }

@@ -260,7 +260,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     public bool FallFromSlip()
     {
         if (DownRun is not null) return false;
-        var started = StartHeroGoal(new GoalStartRequest(Hero, GoalStarters.KnockDown, AiExecutorRules.KnockDownFrame()), _ports);
+        var started = StartHeroGoal(new GoalStartRequest(Hero, GoalStarters.KnockDown, AiExecutorRules.KnockDownFrame()), new UngatedPorts());
         foreach (var end in started.Ended) EndNodes(end, AreaGridSession.SlippedReason);
         return started.Started;
     }
@@ -1189,6 +1189,14 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     }
 
     // The walk starters' gate (0x4339A0) is the viewer's: asked before the start. The table's own gate has nothing more to ask of the hero.
+    // The knock-down's starter asks neither whether the hero can act nor whose turn it is.
+    private sealed class UngatedPorts : IGoalStartPorts
+    {
+        public bool GatePasses(GoalStartRequest request) => true;
+        public bool Loading => false;
+        public bool IsDestroyed(string owner) => false;
+    }
+
     private sealed class StartPorts(AreaHeroRunsHost host) : IGoalStartPorts
     {
         public bool GatePasses(GoalStartRequest request) => host._viewer.MayStart();

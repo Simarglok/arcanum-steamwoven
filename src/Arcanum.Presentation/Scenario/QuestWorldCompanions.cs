@@ -87,6 +87,7 @@ public sealed partial class QuestWorld
         public bool StepDoors(string entity, AreaStepAssessment step) => AreaPortalSteps.OpenForFollower(world._portals, world.Session, world._doors, entity, step).Allowed;
         public bool TrapSpottedOn(string entity, CellCoord cell) => false;
         public bool SlipsOn(string entity, CellCoord cell) => world._ai?.SlipsOn(entity, cell) == true;
+        public void KnockDown(string entity) => world._ai?.KnockDown(entity);
         public void AttachHome(GameSessionOwner session, string entity, int homeMap) => world.Inventory.AttachCompanionHome(session, entity, homeMap);
     }
 }

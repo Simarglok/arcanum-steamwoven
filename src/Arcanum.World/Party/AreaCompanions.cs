@@ -474,8 +474,8 @@ public sealed class AreaCompanionGroup
                 // ARC-AI-4169 (ledger DN3, 0x440700): then the closed door on the step's way is opened by this follower, or refuses the step.
                 return group.StepDoors?.Invoke(entityId, companion.Grid.Assess(key.From, key.To, key.Direction)) == false ? DoorRefusedReason : null;
             };
-            // One the AI host walks is asked by the host's own walk.
-            grid.Slips = cell => group!.HeldByAi?.Invoke(entityId) != true && group.StepSlips?.Invoke(entityId, WorldCell(chart, cell)) == true;
+            // Also for one the AI host walks: one asker, so each tile is asked once.
+            grid.Slips = cell => group!.StepSlips?.Invoke(entityId, WorldCell(chart, cell)) == true;
             grid.StepPassesCritters = (from, to) => companion.Follow.Route.GivenStepPassesCritters(from, to);
             // ARC-MAGIC-5460: under Original a step it planned before a created piece came is walked through the piece.
             grid.StepPassesPieces = (from, to) => group!.PlannedStepPassesNewPieces?.Invoke() == true && companion.Follow.Route.StepPlanned(from, to);
@@ -515,8 +515,11 @@ public sealed class AreaCompanionGroup
     /// trap there out (the step is then refused; the companion marks it, so the player knows it). Null: no check, as before.</summary>
     public Func<string, CellCoord, bool>? StepTrap { get; set; }
 
-    /// <summary>Asked when a follower's own walk reaches the centre of a world cell: whether it slipped there; the host has started its fall then, and the walk ends. Null: nobody slips.</summary>
+    /// <summary>Asked when a follower's step reaches the centre of a world cell: whether it slips there, which ends its walk. Null: nobody slips.</summary>
     public Func<string, CellCoord, bool>? StepSlips { get; set; }
+
+    /// <summary>Told after the drive of a follower that slipped: it falls.</summary>
+    public Action<string>? Falls { get; set; }
 
     private static CellCoord WorldCell(AreaChart chart, CellCoord chartCell)
     {
@@ -801,17 +804,19 @@ public sealed class AreaCompanionGroup
                 companion.Jumps++;
                 continue;
             }
+            var slipped = false;
             var drive = companion.Follow.Drive(grid.State, frontier, (until, batches) =>
             {
                 var advance = grid.Advance(until, batches.ToArray());
                 if (advance.Movement.Status != MovementStatus.Completed)
                     throw new InvalidOperationException($"GRID_COMPANION_{advance.Movement.Status}_{advance.Movement.Failure?.Kind}");
                 advances.Add((companion, advance));
-                if (advance.SlippedOn is not null) companion.Follow.Interrupt(grid.State.Time, AreaGridSession.SlippedReason);
+                if (advance.SlippedOn is not null) { slipped = true; companion.Follow.Interrupt(grid.State.Time, AreaGridSession.SlippedReason); }
                 companion.ObserveWalk(held ? WalkGoesOn : null);
                 return advance.Movement;
             });
             if (!drive.Completed) throw new InvalidOperationException("GRID_COMPANION_" + drive.FailureCode);
+            if (slipped) Falls?.Invoke(companion.Entity);
         }
         return advances;
     }
