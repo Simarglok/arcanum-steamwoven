@@ -20,7 +20,7 @@ cast, build, steal, trade, travel. You will also meet bugs and missing pieces, s
 This is an unofficial fan project. It is not affiliated with the owners of the game, and none of the game's files are here:
 without your own copy there is nothing to play.
 
-![A frame of the game: a street in Ashbury by day, with brick shops, palms and street lamps, between the two bars of the original interface.](assets/readme/town-day.webp)
+![A frame of the game: a street in Ashbury by day, with brick buildings, palms and street lamps, between the two bars of the original interface.](assets/readme/town-day.webp)
 
 ## What you can do in it
 

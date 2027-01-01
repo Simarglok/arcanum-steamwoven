@@ -26,7 +26,7 @@ In both themes the pages, lines and places are those of today's launcher.
 
 **An installation** shows its steps and a row of ten lamps that fills up. Design, in glass:
 
-![Design: the launcher installs the HD in thin brass on dark glass: the steps at the left, a row of ten lamps, four of them lit, at the right.](../../assets/readme/launcher-installing-glass.webp)
+![Design: the launcher installs the HD in thin brass on dark glass: the steps at the left, a row of ten lamps, three of them full and the fourth half full, at the right.](../../assets/readme/launcher-installing-glass.webp)
 
 **A question** stands in the middle and darkens what is behind it. Design, in wood:
 
