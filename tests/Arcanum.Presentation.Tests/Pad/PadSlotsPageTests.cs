@@ -274,11 +274,12 @@ public sealed class PadSlotsPageTests
         });
     }
 
-    // The prototype allowed 11 % of the world with the near slots. The hero stands in the middle.
+    // The prototype allowed 11 % of the world with the near slots, measured in whole percents. All four shown, it is 11.3 % now: the bars have the width of round 7 of the prototype and the time has its date, both the owner's (2027-01-01).
+    // So 11.5 % is the limit, and what grows over it is a finding, not a new limit. The hero stands in the middle.
     [TestMethod]
     public void The_slots_keep_to_the_share_of_the_screen_and_leave_the_hero_and_the_prompts_free()
     {
-        var hud = PadLayerCheck.Covered(PadHudTests.Plates(PadHudTests.Calm with { Progress = 500 }));
+        var hud = PadLayerCheck.Covered([.. PadHudTests.Plates(PadHudTests.Calm with { Date = "12/30/1885" }), PadHud.Strip(PadLook.Usual)]);
         foreach (var look in new[] { PadLook.Usual, new PadLook(1.25), new PadLook(1.5), new PadLook(1, true), new PadLook(1.5, true) }) TestLook.With(look, () =>
         {
             var (port, _, _, page, _) = Opened();
@@ -289,7 +290,7 @@ public sealed class PadSlotsPageTests
             }
             Assert.IsTrue(page.Near.All(element => element.Box.Bottom <= PadPicture.PromptLine.Y - look.Raise), $"{look.Text}: the line of prompts is free");
             var covered = PadLayerCheck.Covered([.. page.Near.Select(element => element.Box)]);
-            Assert.IsTrue(look.Text > 1 || covered + hud < .11, $"{covered:P1} and {hud:P1}");
+            Assert.IsTrue(look.Text > 1 || covered + hud < .115, $"{covered:P1} and {hud:P1}");
         });
     }
 

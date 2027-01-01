@@ -4,8 +4,8 @@ ARC-GPAD-6629, [#6629](https://github.com/Simarglok/arcanum-steamwoven/issues/66
 Today every screen of the gamepad is drawn plainly: light lines and texts on dark plates. This page says which parts give it a look of its own, how those
 parts work in the game, and which two themes the owner chose.
 
-**Scope:** the design, and the kit as it is in the game since [#7027](https://github.com/Simarglok/arcanum-steamwoven/issues/7027): the play screen and its slots are drawn with it, in the theme of wood.
-**Not ready:** every other layer is drawn plainly, and the strip of the experience too, until [its issue](#the-issues) names it in the style; no option chooses the theme yet.
+**Scope:** the design, and the kit as it is in the game since [#7027](https://github.com/Simarglok/arcanum-steamwoven/issues/7027): the play screen, its values, its slots and the strip of the experience are drawn with it ([#7028](https://github.com/Simarglok/arcanum-steamwoven/issues/7028)), in the theme of wood.
+**Not ready:** every other layer is drawn plainly until [its issue](#the-issues) names it in the style; no option chooses the theme yet.
 The launcher takes the same themes and the same kit, on [a page of its own](launcher-look.md) (owner, 2027-01-01), and is drawn with them since ARC-UI-6420. The main menu keeps its look.
 
 ## The choice
@@ -15,7 +15,7 @@ Three looks were shown on the same screens: brass and dark wood, thin brass on d
 - **Two themes stay, with a switch in the options.** *Brass and dark wood* is the main one, for the day and by default. *Thin brass on dark glass* is the dark one, for play at night.
 - **Auto** follows the dark mode of the device.
 - Engraved paper is not wanted.
-- The experience strip has ten lamps, and the next one fills from the left.
+- The experience strip has ten lamps, each lit or dark, and under them a thin line; when it is full the next lamp lights (the second word of the owner that day; before it the next lamp was to fill from the left).
 - The talk stays near the original: no frames, the speaker's name over the line, the answers on one half-transparent band.
 - A thin upright line parts the tabs, in both rows.
 
@@ -39,7 +39,7 @@ things get a **role**, which the layer names and the style knows: `heading`, `sp
 | --- | --- | --- | --- | --- |
 | Page (the ground of a whole screen) | every page with `Covers` | one | `page` | 1920 × 1080 and more |
 | `Panel` | description, menu of the target, questions | usual | `panel` on `ground` | from 240 each way |
-| `Panel`, a side under 240 (`panel_from`) | bars of the HUD, slots, lamps of the turn | usual, off | `plate`; off also `grey` inside it | 276 × 100, 280 × 44 |
+| `Panel`, a side under 240 (`panel_from`) | bars of the HUD, slots, lamps of the turn | usual, off | `plate`; off also `grey` inside it | 276 × 100, 384 × 48 |
 | `Label` alone over the world | fate, time, gold, order of the turn | usual, off, marked | `plate`; off also `grey`, marked also `held` | 100 to 420 × 40 to 48 |
 | `Label` in a panel or on a page | texts | usual, second, off | none | by the text |
 | `Label` with role `heading` | character sheet | usual | none: heavy, accent ink | 36 high |
@@ -51,9 +51,10 @@ things get a **role**, which the layer names and the style knows: `heading`, `sp
 | `Thing` | bag, body, trade, slots | usual, focus, marked, off, in hand over cells that are taken (off and in focus) | `thing`, `focus.thing`, `held`, `thing` with `grey`, `focus.taken`; the count on `thing` | 59 to 536 × 59 to 168 |
 | `Grid` | bag, trade | usual | `cell`, around all `edge` | 61 × 61 each |
 | `Scroll` | lists, books | one | `scroll`, `thumb` | 8 × 200 to 730 |
-| `Gauge`, lying | health, fatigue, companions | `Part` 0 to 1, colour of the value | `trough`, `fill` | 256 × 7 |
+| `Gauge`, lying | health, fatigue, companions | `Part` 0 to 1, colour of the value | `trough`, `fill.off` (a dark shade of the colour), `fill` | 360 × 7 |
 | `Gauge`, standing | points of the turn | lit, spent, will be spent | `lamp`, `lamp.off` | 19 × 28 |
-| `Gauge` of the experience | ten in a holder (role `strip`) | `Part` 0 to 1, from the left | `holder`, `long`, `long.off` | 167 × 12, holder 1752 × 24 |
+| `Gauge` of the experience (role `strip.lamp`) | ten in a holder, a `Panel` with the role `strip` | lit, dark | `holder`, `long`, `long.off` | 165 × 12, holder 1728 × 30 |
+| `Gauge` under the lamps (role `strip.line`) | the same holder | `Part` 0 to 1, from the left | `line`, `line.off` | 1704 × 6 |
 | Sign of a button | prompts, tabs, slots | usual, off | `sign`, `sign.off`; the D-pad `sign.pad.up`, `.right`, `.down`, `.left` (the arm that is meant is light, the others are dark with a thin edge), `sign.pad` (all arms are light), each with `.off`; View and Menu as drawn lines | 40 to 56 × 40 |
 | Prompt | lower edge | usual, its button held (0 to 1, from the left) | `prompt`, `prompt.held`, and a sign | 110 to 340 × 48 |
 | Notice | beside the prompts, 1 or 2 lines, with larger text to 4 | one | `plate` | to 800 × 48 to 80; at 125 % to 1000 × 168, at 150 % to 1200 × 192 |
@@ -93,7 +94,7 @@ That is 43 parts a theme. The plate of the talk's line loses its tail, because t
 | `speech` | nine pieces, corner 48 | 144 × 144 | 32 | 48 | 96 |
 | `band` | nine pieces, upper edge 72, lower 36 | 288 × 252 | 48, 24 | 72, 36 | 144, 72 |
 | `prompt`, `prompt.held`, `sign`, `sign.off` | three pieces, ends 24 and 21 | 48 and 42 high | 32, 28 | 48, 42 | 96, 84 |
-| `holder`, `long`, `long.off`, `trough` | three pieces, ends 18, 12, 12, 6 | 24, 12, 12, 9 high | 16, 8, 8, 6 | 24, 12, 12, 9 | 48, 24, 24, 18 |
+| `holder`, `long`, `long.off`, `line`, `line.off`, `trough` | three pieces, ends 18, 12, 12, 6, 6, 6 | 30, 12, 12, 6, 6, 9 high | 20, 8, 8, 4, 4, 6 | as the units | twice the units |
 | `answer.focus`, `answer.off`, `answer.focus.off` | nine pieces, left 12, right 240, above and below 12 | 300 × 48 | 8, 160 | 12, 240 | 24, 480 |
 | `lamp`, `lamp.off`, the 10 of `sign.pad` | fixed | 18 × 30, 40 × 40 | 12 × 20, 27 × 27 | as the units | twice the units |
 
@@ -237,6 +238,9 @@ Thirty-five parts each, on the same places. All seven screens (calm play, a roun
 **In both:** light from the upper left. The line of a talk lies over the heads on a soft dark ground, with the name of the speaker in the accent colour; the answers lie on one
 half-transparent band, and the chosen one has the accent colour and a thin mark at the left. What is off has dull signs and broken lines.
 
+**Colours with a meaning are the same in both themes** (owner, 2027-01-01): health is red, fatigue blue; the lamps of the experience burn red with a light core and the line under them is orange with a light middle, as in the original's strip (arts 772 to 782). Gold in wood and blue in glass are
+accents alone: the focus, what is chosen, the signs of the buttons, who acts. Plain words and numbers are cream and grey, frames are brass. The lamps and the line move as the strip of the bar does in HD (`PadStripLight`).
+
 ### Contrast
 
 Measured by `measure.py` on the finished parts, over a white and over a black world: the value that 99 of 100 pixels of the ground reach in the worse case.
@@ -291,7 +295,7 @@ What makes the second theme one for a dark room. Relative luminance in hundredth
 | Plate in focus | 42.3 | 6.0 |
 | Frame of the focus | 44.4 | 31.4 |
 | Chosen tab | 3.4 | 1.4 |
-| Lit lamp of the experience | 46.0 | 26.7 |
+| Lit lamp of the experience | 22.9 | 26.6 |
 | Lit lamp of a point | 40.5 | 25.1 |
 | Sign of a button | 35.2 | 2.0 |
 | Mark of the chosen answer | 25.9 | 23.2 |
@@ -323,7 +327,10 @@ The composite is `ARC-GPAD-6629-proof-places.png` in the image archive.
 These are places, not pictures, and belong to the issues that build the screens:
 
 - The focus frame reaches 8 units over its row. Columns stand 20 apart, a second heading has 16 of air over it, rows in a panel stand 24 from its edge and a scroll bar 12 from its rows.
-- The plates of health and fatigue are 44 high, not 40, so the texts keep 3 from the frame and from the bar. What lies above moves up by 8 to 10.
+- The plates of health and fatigue are 48 high, so the texts keep at least 3 from the frame and from the bed of the bar, and the bed 3 from the frame below. With 44, as laid out first, the bed ran into the frame at 1280 × 800.
+- The strip with its holder is 30 high. Over the world the prompts, the values and the slots stand 14 higher than on the pages (`PadLook.Raise`), so that the strip has the same 6 under them that lie between the plates.
+- The broken line of a slot that is off lies 4.5 inside it, which parts it from the frame at 1280 × 800 too.
+- The fills of the bars have neither ribs nor a white line: at one pixel a unit the first were a comb, and the second was read before the colour.
 - In the inventory the body is drawn together by 8 units, so the lines under it have 18 above and below.
 - In the talk the line stands over the higher of the two heads, not over the speaker's alone, or it covers the other one. The world stays lifted as it is today.
 

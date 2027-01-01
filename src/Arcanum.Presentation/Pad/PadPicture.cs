@@ -239,7 +239,10 @@ public static class PadPicture
             right -= width + DetailGap;
         }
         if (element.Text.Length == 0 && below.Count == 0 || right <= left) return;
-        var lines = element.Text.Length == 0 ? [] : Lines(element.Text, right - left, size, heavy, Math.Max(1, most - below.Count), measure);
+        // On a slot the note under the name stays, however long the name is.
+        var note = element.SignOnPicture && most > 1 ? element.Text.LastIndexOf('\n') : -1;
+        var lines = element.Text.Length == 0 ? [] : note > 0 ? [.. Lines(element.Text[..note], right - left, size, heavy, most - 1, measure), .. Lines(element.Text[(note + 1)..], right - left, size, heavy, 1, measure)]
+            : Lines(element.Text, right - left, size, heavy, Math.Max(1, most - below.Count), measure);
         // Text to read starts at the top; everything else stands in the middle of its box.
         var y = element.Kind == PadElementKind.Reading ? box.Y + (plated ? Padding / 2 : 0) : box.CentreY - ((lines.Count + below.Count - 1) * pitch + size) / 2;
         foreach (var line in lines)
