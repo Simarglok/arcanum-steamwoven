@@ -326,7 +326,7 @@ The game-state halves of `transfer`, `follower-far` and `teleport-follow`, over 
 | --- | --- | --- |
 | `Transfer_carries_the_follower_who_talks_gives_fights_and_keeps_its_body_on_the_other_map` | `transfer` | follow range after the join; F7/F8 on the map; the carry to the cave; the visitor's talk over its home map, gift with the home origin, and fight next to it with the AI on; the body and record read from the home map after a load; the led NPC carried and sent home; F8 back to the main map |
 | `Follower_far_is_carried_by_the_debug_teleport_and_back_by_the_quick_load` | `follower-far` | both followers in the party, in range and with life values after the debug Teleport's landing and after F7/F8 there |
-| `Teleport_follow_carries_the_follower_to_the_picked_area_and_takes_the_fatigue` | `teleport-follow` | the cast asks the teleport mode, the pick lands on the known area, fatigue is not given back, both followers carried |
+| `Teleport_follow_lands_the_hero_and_the_follower_on_the_picked_areas_own_tile_and_takes_the_fatigue` | `teleport-follow` | the cast asks the teleport mode, the pick lands on the known area, the hero (and the session) stands on the area's own tile, fatigue is not given back, both followers carried |
 
 The windowed stages keep: the join through a conversation, the follower order's interface mode, the attack click and the line of fire on a companion, the drawn body and portrait bars (after the landing and after F8), the click transfer, the load screens, the fade frames, the jump point and the teleport window's missing Travel button.
 
