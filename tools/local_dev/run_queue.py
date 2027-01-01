@@ -87,6 +87,7 @@ GROUP_POLL_SECONDS = 0.05
 # ARC-DEV-3774: what a command that ended by itself left in its group gets this long to end on its own before it is stopped.
 LINGER_SECONDS = 2.0
 TIMEOUT_EXIT = 124
+UNGUARDED_EXIT = 118  # ARC-DEV-7082: a window run whose command drops the focus guard; the command did not start
 MISSING_SDK_EXIT = 120  # ARC-DEV-3775: the pinned .NET SDK is not installed; the command did not start
 LOW_MEMORY_EXIT = 121  # ARC-DEV-3681: --strict-memory refused a solo run on low memory; its command did not start
 FRONT, NORMAL, LOW = 0, 1, 2  # ticket priority: FRONT for the owner's ./arcanum area|world|map launches and ./arcanum package (ARC-DEV-400); LOW for ./arcanum main-smoke (ARC-DEV-2226): every ordinary run goes first
@@ -1528,6 +1529,29 @@ def apply_focus_guard(kind: str, command: Sequence[str], priority: int, environm
     return "queue", ""
 
 
+# ARC-DEV-7082: a run through the queue never opens in full screen: the client reads this mark (Arcanum.Presentation/ViewerFullscreen.cs) and
+# stays in its window of 1280 x 800. Unlike DYLD_INSERT_LIBRARIES it passes through a shell script.
+WINDOWED_ENV = "ARCANUM_WINDOWED_RUN"
+
+
+def mark_windowed(environment: dict[str, str], priority: int, fullscreen: bool) -> None:
+    """Set the mark for an agent's run; the owner's own launches (priority FRONT) and `run --fullscreen` go without it."""
+    if fullscreen or priority == FRONT:
+        environment.pop(WINDOWED_ENV, None)
+    else:
+        environment[WINDOWED_ENV] = "1"
+
+
+def dropped_guard(kind: str, command: Sequence[str], environment: dict[str, str], *, platform: str = sys.platform) -> str | None:
+    """ARC-DEV-7082: why `./arcanum run` refuses this window run: its command is a system program, which drops the focus guard. None when it may
+    start: it carries its own library, may take the focus, or is no window run (a solo run through a script may open no window; it is listed)."""
+    if kind != "window" or not focus_guard.supported(platform) or environment.get(TAKE_FOCUS_ENV) == "1" \
+            or f"{focus_guard.INSERT}=" in " ".join(command) or not _system_program(command[0] if command else ""):
+        return None
+    return (f"{command[0]} drops the focus guard, so its window would take the owner's keyboard; make Godot, the packaged game or a script of a "
+            "non-system python the command, with variables set before ./arcanum run (--allow-unguarded starts it as it is)")
+
+
 SIP_FOLDERS = ("/bin/", "/sbin/", "/usr/bin/", "/usr/sbin/", "/System/")
 
 
@@ -1664,7 +1688,8 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         start: start_check.StartCheck | None = None, log_sink: Callable[[Path], None] | None = None,
         estimate: float | None = None, strict_memory: bool = False,
         read_memory: Callable[[], memory_state.MemoryState] = memory_state.read,
-        watch_sleep: Callable[[], sleep_state.Watch] | None = None, pair: str | None = None) -> int:
+        watch_sleep: Callable[[], sleep_state.Watch] | None = None, pair: str | None = None,
+        fullscreen: bool = False, refuse_unguarded: bool = False) -> int:
     """Wait for this run's turn, run the command, give the place to the next run. Returns the command's exit code,
     TIMEOUT_EXIT when it ran out of time, or 128+N when this wrapper was stopped by signal N. `hold`, called after the
     command succeeded, keeps the place while something the command left running is still open (the detached viewer).
@@ -1678,7 +1703,9 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
     and warns when it is low; `strict_memory` then refuses it (LOW_MEMORY_EXIT). A run that overlapped system sleep or
     dark wake says so (ARC-DEV-3777, sleep_state.Watch): on its own line, on the PASS/FAIL line, in a quiet run's log
     and in the history; its exit code is unchanged. Runs with the same `pair` (the two steps one `./arcanum smoke pr` runs at
-    once, ARC-DEV-5512) may share their checkout; the one queued while another of them lives is a second step (_second_blocker)."""
+    once, ARC-DEV-5512) may share their checkout; the one queued while another of them lives is a second step (_second_blocker).
+    The command gets the mark that keeps the game in a window unless `fullscreen`; `refuse_unguarded` (`./arcanum run`) refuses a window
+    run whose command drops the focus guard (UNGUARDED_EXIT, ARC-DEV-7082); the smokes carry their own guard and do not ask for it."""
     if kind not in KINDS:
         raise ValueError(f"kind must be one of {', '.join(KINDS)}")
     if not command:
@@ -1692,6 +1719,9 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
     if not math.isfinite(seconds) or seconds < 0:
         raise ValueError("--estimate must be a finite number of seconds, 0 or more")
     seconds = min(seconds, MAX_ESTIMATE_SECONDS)
+    if refuse_unguarded and (dropped := dropped_guard(kind, command, dict(os.environ))) is not None:
+        say(f"refused: {dropped}")
+        return UNGUARDED_EXIT
     if (missing := missing_sdk(command, dict(os.environ))) is not None:
         say(f"refused: {missing}")
         return MISSING_SDK_EXIT
@@ -1703,7 +1733,9 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
                 say(line)
             if refused:
                 return LOW_MEMORY_EXIT
-        environment = dict(os.environ)  # the parent's ticket and kind stay
+        environment = dict(os.environ)  # the parent's ticket, kind and window mark stay
+        if fullscreen:
+            mark_windowed(environment, priority, fullscreen)
         put_sdk_first(environment)  # ARC-DEV-3775: the parent may belong to a checkout that pins another major version
         temporary = own_temporary(kind, environment)
         try:
@@ -1778,6 +1810,7 @@ def run(kind: str, command: Sequence[str], *, label: str = "", timeout: float | 
         waited = ticket["startedAt"] - ticket["enqueuedAt"]
         say(f"start ticket={ticket['seq']} kind={kind} waited={waited:.0f}s")
         environment = command_environment(kind, ticket["seq"])
+        mark_windowed(environment, priority, fullscreen)
         notes: list[str] = []
         guard, guard_note = apply_focus_guard(kind, command, priority, environment)  # ARC-DEV-4491
         if guard in UNGUARDED_STATES:

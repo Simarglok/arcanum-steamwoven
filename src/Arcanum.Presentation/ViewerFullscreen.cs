@@ -20,6 +20,12 @@ public static class ViewerFullscreen
     public static LauncherFullscreenKind Kind(LauncherFullscreenKind? chosen, string? osName)
         => chosen ?? (UsesExclusiveMode(osName) ? LauncherFullscreenKind.Exclusive : LauncherFullscreenKind.Borderless);
 
+    /// <summary>The mark the launch queue gives the run of an agent (<c>tools/local_dev/run_queue.py</c>). (ARC-DEV-7082)</summary>
+    public const string WindowedRunVariable = "ARCANUM_WINDOWED_RUN";
+
+    /// <summary>The fullscreen kind the window may take: the wanted one, or none (a window) in a run with the queue's mark. (ARC-DEV-7082)</summary>
+    public static LauncherFullscreenKind? Allowed(LauncherFullscreenKind? wanted, string? windowedRun) => windowedRun == "1" ? null : wanted;
+
     /// <summary>The place of a choice in the launcher's window line: Fullscreen, Fullscreen (Windowed), Windowed. (ARC-UI-6650)</summary>
     public static int Line(LauncherDisplay display, string? osName)
         => display.WindowMode == LauncherWindowMode.Windowed ? 2 : Kind(display.Kind, osName) == LauncherFullscreenKind.Exclusive ? 0 : 1;
