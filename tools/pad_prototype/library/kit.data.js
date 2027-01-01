@@ -19,7 +19,7 @@ PadPrototype.kit = {
     "edge": {"stretch": "nine", "cut": 12, "out": 0},
     "scroll": {"stretch": "nine", "cut": 3, "out": 0},
     "thumb": {"stretch": "nine", "cut": 3, "out": 0},
-    "divider": {"stretch": "nine", "cut": [3, 9, 3, 9], "out": 0},
+    "divider": {"stretch": "upright", "cut": [0, 9, 0, 9], "out": 0},
     "sign": {"stretch": "three", "cut": 21, "out": 3},
     "sign.off": {"stretch": "three", "cut": 21, "out": 3},
     "sign.pad": {"stretch": "fixed", "cut": 0, "out": 0},
