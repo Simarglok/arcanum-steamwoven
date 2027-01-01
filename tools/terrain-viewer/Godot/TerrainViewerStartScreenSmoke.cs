@@ -148,7 +148,9 @@ public partial class ViewerToolsApp
             await Case("first start", "movie movie picture movie picture menu", System.Environment.GetEnvironmentVariable("ARC_START_SCREEN_SKIP") == "1", 1500);
             if (real) return;
             StartScreenStandIns(workMs: 2000);
-            Again(); await Case("movies skipped by a key", "movie movie picture movie picture menu", true, 1000);
+            Again(); await Case("movies skipped by a key", "movie movie picture movie picture menu", true, 500);
+            StartScreenStandIns(workMs: 0);
+            Again(); await Case("no work left", "movie movie picture movie menu", false, 0);
             Again("smoke"); await Case("movies switched off", "picture menu", false, 0);
             _movieSourceForSelfTest = new FfmpegMovieSource(null);
             Again(); await Case("no decoder", "picture menu", false, 0);

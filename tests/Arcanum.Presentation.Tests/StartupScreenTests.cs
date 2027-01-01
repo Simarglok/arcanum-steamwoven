@@ -44,6 +44,17 @@ public sealed class StartupScreenTests
     }
 
     [TestMethod]
+    public void A_menu_drawn_whole_under_the_last_movie_needs_no_picture_after_it()
+    {
+        var hold = new StartupMenuHold();
+        for (var i = 0; i < StartupMenuHold.WholeCalls; i++) hold.Watch(StartupMenuState.Whole);
+        Assert.IsFalse(hold.Released);
+        Assert.IsFalse(hold.Frame(StartupMenuState.Unfinished, 16), "work began under the movie");
+        for (var i = 0; i < StartupMenuHold.WholeCalls; i++) hold.Watch(StartupMenuState.Whole);
+        Assert.IsTrue(hold.Frame(StartupMenuState.Whole, 16));
+    }
+
+    [TestMethod]
     public void The_log_names_each_step_with_its_time_and_the_screen()
     {
         var (now, lines) = (100.0, new List<string>());
@@ -51,17 +62,18 @@ public sealed class StartupScreenTests
         times.Step("before the start", "black");
         times.Begin();
         now = 350; times.Step("world", "picture");
-        times.Frame(StartupTimes.LongFrameMilliseconds, "picture");
-        times.Frame(900, "picture");
-        now = 400; times.Shown("menu shown", "menu");
+        times.Frame("picture");
+        now = 600; times.Frame("picture");
+        now = 1500; times.Frame("picture");
+        now = 1550; times.Shown("menu shown", "menu");
         times.Shown("menu shown", "menu");
         CollectionAssert.AreEqual(new[]
         {
-            "start-up begins at=100", "start-up step=world ms=250 at=350 screen=picture", "start-up long frame ms=900 at=350 screen=picture", "start-up step=menu shown ms=50 at=400 screen=menu",
+            "start-up begins at=100", "start-up step=world ms=250 at=350 screen=picture", "start-up long frame ms=900 at=1500 screen=picture", "start-up step=menu shown ms=1200 at=1550 screen=menu",
         }, lines);
-        for (var i = 0; i < StartupTimes.FramesAfter; i++) times.Frame(16, "menu");
+        for (var i = 0; i < StartupTimes.FramesAfter; i++) times.Frame("menu");
         Assert.IsFalse(times.Running);
-        times.Frame(900, "menu");
+        now = 9000; times.Frame("menu");
         Assert.AreEqual(4, lines.Count);
     }
 }

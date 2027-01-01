@@ -71,6 +71,9 @@ internal sealed class StartupCover
         catch (Exception error) when (error is not OperationCanceledException) { failed(error); }
     }
 
+    /// <summary>One frame of a movie, which covers the menu as the picture does once the loading is done.</summary>
+    public void Watch(Func<StartupMenuState> menu) { if (Active && !LoadAwaited) _menu.Watch(menu()); }
+
     /// <summary>One frame of the picture; true while it stays. It stays while the loading runs, with no minimum time and no key. Before a movie it then stays until the menu under it has been drawn
     /// once, else until the menu is whole.</summary>
     public bool Holds(bool movieNext, Func<StartupMenuState> menu, double milliseconds, Action<Exception> failed)
@@ -85,6 +88,7 @@ internal sealed class StartupCover
         if (LoadTask is { IsCompleted: false }) return true;
         if (LoadTask is { IsFaulted: true } faulted) GD.PrintErr($"ARC-UI-3507 start-up loading FAILED: {faulted.Exception?.GetBaseException().Message}");
         LoadTask = null;
+        if (movieNext) _menu.Watch(menu());
         return movieNext ? ++_frames < StartupMenuHold.WholeCalls : !_menu.Frame(menu(), milliseconds);
     }
 }

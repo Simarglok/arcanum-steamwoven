@@ -185,7 +185,7 @@ public partial class TerrainViewerApp
     /// <summary>Per frame, on the frame's real time: starts the next queued movie when none plays and moves the playing one on.</summary>
     private protected void TickMovies(double milliseconds)
     {
-        _startup.Times.Frame(milliseconds, StartupScreen());
+        _startup.Times.Frame(StartupScreen());
         if (!_movieActive) return;
         // A map opened under the movies (the scene loading behind the first menu) reset the lock or brought a new session.
         LockMovieSound();
@@ -208,6 +208,7 @@ public partial class TerrainViewerApp
                 return;
             }
             if (_moviePlayback is not { } playback) return;
+            _startup.Watch(StartupMenu);
             playback.Advance(milliseconds);
             if (playback.Running) return;
             var end = playback.End;
@@ -263,8 +264,8 @@ public partial class TerrainViewerApp
 
     private void EndMovies()
     {
-        // A queue that ended before the picture's turn (a movie failed, a check stopped it) still owes the start its loading.
-        if (_startup.Active) { _startup.Prepare(); _startup.Load(StartupLoadFailed); }
+        // A queue that ended before the picture's turn (a movie failed, a check stopped it) still owes the start its loading, unless the game closes.
+        if (_startup.Active && !_exiting) { _startup.Prepare(); _startup.Load(StartupLoadFailed); }
         _movieActive = false;
         _startup.End();
         _moviePlayback?.Dispose(); _moviePlayback = null;

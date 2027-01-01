@@ -33,11 +33,14 @@ public sealed class StartupMenuHold
 
     public void Reset() { (_whole, _unfinished, Released) = (0, 0, false); }
 
+    /// <summary>One frame that something else covers, a movie: a menu drawn whole under it needs no picture after it.</summary>
+    public void Watch(StartupMenuState menu) => _whole = menu == StartupMenuState.Whole ? _whole + 1 : 0;
+
     /// <summary>One frame; true when the picture may go.</summary>
     public bool Frame(StartupMenuState menu, double milliseconds)
     {
         if (Released) return true;
-        _whole = menu == StartupMenuState.Whole ? _whole + 1 : 0;
+        Watch(menu);
         _unfinished = menu == StartupMenuState.Unfinished ? _unfinished + Math.Max(0, milliseconds) : _unfinished;
         return Released = menu == StartupMenuState.None || _whole >= WholeCalls || _unfinished >= UnfinishedLimitMilliseconds;
     }
@@ -53,14 +56,16 @@ public sealed class StartupTimes(Func<double> now, Action<string> print)
     /// <summary>The frames still watched after the menu is on the screen.</summary>
     public const int FramesAfter = 120;
 
-    private double _last;
+    private double _last, _frame;
     private int _after = -1;
+    private string _screen = "nothing";
 
     public bool Running { get; private set; }
 
     public void Begin()
     {
         (Running, _last, _after) = (true, now(), -1);
+        _frame = _last;
         print($"start-up begins at={Text(_last)}");
     }
 
@@ -81,11 +86,14 @@ public sealed class StartupTimes(Func<double> now, Action<string> print)
         _after = FramesAfter;
     }
 
-    /// <summary>One frame of the start, and of the short time after it.</summary>
-    public void Frame(double milliseconds, string screen)
+    /// <summary>One frame of the start, and of the short time after it. It is timed by the clock: the engine's own frame time is cut off at about 150 ms.</summary>
+    public void Frame(string screen)
     {
         if (!Running) return;
-        if (milliseconds > LongFrameMilliseconds) print($"start-up long frame ms={Text(milliseconds)} at={Text(now())} screen={screen}");
+        var milliseconds = now() - _frame;
+        _frame += milliseconds;
+        if (milliseconds > LongFrameMilliseconds) print($"start-up long frame ms={Text(milliseconds)} at={Text(_frame)} screen={_screen}");
+        _screen = screen; // what the next frame's work finds on the screen
         if (_after > 0 && --_after == 0) Running = false;
     }
 

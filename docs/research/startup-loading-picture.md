@@ -38,7 +38,7 @@ second logo and movie 8 ([terrain viewer](../rendering/terrain-viewer.md)) and w
   the menu is being made any more (`StartupMenuHold`; at most 5 s for these pictures, without a limit for a load). Work left after
   movie 8 puts the same picture back. Between two movies, and before the first, the screen is black.
   Before this, from ARC-UI-3507 on, the menu refused to open under the picture (the movie screen counted as an open window), so the whole
-  start map was loaded first, with nothing on the screen: 7 s on the owner's Mac.
+  start map was loaded first, with nothing on the screen: 3 to 7 s on the owner's Mac. A map that was ready while movie 8 still played left no menu at all.
 - **The log** names every step of the start with its time and what was on the screen (`ARC-UI-7038 start-up step=... ms=... at=... screen=...`), and every frame over 250 ms until two seconds after the menu
   (`start-up long frame`).
 - **Skipping.** The project's own option that skips the start-up movies
