@@ -56,10 +56,10 @@ def worst_block(source: np.ndarray, other: np.ndarray, scale: float) -> float:
 
 def one(job: tuple) -> dict:
     (path, digest, lossy_allowed, scale), plan = job
-    png = Path(path).read_bytes()
-    if hashlib.sha256(png).hexdigest() != digest:
-        raise ValueError(f"{Path(path).name} is not the file its manifest names")
     try:
+        png = Path(path).read_bytes()
+        if hashlib.sha256(png).hexdigest() != digest:
+            raise ValueError("not the file its manifest names")
         source = pixels(png)
         best = encode(plan["tool"], plan["lossless"], png)
         if not np.array_equal(pixels(best), source):
@@ -72,14 +72,14 @@ def one(job: tuple) -> dict:
             row.update(error=round(error, 3), lossyBytes=len(lossy))
             if error <= plan["limit"] and len(lossy) < len(best):
                 best, row["kind"] = lossy, "lossy"
-    except (OSError, ValueError) as error:
-        raise ValueError(f"{Path(path).name}: {error}") from None
-    row.update(file=hashlib.sha256(best).hexdigest(), bytes=len(best))
-    target = Path(plan["out"]) / row["file"][:2] / f"{row['file']}.webp"
-    target.parent.mkdir(exist_ok=True)
-    fresh = target.with_name(f".{target.name}.{os.getpid()}.tmp")
-    fresh.write_bytes(best)
-    os.replace(fresh, target)
+        row.update(file=hashlib.sha256(best).hexdigest(), bytes=len(best))
+        target = Path(plan["out"]) / row["file"][:2] / f"{row['file']}.webp"
+        target.parent.mkdir(exist_ok=True)
+        fresh = target.with_name(f".{target.name}.{os.getpid()}.tmp")
+        fresh.write_bytes(best)
+        os.replace(fresh, target)
+    except (OSError, ValueError) as error:  # without the folder: its path names the user
+        raise ValueError(f"{Path(path).name}: {error.strerror if isinstance(error, OSError) and error.strerror else error}") from None
     return row
 
 

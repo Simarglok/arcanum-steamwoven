@@ -152,7 +152,16 @@ class SmallFormTests(unittest.TestCase):
         path.write_bytes(path.read_bytes()[:-1] + b"x")
         code, said = self.run_it("--build")
         self.assertEqual(code, 1)
-        self.assertIn("wild.png is not the file its manifest names", said)
+        self.assertIn("wild.png: not the file its manifest names", said)
+        self.assertNotIn(str(self.tmp), said)
+
+    def test_a_store_that_cannot_be_written_is_named_without_its_path(self):
+        (self.store / "pictures").mkdir(parents=True)
+        os.chmod(self.store / "pictures", 0o500)
+        self.addCleanup(os.chmod, self.store / "pictures", 0o700)
+        code, said = self.run_it("--build")
+        self.assertEqual(code, 1)
+        self.assertIn("Permission denied", said)
         self.assertNotIn(str(self.tmp), said)
 
     def test_no_cwebp_is_said_plainly(self):
@@ -180,9 +189,12 @@ class SmallFormTests(unittest.TestCase):
         os.utime(self.pack / "INDEX.md", (1, 1))
         self.assertEqual(self.run_it("--status")[1].count("the installed HD, upload"), 2, "another time, the same content")
         self.assertEqual(self.publish()[1].count("holds the same files"), 2)
+        with mock.patch.object(small_form, "MIN_AREA", 10 ** 9):
+            self.assertEqual(self.publish("--dry-run")[1].count("would replace"), 2, "another choice of the lossy pictures is another form")
         (self.store / "pictures.json").unlink()
         (self.settings.parent / "state.json").unlink()
         self.assertEqual(self.run_it("--status")[1].count("not known whether it is the installed HD (the small form of the installed HD is not built here)"), 2)
+        self.assertEqual(self.run_it("--status", "--form", "png")[1].count("not known whether"), 2, "the archive there is the small one")
         self.settings.write_text(json.dumps({**settings, "form": "tiny"}))
         self.assertIn("names the form 'tiny'", self.publish()[1])
 

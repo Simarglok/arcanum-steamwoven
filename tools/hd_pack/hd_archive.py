@@ -154,7 +154,7 @@ class Sources:
 
     def stamp(self, form: str) -> str:
         """Changes with any file's name, size or time and with the form; a run that finds the same one has nothing to read."""
-        settings = [small_form.Encoder().settings] if form == "small" else []
+        settings = small_form.Encoder().stamp() if form == "small" else []
         return hashlib.sha256(json.dumps([self.stats, *settings] if settings else self.stats).encode()).hexdigest()
 
     def load(self, name: str) -> bytes:
@@ -648,7 +648,7 @@ def publish(a, targets: list[tuple[str, Path]], state: dict, started: float) -> 
                     failed += 1
                     print(f"FAIL {name}: {why(error) if isinstance(error, OSError) else error}; {'the archive there may be unfinished, run --publish again' if over else 'the old archive stays'}")
                     continue
-                state[name] = {"created": head["createdUtc"], "stamp": stamp, "content": content, "file": mark}
+                state[name] = {"created": head["createdUtc"], "stamp": stamp, "content": content, "file": mark, "form": form}
                 print(f"{name}: {FILE_NAME} of {head['createdUtc']} is there, compared by its hash, {time.monotonic() - begun:.0f} s")
             served = serve_note(name, folder, state[name])  # after the archive: until then the old description names another size
             try:
@@ -727,13 +727,14 @@ class Contents:
                     self.why = str(error) if isinstance(error, PackError) else "the manifest does not say the size of a picture"
         return self.known[form]
 
-    def verdict(self, content: str, form: str) -> str:
+    def verdict(self, content: str, form: str, held: str) -> str:
+        """`held` is the form of the archive there; a target served before there were two has none noted and holds the PNG files."""
         if content == self.of(form):
             return "the installed HD"
         other = FORMS[1 - FORMS.index(form)]
         if content == self.of(other):
             return f"the installed HD, but as the form {other}, run --publish"
-        return f"not known whether it is the installed HD ({self.why})" if form == "small" and self.why else "NOT the installed HD, run --publish"
+        return f"not known whether it is the installed HD ({self.why})" if held == "small" and self.why else "NOT the installed HD, run --publish"
 
 
 def cmd_status(a) -> int:
@@ -759,9 +760,9 @@ def cmd_status(a) -> int:
                 if (head := read_head(path)) is None:
                     print(f"{name}: a file that this command did not make, {upload_state(path)}")
                     continue
-                known = {"created": head["createdUtc"], "content": head["files"]["listSha256"]}
+                known = {"created": head["createdUtc"], "content": head["files"]["listSha256"], "form": FORMS[head["schema"] - 1]}
             # when the times differ, or the archive came from elsewhere, only the content tells
-            same = "the installed HD" if stamp and known.get("stamp") == stamp else contents.verdict(known["content"], form)
+            same = "the installed HD" if stamp and known.get("stamp") == stamp else contents.verdict(known["content"], form, known.get("form", "png"))
             print(f"{name}: archive of {known['created']}, {same}, {upload_state(path)}; {NOTE_NAME} {'fits it' if fitting_note(folder, known) else 'is missing or of another archive, run --publish'}")
         except OSError as error:
             print(f"{name}: {why(error)}")

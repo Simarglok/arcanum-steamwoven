@@ -35,6 +35,7 @@ PACKS = "hd-packs"  # the folder of the packs in the archive
 UNITS, SCREEN = 600, 1440  # the game's height in units, and the screen's in pixels at which a loss is judged
 MEASURE = 1  # raise it when small_encode.worst_block changes
 LEFT_OUT = (*layout.INDEX_FILES, layout.MAP_FILE)  # only the tools of the PNG pack read them, and they name its files
+FORM = 1  # raise it when `Form` or the choice in `Plan` changes what goes in
 SAVE_EVERY = 5000
 SPARE = 256 * 1024 ** 2  # free space kept beside the store
 
@@ -58,6 +59,10 @@ class Encoder:
         self.settings = {"cwebp": self.version, "lossless": LOSSLESS, "lossy": LOSSY, "limit": LIMIT, "measure": MEASURE}
         self.lossless_key = digest(json.dumps([self.version, LOSSLESS]).encode())[:12]
         self.lossy_key = digest(json.dumps(self.settings).encode())[:12]
+
+    def stamp(self) -> list:
+        """All that decides the form besides the sources; more than the keys, so a change of the choice encodes only what it must."""
+        return [self.settings, FORM, MIN_AREA, LOSSY_FOLDERS, LOSSY_LOOSE, UNITS, SCREEN, LEFT_OUT]
 
     def key(self, source: str, lossy: bool, scale: float) -> str:
         return f"{source}-{self.lossy_key}-{scale:.4f}" if lossy else f"{source}-{self.lossless_key}"
