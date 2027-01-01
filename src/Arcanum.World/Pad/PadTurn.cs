@@ -161,6 +161,10 @@ public sealed class PadTurn(IHeroLive hero, HeroAdapter adapter, IHeroStrikeLive
         return plan.End == PadTurnEnd.Strikes ? plan with { Chance = Chance(target, weapon, route, aim) } : plan;
     }
 
+    /// <summary>The points one blow with the weapon in hand takes, as <see cref="Strike"/> counts them; null when the hero cannot strike now.</summary>
+    public int? BlowCost(bool defaultThrow) => hero.Session is not { } session ? null : defaultThrow ? session.QueryHeroThrowCost()
+        : AreaHeroAttackSteps.Refusal(session) is null && session.QueryHeroAttack() is { } weapon ? TurnBasedRules.AttackCost(weapon.WeaponSpeed) : null;
+
     /// <summary>What a press on a thing does, the walk to it included: the item is picked up, the door, the chest or the body used. Null when it is not his turn to act or the thing is gone.</summary>
     /// <param name="name">The name the hero's goal knows the thing by (<see cref="AreaObjectPress.NameOf"/>).</param>
     public PadTurnPlan? Use(string name, HeroClickGoal goal)

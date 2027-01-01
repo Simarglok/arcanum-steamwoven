@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Arcanum.Data.Area;
 using Arcanum.Presentation.Pad;
+using Arcanum.Session.Launcher;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
@@ -21,6 +22,10 @@ internal interface IViewerPadTurnPort : IViewerPadTargetMenuPort
     /// <summary>A new order replaces the walk to a door and the attack.</summary>
     void EndOrders(string why);
     void Walk(WalkRequest walk);
+    /// <summary>The weapon in hand is one that is thrown.</summary>
+    bool ThrowsWeapon { get; }
+    /// <summary>How the player wants the marks of a fight to look.</summary>
+    FightMarksChoice FightMarks { get; }
     /// <summary>The game lets the hero leave combat mode now.</summary>
     bool MayLeaveCombat { get; }
 }
@@ -46,16 +51,17 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     // The one who is meant, as long as he lives: his body is not meant with him.
     private AreaObjectKey? _living;
     private (object, (long, long), int, long, (long, long)?, AreaObjectKey?, ObjectPressAnswer, HitLocation, bool)? _plannedFor;
-    private (object, (long, long), int, long, bool)? _reachFor;
+    private (object Session, (long X, long Y) Hero, int Points, long Turn, bool Walks, int? Blow)? _reachFor;
     private double _plannedAt, _now, _goesUntil;
     private bool _mayLeave;
     private PadTurn? _turn;
     private PadTurnSearch? _search;
-    private PadGroundArea? _reach;
+    // The last one that was found: it stands while another is searched for the same place in the same turn.
+    private PadFightReach? _reach;
     // The cells the search found, and how many of them were looked at for a roof.
     private CellCoord[]? _found;
     private int _looked;
-    private readonly List<(int, int)> _shaded = [];
+    private Dictionary<CellCoord, PadFightCell> _shaded = [];
 
     internal PadTurnChoice Choice => _made ??= new(this);
 
@@ -109,7 +115,7 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     }
 
     /// <summary>How many cells are shaded; -1 while the search goes on.</summary>
-    internal int ReachForSelfTest => _reach?.Count ?? -1;
+    internal int ReachForSelfTest => _search is null && _reach is { } reach ? reach.Cells.Count : -1;
 
     /// <summary>One frame of the world, after its target was read and before it is drawn.</summary>
     public void Update(bool plays, double now)
@@ -128,12 +134,12 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
         _turn ??= client.PlanTurn(world.Unseen);
         var stamp = (session, hero, round.ActionPoints, round.Turn, Choice.Marker, world.Meant?.Thing.Key, world.Meant?.Answer ?? default, Choice.Part, Choice.Walks);
         if (_plannedFor != stamp || Math.Abs(now - _plannedAt) >= AskAgain) { (_plannedFor, _plannedAt, _mayLeave) = (stamp, now, client.MayLeaveCombat); Choice.Plan(_turn); }
-        Search((session, hero, round.ActionPoints, round.Turn, Choice.Walks));
+        Search((session, hero, round.ActionPoints, round.Turn, Choice.Walks, _turn.BlowCost(client.ThrowsWeapon)));
         Show(round.ActionPoints, hero);
     }
 
     /// <summary>The map is left: nothing of it is held.</summary>
-    public void Clear() { Rest(); Choice.Clear(); _living = null; }
+    public void Clear() { Rest(); Choice.Clear(); _living = null; _marks?.Clear(); }
 
     // The marker does not outlast the hero's own act: it begins with him again.
     private void Rest()
@@ -143,20 +149,59 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
         _foes.Clear();
     }
 
-    private void Search((object, (long X, long Y) Hero, int, long, bool Walks) stamp)
+    private void Search((object Session, (long X, long Y) Hero, int Points, long Turn, bool Walks, int? Blow) stamp)
     {
-        if (_reachFor != stamp) (_reachFor, _search, _reach, _found) = (stamp, _turn!.BeginReach(), null, null);
-        if (_search is not { } search || _reach is not null) return;
+        if (_reachFor != stamp)
+        {
+            // Another gait or blow, or points spent where he stands, change the shade cell by cell; only from another place it begins anew.
+            if (_reachFor is not { } was || (was.Session, was.Hero, was.Turn) != (stamp.Session, stamp.Hero, stamp.Turn)) _reach = null;
+            (_reachFor, _search, _found) = (stamp, _turn!.BeginReach(), null);
+        }
+        if (_search is not { } search) return;
         var began = Stopwatch.GetTimestamp();
         bool More() => Stopwatch.GetElapsedTime(began).TotalMilliseconds < ReachMilliseconds;
         if (!search.Go(More)) return;
         var origin = world.ChartCell(stamp.Hero);
-        if (_found is null) { _found = [.. (stamp.Walks ? search.Found.Walking : search.Found.Running).Keys.Append(origin)]; _looked = 0; _shaded.Clear(); }
+        var costs = stamp.Walks ? search.Found.Walking : search.Found.Running;
+        if (_found is null) (_found, _looked, _shaded) = ([.. costs.Keys.Append(origin)], 0, []);
         // The ground under a closed roof is not shaded: the player sees none.
         for (; _looked < _found.Length && More(); _looked++)
-            if (_found[_looked] is var cell && !world.UnderRoof(cell)) _shaded.Add((cell.X - origin.X, cell.Y - origin.Y));
-        if (_looked == _found.Length) _reach = new(_shaded);
+            if (_found[_looked] is var cell && !world.UnderRoof(cell))
+            {
+                var cost = costs.GetValueOrDefault(cell); // his own cell takes nothing
+                _shaded[cell] = new(cost, stamp.Blow is { } blow && cost + blow <= stamp.Points);
+            }
+        if (_looked == _found.Length) (_reach, _search) = (new(origin, _shaded), null);
     }
+
+    // The way with the hero's own cell before it, and the cell that is meant where no way leads to it.
+    private PadFightWay? WayOf(PadTurnPlan? plan, CellCoord hero, int paid)
+    {
+        CellCoord? marker = Choice.Marker is { } cell ? world.ChartCell(cell) : null;
+        CellCoord[] way = [hero, .. plan?.Way ?? []];
+        return way.Length == 1 && marker is null ? null : new(way, Math.Min(paid, way.Length - 1), marker == way[^1] ? null : marker);
+    }
+
+    private PadFightDrawer? _marks;
+
+    /// <summary>Draws the marks of the fight on the ground, each frame that the pad's own picture stands there; else they are gone at once.</summary>
+    internal void ShowMarks(bool shows, double now)
+    {
+        if (!shows || game.WorldCanvas is not { } canvas) { _marks?.Clear(); return; }
+        if (_marks is null) { if (View is null) return; canvas.GroundMarks = _marks = new(); }
+        _marks.Show(View?.Marks, client.FightMarks, PadKitFiles.Theme, ViewerPadWorld.Middle, now * 1000);
+    }
+
+    /// <summary>The map goes on in another window, whose chart has other numbers for the same cells: all is asked again, and the marker stays.</summary>
+    internal void WindowMoved()
+    {
+        var marker = Choice.Marker;
+        Rest();
+        Choice.Marker = marker;
+        _marks?.Clear();
+    }
+
+    internal PadFightDrawer? MarksForSelfTest => _marks;
 
     private void Show(int points, (long X, long Y) hero)
     {
@@ -168,12 +213,15 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
         IReadOnlyList<(string, string)> lines = plan is null ? [] : PadTurnWords.Lines(plan, aims ? Choice.Part : null);
         // The plan tells the chance of the aimed blow from where it is struck, the hover window that of this place: then only the plan's stands.
         var target = world.Target is { } thing ? thing with { Lines = [.. lines, .. thing.Lines.Where(line => lines.All(own => own.Item1 != line.Text))] } : new PadWorldTarget(default, string.Empty, lines, ground, ground);
+        var takes = Math.Min(points, last is not null ? Choice.NearerTakes : plan is null ? 0 : plan.WayCost + plan.BlowCost);
         View = new(points, Choice.Word, target)
         {
-            OnGround = world.Target is null, AtHero = world.Target is null && Choice.Marker is null, Hero = world.GroundBox(hero), Reach = _reach,
-            // Smaller than the cells, so that they are told apart.
-            Way = plan is null ? [] : [.. plan.Way.Select((cell, i) => (world.GroundBoxOf(cell, .6), i < (last ?? plan.Walked)))],
-            Takes = Math.Min(points, last is not null ? Choice.NearerTakes : plan is null ? 0 : plan.WayCost + plan.BlowCost),
+            OnGround = world.Target is null, AtHero = world.Target is null && Choice.Marker is null, Takes = takes,
+            Marks = new()
+            {
+                Reach = _reach, Way = WayOf(plan, world.ChartCell(hero), last ?? plan?.Walked ?? 0), Points = new(points, takes),
+                Target = world.Meant is { } meant ? new(meant.Thing.Name, world.ChartCell(meant.Thing.Cell), attacks, PadChance.Text(plan?.Chance)) : null,
+            },
             Foes = Foes().Any(foe => foe.Key != world.Target?.Key), Aims = aims, MayLeave = _mayLeave, Attacks = attacks && Choice.MayAct && Choice.Word.Acts,
         };
     }
