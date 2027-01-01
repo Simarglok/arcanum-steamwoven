@@ -160,21 +160,49 @@ public sealed class QuestScenarioTullaMasteryRealDataTests
     }
 
     /// <summary>
-    /// As installed (issue 6961): with a test pending another master still gives its medallion, by the line of the unanswered offer. The end of the test counts both, and the mastery goes to the lower college, whichever medallion is worn.
+    /// Original, as installed (issue 6961): with a test pending another master still gives its medallion, by the line of the unanswered offer. The end of the test counts both, and the mastery goes to the lower college, whichever medallion is worn.
     /// </summary>
     [TestMethod, TestCategory("RealData")]
     public void Two_medallions_before_the_test_give_the_mastery_of_the_lower_college()
     {
         using var t = Open(); if (t is null) return;
+        t.World.UseRules(RuleMode.Original);
         t.Learn(Phantasm, 5); t.Learn(Divination, 5);
         t.Ask(Phantasm, TullaMastery.Yes(Phantasm));
         Assert.IsTrue(t.Medallion(Phantasm));
         // Asked again, the same master offers nothing.
         Assert.IsFalse(t.Ask(Phantasm, TullaMastery.Yes(Phantasm)).Intersect(TullaMastery.Offers(Phantasm)).Any());
-        t.Ask(Divination, [19, 38, 48, 96, 102, 107, 112]);
+        t.Ask(Divination, Unanswered);
         Assert.IsTrue(t.Medallion(Divination));
         t.Wear(Phantasm);
         t.PassTest(Phantasm);
         Assert.AreEqual(TullaMastery.StateOf(Divination, $"{Divination},{Phantasm}", pending: false, done: true), t.State);
+    }
+
+    /// <summary>The replies to the offer by the line of the unanswered one.</summary>
+    private static readonly int[] Unanswered = [19, 38, 48, 96, 102, 107, 112];
+
+    /// <summary>
+    /// Steamwoven (issue 6961): another master offers nothing while a test is pending, asked before it or not, and the test gives the mastery of its own college. After the test that master offers its own again, as installed.
+    /// </summary>
+    [TestMethod, TestCategory("RealData")]
+    public void A_second_master_offers_nothing_while_a_test_is_pending()
+    {
+        using var t = Open(); if (t is null) return;
+        t.World.UseRules(RuleMode.Steamwoven);
+        t.Learn(Phantasm, 5); t.Learn(Divination, 5);
+        t.Ask(Phantasm, TullaMastery.Yes(Phantasm));
+        Assert.IsTrue(t.Medallion(Phantasm));
+        for (var time = 0; time < 2; time++)
+        {
+            var lines = t.Ask(Divination, Unanswered);
+            Assert.IsTrue(lines.Length > 1 && !lines.Intersect([95, 101]).Any(), $"the talk goes on without the offer: {string.Join(",", lines)}");
+            Assert.IsFalse(t.Medallion(Divination));
+        }
+        t.Wear(Phantasm);
+        t.PassTest(Phantasm);
+        Assert.AreEqual(TullaMastery.StateOf(Phantasm, $"{Phantasm}", pending: false, done: true), t.State);
+        var after = t.Ask(Divination, Unanswered);
+        Assert.IsTrue(after.Contains(95) && t.Medallion(Divination), $"offered as before: {string.Join(",", after)}");
     }
 }
