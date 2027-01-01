@@ -21,6 +21,35 @@ public partial class ViewerToolsApp
         public void Dispose() { }
     }
 
+    // The light of the new character's window: a trembling pointer over another row's button leaves it on the row in focus, the mouse in hand takes it.
+    private async Task NewCharacterLightAsync(AreaNewCharacterArtView art, Action<bool, string> require, Func<int, Task> frames, Action later, Func<Task> takePad, Func<string, Task> picture)
+    {
+        var row = AreaNewCharacterArtLayout.Focused(_mainMenu!.Focus).Order().ToArray();
+        var other = Enum.GetValues<AreaNewCharacterArtButton>().First(button => !row.Contains(button));
+        var (number, x, y) = AreaNewCharacterArtLayout.Button(other);
+        var size = art._art[number][0].GetSize();
+        var at = art.ScreenPointForSelfTest(x + size.X / 2, y + size.Y / 2);
+        async Task Move(float by) { GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at, Relative = new(by, 0) }); await frames(2); }
+        void Lit(string what, bool pad, params AreaNewCharacterArtButton[] expected)
+        {
+            var lit = Enum.GetValues<AreaNewCharacterArtButton>()
+                .Where(button => art.FrameForSelfTest(button) != AreaCharacterArtDraw.Frame(art._art[AreaNewCharacterArtLayout.Button(button).Art].Length, false, false, false)).Order().ToArray();
+            require(_pad.Plays == pad && lit.SequenceEqual(expected), $"{what}: lit {string.Join(",", lit)}, expected {string.Join(",", expected)}, pad {_pad.Plays}");
+        }
+        require(row.Length > 0, "the row in focus has buttons");
+        Lit("the window opened", true, row);
+        await Move(2);
+        require(art._hovered == other, $"the pointer is over {other}: {art._hovered}");
+        await picture("new-character-trembled");
+        Lit("the pointer trembled", true, row);
+        later();
+        await Move(40);
+        Lit("the mouse in hand", false, other);
+        await takePad();
+        Lit("the pad in hand again", true, row);
+        GD.Print("pad-start smoke PASS the light of the new character's window");
+    }
+
     /// <summary>
     /// The native stage "pad-start" (start map, with --main-menu true): the way of a player who has nothing but a gamepad and has set no option. Movies, the main menu, the ready heroes, a new character
     /// with a name, points and the opening shop, and the first step; then the hero's death by the rules Steamwoven, which ask, and Original, which do not. ARC_PAD_START_CAPTURE=PREFIX saves the pictures,
@@ -154,6 +183,7 @@ public partial class ViewerToolsApp
             // A finger beside every button leaves the row lit that A acts on.
             var art = _mainMenuPanel!._newCharacterArt;
             Require(art._focusLit, "the row in focus is lit");
+            await NewCharacterLightAsync(art, Require, Frames, () => clock += 2.5, () => Press(JoyButton.LeftStick), Picture);
             var corner = art.GetGlobalTransformWithCanvas() * new Vector2(5, 5);
             var (scale, left, top) = PadPicture.Place(GetViewport().GetVisibleRect().Size.X, GetViewport().GetVisibleRect().Size.Y);
             await PadFingerAsync((corner.X - left) / scale, (corner.Y - top) / scale, Frames);
