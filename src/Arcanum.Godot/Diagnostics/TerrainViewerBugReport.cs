@@ -22,7 +22,8 @@ public partial class TerrainViewerApp
     private protected AreaBugReportPanel? _bugReportPanel;
     // The key's moment while the window is open (the PNG lives in a holder only then: ARC-RENDER-003's ready app keeps no byte arrays).
     private protected sealed record BugReportMoment(BugReportFacts Facts, IReadOnlyList<BugReportLine> Log, long Dropped, DateTime TakenUtc, DateTime TakenLocal,
-        SavePicture? Screenshot, string? ScreenshotMissing, BugReportSave? Save, string? SaveMissing, byte[]? Thumbnail = null, WatchdogSnapshot? Watchdog = null);
+        SavePicture? Screenshot, string? ScreenshotMissing, BugReportSave? Save, string? SaveMissing, byte[]? Thumbnail = null, WatchdogSnapshot? Watchdog = null,
+        string? Short = null);
     private protected BugReportMoment? _bugReport;
     private protected BugReportResult? _bugReportResult;
     private object? _bugReportEventStamp;
@@ -93,7 +94,7 @@ public partial class TerrainViewerApp
         QuarantineWorld(); _quickKeys.Reset();
         StopWorldRoute("BUG_REPORT");
         _bugReportPanel.Open(string.Join(" ", new[] { screenshotMissing is null ? null : "No screenshot: " + screenshotMissing + ".", saveMissing is null ? null : "No save: " + saveMissing + "." }
-            .Where(part => part is not null)), ViewerBugReportFiles.ActiveCheck());
+            .Where(part => part is not null)), ViewerBugReportFiles.ActiveCheck(), moment.Short);
         GD.Print($"ARC-DEV-051 bug report open screenshot={screenshot?.Length ?? 0} save={save is not null} saveMissing={saveMissing ?? "none"} lines={log.Count}");
         RefreshReadyStatus();
     }
@@ -107,9 +108,10 @@ public partial class TerrainViewerApp
         var log = BugReportLog.Process.Recent();
         var (screenshot, thumbnail, screenshotMissing) = CaptureBugReportScreen();
         var facts = BugReportFactsNow();
+        var brief = ViewerShortReport.Compose(log, GetViewport().GetVisibleRect().Size);
         var (save, saveMissing) = withSave ? CaptureBugReportSave(thumbnail, takenUtc.ToLocalTime()) : (null, null);
         return new(facts, log, BugReportLog.Process.Dropped, takenUtc, takenUtc.ToLocalTime(), screenshot is null ? null : new(screenshot), screenshotMissing,
-            save, saveMissing, withSave ? null : thumbnail, SessionWatchdog.Process?.Snapshot());
+            save, saveMissing, withSave ? null : thumbnail, SessionWatchdog.Process?.Snapshot(), brief);
     }
 
     /// <summary>The frame on screen as a PNG and the save list's 468×300 preview of it; a headless run draws no frame.</summary>
@@ -257,7 +259,7 @@ public partial class TerrainViewerApp
     {
         var result = BugReportWriter.Write(new(text, moment.Facts, moment.Log, moment.Dropped, moment.TakenUtc, moment.TakenLocal, moment.Screenshot?.Png,
             moment.ScreenshotMissing, moment.Save, moment.SaveMissing, check, Arcanum.Scripting.Scr.ScrRefusalRecord.Shared.Entries(),
-            Arcanum.Scripting.Scr.ScrRefusalRecord.Shared.Dropped, moment.Watchdog), ViewerBugReportFiles.Places(),
+            Arcanum.Scripting.Scr.ScrRefusalRecord.Shared.Dropped, moment.Watchdog, moment.Short), ViewerBugReportFiles.Places(),
             // ARC-DEV-2947: the copy of the save goes into the list Load Game shows (an automated run's own folder, never the player's).
             moment.Save is null ? null : SaveLibrary);
         _bugReportResult = result;

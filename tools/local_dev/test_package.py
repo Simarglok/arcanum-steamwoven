@@ -56,7 +56,11 @@ class PackageTests(unittest.TestCase):
             for text in ("LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT"):
                 (pack / text).write_text(f"{name} {text}\n")
         self.libraries = {"GodotSharp/4.7.2": "package", "SharpZipLib/1.4.2": "package"}
-        git("add", str(package.INSTRUCTION), str(package.PROJECT), "global.json", "LICENSE", "THIRD-PARTY-NOTICES.md"); git("commit", "-qm", "c")
+        installer = (linux_package.INSTALLER_SOURCE, linux_package.ICON_SOURCE)  # ARC-DEV-7041
+        for origin in installer:
+            (self.repo / origin).parent.mkdir(parents=True, exist_ok=True)
+            (self.repo / origin).write_bytes((package.ROOT / origin).read_bytes())
+        git("add", *map(str, installer), str(package.INSTRUCTION), str(package.PROJECT), "global.json", "LICENSE", "THIRD-PARTY-NOTICES.md"); git("commit", "-qm", "c")
         self.commit = subprocess.check_output(["git", "-C", str(self.repo), "rev-parse", "HEAD"], text=True).strip()
         self.base = {"DOTNET_ROOT": "/sdk", "PATH": "/opt/homebrew/bin:/usr/bin", "HOME": str(self.root), "DAT_ROOT": "/d",
                      "ARC_AREA_MAP_SMOKE_ONLY": "walk", "ARCANUM_HD_PACK": "x", "ARCANUM_QUEUE_TICKET": "7",
@@ -211,7 +215,7 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(names, ["dotnet", "dotnet", "Godot", "Godot", "Godot", "codesign", "codesign", "codesign", "lipo"])
         export = self.calls[3][0]
         self.assertIn("macOS package", export)
-        self.assertEqual(self.source_files, ["LICENSE", "THIRD-PARTY-NOTICES.md", "alpha-build.md", "export_presets.cfg", "global.json"])  # the commit's tracked files only
+        self.assertEqual(self.source_files, ["LICENSE", "THIRD-PARTY-NOTICES.md", "alpha-build.md", "export_presets.cfg", "global.json", "icon.png", "linux_install.sh"])  # the commit's tracked files only
         environment = self.calls[0][1]
         self.assertEqual(environment["ArcanumPackageCommit"], self.commit)
         self.assertRegex(environment["TMPDIR"], r"/arcanum-package-[^/]+/tmp$", "ARC-DEV-6415: what the SDK leaves goes with the work folder")
@@ -999,7 +1003,7 @@ class PackageTests(unittest.TestCase):
             with tarfile.open(installed) as archive:
                 texts = {name: archive.extractfile(f"Arcanum Steamwoven/{name}").read().decode() for name in ("BUILD.txt", "README.txt", "licences/dotnet-LICENSE.txt", "ffmpeg/ffmpeg")}
                 modes = {member.name.split("/", 1)[1]: member.mode for member in archive.getmembers() if member.isfile()}
-            self.assertEqual((modes["Arcanum Steamwoven.x86_64"], modes["Arcanum Steamwoven.pck"]), (0o755, 0o644))
+            self.assertEqual((modes["Arcanum Steamwoven.x86_64"], modes["install.sh"], modes["Arcanum Steamwoven.pck"], modes["icon.png"]), (0o755, 0o755, 0o644, 0o644))
             self.assertIn("Unpack it.", texts["README.txt"])
             self.assertEqual(texts["licences/dotnet-LICENSE.txt"], "linux-x64 LICENSE.TXT\n")
             beside = (self.root / "out" / "linux" / "BUILD.txt").read_text()
@@ -1010,6 +1014,13 @@ class PackageTests(unittest.TestCase):
             with self.assertRaisesRegex(package.PackageError, "may not be passed on: save.gsi"):
                 self.run_package(platform="linux")
             self.assertTrue(installed.is_file())
+
+    def test_a_commit_without_the_installer_is_refused_before_the_build(self) -> None:  # ARC-DEV-7041
+        (self.repo / linux_package.INSTALLER_SOURCE).unlink()
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "older"], cwd=self.repo, check=True, capture_output=True)
+        with self.assertRaisesRegex(package.PackageError, "older than ARC-DEV-7041"):
+            self.run_package(platform="linux")
+        self.assertEqual(self.calls, [])
 
     def test_a_commit_without_the_linux_preset_is_refused_before_the_build(self) -> None:  # ARC-DEV-7039
         self.commit_viewer_files(presets='name="macOS package"\n')

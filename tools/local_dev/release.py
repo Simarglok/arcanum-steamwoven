@@ -1,10 +1,11 @@
-"""ARC-DEV-6398: `./arcanum release`: the two packages in artifacts/packages as one GitHub prerelease (owner decision 2026-12-27).
+"""ARC-DEV-6398: `./arcanum release`: the packages in artifacts/packages as one GitHub prerelease (owner decision 2026-12-27).
 
-Both packages must be of one commit of origin/main that no release has yet. They are copied, the copies are opened and read (release_check.py), and
-with nothing found a draft is made with the disk image, the zip and build.json (the machine-readable file the launcher reads, ARC-DEV-6399); only when
+The packages for macOS and Windows must be of one commit of origin/main that no release has yet. The one for SteamOS and Linux goes with them when it is
+of the same commit and has no finding; else it is left out, and the output and the release text say so (ARC-DEV-7041). They are copied, the copies are opened and read (release_check.py), and
+with nothing found a draft is made with the disk image, the zip, the .tar.gz and build.json (the machine-readable file the launcher reads, ARC-DEV-6399); only when
 GitHub holds every file with the right size and SHA-256 does the draft become a visible prerelease, which makes its tag. A draft is
 seen by nobody but the project, so a cut-off upload shows a player nothing; the next run removes that draft and starts again. A published
-release or its tag is never deleted or changed. `./arcanum daily` runs it with --daily after both packages were installed.
+release or its tag is never deleted or changed. `./arcanum daily` runs it with --daily after the packages were installed.
 It uses the `gh` login of this Mac for the account Simarglok and reads no token itself. Docs: docs/workflow/packaging.md#publishing-on-github-arc-dev-6398.
 """
 from __future__ import annotations
@@ -25,12 +26,13 @@ import tempfile
 import time
 from typing import Callable, Sequence
 
-from . import licences, package, release_check
+from . import licences, linux_package, package, release_check
 
 ACCOUNT, REPOSITORY = "Simarglok", "Simarglok/arcanum-steamwoven"
 WEB = f"https://github.com/{REPOSITORY}"
 SCHEMA, BUILD_FILE, BUILD_LIMIT = 1, "build.json", 64 * 1024
 SYSTEMS = (("macos-arm64", "mac"), ("windows-x64", "win"))
+EXTRA_SYSTEMS = (("linux-x64", "linux"),)  # published when it is there and right; never a reason to hold SYSTEMS back
 TAG = re.compile(r"nightly-(\d{4}-\d{2}-\d{2})(?:-(\d+))?")
 MARK = "<!-- made by ./arcanum release -->"  # a draft with it is this tool's own
 MAP_SMOKE_RAN = re.compile(r"^PASS\b")
@@ -98,7 +100,7 @@ def check_account(call: Gh) -> None:
 
 
 def read_build(output: Path, system: str, key: str) -> Build:
-    platform = package.PLATFORMS[key]
+    platform = package.TARGETS[key]
     folder = output / platform.folder
     path = folder / (platform.image or platform.installed)
     try:
@@ -185,8 +187,12 @@ def notes(root: Path, tag: str, moment: str, builds: Sequence[Build], rows: Sequ
         lines.append("- The nightly run on this commit is green: the unit tests, the quest and dialog checks, the full map chain and the export checks.")
     else:
         lines.append("- **Made by hand: the full map chain did not run on this build.**")
+    linux = of.get("linux")
     lines += [f"- macOS: the start check of the launcher and the main menu {'passed' if of['mac'].smoke.startswith('PASS') else 'did not run'}.",
-              "- Windows: checked by its files only; it was not started on Windows before it was published.", "", "### New since the last build", ""]
+              "- Windows: checked by its files only; it was not started on Windows before it was published.",
+              "- SteamOS and Linux: **a first test build**, checked by its files only. GitHub starts a build of `main` on Ubuntu once a day; nobody of the project has a Steam Deck." if linux else
+              "- **SteamOS and Linux: no build in this release.** It could not be made or did not pass its checks; another release may have one.",
+              "", "### New since the last build", ""]
     if before is None:
         lines.append("This is the first published build.")
     else:
@@ -202,6 +208,8 @@ def notes(root: Path, tag: str, moment: str, builds: Sequence[Build], rows: Sequ
               "macOS blocks its first start: then choose System Settings > Privacy & Security > Open Anyway.",
               f"- **Windows 11 x64** (`{of['win'].asset}`): unpack the whole zip into a folder you can write to and start `{package.PLAYER_NAME}.exe`. It is not signed, so "
               "Windows may warn: then choose More info > Run anyway.",
+              *([f"- **SteamOS 3 and other 64-bit Linux** (`{linux.asset}`): in Desktop Mode unpack it, open the folder and start `{linux_package.INSTALLER}`. "
+                 f"[The page for SteamOS]({WEB}/blob/{commit}/{package.STEAMOS_PAGE.as_posix()}) has every step, what to try and how to report."] if linux else []),
               f"- [The full instruction]({guide})", "", "The licences of the project and of what it ships are in the folders `licences` and `ffmpeg` of each package; FFmpeg's source archive is there too.", "",
               f"By using the Windows build you accept Microsoft's [.NET Library License]({licences.DOTNET_LIBRARY_PAGE}) for two files of .NET in it, "
               f"{' and '.join(f'`{name}`' for name in licences.DOTNET_LIBRARY_FILES)}; its text is in `licences/{licences.DOTNET_LIBRARY}`.", "",
@@ -268,6 +276,52 @@ def upload(tag: str, commit: str, title: str, text: Path, files: Sequence[Path],
         raise ReleaseError(f"{tag} is published, but its tag is at {held[:10]} (wanted {commit[:10]}) or it is no prerelease; look at {WEB}/releases/tag/{tag}")
 
 
+def left_out(key: str, why: object) -> None:
+    say(f"WARNING the {key} package is left out, the others go on: {why}")
+
+
+def extra_builds(output: Path, commit: str) -> list[Build]:
+    """The installed packages of EXTRA_SYSTEMS that are of this commit; one that is not is told."""
+    found = []
+    for system, key in EXTRA_SYSTEMS:
+        try:
+            build = read_build(output, system, key)
+            if build.commit != commit:
+                raise ReleaseError(f"it is of {build.commit[:10]}, not of {commit[:10]}")
+            found.append(build)
+        except Stopped:
+            raise
+        except Exception as error:  # whatever is wrong with it
+            left_out(key, error)
+    return found
+
+
+def findings(build: Build, copy: Path, work: Path, check: Callable[..., list[str]], identity: release_check.Identity) -> list[str]:
+    say(f"check {build.asset}")
+    place = work / f"check-{build.key}"
+    place.mkdir()
+    return [f"{build.asset}: {line}" for line in check(copy, build.key, build.commit, place, identity)]
+
+
+def extra_is_right(build: Build, copy: Path, output: Path, work: Path, check: Callable[..., list[str]], identity: release_check.Identity) -> bool:
+    try:
+        shutil.copyfile(build.path, copy)
+        if read_build(output, build.system, build.key).text != build.text:
+            raise ReleaseError("it was replaced while it was read")
+        found = findings(build, copy, work, check, identity)
+        if found:
+            raise ReleaseError("; ".join([f"{len(found)} findings", *found[:10]]))
+        return True
+    except Stopped:
+        raise
+    except Exception as error:  # whatever is wrong with it
+        # On a full disk what it took is needed for the files of the others.
+        copy.unlink(missing_ok=True)
+        shutil.rmtree(work / f"check-{build.key}", ignore_errors=True)
+        left_out(build.key, error)
+        return False
+
+
 def release(*, root: Path, output: Path, dry_run: bool, fetch: bool = True, call: Gh = gh, now: Callable[[], datetime] = lambda: datetime.now().astimezone(),
             check: Callable[..., list[str]] = release_check.check_file, identity: release_check.Identity | None = None, sleep: Callable[[float], None] = time.sleep) -> str:
     """Publishes the installed packages; the tag. ReleaseError: nothing visible was made (or its text says what was)."""
@@ -284,25 +338,23 @@ def release(*, root: Path, output: Path, dry_run: bool, fetch: bool = True, call
     done = next((row for row in published if row.commit == commit), None)
     if done:
         raise AlreadyPublished(f"{commit[:10]} is already published as {done.tag}")
+    extras = extra_builds(output, commit)
     tag = next_tag(now().strftime("%Y-%m-%d"), taken)
     moment = commit_time(root, commit)
     identity = identity or release_check.Identity.of_this_machine(root)
     work = Path(tempfile.mkdtemp(prefix="arcanum-release-")).resolve()
     try:
-        files, found, rows = [], [], []
+        copies = {build.key: work / "files" / build.asset for build in (*builds, *extras)}
+        (work / "files").mkdir()
         for build in builds:  # copies: a package run may replace the installed ones meanwhile
-            copy = work / "files" / build.asset
-            copy.parent.mkdir(exist_ok=True)
-            shutil.copyfile(build.path, copy)
-            files.append(copy)
-        if [read_build(output, system, key).text for system, key in SYSTEMS] != [build.text for build in builds]:
+            shutil.copyfile(build.path, copies[build.key])
+        if any(read_build(output, build.system, build.key).text != build.text for build in builds):
             raise ReleaseError("a package was replaced while it was read; run it again")
-        for build, copy in zip(builds, files):
-            say(f"check {build.asset}")
-            place = work / f"check-{build.key}"
-            place.mkdir()
-            found += [f"{build.asset}: {line}" for line in check(copy, build.key, commit, place, identity)]
-            rows.append({"system": build.system, "file": build.asset, "bytes": copy.stat().st_size, "sha256": sha256(copy)})
+        found = [line for build in builds for line in findings(build, copies[build.key], work, check, identity)]
+        if not found:
+            builds += [build for build in extras if extra_is_right(build, copies[build.key], output, work, check, identity)]
+        files = [copies[build.key] for build in builds]
+        rows = [{"system": build.system, "file": build.asset, "bytes": copies[build.key].stat().st_size, "sha256": sha256(copies[build.key])} for build in builds]
         described = json.dumps({"schema": SCHEMA, "tag": tag, "commit": commit, "date": moment[:10], "time": moment, "packages": rows}, indent=2) + "\n"
         text = notes(root, tag, moment, builds, rows, previous(root, commit, published), identity)
         title = f"Nightly build {tag.removeprefix('nightly-')} ({commit[:10]})"

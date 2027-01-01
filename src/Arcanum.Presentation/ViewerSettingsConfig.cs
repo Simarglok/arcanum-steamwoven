@@ -76,12 +76,12 @@ public static class ViewerSettingsConfig
     /// <summary>The player chose the combat mode, 0 or 1. A file with a <see cref="TurnBased"/> line and without this one is older than the mark and counts as chosen.</summary>
     public const string CombatModeChosen = "combat mode chosen";
     public const string PromptStyleLine = "prompt style";
-    /// <summary>The pad's switches: the pause 0 or 1, the holds <c>hold</c> or <c>toggle</c>, the gait by <c>tilt</c> or <c>switch</c>, the wait of the answers <c>off</c>, <c>quarter</c> or <c>half</c> (of a second), the near slots <c>always</c> or in a <c>fight</c>, the text <c>normal</c>, <c>larger</c> or <c>largest</c> (100, 125, 150 %), the margin of a <c>screen</c> or a <c>television</c>, the sticks 0 to 10 with 5 as the normal value.</summary>
-    public const string PadPauseLine = "pad pause", PadHoldsLine = "pad holds", PadGaitLine = "pad gait", AnswersWaitLine = "answers wait", NearSlotsLine = "near slots", PadTextLine = "pad text", PadMarginLine = "pad margin", LeftDeadzoneLine = "left stick deadzone", LeftSensitivityLine = "left stick sensitivity",
+    /// <summary>The pad's switches: the pause 0 or 1, the holds <c>hold</c> or <c>toggle</c>, the gait by <c>tilt</c> or <c>switch</c>, the wait of the answers <c>off</c>, <c>quarter</c> or <c>half</c> (of a second), the near slots <c>always</c> or in a <c>fight</c>, the empty ones <c>briefly</c>, <c>always</c> or <c>never</c>, the text <c>normal</c>, <c>larger</c> or <c>largest</c> (100, 125, 150 %), the margin of a <c>screen</c> or a <c>television</c>, the way of the stick 0 (eight directions) or 1 (any angle), the sticks 0 to 10 with 5 as the normal value.</summary>
+    public const string PadPauseLine = "pad pause", PadHoldsLine = "pad holds", PadGaitLine = "pad gait", AnswersWaitLine = "answers wait", NearSlotsLine = "near slots", EmptySlotsLine = "empty slots", PadTextLine = "pad text", PadMarginLine = "pad margin", StickWayLine = "stick way", LeftDeadzoneLine = "left stick deadzone", LeftSensitivityLine = "left stick sensitivity",
         RightDeadzoneLine = "right stick deadzone", RightSensitivityLine = "right stick sensitivity";
 
     private static readonly string[] GameLines = [Difficulty, TurnBased, FastTurnBased, CombatModeChosen, AutoAttack, TextFloaters, FloatSpeed, CombatTaunts, ViolenceFilter, Brightness, TextDuration, AutoSwitch, FollowerSkills, Hd, HdInterface, HdScreenLine, WorldZoom, StripGlow, GlowStrength, GlowLamps, GlowHealth, GlowFatigue, GlowSmooth, StripAnimation, StripLiquid, StripBoiling, StripLampFlicker, StripCurrent, GroundLight, ObjectLight, PeopleLight, HdPack, HdPackPath, ControlsLine, PromptStyleLine,
-        PadPauseLine, PadHoldsLine, PadGaitLine, AnswersWaitLine, NearSlotsLine, PadTextLine, PadMarginLine, LeftDeadzoneLine, LeftSensitivityLine, RightDeadzoneLine, RightSensitivityLine];
+        PadPauseLine, PadHoldsLine, PadGaitLine, AnswersWaitLine, NearSlotsLine, EmptySlotsLine, PadTextLine, PadMarginLine, StickWayLine, LeftDeadzoneLine, LeftSensitivityLine, RightDeadzoneLine, RightSensitivityLine];
     private static readonly string[] AudioLines = [EffectsVolume, VoiceVolume, MusicVolume];
 
     private static int? Int(ArcanumConfigRead read, string name, int minimum, int maximum)
@@ -149,8 +149,10 @@ public static class ViewerSettingsConfig
                 Gait = Choice(read, PadGaitLine, defaults.PadPreferences.Gait),
                 AnswersWait = Choice(read, AnswersWaitLine, defaults.PadPreferences.AnswersWait),
                 NearSlots = Choice(read, NearSlotsLine, defaults.PadPreferences.NearSlots),
+                EmptySlots = Choice(read, EmptySlotsLine, defaults.PadPreferences.EmptySlots),
                 TextSize = Choice(read, PadTextLine, defaults.PadPreferences.TextSize),
                 Margin = Choice(read, PadMarginLine, defaults.PadPreferences.Margin),
+                AnyAngle = Flag(read, StickWayLine) ?? defaults.PadPreferences.AnyAngle,
                 LeftStick = Stick(read, LeftDeadzoneLine, LeftSensitivityLine),
                 RightStick = Stick(read, RightDeadzoneLine, RightSensitivityLine),
             },
@@ -203,7 +205,7 @@ public static class ViewerSettingsConfig
             .. EffectChanges(settings.HdEffects),
             new(HdPack, HdPackSourceResolver.ModeName(settings.HdPackSource)), new(HdPackPath, path),
             new(CombatModeChosen, Flag(settings.CombatModeChosen)), new(ControlsLine, Choice(settings.Controls.Choice)), new(PromptStyleLine, Choice(settings.Controls.Prompts)),
-            new(PadPauseLine, Flag(pad.PauseRealTime)), new(PadHoldsLine, Choice(pad.Holds)), new(PadGaitLine, Choice(pad.Gait)), new(AnswersWaitLine, Choice(pad.AnswersWait)), new(NearSlotsLine, Choice(pad.NearSlots)), new(PadTextLine, Choice(pad.TextSize)), new(PadMarginLine, Choice(pad.Margin)),
+            new(PadPauseLine, Flag(pad.PauseRealTime)), new(PadHoldsLine, Choice(pad.Holds)), new(PadGaitLine, Choice(pad.Gait)), new(AnswersWaitLine, Choice(pad.AnswersWait)), new(NearSlotsLine, Choice(pad.NearSlots)), new(EmptySlotsLine, Choice(pad.EmptySlots)), new(PadTextLine, Choice(pad.TextSize)), new(PadMarginLine, Choice(pad.Margin)), new(StickWayLine, Flag(pad.AnyAngle)),
             new(LeftDeadzoneLine, Number(pad.LeftStick.Deadzone)), new(LeftSensitivityLine, Number(pad.LeftStick.Sensitivity)),
             new(RightDeadzoneLine, Number(pad.RightStick.Deadzone)), new(RightSensitivityLine, Number(pad.RightStick.Sensitivity)),
         ];

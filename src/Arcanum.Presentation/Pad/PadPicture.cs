@@ -26,6 +26,8 @@ public sealed record PadMark(PadMarkKind Kind, PadBox Box, PadColour Colour, dou
     public PadBox? Seen { get; init; }
     /// <summary>A sign without its own outline: a part lies under it.</summary>
     public bool Bare { get; init; }
+    /// <summary>It goes away little by little: the canvas draws it with the strength it is told.</summary>
+    public bool Fades { get; init; }
     /// <summary>The light lower edge of letters cut into metal.</summary>
     public PadColour? Edge { get; init; }
 }
@@ -112,7 +114,12 @@ public static class PadPicture
         ArgumentNullException.ThrowIfNull(measure);
         if (look is { Text: > 1 }) elements = [.. PadGrowth.Sized(elements, false, new(look, measure, family))];
         var (marks, dress) = (new List<PadMark>(), Of(kit, PadLayer.World));
-        foreach (var element in elements) { var own = OnOwnPlate(elements, element); Element(marks, element, false, false, own, family, measure, dress, own); }
+        foreach (var element in elements)
+        {
+            var (own, from) = (OnOwnPlate(elements, element), marks.Count);
+            Element(marks, element, false, false, own, family, measure, dress, own);
+            for (var i = from; element.Fades && i < marks.Count; i++) marks[i] = marks[i] with { Fades = true };
+        }
         return marks;
     }
 
