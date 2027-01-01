@@ -326,7 +326,7 @@ internal sealed class AreaShopLines(GameSessionOwner owner, AreaObjectRecord row
             if (_texts.Status != AreaGreetingTextsStatus.Ready) return null;
             var speaker = new AreaSpeaker(0, row, 0, 0, 0);
             var overrides = AreaGreeting.OverrideScript(speaker) is { } script && content.Dialog(script, owner.Rules.Data) is { Status: ScriptContentStatus.Read } read ? read.Document : null;
-            var pc = owner.QueryHeroDialogFacts() ?? AreaConversationProfile.Diagnostic.Pc;
+            var pc = AreaConversationProfile.Diagnostic.PcOf(owner);
             var said = say(new AreaGreeting(owner, speaker, state, pc, _texts, overrides), new DialogReactionQuery(AreaConversationState.Npc(0), AreaConversationState.PcParticipant),
                 AreaDialogNames.For(owner, AreaConversationProfile.Diagnostic.Names, merchantName));
             return said.Status == DialogGenericGreetingStatus.Said ? said.Text : null;

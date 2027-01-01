@@ -60,7 +60,7 @@ public sealed partial class DialogConversation
             }
             // The Intelligence is asked first and the reaction only for a PC that is not dull (0x4C4C00).
             int group;
-            if (_request.Pc.Intelligence < QuestReplyIntelligenceLimit)
+            if (_request.Pc.Now.Intelligence < QuestReplyIntelligenceLimit)
             {
                 group = QuestReplyLowIntelligenceGroup;
             }

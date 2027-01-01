@@ -92,6 +92,8 @@ public sealed partial class GameSessionOwner
         if (stat is ScriptStatLevel or ScriptStatAlignment or ScriptStatRace)
             return npc.Stored.Count == SessionCritterIndexedWrites.StatCount ? NpcStoredStatUnder(stat, npc.Stored[stat], entries, definitions) : null;
         if (EffectiveScriptStat(stat) is not { } effective) return null;
+        if (effective == CharacterStat.Intelligence && npc.Stored.Count == SessionCritterIndexedWrites.StatCount && npc.Stored[ScriptStatRace] is >= 0 and <= 10)
+            return NpcIntelligenceUnder((CharacterRace)npc.Stored[ScriptStatRace], npc.Stored[stat], entries, definitions);
         return NpcScriptSnapshot(npc, entries, definitions, sectorAptitude)?.GetEffective(effective);
     }
 

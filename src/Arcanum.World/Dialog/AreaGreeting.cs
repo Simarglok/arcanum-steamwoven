@@ -83,10 +83,10 @@ public sealed class AreaGreeting : IDialogGreetingPort
     private readonly GameSessionOwner _session;
     private readonly AreaSpeaker _speaker;
     private readonly AreaConversationState _state;
-    private readonly DialogPcFacts _pc;
+    private readonly DialogPcSource _pc;
     private readonly DialogGreetingSources _sources;
 
-    public AreaGreeting(GameSessionOwner session, AreaSpeaker speaker, AreaConversationState state, DialogPcFacts pc, AreaGreetingTexts texts,
+    public AreaGreeting(GameSessionOwner session, AreaSpeaker speaker, AreaConversationState state, DialogPcSource pc, AreaGreetingTexts texts,
         DlgDocument? overrides)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
@@ -134,7 +134,8 @@ public sealed class AreaGreeting : IDialogGreetingPort
     {
         var entity = AreaConversationState.EntityId(_speaker.Row);
         // ARC-MAGIC-1551: the base stats a TraitIdx spell wrote into the NPC (gender, intelligence, race) lie over its stored ones.
-        return FactsFor(AreaWrittenCritterFields.Read(_session, _speaker.Row), _pc, _state.Reaction(_speaker.Index), _state.MetBefore(_speaker.Index),
+        var fields = AreaWrittenCritterFields.Read(_session, _speaker.Row);
+        return FactsFor(fields, AreaWrittenCritterFields.Intelligence(_session, _speaker.Row, fields), _pc.Now, _state.Reaction(_speaker.Index), _state.MetBefore(_speaker.Index),
             _session.QueryNpcDeadByLife(entity)) is { } facts
             ? facts with { NpcLedByPc = _state.Follows(_speaker.Index), States = facts.States | PlayerStates(_session, BadAssociates?.Invoke(), PcArtCode?.Invoke()) | (_session.QueryDanger(entity).State == Arcanum.Simulation.Ai.DangerState.Surrender ? DialogGreetingStates.NpcSurrendered : DialogGreetingStates.None) } : null;
     }
@@ -156,16 +157,16 @@ public sealed class AreaGreeting : IDialogGreetingPort
             | artCode switch { 0 => DialogGreetingStates.PcArtCodeZero, 7 => DialogGreetingStates.PcArtCodeSeven, _ => DialogGreetingStates.None };
     }
 
-    /// <summary>The greeting facts of an NPC's stored fields (null when they are not an NPC's), the PC's facts, the NPC's effective
-    /// reaction, met before and whether it is dead: base stats gender 26 (1 male), intelligence 4 (dumb at 4 or less, 0x45FC00),
-    /// race 27, and the social class.</summary>
-    public static DialogGreetingFacts? FactsFor(CombatFields? fields, DialogPcFacts pc, int reaction, bool metBefore, bool dead)
+    /// <summary>The greeting facts of an NPC's stored fields (null when they are not an NPC's), its effective intelligence now
+    /// (<see cref="AreaWrittenCritterFields.Intelligence"/>; dumb at 4 or less, 0x45FC00), the PC's facts, the NPC's effective
+    /// reaction, met before and whether it is dead: base stats gender 26 (1 male) and race 27, and the social class.</summary>
+    public static DialogGreetingFacts? FactsFor(CombatFields? fields, int? intelligence, DialogPcFacts pc, int reaction, bool metBefore, bool dead)
     {
         ArgumentNullException.ThrowIfNull(pc);
-        if (fields is not { Critter: { } critter, Npc: { } npc } || critter.BaseStats.Count != CombatFieldReader.BaseStats) return null;
+        if (intelligence is not { } now || fields is not { Critter: { } critter, Npc: { } npc } || critter.BaseStats.Count != CombatFieldReader.BaseStats) return null;
         var stats = critter.BaseStats;
         return new(stats[GenderStat] == (int)Arcanum.Simulation.Character.CharacterGender.Male, pc.Gender == DialogPcGender.Male,
-            stats[IntelligenceStat] <= DumbIntelligence, npc.SocialClass, stats[RaceStat], pc.Race, (DialogReactionCategory)ReactionRules.Category(reaction),
+            now <= DumbIntelligence, npc.SocialClass, stats[RaceStat], pc.Race, (DialogReactionCategory)ReactionRules.Category(reaction),
             metBefore, dead ? DialogGreetingStates.NpcDown : DialogGreetingStates.None);
     }
 
@@ -175,7 +176,7 @@ public sealed class AreaGreeting : IDialogGreetingPort
     /// ARC-AI-2114: the listener's facts of a line whose listener is an NPC (the guard witness's shout is said to the actor, which can be a follower of the PC): its gender (stat 26), race (27) and intelligence (4) from its
     /// fields, as the plain NPC line generator reads the listener's gender (stat 26 of the listener object, never the PC's). Null when the fields are not an NPC's critter stats.
     /// </summary>
-    /// <remarks>The generator is 0x418780.</remarks>
+    /// <remarks>The generator is 0x418780. No generated line of an NPC asks for its listener's intelligence (0x418480 and 0x4185F0 ask the dumb test on the speaker), so the stored one stands here.</remarks>
     public static DialogPcFacts? ListenerFacts(CombatFields? fields)
     {
         if (fields?.Critter is not { } critter || critter.BaseStats.Count != CombatFieldReader.BaseStats) return null;

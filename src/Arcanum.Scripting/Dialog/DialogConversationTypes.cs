@@ -16,6 +16,19 @@ public enum DialogPcGender
 /// </summary>
 public sealed record DialogPcFacts(DialogPcGender Gender, int Intelligence, bool IsDumb, int Race);
 
+/// <summary>
+/// Where a talk reads its PC's facts: <see cref="Now"/> asks the caller again at each use, as the original reads the PC object for the reply list of every node (0x414F50, ledger IQ1), so a value that changes
+/// during a talk counts from the next list on. Facts that cannot change convert to a source by themselves.
+/// </summary>
+public sealed class DialogPcSource(Func<DialogPcFacts> read)
+{
+    private readonly Func<DialogPcFacts> _read = read ?? throw new ArgumentNullException(nameof(read));
+
+    public DialogPcFacts Now => _read() ?? throw new InvalidOperationException("The PC facts source answered null.");
+
+    public static implicit operator DialogPcSource(DialogPcFacts facts) { ArgumentNullException.ThrowIfNull(facts); return new(() => facts); }
+}
+
 /// <summary>SCR line of the caller that opened the dialog; a plain Exit continues at the next line.</summary>
 public readonly record struct DialogScriptLine(int Value);
 
@@ -23,7 +36,7 @@ public sealed record DialogConversationRequest(
     DialogNodeId Entry,
     DialogParticipants Participants,
     DialogScriptLine CallerLine,
-    DialogPcFacts Pc,
+    DialogPcSource Pc,
     DialogSpeakerNames Names,
     DialogTextEncoding Encoding = DialogTextEncoding.Windows1252);
 

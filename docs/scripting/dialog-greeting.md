@@ -96,7 +96,8 @@ Since ARC-SCRIPT-043 the same port also gives the phrases of generated Player op
 
 | Fact | Source |
 | --- | --- |
-| NPC gender, race, dumb | the NPC's stored base stats 26, 27 and 4 (`CombatFieldReader`); the original reads the effective stats (RG6), which differ only under an effect on them |
+| NPC gender, race | the NPC's stored base stats 26 and 27 with what a spell wrote (`AreaWrittenCritterFields.Read`); the original reads the effective stats (RG6), which differ only under an effect on them |
+| NPC dumb | its effective intelligence now, 4 or less (0x45FC00 through 0x4B0490; `AreaWrittenCritterFields.Intelligence`, ARC-SCRIPT-6947): the stored or written value, a follower's advancement record over it, under the effect list (the session's, else the map data's, which holds the race's effect), clamped at the end. Every class and race line asks it: greeting, bark, a companion's comment |
 | NPC social class | its NPC field 0x128 |
 | PC gender and race | the conversation's PC (the session hero, else the diagnostic profile) |
 | category, met before | the speaker's effective reaction (`ReactionRules.Category`) and the session's met before |
