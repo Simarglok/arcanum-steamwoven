@@ -21,6 +21,22 @@ MARKER = "made-by-pad_prototype.txt"  # ./arcanum tidy removes the folder only w
 PNG = b"\x89PNG\r\n\x1a\n"
 
 
+KIT_DATA = HERE / "library/kit.data.js"
+
+
+def kit_data(root: Path = ROOT) -> str:
+    """How the parts of the game's kit stretch and which parts each kind and state has: assets/pad-kit/parts.json and style/*.json as a script, as a page opened as a file cannot read JSON."""
+    kit = root / "assets/pad-kit"
+    parts = {name: {key: part[key] for key in ("stretch", "cut", "out")} for name, part in json.loads((kit / "parts.json").read_text("utf-8")).items()}
+    style: dict = {}
+    for file in sorted((kit / "style").glob("*.json")):
+        style |= json.loads(file.read_text("utf-8")).get("parts", {})
+    base = json.loads((kit / "style/base.json").read_text("utf-8"))
+    rows = lambda table: ",\n".join(f"    {json.dumps(name)}: {json.dumps(table[name])}" for name in table)
+    return ("/* Made by ./arcanum pad-prototype from assets/pad-kit/parts.json and style/*.json; not written by hand. A test holds it equal to them. */\n"
+            f"PadPrototype.kit = {{\n  panelFrom: {base['panel_from']},\n  parts: {{\n{rows(parts)}\n  }},\n  style: {{\n{rows(style)}\n  }}\n}};\n")
+
+
 def sources(root: Path = ROOT) -> dict[str, dict]:
     return json.loads((root / HERE / "sources.json").read_text("utf-8"))
 
@@ -50,6 +66,10 @@ def bring(archive: Path, root: Path = ROOT) -> dict[str, list[str]]:
 
 
 def run(archive: Path, root: Path = ROOT, check: bool = False) -> int:
+    data = kit_data(root)
+    if not (root / KIT_DATA).is_file() or (root / KIT_DATA).read_text("utf-8") != data:
+        (root / KIT_DATA).write_text(data, "utf-8")
+        print(f"{KIT_DATA} follows the kit anew: commit it")
     for scene, names in bring(archive, root).items():
         if names:
             print(f"{scene}: {len(names)} of {len(sources(root)[scene]['names'])} pictures are neither here nor in {archive / sources(root)[scene]['from']}: a simple scene of our own stands in")

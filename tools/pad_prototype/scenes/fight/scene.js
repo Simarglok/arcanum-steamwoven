@@ -10,7 +10,7 @@ PadPrototype.add({
   id: 'fight', title: 'Marks of a fight', numbers: T, view: VIEW, plain: window.fightPlain,
   elements: [['reach', 'Reach'], ['way', 'Way'], ['target', 'Target'], ['area', 'Area'], ['spell', 'Spell on one'], ['shot', 'Line of fire'], ['order', 'Order of turns'], ['points', 'Points']],
   pictures: {
-    kit: ['plate', 'sign', 'lamp', 'lamp.off', 'long', 'long.off'], own: ['wear', 'coals'],
+    kit: ['plate', 'sign', 'lamp.off', ...PadPrototype.proposed], own: ['wear', 'coals'],
     game: ['face-hero', 'face-virgil', 'ground', 'hero', 'man', 'wolf', ...S.front.map(([n]) => 'front-' + n)]
   },
   open(art) {

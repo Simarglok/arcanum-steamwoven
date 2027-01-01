@@ -1,4 +1,4 @@
-// A small driver for Chrome over its own protocol: Node 22 or later, no package. Used by check.mjs and by tools/pad_prototype/check.mjs.
+// A small driver for Chrome over its own protocol: Node 22 or later, no package. Used by check.mjs and grey/check.mjs.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

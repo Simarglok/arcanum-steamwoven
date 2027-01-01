@@ -1,6 +1,6 @@
-"""The two pictures of our own in pictures/: `wear.png` (the worn finish, 256 units, repeats) and `coals.png` (one cell of the style 30).
+"""The two pictures of our own beside this file: `wear.png` (the worn finish, 256 units, repeats) and `coals.png` (one cell of the style 30).
 
-Drawn from seeded noise alone; no picture is a source. Needs Pillow, NumPy and SciPy. Usage: python3 tools/pad_prototype/textures.py [OUT FOLDER]
+Drawn from seeded noise alone; no picture is a source. Needs Pillow, NumPy and SciPy. Usage: python3 tools/pad_prototype/scenes/fight/textures.py [OUT FOLDER]
 """
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ def coals(rng: np.random.Generator) -> Image.Image:
 
 
 if __name__ == "__main__":
-    out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent / "pictures"
+    out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent
     source = np.random.default_rng(SEED)
     wear(source).save(out / "wear.png")
     coals(source).save(out / "coals.png")

@@ -1,12 +1,12 @@
 // The checks of the prototype of the gamepad's interface, in headless Chrome without a package and without the game's art:
-//   node tools/pad_prototype/check.mjs [--only kit,styles,first,plates,choice,hands]
+//   node tools/pad_prototype/check.mjs [--only kit,styles,first,plates,pages,choice,hands]
 //   node tools/pad_prototype/check.mjs --pictures FOLDER [--at MS,MS] [--art] [LINE ...]     pictures of choices at moments of the example; never into git
 //   node tools/pad_prototype/check.mjs --pace [--art] [LINE ...]                             frames a second over one whole example
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { launch } from '../../docs/ui/console-interface/prototype/browser.mjs';
+import { launch } from './browser.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), given = process.argv.slice(2);
 const flag = name => { const i = given.indexOf(name); if (i < 0) return false; given.splice(i, 1); return true; };
@@ -14,7 +14,7 @@ const value = name => { const i = given.indexOf(name); return i < 0 ? null : giv
 const art = flag('--art'), pace = flag('--pace'), folder = value('--pictures'), at = value('--at'), only = value('--only')?.split(',');
 // All of it: three browsers side by side, each with its own part.
 if (!folder && !pace && !only) {
-  const parts = ['kit,styles', 'first,plates,choice', 'hands'].map(part => new Promise(done => { let said = ''; const run = spawn(process.execPath, [fileURLToPath(import.meta.url), '--only', part, ...(art ? ['--art'] : [])]); for (const s of [run.stdout, run.stderr]) s.on('data', d => said += d); run.on('close', code => done([code, said])); }));
+  const parts = ['kit,styles,pages', 'first,plates,choice', 'hands'].map(part => new Promise(done => { let said = ''; const run = spawn(process.execPath, [fileURLToPath(import.meta.url), '--only', part, ...(art ? ['--art'] : [])]); for (const s of [run.stdout, run.stderr]) s.on('data', d => said += d); run.on('close', code => done([code, said])); }));
   const all = await Promise.all(parts), bad = all.filter(([code]) => code !== 0).length;
   for (const [, said] of all) process.stdout.write(said.replace(/^PAD PROTOTYPE PASS\n/m, ''));
   console.log(bad ? `PAD PROTOTYPE FAIL in ${bad} of ${all.length} parts` : 'PAD PROTOTYPE PASS'); process.exit(bad ? 1 : 0);
@@ -29,14 +29,13 @@ const faults = [], fault = s => { faults.push(s); console.log('  FAULT ' + s); }
 const open = async (line = '') => { await page.run('location.href = "about:blank"'); await page.until('location.href === "about:blank"'); await page.open(url(line)); if (!(await page.run('!!window.ready'))) throw new Error(await page.run('document.querySelector("#bad").textContent')); };
 const want = name => !only || only.includes(name);
 
-// ---- the kit: what the page repeats of it is the same there, and every picture of the game is named for the script that brings it
+// ---- every picture of the game is named for the script that brings it, every part of the kit and every colour can be had
 async function kit() {
   const real = JSON.parse(readFileSync(join(here, '../../assets/pad-kit/parts.json'))), source = JSON.parse(readFileSync(join(here, 'sources.json')));
-  const mine = await page.run('({ parts: PadPrototype.parts, game: Object.fromEntries(PadPrototype.scenes.filter(s => s.pictures?.game).map(s => [s.id, s.pictures.game])), corner: window.FIGHT_MARKS.plate.corner })');
-  for (const [name, p] of Object.entries(mine.parts)) if (real[name]?.stretch !== 'nine' || real[name].cut !== p.cut || real[name].out !== p.out) fault(`the part ${name} is ${JSON.stringify(p)} here and ${JSON.stringify(real[name])} in the kit`);
-  if (mine.corner !== real.plate.cut * 2) fault(`the plates of the fight cut ${mine.corner} pixels, the kit ${real.plate.cut * 2}`);
+  const mine = await page.run('({ game: Object.fromEntries(PadPrototype.scenes.filter(s => s.pictures?.game).map(s => [s.id, s.pictures.game])), corner: window.FIGHT_MARKS.plate.corner, roles: Object.keys(PadPrototype.roles).flatMap(r => ["wood", "glass"].filter(t => !/^#/.test(PadPrototype.themes[t][PadPrototype.roles[r]])).map(t => t + " " + r)) })');
+  if (mine.corner !== real.plate.cut * 2) fault(`the plates of the fight cut ${mine.corner} pixels, the kit ${real.plate.cut * 2}`); for (const r of mine.roles) fault('no colour for the role ' + r);
   for (const id of new Set([...Object.keys(mine.game), ...Object.keys(source)])) if ([...(mine.game[id] ?? [])].sort().join() !== [...(source[id]?.names ?? [])].sort().join()) fault(`the pictures of the scene ${id} are not those of sources.json`);
-  return `${Object.keys(mine.parts).length} parts as in the kit`;
+  return `${Object.keys(real).length} parts, ${Object.keys(mine.game).length} scene with pictures of the game`;
 }
 
 // ---- every style of every element, with its finishes and variants, in both themes and every motion, over the whole example
@@ -70,8 +69,9 @@ async function styles() {
 async function first() {
   await open();
   const r = await page.run(`(() => {
+    // without the strip of experience at the foot: its lamps tremble with the time and are no mark
     const P = proto, S = FightScene, T = P.T, D = P.draw, out = {}, w = 960, h = 540, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { alpha: false, willReadFrequently: true }); P.setMode('hand'); P.still(0);
-    const shot = () => x.getImageData(0, 0, w, h).data, H = new S.Hand(); H.tracks.id = 'test';
+    const shot = () => x.getImageData(0, 0, w, h * .95 | 0).data, H = new S.Hand(); H.tracks.id = 'test';
     const base = { theme: 'wood', reach: '21', way: '24', target: '29', area: '31', spell: '32', shot: '34', order: '36', points: '38' };
     const moves = { way: ['move', [[1, -3], [1, -5], [2, -6], [0, -12], [2, 3], [1, 7]]], reach: ['move', [[1, -3], [2, 3]]], target: ['move', [[0, -6], [0, 2]]], area: ['throw', [[1, -3], [0, 4], [1, 5]]], spell: ['spell', [[0, 2], [3, 6], [0, -6]]], shot: ['shoot', [[0, 2], [0, -6], [0, 6]]] };
     for (const [l, [cmd, cells]] of Object.entries(moves)) for (const s of P.styles[l]) for (const kind of ['enter', 'change']) {
@@ -93,7 +93,7 @@ async function first() {
     for (let i = 0; i < 600; i++) {
       t += 1000 / 30; if (!H.point(cells[(i * 37) % cells.length], t)) continue; D.log = []; D.frame(c, t, H.tracks, H.state, { ...P.st, motion: 'full' });
       const s = H.tracks.snap, w = s.way, say = w ? (w.short ? [w.cost + ' AP  \\u00b7  ' + w.short + ' short', w.paid + ' AP  \\u00b7  Stop'] : [w.cost + ' AP']) : s.note ? [s.note.text] : [];
-      if (s.target && !s.target.short && !s.target.lone) say.push(s.target.chance + '%'); say.push(s.points.left + ' AP left'); n++;
+      if (s.target && !s.target.short && !s.target.lone) say.push(s.target.chance + '%'); say.push(s.points.missing ? s.points.missing + ' AP short' : s.points.left + ' AP left'); n++;
       if (!say.every(q => D.log.includes(q)) || D.log.filter(q => /%$/.test(q)).length > 1) wrong++;
     } D.log = null; return { out, n, wrong };
   })()`);
@@ -114,19 +114,45 @@ async function plates() {
   return `${r.n} moments placed the same, gaps ${r.gaps.join(', ')}`;
 }
 
+// ---- every page of the library, in the three sizes of text and on both screens: the example and chance. New scenes are measured by themselves
+async function pages() {
+  const ids = await page.run('PadPrototype.scenes.filter(s => s.sizes).map(s => s.id)'), said = [];
+  for (const id of ids) {
+    await open(`#${id}:`);
+    const r = await page.run(`(() => {
+      const P = proto, PP = PadPrototype, bad = new Set(), dirs = ['up', 'down', 'left', 'right'], all = [...dirs, ...dirs, 'A', 'A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS'], Run = P.run.constructor; let seed = 7, n = 0, least = 99; const r = k => (seed = seed * 48271 % 2147483647) % k;
+      const look = (run, where) => {      // what is on the screen now
+        PP.log = []; run.look(); const log = PP.log, low = run.choice.screen === '800' ? [-60, 1140] : [0, 1080]; n++;
+        for (const t of log) { least = Math.min(least, t.size); if (t.size < 18) bad.add('text of ' + t.size + ' units: ' + t.s); if (t.s && (t.x < -1 || t.x + t.w > 1921 || t.y < low[0] || t.y > low[1])) bad.add('text beyond the screen ' + where + ': ' + t.s); } PP.log = null;
+        const here = run.standing(), seen = run.places.filter(p => p.layer === run.top.name && !p.hidden); if (!run.place()) bad.add('no focus ' + where + ' on ' + run.top.name);
+        for (const p of seen) { if (p.x < -1 || p.x + p.w > 1921 || p.y < low[0] - 1 || p.y + p.h > low[1] + 1) bad.add(p.id + ' stands beyond the screen ' + where); if (p.w < 44 || p.h < 44) bad.add(p.id + ' is too small for a finger: ' + [p.w, p.h].map(Math.round)); }
+        for (const t of log) if (t.s && t.layer === run.top.name) for (const p of seen) { const h = t.size * run.choice.text * .4, x = t.x + t.w / 2; if (t.x + t.w > p.x + 2 && t.x < p.x + p.w - 2 && t.y + h > p.y + 2 && t.y - h < p.y + p.h - 2 && !(x > p.x && x < p.x + p.w && t.y > p.y && t.y < p.y + p.h)) bad.add('the words ' + t.s + ' run into ' + p.id + ' ' + where); }
+        for (let i = 0; i < seen.length; i++) for (let j = 0; j < i; j++) { const a = seen[i], b = seen[j]; if (Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 2 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 2 && !a.over && !b.over) bad.add(a.id + ' and ' + b.id + ' lie over each other ' + where); }
+        return here;
+      };
+      const reach = (run, where) => { const here = run.standing(), from = new Set([run.focused]), q = [run.place()]; while (q.length) { const a = q.pop(); if (!a) break; for (const d of dirs) { const b = PP.next(here, a, d); if (b && !from.has(b.id)) { from.add(b.id); q.push(b); } } } for (const p of here) if (!from.has(p.id)) bad.add(p.id + ' cannot be reached ' + where); };
+      for (const text of [1, 1.25, 1.5]) for (const screen of ['1080', '800']) for (const set of Object.values(P.T.sets)) { const { name, ...one } = set, st = { ...one, text, screen, motion: 'full' }, where = 'at ' + text * 100 + ' % on ' + screen;
+        try { const E = P.example; E.key = null; for (let t = 0; t < P.T.loop.length; t += 100) { E.seek(t, st); if (!E.run.place()) bad.add('the example loses the focus at ' + t); if (t % 500 === 0) { look(E.run, where); if (t % 2000 === 0 && !P.scene.ownSteps) reach(E.run, where); } }
+          const run = new Run(P.scene, P.run.art, false); run.begin(0, st); let now = 0; for (let i = 0; i < 250; i++) { const b = all[r(all.length)]; now += 30 + r(200); run.press(b, now); now += r(8) ? 40 : 600; run.update(now, { left: [0, 0], right: [0, 0] }, 20); if (!dirs.includes(b)) run.release(b, now); if (i % 10 === 0) look(run, where + ' after chance'); else if (!run.place()) bad.add('no focus after ' + b + ' ' + where); } for (let i = 0; i < 12 && run.layers.length > 1; i++) { run.press('B', now += 50); run.release('B', now); } if (run.layers.length > 1) bad.add('B does not lead out of ' + run.top.name); } catch (e) { bad.add(where + ': ' + e.stack.slice(0, 300)); }
+      } return { bad: [...bad], n, least }; })()`);
+    r.bad.slice(0, 12).forEach(b => fault(id + ': ' + b)); if (r.bad.length > 12) fault(`${id}: ${r.bad.length - 12} more`); said.push(`${id}: ${r.n} states, smallest text ${r.least}`);
+  }
+  return said.join(', ');
+}
+
 // ---- the line of choice: every set and some old lines are read and written the same, it stays in the address, and it leads to its scene
 async function choice() {
   const keep = async line => { await open(line); const back = await page.run('[location.hash, proto.write(proto.st), document.querySelector("#line").value]'); if (back.some(s => s !== line)) fault(`${line} comes back as ${back.join(' and ')}`); };
-  const lines = ['#wood.full.21.6c.25.1a.33.35.36.38', '#glass.calm.22.6c.28.1a.33.34.37.39', '#wood.calm.2a.3b.27.30.32.35.36.39', '#wood.off.1c.5b.26.30.33.34.37a.38', '#menu:glass.calm.2.4', '#menu:wood.full.1.3'];
+  const lines = ['#wood.full.21.6c.25.1a.33.35.36.38', '#glass.calm.22.6c.28.1a.33.34.37.39', '#wood.calm.2a.3b.27.30.32.35.36.39', '#wood.off.1c.5b.26.30.33.34.37a.38', '#menu:glass.calm.2.4', '#menu:wood.full.1.3', '#menu:wood.off.2.3/125', '#menu:glass.full.1.4/150/800'];
   for (const l of lines) await keep(l);
   await open(); let sets = 0;
   for (const id of await page.run('PadPrototype.scenes.map(s => s.id)')) {
-    await open(`#${id}:`); const bad = await page.run('Object.entries(proto.T.sets).filter(([, { name, ...s }]) => { proto.choose(s); return proto.write(proto.read(proto.write(s)) || {}) !== proto.write(s) || document.querySelector("#sets [aria-pressed=true]")?.textContent !== name; }).map(([k]) => k)');
+    await open(`#${id}:`); const bad = await page.run('Object.entries(proto.T.sets).filter(([, { name, ...s }]) => { proto.choose(s); return proto.write(proto.read(proto.write(proto.st)) || {}) !== proto.write(proto.st) || document.querySelector("#sets [aria-pressed=true]")?.textContent !== name; }).map(([k]) => k)');
     sets += await page.run('Object.keys(proto.T.sets).length'); for (const s of bad) fault(`the set ${s} of ${id} does not come back from its line`);
   }
   await open(); if ((await page.run('proto.write(proto.st)')) !== lines[0]) fault('the page does not open with the owner\'s choice ' + lines[0]);
-  for (const wrong of ['#wood.full.21', '#wood.full.99.6c.25.1a.33.35.36.38', '#tin.full.21.6c.25.1a.33.35.36.38', '#menu:wood.full.1.3.5']) if (await page.run(`proto.read(${JSON.stringify(wrong)})`)) fault(`${wrong} is taken for a choice`);
-  await page.run(`(() => { const i = document.querySelector('#line'); i.value = '#menu:glass.calm.2.4'; i.dispatchEvent(new Event('input')); })()`); await page.until('window.ready && proto.scene.id === "menu"');
+  for (const wrong of ['#wood.full.21', '#wood.full.99.6c.25.1a.33.35.36.38', '#tin.full.21.6c.25.1a.33.35.36.38', '#menu:wood.full.1.3.5', '#menu:wood.full.1.3/140']) if (await page.run(`proto.read(${JSON.stringify(wrong)})`)) fault(`${wrong} is taken for a choice`);
+  await page.run(`(() => { const i = document.querySelector('#line'); i.value = '#menu:glass.calm.2.4'; i.dispatchEvent(new Event('input')); })()`); await page.until('proto.scene.id === "menu"');
   if ((await page.run('proto.write(proto.st)')) !== '#menu:glass.calm.2.4') fault('a line of another scene does not open it');
   await open(); const usual = await page.run(`['36', '36a', '36b', '37', '37a', '37b'].map(o => proto.read('#wood.full.21.6c.25.1a.33.35.' + o + '.38').order).join()`); if (usual !== '36,36,36b,37,37a,37') fault('the letters of the order are read as ' + usual);
   return `${lines.length} lines and ${sets} sets`;
@@ -163,7 +189,11 @@ async function hands() {
     for (const [l] of proto.scene.elements) all[l] = proto.styles[l].flatMap(k => proto.T[l][k].finishes ? ['a', 'b', 'c'].map(f => k + f) : proto.T[l][k].variants ? [k + 'a', k + 'b'] : [k]); let t = proto.now;
     for (let i = 0; i < 3000; i++) { t += 16; H.update(t); const a = r(12); if (a < 5) H.step([[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, -1]][r(6)], t); else if (a === 5) H.confirm(t); else if (a === 6) H.cancel(t); else if (a === 7) H.command(['move', 'shoot', 'throw', 'spell'][r(4)], t); else if (a === 8) H.foe(1, t); else if (a === 9) H.part(1, t); else if (a === 10 && r(40) === 0 && H.free) H.end(t); else if (a === 11 && r(20) === 0) r(4) ? H.gain(r(2) ? 40 : 900, t) : H.level(t);
       if (H.state.points < 0 || new Set(Object.values(H.state.cells).map(String)).size !== 5) return 'a broken state at step ' + i; const st = { theme: ['wood', 'glass'][r(2)], motion: ['full', 'calm', 'off'][r(3)] }; for (const l in all) st[l] = all[l][r(all[l].length)]; proto.draw.frame(c, t, H.tracks, H.state, st); } return 3000; })()`); if (frames !== 3000) fault(frames);
-  await open('#menu:'); await key('ArrowDown'); await press(13); await is('the menu goes two rows down', 'proto.hand.row', 2); await press(0); await is('A chooses', 'proto.hand.pressed', 'Chosen: Pick the pocket'); await press(1); await is('B goes to the first', 'proto.hand.row', 0);
+  await open('#menu:'); const focus = 'proto.run.focused'; await key('ArrowDown'); await is('an arrow goes one row down', focus, 'attack'); await press(0); await is('A opens the question', 'proto.run.top.name + " " + proto.run.focused', 'sure no');
+  await press(14); await is('the cross goes to the left', focus, 'yes'); await press(1); await is('B closes the question, the focus is where it was', 'proto.run.top.name + " " + proto.run.focused', 'page attack'); await press(13); await press(13); await press(0); await is('A on a row that is off says why', 'proto.run.said?.text', 'He sells nothing');
+  const row = await page.run('(() => { const r = document.querySelector("#stage").getBoundingClientRect(), p = proto.run.place("look"); return [r.x + (p.x + 20) / 1920 * r.width, r.y + (p.y + 20) / 1080 * r.height]; })()'); await page.mouse(...row); await rest(60); await is('the mouse takes the focus', focus, 'look'); await page.mouse(...row, 'mousePressed'); await page.mouse(...row, 'mouseReleased'); await rest(40); await is('a click is A', 'proto.run.said?.text', 'Look at');
+  await page.run('fakePad.axes = [0, -.9, 0, 0]; 0'); await rest(700); await page.run('fakePad.axes = [0, 0, 0, 0]; 0'); await is('a held stick goes on', focus, 'talk');
+  await page.run('PadPrototype.visit("fight")'); await page.until('proto.scene.id === "fight"'); await is('a scene goes to another with the hand in the lead', 'proto.mode + " " + !!proto.hand.state', 'hand true'); await rest(60);
   return `keys, pad, mouse, ${frames} frames by chance`;
 }
 
@@ -177,9 +207,9 @@ try {
     }
   } else {
     await open(); if (!art && (await page.run('document.querySelector("#plain").hidden'))) fault('the page does not say that the game\'s pictures are left out');
-    for (const [name, check] of Object.entries({ kit, styles, first, plates, choice, hands })) if (want(name)) { const t = Date.now(), before = faults.length, said = await check(); console.log(`${faults.length > before ? 'FAIL' : 'ok  '} ${name}: ${said} (${((Date.now() - t) / 1000).toFixed(1)} s)`); }
+    for (const [name, check] of Object.entries({ kit, styles, first, plates, pages, choice, hands })) if (want(name)) { const t = Date.now(), before = faults.length, said = await check(); console.log(`${faults.length > before ? 'FAIL' : 'ok  '} ${name}: ${said} (${((Date.now() - t) / 1000).toFixed(1)} s)`); }
   }
-  for (const e of page.errors) fault('error in the page: ' + e);
+  for (const e of new Set(page.errors)) fault('error in the page: ' + e);
   for (const u of page.requests) if (/^https?:/.test(u)) fault('the page asks the network for ' + u);
 } catch (e) { fault(e.stack); } finally { await page.close(); }
 console.log(faults.length ? `PAD PROTOTYPE FAIL: ${faults.length} faults` : 'PAD PROTOTYPE PASS');

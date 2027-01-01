@@ -12,7 +12,7 @@ for (const [u, from, to] of [[-5, 5, 8], [-4, 6, 8], [-3, 6, 9], [-2, -12, -11],
 ground.delete('1,1'); ground.delete('2,6');      // the two trunks
 
 // The points and the health stand over the lower left corner. In the game the view would move; here the cursor does not go to cells nearer to them than way.request.clearOfEdge.
-{ const R = T.way.request, far = R.clearOfEdge; for (const k of [...ground]) { const [x, y] = pos(...cellOf(k)); if (x - R.size < 299 + far && y + R.size / 2 > 611 - far) ground.delete(k); } }
+{ const R = T.way.request, far = R.clearOfEdge; for (const k of [...ground]) { const [x, y] = pos(...cellOf(k)); if (x - R.size < 299 + far && y + R.size / 2 > 607 - far) ground.delete(k); } }
 
 // What stops a shot: where it stands on the ground, and the line of the trunk on the screen.
 const trunks = [{ cell: [0.6, 1.0], radius: 0.66, line: [[690, 250], [703, 392]] }, { cell: [2.06, 5.81], radius: 0.5, line: [[957, 190], [955, 325]] }];
@@ -117,9 +117,10 @@ const whoAt = (s, c) => Object.keys(s.cells).find(w => same(s.cells[w], c)) || n
 function snapshot(s) {
   const first = turns.indexOf(s.turn), order = turns.slice(0, shownTurns).map((_, i) => turns[(first + i) % turns.length]);
   const snap = { cells: s.cells, cursor: s.cursor, command: s.command, order: { key: s.turn, who: order, names: order.map(w => people[w].name) }, points: null, reach: null, way: null, target: null, area: null, spell: null, shot: null, note: null, can: false, word: '' };
-  if (s.turn !== 'hero') return snap;
+  if (s.turn !== 'hero') { snap.points = { key: 'other', other: people[s.turn].name }; return snap; }
   const hero = s.cells.hero, taken = new Set(Object.entries(s.cells).filter(([w]) => w !== 'hero').map(([, c]) => key(c)));
-  const spend = (items) => { const sum = items.reduce((a, i) => a + i[1], 0); snap.points = { key: s.points + ':' + items.join(), most, have: s.points, items, sum, left: Math.max(0, s.points - sum) }; };
+  // What the turn has, what the step or blow takes, and what is missing when the plan costs more than there is. `sum`: what is paid in the end; a plan that is too dear shows its whole cost in `items`.
+  const spend = (items, plan = items) => { const add = l => l.reduce((a, i) => a + i[1], 0), cost = add(plan), missing = Math.max(0, cost - s.points); snap.points = { key: s.points + ':' + plan.join(), most, have: s.points, items: plan, sum: add(items), missing, left: Math.max(0, s.points - cost) }; };
   spend([]);
   if (s.command === 'none') return snap;
   const who = whoAt(s, s.cursor), body = who && people[who];
@@ -137,10 +138,10 @@ function snapshot(s) {
       if (body && body.side === 'foe') {
         const parts = Object.keys(body.strike), part = parts.includes(s.part) ? s.part : 'Torso', sum = steps + price.strike, short = Math.max(0, sum - s.points);
         snap.target = { key: who + ':' + part, who, part, mirror: body.kind === 'beast' && crowded(s.cursor), chance: body.strike[part], short, lone: !cells };
-        spend(steps ? [['Move', Math.min(steps, s.points)], ...(short ? [] : [['Strike', price.strike]])] : [['Strike', price.strike]]);
+        spend(steps ? [['Move', Math.min(steps, s.points)], ...(short ? [] : [['Strike', price.strike]])] : [['Strike', price.strike]], [...(steps ? [['Move', steps]] : []), ['Strike', price.strike]]);
         snap.word = steps ? 'Move & strike' : 'Strike'; snap.can = !!cells && !short;
       } else if (body) snap.note = { at: s.cursor, text: body.name, who };
-      else if (cells) { spend([['Move', snap.way.paid]]); snap.word = snap.way.short ? 'Go nearer' : 'Walk here'; snap.can = snap.way.paid > 0; }
+      else if (cells) { spend([['Move', snap.way.paid]], [['Move', snap.way.cost]]); snap.word = snap.way.short ? 'Go nearer' : 'Walk here'; snap.can = snap.way.paid > 0; }
       else snap.note = { at: s.cursor, text: 'No way there' };
     }
     if (s.command === 'throw') {
@@ -150,11 +151,11 @@ function snapshot(s) {
       const own = caught.filter(w => people[w].side !== 'foe'), foes = caught.filter(w => people[w].side === 'foe'), enough = s.points >= price.throw;
       snap.area = { key: key(s.cursor), middle: s.cursor, cells, own, foes, hero, cost: price.throw, enough };
       if (body && body.side === 'foe') snap.target = { key: who, who, quiet: 'area', mirror: body.kind === 'beast' && crowded(s.cursor) };
-      if (enough) spend([['Throw', price.throw]]); snap.word = 'Throw'; snap.can = enough;
+      spend(enough ? [['Throw', price.throw]] : [], [['Throw', price.throw]]); snap.word = 'Throw'; snap.can = enough;
     }
   } else {
     const enough = s.points >= price[s.command];
-    if (enough && !(s.command === 'shoot' && body && sight(hero, s.cursor))) spend([[s.command === 'spell' ? 'Spell' : 'Shot', price[s.command]]]);
+    if (!(s.command === 'shoot' && body && sight(hero, s.cursor))) { const plan = [[s.command === 'spell' ? 'Spell' : 'Shot', price[s.command]]]; spend(enough ? plan : [], plan); }
     if (s.command === 'spell' && body) {
       const friend = body.side !== 'foe';
       snap.spell = { key: who, who, friend, from: hero, cost: price.spell, enough }; snap.word = friend ? 'Heal' : 'Harm'; snap.can = enough;
@@ -292,6 +293,7 @@ class Hand {
 }
 
 Tracks.count = 0;
-window.FightScene = { pos, at, key, cellOf, same, ground, kinds, people, lines, snapshot, bodies, strip, Loop, Hand, Tracks,
+const hash = (x, y) => { const q = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return q - Math.floor(q); };   // the same spark at the same moment
+window.FightScene = { hash, pos, at, key, cellOf, same, ground, kinds, people, lines, snapshot, bodies, strip, Loop, Hand, Tracks,
   front: [['palm', 612, 150, 393], ['bush', 612, 360, 432], ['bush2', 625, 446, 478], ['bush3', 509, 469, 514], ['bush4', 262, 526, 574], ['bush5', 804, 295, 344], ['bush6', 876, 266, 356], ['tree', 812, 78, 322], ['bush7', 1056, 146, 196], ['bush8', 40, 561, 664]] };
 })();

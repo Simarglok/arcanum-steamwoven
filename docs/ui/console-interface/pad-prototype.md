@@ -2,7 +2,7 @@
 
 Part of the [gamepad interface](README.md), [#7081](https://github.com/Simarglok/arcanum-steamwoven/issues/7081). A page in the browser where styles and new elements of the gamepad's interface are tried, compared and
 felt with a pad before they are built in the game. Owner, 2027-01-01: it stays, grows with the work and is the working tool for the look and the handling on consoles and handhelds. When a task starts here and who does what:
-[workflow](../../workflow/pad-prototype.md). The earlier [grey prototype](prototype.md) of the whole interface is another page and stays as it is.
+[workflow](../../workflow/pad-prototype.md). The earlier [grey prototype](prototype.md) of all pages lies beside it until each page has [its scene](prototype.md#where-each-page-goes).
 
 **Bounds.** It is a drawing board, no part of the game: nothing in `src/` reads it and no package holds it. Chances, prices and the ground of the fight are made up. It decides no rule.
 
@@ -17,10 +17,10 @@ Open the printed `tools/pad_prototype/index.html` by a double click, in Safari o
 
 - **The pictures of the game** (frames, figures, portraits) are never in git. The command copies those that `sources.json` names from the image archive of the main checkout into the ignored `local/pad-prototype/art/` of its own
   checkout; `./arcanum tidy` takes them away again. Without them the page draws a simple scene of our own and says so above the list. `index.html?plain` shows that scene on purpose.
-- **Plates, lamps and signs** are the files of the [kit](look.md) in `assets/pad-kit`, the font is that of `assets/fonts`. One thing is laid over them: the lamps of dark glass get the blue light the owner chose, until the kit has it
-  ([#7084](https://github.com/Simarglok/arcanum-steamwoven/issues/7084)). Thin lines are drawn from the numbers of a scene, as in the game.
+- **Plates, frames and signs** are the files of the [kit](look.md) in `assets/pad-kit`, laid as the game lays them; the font is that of `assets/fonts`. Parts that are tried here before the kit has them (the red tubes of the experience, the
+  green, orange and hollow lamps of the points, the gold and the blue lamp) lie in `library/proposed/`, drawn by `library/lamps.py` from the kit's own housings; the kit takes them over with [#7084](https://github.com/Simarglok/arcanum-steamwoven/issues/7084).
 - **A choice is one line**, for example `#wood.full.21.6c.25.1a.33.35.36.38`: theme, motion, then a style for each element in the order of the list. It stands in the address and at the foot of the list. A line of another scene begins with its name:
-  `#menu:glass.calm.2.4`. Lines of the rounds before this page mean the same as then, so a style keeps its number for good (one exception: since round 4 a bare 37 is 37b).
+  `#menu:glass.calm.2.4`, and may end with the size of the text and the small screen: `/150/800`. Lines of the rounds before this page mean the same as then, so a style keeps its number for good (one exception: since round 4 a bare 37 is 37b).
 
 ## The files
 
@@ -28,78 +28,91 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 
 | File | What it holds |
 | --- | --- |
-| `index.html` | The page, and the one list of scene files |
-| `page.js` | The choice, the time line, mouse, keys and pad, for any scene |
-| `prototype.js` | What scenes share: `PadPrototype.add`, the pictures, the parts of the kit that stretch |
-| `scenes/fight/` | The fight: `marks.js` every number, `turn.js` the example turn, `draw.js` the drawing, `plain.js` our own pictures, `scene.js` what joins them to the page |
-| `scenes/menu.js` | The menu of a target: the small example, one file |
-| `pictures/`, `textures.py` | Two textures of our own and the script that draws them |
+| `index.html`, `scenes.js` | The page, and the one list of scenes |
+| `library/` | What scenes share, below |
+| `scenes/<name>/` | One folder for each scene. It uses the library and no other scene |
+| `scenes/fight/` | The marks of a fight: `marks.js` every number, `turn.js` the example turn, `draw.js` the drawing, `plain.js` our own pictures, `scene.js` what joins them to the page |
+| `scenes/menu/` | The menu of a target: the small example of a page |
 | `sources.json`, `prepare.py` | Which pictures of the game a scene needs, and the command |
-| `check.mjs` | The checks |
+| `check.mjs`, `browser.mjs` | The checks, and the driver of Chrome |
+| `grey/` | The [grey prototype](prototype.md) of all pages, until each has its scene |
 
-**Numbers.** `marks.js` is the one table of the marks of a fight, with no logic in it; the game takes its names and values over. That both stay equal is held by a test once the game has its table ([#7083](https://github.com/Simarglok/arcanum-steamwoven/issues/7083)).
+| In `library/` | What a scene has from it |
+| --- | --- |
+| `colours.js`, the roles in `registry.js` | Both themes. A scene names a role, never a colour: `text`, `quiet`, `off`, `title`, `frame`; `accent`, `bright`, `onFocus` only for the focus, the chosen thing, the signs of buttons, the one who acts and the plan on the ground; `health`, `fatigue`, `lamp`, `line`, `left`, `taken`, `missing`, `danger`, `good`, which are the same in both themes |
+| `ui.js` | The elements in the measures of the game: `page`, `world`, `panel`, `plate`, `row`, `list`, `tabs`, `parts`, `prompts`, `sign`, `bar`, `lamp`, `thing`, `grid`, `scroll`, `divider`, `text`, `lines`, `layer` |
+| `pages.js` | The focus and its way from place to place, layers, held buttons, the finger, the sticks, the example, the eight pages on LB and RB |
+| `page.js` | The list at the left, the line of choice, the time line, keys and pad |
+| `kit.data.js` | How the parts of the kit stretch and which a kind has: made from `assets/pad-kit` by the command, never by hand. When the kit changes, run the command and commit it |
 
-## Adding a style
+**Numbers.** `marks.js` with `library/colours.js` is the one table of the marks of a fight, with no logic in it; the game takes its names and values over. That both stay equal is held by a test once the game has its table ([#7083](https://github.com/Simarglok/arcanum-steamwoven/issues/7083)).
 
-Give it the next free number of the scene in the table of its element, with a `name` and, if it moves, `motion` with the times and an `accent` in words (the tip on the button). Draw it where the scene draws that element. The button, the line of choice
-and the checks follow by themselves. In `scenes/menu.js` a third focus would be:
+## Adding a page of the interface
 
-```js
-focus: {
-  1: { name: 'Frame of the kit', ... }, 2: { name: 'Lamp beside the row', ... },
-  5: { name: 'Underline', motion: { change: 80, accent: 'the line grows from the left' }, width: 3 }      // 3 and 4 are styles of the rows
-}
-```
-
-and in `paint`: `if (here && choice.focus === '5') { ... }`. `finishes: true` gives a style the finishes a, b and c of the scene's table `finishes`; `variants: { a, b }` with `usual: 'a'` gives it two forms; the line names only the one that is not usual.
-
-## Adding an element
-
-Four places of the same scene: a table with its styles in `numbers`; its name in `elements`, **at the end**, so that the old lines can be told apart; a style in every set; its span in `loop.focus`, where the example shows it. Then draw it.
-A longer line makes the shorter ones of this scene unreadable: name the line of the owner's choice anew in the sets, in the checks and in the issue.
-
-## Adding a scene
-
-One file in `scenes/` (or a folder, when it grows), its `<script>` line in `index.html` after `prototype.js`, and one call. `scenes/menu.js` is the example to copy:
+1. A folder `scenes/<name>/` with `scene.js`. 2. Its line in `scenes.js`; the planned scenes have an empty one waiting. Nothing else is touched. `scenes/menu/scene.js` is the example to copy; its skeleton:
 
 ```js
-PadPrototype.add({
-  id: 'menu', title: 'Menu of a target',
+PadPrototype.page({
+  id: 'menu', title: 'Menu of a target', tab: false,      // tab: true for one of the eight pages: LB, RB and View then work by themselves
   numbers: T,                                             // sets, a table for each element, loop: { length, parts, focus }
-  elements: [['focus', 'Focus'], ['rows', 'Rows']],       // the order of the line of choice
-  view: { w: 1920, h: 1080 },                             // the units of the mouse; 16:9
-  pictures: { kit: ['panel', 'row', 'focus', 'lamp', 'lamp.off'] },   // also own: [...] of pictures/ and game: [...] of sources.json
-  open(art) {                                             // art['wood.panel'], art['glass.lamp'], art.ground ...
-    return {
-      example(canvas, t, choice) { },                     // draws the example at any millisecond, with no memory of the last frame
-      free: { repeat, help, start, update, frame, step, point, press, actions }      // the hands: see the file
-    };
-  }
+  elements: [['focus', 'Focus'], ['rows', 'Rows']],       // what has styles to compare, in the order of the line
+  steps: [[1000, 'down'], [3000, 'A'], [4200, 'X', 600]], // the example: a button at a millisecond, the last one held for 600 ms; [5000, { right: [.5, 0] }, 400] leans a stick
+  begin: () => ({ sorted: false }),                       // the state at the beginning
+  draw(ui, s) {                                           // the whole picture, from the state alone
+    ui.page(); ui.layer('page', () => { ui.tabs('menu'); ui.list('things', 96, 208, 800, 700, rows); ui.prompts([['A', 'Use'], ['X', 'Sort', { held: ui.held('X') }]]); });
+    ui.layer('sure', p => { });                           // drawn only while it is open
+  },
+  press(run, button, s) { },                              // true when it was done here
+  hold(run, button, s) { }, release(run, button, s, { held, was }) { }, sticks(run, { left, right }, ms, s) { }, touch(run, x, y, s) { }    // only where needed
 });
 ```
 
-- `actions` is the list of what keys and buttons do: `{ keys: ['x'], pad: 2, run }`, with `button: 'Text'` also a button of the page. The numbers of `pad` are those of the browser's standard pad (0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 View, 9 Menu, 10 and 11 the sticks pressed); the D-pad and the left stick always come as `step`.
-- A scene with pictures of the game names them in `pictures.game` and in `sources.json` and has `plain()`, which gives a canvas of the same size for each, drawn by code.
-- A nine-part of the kit is stretched by `PadPrototype.stretch`; its cuts stand in `prototype.js`.
-- No `import` and no `fetch`: a page opened as a file may do neither.
+- **Units** are those of 1920 x 1080, as in the game. At 1280 x 800 the same picture has 60 units more above and below.
+- **The focus.** Every element with a name (`row`, `list`, `thing`, or `ui.place` for one of your own) is a place. Directions go to the nearest place wholly on that side; A calls the place's `press`, B closes the layer. `press` comes first and may do it otherwise. A place that goes hands the focus to the nearest one.
+- **Layers.** `run.open('sure', 'no')` opens a layer with the focus on `no`, `run.close()` leaves it; each keeps its focus. Opening and leaving move by themselves; no button waits for it.
+- **Words.** Give `text`, `row` and `lines` the width they have. `ui.size` is the chosen size of the text and `ui.line()` the height of a line: what stands under several lines asks `lines` where they end.
+- `run.tell('...')` says something beside the prompts, `run.changed('name')` with `ui.since('name')` starts a short movement of the scene's own, `PadPrototype.visit('bag')` goes to another scene and is false when there is none yet.
+- **Elsewhere alike.** A new element that a second scene needs goes into `ui.js`, in a small PR of its own.
+
+A scene that is no page, as the fight, calls `PadPrototype.add` with a drawing and hands of its own: see `scenes/fight/scene.js`. Pictures of the game are named in `pictures.game` and in `sources.json`, and `plain()` gives a canvas of the same size for each, drawn by code. Our own lie in the scene's folder (`pictures.own`).
+No `import` and no `fetch`: a page opened as a file may do neither.
+
+## Adding a style
+
+Give it the next free number of the scene in the table of its element, with a `name` and, if it moves, `motion: { accent }` in words (the tip on the button). Draw it where the scene draws that element. The button, the line of choice and the checks follow by themselves. In `scenes/menu/scene.js` a third focus would be:
+
+```js
+focus: {
+  1: { name: 'Frame alone' }, 2: { name: 'With a lamp', lamp: [15, 22], at: 470 },
+  5: { name: 'Underlined', width: 3 }            // 3 and 4 are styles of the rows
+}
+```
+
+and in `draw`: `if (ui.style.focus === '5' && here) ui.rule(...)`. `finishes: true` gives a style the finishes a, b and c of the scene's table `finishes`; `variants: { a, b }` with `usual: 'a'` gives it two forms; the line names only the one that is not usual.
+
+## Adding an element
+
+Four places of the same scene: a table with its styles in `numbers`; its name in `elements`, **at the end**; a style in every set; its span in `loop.focus`, where the example shows it. Then draw it.
+A longer line makes the shorter ones of this scene unreadable: name the line of the owner's choice anew in the sets, in the checks and in the issue.
 
 ## Checks
 
 ```sh
 node tools/pad_prototype/check.mjs                                                   # all, about ten seconds
-node tools/pad_prototype/check.mjs --only styles                                     # kit, styles, first, plates, choice or hands
+node tools/pad_prototype/check.mjs --only styles                                     # kit, styles, first, plates, pages, choice or hands
 node tools/pad_prototype/check.mjs --art --pictures FOLDER --at 7400 '#menu:wood.full.1.3'    # pictures of choices at moments; never into git
 node tools/pad_prototype/check.mjs --pace                                            # frames a second, by hand on a quiet machine
 ```
 
-They need Node 22 or later and Chrome or Edge, no package, and draw with the simple scene unless `--art` is given. The driver is that of the [grey prototype](prototype.md#tests). They run with the tooling tests, on GitHub too.
+They need Node 22 or later and Chrome or Edge, no package, and draw with the simple scene unless `--art` is given. They run with the tooling tests, on GitHub too.
 
 | Check | Holds |
 | --- | --- |
-| `kit` | The cuts the page repeats are those of `parts.json`; `sources.json` names the pictures the scenes ask for |
+| `kit` | Every role has its colour; `sources.json` names the pictures the scenes ask for. The Python test holds `kit.data.js` equal to the kit |
 | `styles` | Every style with its finishes, in both themes and the three motions, over the example of every scene: no error, and no two styles of an element look the same |
 | `first` | The fight: on the first frame after a move at least 70 % of a mark's pixels are there, nearly nothing of the old place is left, and price, chance and rest are right in 600 moves |
 | `plates` | The fight: the plates of a way keep apart, and stand the same whether the example ran to a moment or was set there |
+| `pages` | Every page, at 100, 125 and 150 % and on both screens, over its example and after presses by chance: the focus is never lost, every place can be reached and is large enough for a finger, none lies over another or beyond the screen, no word runs into a place or out of the screen or is under 18 units, B leads out |
 | `choice` | Every set and lines of older rounds come back the same from the address; a wrong line is refused; a line of another scene opens it |
 | `hands` | Keys, a simulated pad, the mouse, 3,000 frames by chance |
 | all | No error in the console and no call to the network |

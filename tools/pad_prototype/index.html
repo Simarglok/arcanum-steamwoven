@@ -19,10 +19,11 @@ body { display: grid; grid-template-columns: 384px minmax(0, 1fr); }
 h1 { font-size: 25px; font-weight: 700; line-height: 1; }
 .pair { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 4px 8px; }
 .pair > span { color: var(--dim); font-size: 15px; }
+.pair[hidden] { display: none; }
 .run { display: flex; flex-wrap: wrap; gap: 4px; }
 .chip { background: var(--chip); border: 1px solid var(--hair); border-radius: 3px; padding: 3px 9px 4px; font-size: 15px; line-height: 1.2; text-align: left; flex: 1 1 auto; }
 #sets .chip { flex-basis: 40%; }
-.chip b { font-weight: 700; color: var(--gold); margin-right: 5px; }
+.chip b { font-weight: 700; color: var(--dim); margin-right: 5px; }
 .chip:hover { border-color: var(--gold); }
 .chip[aria-pressed=true] { background: var(--on); border-color: var(--on); color: var(--onInk); font-weight: 650; }
 .chip[aria-pressed=true] b { color: inherit; }
@@ -45,7 +46,7 @@ main { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; }
 #stage { display: block; cursor: crosshair; touch-action: none; }
 #bar { padding: 8px 14px 10px; display: grid; gap: 7px; border-top: 1px solid var(--hair); background: var(--panel); }
 #bar .tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-#what { margin-left: 8px; font-weight: 640; font-size: 17px; color: var(--gold); min-width: 210px; }
+#what { margin-left: 8px; font-weight: 640; font-size: 17px; color: var(--cream); min-width: 210px; }
 #rate { margin-left: auto; color: var(--dim); font-size: 14px; font-variant-numeric: tabular-nums; }
 #time { display: block; width: 100%; height: 22px; cursor: pointer; touch-action: none; }
 #help { color: var(--dim); font-size: 15px; }
@@ -65,7 +66,8 @@ body.whole.idle #back { opacity: 0; } body.whole #back { display: block; }
 <section id="list" aria-label="Styles">
   <h1 id="title"></h1>
   <p id="plain" hidden></p>
-  <div class="pair"><span class="some">Scene</span><div class="run some" id="scenes"></div><span>Set</span><div class="run" id="sets"></div><span>Theme</span><div class="run" id="themes"></div><span>Motion</span><div class="run" id="motions"></div></div>
+  <div class="pair"><span>Scene</span><div class="run" id="scenes"></div><span>Set</span><div class="run" id="sets"></div><span>Theme</span><div class="run" id="themes"></div><span>Motion</span><div class="run" id="motions"></div></div>
+  <div class="pair" id="sizes" hidden><span>Text</span><div class="run" id="texts"></div><span>Screen</span><div class="run" id="screens"></div></div>
   <div id="rows" style="display:grid;gap:8px"></div>
   <div id="answer"><p>Your choice as one line. Copy it and send it as the answer.</p><input id="line" spellcheck="false" aria-label="The choice as one line"><button class="go" id="copy">Copy</button></div>
 </section>
@@ -87,14 +89,13 @@ body.whole.idle #back { opacity: 0; } body.whole #back { display: block; }
 <button class="go" id="back">Back to the list (F)</button>
 <small id="round"></small>
 <div id="bad" hidden></div>
-<!-- The one list of scenes: the files of a scene in their order, between these two lines. How to add one: docs/ui/console-interface/pad-prototype.md -->
-<script src="prototype.js"></script>
-<script src="scenes/fight/marks.js"></script>
-<script src="scenes/fight/turn.js"></script>
-<script src="scenes/fight/draw.js"></script>
-<script src="scenes/fight/plain.js"></script>
-<script src="scenes/fight/scene.js"></script>
-<script src="scenes/menu.js"></script>
-<script src="page.js"></script>
+<script src="library/registry.js"></script>
+<script src="library/kit.data.js"></script>
+<script src="library/colours.js"></script>
+<script src="library/ui.js"></script>
+<script src="library/pages.js"></script>
+<!-- the scenes: how to add one is in docs/ui/console-interface/pad-prototype.md -->
+<script src="scenes.js"></script>
+<script src="library/page.js"></script>
 </body>
 </html>

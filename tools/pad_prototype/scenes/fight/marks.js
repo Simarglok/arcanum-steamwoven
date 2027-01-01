@@ -1,4 +1,4 @@
-/* The scene `fight` of the prototype: every number of the marks of a fight, and nothing else. No logic here.
+/* The scene `fight` of the prototype: every number of the marks of a fight, and nothing else. No logic here. What all scenes share (the colours) stands in library/colours.js.
    The prototype draws from this table alone; the game's code takes the same names and values.
 
    Units    1 unit = 1 pixel at 1280 x 800, 1.5 pixels at 1920 x 1080. A cell of the ground is 80 x 40 units.
@@ -8,24 +8,11 @@
    Motion   enter: the line opens. change: another cell, foe or part while it is open. exit: it closes and nothing opens in its place.
             Geometry, price, chance and warning are whole on the first frame; only the accent named in `accent` takes the time. */
 window.FIGHT_MARKS = {
-  round: 4,                        // of the prototype; the line of a choice means the same in every round, but a bare 37 is 37b since round 4
+  round: 5,                        // of the prototype; the line of a choice means the same in every round, but a bare 37 is 37b since round 4
 
   cell: { width: 80, height: 40 },
 
-  themes: {
-    wood: {
-      gold: '#f2d28a', lit: '#ffe9b3', ink: '#1e0f07', tint: '#e6a654', brass: '#a8722a',   // gold: the accent of the theme; brass: its metal, the thin lines of frames
-      cream: '#f8ebcf', glow: '#ffd9a0', ash: '#dccbc4', dim: '#beb8a7', red: '#ff6a35',
-      shade: '#190c03', dull: '#b8a888', belt: '#e0a040', ember: '#ff6a35',
-      line: 2.6, lightGround: 0.195, signText: '#1e0f07'
-    },
-    glass: {
-      gold: '#8ecbf0', lit: '#d9eefa', ink: '#0c171b', tint: '#6fa4c8', brass: '#926537',   // the accent is a cool gas light; only brass and ember are warm
-      cream: '#f8ebcf', glow: '#cfeaff', ash: '#bcc7cf', dim: '#beb8a7', red: '#ff6a35',
-      shade: '#04090c', dull: '#8d9aa0', belt: '#6fa4c8', ember: '#f0794a',
-      line: 1.5, lightGround: 0.19, signText: '#a9d8f5'
-    }
-  },
+  themes: PadPrototype.themes,     // library/colours.js: the same for every scene
 
   words: { heal: '#a9e6d9', harm: '#ffad80', clear: '#c3edd7', blocked: '#ffa67e', danger: '#ffbc8f', short: '#ffac80' },
 
@@ -140,7 +127,7 @@ window.FIGHT_MARKS = {
     27: {
       name: 'Tintype',
       motion: { enter: 100, change: 60, exit: 50, easing: 'out', accent: 'the small picture develops; on a change its light' },
-      brighter: 0.35, picture: { width: 50, boxWidth: 42, boxHeight: 48 }, light: 'tint', lightX: 26, lightY: 34, lightOpacity: 0.7, changeLight: 0.4, back: 'lit', backOpacity: 1.0, sprite: 0.63, developFrom: 0.35
+      brighter: 0.35, picture: { width: 50, boxWidth: 42, boxHeight: 48 }, light: '#8a8680', lightX: 26, lightY: 34, lightOpacity: 0.7, changeLight: 0.4, back: '#dcd8d0', backOpacity: 1.0, sprite: 0.63, developFrom: 0.35
     },
     28: {
       name: 'Darkroom',
@@ -247,32 +234,49 @@ window.FIGHT_MARKS = {
   },
 
   // The picture of a fighter. A portrait of the game where there is one; else made from the fighter's own sprite, as 27 does: a light, a pale body, the sprite on it.
-  faces: { ground: '#120b07', groundGlass: '#0a1418', light: 'tint', lightOpacity: 0.62, back: 'lit', backOpacity: 1.0, sprite: 0.84, brighter: 0.55, frame: 'brass', frameWidth: 1.2, litFrom: 1,
+  faces: { ground: '#120b07', groundGlass: '#0a1418', light: '#8a8680', lightOpacity: 0.62, back: '#dcd8d0', backOpacity: 1.0, sprite: 0.84, brighter: 0.55, frame: 'brass', frameWidth: 1.2, litFrom: 1,
     cut: { man: [17, 3, 36], beast: [0, 3, 34], hero: [60, -2, 60] } },     // the square of the sprite that is shown: x, y, side, in units of the source
 
   // Ten lamps and a line under them. The way to the next level has eleven parts: a lamp for each full part, the line for the part that is filling; after the tenth lamp the line runs once more, to the new level.
   experience: {
-    parts: 11, lamps: 10, x: 48, y: 696, step: 119, width: 113, height: 14,
-    line: { x: 50, y: 714.5, width: 1180, groove: '#070504', grooveWidth: 5, edge: 'brass', edgeWidth: 1, edgeOpacity: 0.55, colour: 'gold', lineWidth: 2.6, shine: 'lit', head: 26, headOpacity: 0.9 },
+    parts: 11, lamps: 10, x: 48, y: 695, step: 119, width: 113, height: 16,
+    pictures: { off: 'tube.off', lit: 'tube', halo: 'tube.halo', room: 12 }, haloOpacity: 0.66, over: 1.0,      // room: units of light around the lamp in the picture of its halo; over: how much of a burning above 1 is added to the lamp
+    // rows of the line: those of art 772, a light middle between orange edges
+    line: { x: 50, y: 714.5, width: 1180, groove: '#070504', grooveWidth: 5, edge: 'brass', edgeWidth: 1, edgeOpacity: 0.55, rows: [['#db4e06', 3, 0], ['#ff6a06', 2, -0.5], ['#ffc87a', 1.1, 0]], glow: '#ff8c26' },
+    // the current: two clots of light run along the line, a faint shine lies around it and at its end; while it grows its end shines and throws sparks, as in the game's living strip
+    current: { every: 5000, room: 44, reach: 21, core: '#fff0d8', coreOpacity: 0.55, glowOpacity: 0.24, glowHeight: 6, rest: 0.05, growing: 0.14, tip: '#ffcc80', tipRadius: 7, tipGrows: 13, tipOpacity: 0.28, tipGrowsOpacity: 0.85, tipBeat: 0.06, tipEvery: 714,
+      sparks: 6, sparkTime: 333, sparkFar: 19, sparkSize: 1.1, sparkColour: '#ffe6b3' },
+    // a burning lamp trembles faintly and dips for a moment every twelve seconds, each at its own time
+    flicker: { tremble: 0.022, turns: [71, 67, 13, 29], loop: 60000, dip: 0.16, dipEvery: 12000, dipWidth: 50, apart: 2900 },
     shortRun: 250, longRun: 1100,                // the time of the line over no length and over all of it, as in the game's strip; for an award that wins one lamp or none
     extraRun: 180, batchLimit: 1200,             // several lamps by one award: a run for each, every one after the first takes extraRun, all together at most batchLimit; what does not fit is shown as one number and the run of the last lamp
-    strike: { steps: [[0, 0], [40, 1], [110, 0.50], [200, 1], [290, 0.50], [600, 1]] },   // a new lamp blinks before it burns, from the moment its own line is full
-    spark: { time: 320, radius: 16, opacity: 0.55 },      // at the right end, when the line is full
+    strike: { time: 1600, catches: 1200, power: 0.5, over: 0.16, blinks: [[0, 70, 0.55], [220, 50, 0.35], [500, 120, 0.95], [780, 60, 0.45], [980, 160, 1.1]] },   // a new lamp from the moment its own line is full: blinks [begins, dies in, how bright], then it catches; power: 1 dims to dark between them, 0.5 to a half
+    spark: { time: 320, radius: 16, opacity: 0.55, sparks: 9, flies: 700, far: [6, 24], falls: 27 },      // at the right end, when the line is full
     levelNote: { time: 2600, fade: 250, x: 310, y: 658, height: 32, word: 'New level', award: 'Experience', between: '    \u00b7    ' },
     gain: { press: 40, big: 280, blow: 25, worth: 10 }, begin: { level: 12, progress: 480 }          // progress in thousandths of the way to the next level; worth: points of experience for one of them, made up
   },
 
+  // Health and fatigue: a name, a small number and a bar on a plate of its own, as in the HUD of the game. The colours are the rows of the bars of the original (arts 463 to 466), the same in both themes.
+  vitals: { x: 40, y: 634, width: 256, height: 26, gap: 4, pad: 12, text: 15, number: 14, textAt: 9.5, bar: { at: 17.5, side: 8, height: 5, edge: 'brass', edgeWidth: 0.8, edgeOpacity: 0.6 },
+    health: { name: 'Health', now: 22, full: 30, ...PadPrototype.bars.health },
+    fatigue: { name: 'Fatigue', now: 31, full: 36, ...PadPrototype.bars.fatigue } },
+
   clock: { day: 'Day 1', time: '15:00', date: '1/1/1885', between: '    \u00b7    ', right: 1240, y: 20, height: 34, text: 18, pad: 16 },   // the date as the clock's tip and the saves write it: no zeros, the order of day and month is the system's
 
   points: {
-    most: 24,                      // lamps; they stand closer when the hero has more than ten points
+    most: 20,                      // lamps, as in the original; they stand closer when there are more than ten
+    colours: PadPrototype.points,       // of the words' lines in 39 and of the running lamps: green of art 295, orange of 296 (its middle is #ac4b13, here lit), red of 315
+    others: { lamps: 20, step: 100, apart: 7, word: 'acts' },                    // another's turn: three green lamps run along the row, a step every 100 ms, a lap of 2 s; only in full motion
     38: { name: 'Reserve lamps', motion: { enter: 90, change: 60, exit: 50, easing: 'out', accent: 'the lamps light; on a change those that will be taken go down to their thread' },
-      width: 256, height: 72, margin: 16, step: 22.8, lampWidth: 20, lampHeight: 30, textAt: 19, text: 18, rest: 18.5, lampsAt: 32,
-      planned: { body: 0.14, thread: 'M10 8L13.4 11L6.6 14L13.4 17L6.6 20L10 23', glow: 'tint', glowWidth: 5, glowOpacity: 0.38, colour: 'gold', width: 1.5, opacity: 0.85 },   // what the step or blow will take: a dim lamp, its thread still glows
+      width: 256, height: 68, margin: 16, step: 22.8, lampWidth: 20, lampHeight: 30, textAt: 17, text: 18, rest: 18.5, lampsAt: 30,
+      // left: full and green; planned, what the step or blow will take: a dim orange lamp, its thread glows; missing, what the plan costs more than there is: only the outline, red; spent: dark
+      pictures: { off: 'lamp.off', left: 'lamp.left', leftHalo: 'lamp.left.halo', planned: 'lamp.plan', missing: 'lamp.short', missingHalo: 'lamp.short.halo', room: 12 }, leftHaloOpacity: 0.55, missingHaloOpacity: 0.75,
+      thread: { path: 'M10 8L13.4 11L6.6 14L13.4 17L6.6 20L10 23', glow: '#e0661a', glowWidth: 5, glowOpacity: 0.55, colour: '#ffa552', width: 1.6, opacity: 1 },
       spent: { wood: 0.68, glass: 0.50 },   // opacity of a lamp that is out; no thread, no light
+      group: 5, groupGap: 6, groupFrom: 11,                     // from so many lamps on they stand in groups of five, as in the original
       glowFrom: 0.35 },
     39: { name: 'Adding machine', motion: { enter: 80, change: 70, exit: 50, easing: 'out', accent: 'the window lights; on a change a gleam rolls through it' },
-      width: 254, height: 60, window: [156, 6, 90, 48], windowDark: '#080805', windowOpacity: 0.62, number: 27, rest: 26, gleam: 'lit', gleamOpacity: 0.5, lightFrom: 0.5 }
+      width: 254, height: 60, window: [156, 6, 90, 48], windowDark: '#080805', windowOpacity: 0.62, number: 27, rest: 26, short: 21, underline: 2.4, gleamOpacity: 0.35, lightFrom: 0.5, tick: { at: 42, width: 6, height: 9, off: '#2b2018' } }
   },
 
   // Two styles in one place. `reach` goes down to `rest` in the cells of the other mark and keeps its outer edge.

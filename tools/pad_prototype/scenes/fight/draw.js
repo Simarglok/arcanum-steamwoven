@@ -540,8 +540,8 @@ class Draw {
     this.fog(c, x, y, D.lightX, D.lightY, D.light, D.lightOpacity * (1 + D.changeLight * glow)); const q = { ...k, scale: s }, fx = x - (b[0] + b[2]) / 2 / k.scale * s, fy = y - (b[1] + b[3]) / 2 / k.scale * s, flip = S.people[who].flip;
     this.sprite(c, this.silhouette(k, D.back), q, flip ? 2 * x - fx : fx, fy, D.backOpacity, flip); this.sprite(c, this.art[k.picture], q, flip ? 2 * x - fx : fx, fy, D.sprite, flip); if (dev < 1) this.sprite(c, this.silhouette(k, 'ink'), q, flip ? 2 * x - fx : fx, fy, 1 - dev, flip);
   }
-  head(c, x, y, w, name, right, col) { const Q = T.plate; this.text(c, name, x + Q.pad, y + Q.nameAt, Q.name, 'lit', 560); if (right) this.text(c, right, x + w - Q.pad, y + Q.nameAt, Q.name, col, 700, 'right'); this.line(c, x + Q.pad, y + Q.ruleAt, x + w - Q.pad, y + Q.ruleAt, Q.rule, 1, Q.ruleOpacity); }
-  act(c, x, y, w, word, right, col = 'gold', can = true) { this.group(c, can ? 1 : .45, () => this.key(c, x + T.plate.keyAt, y + T.plate.actAt, 'A')); this.text(c, word, x + T.plate.wordAt, y + T.plate.actAt, T.plate.line, 'cream', 700); if (right) this.text(c, right, x + w - T.plate.pad, y + T.plate.actAt, T.plate.chance, col, 750, 'right'); }
+  head(c, x, y, w, name, right, col) { const Q = T.plate; this.text(c, name, x + Q.pad, y + Q.nameAt, Q.name, 'cream', 560); if (right) this.text(c, right, x + w - Q.pad, y + Q.nameAt, Q.name, col, 700, 'right'); this.line(c, x + Q.pad, y + Q.ruleAt, x + w - Q.pad, y + Q.ruleAt, Q.rule, 1, Q.ruleOpacity); }
+  act(c, x, y, w, word, right, col = 'cream', can = true) { this.group(c, can ? 1 : .45, () => this.key(c, x + T.plate.keyAt, y + T.plate.actAt, 'A')); this.text(c, word, x + T.plate.wordAt, y + T.plate.actAt, T.plate.line, 'cream', 700); if (right) this.text(c, right, x + w - T.plate.pad, y + T.plate.actAt, T.plate.chance, col, 750, 'right'); }
   plates(c) {
     const s = this.snap, W = T.words, Q = T.plate, taken = this.boxes(), st = num(this.st.target), pic = T.target[27].picture.width, hx = pos(...s.cells.hero)[0];
     if (s.target && !s.target.quiet) {
@@ -570,7 +570,7 @@ class Draw {
     if (s.way) {
       const w = s.way, z = this.wayPlate(w, w.short ? w.paid : w.cells.length - 1), show = (at, str, col) => { this.plate(c, at[0], at[1], at[2], Q.price); this.text(c, str, at[0] + at[2] / 2, at[1] + Q.price / 2 + .5, 18, col, 680, 'center'); };
       const own = z.list[this.waySide()], first = this.place([own], [...taken]), stop = first.score - own[4] <= Q.keepSide ? first : this.place(z.list, [...taken]), pad = Q.priceGap - 4;
-      if (w.paid) { taken.push([stop[0] - pad, stop[1] - pad, stop[2] + 2 * pad, Q.price + 2 * pad, 8]); show(stop, z.say, 'gold'); }
+      if (w.paid) { taken.push([stop[0] - pad, stop[1] - pad, stop[2] + 2 * pad, Q.price + 2 * pad, 8]); show(stop, z.say, 'cream'); }
       if (w.short) { const say = `${w.cost} AP  \u00b7  ${w.short} short`, [x, y] = pos(...w.cells[w.cells.length - 1]), q = this.wayPlate(w, w.cells.length - 1, say), n = q.list[0][2], low = stop[1] + Q.price + Q.priceGap, high = stop[1] - Q.price - Q.priceGap;
         show(this.place([...q.list, ...(w.paid ? [[x + 34, low, n, Q.price, 10], [x - n / 2, low, n, Q.price, 30], [x + 34, high, n, Q.price, 50], [x - 34 - n, high, n, Q.price, 60], [x - n / 2, high, n, Q.price, 70]] : [])], taken), say, W.short); }
     }
@@ -592,62 +592,99 @@ class Draw {
           const a = x + Q.at + Q.size + Q.gap, y = D.y + D.lampAt; this.face(c, x + Q.at, D.y + Q.at, Q.size, k.who[0], glow); c.drawImage(this.art[this.theme + '.lamp.off'], a, y, D.lampWidth, D.lampHeight); this.group(c, mix(D.lampFrom, 1, lamp), () => c.drawImage(this.art[this.theme + '.lamp'], a, y, D.lampWidth, D.lampHeight));
           this.line(c, a + 1, D.y + D.lineAt, x + w[0] - D.pad, D.y + D.lineAt, 'gold', D.line, mix(D.lampFrom, 1, lamp)); this.text(c, q, a + D.lampWidth + 7, D.y + D.firstTextAt, D.text, 'gold', 750);
         } else {
-          this.text(c, i + 1 + '', x + D.pad, D.y + D.textAt, D.text, 'gold', 560); const a = x + D.pad + Z.number; if (!few) this.face(c, a, D.y + Z.at, Z.size, k.who[i]); this.text(c, q, a + (few ? 4 : Z.size + Z.gap), D.y + D.textAt, D.text, 'cream', 560);
+          this.text(c, i + 1 + '', x + D.pad, D.y + D.textAt, D.text, 'dim', 560); const a = x + D.pad + Z.number; if (!few) this.face(c, a, D.y + Z.at, Z.size, k.who[i]); this.text(c, q, a + (few ? 4 : Z.size + Z.gap), D.y + D.textAt, D.text, 'cream', 560);
         }
         x += w[i] + D.gap;
       });
     } else {
       this.edgeBoxes.push([D.x - 6, D.y - 6, D.width + 12, D.height + 12]); if (dry) return; const y = D.y, r = D.x + D.width - 14;
       this.plate(c, D.x, y + moved * D.rise, D.width, D.height); this.group(c, D.lightOpacity * mix(D.lightFrom, 1, lamp), () => { c.fillStyle = this.col(D.light); c.fillRect(D.x + 5, y + 5 + moved * D.rise, D.width - 10, D.rule - 7); });
-      this.face(c, D.x + Q.at, y + Q.at, Q.size, k.who[0], glow); this.text(c, mine ? 'You' : k.names[0], D.x + Q.at + Q.size + Q.gap, y + D.rows[0] - D.nameUp, D.firstText, 'gold', 760); this.text(c, 'Now', D.x + Q.at + Q.size + Q.gap, y + D.rows[0] + D.nowDown, D.text - 1, 'lit', 600);
+      this.face(c, D.x + Q.at, y + Q.at, Q.size, k.who[0], glow); this.text(c, mine ? 'You' : k.names[0], D.x + Q.at + Q.size + Q.gap, y + D.rows[0] - D.nameUp, D.firstText, 'gold', 760); this.text(c, 'Now', D.x + Q.at + Q.size + Q.gap, y + D.rows[0] + D.nowDown, D.text - 1, 'cream', 600);
       this.line(c, D.x + 12, y + D.rule, D.x + D.width - 12, y + D.rule, 'brass', 1);
-      [1, 2, 3].forEach(i => { this.text(c, i === 1 ? 'Next' : i + 1 + '', D.x + 14, y + D.rows[i], D.text - 1, 'gold', 600); if (!few) this.face(c, r - Z.size, y + D.rows[i] - Z.size / 2, Z.size, k.who[i]); this.text(c, k.names[i], r - (few ? 0 : Z.size + Z.gap), y + D.rows[i], D.text, 'cream', 600, 'right'); });
+      [1, 2, 3].forEach(i => { this.text(c, i === 1 ? 'Next' : i + 1 + '', D.x + 14, y + D.rows[i], D.text - 1, 'dim', 600); if (!few) this.face(c, r - Z.size, y + D.rows[i] - Z.size / 2, Z.size, k.who[i]); this.text(c, k.names[i], r - (few ? 0 : Z.size + Z.gap), y + D.rows[i], D.text, 'cream', 600, 'right'); });
     }
   }
+  // Where the lamps of the points stand: closer when there are many, and then in groups of five.
+  row(D, all) { const P = T.points, L = P[38], gap = all >= L.groupFrom ? L.groupGap : 0, room = D.width - 2 * L.margin + 3 - gap * (Math.ceil(all / L.group) - 1), step = Math.min(L.step, room / all); return { at: j => L.margin + j * step + gap * Math.floor(j / L.group), thin: Math.min(1, step / L.step) }; }
+  // The lamps that run while another one acts: three of twenty, seven apart.
+  running() { const O = T.points.others, i = this.motion === 'full' ? Math.floor(this.t / O.step) % O.lamps : 0; return [i, (i + O.apart) % O.lamps, (i - O.apart + O.lamps) % O.lamps]; }
   points(c, dry) {
-    const n = num(this.st.points), D = T.points[n], x = 40, low = 658, y = low - 12 - D.height; this.edgeBoxes.push([x - 6, low - 4, 268, 40]); const o = this.open('points', D); this.edgeBoxes.push([x - 6, y - 6, D.width + 12, D.height + 12]); if (dry || !o) return;
-    const [k, p, alpha] = o, before = p.track.before, sum = k.items.length ? k.items.map(i => i.join('  ')).join('   ') : 'Action points', fade = p.change < 1 ? 1 - p.change : 0;
+    const n = num(this.st.points), P = T.points, D = P[n], V = T.vitals, x = V.x, y = V.y - 6 - D.height; this.edgeBoxes.push([x - 6, V.y - 4, V.width + 12, 2 * V.height + V.gap + 8]); const o = this.open('points', D); this.edgeBoxes.push([x - 6, y - 6, D.width + 12, D.height + 12]); if (dry || !o) return;
+    const [k, p, alpha] = o, was = p.track.before, before = was && !was.other ? was : null, fade = p.change < 1 ? 1 - p.change : 0, W = T.words;
+    const sum = k.other ? k.other + ' ' + P.others.word : k.items.length ? k.items.map(i => i.join('  ')).join('   ') : 'Action points', rest = k.other ? '' : k.missing ? k.missing + ' AP short' : k.left + ' AP left', restCol = k.missing ? W.short : 'cream';
     this.group(c, alpha, () => {
       this.plate(c, x, y, D.width, D.height);
       if (n === 38) {
-        this.text(c, sum, x + 15, y + D.textAt, D.text, 'cream', 600); this.text(c, k.left + ' AP left', x + D.width - 15, y + D.textAt, D.rest, 'gold', 740, 'right');
-        const all = Math.min(k.most, T.points.most), step = Math.min(D.step, (D.width - 2 * D.margin + 3) / all), thin = Math.min(1, step / D.step); // the free places are shown too
+        const N = D.pictures, X = D.thread, lw = D.lampWidth, lh = D.lampHeight, all = k.other ? P.others.lamps : Math.min(Math.max(k.most, k.have + k.missing), P.most), { at, thin } = this.row(D, all), run = k.other ? this.running() : [];
+        this.text(c, sum, x + 15, y + D.textAt, D.text, 'cream', 600); if (rest) this.text(c, rest, x + D.width - 15, y + D.textAt, D.rest, restCol, 740, 'right');
+        const y0 = y + D.lampsAt, lamp = (q, j) => c.drawImage(this.art[this.theme + '.' + q], x + at(j), y0, lw * thin, lh), halo = (q, j, a) => { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= a; c.drawImage(this.art[this.theme + '.' + q], x + at(j) - N.room * thin, y0 - N.room, (lw + 2 * N.room) * thin, lh + 2 * N.room); c.restore(); };
+        const on = mix(D.glowFrom, 1, p.on), lit = (j, a) => { this.group(c, a, () => lamp(N.left, j)); halo(N.leftHalo, j, D.leftHaloOpacity * a); };
         for (let j = 0; j < all; j++) {
-          const a = x + D.margin + j * step, y0 = y + D.lampsAt, lamp = q => c.drawImage(this.art[this.theme + q], a, y0, D.lampWidth * thin, D.lampHeight), lit = j < k.left, will = !lit && j < k.have, N = D.planned;
-          this.group(c, lit || will ? 1 : D.spent[this.theme], () => lamp('.lamp.off'));
-          if (lit) this.group(c, mix(D.glowFrom, 1, p.on), () => lamp('.lamp'));
+          const full = k.other ? run.includes(j) : j < k.left, will = !k.other && !full && j < k.have, short = !k.other && j >= k.have && j < k.have + k.missing;
+          if (short) { this.group(c, on, () => lamp(N.missing, j)); halo(N.missingHalo, j, D.missingHaloOpacity * on); continue; }
+          this.group(c, full || will ? 1 : D.spent[this.theme], () => lamp(N.off, j));
+          if (full) lit(j, on);
           else {
-            if (will) { this.group(c, N.body, () => lamp('.lamp')); this.at(c, a, y0, () => { this.stroke(c, N.thread, N.glow, N.glowWidth, N.glowOpacity); this.stroke(c, N.thread, N.colour, N.width, N.opacity); }, thin, 1); }
-            if (fade && before && j < before.left) this.group(c, fade, () => lamp('.lamp'));
+            if (will) { lamp(N.planned, j); this.at(c, x + at(j), y0, () => { this.stroke(c, X.path, X.glow, X.glowWidth, X.glowOpacity); this.stroke(c, X.path, X.colour, X.width, X.opacity); }, thin, 1); }
+            if (fade && before && j < before.left) lit(j, fade);
           }
         }
+      } else if (k.other) {
+        this.text(c, sum, x + D.width / 2, y + 22, 18, 'cream', 600, 'center'); const K = D.tick, { at } = this.row(D, P.others.lamps), run = this.running();
+        for (let j = 0; j < P.others.lamps; j++) { c.fillStyle = run.includes(j) ? P.colours.left : K.off; c.fillRect(x + at(j), y + K.at, K.width, K.height); }
       } else {
-        const [wx, wy, ww, wh] = D.window, X = x + wx, Y = y + wy; this.text(c, k.have + '', x + 30, y + 30, D.number, 'cream', 700, 'center'); this.line(c, x + 52, y + 10, x + 52, y + 50, 'brass', 1);
-        const two = k.items.length > 1; if (k.items.length) k.items.forEach((i, j) => this.text(c, `\u2212${i[1]} ${i[0].toLowerCase()}`, x + 66, y + (two ? 19 + 22 * j : 30), two ? 16.5 : 19, 'lit', 580)); else this.text(c, 'points', x + 66, y + 30, 18, 'dim', 560);
+        const [wx, wy, ww, wh] = D.window, X = x + wx, Y = y + wy, light = k.missing ? P.colours.missing : P.colours.left, out = !k.missing && !k.left; this.text(c, k.have + '', x + 30, y + 30, D.number, 'cream', 700, 'center'); this.line(c, x + 52, y + 10, x + 52, y + 50, 'brass', 1);
+        const two = k.items.length > 1; if (k.items.length) k.items.forEach((i, j) => { const say = `\u2212${i[1]} ${i[0].toLowerCase()}`, size = two ? 16.5 : 19, b = y + (two ? 18 + 23 * j : 28); this.text(c, say, x + 66, b, size, 'cream', 580); this.line(c, x + 67, b + size * .62, x + 65 + this.wide(c, say, size, 580), b + size * .62, P.colours.planned, D.underline * .75); }); else this.text(c, 'points', x + 66, y + 30, 18, 'dim', 560);
         this.group(c, D.windowOpacity, () => { c.fillStyle = D.windowDark; c.fillRect(X, Y, ww, wh); }); const g = mix(D.lightFrom, 1, p.on);
-        if (fade) { c.save(); c.beginPath(); c.rect(X, Y, ww, wh); c.clip(); const q = Y + wh * (1 - fade), gr = c.createLinearGradient(0, q - 16, 0, q + 16), col = this.col(D.gleam); gr.addColorStop(0, rgba(col, 0)); gr.addColorStop(.5, rgba(col, D.gleamOpacity)); gr.addColorStop(1, rgba(col, 0)); c.fillStyle = gr; c.fillRect(X, q - 16, ww, 32); c.restore(); }
-        this.line(c, X + 2, Y + wh, X + ww - 2, Y + wh, 'brass', 1.3); this.line(c, X + 2, Y, X + ww - 2, Y, '#050504', 2); for (let j = 0; j < 5; j++) for (const q of [7, ww - 10]) this.line(c, X + q, Y + 15 + 4 * j, X + q + 3, Y + 15 + 4 * j, 'brass', 1.2); this.line(c, X - 1, y + 8, X - 1, y + 52, 'brass', 1);
-        this.group(c, g, () => this.text(c, k.left + ' AP', X + ww / 2, y + 30, D.rest, 'gold', 740, 'center'));
+        if (fade) { c.save(); c.beginPath(); c.rect(X, Y, ww, wh); c.clip(); const q = Y + wh * (1 - fade), gr = c.createLinearGradient(0, q - 16, 0, q + 16); gr.addColorStop(0, rgba(light, 0)); gr.addColorStop(.5, rgba(light, D.gleamOpacity)); gr.addColorStop(1, rgba(light, 0)); c.fillStyle = gr; c.fillRect(X, q - 16, ww, 32); c.restore(); }
+        this.line(c, X + 2, Y, X + ww - 2, Y, '#050504', 2); for (let j = 0; j < 5; j++) for (const q of [7, ww - 10]) this.line(c, X + q, Y + 15 + 4 * j, X + q + 3, Y + 15 + 4 * j, 'brass', 1.2); this.line(c, X - 1, y + 8, X - 1, y + 52, 'brass', 1);
+        this.group(c, g, () => { if (out) this.line(c, X + 4, Y + wh - 1, X + ww - 4, Y + wh - 1, D.tick.off, D.underline); else this.fog(c, X + ww / 2, Y + wh, ww / 2, 9, light, .45); out ? 0 : k.missing ? this.line(c, X + 4, Y + wh - 1, X + ww - 4, Y + wh - 1, light, D.underline, 1, [5, 6]) : this.line(c, X + 4, Y + wh - 1, X + ww - 4, Y + wh - 1, light, D.underline); this.text(c, k.missing ? k.missing + ' short' : k.left + ' AP', X + ww / 2, y + 29, k.missing ? D.short : D.rest, restCol, 740, 'center'); });
       }
     });
   }
+  // Health and fatigue: a plate for each, the name, a small number, the bar.
+  vitals(c) {
+    const V = T.vitals, B = V.bar; [V.health, V.fatigue].forEach((q, i) => {
+      const y = V.y + i * (V.height + V.gap), X = V.x + B.side, w = V.width - 2 * B.side, Y = y + B.at, fill = (l, n) => { const g = c.createLinearGradient(0, Y, 0, Y + B.height); l.forEach((s, j) => g.addColorStop(j / (l.length - 1), s)); c.fillStyle = g; c.fillRect(X, Y, n, B.height); };
+      this.plate(c, V.x, y, V.width, V.height); this.text(c, q.name, V.x + V.pad, y + V.textAt, V.text, 'cream', 600); this.text(c, `${q.now} of ${q.full}`, V.x + V.width - V.pad, y + V.textAt, V.number, 'cream', 560, 'right');
+      c.save(); fill(q.trough, w); fill(q.rows, w * clamp(q.now / q.full)); c.globalAlpha *= B.edgeOpacity; c.strokeStyle = this.col(B.edge); c.lineWidth = B.edgeWidth; c.strokeRect(X - .5, Y - .5, w + 1, B.height + 1); c.restore();
+    });
+  }
   edge(c) {
-    const s = this.snap, x = 40; this.plate(c, x, 658, 256, 32); this.text(c, 'Health   30 / 30    \u00b7    Fatigue   36', x + 128, 674.5, 17, 'cream', 600, 'center');
+    const s = this.snap; this.vitals(c);
     const K = T.clock, when = [K.day, K.time, K.date].join(K.between), n = Math.ceil(this.wide(c, when, K.text, 600)) + 2 * K.pad; this.plate(c, K.right - n, K.y, n, K.height); this.text(c, when, K.right - n / 2, K.y + K.height / 2 + .5, K.text, 'cream', 600, 'center'); this.edgeBoxes.push([K.right - n - 6, K.y - 6, n + 12, K.height + 12]);
     const row = s.order.who[0] !== 'hero' ? [] : [...(s.word ? [['A', s.word, s.can]] : []), ['B', 'Cancel', s.command !== 'none'], ['RB', 'Next foe', true], ['Y', 'End turn', true]]; let w = row.map(q => Math.ceil(this.wide(c, q[1], 17)) + 56), a = 1240 - w.reduce((p, q) => p + q + 5, -5);
     this.edgeBoxes.push([a - 4, 652, 1244 - a, 46]); row.forEach(([k, q, can], i) => { this.plate(c, a, 655, w[i], 36); this.group(c, can ? 1 : .45, () => { this.key(c, a + 24, 673, k); this.text(c, q, a + 46, 673.5, 17, 'cream', 600); }); a += w[i] + 5; });
     this.strip(c);
   }
+  // How bright a burning lamp is, about 1, and how a new one blinks before it catches. Times in milliseconds.
+  flicker(i) {
+    const F = T.experience.flicker, [a, b, m, n] = F.turns, t = this.t % F.loop; let q = 0; for (let k = 0; k < 5; k++) q += Math.sin(TAU * (t * (a + b * k + m * i % n) / F.loop % 1) + i * 1.9 + k * 2.3);
+    const s = (t + i * F.apart + 10700) % F.dipEvery - F.dipEvery / 2; return 1 + F.tremble * q - F.dip * Math.exp(-s * s / (F.dipWidth * F.dipWidth));
+  }
+  struck(ms) {
+    const K = T.experience.strike; if (ms === undefined || ms >= K.time) return 1; if (ms < 0) return 0; let q = 0; for (const [at, dies, bright] of K.blinks) if (ms >= at) q = Math.max(q, bright * Math.exp((at - ms) / dies));
+    if (ms > K.catches) { const w = (ms - K.catches) / (K.time - K.catches); q = Math.max(q, 1 - (1 - w) ** 4 + K.over * Math.sin(Math.PI * w) * (1 - w)); } return q * K.power + Math.min(ms / 120, 1) * (1 - K.power);
+  }
   strip(c) {
-    const D = T.experience, N = D.line, q = S.strip(this.xp, this.t, this.motion === 'full'), pic = (n, i) => c.drawImage(this.art[this.theme + n], D.x + i * D.step, D.y, D.width, D.height);
-    const burn = ms => { if (ms === undefined) return 1; const L = D.strike.steps; if (ms <= 0) return 0; for (let i = 1; i < L.length; i++) if (ms < L[i][0]) return mix(L[i - 1][1], L[i][1], (ms - L[i - 1][0]) / (L[i][0] - L[i - 1][0])); return 1; };
-    for (let i = 0; i < D.lamps; i++) { pic('.long.off', i); if (i < q.lamps) this.group(c, burn(q.struck[i]), () => pic('.long', i)); }
-    const end = N.x + N.width * q.line / 100; this.line(c, N.x, N.y, N.x + N.width, N.y, N.edge, N.grooveWidth + 2 * N.edgeWidth, N.edgeOpacity); this.line(c, N.x, N.y, N.x + N.width, N.y, N.groove, N.grooveWidth);
-    if (q.line > 0) { this.line(c, N.x, N.y, end, N.y, N.colour, N.lineWidth); if (q.grows) { this.line(c, Math.max(N.x, end - N.head), N.y, end, N.y, N.shine, N.lineWidth, N.headOpacity); this.fog(c, end, N.y, 12, 7, N.shine, N.headOpacity); } }
-    if (this.motion === 'full' && q.sinceEnd < D.spark.time) this.fog(c, N.x + N.width, N.y, D.spark.radius, D.spark.radius / 2, N.shine, D.spark.opacity * (1 - q.sinceEnd / D.spark.time));
+    const D = T.experience, N = D.line, U = D.current, G = D.pictures, full = this.motion === 'full', q = S.strip(this.xp, this.t, full), L = S.hash, art = n => this.art[this.theme + '.' + n], pic = (n, i, r = 0) => c.drawImage(art(n), D.x + i * D.step - r, D.y - r, D.width + 2 * r, D.height + 2 * r);
+    const add = f => { c.save(); c.globalCompositeOperation = 'lighter'; f(); c.restore(); }, soft = (x, y, rx, ry, col, a) => this.fog(c, x, y, rx, ry, col, a), bit = (x, y, a) => { c.globalAlpha = clamp(a); c.fillStyle = U.sparkColour; c.fillRect(x - U.sparkSize / 2, y - U.sparkSize / 2, U.sparkSize, U.sparkSize); };
+    for (let i = 0; i < D.lamps; i++) { pic(G.off, i); if (i >= q.lamps) continue; const b = full ? this.struck(q.struck[i]) * this.flicker(i) : 1; this.group(c, Math.min(b, 1), () => pic(G.lit, i)); add(() => { c.globalAlpha = Math.min(1, D.haloOpacity * b); pic(G.halo, i, G.room); if (b > 1) { c.globalAlpha = (b - 1) * D.over; pic(G.lit, i); } }); }
+    const end = N.x + N.width * q.line / 100, y = N.y; this.line(c, N.x, y, N.x + N.width, y, N.edge, N.grooveWidth + 2 * N.edgeWidth, N.edgeOpacity); this.line(c, N.x, y, N.x + N.width, y, N.groove, N.grooveWidth);
+    if (q.line > 0) { for (const [col, w, off] of N.rows) { c.fillStyle = col; c.fillRect(N.x, y + off - w / 2, end - N.x, w); } }
+    if (full) add(() => {
+      if (q.line > 0) {
+        const g = q.grows ? 1 : 0, way = end - N.x + 2 * U.room; c.save(); c.beginPath(); c.rect(N.x, y - 12, end - N.x, 24); c.clip(); c.globalAlpha = U.rest + U.growing * g; c.fillStyle = N.glow; c.fillRect(N.x, y - U.glowHeight / 2, end - N.x, U.glowHeight); c.globalAlpha = 1;
+        for (const half of [0, .5]) { const x = N.x - U.room + (this.t / U.every + half) % 1 * way; soft(x, y, U.reach * 1.6, U.glowHeight, N.glow, U.glowOpacity); soft(x, y, U.reach * 1.6, 2.2, U.core, U.coreOpacity); } c.restore();
+        const r = g ? U.tipGrows : U.tipRadius; soft(end, y, r, r * .6, U.tip, g ? U.tipGrowsOpacity : U.tipOpacity + U.tipBeat * Math.sin(TAU * (this.t / U.tipEvery % 1)));
+        if (g) for (let i = 0; i < U.sparks; i++) { const life = this.t / U.sparkTime + i / U.sparks, n = Math.floor(life), a = life - n; bit(end - 3 - U.sparkFar * a * L(n, i), Math.min(y + 4, y + (L(n, i + 9) - .8) * 16 * a + 7 * a * a), 1 - a); }
+      }
+      const K = D.spark, ms = q.sinceEnd, x = N.x + N.width; if (ms < K.time) soft(x, y, K.radius, K.radius / 2, U.tip, K.opacity * (1 - ms / K.time));
+      if (ms < K.flies) for (let i = 0; i < K.sparks; i++) { const a = mix(-3, .1, L(i, 3)), far = mix(K.far[0], K.far[1], L(i, 5)) * (1 - Math.exp(-ms / 200)), s = ms / 1000; bit(x + far * Math.cos(a), y + far * Math.sin(a) * .8 + K.falls * s * s, 1 - ms / K.flies); }
+    });
     const M = D.levelNote, say = [], left = ms => this.motion === 'off' ? 1 : clamp((M.time - ms) / M.fade); let a = 0;
     if (q.sinceLevel < M.time) { say.push(`${M.word}:  ${q.level}`); a = left(q.sinceLevel); } if (q.sum && q.sinceSum < M.time) { say.push(`${M.award}  +${q.sum * D.gain.worth}`); a = Math.max(a, left(q.sinceSum)); }
-    if (a) { const text = say.join(M.between), w = Math.ceil(this.wide(c, text, 18, 740)) + 28; this.group(c, a, () => { this.plate(c, M.x, M.y, w, M.height); this.text(c, text, M.x + w / 2, M.y + M.height / 2 + .5, 18, 'gold', 740, 'center'); }); this.edgeBoxes.push([M.x - 6, M.y - 6, w + 12, M.height + 12]); }
+    if (a) { const text = say.join(M.between), w = Math.ceil(this.wide(c, text, 18, 740)) + 28; this.group(c, a, () => { this.plate(c, M.x, M.y, w, M.height); this.text(c, text, M.x + w / 2, M.y + M.height / 2 + .5, 18, 'cream', 740, 'center'); }); this.edgeBoxes.push([M.x - 6, M.y - 6, w + 12, M.height + 12]); }
   }
 
   // ======================================================== a frame
