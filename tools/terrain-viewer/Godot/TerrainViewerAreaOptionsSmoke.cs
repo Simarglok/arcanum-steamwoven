@@ -246,8 +246,8 @@ public partial class ViewerToolsApp
                 && _gameSettingsStore?.Load().Prompts == Arcanum.Input.PromptStyle.PlayStation, "the prompt style changed and is saved: " + Controls()[1]);
             // The page Gamepad: a size of the text changes at once and is saved.
             Key(Godot.Key.P, 'p');
-            Require(_mainMenu!.Page == AreaOptionsPage.Gamepad && Controls().SequenceEqual(["Pad Text: 100 %", "Pad Margin: Screen", "Walk and Run: By tilt", "Answers Wait: 1/4 second", "Near Slots: Always", "Stick Walks: 8 directions"]),
-                "the page Gamepad holds its six lines: " + string.Join("|", Controls()));
+            Require(_mainMenu!.Page == AreaOptionsPage.Gamepad && Controls().SequenceEqual(["Pad Text: 100 %", "Pad Margin: Screen", "Walk and Run: By tilt", "Answers Wait: 1/4 second", "Near Slots: Always", "Empty Slots: Briefly", "Stick Walks: 8 directions"]),
+                "the page Gamepad holds its seven lines: " + string.Join("|", Controls()));
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_OPTIONS_CAPTURE") is { Length: > 0 } gamepadCapture)
             {
                 await Frames(2);

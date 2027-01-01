@@ -6,13 +6,14 @@ the owner's checkout or working tree), and from there runs the commit's own comm
 solution's restore, build and tests through the launch queue, the dat probe and oracle self-tests, the tools/local_dev
 unit tests, docs_check, the headless smoke self-test and the quest and dialog checks on the installed data, ARC-DEV-5365), the complete map smoke
 run (`./arcanum smoke complete`), the universal ARC-DEV-015 export gates in a second fresh worktree (ARC-DEV-3648: gates
-only, nothing registered; ARC-DEV-3805: a gate that fails while the owner played is not held against the commit), then `./arcanum package mac` and `win` of that same commit, each told the chain's result
+only, nothing registered; ARC-DEV-3805: a gate that fails while the owner played is not held against the commit), then `./arcanum package mac`, `win` and, after them, `linux` of that same commit, each told the chain's result
 for its BUILD.txt. The profiling package is not built here: after packaging, a WARNING line says when it holds
 neither that commit nor a later one (ARC-DEV-3478). Owner decision 2026-10-29: any failure blocks the packages; a failed check, smoke or export gate ends the day
 with no package and the report names each failed step with its run log and first error, so a fix thread can start; the
 package is built by the first day after the fix. ARC-DEV-2224 (owner 2026-11-15): the smoke runs even when the root checks
 failed or timed out (a red or slow check hid a day of smoke); both results are reported, the timeout of a step with its
-cause (queue wait or run time), and either one still blocks the packages. ARC-DEV-6398: once both packages are installed,
+cause (queue wait or run time), and either one still blocks the packages. ARC-DEV-6398: once the packages for macOS and Windows are installed (ARC-DEV-7041: the one for
+Linux may fail, be stopped by its time limit or be missing; the report warns and the others go out),
 `./arcanum release --daily` publishes them on GitHub; a publication that failed is tried again by the next run, whatever that run builds. The report and each step's whole output go to
 artifacts/packages/logs/daily/ in the main checkout;
 nothing else under artifacts/packages is written here (the packages' bug reports are never touched). ARC-DEV-3739: a
@@ -76,6 +77,7 @@ DAILY_RAN = re.compile(r"^map-smoke PASS\b", re.MULTILINE)  # BUILD.txt of a pac
 CONTEXT_LINES = 8  # of a failed step's first error (or of its last lines) in the report; its headers are always kept
 HEADERS = ("FAIL exit=", "first error at line", "last error (line", "no error line found", "the command printed nothing")
 FAILED_COMMIT = "failed commit "  # the report line of a commit that failed its checks or smoke (not a stop or a package)
+EXTRA_PACKAGE_MINUTES = 120.0  # ARC-DEV-7041: with its wait in the queue; a package that hangs must not hold the release of the others
 RELEASE_MINUTES = 120.0  # ARC-DEV-6398: the check of both packages and their upload
 PASS, FAIL = 0, 1
 
@@ -283,7 +285,8 @@ def keep_evidence(gates: Path, kept: Path) -> bool:
 
 def package_step(platform: str, commit: str, map_smoke: str) -> Step:
     return Step(f"package-{platform}", ("./arcanum", "package", platform, "--ref", commit, "--no-fetch", "--map-smoke", map_smoke,
-                                        "--hold-while-playing"))  # ARC-DEV-3949
+                                        "--hold-while-playing"),  # ARC-DEV-3949
+                minutes=EXTRA_PACKAGE_MINUTES if platform in package.EXTRAS else None)
 
 
 def release_step() -> Step:
@@ -461,7 +464,7 @@ class Daily:
     def publish(self, cwd: Path | None = None) -> bool:
         """ARC-DEV-6398: the release step, with its own result line in the report."""
         code, text = self.run(release_step(), cwd)
-        for line in [line for line in text.splitlines() if line.startswith(("RELEASE PASS", "RELEASE NOTHING"))][-1:]:
+        for line in [line for line in text.splitlines() if line.startswith(("RELEASE WARNING", "RELEASE PASS", "RELEASE NOTHING"))]:
             self.note(line)
         return code == 0
 
@@ -569,7 +572,7 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
         return PASS
     if dry_run:
         for step in [*check_steps(python), viewer_step(), data_step(), smoke_step(), export_step(Path("<new folder>"), Path("<temporary folder>")),
-                     *(package_step(key, commit, "<map smoke result>") for key in package.PLATFORMS), release_step(), data_report_step()]:
+                     *(package_step(key, commit, "<map smoke result>") for key in package.TARGETS), release_step(), data_report_step()]:
             print(f"{step.name} [{step.environment} environment] {smoke.shown(step.command)}")
         say(f"dry run: would check out {commit[:10]} into a fresh worktree and run the steps above there; logs and "
             f"report in {output / 'logs' / 'daily'}")
@@ -717,11 +720,18 @@ def daily(*, root: Path, output: Path, fetch: bool, force: bool, keep_work: bool
             day.note(f"RESULT SKIP owner is playing: package {', '.join(held)} not replaced"
                      + (f" (installed: {', '.join(packaged)})" if packaged else "")
                      + "; no result is recorded against the commit and the next daily builds it")
-        elif day.publish():
-            code = PASS
-            day.note(f"RESULT PASS packaged {commit[:10]} for {', '.join(packaged)}")
         else:
-            day.note(f"RESULT FAIL release failed: packaged {commit[:10]} for {', '.join(packaged)}, both installed; the next daily publishes them")
+            # ARC-DEV-7041: only now, so nothing of these packages can hold up or spoil the ones above.
+            built = [key for key in package.EXTRAS if run_queue.playing_state() is None and day.run(package_step(key, commit, line))[0] == 0]
+            without = [key for key in package.EXTRAS if key not in built]
+            if without:
+                day.note(f"WARNING no package {', '.join(without)} of this commit: the release goes out without it")
+            made = f"packaged {commit[:10]} for {', '.join([*packaged, *built])}" + (f", WITHOUT {', '.join(without)}" if without else "")
+            if day.publish():
+                code = PASS
+                day.note(f"RESULT PASS {made}")
+            else:
+                day.note(f"RESULT FAIL release failed: {made}; these are installed, and the next daily publishes them")
         return code
     except package.PackageError as error:
         day.note(f"RESULT {'STOPPED' if str(error).startswith('stopped by signal') else 'FAIL'} {error}")

@@ -157,11 +157,15 @@ ULMO is used: a quarter smaller than ULFO for a few seconds, and the app itself 
 ### The Linux package (ARC-DEV-7039)
 
 `./arcanum package linux` makes one archive for SteamOS 3 and other 64-bit Linux systems (owner request 2027-01-01). The code is `package.py` with
-[`linux_package.py`](../../tools/local_dev/linux_package.py) and [`elf_file.py`](../../tools/local_dev/elf_file.py). `./arcanum daily`, `./arcanum release` and `build.json` do not know it yet
-([#7041](https://github.com/Simarglok/arcanum-steamwoven/issues/7041)). The launcher finds the game there and can update itself as soon as a release names the package (ARC-DEV-7040, [what it reads](#what-the-launcher-reads-arc-dev-6399)).
+[`linux_package.py`](../../tools/local_dev/linux_package.py) and [`elf_file.py`](../../tools/local_dev/elf_file.py). `./arcanum daily` builds it after the two others and the release takes it along,
+but [a failure of it holds nothing back](#publishing-on-github-arc-dev-6398) (ARC-DEV-7041). The launcher finds the game there and updates itself from a release that names the package (ARC-DEV-7040, [what it reads](#what-the-launcher-reads-arc-dev-6399)).
 
-- **What is in it.** The folder `Arcanum Steamwoven` with `Arcanum Steamwoven.x86_64`, the `.pck`, the .NET folder `data_Arcanum.TerrainViewer_linuxbsd_x86_64`, `ffmpeg` (our own build for Linux), `licences`, `README.txt`
+- **What is in it.** The folder `Arcanum Steamwoven` with `Arcanum Steamwoven.x86_64`, the `.pck`, the .NET folder `data_Arcanum.TerrainViewer_linuxbsd_x86_64`, `ffmpeg` (our own build for Linux), `licences`, `install.sh`, `icon.png` (the repository's `icon.png`), `README.txt`
   (the marked part of [the player instruction](../player/alpha-build.md)) and `BUILD.txt`. Programs carry the executable bit in the archive whatever the building disk kept; every entry belongs to nobody in particular and has the commit's time.
+- **`install.sh`** ([`linux_install.sh`](../../tools/local_dev/linux_install.sh), ARC-DEV-7041; for players: [SteamOS](../player/steamos.md)) copies the folder into `~/Games/Arcanum Steamwoven` and writes
+  `arcanum-steamwoven.desktop` into `$XDG_DATA_HOME/applications`; it needs no root and refuses it. The new build is copied beside the old one first, then the entries are exchanged by renames, and a step that fails puts the old ones back.
+  `--remove` takes both away, with the launcher's `Arcanum Steamwoven previous build`. It moves and deletes only the names of its own list, so a file of the player stays; the package fails when that list is not
+  exactly what the folder holds. It never touches the user folder, and the program keeps its name in a folder that may be written, as the launcher's update needs. Tests run it with `sh` in a made-up home folder.
 - **Checks on the Mac.** The program, the pack's feature and the .NET folder; the [check of a published package](#publishing-on-github-arc-dev-6398) over the finished folder, so a file that is not on the list, one of the original game
   among them, makes no package; and every native file: x86-64, no newer C library than **glibc 2.31**, C++ library than GLIBCXX 3.4.28 (Steam Runtime 3 "sniper", which is Debian 11; SteamOS 3 is newer), and only libraries of every Linux system or of
   its own folder. The one exception is .NET's bridge to the LTTng tracer, which is loaded only when that tracing is switched on. `BUILD.txt` names the number of native files and the newest C library one asks for.
@@ -209,20 +213,21 @@ run itself uploads nothing; what is published, and when, is [below](#publishing-
 
 ## Publishing on GitHub (ARC-DEV-6398)
 
-The two installed player packages are published as one GitHub **prerelease** (owner decision 2026-12-27, [decisions](../architecture/decisions.md)):
+The installed player packages are published as one GitHub **prerelease** (owner decision 2026-12-27, [decisions](../architecture/decisions.md)):
 `./arcanum daily` does it by itself after a green night, and a build made by hand is published with
 
-    ./arcanum release --dry-run   # check both packages and print the tag, the files, build.json and the text; sends nothing
+    ./arcanum release --dry-run   # check the packages and print the tag, the files, build.json and the text; sends nothing
     ./arcanum release             # the same, then publish
 
 The code is [`release.py`](../../tools/local_dev/release.py) and [`release_check.py`](../../tools/local_dev/release_check.py) (tests `test_release.py`, with a fake `gh`).
 The profiling package and a candidate build are never published.
 
 1. **Which packages.** `artifacts/packages/macos` and `windows` of the main checkout. Refused: packages of two commits, a commit that is not on `origin/main`, one that
-   is already published, a candidate build.
+   is already published, a candidate build. **The package for SteamOS and Linux** (`artifacts/packages/linux`, ARC-DEV-7041) goes along when it is there, of the same commit and without a finding.
+   Anything else about it only leaves it out: `RELEASE WARNING the linux package is left out, ...` says why, and the release text says that this release has no build for SteamOS. A release that went out without it does not get it later.
 2. **The tag** is `nightly-YYYY-MM-DD`, the day of the publication on this Mac, on the packages' commit; a second one of a day is `nightly-YYYY-MM-DD-2`. A tag that
    exists, also one without a release, is never taken again.
-3. **The check of the contents** runs on copies of the very files that are uploaded: the image is mounted, the zip unpacked. Any finding stops the publication:
+3. **The check of the contents** runs on copies of the very files that are uploaded: the image is mounted, the zip and the `.tar.gz` unpacked. Any finding stops the publication:
    - a file that is not on the list of known files, in the package or in the Godot pack inside it: so no file of the original game, HD pack, save or report;
    - in any file: the home folder, the full name or the `git` address of this Mac's user, or a home path other than that of GitHub's own build machine (`/Users/runner`, in
      Godot's and .NET's files); in the project's own files also any home path or e-mail address. The log names the file and the kind, never the text. The path of the temporary build folder
@@ -230,7 +235,7 @@ The profiling package and a candidate build are never published.
    - a missing [licence text](#licence-texts-arc-dev-6398), another FFmpeg than the pinned one, a game that was not built from the commit of `BUILD.txt`.
 
    A new kind of file in a package needs its line in `release_check.py`; until then the night ends with that finding.
-4. **The upload** goes into a draft, which only the project sees: both packages, then `build.json`. GitHub's list of the files is read back (size and SHA-256), and only then the
+4. **The upload** goes into a draft, which only the project sees: the packages, then `build.json`. GitHub's list of the files is read back (size and SHA-256), and only then the
    draft is made visible, which also makes the tag. A run that fails before that leaves at most the draft; the next run removes it (only a draft with this tool's
    mark, read again right before) and starts again. **Nothing published is deleted or replaced**, neither a release nor a tag.
 5. **The release text** names the commit, the checks that ran (a build by hand: that the full map chain did not run on it), the merged pull requests since the nearest published
@@ -255,7 +260,8 @@ of its form is a change of both.
   "time": "2026-12-28T01:02:03Z",
   "packages": [
     {"system": "macos-arm64", "file": "Arcanum.Steamwoven.macOS.Apple.Silicon.dmg", "bytes": 80000000, "sha256": "<64 lower-case hex digits>"},
-    {"system": "windows-x64", "file": "Arcanum.Steamwoven.Windows.x64.zip", "bytes": 120000000, "sha256": "<64 lower-case hex digits>"}
+    {"system": "windows-x64", "file": "Arcanum.Steamwoven.Windows.x64.zip", "bytes": 120000000, "sha256": "<64 lower-case hex digits>"},
+    {"system": "linux-x64", "file": "Arcanum.Steamwoven.Linux.x86_64.tar.gz", "bytes": 110000000, "sha256": "<64 lower-case hex digits>"}
   ]
 }
 ```
@@ -266,7 +272,7 @@ of its form is a change of both.
   `https://github.com/Simarglok/arcanum-steamwoven/releases/download/<tag>/<file>`.
 - Tags match `^nightly-YYYY-MM-DD(-N)?$`. A reader ignores a release without `build.json` and unknown keys, and takes an unknown `schema` as "no update".
 - The image holds `Arcanum Steamwoven.app` at its top, the zip the one folder `Arcanum Steamwoven`.
-- The launcher also knows the system `linux-x64` (ARC-DEV-7040): the `.tar.gz`, as `Arcanum.Steamwoven.Linux.x86_64.tar.gz`. No release names it yet ([#7041](https://github.com/Simarglok/arcanum-steamwoven/issues/7041)).
+- `linux-x64` is missing when that package failed on the day (ARC-DEV-7041); the launcher on Linux then has nothing to offer from this release.
 
 ### Licence texts (ARC-DEV-6398)
 
@@ -415,7 +421,10 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
    is not covered. A plain `./arcanum package`, the owner's own run, starts the smoke's app and replaces the build
    whether or not the mode is on, unless it is given `--hold-while-playing`.
 
-7. `./arcanum release --daily` ([publishing](#publishing-on-github-arc-dev-6398), ARC-DEV-6398), only when both packages of this day were made and installed. When it fails, the
+   After both, `package-linux` (ARC-DEV-7041), with a limit of 120 minutes that counts its wait in the queue. When it fails, is stopped, or is held because the owner plays, the report has
+   `WARNING no package linux of this commit`, the release goes out without it and the day still ends `RESULT PASS packaged ... for mac, win, WITHOUT linux`. It is not built after a failed or held package of the other two. A stop of the whole daily in this step leaves the two installed and unpublished; the next daily publishes them.
+
+7. `./arcanum release --daily` ([publishing](#publishing-on-github-arc-dev-6398), ARC-DEV-6398), only when the packages for macOS and Windows of this day were made and installed. When it fails, the
    packages stay installed, the report names the failure and ends `RESULT FAIL release failed`, and nothing is recorded against the commit. **The next daily repeats it**, also
    one that builds nothing (a packaged or known red commit; its lines go under the last report) or that ends red: then it publishes the installed packages of the last green
    day, if both are the daily's own, of one commit and not published yet. A day that ends in another way (a failed or held package, export gates that did not count

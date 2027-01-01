@@ -222,7 +222,7 @@ public partial class ViewerApp
 
     private void OpenPack(string directory)
     {
-        var opened = HdPack.Open(directory);
+        var opened = HdPack.Open(directory, GodotWebp.Pack);
         if (opened.Status != HdPackOpenStatus.Opened)
         {
             SetStatus($"The HD pack could not be opened ({opened.Status}).");

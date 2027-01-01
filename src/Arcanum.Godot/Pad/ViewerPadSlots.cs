@@ -55,6 +55,12 @@ internal sealed class ViewerPadSlots(ViewerScene scene, IViewerPadSlotsPort clie
     public bool NearShown => pad.Controllers.Settings.Preferences.NearSlots == PadNearSlots.Always
         || scene.Session is { } session && (session.QueryCombatRound() is not null || session.QueryCombatMode(SessionCombatant.Hero));
 
+    /// <summary>How strongly the empty near ones are drawn.</summary>
+    internal PadEmptySlotsClock Empty { get; } = new();
+    public bool EmptyShown => Empty.Strength > 0;
+    // Where Near Slots hides all of them, a press brings none.
+    public void ShowEmpty() { if (NearShown) Empty.Ask(); }
+
     public int? Own => _own is { } own && choice.Open() is { } open && own.Token.Equals(open.Token) ? own.Place : null;
     public bool HasNames => world.HasNear;
     public GlyphFamily Family => world.Family;

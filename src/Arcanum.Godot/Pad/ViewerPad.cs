@@ -519,7 +519,9 @@ internal sealed class ViewerPad
     {
         var shows = Plays && !Layers.LeavesInputToOriginal;
         Canvas?.InGame(Arcanum.World.ObjectMark.Of(_scene.Session));
-        Hud.Sync(Plays, Layers, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke(), Plays && (Layers.Top == _worldPage || Layers.Top == _turnPage) ? NearSlots() : [], Controllers.PadFamily, Look);
+        var near = Plays && (Layers.Top == _worldPage || Layers.Top == _turnPage);
+        if (Plays) _bar.Empty.Step(Controllers.Settings.Preferences.EmptySlots, _scene.Session is { } session ? Arcanum.World.ObjectMark.Of(session) : null, _bar.Slots, Layers.Screen, Layers.Top.Layer.Id, near && _bar.NearShown && Hud.Stands, ControllerNow);
+        Hud.Sync(Plays, Layers, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke(), near ? NearSlots() : [], _bar.Empty.Strength, Controllers.PadFamily, Look);
         _talk.LiftWorld(Plays, shows && Layers.Layers[0] is PadTalkPage);
         (Layers.LineFrom, Layers.LineRaise) = (Hud.LineEnd(Look), Hud.Stands ? Look.Raise : 0);
         if (shows) { EnsureCanvas().Below = Hud.Stands ? Hud.Canvas : null; Canvas!.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1); }
@@ -530,13 +532,13 @@ internal sealed class ViewerPad
         return shows;
     }
 
-    private (IReadOnlyList<PadSlot> Of, bool Shown, GlyphFamily Family, PadLook Look, IReadOnlyList<PadElement> Elements)? _near;
+    private (IReadOnlyList<PadSlot> Of, bool Shown, bool Empty, GlyphFamily Family, PadLook Look, IReadOnlyList<PadElement> Elements)? _near;
 
     // Laid out anew only when the slots were read again.
     private IReadOnlyList<PadElement> NearSlots()
     {
-        var (slots, shown, family) = (_bar.Slots, _bar.NearShown, _bar.Family);
-        if (_near is not { } near || !ReferenceEquals(near.Of, slots) || near.Shown != shown || near.Family != family || near.Look != Look) _near = near = (slots, shown, family, Look, _slots.Near);
+        var (slots, shown, empty, family) = (_bar.Slots, _bar.NearShown, _bar.EmptyShown, _bar.Family);
+        if (_near is not { } near || !ReferenceEquals(near.Of, slots) || near.Shown != shown || near.Empty != empty || near.Family != family || near.Look != Look) _near = near = (slots, shown, empty, family, Look, _slots.Near);
         return near.Elements;
     }
 

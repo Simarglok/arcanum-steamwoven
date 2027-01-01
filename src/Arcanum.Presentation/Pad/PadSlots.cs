@@ -48,6 +48,10 @@ public interface IPadSlotsPort : IPadLookPort
     IReadOnlyList<PadSlot> Slots { get; }
     /// <summary>The four near ones stand in view, as the player chose.</summary>
     bool NearShown { get; }
+    /// <summary>The empty ones of them stand in view too, by <see cref="PadEmptySlotsClock"/>.</summary>
+    bool EmptyShown { get; }
+    /// <summary>A near slot without anything on it was pressed: the empty ones come into view.</summary>
+    void ShowEmpty();
     /// <summary>The slot that opened the choice of a target which is open now; null when none did.</summary>
     int? Own { get; }
     bool HasNames { get; }
@@ -125,14 +129,26 @@ public static class PadSlots
     internal static void Press(IPadSlotsPort port, int place)
     {
         if (place >= port.Slots.Count) return;
-        if (port.Slots[place].Empty) port.Tell(place < All ? HowToFill(port.Family) : NothingYet); else port.Use(place);
+        if (!port.Slots[place].Empty) { port.Use(place); return; }
+        port.Tell(place < All ? HowToFill(port.Family) : NothingYet);
+        if (place < Near) port.ShowEmpty();
     }
 
-    /// <summary>The slot 1 to 4, and the way to the others over them.</summary>
+    /// <summary>The slot 1 to 4, and the way to the others over them. While the empty ones are out of view the filled ones keep their places, and the way stays when it leads to something.</summary>
     public static IReadOnlyList<PadElement> NearElements(IPadSlotsPort port)
     {
         ArgumentNullException.ThrowIfNull(port);
-        return port.Slots.Count == 0 ? [] : [.. Enumerable.Range(0, Near).SelectMany(place => Element(port, place)), .. HeadElements(port, "Six more")];
+        if (port.Slots.Count == 0) return [];
+        var (elements, more) = (new List<PadElement>(), false);
+        for (var place = Near; place < All; place++) more |= !port.Slots[place].Empty;
+        for (var place = 0; place < Near; place++) Add(!port.Slots[place].Empty, Element(port, place));
+        Add(more, HeadElements(port, "Six more"));
+        return elements;
+
+        void Add(bool filled, IEnumerable<PadElement> parts)
+        {
+            if (filled) elements.AddRange(parts); else if (port.EmptyShown) elements.AddRange(parts.Select(part => part with { Fades = true }));
+        }
     }
 
     /// <summary>What LT brings: the slots 5 to 10 in the same places and the two last actions at the left.</summary>

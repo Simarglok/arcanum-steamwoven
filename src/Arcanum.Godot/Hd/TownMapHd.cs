@@ -17,13 +17,18 @@ namespace Arcanum.TerrainViewer;
 public static class TownMapHd
 {
     /// <summary>The texture of a read tile (<paramref name="path"/> is its <c>townmap/&lt;town&gt;/&lt;town&gt;NNNNNN.bmp</c>, null when unknown), or null when it did not decode.</summary>
-    public static Texture2D? Texture(string? path, byte[] bytes)
+    /// <param name="shared">The textures of the town's tiles so far: a tile that looks like one of them, and whose redraw is the same file of the pack, gets that one.</param>
+    internal static Texture2D? Texture(string? path, byte[] bytes, TownMapSharedTiles? shared = null)
     {
-        if (path is not null && HdTownMapKey.TryPath(path, out _) && PortraitBitmap.Decode(bytes) is { Width: HdTownMapKey.TileWidth, Height: HdTownMapKey.TileHeight } bitmap
-            && InterfaceHd.Texture(UiSourceArtNames.Note(new AreaInterfaceFrame(bitmap.Width, bitmap.Height, bitmap.Rgba, Hd: HdTownMapKey.Query(path, bitmap.Width, bitmap.Height, bitmap.Rgba)), System.IO.Path.GetFileName(path))) is { } texture)
+        if (path is not null && HdTownMapKey.TryPath(path, out _) && PortraitBitmap.Decode(bytes) is { Width: HdTownMapKey.TileWidth, Height: HdTownMapKey.TileHeight } bitmap)
         {
-            if (texture is HdInterfaceTexture hd) hd.AreaFirst = true;
-            return texture;
+            var query = HdTownMapKey.Query(path, bitmap.Width, bitmap.Height, bitmap.Rgba);
+            if (shared?.Find(query) is { } same) return same;
+            if (InterfaceHd.Texture(UiSourceArtNames.Note(new AreaInterfaceFrame(bitmap.Width, bitmap.Height, bitmap.Rgba, Hd: query), System.IO.Path.GetFileName(path))) is { } texture)
+            {
+                if (texture is HdInterfaceTexture hd) { hd.AreaFirst = true; shared?.Keep(query, hd); }
+                return texture;
+            }
         }
         using HeldImage image = new Image();
         if (image.Value.LoadBmpFromBuffer(bytes) != Error.Ok || image.Value.IsEmpty()) return null;
@@ -43,4 +48,32 @@ public static class TownMapHd
         var claimed = hd.ScaleSource is { } source ? InterfaceHd.DirectScaleFirst(source(), pack.Scale) : null;
         return hd.AreaScale == claimed ? (true, "HD") : (false, $"the tile draws the area copy of scale {hd.AreaScale}, its window claims {claimed}");
     }
+}
+
+/// <summary>The tiles of one town that one file of the HD pack redraws (the same black, sea or forest tile many times): one texture for all of them, so the file is read, decoded and
+/// resampled once. It speaks for the pack it was asked with; with another one (<see cref="Stale"/>) the town's textures are made anew. Main thread.</summary>
+internal sealed class TownMapSharedTiles
+{
+    private readonly Dictionary<(string File, string Legacy), HdInterfaceTexture> _held = [];
+    private readonly HashSet<HdInterfaceTexture> _seen = new(ReferenceEqualityComparer.Instance);
+    private HdPack? _pack;
+
+    /// <summary>A texture held here stands for tiles of a pack that is no longer the active one.</summary>
+    internal bool Stale => _held.Count > 0 && !ReferenceEquals(_pack, InterfaceHd.Pack);
+
+    internal HdInterfaceTexture? Find(HdSpriteQuery query) => !Stale && Key(query) is { } key ? _held.GetValueOrDefault(key) : null;
+
+    internal void Keep(HdSpriteQuery query, HdInterfaceTexture texture)
+    {
+        if (Stale || Key(query) is not { } key) return;
+        _pack = InterfaceHd.Pack;
+        _held[key] = texture;
+    }
+
+    /// <summary>True the first time the town takes this texture, for what is done once to each.</summary>
+    internal bool IsNew(HdInterfaceTexture texture) => _seen.Add(texture);
+
+    internal void Clear() { _held.Clear(); _seen.Clear(); }
+
+    private static (string File, string Legacy)? Key(HdSpriteQuery query) => InterfaceHd.Pack?.SharedFile(query) is { } file ? (file, query.Legacy.RgbaSha256) : null;
 }
