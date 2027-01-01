@@ -229,7 +229,7 @@ def docs_check() -> bool:
 
 
 def commit_results(entries: Sequence[Mapping[str, object]], checkout: str, tree: str | None, github: Callable[[str], github_tests.Answer],
-                   docs: Callable[[], bool] = docs_check) -> list[Result]:
+                   docs: Callable[[], bool] | None = None) -> list[Result]:
     """ARC-DEV-5855: every check of GitHub but the viewer tests, from GitHub, else from the Mac: its STAND_IN step on exactly these files (a merge
     of main changes what the tests see, so no older run stands), and docs_check run now, which takes seconds. ARC-DEV-5856: then the tests that
     run on the Mac only."""
@@ -245,7 +245,7 @@ def commit_results(entries: Sequence[Mapping[str, object]], checkout: str, tree:
         if answer.state != github_tests.NONE:
             results.append(Result(need, "ok" if answer.state == github_tests.OK else "missing", answer.detail))
         elif check == github_tests.DOCS:
-            good = docs()
+            good = (docs or docs_check)()
             results.append(Result(need, "ok" if good else "missing", f"{answer.detail}; docs_check.py here: {'passed' if good else 'failed'}"))
         else:
             run = on_the_mac(STAND_IN[check])
