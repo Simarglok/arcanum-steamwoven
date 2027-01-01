@@ -706,6 +706,13 @@ public static partial class AiExecutorRules
         }
         if (goal.PathIndex >= goal.Path.Length) return new(Move.Pop);
         var next = goal.Path[goal.PathIndex];
+        // A walk that begins while the body still ends another step begins at that step's centre (ledger R7009-1). A way planned from the tile the body has left since is planned again.
+        if (goal.PathIndex == 0)
+        {
+            if (world.FirstStepWait(owner, next) is not { } wait) return new(Move.Kill, Reason: AiExecutorReason.Slipped);
+            if (wait > 0) return new(Move.Wait, goal.Node, Delay: wait);
+            if (world.Tile(owner) is { } stands && Distance(stands, next) > 1) return new(Move.Pop);
+        }
         var flight = (flags & GoalRunFlags.Flight) != 0;
         // ARC-AI-3908 (ledger EX20, LR12): the original tests the tile of a living critter only on the stored path's last step (0x427110), unless run flag 0x400 (flight) is set.
         var lastOfPath = goal.PathIndex == goal.Path.Length - 1;

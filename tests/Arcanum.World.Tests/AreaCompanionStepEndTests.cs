@@ -32,6 +32,7 @@ public sealed class AreaCompanionStepEndTests
             walk.Began.Add(began);
             return began;
         }
+        public CellCoord? StepEnd(string entity) => body.StepEnd(entity);
         public int StepRest(string entity) => body.StepRest(entity);
         public bool EndStep(string entity) => body.EndStep(entity);
         public void Face(string entity, CellCoord toward) => body.Face(entity, toward);
@@ -133,13 +134,15 @@ public sealed class AreaCompanionStepEndTests
 
         private MovementState Standing(CellCoord cell) => new AreaGridSession(Body.Grid.Snapshot, SimulationTime.At(0), StepDuration.Of(1), chart: Chart, start: cell).State;
 
-        public void Frame()
+        // What comes between the goals of a frame and the drive of the bodies is the hero's own move.
+        public void Frame(Action? heroMoves = null)
         {
             var before = _ms;
             Begun = false;
             var length = _frameMs == Uneven ? new[] { 16, 33, 8, 50, 21 }[_frame++ % 5] : _frameMs;
             _frames.AdvanceHost(length);
             _ms += length;
+            heroMoves?.Invoke();
             foreach (var (_, advance) in Group.Drive(Scene.Session, _pc, SimulationTime.At(before, 1000), heldOnly: true)) Events.AddRange(advance.Movement.Events);
             if (Walks && Given.Count > 1 && Body.Grid.State.Phase == MovementPhase.Settled) StoodBetween++;
         }
@@ -191,10 +194,10 @@ public sealed class AreaCompanionStepEndTests
         Assert.IsFalse(walk.Touched.Any(ask => ask.At == walk.IcyAt), "nor is its door or its trap asked about");
     }
 
-    // The host takes the companion over in the middle of a step of another walk: the run waits once for the rest of that step.
+    // The host takes the companion over in the middle of a step of another walk: the run waits for the rest of that step.
     [TestMethod]
     [DataRow(16), DataRow(50)]
-    public void A_walk_begun_in_the_middle_of_a_step_waits_for_the_body_before_its_second_tile(int frameMs)
+    public void A_walk_begun_in_the_middle_of_a_step_waits_for_the_body_before_its_first_tile(int frameMs)
     {
         var walk = new Walk(frameMs);
         Assert.IsTrue(walk.Group.StepTo(walk.Scene.Npc, new(11, 20), running: false));
@@ -205,7 +208,7 @@ public sealed class AreaCompanionStepEndTests
         walk.Frames(() => walk.Given.Count > 0 && !walk.Walks);
         walk.Frames(() => walk.Body.Grid.State.Phase == MovementPhase.Settled);
         Assert.AreEqual(new CellCoord(16, 20), walk.Body.Grid.State.CommittedCell);
-        Assert.IsTrue(!walk.Given[0].Settled && walk.Given.Skip(1).All(step => step.Settled && step.Next.X == step.From.X + 1), string.Join(" ", walk.Given));
+        Assert.IsTrue(walk.Given.All(step => step.Settled && step.Next.X == step.From.X + 1), string.Join(" ", walk.Given));
         var (first, last) = (walk.Events.First(e => e.Kind == MovementEventKind.StepStarted), walk.Events.Last(e => e.Kind == MovementEventKind.CenterArrived));
         var (took, steps) = (Ms(last.Time) - Ms(first.Time), 6 * Ms(new(first.Assessment!.Duration!.Value.Value)));
         Assert.IsTrue(Math.Abs(took - steps) <= frameMs, $"{took} ms for {steps} ms of steps");
@@ -285,37 +288,88 @@ public sealed class AreaCompanionStepEndTests
         Refused(walk, Start, 0);
     }
 
-    // Another walk's step is still under way: what the grid would say at its end is asked now, and the refused step is not taken later.
-    [TestMethod]
-    [DataRow(7), DataRow(16), DataRow(50), DataRow(90), DataRow(Uneven)]
-    public void So_is_a_first_step_given_in_the_middle_of_another(int frameMs)
+    // The host takes the companion over in the second half of a step to (11, 20) and sends it past the corner (12, 20).
+    private static Walk MidStep(int frameMs, CellCoord goal, Action<Walk>? before = null)
     {
         var walk = Runner(frameMs);
-        walk.HeroSteps(new(13, 20), new(12, 20));
+        before?.Invoke(walk);
         walk.Group.HeldByAi = _ => true;
         walk.Frame();
         Assert.IsTrue(walk.Group.StepTo(walk.Scene.Npc, new(11, 20), running: false));
         walk.Frames(() => walk.Body.Grid.State.Phase == MovementPhase.OutboundAfterEntry);
-        walk.Order(new(15, 24), GoalRunFlags.Running);
+        walk.Order(goal, GoalRunFlags.Running);
+        return walk;
+    }
+
+    // Another walk's step is still under way: the first step waits for its end.
+    [TestMethod]
+    [DataRow(7), DataRow(16), DataRow(50), DataRow(90), DataRow(Uneven)]
+    public void So_is_a_first_step_given_in_the_middle_of_another(int frameMs)
+    {
+        var walk = MidStep(frameMs, new(15, 24), walk => walk.HeroSteps(new(13, 20), new(12, 20)));
         walk.Frames(() => walk.Given.Count == 1);
-        Assert.AreEqual((new CellCoord(12, 21), false), (walk.Given[0].Next, walk.Given[0].Settled));
+        Assert.AreEqual((new CellCoord(12, 21), true), (walk.Given[0].Next, walk.Given[0].Settled));
         Refused(walk, new(11, 20), 0);
     }
 
-    // The body still counts on the tile it leaves, so the way to the first tile is two steps: the second one is asked too.
+    [TestMethod]
+    [DataRow(7), DataRow(16), DataRow(50), DataRow(90), DataRow(Uneven)]
+    public void So_is_one_whose_corner_the_hero_takes_while_the_body_still_ends_another_step(int frameMs)
+    {
+        var walk = MidStep(frameMs, new(15, 24));
+        walk.Frame(() => walk.HeroTo(new(12, 20)));
+        Assert.IsTrue(walk.Walks && walk.Given.Count == 0 && walk.Body.Grid.State.Phase != MovementPhase.Settled, "the walk was planned before the hero came and waits for the body");
+        walk.Frames(() => walk.Given.Count == 1);
+        Assert.AreEqual((new CellCoord(12, 21), true), (walk.Given[0].Next, walk.Given[0].Settled));
+        Refused(walk, new(11, 20), 0);
+        // It does not stand there for good: the next walk goes round the hero.
+        walk.Frames(() => !walk.Walks);
+        walk.Order(new(15, 24), GoalRunFlags.Running);
+        walk.Frames(() => !walk.Walks && walk.Body.Grid.State.Phase == MovementPhase.Settled);
+        Assert.AreEqual(new CellCoord(15, 24), walk.Body.Grid.State.CommittedCell);
+    }
+
+    [TestMethod]
+    [DataRow(7), DataRow(16), DataRow(50), DataRow(90), DataRow(Uneven)]
+    public void A_walk_begun_in_the_middle_of_a_step_begins_at_its_end_and_meets_each_trap_once(int frameMs)
+    {
+        var walk = MidStep(frameMs, new(15, 24));
+        walk.Frames(() => walk.Given.Count == 4);
+        Assert.AreEqual(4, walk.RunSteps);
+        walk.Frames(() => !walk.Walks && walk.Body.Grid.State.Phase == MovementPhase.Settled);
+        Assert.AreEqual(new CellCoord(15, 24), walk.Body.Grid.State.CommittedCell);
+        Assert.IsTrue(walk.Began.All(began => began) && walk.Given.All(step => step.Settled));
+        CollectionAssert.AreEqual(new[] { 1, 2, 3, 4 }, walk.Did.Where(did => did.What == "trap").Select(did => did.Step).ToArray());
+        var ends = walk.Events.Where(e => e.Kind == MovementEventKind.CenterArrived).Select(e => e.Time).ToArray();
+        var begins = walk.Events.Where(e => e.Kind == MovementEventKind.StepStarted).Select(e => e.Time).ToArray();
+        Assert.AreEqual(ends[0], begins[1], "the body does not pause between the two walks");
+    }
+
+    [TestMethod]
+    [DataRow(7), DataRow(16), DataRow(50), DataRow(90), DataRow(Uneven)]
+    public void One_that_slips_at_the_end_of_that_step_begins_none(int frameMs)
+    {
+        var walk = MidStep(frameMs, new(15, 24), walk => walk.IcyAt = new(11, 20));
+        walk.Frames(() => walk.Falls);
+        Assert.AreEqual(walk.IcyAt, walk.Body.Grid.State.CommittedCell);
+        Assert.IsTrue(!walk.Walks && walk.Given.Count == 0);
+    }
+
+    // The body still counts on the tile it leaves, so the way planned from there is planned again from the tile it comes to.
     [TestMethod]
     [DataRow(7), DataRow(16), DataRow(50), DataRow(Uneven)]
-    public void So_is_a_first_step_behind_the_tile_it_sets_out_from(int frameMs)
+    public void A_way_planned_from_the_tile_the_body_leaves_begins_at_the_tile_it_comes_to(int frameMs)
     {
         var walk = Runner(frameMs);
-        walk.HeroSteps(new(8, 20), new(9, 20));
         walk.Group.HeldByAi = _ => true;
         walk.Frame();
         Assert.IsTrue(walk.Group.StepTo(walk.Scene.Npc, new(11, 21), running: false));
         walk.Order(new(6, 16), GoalRunFlags.Running);
         walk.Frames(() => walk.Given.Count == 1);
-        Assert.AreEqual((new CellCoord(9, 19), false, Start), (walk.Given[0].Next, walk.Given[0].Settled, walk.Given[0].From));
-        Refused(walk, new(11, 21), 0);
+        Assert.AreEqual((new CellCoord(10, 20), true, new CellCoord(11, 21)), (walk.Given[0].Next, walk.Given[0].Settled, walk.Given[0].From));
+        walk.Frames(() => !walk.Walks && walk.Body.Grid.State.Phase == MovementPhase.Settled);
+        Assert.AreEqual(new CellCoord(6, 16), walk.Body.Grid.State.CommittedCell);
+        Assert.AreEqual(5, walk.Given.Count);
     }
 
     [TestMethod]

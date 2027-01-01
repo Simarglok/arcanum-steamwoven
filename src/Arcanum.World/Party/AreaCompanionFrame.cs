@@ -76,6 +76,8 @@ public sealed class AreaAiFollowers(AreaCompanionGroup group, Func<AreaCompanion
     public bool Step(string entity, CellCoord next, bool running, bool sneaking = false, bool passesCritters = false) =>
         now()?.StepTo(entity, chart.ToChart(new(next.X, next.Y)), running, sneaking, passesCritters) == true;
 
+    public CellCoord? StepEnd(string entity) => now()?.StepEnd(entity) is { } end ? World(chart.ToWorld(end)) : null;
+
     public int StepRest(string entity) => now()?.StepRest(entity) ?? 0;
 
     public bool EndStep(string entity) => now()?.EndStep(entity) != false;
