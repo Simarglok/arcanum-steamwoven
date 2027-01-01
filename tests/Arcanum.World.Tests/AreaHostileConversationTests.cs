@@ -1,4 +1,6 @@
+using Arcanum.Data.Messages;
 using Arcanum.Scripting.Dialog;
+using Arcanum.Session;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
@@ -94,5 +96,41 @@ public sealed class AreaHostileConversationTests
         Assert.AreEqual(AreaConversationStartStatus.Started, accepted.Status, accepted.Detail);
         Assert.IsNotNull(accepted.Conversation);
         Assert.IsTrue(f.Host.EndReaction());
+    }
+
+    // 0x567460 (ledger ST4, DSH2): a start that ends on the NPC's last line returns before the uncovering of both sides; an opened talk uncovers both. The first node's action string has run by then.
+    [TestMethod]
+    [DataRow(true, false, true, DisplayName = "the hostile answer")]
+    [DataRow(false, true, true, DisplayName = "a greeting that ends the talk")]
+    [DataRow(false, false, false, DisplayName = "the talk opens")]
+    public void A_start_that_ends_at_once_uncovers_nobody_and_an_opened_talk_uncovers_both_sides(bool hostile, bool greetingEnds, bool hidden)
+    {
+        const string follower = "oid:follower";
+        using var f = AreaReactionConversationTests.Fixture.Create(greetingEnds ? "{1}{g:9 fl 2}{}{}{}{}{}" + "{2}{Go away.}{}{}{}{}{}" : Dialog, npc: true, hero: true);
+        var session = f.Session;
+        if (greetingEnds) f.Host.GreetingTexts = new AreaGreetingTexts(AreaGreetingTextsStatus.Ready, GeneratedDialogFiles.Create(new MesFile?[GeneratedDialogFiles.Count]), new MesFile?[4], "synthetic");
+        // A greeting reads the NPC's stored stats: the invented NPC of the AI host's tests lends its fields, the speaker keeps its own script slots.
+        using var stats = AreaAiHostRebindTests.Open();
+        var speaker = f.Speaker with { Row = f.Speaker.Row with { EffectiveFields = [.. stats.RowB.EffectiveFields.Where(field => field.Slot != 31), .. f.Speaker.Row.EffectiveFields.Where(field => field.Slot == 31)] } };
+        // The speaker is hidden because it follows the hidden hero; the hostile answer is forced.
+        foreach (var npc in new[] { f.Entity, follower })
+            Assert.AreEqual(GameSessionDisposition.Changed, session.ForceJoinParty(session.Version, npc).Disposition, npc);
+        Assert.AreEqual(GameSessionDisposition.Changed, session.ToggleHeroConcealment(session.Version).Disposition);
+        SessionCombatant[] all = [SessionCombatant.Hero, SessionCombatant.Critter(f.Entity), SessionCombatant.Critter(follower)];
+        Assert.IsTrue(all.All(session.IsConcealed), "setup: everybody is hidden");
+        var told = new List<string>();
+        session.ConcealmentNotice = calls => told.AddRange(calls.Select(call => call.Entity));
+        var hiddenWhenAsked = false;
+        f.Host.NpcHostile = _ => { hiddenWhenAsked = all.All(session.IsConcealed); return hostile; };
+
+        var start = f.Host.Begin(speaker);
+
+        Assert.AreEqual(AreaConversationStartStatus.Started, start.Status, start.Detail);
+        Assert.IsTrue(hiddenWhenAsked, "the hostile answer is asked while everybody is still hidden");
+        Assert.AreEqual(hidden, AreaConversationText.EndsWithNpcLine(start.Conversation!), $"{start.Conversation!.Phase} {start.Conversation.End?.Kind} {start.Conversation.Frontier?.Kind} {start.Conversation.Failure?.Kind}");
+        CollectionAssert.AreEqual(all.Select(_ => hidden).ToArray(), all.Select(session.IsConcealed).ToArray());
+        Assert.AreEqual(hidden ? 0 : 3, told.Count, "a level-5 interrupt goes with each uncovering: " + string.Join(",", told));
+        Assert.IsTrue(f.Host.EndReaction());
+        CollectionAssert.AreEqual(all.Select(_ => hidden).ToArray(), all.Select(session.IsConcealed).ToArray(), "the end of the talk changes nothing");
     }
 }

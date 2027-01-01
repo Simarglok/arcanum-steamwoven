@@ -231,7 +231,7 @@ public sealed class StealthStateTests
         Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinParty(owner.Version, Stranger).Disposition);
         owner.ToggleHeroConcealment(owner.Version);
         var revision = owner.Version.Revision;
-        var talk = owner.BeginReactionConversation(owner.Version, Pal, new ReactionNpcFacts(50, Arcanum.Simulation.Character.CharacterRace.Human, false, false));
+        var talk = owner.EndConcealmentForDialog(owner.Version, Pal);
         Assert.AreEqual(GameSessionDisposition.Changed, talk.Disposition);
         // 0x567460 runs 0x45EE30 on the concealed hero, which reaches its recursive follower list (0x441260): the other follower stands up too (ARC-SKILLS-2142).
         Assert.AreEqual((false, false, false), (owner.IsConcealed(SessionCombatant.Hero), owner.IsConcealed(SessionCombatant.Critter(Pal)),
@@ -287,25 +287,32 @@ public sealed class StealthStateTests
         Assert.AreEqual(GameSessionDisposition.Changed, owner.ForceJoinLeader(owner.Version, Summon, Pal).Disposition);
         owner.ToggleHeroConcealment(owner.Version);
         Assert.IsTrue(owner.IsConcealed(SessionCombatant.Critter(Summon)));
-        var talk = owner.BeginReactionConversation(owner.Version, Stranger, new ReactionNpcFacts(50, Arcanum.Simulation.Character.CharacterRace.Human, false, false));
+        var talk = owner.EndConcealmentForDialog(owner.Version, Stranger);
         Assert.AreEqual(GameSessionDisposition.Changed, talk.Disposition);
         Assert.AreEqual((false, false, false), (owner.IsConcealed(SessionCombatant.Hero), owner.IsConcealed(SessionCombatant.Critter(Pal)),
             owner.IsConcealed(SessionCombatant.Critter(Summon))), "the partner is no follower: the hero's own tree stands up, depth included");
     }
 
+    // 0x412FD0 opens the reaction conversation, 0x567460 uncovers both sides only once the talk opens.
     [TestMethod]
-    public void ADialogStartThatLeavesTheReactionSlotUnchangedStillTakesARevisionForTheConcealment()
+    public void AReactionConversationUncoversNobodyAndTheOpenedDialogTakesItsOwnRevision()
     {
         using var owner = Owner();
-        var npc = new ReactionNpcFacts(50, Arcanum.Simulation.Character.CharacterRace.Human, false, false);
-        Assert.AreEqual(GameSessionDisposition.Changed, owner.BeginReactionConversation(owner.Version, Pal, npc).Disposition);
-        var unchanged = owner.BeginReactionConversation(owner.Version, Pal, npc);
-        Assert.AreEqual(GameSessionDisposition.NoChange, unchanged.Disposition, "the second start finds the slot as it is");
         owner.ToggleHeroConcealment(owner.Version);
-        var revision = owner.Version.Revision;
-        var again = owner.BeginReactionConversation(owner.Version, Pal, npc);
-        Assert.AreEqual((GameSessionDisposition.Changed, revision + 1, revision + 1), (again.Disposition, again.Version.Revision, owner.Version.Revision));
+        var told = 0;
+        owner.ConcealmentNotice = calls => told += calls.Count;
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.BeginReactionConversation(owner.Version, Pal,
+            new ReactionNpcFacts(50, Arcanum.Simulation.Character.CharacterRace.Human, false, false)).Disposition);
+        Assert.IsTrue(owner.IsConcealed(SessionCombatant.Hero) && owner.IsConcealed(SessionCombatant.Critter(Pal)), "the reaction conversation uncovers nobody");
+        Assert.AreEqual(0, told, "and interrupts nobody");
+
+        var before = owner.Version;
+        var opened = owner.EndConcealmentForDialog(before, Pal);
+        Assert.AreEqual((GameSessionDisposition.Changed, before.Revision + 1), (opened.Disposition, owner.Version.Revision));
         Assert.IsFalse(owner.IsConcealed(SessionCombatant.Hero) || owner.IsConcealed(SessionCombatant.Critter(Pal)));
+        Assert.AreEqual(2, told);
+        Assert.AreEqual(GameSessionFailure.StaleVersion, owner.EndConcealmentForDialog(before, Pal).Failure);
+        Assert.AreEqual((GameSessionDisposition.NoChange, before.Revision + 1), (owner.EndConcealmentForDialog(owner.Version, Pal).Disposition, owner.Version.Revision), "nobody is hidden any more");
     }
 
     [TestMethod]

@@ -953,6 +953,8 @@ public sealed class AreaConversationHost
                 NewspaperStand: _greetingTexts?.Written is { } written && GiveHeroItem is not null && _session.QueryHero() is not null ? new NewspaperStandPort(this, written) : null,
                 // A picked reply first asks whether the speaker can still speak.
                 Speech: SpeakerCanSpeak is null ? null : new SpeechPort(this)));
+        // 0x567460: the uncovering of both sides stands behind the return of a start that ended on the NPC's last line (state 4: the hostile answer of 0x412FD0, a greeting that refuses or only floats a line), so such a talk leaves everybody hidden.
+        if (!AreaConversationText.EndsWithNpcLine(conversation)) State.EndConcealment(speaker.Index);
         return new(AreaConversationStartStatus.Started, conversation, speaker, $"script {dialog.Script} SCR line {dialog.Line} -> DLG node {dialog.Node}", party,
             document, dialog.Script) { Greeting = greeting };
     }
@@ -1599,6 +1601,9 @@ public sealed class AreaConversationState : IDialogStateQueryPort, IDialogComman
     /// are not session state).</summary>
     internal SessionReactionResult BeginReaction(int speaker) =>
         _session.BeginReactionConversation(_session.Version, _entities[speaker], NpcFactsFor(speaker));
+
+    /// <summary>The talk opened: the hero and the speaker are hidden no more (ledger ST4, R6945-1).</summary>
+    internal void EndConcealment(int speaker) => _session.EndConcealmentForDialog(_session.Version, _entities[speaker]);
 
     /// <summary>ARC-WORLD-043: closes the speaker's reaction conversation slot; the value moves to the remembered slot.</summary>
     internal SessionReactionResult EndReaction(int speaker) =>
