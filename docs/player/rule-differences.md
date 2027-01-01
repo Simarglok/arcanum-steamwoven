@@ -222,6 +222,7 @@ difference gets the next free number, whatever its area.
 | 142 | Who becomes overloaded while running runs on | He slows to a walk | Fix in both | The load is asked only at the start | `OverloadedRunnerRunsOn` |
 | 143 | In fast turn-based combat a walk is one leap of up to 8 tiles, and the traps on the way are silent | Every tile counts as a step | Keep split | That is how the original's fast mode works | `FastWalkIsOneJump` |
 | 144 | NPCs outside combat walk through the living | They go round if there is a way | Keep split | Done on purpose in the original | `NpcPlanPassesCritters` |
+| 224 | An NPC or a companion whose way round an obstacle is more than about four times the straight distance stays where it is | It walks the long way round | Fix in both, borderline | It looks as if the NPC were stuck; but the limit is meant, and it keeps NPCs from long detours | `NpcLongWayRoundIsNoWay` |
 | 145 | An NPC pushed off the middle of its tile begins its flight with a step backward, sometimes into a wall | It runs straight | Fix in both | A chance first step | `OffCentreFlightStepsBack` |
 | 146 | A hero pushed off the middle of his tile can lose a click and stand for a second | He walks as usual | Fix in both | Control is lost | `OffCentreWalkLosesClick` |
 | 147 | Sent elsewhere while walking, the hero sometimes takes one step too many | He turns at once | Fix in both | It depends on a frame of the animation | `RetargetWalksOneMoreTile` |
