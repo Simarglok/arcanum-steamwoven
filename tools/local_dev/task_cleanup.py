@@ -24,21 +24,16 @@ import stat
 import time
 
 from tools.hd_pack import hd_pack
-from tools.local_dev import local_audit, local_sweep, tidy
+from tools.local_dev import folder_names, local_audit, local_sweep, tidy
 from tools.steamwoven_ui import image_archive
 
 UI = local_sweep.UI
-PACK_OUT = "res095/pack-out"
+PACK_OUT = local_sweep.PACK_OUT
 LISTS = "tidy-lists"
 LIST_HEAD = "path\tbytes\tsha256\twhy\n"
 BATCHES = ("outbox", "inbox", "codex-work")  # judged in this order: of equal files the first one stays
 SWEEP_RULES = ("R4", "R5", "R8")
 TASK = re.compile(r"ARC-[A-Z]+-(\d{4,})")
-CODE = re.compile(r"(?<![A-Za-z0-9])ARC-[A-Z]+-(\d{4,})(?![A-Za-z0-9])", re.IGNORECASE)
-BARE = re.compile(r"(?<![A-Za-z0-9])\d{4,}(?![A-Za-z0-9])")
-# Numbers that are an issue only with a task code before them: a date in the name, a year, a picture or screen size.
-DATE = re.compile(r"(?<!\d)20\d\d[-_.]\d\d(?:[-_.]\d\d)?(?!\d)")
-NO_ISSUES = {*range(2020, 2040), 1024, 1080, 1152, 1200, 1280, 1366, 1440, 1536, 1600, 1680, 1920, 2048, 2160, 2560, 3072, 3200, 3440, 3840, 4096}
 JUNK = ".DS_Store"
 RUN_LOG = re.compile(r"(?:prompt|stderr)-.+\.txt|events-.+\.jsonl|result-.+\.json|summary\.json")  # codex_batch.py, in every run folder
 RECORD = re.compile(r".+\.provenance(?:\..+)?\.json")
@@ -128,14 +123,9 @@ class Survey:
 # ---- whose folder ----------------------------------------------------------------------------------------------------------
 
 def owners(name: str, issues: dict[int, local_sweep.Issue]) -> tuple[set[int], set[int]]:
-    """(the issues whose folder this is, further issues that hold it back) by its name.
-
-    A task code decides. Without one a number that stands alone counts when there is such an issue and it is no date, year or usual size. Every other number of an
-    issue, also one grown together with letters (`i9138b` is an item), makes nobody the owner but holds the folder while that issue is open."""
-    codes = {int(number) for number in CODE.findall(name)}
-    mine = codes or {int(number) for number in BARE.findall(DATE.sub("", name)) if int(number) in issues and int(number) not in NO_ISSUES}
-    every = {int(number) for number in local_sweep.ISSUE_IN_NAME.findall(name)}
-    return mine, {number for number in every - mine if number in issues and issues[number].open}
+    """(the issues whose folder this is, further issues that hold it back: the open ones) by its name (folder_names.py)."""
+    mine, others = folder_names.owners(name, issues)
+    return mine, {number for number in others if issues[number].open}
 
 
 class Search:
@@ -165,7 +155,7 @@ class Search:
                     mine = mine | self.batch_owners.get(name.casefold(), set())
                 if self.number in mine:
                     found.append((f"{folder}/{name}", tuple(sorted(mine | others))))
-                elif str(self.number) in local_sweep.ISSUE_IN_NAME.findall(name):
+                elif str(self.number) in folder_names.ISSUE_IN_NAME.findall(name):
                     unclear.append((f"{folder}/{name}", "the number is in its name, but it is not clear that it is this task's"))
         return found, unclear
 
@@ -395,8 +385,9 @@ def installed_packs(packs: Path) -> list[Path]:
 
 # ---- the plan ----------------------------------------------------------------------------------------------------------------
 
-def _whole(search: Search, rel: str, issues: tuple[int, ...], tracked: str) -> list[str]:
-    """Why nothing of this folder may go, whatever is in it."""
+def _whole(search: Search, rel: str, issues: tuple[int, ...], tracked: str, read: bool = True) -> list[str]:
+    """Why nothing of this folder may go, whatever is in it. `read=False` is for an estimate only: no picture is read, so a candidate set
+    is not judged."""
     if not local_sweep._plain(search.local, rel) or not (search.local / rel).is_dir():
         return ["is not a plain folder (a link on the way, or a file)"]
     reasons = search.world.protected.reasons(search.local, rel)
@@ -407,12 +398,12 @@ def _whole(search: Search, rel: str, issues: tuple[int, ...], tracked: str) -> l
     work = rel.startswith(f"{UI}/work/")  # the worker clears it at its end, while its review workspace is still there (T1)
     if named := local_sweep.named_by(_item(rel, issues), search.world, tracked, workspaces=not work):
         reasons.append(named)
-    if work:
+    if work and (read or not tidy.candidate_sets(search.local / rel)):
         try:
             reasons += _work_rules(search, rel)[0]
         except OSError as error:
             reasons.append(f"cannot be read ({error.strerror})")
-    if search.registry is None and (search.local / UI / "archive/registry.jsonl").exists():
+    if search.registry is None and image_archive.has_registry(search.local / UI / "archive"):
         reasons.append("the image registry cannot be read")
     return reasons
 
@@ -426,7 +417,7 @@ def _work_rules(search: Search, rel: str) -> tuple[list[str], list[str]]:
 def _item(rel: str, issues: tuple[int, ...]) -> local_sweep.Item:
     """How a text names the folder. A bare task code is prose about the task, but a code with an ending (`ARC-UI-1234-a`) is the batch."""
     name = rel.rpartition("/")[2]
-    if CODE.fullmatch(name):
+    if folder_names.CODE.fullmatch(name):
         return local_sweep._item(rel, "T1", set(issues), rel)
     return local_sweep.Item(rel, "T1", issues, re.compile(rf"(?<![\w-]){re.escape(name)}(?![\w-])", re.IGNORECASE), (name,))
 

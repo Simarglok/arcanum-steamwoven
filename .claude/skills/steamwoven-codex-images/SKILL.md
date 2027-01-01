@@ -38,11 +38,13 @@ owner's explicit approval first. The `--dry-run` commands show `-m gpt-6.1-sol` 
 `local/steamwoven-ui/inbox/<batch>/batch.json`, next to the prompt files and references it names (format in the TRD runner section):
 
 ```json
-{"batch": "my-batch", "items": [
+{"batch": "ARC-UI-NNNN-name", "items": [
   {"id": "part-1", "title": "...", "prompt_file": "prompts/part-1.txt", "prompt_sha256": "<sha256 of the file text>",
    "size": [2880, 2160], "references": [{"slot": "context", "file": "refs/part-1/ctx.png", "sha256": "<sha256>"}],
-   "outbox_file": "outbox/my-batch/part-1.png"}]}
+   "outbox_file": "outbox/ARC-UI-NNNN-name/part-1.png"}]}
 ```
+
+The name of a new batch carries its task code: the runner refuses another one, and goes on with an old batch that has an `outbox/` or `codex-work/` folder ([names](../../../docs/workflow/local-data.md#names-of-working-folders-arc-dev-6951)).
 
 Ids are plain names; `outbox_file` is `outbox/<batch>/<id>.png`; the prompt text and the reference files must match their hashes. Prompts are text only, ASCII, from the prompt library where one exists.
 

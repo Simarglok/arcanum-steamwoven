@@ -335,9 +335,8 @@ class _Archive:
         self.rows: dict[str, list[dict]] = {}
         self.known: dict[Path, bool] = {}
         try:
-            lines = [] if self.root.is_symlink() else (self.root / "registry.jsonl").read_text(encoding="utf-8").splitlines()
-            rows = [json.loads(line) for line in lines if line.strip()]
-        except (OSError, ValueError):
+            rows = [] if self.root.is_symlink() else image_archive.read_rows(self.root)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             rows = []
         for row in rows:
             if isinstance(row, dict) and all(isinstance(row.get(key), str) for key in ("task", "file", "sha256")):

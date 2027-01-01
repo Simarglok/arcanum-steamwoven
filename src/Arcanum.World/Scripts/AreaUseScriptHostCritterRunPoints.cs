@@ -183,7 +183,7 @@ public sealed partial class AreaUseScriptHost
     /// <summary>
     /// ARC-DEV-312 (exe read 2026-11-10, ledger DY1–DY3): the dying script (attachment point 12) of <paramref name="victim"/>, a creature of the shown map whose hit points the damage or kill has just written, which the kill (0x45DA20)
     /// runs through the script dispatcher (0x441980, 0x45DA57) before any death processing: the killer (<paramref name="killer"/>, null for a death with no source: a script's kill or damage, a map fire's burn) as the triggerer, the victim as the
-    /// attachee, no extra object, line 0, under <see cref="Admission"/>; its slot is kept as map changes (<see cref="SlotProperty"/>). The caller reads <see cref="DyingStops"/>. A victim that is not a row of the shown map,
+    /// attachee, no extra object, line 0, under <see cref="Admission"/>; its slot is kept as map changes (<see cref="SlotProperty"/>). The caller reads <see cref="DyingStops"/>. The hero's teleport is queued as the other points' is (<see cref="AreaScriptWorld.RequestHeroTeleport"/>, ledger R6932-1). A victim that is not a row of the shown map,
     /// or has no script at the point, runs nothing.
     /// </summary>
     public AreaScriptedUse RunDying(string victim, ScrObjectRef? killer, ScrRuleProfile rules)
@@ -200,7 +200,10 @@ public sealed partial class AreaUseScriptHost
         try
         {
             var run = ScrDispatcher.RunObject(new(ScrPoint.Dying, attachee, killer, null), this, ObjectImmediateRun(rules, out var scope, attachee));
-            return Finish(run, _ => "a teleport from a dying script is not modelled", writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
+            // The teleport is only a request the script records (TT20); the kill goes on after it and the next ping makes the change of map (ledger R6932-1).
+            var finished = Finish(run, HeroOnlyTeleportRefusal, writeback => WriteObjectSlot(writeback, attachee), attachee, immediate: scope);
+            if (finished is { Outcome: AreaScriptedUseOutcome.Teleport, Teleport: { } hero }) _world!.RequestHeroTeleport!(hero);
+            return finished;
         }
         finally { _clicked = previous; }
     }
@@ -303,7 +306,7 @@ public sealed partial class AreaUseScriptHost
 
     /// <summary>
     /// ARC-DEV-312 (DY2): whether a dying run (<see cref="RunDying"/>) stops the death processing: the dispatcher's "skip default" (return 0 of 0x441980 ends the kill at 0x45DA61), which a script that runs past its last line
-    /// also returns. A run that was not applied (refused by the admission, effects the viewer cannot apply, an unreadable or changed file, a requested teleport) stops nothing: the death goes on.
+    /// also returns. A run that was not applied (refused by the admission, effects the viewer cannot apply, an unreadable or changed file) stops nothing: the death goes on.
     /// </summary>
     public static bool DyingStops(AreaScriptedUse ran)
     {
@@ -312,11 +315,11 @@ public sealed partial class AreaUseScriptHost
     }
 
     /// <summary>
-    /// ARC-SCRIPT-4378, ARC-SCRIPT-4463 (ledger IAD4, IAT28, IAT33): whether the answer of the run (0 skip default, 1 run default) is read at all. A run the host applied (NoTeleport) answers; so does a run refused at a later line after earlier lines applied at their line:
+    /// ARC-SCRIPT-4378, ARC-SCRIPT-4463 (ledger IAD4, IAT28, IAT33): whether the answer of the run (0 skip default, 1 run default) is read at all. A run the host applied (NoTeleport, or Teleport: the hero's request is recorded, ledger R6932-1) answers; so does a run refused at a later line after earlier lines applied at their line:
     /// the original has no refusal (the interpreter applies every line live and the dispatcher returns what it answered, ledger IAT26), so what the applied lines did stands and the answer with it. A run refused before anything applied has no answer to read; neither has a run a call ended (an unreadable callee, the call bound): the original skips such a callee and goes on (IAT26), so the SkipDefault our interpreter fills in at the stop is no answer of the script.
     /// </summary>
     public static bool AnswerStands(AreaScriptedUse ran) =>
-        ran.Outcome is AreaScriptedUseOutcome.NoTeleport
+        ran.Outcome is AreaScriptedUseOutcome.NoTeleport or AreaScriptedUseOutcome.Teleport
         || ran.AppliedAtLine && (ran.Outcome is AreaScriptedUseOutcome.EffectsRejected or AreaScriptedUseOutcome.TeleportRefused || ran.Outcome is AreaScriptedUseOutcome.Refused && ran.Run is { } run && run.Stop is not (ScrStop.UnreadableScript or ScrStop.CallDepth));
 
     /// <summary>ARC-TECHNOLOGY-1760: the script reference of an object of the shown map by its script entity (<see cref="EntityId"/>), as a BUST breaker.</summary>

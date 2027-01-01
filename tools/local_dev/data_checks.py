@@ -50,11 +50,17 @@ PARTS = 3  # test processes side by side; each held up to 2.2 GB on 2026-12-24
 # are out of balance prints the new rows.
 SECONDS: dict[str, float] = {
     "QuestScenarioWindowWalkRealDataTests": 50,
+    "QuestScenarioNeverHeardRealDataTests": 60,
+    "QuestScenarioRefusedRaisesRealDataTests": 25,
+    "QuestScenarioRaisedStoryNpcsRealDataTests": 20,
+    "QuestScenarioVoidByKillRealDataTests": 85,
     "DeadEndsRealDataTests": 28,
     "QuestScenarioCompanionCarryRealDataTests": 23,
     "QuestScenarioAiCastPassRealDataTests": 20,
     "QuestScenarioShroudedHillsRealDataTests": 150,
+    "QuestScenarioCompanionsAfterDeathRealDataTests": 90,
     "QuestScenarioRobberyGuardsRealDataTests": 45,
+    "QuestScenarioStorySpiritsRealDataTests": 45,
     "QuestScenarioHeroKnockdownRealDataTests": 16,
     "QuestScenarioDominatedLightRealDataTests": 10,
     "QuestScenarioFallenCompanionRealDataTests": 15,

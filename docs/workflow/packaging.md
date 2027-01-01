@@ -397,8 +397,8 @@ check that was *stopped* (a signal, exit 128 and above) ends the day without a s
    because the owner played, a stop) leaves it to the day after. It uploads nothing while the owner plays. A package held because the owner played is
    published by the run that installs it.
 
-**Schedule** (ARC-DEV-3784). The repository starts nothing; the owner's launchd agent runs the daily at 03:00 from its
-own fresh worktree of `origin/main` under `caffeinate`, and logs to `~/Library/Logs/arcanum-daily.log`. Print it from an
+**Schedule** (ARC-DEV-3784). The repository starts nothing; the owner's launchd agent runs the daily at 03:00 (it has the launch queue until about
+04:45, so other sessions queue nothing then) from its own fresh worktree of `origin/main` under `caffeinate`, and logs to `~/Library/Logs/arcanum-daily.log`. Print it from an
 up-to-date checkout in a plain terminal (the agent keeps that shell's `PATH`) into a temporary file, so that a failed print
 leaves the installed plist as it was, and load it:
 
@@ -428,6 +428,10 @@ report, one line per step, for each failed step (and each failed smoke) its run 
 of context and last error, and a `RESULT` line, to
 `artifacts/packages/logs/daily/report.txt` (the next run that builds replaces the folder); stdout shows the same
 `DAILY` lines.
+
+After that, whatever the day ended with (but a stop signal), `daily` runs `./arcanum local-audit --weekly`, the
+[weekly report of the working data](local-data.md#weekly-report-arc-dev-6953) (ARC-DEV-6953; "not due" on most days, left out while the owner plays).
+Its lines go under `report.txt`; a failure is a `WARNING` and never changes the day's result or exit code.
 
 Nothing else under `artifacts/packages` is written by `daily` itself, so the bug reports beside a package
 (`artifacts/packages/macos/reports/`) are never touched. Exit codes: 0 `RESULT PASS`, `SKIP` of a packaged commit or a

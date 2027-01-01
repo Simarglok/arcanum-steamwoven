@@ -1,8 +1,10 @@
+using Arcanum.Data.Characters;
 using Arcanum.Data.Magic;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Equipment;
 using Arcanum.Simulation.Magic;
@@ -53,7 +55,7 @@ public partial class ViewerToolsApp
                 {
                     var number = int.Parse(row.Id["spell ".Length..], System.Globalization.CultureInfo.InvariantCulture);
                     var one = spells.FirstOrDefault(spell => spell.Spell == number);
-                    require(one is null ? row is { Grey: true, Detail: "not learned" } : !row.Grey && row.Text == one.Name && row.Detail.EndsWith($"{one.Cost} fatigue", StringComparison.Ordinal), $"{look}: '{row.Text}' '{row.Detail}' is as the pane has it");
+                    require(one is null ? row is { Grey: true, Detail: "not learned" } : !row.Grey && row.Text == one.Name && row.Detail.EndsWith($"{SpellCasterNow()!.ForecastCost(number) ?? one.Cost} fatigue", StringComparison.Ordinal), $"{look}: '{row.Text}' '{row.Detail}' is as the pane has it, with what the cast takes");
                     require(_pad.Canvas!.Picture(row.Picture!) == Art(HotkeyBarRules.SpellIcon(number)!.Value)?[0] && _pad.Canvas.Picture(row.Picture!) is not null, $"{look}: its icon is the pane's");
                 }
                 await press(JoyButton.DpadLeft);
@@ -88,6 +90,8 @@ public partial class ViewerToolsApp
                     await press(JoyButton.B);
                 }
                 else require(false, look + ": a spell is kept up");
+                await PadSpellAmountsAsync(look, mode, require, frames, press, State);
+                await PadSpellEffectsAsync(look, mode, require, frames, press);
                 await PadHeldSpellsAsync(look, known, require, press, Rest, Rows, Down, State);
             }
             GD.Print($"ARC-GPAD-6612 pad spells PASS spell={known}");
@@ -97,6 +101,57 @@ public partial class ViewerToolsApp
             CancelTargetModes("pad smoke"); CloseOtherInterfaceWindows(); _spellPane?.HidePane();
             session.SelectRules(rules); (_gameSettings, _spellCollege) = (settings, college); SyncInterfaceHd();
         }
+    }
+
+    // Harm and Minor Healing tell what they do now, by the caster's aptitude at the moment the page is drawn; the Original rules tell nothing.
+    private async Task PadSpellAmountsAsync(string look, RuleMode mode, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<string> state)
+    {
+        const int effect = 399;
+        var session = _areaSession!;
+        string[] Told() => [.. _pad.Layers.Top.Elements().Where(element => element.Id.StartsWith("fact ", StringComparison.Ordinal)).Select(element => $"{element.Text} {element.Detail}".TrimEnd())];
+        int Aptitude() => SpellCasterNow()!.Facts(SessionSpellCaster.Hero)!.Aptitude;
+        await PadGoToAsync(PadTab.Spells, require, press);
+        foreach (var (spell, name, min, max) in new[] { (55, "Damage", 3, 40), (60, "Heals", 5, 30) })
+        {
+            string Line() => $"{name} {min + (max - min) * Math.Max(0, Aptitude()) / 100} (max {max})";
+            _pad.Layers.SetFocus($"college {spell / SpellBookRules.Ranks}"); await frames(2);
+            _pad.Layers.SetFocus($"spell {spell}"); await frames(2);
+            require(_pad.Layers.Focus == $"spell {spell}", $"{look}: the page shows spell {spell}: {state()}");
+            if (mode == RuleMode.Original) { require(!Told().Any(line => line.StartsWith(name, StringComparison.Ordinal)), $"{look}: the page tells no amount: {string.Join(", ", Told())}"); continue; }
+            var before = Line();
+            require(Told().Contains(before), $"{look}: '{before}' is told: {string.Join(", ", Told())}");
+            var change = Aptitude() > 40 ? -30 : 40 - Aptitude() + 10;
+            require(session.AddHeroEffect(session.Version, new(effect, [new EffectChange(EffectAttributeKind.Stat, 16, EffectChangeOperator.Add, change)]), EffectCause.Spell).Disposition == GameSessionDisposition.Changed, look + ": his aptitude changes");
+            try { await frames(2); require(Line() != before && Told().Contains(Line()), $"{look}: with the page open it is '{Line()}' then: {string.Join(", ", Told())}"); }
+            finally { session.RemoveHeroEffect(session.Version, effect); }
+        }
+        await press(JoyButton.B);
+    }
+
+    // Shield of Protection, Hardened Hands, Tempus Fugit and Summon Undead tell their effects by the names and rules the game has read, and the page changes with the aptitude; the Original rules tell none of it.
+    private async Task PadSpellEffectsAsync(string look, RuleMode mode, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press)
+    {
+        const int effect = 399;
+        var session = _areaSession!;
+        string[] Told() => [.. _pad.Layers.Top.Elements().Where(element => element.Id.StartsWith("fact ", StringComparison.Ordinal)).Select(element => $"{element.Text} {element.Detail}")];
+        async Task At(int spell) { _pad.Layers.SetFocus($"college {spell / SpellBookRules.Ranks}"); await frames(2); _pad.Layers.SetFocus($"spell {spell}"); await frames(2); }
+        string Shield() { var now = 25 + 25 * SpellCasterNow()!.Facts(SessionSpellCaster.Hero)!.Aptitude / 100; return now == 50 ? "+50" : now == 0 ? "0 (max +50)" : $"+{now} (max +50)"; }
+        await PadGoToAsync(PadTab.Spells, require, press);
+        foreach (var (spell, lines) in new[] { (30, new[] { "Armor class +10" }), (45, ["Unarmed damage +2"]), (79, ["Speed +10", "Speed of all others -10"]), (14, ["Brings Air Elemental"]), (57, ["At best Undead Champion"]) })
+        {
+            await At(spell);
+            require(mode == RuleMode.Original ? !Told().Intersect(lines).Any() : lines.All(Told().Contains), $"{look}: spell {spell} tells its effects or nothing: {string.Join(", ", Told())}");
+        }
+        if (mode == RuleMode.Steamwoven)
+        {
+            await At(30);
+            var before = Shield();
+            require(Told().Contains("Resists damage, fire " + before) && Told().Contains("Resists electricity " + before), $"{look}: the shield's resistances are '{before}': {string.Join(", ", Told())}");
+            require(session.AddHeroEffect(session.Version, new(effect, [new EffectChange(EffectAttributeKind.Stat, 16, EffectChangeOperator.Add, SpellCasterNow()!.Facts(SessionSpellCaster.Hero)!.Aptitude > 0 ? -40 : 40)]), EffectCause.Spell).Disposition == GameSessionDisposition.Changed, look + ": his aptitude changes");
+            try { await frames(2); require(Shield() != before && Told().Contains("Resists electricity " + Shield()), $"{look}: with the page open they are '{Shield()}' then: {string.Join(", ", Told())}"); }
+            finally { session.RemoveHeroEffect(session.Version, effect); }
+        }
+        await press(JoyButton.B);
     }
 
     // The weapon in the hand is lent two spells: one at a person and one at a thing in the bag.
@@ -156,6 +211,16 @@ public partial class ViewerToolsApp
             await save("spells");
             await press(JoyButton.DpadDown);
             await save("spells-not-learned");
+            foreach (var (spell, name) in new[] { (55, "harm"), (60, "heal"), (34, "kill"), (11, "upkeep"), (30, "shield"), (15, "strength"), (13, "air"), (46, "weaken"), (57, "undead"), (79, "tempus") })
+            {
+                _pad.Layers.SetFocus($"college {spell / SpellBookRules.Ranks}"); await frames(2);
+                _pad.Layers.SetFocus($"spell {spell}"); await frames(2);
+                await save("spells-" + name);
+                var rules = session.Rules.Mode;
+                session.SelectRules(RuleMode.Original); await frames(2);
+                await save($"spells-{name}-original");
+                session.SelectRules(rules); await frames(2);
+            }
             await press(JoyButton.B);
         }
         finally

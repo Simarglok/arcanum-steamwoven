@@ -20,7 +20,8 @@ PAGE = ROOT / "docs" / "ui" / "steamwoven-tool-folders.md"
 # image_archive.py: every line of work calls it, not only the interface, and running tasks and AGENTS.md name its path (coordinator's decision, ARC-DEV-6167)
 FLAT = {"__init__.py", "image_archive.py"}
 # tests that are not named after a module beside them: test -> what they test
-OTHER_TESTS = {"schematics/test_schematic_tool.py": "schematics/schematic.py", "shared/test_image_archive.py": "image_archive.py"}
+OTHER_TESTS = {"schematics/test_schematic_tool.py": "schematics/schematic.py", "shared/test_image_archive.py": "image_archive.py",
+               "shared/test_registry_split.py": "image_archive.py"}
 PACKAGE = "tools.steamwoven_ui"
 FILES = sorted(UI.rglob("*.py"))
 MODULES = [path for path in FILES if not path.name.startswith("test_") and path.name != "__init__.py"]

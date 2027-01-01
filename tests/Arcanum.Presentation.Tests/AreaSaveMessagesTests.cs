@@ -15,10 +15,10 @@ public sealed class AreaSaveMessagesTests
     [TestMethod]
     public void The_numbers_are_the_originals()
     {
-        CollectionAssert.AreEqual(new[] { 5000, 5001, 5002, 5003, 5060, 5061, 5062, 5063 },
+        CollectionAssert.AreEqual(new[] { 5000, 5001, 5002, 5003, 5060, 5061, 5062, 5063, 5065 },
             new[] { AreaSaveMessages.LoadDone, AreaSaveMessages.LoadFailed, AreaSaveMessages.SaveDone, AreaSaveMessages.SaveFailed,
-                AreaSaveMessages.Saving, AreaSaveMessages.Loading, AreaSaveMessages.SaveCompleted, AreaSaveMessages.LoadCompleted });
-        CollectionAssert.AreEquivalent(new[] { 5000, 5001, 5002, 5003, 5060, 5061, 5062, 5063 }, AreaSaveMessages.ProjectText.Keys.ToArray(), "each has the project's wording");
+                AreaSaveMessages.Saving, AreaSaveMessages.Loading, AreaSaveMessages.SaveCompleted, AreaSaveMessages.LoadCompleted, AreaSaveMessages.SaveRefusedInRound });
+        CollectionAssert.AreEquivalent(new[] { 5000, 5001, 5002, 5003, 5060, 5061, 5062, 5063, 5065 }, AreaSaveMessages.ProjectText.Keys.ToArray(), "each has the project's wording");
     }
 
     [TestMethod]
@@ -29,7 +29,7 @@ public sealed class AreaSaveMessagesTests
             var entry = AreaSaveMessages.Result(Project, message);
             Assert.IsTrue(entry.Stored && entry.Kind == AreaMessageKind.Message, message.ToString());
         }
-        foreach (var message in new[] { AreaSaveMessages.Saving, AreaSaveMessages.Loading, AreaSaveMessages.SaveCompleted, AreaSaveMessages.LoadCompleted })
+        foreach (var message in new[] { AreaSaveMessages.Saving, AreaSaveMessages.Loading, AreaSaveMessages.SaveCompleted, AreaSaveMessages.LoadCompleted, AreaSaveMessages.SaveRefusedInRound })
         {
             var entry = AreaSaveMessages.Note(Project, message);
             Assert.IsTrue(!entry.Stored && entry.Kind == AreaMessageKind.Hover, message.ToString());

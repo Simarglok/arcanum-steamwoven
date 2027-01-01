@@ -33,6 +33,7 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.local_dev import folder_names
 from tools.steamwoven_ui.shared import pngio
 from tools.steamwoven_ui.codex import prompt_library as lib
 
@@ -196,6 +197,8 @@ def build(description: dict, local_root: Path, library: dict | None = None, prom
     batch = description["batch"]
     # cut everything first into a scratch folder beside the inbox, so a missing source leaves an earlier inbox untouched
     inbox = local_root / "inbox" / batch
+    if why := folder_names.refusal(inbox):
+        raise PartBatchError(why)
     inbox.parent.mkdir(parents=True, exist_ok=True)
     stage = Path(tempfile.mkdtemp(prefix=f".{batch}-", dir=inbox.parent))
     try:

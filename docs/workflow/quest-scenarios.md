@@ -48,6 +48,15 @@ DAT_ROOT=/Applications/Arcanum ./arcanum run --kind dotnet -- dotnet test tests/
 - `QuestActions`: what the hero does, each through the viewer's request path: `TalkTo` is an `ObjectClickRequest` and `WalkTo` a `WalkRequest` applied by `HeroRequestHost`, which starts the goal runs of
   `AreaHeroRunsHost` (the hero walks to the speaker on the table and the talk goal asks for the dialog); `Converse` chooses replies by response id as the dialog panel does; `Wait`/`WaitUntil` spend host frames
   of 50 ms. `Place` is the one set-up action (the viewer smokes' `AreaSmokePlace`): it stands the hero where the chain needs it.
+- `QuestAfterDeath` (ARC-SCRIPT-6925): the dead, their spirits and their raise. `Slay(entity, killer)` (the hero, an NPC or nobody) and `SlayByScript` run the dying script; `CallSpirit` and `Raise` are the hero's own casts (56, 64) by the
+  shared casting goal, tried from another cell without a line of fire and cast again when resisted, so no scenario hangs on that roll; `Ask` gives what a talk brings (`QuestHeard`: a window at a node, a line, a greeting, nothing). Set-ups: `MakeCaster(level)` (over a
+  pre-made hero: `Open(..., premade: "human-male")`, then `UseSpells`), `SetFlag`, `SetVariable`, `RaiseStory`, `WakeUp` (the first heartbeat, which shows some people at a stage of the story), `IsOff`, `JoinWillingly`, `AgreeWith`, `FillParty`, `SendAway`.
+  `NpcsAct = false` keeps the people near out of the scene; `Raise` lets them act until the raised one can speak.
+- A scenario in which a body the map's data holds dead is raised and then has to act, or in which sectors load and unload, calls `UseResidency()` before `StartAi`. Without it the kit has no sector cache, and such a body
+  gets no AI tick until a load; the client always has the cache, so that is no fault of the game (#6930).
+- `QuestFightEnd` (ARC-SCRIPT-6926): `EndFight` kills the beasts and thugs near the hero first: a hit breaks a cast, and foes left standing kill the raised one again.
+- The kit answers a script's `get stat` of an NPC and opens the talk an NPC's step on a tile starts, as the client does (ARC-SCRIPT-6926); the scenarios of the raised, the unheard and the refused are in
+  [its ledger page](../research/ledger/ARC-SCRIPT-6926.md).
 - `QuestRunner`: steps (`QuestStep`: an action and the events it must leave, in order) compared by `QuestRunner.Compare`. A kind written `!kind` must not appear in the step. A step that meets a defect on
   main carries `KnownDefect` (the issue number) and must then still differ; a step that starts to match fails until the marker is removed.
 - Shared with the viewer, not copied: the talk request's decision what to show (`AreaTalkPresentation`, ARC-SCRIPT-4143: a script that skips default opens no window), the line ids of floats
@@ -193,6 +202,15 @@ another number and stands there with its own light: the light level of its cell,
 ## Body of a companion on another map (`QuestScenarioFallenCompanionRealDataTests`, ARC-WORLD-5729)
 
 A companion of the main map is taken through an exit and dies there. Its body is a loot target with its own list after the death, a loot in part, a save and load, and the map left and entered again; the home map has no second body of it; raised, it holds what was left. A game day after its second death the body is gone and its items lie on its tile once, through a save, a load and a way home and back (ARC-WORLD-5752). The second test does the same for the one joinable companion that holds keys and picks its visible key up. The drawn body is the last part of the windowed stage `follower-home`.
+
+## Companions after their death (`QuestScenarioCompanionsAfterDeathRealDataTests`, ARC-SCRIPT-6925)
+
+One test over a table of 26 rows: every companion with words of its own after death joins, dies, is called, raised, left behind and taken back; heard lines, followers, dialog scripts, quests, flags and ending slides are compared
+([results](../research/ledger/ARC-SCRIPT-6925.md)). A new row is one line of ids.
+
+## The Void by a kill (`QuestScenarioVoidByKillRealDataTests`, ARC-SCRIPT-6932)
+
+The hero, his spell or a companion kills Kan Hua or his counterpart, in real time and in turns, and the hero arrives in the Void ([results](../research/ledger/ARC-SCRIPT-6932.md)). `ApplyTransfer` ends the fight as the viewer does.
 
 ## Keys of a companion (`QuestScenarioFollowerKeysRealDataTests`, ARC-WORLD-5755)
 
@@ -489,3 +507,8 @@ The kit wires what these need and the viewer shares: a script's cast (`WorldAsse
 
 The kit answers the dialog's hero-down and combat-mode questions from the session (`QuestDialogLive`), names the talk partner to the AI host and hands the healer replies the AI host. Click facts for a body and for a dead speaker are the shared `AreaHeroClickFacts`; `QuestWorld.ClickBody` is the viewer's click on a picked body. The greeting's bubble over a corpse is drawing (`TextBubblesTests`).
 
+## Spirits of the story NPCs (`QuestScenarioStorySpiritsRealDataTests`, ARC-SCRIPT-6924)
+
+The called spirits of 18 town and story NPCs, each at its stage of the story: first line, every reply on the way with what it changes, second call. The table is in the [ledger](../research/ledger/ARC-SCRIPT-6924.md). `CalledSpiritScene` (tests) is the hero beside one
+NPC over [`QuestAfterDeath`](#parts-srcarcanumpresentationscenario-godot-free): `Talk` is a real click on the body, `Say` gives `reply>node [changes]`, where the changes are the difference of the session, so an effect nobody expected fails too. For these scenes the kit opens the talk a deferred
+script call asks for and stops a spell by a script (action 130), as the viewer does.

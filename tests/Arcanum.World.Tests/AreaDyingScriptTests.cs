@@ -17,7 +17,7 @@ namespace Arcanum.World.Tests;
 [TestClass]
 public sealed class AreaDyingScriptTests
 {
-    private const byte Number = 3, GlobalFlag = 4, Local = 2, Triggerer = 0;
+    private const byte Number = 3, GlobalFlag = 4, Local = 2, Triggerer = 0, Player = 21;
     private const int PassedFlag = 2365, PcKillFlag = 2366, PcType = 15;
 
     private static AreaObjectKey Key(int index) => new(new string('a', 64), 1, AreaSourceKind.Mobile, 1, index, index * 100L, new string((char)('a' + index), 64), 100);
@@ -82,6 +82,12 @@ public sealed class AreaDyingScriptTests
             Write("scr/00905rep.scr", Program(
                 Do(new(ScrCatalogue.Action.AddReputation, (Triggerer, 0), N(3))),
                 Do(new(ScrCatalogue.Action.ReturnRunDefault))));
+            // 906 (the shape of 1095 and 1252): the player's teleport, a flag after it, run default. 907: the same with skip default. 908 teleports the triggerer. Map and cell are invented.
+            foreach (var (name, who, answer) in new[] { ("00906void", Player, ScrCatalogue.Action.ReturnRunDefault), ("00907kept", Player, ScrCatalogue.Action.ReturnSkipDefault), ("00908killer", Triggerer, ScrCatalogue.Action.ReturnRunDefault) })
+                Write($"scr/{name}.scr", Program(
+                    Do(new(ScrCatalogue.Action.Teleport, ((byte)who, 0), N(5001), N(30), N(40))),
+                    Do(new(ScrCatalogue.Action.Assign, (GlobalFlag, PassedFlag), N(1))),
+                    Do(new(answer))));
             using var content = ScriptContent.Open(ContentMountPlan.Discover(root.FullName, "Syn").Plan!).Content!;
             test(content);
         }
@@ -166,6 +172,58 @@ public sealed class AreaDyingScriptTests
             var held = session.Kill(session.Version, Target(holds));
             Assert.IsTrue(held.DeathStopped, "skip default stops the death processing");
             Assert.IsNull(session.QueryLifeRecord(AreaUseScriptHost.EntityId(holds))!.Value.DeathTimeMs);
+        });
+    }
+
+    // R6932-1: the teleport is a request the script records (TT20): the lines after it apply, the script's own answer decides the death, and the host queues the request once.
+    [TestMethod]
+    public void The_heros_teleport_of_a_dying_script_is_queued_whoever_struck_and_the_death_goes_as_the_script_answers()
+    {
+        WithContent(content =>
+        {
+            foreach (var (script, killer, goesOn) in new[] { (906, SessionSpellCaster.Hero, true), (906, "npc", true), (906, null, true), (907, SessionSpellCaster.Hero, false), (908, SessionSpellCaster.Hero, true) })
+            {
+                using var session = ConversationSessionFixture.Create();
+                var npc = Row(1, 16, script);
+                var other = Row(2, 16, 0);
+                var log = new List<string>();
+                AreaUseScriptHost host = null!;
+                host = new(session, 1, [npc, other], [], content, AreaScriptEmptyWorld.World with
+                {
+                    HeroTeleportRefusal = t => { log.Add($"check {t.Object.Code}"); return null; },
+                    RequestHeroTeleport = t => log.Add($"request {t.CatalogueMap} {t.X},{t.Y} flag={Flag(session, PassedFlag)}"),
+                });
+                AreaScriptedUse? ran = null;
+                session.DyingScript = request => !AreaUseScriptHost.DyingStops(ran = host.RunDying(request.Victim,
+                    request.Killer switch { null => null, SessionSpellCaster.Hero => host.Pc, _ => new ScrObjectRef(1, request.Killer) }, session.Rules.Scripts));
+                var died = session.ApplyDamage(session.Version, SessionLifeTarget.Critter(AreaUseScriptHost.EntityId(npc), new LifeFacts(), default), new LifeDamage { HitPoints = 10_000 },
+                    killer: killer == "npc" ? AreaUseScriptHost.EntityId(other) : killer);
+                Assert.AreEqual(AreaScriptedUseOutcome.Teleport, ran!.Outcome, ran.Detail);
+                CollectionAssert.AreEqual(new[] { $"check {host.Pc.Code}", "request 5001 30,40 flag=True" }, log, $"{script} by {killer}");
+                Assert.AreEqual(goesOn, !died.DeathStopped, $"{script}");
+                Assert.AreEqual(goesOn, session.QueryLifeRecord(AreaUseScriptHost.EntityId(npc))!.Value.DeathTimeMs is not null);
+            }
+        });
+    }
+
+    [TestMethod]
+    public void A_teleport_the_map_cannot_take_is_not_queued_and_the_scripts_lines_and_answer_stand()
+    {
+        WithContent(content =>
+        {
+            foreach (var seams in new[] { true, false })
+            {
+                using var session = ConversationSessionFixture.Create();
+                var npc = Row(1, 16, 907);
+                var requests = 0;
+                var host = new AreaUseScriptHost(session, 1, [npc], [], content, !seams ? AreaScriptEmptyWorld.World
+                    : AreaScriptEmptyWorld.World with { HeroTeleportRefusal = _ => "ARRIVAL_NOT_ADMITTED", RequestHeroTeleport = _ => requests++ });
+                var ran = host.RunDying(AreaUseScriptHost.EntityId(npc), host.Pc, session.Rules.Scripts);
+                Assert.AreEqual(AreaScriptedUseOutcome.TeleportRefused, ran.Outcome, ran.Detail);
+                Assert.AreEqual(0, requests);
+                Assert.IsTrue(Flag(session, PassedFlag));
+                Assert.IsTrue(AreaUseScriptHost.DyingStops(ran));
+            }
         });
     }
 

@@ -1,4 +1,5 @@
 using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Magic;
 using Arcanum.Simulation.Skills;
 
@@ -39,7 +40,28 @@ public sealed partial class SessionSpellCaster
     {
         ArgumentNullException.ThrowIfNull(target);
         if (_owner.Rules.Interface.ActionChancesHidden || _records(spell) is not { } record || RunObject(target) is not { } struck) return null;
-        var maximized = !fromItem && _owner.QueryHeroFate() is { } fate && FateRules.IsArmed(fate, FateKind.SpellAtMaximum);
+        var maximized = !fromItem && ArmedMaximum();
         return ActionChanceRules.OfResistance(ResistRecord(spell), ResistTarget(spell, Hero, struck), new(true, record.Run.NoResist, maximized), Profile);
     }
+
+    /// <summary>
+    /// What a spell does in numbers when the hero casts it now (<see cref="SpellAmountForecast.Of"/>): its harm and healing, its effects, whom it brings, and what it takes. All by the aptitude the cast captures: the hero's own, also
+    /// for a spell of an <paramref name="item"/>, whose run has its holder for the parent (<see cref="SpellRunRules.Create"/>); 100 with "spell at maximum" armed, which an item's spell does not take. Nothing is drawn, spent or changed.
+    /// Null for a spell or an item this host does not know, without a hero, and under the Original rules (<see cref="InterfaceRuleProfile.ActionChancesHidden"/>).
+    /// </summary>
+    public SpellAmountForecast? ForecastAmounts(int spell, string? item = null)
+    {
+        if (_owner.Rules.Interface.ActionChancesHidden || _records(spell) is not { } record || RunObject(Hero) is not { } caster) return null;
+        var holds = item is null ? null : Item(item);
+        if (item is not null && holds is null) return null;
+        if (item is null && ArmedMaximum()) caster = caster with { Aptitude = 100 };
+        return SpellAmountForecast.Of(record, new(caster, Caster(caster), EffectDefinitions, SummonPrototypes, stat => Stat(caster, stat)) { ItemCharges = holds?.Charges }, Difficulty);
+    }
+
+    /// <summary>The fatigue the hero's own cast of a spell takes now (<see cref="SpellCostRules.RunCost"/>). Null for a spell this host does not know, without a hero, and under the Original rules, whose windows tell
+    /// <see cref="SpellCostRules.CastCost"/>: a point less for an odd cost in the mastered college.</summary>
+    public int? ForecastCost(int spell) => _owner.Rules.Interface.ActionChancesHidden || _records(spell) is not { } record || RunObject(Hero) is not { } caster ? null
+        : SpellCostRules.RunCost(record.Run.Cost, spell, Caster(caster), cheat: false);
+
+    private bool ArmedMaximum() => _owner.QueryHeroFate() is { } fate && FateRules.IsArmed(fate, FateKind.SpellAtMaximum);
 }

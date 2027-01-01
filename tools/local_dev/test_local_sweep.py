@@ -218,6 +218,33 @@ class SweepTests(SweepCase):
         self.assertEqual(self.ALL, {move.item.rel for move in plan.moves})
         self.assertEqual(([], []), (plan.refused, plan.unknown))
 
+    def test_a_task_code_decides_whose_a_batch_is(self):  # ARC-DEV-6951
+        self.issues |= {n: Issue(False, NOW - 40 * DAY, "2026-11-20") for n in (2026, 2048, 2705, 2900)}
+        self.issues[2900] = Issue(True, 0, "2026-11-20")
+        for name in ("ARC-UI-3000-g9001", "ARC-UI-3000-g2705t", "arc-ui-3000-a", "surface-3000-look"):
+            self.put(f"{UI}/outbox/{name}/a.png")
+        held = ("ARC-UI-3000-g2900b",)
+        nobody = ("captures-2026-12-25", "look-2048", "statue-9124", "g2705t")
+        for name in (*held, *nobody):
+            self.put(f"{UI}/outbox/{name}/a.png")
+        plan = self.plan()
+        moves = {move.item.rel.rpartition("/")[2]: move.item.issues for move in plan.moves}
+        self.assertEqual({name: (3000,) for name in ("ARC-UI-3000-g9001", "ARC-UI-3000-g2705t", "arc-ui-3000-a", "surface-3000-look")},
+                         {name: issues for name, issues in moves.items() if "3000" in name and name != "res3000"})
+        self.assertEqual({f"{UI}/outbox/{name}" for name in nobody}, set(plan.unknown))
+        self.assertEqual([f"{UI}/outbox/{name}" for name in held], [rel for rel, _, _ in plan.later])
+
+    def test_work_and_pack_out_folders_without_a_task_are_only_listed(self):  # ARC-DEV-6951
+        for rel in (f"{UI}/work/ARC-UI-2000/a", f"{UI}/work/item-pictures/a", f"{UI}/work/kit-install.lock", "res095/pack-out/interface-redraw-4x/a", "res095/pack-out/fonts-20261112-171/a",
+                    "res095/pack-out/kit-pilot-3000/a"):
+            self.put(rel)
+        before = self.files()
+        code, lines = self.run_sweep(apply=True)
+        self.assertEqual([f"{UI}/work/item-pictures", "res095/pack-out/fonts-20261112-171"], self.plan().unknown)
+        self.assertTrue(any(f"local/{UI}/work/item-pictures" in line and line.startswith("no known task") for line in lines))
+        after = self.files()
+        self.assertEqual({rel for rel in before if "/work/" in rel or "pack-out" in rel} - set(after), set())
+
     def test_no_lsof_answer_moves_nothing(self):
         self.held = None
         before = self.files()

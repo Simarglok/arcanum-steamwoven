@@ -57,7 +57,12 @@ public partial class ViewerToolsApp
             var menus = await RunMenuTeleportsAsync(Require);
             // ARC-SCRIPT-3631 (ledger IV60, IV62): a script's teleport of the speaker alone to another map ends the dialog it is a party of; the hero stays.
             var departure = await RunNpcDepartureAsync(Require);
-            GD.Print("ARC-WORLD-2261 native-smoke talk-teleport PASS " + System.Text.Json.JsonSerializer.Serialize(new { From = from, WithDialog = withDialog, BeyondWindow = beyondWindow, WithoutDialog = withoutDialog, CallDialog = withCall, Windows = windows, Menus = menus, NpcDeparture = departure }));
+            // The teleports above end in the wild: the kill needs the town's people.
+            await ReturnToSmokeBaselineWindowAsync("talk-teleport by a kill");
+            var onTheWalk = await RunDyingTeleportOnTheWalkAsync(Require);
+            await ReturnToSmokeBaselineWindowAsync("talk-teleport by the hero's blow");
+            var byKill = await RunDyingTeleportAsync(Require);
+            GD.Print("ARC-WORLD-2261 native-smoke talk-teleport PASS " + System.Text.Json.JsonSerializer.Serialize(new { From = from, WithDialog = withDialog, BeyondWindow = beyondWindow, WithoutDialog = withoutDialog, CallDialog = withCall, Windows = windows, Menus = menus, NpcDeparture = departure, ByKill = byKill, OnTheWalk = onTheWalk }));
         }
         finally { _worldFocusSimulationForSelfTest = simulatedFocus; _worldFocused = focused; _smokeTakesScriptedConversations = takesScripted; }
     }

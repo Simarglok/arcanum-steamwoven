@@ -29,7 +29,7 @@ site,entry,function,point,status,counterparts,issues,note
 0x004A86A7,object,0x004A8570,15,built,Arcanum.World#CombatScript>RunCombatPassPoint,,every AI pass in combat
 0x004AAE29,object,0x004AABE0,13,built,Arcanum.World#DangerHook>RunDangerPoint,,danger setter
 0x004AAF32,object,0x004AABE0,14,built,Arcanum.World#DangerHook>RunDangerPoint,,danger setter
-0x004AD2B2,object,0x004AD200,10,built,Arcanum.World#Heartbeat>RunHeartbeat,,first tick after a wake-up
+0x004AD2B2,object,0x004AD200,10,built,Arcanum.World#Heartbeat>RunHeartbeat;Arcanum.Presentation#WakeUp>RunHeartbeat,,first tick after a wake-up
 0x004AD2E1,object,0x004AD200,19,built,Arcanum.World#Heartbeat>RunHeartbeat;Arcanum.Presentation#SpendOpeningHeartbeat>RunHeartbeat,,real-time AI tick
 0x004AE179,object,0x004AE120,22,built,Arcanum.World#WillKos>RunWillKos,,
 0x004AEBC5,object,0x004AEB70,3,partial,Arcanum.World#Unlock>RunUnlock,#2888,portal open attempts; the script condition that asks it is used by no installed script

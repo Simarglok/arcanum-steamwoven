@@ -123,7 +123,7 @@ class RunnerCase(unittest.TestCase):
     def plan(self, items: dict, **extra) -> None:
         self.plan_file.write_text(json.dumps({"items": items, **extra}), encoding="utf-8")
 
-    def make_batch(self, ids=("a", "b"), size=(64, 48), refs: bool = False, batch: str = "t-batch") -> Path:
+    def make_batch(self, ids=("a", "b"), size=(64, 48), refs: bool = False, batch: str = "ARC-UI-7001-t") -> Path:
         inbox = self.local / "inbox" / batch
         (inbox / "prompts").mkdir(parents=True, exist_ok=True)
         items = []
@@ -142,7 +142,7 @@ class RunnerCase(unittest.TestCase):
 
     def run_batch(self, **kwargs):
         lines: list[str] = []
-        code, results = cb.run_batch(self.local, "t-batch", str(self.fake), out=lines.append, **kwargs)
+        code, results = cb.run_batch(self.local, "ARC-UI-7001-t", str(self.fake), out=lines.append, **kwargs)
         return code, {r.id: r for r in results}, lines
 
     def calls(self) -> list[dict]:
@@ -183,7 +183,7 @@ class SuccessAndOrder(RunnerCase):
         self.assertEqual("-", second["argv"][-1])
         self.assertIn("ASPECT: 64:48", first["prompt"])
         self.assertEqual(before, tree_hashes(inbox))  # the inbox is never touched
-        outbox = self.local / "outbox" / "t-batch"
+        outbox = self.local / "outbox" / "ARC-UI-7001-t"
         self.assertEqual((64, 48), cb.png_size(outbox / "a.png"))
         self.assertEqual((128, 96), cb.png_size(outbox / "b.png"))
         record = json.loads((outbox / "a.provenance.json").read_text())
@@ -203,7 +203,7 @@ class SuccessAndOrder(RunnerCase):
         self.assertEqual(0, code)
         self.assertEqual(1, len(self.calls()))
         self.assertNotIn("a", results)
-        existing = self.local / "outbox" / "t-batch" / "b.png"
+        existing = self.local / "outbox" / "ARC-UI-7001-t" / "b.png"
         keep = existing.read_bytes()
         code, results, _ = self.run_batch(only=["b"])
         self.assertEqual("skipped", results["b"].outcome)
@@ -214,11 +214,25 @@ class SuccessAndOrder(RunnerCase):
         self.assertEqual(2, len(self.calls()))
 
 
+class NamesOfBatches(RunnerCase):  # ARC-DEV-6951
+    def test_a_new_batch_needs_a_task_and_an_old_one_goes_on(self) -> None:
+        self.make_batch(ids=("a",), batch="B-OLD")
+        self.plan({"a": {"mode": "ok"}})
+        lines: list[str] = []
+        with self.assertRaisesRegex(cb.BatchError, "task code"):
+            cb.run_batch(self.local, "B-OLD", str(self.fake), out=lines.append)
+        self.assertEqual(([], []), ([c for c in self.calls() if "exec" in c.get("argv", [])], [n for n in ("outbox", "codex-work") if (self.local / n / "B-OLD").exists()]))
+        self.assertEqual(0, cb.run_batch(self.local, "B-OLD", str(self.fake), out=lines.append, dry_run=True)[0])  # it can still be read
+        self.assertTrue(any("a real run is refused" in line for line in lines))
+        (self.local / "outbox/B-OLD").mkdir(parents=True)
+        self.assertEqual("ok", cb.run_batch(self.local, "B-OLD", str(self.fake), out=lines.append)[1][0].outcome)
+
+
 class FailuresDoNotStopTheBatch(RunnerCase):
     def outcomes(self, first_mode: str, **kw) -> tuple[int, dict, list[str]]:
         self.make_batch()
         self.plan({"a": {"mode": first_mode, **kw}, "b": {"mode": "ok"}})
-        (self.local / "outbox" / "t-batch" / "b.png").unlink(missing_ok=True)
+        (self.local / "outbox" / "ARC-UI-7001-t" / "b.png").unlink(missing_ok=True)
         return self.run_batch()
 
     def test_refusal_is_logged_with_the_text_and_the_next_item_resumes(self) -> None:
@@ -227,7 +241,7 @@ class FailuresDoNotStopTheBatch(RunnerCase):
         self.assertEqual("refused", results["a"].outcome)
         self.assertIn("policy", results["a"].detail)
         self.assertEqual("ok", results["b"].outcome)
-        outbox = self.local / "outbox" / "t-batch"
+        outbox = self.local / "outbox" / "ARC-UI-7001-t"
         self.assertFalse((outbox / "a.png").exists())
         record = json.loads((outbox / "a.provenance.json").read_text())
         self.assertEqual("refused", record["outcome"])
@@ -238,7 +252,7 @@ class FailuresDoNotStopTheBatch(RunnerCase):
     def test_missing_file(self) -> None:
         code, results, _ = self.outcomes("nofile")
         self.assertEqual("missing-file", results["a"].outcome)
-        self.assertFalse((self.local / "outbox" / "t-batch" / "a.png").exists())
+        self.assertFalse((self.local / "outbox" / "ARC-UI-7001-t" / "a.png").exists())
 
     def test_not_a_png(self) -> None:
         code, results, _ = self.outcomes("notpng")
@@ -248,7 +262,7 @@ class FailuresDoNotStopTheBatch(RunnerCase):
         code, results, _ = self.outcomes("aspect", size=[64, 64])
         self.assertEqual("wrong-aspect", results["a"].outcome)
         self.assertEqual([64, 64], results["a"].pixel_size)
-        self.assertFalse((self.local / "outbox" / "t-batch" / "a.png").exists())
+        self.assertFalse((self.local / "outbox" / "ARC-UI-7001-t" / "a.png").exists())
         self.assertTrue(cb.aspect_within((3840, 2160), [16, 9]))
         self.assertTrue(cb.aspect_within((1920, 1088), [16, 9]))
         self.assertFalse(cb.aspect_within((1920, 1000), [16, 9]))
@@ -257,7 +271,7 @@ class FailuresDoNotStopTheBatch(RunnerCase):
         code, results, _ = self.outcomes("remark", size=[64, 48])  # exact; the near miss is the next test
         self.assertEqual("ok", results["a"].outcome)
         self.assertEqual(0, code)
-        outbox = self.local / "outbox" / "t-batch"
+        outbox = self.local / "outbox" / "ARC-UI-7001-t"
         self.assertTrue((outbox / "a.png").exists())
         record = json.loads((outbox / "a.provenance.json").read_text())
         self.assertEqual("ok", record["outcome"])
@@ -273,7 +287,7 @@ class FailuresDoNotStopTheBatch(RunnerCase):
     def test_ok_false_with_an_aspect_outside_tolerance_stays_wrong_aspect(self) -> None:
         code, results, _ = self.outcomes("remark", size=[64, 64])
         self.assertEqual("wrong-aspect", results["a"].outcome)
-        self.assertFalse((self.local / "outbox" / "t-batch" / "a.png").exists())
+        self.assertFalse((self.local / "outbox" / "ARC-UI-7001-t" / "a.png").exists())
 
     def test_ok_false_without_an_image_stays_refused(self) -> None:
         code, results, _ = self.outcomes("refuse")
@@ -306,7 +320,7 @@ class MoreFailureShapes(RunnerCase):
         self.plan({"a": {"mode": "truncated"}, "b": {"mode": "ok"}})
         code, results, _ = self.run_batch()
         self.assertEqual("not-png", results["a"].outcome)
-        self.assertFalse((self.local / "outbox" / "t-batch" / "a.png").exists())
+        self.assertFalse((self.local / "outbox" / "ARC-UI-7001-t" / "a.png").exists())
 
     def test_a_first_item_without_a_session_makes_the_next_start_a_fresh_one_with_the_rules(self) -> None:
         self.make_batch()
@@ -323,7 +337,7 @@ class MoreFailureShapes(RunnerCase):
         self.make_batch(ids=("a",))
         self.plan({"a": {"mode": "ok"}})
         self.run_batch()
-        outbox = self.local / "outbox" / "t-batch"
+        outbox = self.local / "outbox" / "ARC-UI-7001-t"
         old = (outbox / "a.png").read_bytes()
         record = (outbox / "a.provenance.json").read_text()
         self.plan({"a": {"mode": "refuse"}})
@@ -362,7 +376,7 @@ class BatchFileIsConfinedAndComplete(RunnerCase):
 
     def test_an_empty_only_runs_nothing(self) -> None:
         self.make_batch()
-        self.assertEqual(2, cb.main(["run", "t-batch", "--local-root", str(self.local), "--codex", str(self.fake), "--only", ""]))
+        self.assertEqual(2, cb.main(["run", "ARC-UI-7001-t", "--local-root", str(self.local), "--codex", str(self.fake), "--only", ""]))
         self.assertEqual([], self.calls())
 
 
@@ -408,7 +422,7 @@ class StopsBeforeSending(RunnerCase):
         manifest["items"][0]["outbox_file"] = "outbox/elsewhere/a.png"
         (inbox / "batch.json").write_text(json.dumps(manifest))
         with self.assertRaises(cb.BatchError):
-            cb.load_batch(self.local, "t-batch")
+            cb.load_batch(self.local, "ARC-UI-7001-t")
 
 
 class DryRunAndCli(RunnerCase):
@@ -429,7 +443,7 @@ class DryRunAndCli(RunnerCase):
     def test_cli_exit_codes(self) -> None:
         self.make_batch()
         self.plan({"a": {"mode": "ok"}, "b": {"mode": "refuse"}})
-        base = ["run", "t-batch", "--local-root", str(self.local), "--codex", str(self.fake)]
+        base = ["run", "ARC-UI-7001-t", "--local-root", str(self.local), "--codex", str(self.fake)]
         self.assertEqual(1, cb.main(base))
         self.assertEqual(2, cb.main(["run", "missing", "--local-root", str(self.local), "--codex", str(self.fake)]))
         self.assertEqual(0, cb.main(["check", "--codex", str(self.fake)]))
@@ -497,18 +511,18 @@ class BandCropRun(RunnerCase):
     def test_padded_canvas_is_cropped_resized_and_recorded(self) -> None:
         code, results, lines = self.padded_batch()
         self.assertEqual("ok", results["a"].outcome)
-        out = self.local / "outbox" / "t-batch" / "a.png"
+        out = self.local / "outbox" / "ARC-UI-7001-t" / "a.png"
         self.assertEqual((200, 10), cb.png_size(out))
         image = pngio.read(out)
         for y in (0, 9):  # the light anti-aliasing line is gone at both edges
             r, g, b, _ = image.pixel(100, y)
             self.assertLess(abs(r - 60) + abs(g - 40) + abs(b - 20), 12, (y, (r, g, b)))
-        record = json.loads((self.local / "outbox" / "t-batch" / "a.provenance.json").read_text())
+        record = json.loads((self.local / "outbox" / "ARC-UI-7001-t" / "a.provenance.json").read_text())
         self.assertEqual("ok", record["outcome"])
         self.assertEqual([420, 153], record["raw_pixel_size"])
         self.assertEqual([200, 10], record["pixel_size"])  # the size of the image the record hashes
         self.assertEqual(cb.sha256_file(out), record["image_sha256"])
-        self.assertEqual(cb.sha256_file(next((self.local / "codex-work" / "t-batch").glob("*/a.png"))), record["crop"]["raw_sha256"])
+        self.assertEqual(cb.sha256_file(next((self.local / "codex-work" / "ARC-UI-7001-t").glob("*/a.png"))), record["crop"]["raw_sha256"])
         self.assertEqual(record["crop"]["cropped_sha256"], record["image_sha256"])
         self.assertTrue(record["raw_file"].endswith("/a.png"))
         self.assertLessEqual(abs(record["crop"]["aspect_error"]), band_crop.TOLERANCE)
@@ -523,7 +537,7 @@ class BandCropRun(RunnerCase):
         self.plan({"a": {"mode": "padded"}, "b": {"mode": "ok", "size": [200, 10]}})
         code, results, _ = self.run_batch()
         self.assertEqual("wrong-aspect", results["a"].outcome)
-        self.assertFalse((self.local / "outbox" / "t-batch" / "a.png").exists())
+        self.assertFalse((self.local / "outbox" / "ARC-UI-7001-t" / "a.png").exists())
 
     def test_a_canvas_without_bars_stays_wrong_aspect_with_the_reason(self) -> None:
         self.make_batch(size=(64, 64))
@@ -531,7 +545,7 @@ class BandCropRun(RunnerCase):
         code, results, _ = self.run_batch(crop_band=True)
         self.assertEqual("wrong-aspect", results["a"].outcome)
         self.assertIn("band crop refused", results["a"].detail)
-        self.assertFalse((self.local / "outbox" / "t-batch" / "a.png").exists())
+        self.assertFalse((self.local / "outbox" / "ARC-UI-7001-t" / "a.png").exists())
 
     def test_crop_command_writes_the_image_and_a_record(self) -> None:
         source = Path(self.tmp.name) / "canvas.png"

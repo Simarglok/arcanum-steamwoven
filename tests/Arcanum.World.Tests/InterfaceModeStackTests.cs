@@ -114,9 +114,19 @@ public sealed class InterfaceModeStackTests
         var second = stack.Pop();
         Assert.AreEqual(InterfaceModeStatus.Applied, second.Status);
         CollectionAssert.AreEqual(new[] { InterfaceMode.Game }, Of(stack));
-        // Only the steal window is built for F7; every other mode keeps the key refused.
-        foreach (var mode in Enum.GetValues<InterfaceMode>().Where(m => m != InterfaceMode.Steal))
-            Assert.IsFalse(InterfaceModes.QuickSaveClosesWindow(mode), mode.ToString());
+        // Every window lets the key through but the dialog, which takes it (R6918-1).
+        CollectionAssert.AreEquivalent(new[] { InterfaceMode.Inventory, InterfaceMode.Barter, InterfaceMode.Loot, InterfaceMode.Steal, InterfaceMode.InventoryKind5, InterfaceMode.InventoryKind6,
+                InterfaceMode.WorldMap, InterfaceMode.Sleep, InterfaceMode.Logbook, InterfaceMode.Character, InterfaceMode.Schematic, InterfaceMode.Book },
+            Enum.GetValues<InterfaceMode>().Where(InterfaceModes.QuickSaveClosesWindow).ToArray());
+        // Two pops clear every stack of a window and what stands over it: a spell or skill cursor in one pop, an item cursor or the quantity question in two.
+        foreach (var (over, pops) in new[] { (InterfaceMode.SpellTarget, 1), (InterfaceMode.SkillTarget, 1), (InterfaceMode.ItemTarget, 2), (InterfaceMode.QuantityPicker, 2) })
+        {
+            var covered = new InterfaceModeStack();
+            covered.OpenWindow(InterfaceMode.Inventory);
+            Assert.IsTrue((over == InterfaceMode.QuantityPicker ? covered.OpenOverlay(over) : covered.OpenTarget(over, true)).Applied, over.ToString());
+            for (var pop = 0; pop < pops; pop++) { Assert.IsTrue(covered.Depth > 1, over.ToString()); covered.Pop(); }
+            CollectionAssert.AreEqual(new[] { InterfaceMode.Game }, Of(covered), over.ToString());
+        }
     }
 
     [TestMethod]

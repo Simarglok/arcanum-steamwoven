@@ -213,7 +213,7 @@ class DailyTests(unittest.TestCase):  # ARC-DEV-5856
         hub = Hub()
         hub.runs = [hub.a_run(7, path=github_tests.DAILY)]
         self.assertRegex(self.line(hub), r"^windows-tests PASS commit aaaaaaaaaa 2026-12-25T12:00:07Z: GitHub run 7, job dotnet: ")
-        self.assertRegex(self.line(hub), r"\nmacos-tooling-tests PASS commit aaaaaaaaaa .* job tooling-macos: 10 results$")
+        self.assertRegex(self.line(hub), rf"\nmacos-tooling-tests PASS commit aaaaaaaaaa .* job tooling-macos: {len(tooling_places.ALSO_DAILY)} results$")
         by_hand = hub.a_run(8, path=github_tests.DAILY)  # a later run of the same commit, started by hand, takes no result away
         with mock.patch.object(hub, "runs", [*hub.runs, by_hand]), mock.patch.object(hub, "other", {(8, 1): [job("windows-window", 10, "failure", "Check the window")]}):
             self.assertRegex(self.line(hub), r"windows-window PASS .*GitHub run 7, ")

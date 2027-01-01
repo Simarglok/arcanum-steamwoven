@@ -376,7 +376,7 @@ public partial class TerrainViewerApp : Node
         _hoverRing.RetireHoverRing(); _pad.LeaveMap(windowMove);
         RetireSceneryArt();
         RetireTraitBodies();
-        RetireWispGlow();
+        _wispGlow.Retire();
         lap.Step("cache");
         if (heroTextures is null) _cache.Clear(); else _cache.ClearForWindowMove(heroTextures);
     }
@@ -432,7 +432,7 @@ public partial class TerrainViewerApp : Node
             // ARC-UI-3507: until the start-up loading has begun there is no world to update (the logos play before it).
             if (_startupLoadAwaited) return;
             TickTransitionScreen(delta * 1000);
-            try { TickAreaClock(); TickLightAnimation(); TickCarriedLight(); DrainTraitEquipment(); SyncHeroBody(); ProcessWorld(delta); SyncAreaSheet(); SyncAreaLogbook(); SyncAreaSchematics(); SyncAreaBarter(); SyncAreaItemService(); SyncReplyRelease(); SyncItemScriptHandUps(); SyncAreaReading(); SyncAreaSleep(); _fate.Sync(); SyncScriptFades(); SyncAreaWorldMap(); SyncAreaSaveList(); SyncMainMenu(); SyncAreaAwards(); SyncInterfaceHd(); SyncRelitLook(); TickWindowArtWarm(); TickDirectFrameWarm(); SyncGameBar(); SyncMessagePopup(); RefreshHeroGauges(); RefreshCombatHud(); TickFloaters(); }
+            try { TickAreaClock(); TickLightAnimation(); TickCarriedLight(); DrainTraitEquipment(); SyncHeroBody(); ProcessWorld(delta); SyncAreaSheet(); SyncAreaLogbook(); SyncAreaSchematics(); SyncAreaBarter(); SyncAreaItemService(); SyncReplyRelease(); SyncItemScriptHandUps(); SyncAreaReading(); SyncAreaSleep(); _fate.Sync(); SyncScriptFades(); SyncAreaWorldMap(); SyncLandingSave(); SyncAreaSaveList(); SyncMainMenu(); SyncAreaAwards(); SyncInterfaceHd(); SyncRelitLook(); TickWindowArtWarm(); TickDirectFrameWarm(); SyncGameBar(); SyncMessagePopup(); RefreshHeroGauges(); RefreshCombatHud(); TickFloaters(); }
             catch (Exception exception) when (exception is InvalidOperationException or GridReplayCapacityException or OverflowException)
             {
                 GD.Print($"ARC-WORLD-003 runtime FAIL {exception.GetType().Name} (no state/arrival fabrication)");

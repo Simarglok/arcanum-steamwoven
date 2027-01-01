@@ -1,4 +1,5 @@
 using Arcanum.Input;
+using Arcanum.Session;
 using Arcanum.Simulation.Hotkeys;
 using Arcanum.World;
 
@@ -34,6 +35,12 @@ public interface IPadSpellsPort
     /// <summary>What a spell tells of itself, by its number; null when the game has no text for it.</summary>
     string? Description(int spell);
     string Picture(int spell);
+    /// <summary>What a spell does and takes when it is cast now, of the hero's own or of the held thing; null under rules that tell nothing.</summary>
+    SpellAmountForecast? Amounts(int spell, bool held);
+    /// <summary>The fatigue the hero's own cast takes now; null where the book's own cost stands.</summary>
+    int? Cost(int spell);
+    /// <summary>The name of a creature a spell brings, by the number of its prototype file; null without one.</summary>
+    string? Creature(int prototype);
     /// <summary>What a cast costs in a round.</summary>
     int CastPoints { get; }
     /// <summary>The turn of another: nothing is cast, ended or chosen.</summary>
@@ -118,7 +125,7 @@ public sealed class PadSpellsPage(IPadSpellsPort spells, PadPageFrame frame, Fun
         elements.AddRange(_book.Elements([.. book.Spells.Select(row => new PadListRow(Spell + row.Spell, row.Name)
         {
             Picture = spells.Picture(row.Spell), Grey = row.State != AreaSpellState.Known,
-            Detail = row.State != AreaSpellState.Known ? "not learned" : string.Join(" · ", new[] { kept.Any(run => run.Spell == row.Spell) ? "kept up" : null, row.Cost is { } cost ? $"{cost} fatigue" : null }.OfType<string>()),
+            Detail = row.State != AreaSpellState.Known ? "not learned" : string.Join(" · ", new[] { kept.Any(run => run.Spell == row.Spell) ? "kept up" : null, (spells.Cost(row.Spell) ?? row.Cost) is { } cost ? $"{cost} fatigue" : null }.OfType<string>()),
         })]).Select(element => element with { Left = college, Marked = false, Up = element.Id == first ? first : null }));
         elements.Add(Heading("kept head", LowerTop, $"Kept up now: {kept.Count} of {spells.Places}", string.Empty));
         elements.AddRange(_kept.Elements([.. kept.Select(run => new PadListRow(Kept + run.Run, run.Name) { Picture = run.Picture, Grey = run.Ending, Detail = run.Ending ? "ending" : string.Empty })])
@@ -157,8 +164,12 @@ public sealed class PadSpellsPage(IPadSpellsPort spells, PadPageFrame frame, Fun
             var known = spell.State == AreaSpellState.Known;
             (title, from, text) = (spell.Name, $"{book.Colleges[book.College].Name}, spell {spell.Rank} of {AreaSpellsPage.Ranks}", spell.Description);
             if (!known) facts.Add(("Not learned", "learn it on the page Character"));
-            if (spell.Cost is { } cost) facts.Add(("Cost", $"{cost} fatigue"));
-            if (spell.MaintainCost is { } keep) facts.Add(("While kept up", spell.MaintainPeriod == 1 ? $"{keep} each second" : $"{keep} in {spell.MaintainPeriod} seconds"));
+            if (spells.Amounts(number, held: false) is { } told) { facts.AddRange(SpellAmountText.Lines(told, spells.Creature)); facts.AddRange(SpellAmountText.PriceLines(told)); }
+            else
+            {
+                if (spell.Cost is { } cost) facts.Add(("Cost", $"{cost} fatigue"));
+                if (spell.MaintainCost is { } keep) facts.Add(SpellAmountText.Upkeep($"{keep}", spell.MaintainPeriod));
+            }
             if (known) facts.Add(("In a turn", $"{spells.CastPoints} points"));
             else { facts.Add(("Level", $"{spell.MinimumLevel}")); facts.Add(("Willpower", $"{spell.MinimumWillpower}")); }
         }
@@ -168,7 +179,11 @@ public sealed class PadSpellsPage(IPadSpellsPort spells, PadPageFrame frame, Fun
         {
             (title, from, text) = (own.Name, thing.Name, spells.Description(own.Spell));
             facts.Add(("Left", thing.Charges));
-            if (own.Activates) facts.Add(("In a turn", $"{spells.CastPoints} points"));
+            if (own.Activates)
+            {
+                if (spells.Amounts(own.Spell, held: true) is { } told) { facts.AddRange(SpellAmountText.Lines(told, spells.Creature)); facts.AddRange(SpellAmountText.PriceLines(told)); }
+                facts.Add(("In a turn", $"{spells.CastPoints} points"));
+            }
         }
         else if (Number(now, College) is not null)
         {

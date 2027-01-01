@@ -30,6 +30,24 @@ public partial class ViewerToolsApp
         OpenSheet();
         require(SheetOpen, "the sheet opened");
         Refused("over the sheet");
+        // F7 saves nothing on another's turn and leaves the inventory open under it (R6914-6).
+        EndSheet();
+        OpenInventory();
+        require(InventoryOpen, "the inventory opened");
+        foreach (var where in new[] { "over the inventory", "over the world" })
+        {
+            var before = State();
+            var slot = SaveLibrary.AutoSlot;
+            var written = slot.Exists ? System.IO.File.GetLastWriteTimeUtc(slot.Path) : (DateTime?)null;
+            _quickSaveStatus = null;
+            ClearLevelMessages(); _messageClockShiftForSelfTest += AreaMessageLog.QuietMilliseconds + 1;
+            QuickKey(Key.F7);
+            require((slot.Exists ? System.IO.File.GetLastWriteTimeUtc(slot.Path) : null) == written, $"F7 wrote no save on another's turn {where}");
+            require(_messageLog.Shown is { Kind: AreaMessageKind.Hover } note && note.Title == SaveMessageTexts().Text(AreaSaveMessages.SaveRefusedInRound), $"F7 says why {where}: {_messageLog.Shown?.Title}");
+            require(State() == before && _quickSaveStatus?.StartsWith("F7 save refused", StringComparison.Ordinal) == true, $"F7 does nothing on another's turn {where}: status {_quickSaveStatus ?? "none"} same={State() == before} active={QuickKeysActive}");
+            if (InventoryOpen) EndInventory();
+        }
+        OpenSheet();
         // LB and RB of the pad do as little, and so does View over the world.
         void PadRefused(string screen, Action press)
         {

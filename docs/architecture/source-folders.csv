@@ -36,6 +36,7 @@ World,AreaConversation.cs,Dialog
 World,AreaCreated*.cs,Objects
 World,AreaCreationEditor.cs,Character
 World,AreaCreationGround.cs,Character
+World,AreaCreatureNames.cs,Objects
 World,AreaCritterArtFiles.cs,Animation
 World,AreaCritterFlags.cs,Objects
 World,AreaCritterLights.cs,Lighting
@@ -273,6 +274,7 @@ World,OriginalScroll.cs,Input
 World,Pad*.cs,Pad
 World,PerfProbe.cs,Diagnostics
 World,PickHideRules.cs,Interface
+World,QuickSaveAfterLanding.cs,Saves
 World,RecordResolver.cs,Maps
 World,RelitTuning.cs,Lighting
 World,Scr*.cs,Scripts
@@ -495,6 +497,7 @@ Session,NpcWieldSpells.cs,Equipment
 Session,ObjectFlagDomain*.cs,Objects
 Session,Prototype*.cs,Launcher
 Session,RaisedFollowers.cs,Party
+Session,RaisedPools.cs,Combat
 Session,RefusedRemoval.cs,Items
 Session,RestockDomain*.cs,Items
 Session,RestockPlans.cs,Items
@@ -517,6 +520,7 @@ Session,SessionThrow*.cs,Combat
 Session,SessionTraitArt.cs,Magic
 Session,SoundDomain.cs,Sound
 Session,SoundRuleProfile.cs,Sound
+Session,SpellAmountForecast.cs,Magic
 Session,SpellRunDomain*.cs,Magic
 Session,StaleGoldHandles.cs,Items
 Session,BarterTrades.cs,Items
@@ -779,7 +783,7 @@ Godot,TerrainViewerTrap*.cs,Traps
 Godot,TerrainViewerTurnBased.cs,Combat
 Godot,TerrainViewerWeaponBar.cs,Magic
 Godot,TerrainViewerWindowArtWarm.cs,Interface
-Godot,TerrainViewerWispGlow.cs,Lighting
+Godot,TerrainViewerWispGlowPort.cs,Lighting
 Godot,TerrainViewerWorld*Validation.cs,Diagnostics
 Godot,TerrainViewerWorld.cs,.
 Godot,TerrainViewerWorldReadbackScope.cs,Diagnostics
@@ -857,5 +861,6 @@ Godot,ViewerSoundTravelMusic.cs,Sound
 Godot,ViewerSoundWorldEvents.cs,Sound
 Godot,ViewerWindows.cs,Interface
 Godot,ViewerWindowMode.cs,Launcher
+Godot,ViewerWispGlow.cs,Lighting
 Godot,WindowArtWorker.cs,Interface
 Godot,WorldMapHd.cs,Hd

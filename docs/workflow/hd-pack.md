@@ -27,7 +27,10 @@ reopens it, and the build/import tooling ARC-DEV-003 stays deferred ([decision](
    A command given to the owner was run with `--dry-run` or `--help` first (launch-check rule).
 4. **Build into staging, never into an installed pack or the iCloud copy.** Staging is
    `local/res095/pack-out/<id>/` (ignored by git). `hd_pack.py stage` refuses a target that is not a plain folder under a
-   `local/**/pack-out/` path, and wipes (`--fresh`) only a folder that holds a pack manifest.
+   `local/**/pack-out/` path, and wipes (`--fresh`) only a folder that holds a pack manifest. The `<id>` of a new folder carries the task code
+   (`interface-maps-ARC-RENDER-3065`; [names](local-data.md#names-of-working-folders-arc-dev-6951)); only `interface-redraw-4x` needs none. The older names in the commands of this page
+   work while their folder exists. The first staging packs left `pack-out/` on 2027-01-01 ([record](local-data.md#what-was-moved)): portraits and world map to `local/trash/`, Ashbury to the
+   archive on the owner's external disk. The commands below build them again, Ashbury after a new render of its tiles (`town_render.py`).
 5. **Back up outside `hd-packs`.** The game discovers every folder inside `hd-packs/` as a pack; a backup there is
    a second pack. Backups live in `~/Library/Application Support/Arcanum Steamwoven Game/hd-pack-backups/`.
 6. **One writer at a time.** `apply`, `relayout`, `refresh`, `index`, `fonts-install`, `rollback`, `mirror` and `backups prune --apply` take the lock `hd-packs/.hd-pack.lock` next to
@@ -232,11 +235,11 @@ The portrait redraws (the Codex deliveries of #2864 for the 48 hero portraits at
 
 ```sh
 python3 -B tools/hd_pack/hd_pack.py portraits-plan --hero local/hd-portraits/ARC-UI-2864-deliveries/delivery-portraits --npc local/hd-portraits/ARC-UI-2884-deliveries/delivery-npc-portraits --out local/hd-portraits/ARC-UI-2865/portraits-plan.json --dry-run
-python3 -B tools/hd_pack/hd_pack.py stage --plan local/hd-portraits/ARC-UI-2865/portraits-plan.json --staging local/res095/pack-out/interface-portraits --fresh
-python3 -B tools/hd_pack/hd_pack.py verify --installed local/res095/pack-out/interface-portraits --deep
-python3 -B tools/hd_pack/hd_pack.py plan  --staged local/res095/pack-out/interface-portraits --add-new
-python3 -B tools/hd_pack/hd_pack.py apply --staged local/res095/pack-out/interface-portraits --add-new --no-base-check --task ARC-UI-2865 --dry-run
-python3 -B tools/hd_pack/hd_pack.py apply --staged local/res095/pack-out/interface-portraits --add-new --no-base-check --task ARC-UI-2865
+python3 -B tools/hd_pack/hd_pack.py stage --plan local/hd-portraits/ARC-UI-2865/portraits-plan.json --staging local/res095/pack-out/interface-portraits-ARC-UI-2865 --fresh
+python3 -B tools/hd_pack/hd_pack.py verify --installed local/res095/pack-out/interface-portraits-ARC-UI-2865 --deep
+python3 -B tools/hd_pack/hd_pack.py plan  --staged local/res095/pack-out/interface-portraits-ARC-UI-2865 --add-new
+python3 -B tools/hd_pack/hd_pack.py apply --staged local/res095/pack-out/interface-portraits-ARC-UI-2865 --add-new --no-base-check --task ARC-UI-2865 --dry-run
+python3 -B tools/hd_pack/hd_pack.py apply --staged local/res095/pack-out/interface-portraits-ARC-UI-2865 --add-new --no-base-check --task ARC-UI-2865
 python3 -B tools/hd_pack/hd_pack.py verify --deep && python3 -B tools/hd_pack/hd_pack.py mirror --dry-run
 ```
 
@@ -255,12 +258,12 @@ under `local/` (never in git). The pictures come from `python3 -B tools/hd_pack/
 
 ```sh
 python3 -B tools/hd_pack/hd_pack.py maps-plan --maps local/hd-maps/ARC-RENDER-3065/pictures --out local/hd-maps/ARC-RENDER-3065/maps-plan.json --dry-run
-python3 -B tools/hd_pack/hd_pack.py stage --plan local/hd-maps/ARC-RENDER-3065/maps-plan.json --staging local/res095/pack-out/interface-maps --dry-run
-python3 -B tools/hd_pack/hd_pack.py stage --plan local/hd-maps/ARC-RENDER-3065/maps-plan.json --staging local/res095/pack-out/interface-maps --fresh
-python3 -B tools/hd_pack/hd_pack.py verify --installed local/res095/pack-out/interface-maps --deep
-python3 -B tools/hd_pack/hd_pack.py plan  --staged local/res095/pack-out/interface-maps --add-new
-python3 -B tools/hd_pack/hd_pack.py apply --staged local/res095/pack-out/interface-maps --add-new --no-base-check --task ARC-RENDER-3065 --dry-run
-python3 -B tools/hd_pack/hd_pack.py apply --staged local/res095/pack-out/interface-maps --add-new --no-base-check --task ARC-RENDER-3065
+python3 -B tools/hd_pack/hd_pack.py stage --plan local/hd-maps/ARC-RENDER-3065/maps-plan.json --staging local/res095/pack-out/interface-maps-ARC-RENDER-3065 --dry-run
+python3 -B tools/hd_pack/hd_pack.py stage --plan local/hd-maps/ARC-RENDER-3065/maps-plan.json --staging local/res095/pack-out/interface-maps-ARC-RENDER-3065 --fresh
+python3 -B tools/hd_pack/hd_pack.py verify --installed local/res095/pack-out/interface-maps-ARC-RENDER-3065 --deep
+python3 -B tools/hd_pack/hd_pack.py plan  --staged local/res095/pack-out/interface-maps-ARC-RENDER-3065 --add-new
+python3 -B tools/hd_pack/hd_pack.py apply --staged local/res095/pack-out/interface-maps-ARC-RENDER-3065 --add-new --no-base-check --task ARC-RENDER-3065 --dry-run
+python3 -B tools/hd_pack/hd_pack.py apply --staged local/res095/pack-out/interface-maps-ARC-RENDER-3065 --add-new --no-base-check --task ARC-RENDER-3065
 ```
 
 - `maps-plan` takes a folder of `<base>001.png` .. `<base>064.png` (the 64 tiles, `250 × scale` square, default scale 4 = 1000) and `map_zoomed.png` (`365 × scale`, 1460 at 4×; `--zoomed-name` for another `ZoomedName`),
@@ -277,12 +280,12 @@ The HD town maps (the tiles of a town rendered by our engine at scale 1.0, [rend
 
 ```sh
 python3 -B tools/hd_pack/hd_pack.py townmap-plan --tiles TILES --town TOWN --expect N --out local/hd-maps/ARC-RENDER-3106/TOWN/plan.json --dry-run
-python3 -B tools/hd_pack/hd_pack.py stage --plan local/hd-maps/ARC-RENDER-3106/TOWN/plan.json --staging local/res095/pack-out/interface-townmaps-TOWN --dry-run
-python3 -B tools/hd_pack/hd_pack.py stage --plan local/hd-maps/ARC-RENDER-3106/TOWN/plan.json --staging local/res095/pack-out/interface-townmaps-TOWN --fresh
-python3 -B tools/hd_pack/hd_pack.py verify --installed local/res095/pack-out/interface-townmaps-TOWN --deep
-python3 -B tools/hd_pack/hd_pack.py plan  --staged local/res095/pack-out/interface-townmaps-TOWN --add-new
-python3 -B tools/hd_pack/hd_pack.py apply --staged local/res095/pack-out/interface-townmaps-TOWN --add-new --no-base-check --task ARC-RENDER-3106 --dry-run
-python3 -B tools/hd_pack/hd_pack.py apply --staged local/res095/pack-out/interface-townmaps-TOWN --add-new --no-base-check --task ARC-RENDER-3106
+python3 -B tools/hd_pack/hd_pack.py stage --plan local/hd-maps/ARC-RENDER-3106/TOWN/plan.json --staging local/res095/pack-out/interface-townmaps-TOWN-ARC-RENDER-3106 --dry-run
+python3 -B tools/hd_pack/hd_pack.py stage --plan local/hd-maps/ARC-RENDER-3106/TOWN/plan.json --staging local/res095/pack-out/interface-townmaps-TOWN-ARC-RENDER-3106 --fresh
+python3 -B tools/hd_pack/hd_pack.py verify --installed local/res095/pack-out/interface-townmaps-TOWN-ARC-RENDER-3106 --deep
+python3 -B tools/hd_pack/hd_pack.py plan  --staged local/res095/pack-out/interface-townmaps-TOWN-ARC-RENDER-3106 --add-new
+python3 -B tools/hd_pack/hd_pack.py apply --staged local/res095/pack-out/interface-townmaps-TOWN-ARC-RENDER-3106 --add-new --no-base-check --task ARC-RENDER-3106 --dry-run
+python3 -B tools/hd_pack/hd_pack.py apply --staged local/res095/pack-out/interface-townmaps-TOWN-ARC-RENDER-3106 --add-new --no-base-check --task ARC-RENDER-3106
 ```
 
 (the paths are the main checkout's `local/`, as in the sections above; the plan's image paths are relative to it.)
@@ -301,7 +304,7 @@ python3 -B tools/hd_pack/hd_pack.py apply --staged local/res095/pack-out/interfa
 
 The HD pictures of inventory items ([recipe](../ui/item-picture-recipe.md)) are part of this pack and of nothing else: not of the interface kit, not of the repository, not of a package (owner decision 2026-12-27, in the owner's words
 «это часть HD пака, в репозиторий не добавляем.»). They are sprite entries like any other ([format](../formats/hd-pack.md#item-pictures-arc-ui-6180)), built into a staging pack of their own and added with `apply --add-new`. `PICTURES` is a folder with
-accepted masters (a task's `archive/<TASK>/final/`; named by the census number, `inventory-<number>[-pP].png` or `paper-<number>[-pP].png`), `NAME` the staging pack (`interface-items-<issue>`), `WORK` the task's folder under the main checkout's `local/`:
+accepted masters (a task's `archive/<TASK>/final/`; named by the census number, `inventory-<number>[-pP].png` or `paper-<number>[-pP].png`), `NAME` the staging pack (`interface-items-<TASK>`, such as `interface-items-ARC-UI-6951`), `WORK` the task's folder under the main checkout's `local/`:
 
 ```sh
 python3 -B tools/hd_pack/hd_pack.py items-plan --pictures PICTURES --out WORK/items-plan.json --dry-run
