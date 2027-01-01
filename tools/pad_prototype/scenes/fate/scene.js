@@ -18,6 +18,7 @@ const acts = (s, i) => s.called.includes(i) || s.points > 0;
 
 PP.page({
   id: 'fate', title: 'Fate', tab: true, numbers: T, elements: [['kinds', 'The kinds'], ['points', 'The points']],
+  note: 'New against the game: plates with a lamp (2), and a lamp for each point, also for those that wait (4).',
   steps: [[500, 'down'], [1000, 'down'], [1600, 'A'], [3200, 'down'], [3700, 'down'], [4300, 'A'], [5600, 'A'], [6600, 'up'], [6900, 'up'], [7100, 'up'], [7300, 'up'], [7800, 'A'], [9200, 'B'], [10400, 'B']],
   begin: () => ({ points: 3, called: [5], last: null }),
   draw(ui, s) {

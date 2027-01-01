@@ -24,6 +24,7 @@ const turn = (run, s, to, by) => { s.part = to; s.by = by; run.changed('part'); 
 
 PP.page({
   id: 'schematics', title: 'Schematics', tab: true, numbers: T, pictures: { shared: ['things', 'signs', 'drawings'] }, elements: [['list', 'The list'], ['sheet', 'The sheet']],
+  note: 'New against the game: the missing part by its name in the list (2), and the sheet with its drawing and its two parts (4).',
   steps: [[600, 'down'], [1200, 'up'], [1900, 'A'], [3300, 'down'], [4200, 'RT'], [4700, 'RT'], [5200, 'RT'], [5700, 'RT'], [6200, 'RT'], [6600, 'down'], [7600, 'A'], [8600, 'down'], [9300, 'A'], [10200, 'LT'], [10700, 'LT'], [11900, 'B']],
   begin: () => ({ part: 0, by: 1, bag: { charges: 2, steel: 2, pouch: 1, wine: 2, pistol: 1, dagger: 1, rope: 1, lantern: 1, hammer: 1 }, built: null }),
   draw(ui, s) {

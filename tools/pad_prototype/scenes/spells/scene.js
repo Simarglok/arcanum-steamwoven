@@ -29,6 +29,7 @@ const what = id => { const [kind, n] = (id || '').split(' '); return /^(spell|ke
 
 PP.page({
   id: 'spells', title: 'Spells', tab: true, numbers: T, pictures: { shared: ['things', 'signs'] }, elements: [['book', 'The spells'], ['kept', 'Kept up']], first: 'spell 20',
+  note: 'New against the game: all known spells in one list, in three parts (2), and the places of what is kept up with the fatigue of a minute (4).',
   steps: [[500, 'down'], [1000, 'down'], [1700, 'up'], [2600, 'left'], [3000, 'down'], [3300, 'down'], [3700, 'RT'], [4300, 'LT'], [4800, 'right'], [5200, 'down'], [5600, 'down'], [5900, 'down'], [6200, 'down'], [6500, 'down'], [6800, 'down'], [7100, 'down'], [7600, 'A'], [8300, 'up'], [8600, 'up'], [8900, 'Y'], [9700, 'right'], [10500, 'A'], [12200, 'A']],
   begin: () => ({ book: '1', part: 0, by: 1, college: 4, kept: [{ run: 1, n: ID(4, 0) }, { run: 2, n: ID(3, 1) }] }),
   draw(ui, s) {

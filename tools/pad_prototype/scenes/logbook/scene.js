@@ -29,6 +29,7 @@ const turn = (run, s, to, by) => { s.part = to; s.by = by; run.changed('part'); 
 
 PP.page({
   id: 'logbook', title: 'Logbook', tab: true, numbers: T, elements: [['rows', 'The rows'], ['entry', 'The open entry']], first: 'part1 0',
+  note: 'New against the game: two lines with the day, an entry in large letters on A, hiding what is done on X (2), and paper (4).',
   steps: [[700, 'down'], [1300, 'down'], [1900, 'down'], [2500, 'down'], [3700, 'X'], [4700, 'X'], [5700, 'RT'], [6500, 'RT'], [7300, 'RT'], [8100, 'RT'], [8900, 'RT'], [9700, 'RT'], [10500, 'RT'], [11300, 'A'], [12700, 'B']],
   begin: () => ({ part: 1, by: 1, hide: false }),
   draw(ui, s) {

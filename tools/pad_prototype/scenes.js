@@ -35,5 +35,5 @@ PadPrototype.folders = {
   nearby: ''
 };
 // What the foot of the page names as new since the owner last looked.
-PadPrototype.fresh = 'play screen, bag, trade, searching';
+PadPrototype.fresh = 'play screen, bag, trade, searching, character, spells, schematics, rest, fate, logbook, reading';
 for (const [folder, files] of Object.entries(PadPrototype.folders)) for (const file of files.split(' ')) if (file) document.write(`<script src="scenes/${folder}/${file}.js"><\/script>`);

@@ -87,7 +87,7 @@ The first set of each scene is the game of today, the second the other way. Ever
 | `reading` | The sheet | 1: one that scrolls | 2: two pages that turn |
 | | The ground | 3: the plate | 4: paper |
 
-On the pages of words the original's rules hold for what can be bought (attribute and level a step asks for, what holds a step back, one point each) and for the lengths of a rest; names, texts, damage, prices and the speed of healing are made up. X in `reading` shows where the original's picture would stand, with a sheet of our own.
+On the pages of words the original's rules hold for what can be bought (attribute and level a step asks for, what holds a step back, one point each), for what follows from an attribute, and for the lengths of a rest and its healing; names, texts, damage and prices are made up. X in `reading` shows where the original's picture would stand, with a sheet of our own.
 
 Not in the game today and only tried here: dividing a pile inside the bag, and everything under "the other way"; each scene says so above its list. Each scene begins anew, so what was bought is not in the bag of the next one; the fight has its own scene, and a throw or a spell from a slot only says that it would ask for a target.
 
@@ -108,6 +108,12 @@ The values in the scenes are made up; each is of a kind that the game has alread
 | Gold, ammunition, weight, load, speed, damage and armour | `PadThingPanel.Carried`: `QueryHeroCarry`, `SessionDollRatings` |
 | Level, reaction, "Dead", "Unlocked" at a target | `AreaHoverWindow` |
 | Health, fatigue, companions, fate, time, the way to the next level, count and cost at a slot | `PadHudFacts`, `PadSlots.Of` |
+| Every value, cost and refusal of the character's page | `PadCharacterSheet` over `GameSessionOwner.QueryHeroPoint`. **Before and after** is **new**: the value after the step is in `PointChange`, what follows from it (`SkillRules.KeyStatCap`, `AutoLevelRules`, the derived values) is nowhere put together yet |
+| Cost, effect and upkeep of a spell, the places for what is kept up | `SpellAmountText`, `MaintainBarRules`. The **fatigue of a minute** is **new**, a sum of the upkeeps |
+| Parts, skill and state of a schematic | `AreaSchematicsBook`. The **name of the missing part** in the list is **new**; the page has it already |
+| The hour at the end of a rest | `AreaRestRules.HoursOf`. **Health and fatigue while it passes** are **new** on this page; nothing is foretold |
+| Fate points and what waits | `FateState` |
+| Date, state and colour of an entry | `AreaLogbookEntry`, `AreaLogbook` |
 
 ## Adding a page of the interface
 

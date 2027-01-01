@@ -1,4 +1,4 @@
-/* The scene `rest`: how long to rest or to wait. Places, buttons, lengths and words are the game's of today (PadRestPage, AreaRestRules); new here: the clock of a day with the hours that go by, and the rest with its clock in place of the dark. How fast wounds heal is made up. */
+/* The scene `rest`: how long to rest or to wait. Places, buttons, lengths and words are the game's of today (PadRestPage, AreaRestRules); new here: the clock of a day with the hours that go by, and the rest with its clock in place of the dark. The hero and the day are made up. */
 (() => {
 'use strict';
 const PP = window.PadPrototype, M = PP.measures;
@@ -11,7 +11,7 @@ const T = {
   passing: { 3: { name: 'In the dark', motion: { accent: 'the hours are counted, nothing else' } }, 4: { name: 'The clock runs', motion: { accent: 'the hand goes round, an hour in 260 ms; in Calm and Off it steps' } } },
   where: { 5: { name: 'On the ground' }, 6: { name: 'In a bed' }, 7: { name: 'In a town, only waiting' } },
   hour: 260, panel: { x: 836, y: 198, w: 988 }, dial: { x: 400, y: 550, r: 270 },
-  loop: { length: 12000, parts: [[0, 'Choosing'], [2600, 'Eight hours'], [6400, 'Until healed'], [8200, 'B stops it'], [10400, 'The way back']], focus: { choice: [[0, 2400]], passing: [[2900, 4300]], where: [[0, 2400]] } }
+  loop: { length: 12000, parts: [[0, 'Choosing'], [2600, 'Eight hours'], [6400, 'Four hours'], [8500, 'B stops it'], [10400, 'The way back']], focus: { choice: [[0, 2400]], passing: [[2900, 4300]], where: [[0, 2400]] } }
 };
 const LENGTHS = [['1 hour', 1], ['2 hours', 2], ['4 hours', 4], ['8 hours', 8], ['24 hours', 24], ['Until morning, 7:00', 'morning'], ['Until evening, 20:00', 'evening'], ['Until healed', 'healed']], MAX = { health: 30, fatigue: 36 };
 const hours = (s, code) => code === 'morning' || code === 'evening' ? ((code === 'morning' ? 7 : 20) - Math.floor(s.time) % 24 + 23) % 24 + 1 : code === 'healed' ? null : code;
@@ -20,7 +20,8 @@ const note = where => ({ 5: 'You rest on the ground.', 6: 'In a bed wounds and f
 
 PP.page({
   id: 'rest', title: 'Rest', tab: true, numbers: T, elements: [['choice', 'The choice'], ['passing', 'While it passes'], ['where', 'Where you are']], first: 'length 3',
-  steps: [[700, 'down'], [1500, 'up'], [2700, 'A'], [6400, 'left'], [6700, 'up'], [7000, 'up'], [7300, 'up'], [7600, 'up'], [7800, 'A'], [9000, 'B'], [10600, 'B']],
+  note: 'New against the game: the clock with the hour each length ends (2), and the clock that runs, with health and fatigue (4). 5 to 7 are no looks but the three places of the game.',
+  steps: [[700, 'down'], [1500, 'up'], [2700, 'A'], [6400, 'left'], [7000, 'up'], [7800, 'A'], [8500, 'B'], [10600, 'B']],
   begin: () => ({ time: 15 + 14 / 60, health: 22, fatigue: 31, where: '5', rest: null, span: [0, 8] }),
   enter(run, w, s) { s.rest = null; },
   draw(ui, s) {
@@ -49,7 +50,8 @@ PP.page({
   },
   // The hours go by with the time of the page, not with its frames.
   sticks(run, lean, ms, s) {
-    const R = s.rest; if (!R) return false; R.ms += ms; if (R.ms < T.hour) return true; R.ms -= T.hour; R.done++; s.time++; const k = { 5: 1, 6: 2, 7: 0 }[s.where]; s.health = Math.min(MAX.health, s.health + k); s.fatigue = Math.min(MAX.fatigue, s.fatigue + 2 * k); if (R.goal === null ? s.health >= MAX.health : R.done >= R.goal) stop(run, s, true); run.look(); return true;
+    const R = s.rest; if (!R) return false; R.ms += ms; if (R.ms < T.hour) return true; R.ms -= T.hour; R.done++; s.time++; const k = { 5: 3, 6: 6, 7: 0 }[s.where]; s.health = Math.min(MAX.health, s.health + k); s.fatigue = Math.min(MAX.fatigue, s.fatigue + 3 * k);      // the healing of the hero of the page Character for each hour, three times as much fatigue (LifeRules.RestHeal)
+    if (R.goal === null ? s.health >= MAX.health : R.done >= R.goal) stop(run, s, true); run.look(); return true;
   }
 });
 const n0 = (s, L, i) => hours(s, L[Math.min(i, L.length - 1)][1]) || 0;

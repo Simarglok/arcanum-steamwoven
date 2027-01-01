@@ -25,6 +25,7 @@ const paged = (L, n) => { const out = [], empty = { text: '', head: false }; for
 
 PP.page({
   id: 'reading', title: 'Reading', numbers: T, elements: [['sheet', 'The sheet'], ['ground', 'The ground']], first: 'close',
+  note: 'New against the game: two pages side by side (2), and paper (4). Under X the game shows the original\u2019s picture; here a sheet of our own stands for it.',
   steps: [[2000, 'down'], [2600, 'down'], [3200, 'down'], [3800, 'up'], [4400, 'RT'], [5400, 'RT'], [6400, 'LT'], [7300, 'X'], [8600, 'X'], [9800, 'B']],
   begin: () => ({ what: 'book', top: 0, by: 1, picture: false, lines: 1, shown: 1, bag: false }),
   enter(run, w, s) { Object.assign(s, { what: w && TEXTS[w.thing] ? w.thing : 'book', bag: !!(w && w.bag), top: 0, picture: false }); },
