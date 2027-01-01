@@ -111,7 +111,8 @@ def probe() -> dict:
     if (crash := (smoke_verify.CRASH_SITE_STEP,) * 2) in units:
         runs.append({"name": crash[1], "state": units[crash], "seconds": smoke.CRASH_SITE_SECONDS})
     for run in smoke.map_runs("stages", stages, smoke.Pins(), None, lambda _: None) if stages else ():
-        runs.append({"name": run.name, "state": worst([units[smoke_verify.STAGE, stage] for stage in run.stages]),
+        # `short`: its name in a run of `--missing` whose stages all need this one configuration
+        runs.append({"name": run.name, "short": run.name.replace(f"stages-{run.config.label()}", "stages", 1), "stages": list(run.stages), "state": worst([units[smoke_verify.STAGE, stage] for stage in run.stages]),
                      "seconds": smoke.estimate(run.stages)})
     if (own := (smoke_verify.SELF_TEST,) * 2) in units:
         runs.append({"name": own[1], "state": units[own], "seconds": smoke.SELF_TEST_SECONDS["window"]})

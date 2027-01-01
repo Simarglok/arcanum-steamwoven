@@ -84,8 +84,10 @@ class ListTests(unittest.TestCase):
         one = self.lane("one", "ARC-DEV-1-one", "passed", "passed", "again", "failed", "todo", "todo", "todo")
         self.lane("two", "arc-dev-2-two", "todo")
         self.tickets = [self.ticket(one, "smoke stages-4", NOW - 20), self.ticket(one, "smoke stages-5"), self.ticket(one, "smoke build", NOW)]
-        self.entries = [{"step": "stages-6", "exit": 0, "ranSeconds": 200.0, "checkout": "other", "seq": 1},
-                        {"step": "stages-6", "exit": 1, "ranSeconds": 900.0, "checkout": "other", "seq": 2}]
+        self.answers[one]["runs"][6]["stages"] = list("abcde")
+        self.entries = [{"step": "stages-6", "asked": list("abcdef"), "exit": 0, "ranSeconds": 200.0, "checkout": "other", "seq": 1},
+                        {"step": "stages-6", "asked": ["a"], "exit": 0, "ranSeconds": 20.0, "checkout": "other", "seq": 2},  # a run of --missing
+                        {"step": "stages-6", "asked": list("abcde"), "exit": 1, "ranSeconds": 900.0, "checkout": "other", "seq": 3}]
         value = self.collect()
         # again 60, failed 60, running 60-20, waiting 60, to come 200 as it last took
         self.assertEqual(value["lines"][0]["text"], "ARC-DEV-1  title of ARC-DEV-1  ·  writing  ·  2 of 7 passed, 1 running, 1 waiting, 1 failed, 1 to repeat, "
@@ -150,6 +152,53 @@ class ListTests(unittest.TestCase):
         value = self.collect()
         self.assertIn("7m, one after another", value["header"])
         self.assertEqual([(task["code"][-1], task["with"][-1:]) for task in value["tasks"]], [("5", ""), ("1", "5"), ("2", "5"), ("3", "5"), ("4", "5")])
+
+    def test_who_stands_in_the_merge_line_is_no_member(self) -> None:
+        first = self.lane("first", "ARC-DEV-1-x", "todo")
+        second = Path(self.lane("second", "ARC-DEV-2-needs-it", "todo"))
+        self.git(second, "merge", "-q", "--no-ff", "-m", "needs it", "ARC-DEV-1-x")
+        self.cards[str(second)] = "in-review"
+        self.turn["holder"] = {"checkout": first}
+        value = self.collect()
+        self.assertIn("final checks  ·  0 of 1 passed", value["lines"][0]["text"])
+        self.assertIn("2m, one after another", value["header"])
+
+    def test_two_that_have_merged_each_other_end_the_search(self) -> None:
+        for number, other in ((1, 2), (2, 1)):
+            self.lane(f"old{number}", f"ARC-DEV-{number}-old", "todo")
+        for number, other in ((1, 2), (2, 1)):
+            self.git(Path(self.lane(f"train{number}", f"ARC-DEV-{number}-x-train", "todo")), "merge", "-q", "--no-ff", "-m", "join", f"ARC-DEV-{other}-old")
+        self.entries = [{"checkout": f"old{number}", "seq": number} for number in (1, 2)]  # the old worktrees are the ones that count
+        self.assertEqual([(task["code"][-1], task["with"][-1:]) for task in self.collect()["tasks"]], [("1", ""), ("2", "1")])
+        tasks = [{"code": code, "with": above, "path": code, "stage": ""} for code, above in (("c", "a"), ("a", "b"), ("b", "a"))]
+        self.assertEqual([task["code"] for task in task_runs.below_joiners(tasks, {})], ["a", "c", "b"])
+
+    def test_a_task_about_reviews_is_a_task(self) -> None:
+        self.lane("ARC-DEV-9-review-model", "ARC-DEV-9-review-model", "todo")
+        self.lane("ARC-DEV-9-review-model-review-round-2", "arc-dev-9-review-model-review-round-2", "todo")
+        self.assertEqual([Path(task["path"]).name for task in self.collect()["tasks"]], ["ARC-DEV-9-review-model"])
+
+    def test_the_runs_of_the_mac_do_not_wait_for_github(self) -> None:
+        self.lane("one", "ARC-DEV-1-x", "todo")
+        value = self.collect()
+        self.answers[str(self.base / "one")] = answer("passed")
+        self.entries = [{"checkout": "one", "seq": 5}]
+        self.asked.clear()
+        seen: list = []
+        later = NOW + task_runs.ISSUE_SECONDS + 1
+        self.sources = replace(self.sources, issue=lambda code: self.asked.append((code,)) or {"title": "new", "state": "OPEN", "labels": []})
+        task_runs.collect({**value, "kept": {path: {**facts, "github": {}} for path, facts in value["kept"].items()}}, self.sources, later,
+                          lambda early: seen.append((early["lines"][0]["text"], list(self.asked))))
+        self.assertEqual(len(seen), 1)
+        self.assertIn("1 of 1 passed", seen[0][0])
+        self.assertEqual(seen[0][1], [("one",)])  # neither the issue nor the checks were asked before
+        self.assertEqual(set(self.asked), {("one",), ("ARC-DEV-1",), ("one", "github")})
+
+    def test_a_run_of_one_configuration_leaves_its_name_out(self) -> None:
+        runs = [{"name": "stages-main", "short": "stages", "state": "passed", "seconds": 9.0}, {"name": "stages-town", "short": "stages", "state": "todo", "seconds": 9.0},
+                {"name": "stages-town-perf", "short": "stages-perf", "state": "again", "seconds": 9.0}]
+        found = task_runs.with_queue(runs, [{"label": "smoke stages"}, {"label": "smoke stages-perf", "startedAt": NOW}, {"label": "smoke stages-other"}], NOW)
+        self.assertEqual([run["state"] for run in found], ["passed", "waiting", "running"])
 
     def test_the_mark_of_a_group(self) -> None:
         one = self.lane("one", "ARC-DEV-1-x", "todo")
@@ -217,12 +266,17 @@ class ListTests(unittest.TestCase):
         self.assertEqual(task_runs.status(), [])  # a test's own home starts nothing and has no list
         self.assertTrue(task_runs.refresh(self.sources))
         self.assertEqual(json.loads(task_runs.path().read_text())["schema"], task_runs.SCHEMA)
-        with patch.object(task_runs, "live_tickets", return_value=[self.ticket(one, "smoke stages")]):  # what runs now, not what ran then
+        with patch.object(task_runs, "live_tickets", return_value=[self.ticket(one, "smoke stages-0")]):  # what runs now, not what ran then
             lines = task_runs.status()
         self.assertIn("1 waiting", lines[1])
         with patch.object(task_runs, "start_refresh", return_value=True) as start:
             self.assertIn("again now", task_runs.status(task_runs.load()["at"] + 600)[0])
         start.assert_called_once_with()
+        task_runs.path().write_text(json.dumps({"schema": task_runs.SCHEMA, "at": NOW, "tasks": [{}], "kept": {one: 5}}))  # of another version
+        with patch.object(task_runs, "start_refresh", return_value=False):
+            self.assertTrue(task_runs.status()[0].startswith("Tasks: cannot be shown"))
+        self.assertTrue(task_runs.refresh(self.sources))
+        self.assertIn("Tasks: 1", task_runs.status()[0])
 
 
 class ProbeTests(unittest.TestCase):
@@ -251,6 +305,15 @@ class ProbeTests(unittest.TestCase):
                 states = self.probe([{**entry, **change}], moved={"changed": {self.FILE}, "merged": {"docs/project/status.md"}})
                 self.assertEqual(states[run.name], expected)
                 self.assertEqual(sum(state == "todo" for state in states.values()), len(fresh) - (expected != "todo"))
+
+    def test_the_short_name_is_the_one_a_run_of_these_stages_alone_has(self) -> None:
+        self.probe([])
+        smoke = task_runs_probe.smoke
+        own = [run for run in self.value["runs"] if run.get("stages") and not run["name"].endswith("-alone")]
+        self.assertGreater(len(own), 5)
+        for run in own:
+            with self.subTest(run=run["name"]):
+                self.assertIn(run["short"], [one.name for one in smoke.map_runs("stages", run["stages"], smoke.Pins(), None, lambda _: None)])
 
     def test_mac_tests_are_repeated_after_every_change_of_the_files(self) -> None:
         entry = {"step": root_tests.MAC_TESTS, "exit": 0, "tree": "now"}

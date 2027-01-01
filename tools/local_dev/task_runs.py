@@ -30,7 +30,7 @@ MARK = "merged-by-another.json"  # in the worktree's own git folder, so it goes 
 ROOT = Path(__file__).resolve().parents[2]
 PROBE = Path(__file__).with_name("task_runs_probe.py")
 MAIN = "refs/remotes/origin/main"
-PROBE_SECONDS, GIT_SECONDS = 60.0, 20.0
+PROBE_SECONDS, GIT_SECONDS, ISSUE_WAIT_SECONDS = 60.0, 20.0, 10.0
 PROBES_AT_ONCE, GITHUB_AT_ONCE = 4, 4  # a probe of GitHub only waits for the network
 GITHUB_AGAIN_SECONDS = 120.0  # a check with no pass yet is asked again after this long
 ISSUE_SECONDS = 600.0  # the title and the state of an issue are read again after this long
@@ -40,6 +40,7 @@ TITLE = 44
 MEMBER = " " * 8  # before a task that stands below the one that joins it
 # A task's branch: with the owner's prefix only when the code is in capitals, since Orca names the review worktrees Simarglok/arc-...
 BRANCH = re.compile(r"^(?:arc|ARC)-[A-Za-z]+-\d+|/ARC-[A-Z]+-\d+")
+REVIEW = re.compile(r"review(?:-round)?(?:-\d+)?$", re.IGNORECASE)  # a review on a task's kind of branch; a task may be about reviews
 CODE = re.compile(r"ARC-[A-Z]+-\d+", re.IGNORECASE)
 JOINED = re.compile(r"-(?:train|group|stack)$")  # the names of docs/workflow/tasks.md#groups-and-stacks-of-game-tasks
 Git = Callable[..., str]
@@ -77,7 +78,7 @@ def worktrees(root: Path = ROOT, read: Git = git) -> tuple[list[Worktree], dict[
         if "prunable" in fields or not fields.get("HEAD"):
             continue
         folder = Path(name).name
-        if "review" in branch.lower() or "review" in folder.lower():
+        if REVIEW.search(branch) or not BRANCH.search(branch) and "review" in f"{branch} {folder}".lower():
             if code := CODE.search(branch) or CODE.search(folder):
                 reviews.setdefault(code.group().upper(), set()).add(fields["HEAD"])
         elif BRANCH.search(branch):
@@ -117,7 +118,7 @@ def probe(tree: str, *arguments: str) -> dict[str, Any]:
 
 def read_issue(code: str) -> dict[str, Any]:
     done = subprocess.run(("gh", "issue", "view", code.rsplit("-", 1)[1], "--json", "title,state,labels"), cwd=ROOT, capture_output=True,
-                          text=True, stdin=subprocess.DEVNULL, check=False, timeout=PROBE_SECONDS)
+                          text=True, stdin=subprocess.DEVNULL, check=False, timeout=ISSUE_WAIT_SECONDS)
     if done.returncode != 0:
         raise ValueError((done.stderr.strip() or "gh failed").splitlines()[0][:120])
     value = json.loads(done.stdout)
@@ -164,22 +165,32 @@ def joiners(trees: Sequence[Worktree], ready: Callable[[Worktree], bool], main: 
     return {name: code for name, (_, code) in joined.items()}
 
 
-def step_seconds(entries: Iterable[Mapping[str, Any]]) -> dict[str, float]:
-    """How long the newest passing run of each step took, in any checkout."""
-    return {str(entry["step"]): float(entry["ranSeconds"]) for entry in entries
-            if entry.get("exit") == 0 and not entry.get("custom") and isinstance(entry.get("ranSeconds"), (int, float))
-            and not (entry.get("step") == "self-test" and entry.get("kind") != "window")}
+def finished_steps(entries: Iterable[Mapping[str, Any]]) -> dict[str, list[tuple[set[str], float]]]:
+    """step -> the stages and the seconds of its passing runs in any checkout, the newest first."""
+    found: dict[str, list[tuple[set[str], float]]] = {}
+    for entry in entries:
+        if entry.get("exit") == 0 and not entry.get("custom") and isinstance(entry.get("ranSeconds"), (int, float)) \
+                and not (entry.get("step") == "self-test" and entry.get("kind") != "window"):
+            found.setdefault(str(entry["step"]), []).insert(0, (set(entry.get("asked") or ()), float(entry["ranSeconds"])))
+    return found
+
+
+def seconds_of(run: Mapping[str, Any], finished: Mapping[str, Sequence[tuple[set[str], float]]]) -> float:
+    """How long the newest run of (nearly) the same stages took, else the step's own estimate. `--missing` runs a few stages under the name of
+    the whole step, which says nothing of its length."""
+    stages = set(run.get("stages") or ())
+    return next((took for asked, took in finished.get(run["name"], ()) if not stages or len(asked & stages) >= 0.8 * len(asked | stages)), run["seconds"])
 
 
 def with_queue(runs: Sequence[Mapping[str, Any]], tickets: Sequence[Mapping[str, Any]], now: float) -> list[dict[str, Any]]:
     """The runs with what the queue does now: `running` or `waiting` over every state but `passed`, and the seconds left. A smoke whose
-    stages all need one configuration is called `stages` alone, so that name means the first unfinished run of stages."""
+    stages all need one configuration leaves its name out, so such a ticket means the first unfinished run with that `short` name."""
     result = [dict(run) for run in runs]
     for ticket in tickets:
         name = str(ticket.get("label") or "").removeprefix("smoke ")
         open_runs = [run for run in result if run["state"] not in ("passed", "running", "waiting")]
         run = next((run for run in open_runs if run["name"] == name), None) or (
-            next((run for run in open_runs if run["name"].startswith("stages")), None) if name == "stages" else None)
+            next((run for run in open_runs if run.get("short") == name), None))
         if run is None:
             continue
         run["state"] = "running" if ticket.get("startedAt") else "waiting"
@@ -293,17 +304,23 @@ class Sources:
     entries: Callable[[], list[Mapping[str, Any]]] = lambda: smoke_history.recent(smoke_history.FILE_KEEP)
 
 
-def collect(before: Mapping[str, Any], sources: Sources = Sources(), now: float | None = None, github: bool = True) -> dict[str, Any]:
-    """The whole list, without a question to GitHub's checks when `github` is off. `before` is the last one: its kept answers (`kept`, by worktree; `issues`, by code) stand while nothing changed."""
+def collect(before: Mapping[str, Any], sources: Sources = Sources(), now: float | None = None,
+            publish: Callable[[dict[str, Any]], None] = lambda value: None) -> dict[str, Any]:
+    """The whole list. `before` is the last one: its kept answers (`kept`, by worktree; `issues`, by code) stand while nothing changed.
+    `publish` gets the list with the Mac's runs before GitHub is asked anything it has answered before, since GitHub may be slow."""
     now = time.time() if now is None else now
     trees, reviews = worktrees(sources.root, sources.read)
     main = sources.read(sources.root, "rev-parse", MAIN).strip()
+    rules = hashlib.sha256(PROBE.read_bytes()).hexdigest()[:12]
     entries, tickets, turn, cards = sources.entries(), sources.tickets(), sources.turn(), sources.cards()
     newest = {str(entry.get("checkout")): entry.get("seq") for entry in entries}  # the last entry of each checkout stays
-    took = step_seconds(entries)
+    finished = finished_steps(entries)
+    line = [os.path.realpath(item["checkout"]) for item in (turn.get("holder"), *(turn.get("waiting") or ())) if item]
+    old_issues, unfinished = before.get("issues") or {}, {}
+    codes = sorted({tree.code for tree in trees})
 
     def issue(code: str) -> dict[str, Any]:
-        old = (before.get("issues") or {}).get(code)
+        old = old_issues.get(code)
         if old and now - old["at"] < ISSUE_SECONDS:
             return old
         try:
@@ -311,96 +328,113 @@ def collect(before: Mapping[str, Any], sources: Sources = Sources(), now: float 
         except (ValueError, KeyError, OSError, subprocess.TimeoutExpired):
             return {**(old or {"title": "", "state": "", "labels": []}), "at": now}
 
-    unfinished: dict[str, bool] = {}
-
     def local(tree: Worktree) -> dict[str, Any]:
         old = (before.get("kept") or {}).get(tree.path) or {}
         key = ""
         try:
             files, dirty = files_key(tree, main, sources.read)
             unfinished[tree.path] = dirty
-            key = f"{files} {newest.get(Path(tree.path).name)}"
+            key = f"{files} {newest.get(Path(tree.path).name)} {rules}"
             if old.get("key") == key and (not old["error"] or now - old["at"] < RETRY_SECONDS):
                 return old
             return {"key": key, "at": now, "error": "", "answer": sources.ask(tree.path), "github": old.get("github") or {}}
         except (ValueError, OSError, subprocess.TimeoutExpired) as error:
             return {"key": key, "at": now, "error": str(error)[:120] or "no answer", "answer": old.get("answer"), "github": old.get("github") or {}}
 
-    def checks(tree: Worktree, kept: dict[str, Any]) -> dict[str, Any]:
+    def checks(tree: Worktree) -> dict[str, Any]:
         """GitHub's answer for these files; a check that passed is not asked again."""
-        files, old = kept["key"].split(" ")[0], kept["github"]
+        facts = kept[tree.path]
+        if facts["error"] or facts["answer"]["docsOnly"]:
+            return facts
+        files, old = facts["key"].split(" ")[0], facts["github"]
         known = old.get("checks") or {} if old.get("files") == files else {}
         passed = [name for name, state in known.items() if state == "passed"]
         if known and (len(passed) == len(known) or now - old["at"] < GITHUB_AGAIN_SECONDS):
-            return old
+            return facts
         try:
-            return {"files": files, "at": now, "checks": {**known, **sources.ask(tree.path, "github", *passed)}}
+            known = {**known, **sources.ask(tree.path, "github", *passed)}
         except ValueError:
-            return {"files": files, "at": now, "checks": known}
+            pass
+        return {**facts, "github": {"files": files, "at": now, "checks": known}}
+
+    def wanted(tree: Worktree, issues: Mapping[str, Any]) -> bool:
+        """Neither finished nor parked."""
+        known = issues[tree.code]
+        return known["state"] != "CLOSED" and "status:blocked" not in known["labels"] and cards.get(tree.path) != "completed"
+
+    def value(issues: Mapping[str, Any]) -> dict[str, Any]:
+        tasks = tasks_of([tree for tree in trees if wanted(tree, issues)], issues)
+        return {"schema": SCHEMA, "at": now, "tasks": tasks, "kept": kept, "issues": issues, **listing(tasks, tickets, now)}
+
+    def tasks_of(some: Sequence[Worktree], issues: Mapping[str, Any]) -> list[dict[str, Any]]:
+        best: dict[str, Worktree] = {}
+        for tree in some:
+            if tree.code not in best or order(tree) > order(best[tree.code]):
+                best[tree.code] = tree
+        tasks = []
+        for code, tree in best.items():
+            facts = kept[tree.path]
+            answer, error = facts["answer"] or {}, facts["error"]
+            stands, said = answer.get("checks") or {}, facts["github"].get("checks") or {}
+            # who stands in the merge line merges by itself, whatever another branch has merged
+            joiner = "" if os.path.realpath(tree.path) in line else joined.get(tree.path, "") or marked(tree)
+            tasks.append({"code": code, "path": tree.path, "error": error, "with": joiner, "docsOnly": bool(answer.get("docsOnly")),
+                          "title": re.sub(r"^ARC-[A-Z]+(-\d+)?: *", "", issues[code]["title"]) or tree.branch, "stage": stages[tree.path],
+                          "runs": [{**run, "seconds": seconds_of(run, finished)} for run in answer.get("runs") or ()],
+                          "checks": {name: "passed" if stands.get(name) == "passed" and said.get(name) != "failed" else said.get(name, "todo")
+                                     for name in github_tests.JOBS if name in stands or name in said}})
+        tasks.sort(key=lambda task: (line.index(here) if (here := os.path.realpath(task["path"])) in line else len(line),
+                                     task["stage"] != "review", int(task["code"].rsplit("-", 1)[1])))
+        return below_joiners(tasks, unfinished)
+
+    def order(tree: Worktree) -> tuple[bool, int, int]:
+        """Of two worktrees of one task the one in the merge line counts, then the one in the queue, then the one that ran last."""
+        here = os.path.realpath(tree.path)
+        return here in line, sum(run_queue.of_checkout(ticket, here) for ticket in tickets), newest.get(Path(tree.path).name) or 0
+
+    def marked(tree: Worktree) -> str:
+        try:
+            return MARK if mark_exists(tree, sources.read) else ""
+        except (ValueError, OSError, subprocess.TimeoutExpired):
+            return ""
 
     with ThreadPoolExecutor(PROBES_AT_ONCE) as pool:
-        issues = dict(zip(codes := sorted({tree.code for tree in trees}), pool.map(issue, codes)))
-
-        def wanted(tree: Worktree) -> bool:
-            """Neither finished nor parked."""
-            known = issues[tree.code]
-            return known["state"] != "CLOSED" and "status:blocked" not in known["labels"] and cards.get(tree.path) != "completed"
-
-        trees = [tree for tree in trees if wanted(tree)]
+        issues = {**dict(zip(new := [code for code in codes if code not in old_issues], pool.map(issue, new))),
+                  **{code: old_issues[code] for code in codes if code in old_issues}}
+        trees = [tree for tree in trees if wanted(tree, issues)]
         kept = dict(zip((tree.path for tree in trees), pool.map(local, trees)))
     trees = [tree for tree in trees if kept[tree.path]["error"] or kept[tree.path]["answer"]["files"]]
-    with ThreadPoolExecutor(GITHUB_AT_ONCE) as pool:
-        asked = [tree for tree in trees if github and not kept[tree.path]["error"] and not kept[tree.path]["answer"]["docsOnly"]]
-        for tree, answer in zip(asked, pool.map(lambda tree: checks(tree, kept[tree.path]), asked)):
-            kept[tree.path] = {**kept[tree.path], "github": answer}
     stages = {tree.path: stage_of(tree, turn, cards.get(tree.path, ""), tree.head in reviews.get(tree.code, ())) for tree in trees}
     try:
         joined = joiners(trees, lambda tree: stages[tree.path] != WRITING, main, sources.read)
     except (ValueError, OSError, subprocess.TimeoutExpired):
         joined = {}
+    publish(value(issues))
+    with ThreadPoolExecutor(GITHUB_AT_ONCE) as pool:
+        later = pool.map(lambda code: issues[code] if code in new else issue(code), codes)
+        kept = {**kept, **dict(zip((tree.path for tree in trees), pool.map(checks, trees)))}
+        issues = dict(zip(codes, later))
+    return value(issues)
 
-    def in_line(tree: Worktree) -> bool:
-        here = os.path.realpath(tree.path)
-        return any(item and item["checkout"] == here for item in (turn.get("holder"), *(turn.get("waiting") or ())))
 
-    def order(tree: Worktree) -> tuple[bool, int, int]:
-        """Of two worktrees of one task the one in the merge line counts, then the one in the queue, then the one that ran last."""
-        here = os.path.realpath(tree.path)
-        return in_line(tree), sum(run_queue.of_checkout(ticket, here) for ticket in tickets), newest.get(Path(tree.path).name) or 0
-
-    best: dict[str, Worktree] = {}
-    for tree in trees:
-        if tree.code not in best or order(tree) > order(best[tree.code]):
-            best[tree.code] = tree
-    tasks = []
-    for code, tree in best.items():
-        facts = kept[tree.path]
-        answer, error = facts["answer"] or {}, facts["error"]
-        said = facts["github"].get("checks") or {}
-        stands = answer.get("checks") or {}
-        joiner = joined.get(tree.path, "")
-        if not joiner and not in_line(tree):
-            try:
-                joiner = MARK if mark_exists(tree, sources.read) else ""
-            except (ValueError, OSError, subprocess.TimeoutExpired):
-                pass
-        tasks.append({"code": code, "path": tree.path, "error": error, "with": joiner,
-                      "title": re.sub(r"^ARC-[A-Z]+(-\d+)?: *", "", issues[code]["title"]) or tree.branch, "docsOnly": bool(answer.get("docsOnly")),
-                      "stage": stages[tree.path],
-                      "runs": [{**run, "seconds": took.get(run["name"], run["seconds"])} for run in answer.get("runs") or ()],
-                      "checks": {name: "passed" if stands.get(name) == "passed" and said.get(name) != "failed" else said.get(name, "todo")
-                                 for name in github_tests.JOBS if name in stands or name in said}})
-    places = [os.path.realpath(item["checkout"]) for item in (turn.get("holder"), *(turn.get("waiting") or ())) if item]
-    tasks.sort(key=lambda task: (places.index(here) if (here := os.path.realpath(task["path"])) in places else len(places),
-                                 task["stage"] != "review", int(task["code"].rsplit("-", 1)[1])))
+def below_joiners(tasks: list[dict[str, Any]], unfinished: Mapping[str, bool]) -> list[dict[str, Any]]:
+    """The tasks in their order, each that merges with another one directly below the one that joins it."""
     by_code = {task["code"]: task for task in tasks}
+    for task in tasks:  # two that have merged each other (an old worktree of each): the first one joins
+        seen, above = set(), by_code.get(task["with"])
+        while above and above is not task and above["code"] not in seen:
+            seen.add(above["code"])
+            above = by_code.get(above["with"])
+        if above is task:
+            task["with"] = ""
     for task in tasks:  # a train that another one has merged: all ride with the last one
-        while (above := by_code.get(task["with"])) and above["with"] in by_code:
+        above = by_code.get(task["with"])
+        while above and above["with"] in by_code:
             task["with"] = above["with"]
+            above = by_code[task["with"]]
         if above:
             task["stage"] = WRITING if unfinished.get(task["path"]) else "ready"  # its reviewed head is in the other branch
-    tasks = [one for task in tasks if task["with"] not in by_code for one in (task, *(other for other in tasks if other["with"] == task["code"]))]
-    return {"schema": SCHEMA, "at": now, "tasks": tasks, "kept": kept, "issues": issues, **listing(tasks, tickets, now)}
+    return [one for task in tasks if task["with"] not in by_code for one in (task, *(other for other in tasks if other["with"] == task["code"]))]
 
 
 def mark_exists(tree: Worktree, read: Git = git) -> bool:
@@ -416,10 +450,11 @@ def refresh(sources: Sources = Sources()) -> bool:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
             return False
-        before = load()
-        if not before:  # the first list: GitHub's job logs take a while, the runs of the Mac need not wait for them
-            save(before := collect(before, sources, github=False))
-        save(collect(before, sources))
+        try:
+            value = collect(load(), sources, publish=save)
+        except (KeyError, TypeError, AttributeError):  # a list of another version of this file: begin anew
+            value = collect({}, sources, publish=save)
+        save(value)
         return True
     finally:
         os.close(fd)
@@ -438,6 +473,14 @@ def start_refresh(spawn: Callable[..., Any] = subprocess.Popen) -> bool:
 
 
 def status(now: float | None = None) -> list[str]:
+    """The list for `./arcanum queue`, or a short line when it cannot be shown: the command never fails because of it."""
+    try:
+        return _status(now)
+    except Exception as error:  # noqa: BLE001 - whatever another version wrote into the file
+        return [f"Tasks: cannot be shown ({type(error).__name__}: {str(error)[:80]})"]
+
+
+def _status(now: float | None) -> list[str]:
     """For `./arcanum queue`: the kept list with what the queue does at this moment. It never waits; an old list starts a refresh."""
     now = time.time() if now is None else now
     value = load()
