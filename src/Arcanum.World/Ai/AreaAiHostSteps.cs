@@ -132,10 +132,25 @@ public sealed partial class AreaAiHost
     private long BodyBehind(GoalRun run, FrameClocks clocks)
     {
         if (!_followers.ContainsKey(run.Owner) || run.Top is not { Goal: GoalType.AttemptMove or GoalType.MeleeApproach or GoalType.RangedApproach, PathIndex: > 0 } || _scene.Shared.Followers is not { } bodies) return 0;
-        // The body stands at the time of the frame before the last one. What its step still takes past now (it was given while another step was under way) is waited for.
-        var since = _frameLengthMs + (_lastFrameMs >= 0 ? Math.Max(clocks.WorldMs - _lastFrameMs, 0) : 0);
-        if (bodies.StepRest(run.Owner) - since is > 0 and var late) return late;
+        // What its step still takes past now (it was given while another step was under way) is waited for.
+        if (BodyLate(bodies, run.Owner, clocks.WorldMs) is > 0 and var late) return late;
         if (bodies.EndStep(run.Owner)) return 0;
         return Math.Max(bodies.StepRest(run.Owner), NextFrameDelay(clocks));
+    }
+
+    // The milliseconds past now that the body's step under way still takes: the body stands at the time of the frame before the last one.
+    private long BodyLate(IAreaAiFollowers bodies, string id, long worldMs) =>
+        bodies.StepRest(id) - _frameLengthMs - (_lastFrameMs >= 0 ? Math.Max(worldMs - _lastFrameMs, 0) : 0);
+
+    /// <inheritdoc />
+    /// <remarks>Only a companion's body may be behind (ledger R7009-1). One already on its way to <paramref name="next"/> has begun that step, and the walk of a turn at once moves it from wherever it is.</remarks>
+    public int? FirstStepWait(string id, CellCoord next)
+    {
+        if (!_followers.ContainsKey(id) || _scene.Shared.Followers is not { } bodies || bodies.StepEnd(id) is not { } end || end == next || FastWalk(id) && !WindowOn(id, next)) return 0;
+        // The walk that began the step is over: the body takes no further step of it while this one waits.
+        bodies.EndWalk(id);
+        if (BodyLate(bodies, id, _nowMs) is > 0 and var late) return (int)Math.Min(late, int.MaxValue);
+        if (!bodies.EndStep(id)) return 1;
+        return _ending is { } run && Ended(run) ? null : 0;
     }
 }

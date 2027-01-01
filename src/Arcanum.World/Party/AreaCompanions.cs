@@ -565,30 +565,30 @@ public sealed class AreaCompanionGroup
     /// <summary>
     /// ARC-WORLD-115: the AI host's step of the companion <paramref name="entity"/> onto the neighbouring chart cell
     /// <paramref name="next"/>: its walk's ordered goal to that cell (<see cref="CompanionFollower.WalkTo"/>, observed at its grid's
-    /// time). A body that stands begins it here, one in the middle of a step at that step's end in <see cref="Drive"/>. False for a companion not here, a cell outside the step evidence and a step its grid refuses, which is then not
+    /// time). A body that stands begins it here; one in the middle of a step takes only the tile it is on its way to. False for a companion not here, a cell outside the step evidence and a step its grid refuses, which is then not
     /// taken later either. With <paramref name="passesCritters"/>
     /// (ARC-AI-3908) the neighbouring step is admitted past living critters.
     /// </summary>
     public bool StepTo(string entity, CellCoord next, bool running, bool sneaking = false, bool passesCritters = false)
     {
         if (_companions.FirstOrDefault(c => c.Entity == entity) is not { } companion) return false;
+        if (StepEnd(companion) is { } end && end != next) return false; // the host waits for the body first (AreaAiHost.FirstStepWait)
         companion.AiRunning = running;
         companion.AiSneaking = sneaking && !running;
         companion.RunRefused = false;
         var state = companion.Grid.State;
         companion.StepGivenAt = state.Time;
         companion.PassesCritters = !_inCombatMode(entity); // as it is now, not as the last drive found it
-        var from = state.Phase == MovementPhase.Settled || state.Segment is not { } segment ? state.CommittedCell : state.Phase == MovementPhase.Returning ? segment.From : segment.To;
         // ARC-AI-3908 (ledger LR12): a step that passes critters is given as it is (the AI host planned the path), since a goal planned onto a living critter is refused.
-        if (!(passesCritters && companion.Follow.GiveStep(from, next, state.Time)) && !companion.Follow.WalkTo(next, state.Time)) return false;
-        if (state.Phase == MovementPhase.Settled) return Began(companion);
-        if (from == next || WayOpen(companion, from, next)) return true;
-        companion.Follow.Interrupt(state.Time, StepRefusedReason);
-        return false;
+        if (!(passesCritters && companion.Follow.GiveStep(StepEnd(companion) ?? state.CommittedCell, next, state.Time)) && !companion.Follow.WalkTo(next, state.Time)) return false;
+        return state.Phase != MovementPhase.Settled || Began(companion);
     }
 
-    // Why a walk ended whose given step the grid would refuse at the end of the step under way.
-    private const string StepRefusedReason = "AI_STEP_REFUSED";
+    /// <summary>The cell whose centre the companion's step under way ends at; null when it stands or is not here.</summary>
+    public CellCoord? StepEnd(string entity) => _companions.FirstOrDefault(c => c.Entity == entity) is { } companion ? StepEnd(companion) : null;
+
+    private static CellCoord? StepEnd(AreaCompanion companion) => companion.Grid.State is { Phase: not MovementPhase.Settled, Segment: { } segment } state
+        ? state.Phase == MovementPhase.Returning ? segment.From : segment.To : null;
 
     // A step given to a body that stands begins there and then, so the host knows at once whether it was refused (ledger R7007-1). That centre may also lie ahead of this frame's drive (EndStep).
     // A walk that is neither begun nor ended waits to plan again, and goes on.
@@ -598,22 +598,6 @@ public sealed class AreaCompanionGroup
         companion.LastUpdate = new(companion.AiRunning ? FollowAction.Run : FollowAction.Walk, null);
         Walk(companion, companion.Grid.State.Time, held: true, _ended);
         return companion.Grid.State.Phase != MovementPhase.Settled || companion.Follow.Route.Status == RouteFollowStatus.Following;
-    }
-
-    // Whether the grid would let the body, on its way to the centre of from, walk the way it was given from there.
-    private static bool WayOpen(AreaCompanion companion, CellCoord from, CellCoord next)
-    {
-        var route = companion.Follow.Route;
-        if (route.Given) return companion.Grid.StepOpen(from, next);
-        if (route.PlanWalk(from, next, straight: false).Plan is not { Outcome: RouteOutcome.Found } plan) return false;
-        // From a tile the body had set out to the way back takes two steps.
-        foreach (var direction in plan.Segment)
-        {
-            var to = RoutePlanner.Neighbor(from, direction);
-            if (!companion.Grid.StepOpen(from, to, companion.PassesCritters)) return false;
-            from = to;
-        }
-        return true;
     }
 
     /// <summary>The milliseconds the companion's step under way still takes from its grid's time; 0 when it stands or is not here.</summary>

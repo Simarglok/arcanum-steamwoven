@@ -442,6 +442,9 @@ public interface IAiGoalWorld : IItemUseWorld
     /// <summary>Asked when the walker has come to the centre of the tile its last step went to (ledger R6971-1): true when it slipped on ice there, which ends its walk on that tile; the world has started its fall. Answered once for
     /// each walked step; a window jump and the fast walk of a round ask no tile. By default nobody slips, as in a world without ice.</summary>
     bool SlipsOnArrival(string id) => false;
+    /// <summary>Asked before the first step of a walk: the milliseconds until the walker's body has ended a step another walk began, 0 when it may step onto <paramref name="next"/> now, null when it slipped at the centre it came
+    /// to, which has started its fall. By default the body is where the object is.</summary>
+    int? FirstStepWait(string id, CellCoord next) => 0;
     /// <summary>
     /// ARC-COMBAT-5395 (0x430FC0): one run step of a runner with fatigue left: in combat mode the count of its walk goes up, and at the period of its critter flags it goes back to 0 and the runner takes one fatigue damage
     /// (which can knock it out and end its runs). Returns the new count; out of combat mode the count unchanged. <paramref name="replan"/>: the extra step a retarget counts; else the step <see cref="BeginStep"/> just
