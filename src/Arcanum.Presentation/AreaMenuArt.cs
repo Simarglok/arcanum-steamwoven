@@ -19,6 +19,8 @@ public static class AreaMenuArtLayout
     public const int ScreenWidth = 800, ScreenHeight = 600;
     public const int MainArt = 329, SinglePlayerArt = 331, FontArt = 327;
     public const int ButtonX = 410, FirstButtonY = 143, ButtonStep = 50;
+    /// <summary>The most lines a button window of the original has; a longer block keeps the middle of these.</summary>
+    public const int OriginalLines = 5;
     // The original's four buttons stand at y 221 + 40 × i; the pages Controls and Gamepad make the rows closer, so that the letters of all six stay inside the plaque of the background, 10 rows from its edges.
     public const int OptionsArt = 556, OptionsButtonX = 130, OptionsFirstButtonY = 206, OptionsButtonStep = 30;
 
@@ -61,11 +63,13 @@ public static class AreaMenuArtLayout
     public static (int X, int Y, int Width, int Height) Button(int slot, (int Width, int Height) size) => Button(AreaMenuWindow.Main, slot, size);
 
     /// <summary>As <see cref="Button(int, ValueTuple{int, int})"/> at <paramref name="window"/>'s button points (the options window's
-    /// own, MW7; every other button window's MW2).</summary>
-    public static (int X, int Y, int Width, int Height) Button(AreaMenuWindow window, int slot, (int Width, int Height) size)
+    /// own, MW7; every other button window's MW2). PROJECT: with more than <see cref="OriginalLines"/> shown labels (<paramref name="count"/>; the
+    /// in-play menu with the gamepad's quick save) each further one moves the block half a step up, so its middle stays.</summary>
+    public static (int X, int Y, int Width, int Height) Button(AreaMenuWindow window, int slot, (int Width, int Height) size, int count = OriginalLines)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(slot);
-        var (x, y, step) = window == AreaMenuWindow.Options ? (OptionsButtonX, OptionsFirstButtonY, OptionsButtonStep) : (ButtonX, FirstButtonY, ButtonStep);
+        var (x, y, step) = window == AreaMenuWindow.Options ? (OptionsButtonX, OptionsFirstButtonY, OptionsButtonStep)
+            : (ButtonX, FirstButtonY - Math.Max(0, count - OriginalLines) * ButtonStep / 2, ButtonStep);
         return (x - size.Width / 2, y + step * slot, size.Width, size.Height);
     }
 

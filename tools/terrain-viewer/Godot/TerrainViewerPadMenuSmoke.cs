@@ -25,6 +25,30 @@ public partial class ViewerToolsApp
         var saves = _saveLibraryForSelfTest;
         async Task Until(Func<bool> done, string what) { for (long until = 0; !done() && SmokeWaiting(ref until);) await frames(1); require(done(), what); }
         async Task Presses(params JoyButton[] buttons) { foreach (var button in buttons) await press(button); }
+        var pictures = System.Environment.GetEnvironmentVariable("ARC_PAD_MENU_CAPTURE");
+        async Task Picture(string name)
+        {
+            if (pictures is not { Length: > 0 }) return;
+            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            using var image = GetViewport().GetTexture().GetImage();
+            var path = System.IO.Path.GetFullPath($"{pictures}-{name}.png");
+            require(image.SavePng(path) == Error.Ok, "saved " + path);
+        }
+        // The line in focus is lit, also after the pointer trembled beside the lines: too little to take the pad from the hand.
+        async Task Lit(string what, string? picture = null)
+        {
+            var art = _mainMenuPanel!._art;
+            var at = art.GetGlobalTransform() * new Vector2(20, 300);
+            GetViewport().PushInput(new InputEventMouseMotion { Position = at, GlobalPosition = at, Relative = new(2, 0) });
+            await frames(2);
+            if (picture is not null) await Picture(picture);
+            require(_pad.Plays && art._hovered >= 0 && art._hovered == _mainMenu!.Focus, $"{what}: the line in focus is lit: {art._hovered} for {_mainMenu!.Focus}, pad {_pad.Plays}");
+        }
+        void Places(string what, int first)
+        {
+            var tops = _mainMenuPanel!._art._buttons.Select(line => line.Y).ToArray();
+            require(tops.SequenceEqual(Enumerable.Range(0, tops.Length).Select(line => first + 50 * line)), $"{what}: the lines stand from {first} on: {string.Join(",", tops)}");
+        }
         try
         {
             await PadMenuOverWindowsAsync(require, frames, press);
@@ -38,10 +62,21 @@ public partial class ViewerToolsApp
                 await press(JoyButton.Start);
                 require(MainMenuOpen && !PaletteOpen && PadMenuLines.Length == 6, $"{look}: the Menu button opens the menu, not the palette: {StackText()}");
                 require(_mainMenuPanel!._art._labels.Count == 6 && _pad.Canvas is { Visible: true } && !_pad.Canvas.Marks.Any(mark => mark.Kind == PadMarkKind.Cover), $"{look}: the menu keeps its picture, with the pad's line and prompts");
+                await Lit($"{look}: the menu opened", $"{(hd ? "hd" : "original")}-{rules}-pad");
+                Places($"{look}, the pad's six", 118);
+                await Presses(JoyButton.DpadDown, JoyButton.DpadDown);
+                var line = PadMenuFocus;
                 await mouse();
+                await Picture($"{(hd ? "hd" : "original")}-{rules}-mouse");
+                Places($"{look}, the mouse's five", 143);
                 require(MainMenuOpen && PadMenuLines.Length == 5 && _mainMenuPanel._art._labels.Count == 5 && _pad.Canvas is not { Visible: true }, $"{look}: with the mouse the menu has the original's lines");
+                require(PadMenuFocus == line, $"{look}: with the mouse the focus is on the same line: {PadMenuFocus} for {line}");
                 await press(JoyButton.LeftStick);
                 require(PadMenuLines.Length == 6, $"{look}: with the pad the line is back");
+                Places($"{look}, the six again", 118);
+                require(PadMenuFocus == line, $"{look}: the focus stays on its line: {PadMenuFocus} for {line}");
+                await Lit($"{look}: the pad taken in hand again");
+                await Presses(JoyButton.DpadUp, JoyButton.DpadUp);
 
                 // The options: a value there and back, the pages, one step back.
                 await Presses(JoyButton.DpadDown, JoyButton.DpadDown, JoyButton.DpadDown, JoyButton.A);
@@ -57,6 +92,7 @@ public partial class ViewerToolsApp
                 require(_mainMenu.Page == AreaOptionsPage.Game, $"{look}: RB turns it back: {_mainMenu.Page}");
                 await press(JoyButton.B);
                 require(MainMenuOpen && _mainMenu.Window == AreaMenuWindow.InPlay && PadMenuFocus == 32, $"{look}: B leads back to the menu: {_mainMenu.Window}");
+                await Lit($"{look}: back from the options");
 
                 // The line of the quick save, then a new save without a name.
                 await Presses(JoyButton.DpadUp, JoyButton.DpadUp, JoyButton.A);
@@ -122,6 +158,7 @@ public partial class ViewerToolsApp
                 require(SaveListOpen && saves.List().Entries.All(entry => entry.Name != chosen.Name), $"{look}: the first answer deletes it");
                 await press(JoyButton.B);
                 require(!SaveListOpen && MainMenuOpen, $"{look}: B leads back to the menu");
+                await Lit($"{look}: back from the saves");
                 await press(JoyButton.Start);
                 require(_mainMenu is null && !AnyWindowOpen, $"{look}: the Menu button closes the menu");
 
