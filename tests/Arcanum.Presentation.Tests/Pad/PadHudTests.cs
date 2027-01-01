@@ -17,7 +17,7 @@ public sealed class PadHudTests
     // As wide as the font of the project is at most.
     private static double Measure(string text, double size, bool heavy) => text.Length * size * (heavy ? .55 : .5);
 
-    private static PadHudFacts Calm => new(new(52, 60, 41, 50, 0), new(2, 0), new(24, BarCounterRules.AmmoIcons[1]), 14 * Hour + 5 * 60_000);
+    internal static PadHudFacts Calm => new(new(52, 60, 41, 50, 0), new(2, 0), new(24, BarCounterRules.AmmoIcons[1]), 14 * Hour + 5 * 60_000);
 
     internal static PadHudFacts Full => Calm with
     {
@@ -32,7 +32,7 @@ public sealed class PadHudTests
 
     private static bool Meet(PadBox a, PadBox b) => a.X < b.Right && b.X < a.Right && a.Y < b.Bottom && b.Y < a.Bottom;
 
-    private static PadBox[] Plates(PadHudFacts facts, params string[] messages) => [.. PadPicture.DrawHud(Elements(facts, messages), Measure)
+    internal static PadBox[] Plates(PadHudFacts facts, params string[] messages) => [.. PadPicture.DrawHud(Elements(facts, messages), Measure)
         .Where(mark => mark.Kind == PadMarkKind.Fill && mark.Colour == PadPicture.Plate).Select(mark => mark.Box)];
 
     [TestMethod]
@@ -153,10 +153,9 @@ public sealed class PadHudTests
     [TestMethod]
     public void In_calm_play_the_plates_cover_less_than_the_prototype()
     {
-        // 11 % of the world in the prototype, with its four near slots; they take 684 x 308 units at the most.
+        // 11 % of the world in the prototype, with its four near slots; PadSlotsPageTests counts them as they are.
         var covered = PadLayerCheck.Covered(Plates(Calm));
         Assert.IsTrue(covered is > .01 and < .03, $"{covered:P1}");
-        Assert.IsTrue(covered + 4 * 224 * 72 / (1920d * 1080) < .11, $"{covered:P1} with the near slots");
     }
 
     [TestMethod]

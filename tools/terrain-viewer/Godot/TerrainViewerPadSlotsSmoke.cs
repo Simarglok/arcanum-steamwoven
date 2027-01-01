@@ -141,7 +141,9 @@ public partial class ViewerToolsApp
                 PadSlotsRequire(slots.Length > 8 && slots.All(slot => others.All(other => !PadSlotsMeet(slot.Box, other.Box))), $"{look}: no slot lies on another part of the HUD");
 
                 var room = Near("slot 3 name")!.Box.Width;
-                PadSlotsRequire(names.All(name => name.Width <= room), $"{look}: every spell's name has room in the {room} beside the widest sign: {names[0]}");
+                var crowded = names.Where(name => PadPicture.TextHeight(name.Name, room, 22, false, _pad.EnsureCanvas().Measure) > 22 * (1 + PadPicture.LinePitch) + .01 || name.Name.Split(' ').Any(word => _pad.EnsureCanvas().Measure(word, 22, false) > room)).ToArray();
+                PadSlotsRequire(crowded.Length == 0, $"{look}: every spell's name has room in two lines of {room} beside the picture: {string.Join(", ", crowded)}");
+                await PadSlotPicturesAsync(look, PadSlotsRequire, Frames);
 
                 // A spell: the choice opens, the slot's own button casts.
                 var casts = _spellCasts;

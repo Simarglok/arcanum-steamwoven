@@ -77,7 +77,7 @@ public interface IPadWorldHost
 public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait gait, Func<PadGaitChoice> choice, PadSlotsPage? slots = null) : IPadPage
 {
     public const string Act = "act", More = "more", Previous = "previous target", Next = "next target", Other = "other target", Names = "names", Companions = "companions", Prowl = "prowl", Gait = "gait", Zoom = "zoom", Centre = "centre", Six = "six more", Weapon = "weapon";
-    public const string Ready = "Weapon ready", Away = "Weapon away";
+    public const string Ready = "Combat", Away = "End combat";
     /// <summary>For so many seconds after the last turn of a round LB does nothing: a second quick press was meant for that turn, where LB ended it.</summary>
     public const double Settles = .25;
 
