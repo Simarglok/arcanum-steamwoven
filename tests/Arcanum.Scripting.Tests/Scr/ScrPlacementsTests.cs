@@ -77,8 +77,8 @@ public sealed class ScrPlacementsTests
     [DataRow("steamwoven", true, 0u, 17, 0, 1644)]
     [DataRow("steamwoven", false, 0u, 0, 1, 0)]
     [DataRow("steamwoven", false, 1u << 30, 0, 7, 0)]
-    [DataRow("original", true, 0u, 0, 1, 0)]
-    public void Soggs_talk_after_a_raise_asks_whether_he_follows(string rules, bool follows, uint flags, int said, int node, int then)
+    [DataRow("original", true, 0u, 17, 0, 1644)]
+    public void Soggs_talk_after_a_raise_asks_whether_he_follows_also_when_the_game_goes_on_in_Original(string rules, bool follows, uint flags, int said, int node, int then)
     {
         var host = new FakeHost();
         host.Attach(Npc, ScrPoint.Dialog, 2271, SoggsThanks, flags);
@@ -86,7 +86,7 @@ public sealed class ScrPlacementsTests
         var run = Run(host, ScrPoint.Dialog, ScrRuleProfile.FromName(rules)!);
         Assert.AreEqual((said, node, then), (run.Effects.Floats.Select(f => f.Line).SingleOrDefault(), run.Effects.Dialog?.Node ?? 0, run.Effects.Writeback?.Slot.Script ?? 0));
         // The reply after the join leads to line 10.
-        Assert.AreEqual(rules == "original" ? null : 1644, Run(host, ScrPoint.Dialog, ScrRuleProfile.FromName(rules)!, line: 10).Effects.Writeback?.Slot.Script);
+        Assert.AreEqual(1644, Run(host, ScrPoint.Dialog, ScrRuleProfile.FromName(rules)!, line: 10).Effects.Writeback?.Slot.Script);
     }
 
     [TestMethod]
@@ -117,7 +117,8 @@ public sealed class ScrPlacementsTests
         Assert.AreEqual(1, Run(Host(), ScrPoint.Dialog, ScrRuleProfile.Steamwoven).Effects.Dialog?.Node, "never raised");
         Assert.AreEqual(230, Run(Host(1u << 6), ScrPoint.Dialog, ScrRuleProfile.Steamwoven).Effects.Dialog?.Node, "raised, and the thanks are still due");
         Assert.AreEqual(1, Run(Host(1u << 6 | 1u << 5), ScrPoint.Dialog, ScrRuleProfile.Steamwoven).Effects.Dialog?.Node, "said");
-        Assert.AreEqual(230, Run(Host(1u << 5), ScrPoint.Dialog, ScrRuleProfile.Original).Effects.Dialog?.Node, "as installed");
+        // A game that goes on under the Original rules keeps his usual talk; one that began there never sets the flags.
+        Assert.AreEqual((1, 1), (Run(Host(1u << 5), ScrPoint.Dialog, ScrRuleProfile.Original).Effects.Dialog?.Node, Run(Host(), ScrPoint.Dialog, ScrRuleProfile.Original).Effects.Dialog?.Node));
     }
 
     [TestMethod, TestCategory("RealData")]

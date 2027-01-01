@@ -88,7 +88,8 @@ internal static class ScrRepairs
         // A fight that begins gives Vollinger his living dialog; the talk after his raise stays until it is held, as Virgil's does.
         new(2007, 2, rules => rules.RaiseScriptsMisplaced) { KeptDialogs = [DeadVollinger] },
         // Sogg's talk after a raise, which no installed NPC has: it did not ask whether he follows, had its thanks (8) out of reach, and gave him the dialog of Perriman Smythe. The reply after the join leads to line 10.
-        new(DeadSogg, 11, rules => rules.RaiseScriptsMisplaced,
+        // It holds in both modes: a game under the Original rules from its start never gives him the script, and one that goes on under them must not leave him in it.
+        new(DeadSogg, 11, _ => false,
             new ScrLineRepair(1, Goto(4), Follows, Goto(8), Goto(12)) { InstalledCondition = IsAsked },
             new ScrLineRepair(9, ChangeThis(1646), Always, Goto(10), Nothing),
             new ScrLineRepair(10, Skip, Always, ChangeThis(Sogg), Nothing))
@@ -98,7 +99,8 @@ internal static class ScrRepairs
             new ScrLineRepair(2, CallThanks, Always, Clause(ScrCatalogue.Action.CallScriptIn, Number(RaisedJyheirad), Number(4), Hero, Attachee, Number(1)), Nothing))
         { Added = [new(4, Always, CallThanks, Nothing), new(5, Always, Skip, Nothing)] },
         // His thanks are due (flag 6) from that call until he has said them (flag 5, set by the reply), so a fight or another talk at that moment does not lose them. As installed flag 5 would open them at every talk.
-        new(Jyheirad, 11, rules => rules.RaiseScriptsMisplaced,
+        // It holds in both modes, for the same reason: under the Original rules nothing sets either flag.
+        new(Jyheirad, 11, _ => false,
             new ScrLineRepair(0, Goto(9), Clause(ScrCatalogue.Condition.LocalFlag, Number(5)), Goto(2), Goto(12)) { InstalledCondition = Clause(ScrCatalogue.Condition.LocalFlag, Number(5)), InstalledOnFalse = Goto(2) },
             new ScrLineRepair(9, Open(230), Always, Clause(ScrCatalogue.Action.SetLocalFlag, Number(6)), Nothing),
             new ScrLineRepair(10, Skip, Always, Open(230), Nothing))
