@@ -133,7 +133,7 @@ public partial class ViewerToolsApp
                     // The arts his body is drawn with on the way: none of them may be drawn while he stands.
                     var walkArts = new HashSet<AreaEntryIdentity>();
                     // The round may begin just as he ends a step: then the case is set up again a frame later in his step.
-                    var caught = false;
+                    var caught = false; var firstTurns = new List<string>();
                     for (var attempt = 0; attempt < 6 && !caught; attempt++)
                     {
                         if (attempt > 0) { Calm(); _turnBasedSetting = false; }
@@ -164,8 +164,9 @@ public partial class ViewerToolsApp
                             Frame();
                         }
                         Require(session.QueryCombatRound() is not null, $"{look}: the round began (hero at {session.QueryActor().Cell}, foe at {host.Tile(foe!)}, {session.QueryDanger(foe!)}): {host.TraceOf(foe!)?.Perform} {host.TraceOf(foe!)?.Step}");
+                        firstTurns.Add(session.QueryCombatRound()!.Actor is { IsHero: true } ? "hero" : session.QueryCombatRound()!.Actor.Entity == follower ? "follower" : session.QueryCombatRound()!.Actor.Entity == foe ? "foe" : "other");
                         // Another foe's blow on the follower may begin the round before the sight does: the hero then has its first turn (0x4B3F50), and that is not this case.
-                        caught = Walking() && (fast || how != "sight" || session.QueryCombatRound() is { Actor.IsHero: false });
+                        caught = Walking() && (fast || how != "sight" || firstTurns[^1] is "foe" or "other");
                         if (how is "blow" or "alarm") break;
                     }
                     // A follower the alarm or the fight in real time already took up may have ended his step just then.
@@ -209,7 +210,7 @@ public partial class ViewerToolsApp
                     if (Behind() <= FollowDistanceRules.StartDistance) SendBack();
                     for (var i = 0; i < 600 && Behind() > FollowDistanceRules.StartDistance; i++) Frame();
                     Require(Behind() <= FollowDistanceRules.StartDistance, $"{look}: after the fight the follower walks again: {_areaCompanions!.Status()}");
-                    lines.Add($"{look} caught={caught} standing={standing} foeTurn={foeStanding}/{foes}");
+                    lines.Add($"{look} caught={caught} first={string.Join(',', firstTurns)} standing={standing} foeTurn={foeStanding}/{foes}");
                 }
                 catch (InvalidOperationException) { failed.Add(look); }
             }
