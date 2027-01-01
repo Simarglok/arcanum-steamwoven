@@ -19,7 +19,7 @@ public sealed class AreaSilentSpeakerTests
 {
     private const string Dialog = "{1}{Well?}{}{}{}{}{}" + "{2}{Go on.}{}{1}{}{3}{RP 1001}" + "{3}{Thanks.}{}{}{}{}{}" + "{4}{Bye.}{}{1}{}{0}{}";
 
-    public enum Falls { Dies, Faints, Fights, Flees }
+    public enum Falls { Dies, Faints, Fights, Flees, SwitchedOff }
 
     private sealed class Rig : IDisposable
     {
@@ -63,6 +63,10 @@ public sealed class AreaSilentSpeakerTests
                 case Falls.Faints:
                     Assert.AreEqual(GameSessionDisposition.Changed, Session.ApplyDamage(Session.Version, target, new LifeDamage { Fatigue = 500 }).Disposition);
                     Assert.IsTrue(Session.QueryLife(target).View!.Status is { IsUnconscious: true, IsDead: false });
+                    break;
+                case Falls.SwitchedOff:
+                    // What a script's toggle state (56) of an NPC the map data stores on leaves in the session.
+                    Assert.AreEqual(GameSessionDisposition.Changed, Session.SetMapChange(Session.Version, new(Live.Map), MapChangeKey.ForEntity(Npc, AreaUseScriptHost.OffProperty), 1).Disposition);
                     break;
                 default:
                     Session.SetDangerState(Session.Version, new SessionDangerRequest
@@ -159,8 +163,7 @@ public sealed class AreaSilentSpeakerTests
     {
         using var rig = new Rig(RuleMode.Original, companion: false);
         rig.OpenWindow();
-        if (switchedOff) Assert.AreEqual(GameSessionDisposition.Changed, rig.Session.SetMapChange(rig.Session.Version, new(rig.Live.Map), MapChangeKey.ForEntity(rig.Npc, AreaUseScriptHost.OffProperty), 1).Disposition);
-        else rig.Let(Falls.Dies);
+        rig.Let(switchedOff ? Falls.SwitchedOff : Falls.Dies);
         rig.Flow.OpenHeartbeatConversation();
         Assert.IsTrue(rig.Live.Open);
         Assert.IsNotNull(rig.Flow.Speaker);
@@ -192,6 +195,8 @@ public sealed class AreaSilentSpeakerTests
     [DataRow(Falls.Fights, RuleMode.Steamwoven)]
     [DataRow(Falls.Flees, RuleMode.Original)]
     [DataRow(Falls.Flees, RuleMode.Steamwoven)]
+    [DataRow(Falls.SwitchedOff, RuleMode.Original)]
+    [DataRow(Falls.SwitchedOff, RuleMode.Steamwoven)]
     public void A_reply_to_a_speaker_that_fell_silent_runs_nothing_and_its_script_goes_on(Falls falls, RuleMode mode, bool deathSpeech = false)
     {
         using var rig = new Rig(mode, companion: false, deathSpeech);
@@ -247,4 +252,40 @@ public sealed class AreaSilentSpeakerTests
         talk.Select(talk.Options[0].Token);
         Assert.AreEqual("Thanks.", talk.NpcLine!.Text);
     }
+
+    // A keeper whose heartbeat switched it off while the hero walked up (installed script 1669): the dialog action's start is refused (0x567460 asks 0x4AD800), and a talk a script asks for is as well.
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void No_talk_opens_with_a_speaker_that_was_switched_off_before(RuleMode mode)
+    {
+        using var rig = new Rig(mode, companion: false);
+        rig.Let(Falls.SwitchedOff);
+        rig.Flow.BeginConversation(rig.Speaker, replaceWindows: true);
+        Assert.IsNull(rig.Live.Opened);
+        CollectionAssert.AreEqual(new[] { "dialog-none" }, rig.Live.Reports);
+        rig.Flow.AskTalk(Asked(rig));
+        Assert.IsNull(rig.Flow.HeartbeatDialog, "the asked talk is not accepted");
+        rig.Flow.OpenHeartbeatConversation();
+        Assert.IsNull(rig.Live.Opened);
+    }
+
+    // The original opens an asked talk in the script's call; the off flag after it closes nothing, and the next reply is refused.
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void A_talk_asked_before_the_switch_opens_and_its_first_reply_is_refused(RuleMode mode)
+    {
+        using var rig = new Rig(mode, companion: false);
+        rig.Flow.AskTalk(Asked(rig));
+        Assert.IsNotNull(rig.Flow.HeartbeatDialog);
+        rig.Let(Falls.SwitchedOff);
+        rig.Flow.OpenHeartbeatConversation();
+        var talk = rig.Live.Opened?.Conversation;
+        Assert.IsNotNull(talk, rig.Live.LastNotice);
+        Assert.AreEqual(DialogConversationSelectStatus.Ended, talk.Select(talk.Options[0].Token).Status);
+        Assert.IsFalse(rig.Session.HeroHasReputation(1001));
+    }
+
+    private static ScrDialogStart Asked(Rig rig) => new(new ScrObjectRef(rig.Live.Map, AreaScriptHost.PcCode), new ScrObjectRef(rig.Live.Map, rig.Npc), rig.Speaker.ScriptId, 0, 1);
 }
