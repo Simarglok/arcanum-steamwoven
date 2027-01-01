@@ -17,13 +17,13 @@ public sealed class TownSectorDiscoveryTests
     private const long Width = 40;
     private const int StartMap = 1, House = 7;
 
-    // Area 1 covers 100 tiles round the first tile of sector (10, 10); area 2 is the far one a talk may name; area 3 lies in the corner (0, 0).
+    // Area 1 covers 128 tiles round the first tile of sector (10, 10); area 2 is the far one a talk may name; area 3 lies in the corner (0, 0).
     private static AreaWorldMapData Data()
     {
         var types = TerrainTypeTable.Create(MesFile.Parse(Encoding.ASCII.GetBytes("{0}{grass}")).File!, _ => true).Table!;
         var grid = new WorldTerrainGrid(new(1.2f, false, Width, Width, 0), new ushort[Width * Width]);
         var map = new WorldMap("start", new(0, 0, Width * 64, Width * 64), grid.Header, null, null, [], [], [], null, []);
-        var areas = WorldAreaTable.Create(["0, 0, 0, 0 /Unknown/none", "640, 640, 0, 0 /West/w/Radius:1", "1952, 2272, 0, 0 /East/e/Radius:1", "0, 0, 0, 0 /Corner/c/Radius:1"]);
+        var areas = WorldAreaTable.Create(["0, 0, 0, 0 /Unknown/none", "640, 640, 0, 0 /West/w/Radius:2", "1952, 2272, 0, 0 /East/e/Radius:1", "0, 0, 0, 0 /Corner/c/Radius:1"]);
         var size = (int)(Width / AreaWorldMap.PictureScale);
         return new("start", StartMap, areas, new(map, grid, types), Width, size, new byte[size * size * 4]);
     }
@@ -40,7 +40,7 @@ public sealed class TownSectorDiscoveryTests
     {
         using var session = ConversationSessionFixture.Create();
         var data = Data(); var town = new TownSectorDiscovery();
-        // Without a town map, without a town-map word and without a file of its own: each lies within the area's radius of 64 tiles or beside it, and discovers nothing.
+        // Without a town map, without a town-map word and without a file of its own: the area's radius covers the first tile of each, and it discovers nothing.
         foreach (var (x, y) in new[] { (9, 10), (10, 9), (10, 11) }) Assert.AreEqual(0, town.Stand(session, StartMap, Window, At(x, y), data), $"sector {x},{y}");
         Assert.AreEqual(0, session.QueryKnownAreas().Count);
         Assert.AreEqual(1, town.Stand(session, StartMap, Window, At(10, 10), data));
@@ -57,9 +57,9 @@ public sealed class TownSectorDiscoveryTests
     public void The_first_tile_of_the_sector_is_asked_and_not_the_heros_or_the_middle()
     {
         using var session = ConversationSessionFixture.Create();
-        Assert.AreEqual(new TravelLocation(704, 640), TownSectorDiscovery.FirstTile(new(11, 10)));
-        // Sector (11, 10) begins 64 tiles from the area, which its radius of 64 does not reach (strict); sector (10, 10) begins on it, though the hero stands at its far edge.
-        Assert.AreEqual(0, new TownSectorDiscovery().Stand(session, StartMap, Window, At(11, 10, 0), Data()));
+        Assert.AreEqual(new TravelLocation(768, 640), TownSectorDiscovery.FirstTile(new(12, 10)));
+        // Sector (12, 10) begins 128 tiles from the area, which its radius of 128 does not reach (strict); sector (10, 10) begins on it, though the hero stands at its far edge.
+        Assert.AreEqual(0, new TownSectorDiscovery().Stand(session, StartMap, Window, At(12, 10, 0), Data()));
         Assert.AreEqual(1, new TownSectorDiscovery().Stand(session, StartMap, Window, At(10, 10, 63), Data()));
     }
 

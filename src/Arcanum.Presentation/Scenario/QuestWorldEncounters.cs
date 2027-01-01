@@ -75,7 +75,7 @@ public sealed partial class QuestWorld
         });
     }
 
-    // The viewer's DiscoverWalkedTown: a town's sector the hero walks into or is loaded into makes its area known.
+    // As the viewer's ViewerTownWalk: a town's sector the hero walks into or is loaded into makes its area known.
     private TownSectorDiscovery _townDiscovery = new();
     private void DiscoverWalkedTown() => _townDiscovery.Stand(Session, MapNumber, Area.Snapshot.Sectors, new(HeroCell.X, HeroCell.Y), _worldMap.Data);
 
