@@ -101,7 +101,10 @@ public partial class ViewerToolsApp
                     }
                     return;
                 }
-                Require(false, $"{leg}: the effect began and was drawn: {answer}");
+                var body = _areaCompanions!.Companions.First(c => c.Entity == entity);
+                Require(false, $"{leg}: the effect began and was drawn: {answer}; entry {entry}, shown {string.Join(" ", (ShownEyeCandyHost?.Shown() ?? []).Select(s => $"{s.Owner}/{s.Goal}/{s.Eye.Entry}"))}; the companion at {body.Grid.State.CommittedCell} "
+                    + $"{body.Grid.State.Phase} rest {_areaCompanions.StepRest(entity)}, held {_areaCompanions.HeldByAi?.Invoke(entity)}, fights {session.QueryCombatMode(SessionCombatant.Critter(entity))}, runs {string.Join(" ", session.QueryGoals().RunsOf(entity).Select(r => $"{r.Top.Goal}@{r.Top.Node}"))}; "
+                    + $"{host.TraceOf(entity)?.Cast}; {host.TraceOf(entity)?.Step}");
             }
             bool PartsDrawn(GoalHandle handle) => _eyeCandyBodies.Keys.Any(k => k.ObjectIdSha256.StartsWith($"r{handle.Slot}.{handle.RunId}:", StringComparison.Ordinal));
             async Task ArrivedAsync(string leg, bool castGoesOn = false)
