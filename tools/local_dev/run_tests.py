@@ -73,7 +73,7 @@ VENV_MODULES = frozenset(f"tools.steamwoven_ui.{folder}.test_{name}" for folder,
     "strips": "bar_icons bottom_strip_build clock_fresco column_kit follower_frame hud_ring_build iron_panes lens_ring_build message_frame_build pointer_build slider_end strip_details "
         "strip_panes top_round_build top_strip_build top_strip_parts watch_build weapon_ring",
 }.items() for name in names.split()) | frozenset((
-    "tools.local_dev.test_ui_tool_folders", "tools.hd_pack.test_town_render",
+    "tools.local_dev.test_ui_tool_folders", "tools.hd_pack.test_small_form", "tools.hd_pack.test_town_render",
     "tools.hd_pack.res095.test_fit_guard", "tools.hd_pack.res095.test_lens_ring"))
 # Modules that run in their own locked venv (not the schematic one): hd_font through its own self-test command, font_pilot in `font_pilot_venv`.
 HD_FONT_MODULE = "tools.hd_font.test_hd_font"

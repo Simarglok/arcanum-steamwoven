@@ -130,8 +130,8 @@ the same pack for the archive and the devices that install it. It differs in thr
 - the [main-menu picture](#widescreen-main-menu-art) and the [start-up pictures](#start-up-loading-pictures) may be `.webp` under the same name; the PNG goes first when both are there.
 
 A game from before version 2 refuses such a pack (`UnsupportedSchema`) and the [archive](#archive-of-the-installed-hd-arc-dev-6660) that carries it. Version 1 keeps its rules: a `.webp`
-file is `InvalidPath` and a repeated file `DuplicateFile`. The tools of `tools/hd_pack` change the PNG source only and refuse a pack of version 2; no tool writes version 2 yet
-([#7069](https://github.com/Simarglok/arcanum-steamwoven/issues/7069)).
+file is `InvalidPath` and a repeated file `DuplicateFile`. The tools of `tools/hd_pack` change the PNG source only and refuse a pack of version 2; `./arcanum hd-archive` writes version 2
+from it ([the small form](../workflow/hd-pack.md#the-small-form-arc-dev-7069)).
 
 | Field | Rule |
 | --- | --- |
@@ -648,6 +648,9 @@ manifest too) and the four baked sets of the Steamwoven kit. `./arcanum hd-archi
 | `steamwoven-hd-files.json` | the list of files, always the second entry |
 | `hd-packs/<pack id>/...` | the pack folder |
 | `steamwoven-ui/baked/<step>/...` | the baked sets `x1`, `x1-2`, `x1-3`, `x2-3` |
+
+An archive of the [small form](../workflow/hd-pack.md#the-small-form-arc-dev-7069) has the same entries with pack and kit of version 2, and leaves out `INDEX.md`, `index.tsv` and
+`layout-map.tsv`, which only the tools of the PNG pack read.
 
 The folders are those of the game's user folder. All entries are stored, not compressed (PNG and WebP gain nothing), there are no entries for folders, and the zip is a
 Zip64 one (more than 65,535 entries). So the description can be read from the first 64 KB of the file, without its directory at the end.
