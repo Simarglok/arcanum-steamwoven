@@ -18,6 +18,9 @@ public sealed class PadSlotsPageTests
         public PadSlot[] Set = [.. Enumerable.Range(1, 12).Select(i => new PadSlot("Name " + i, i + " left", Picture: "thing " + i))];
         public IReadOnlyList<PadSlot> Slots => Set;
         public bool NearShown { get; set; } = true;
+        public bool EmptyShown { get; set; } = true;
+        public int ShownEmpty;
+        public void ShowEmpty() => ShownEmpty++;
         public int? Own { get; set; }
         public bool HasNames { get; set; } = true;
         public GlyphFamily Family { get; set; } = TestLook.Family;
@@ -167,6 +170,7 @@ public sealed class PadSlotsPageTests
         pad.Press(ControllerButtons.X, ControllerButtons.Y);
         Tap(pad).Press(ControllerButtons.DpadLeft);
         CollectionAssert.AreEqual(new[] { "tell " + PadSlots.HowToFill(GlyphFamily.Xbox), "use 2", "tell " + PadSlots.NothingYet }, port.Done);
+        Assert.AreEqual(1, port.ShownEmpty, "the near one alone brings the empty ones into view");
         Assert.IsTrue(Shown(page.Near).StartsWith("Empty | slot 1 | Harm | too tired | Name 3", StringComparison.Ordinal), Shown(page.Near));
         Assert.IsTrue(page.Near.Where(element => element.Id is "slot 1" or "slot 2" or "slot 2 name").All(element => element.Grey) && !page.Near.Any(element => element.Id.StartsWith("slot 3", StringComparison.Ordinal) && element.Grey));
     }
