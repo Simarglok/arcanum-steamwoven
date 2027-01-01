@@ -12,7 +12,7 @@ namespace Arcanum.Presentation.Tests;
 
 /// <summary>
 /// Opt-in scenario (<c>DAT_ROOT</c>, the game folder): the lines written for the dead and the raised that the installed data never lets anybody hear, each with its cause (docs/research/ledger/ARC-SCRIPT-6926.md): the script has no
-/// death speech flag, it stands at no attachment point, or it runs while the NPC is still dead. Under the Steamwoven rules the spirits without the flag say their own words (docs/research/ledger/ARC-SCRIPT-6955.md).
+/// death speech flag, it stands at no attachment point, or it runs while the NPC is still dead. Under the Steamwoven rules the spirits without the flag say their own words (docs/research/ledger/ARC-SCRIPT-6955.md), and the raises are corrected (docs/research/ledger/ARC-SCRIPT-6956.md).
 /// Script and line numbers only, never original text.
 /// </summary>
 [TestClass]
@@ -141,21 +141,29 @@ public sealed class QuestScenarioNeverHeardRealDataTests
     }
 
     /// <summary>
-    /// Vollinger's raise script (2273) stands at the raise point itself: it runs while he is still dead, says its line for the dead (16) and refuses the raise. So nobody can raise him, and his lines for the raised (1 to 11, 17) stay unheard.
+    /// Vollinger's talk after a raise (2273) stands at the raise point too: as installed it runs while he is still dead, says its line for the dead (16) and refuses the raise, so his lines for the raised (1 to 11, 17) stay unheard. Under Steamwoven
+    /// he is raised; what the follower then says is played in <see cref="QuestScenarioCompanionsAfterDeathRealDataTests"/>, one who never followed talks as before.
     /// </summary>
     [TestMethod, TestCategory("RealData")]
-    [DataRow(true)]
-    [DataRow(false)]
-    public void Vollinger_refuses_every_raise_with_the_line_of_the_dead(bool follows)
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Original, false)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    public void Vollinger_refuses_every_raise_in_Original_only(RuleMode rules, bool follows)
     {
         if (Root() is not { } root) return;
-        using var world = Open(root, Main, new(79106, 105626));
+        using var world = Open(root, Main, new(79106, 105626), rules);
         world.NpcsAct = false;
         var vollinger = world.EntityOf(1650);
         if (follows) Assert.IsTrue(world.Join(vollinger));
         Assert.IsTrue(world.Slay(vollinger, null));
         Assert.IsNull(world.CallSpirit(vollinger));
         OnlyGreets(world, vollinger);
+        if (rules == RuleMode.Steamwoven)
+        {
+            Assert.IsNull(world.Raise(vollinger));
+            Assert.AreEqual((0, 1650), (world.Log.Of("said").Count(said => said.Detail == "2273:16"), world.Ask(vollinger).Script));
+            return;
+        }
         for (var raise = 1; raise <= 2; raise++)
         {
             StringAssert.Contains(world.Raise(vollinger), "Message:605", "the raise is refused");
@@ -164,12 +172,19 @@ public sealed class QuestScenarioNeverHeardRealDataTests
         }
     }
 
-    /// <summary>Jyheirad's raise script (2717) asks for his thanks (2715, line 230) while he is still dead, and 2715 has no death speech flag: he is raised, silent, and greets the hero as a stranger. The script runs once.</summary>
+    /// <summary>
+    /// Jyheirad's raise script (2717) asks for his thanks (2715, line 230) while he is still dead, and 2715 has no death speech flag: as installed he is raised, silent, and greets the hero as a stranger. Under Steamwoven the thanks open by
+    /// themselves a second later, once; when something ends that talk before the reply, they open at the next one. The script runs once.
+    /// </summary>
     [TestMethod, TestCategory("RealData")]
-    public void Jyheirad_is_raised_without_his_thanks()
+    [DataRow(RuleMode.Original, false)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    [DataRow(RuleMode.Steamwoven, true)]
+    public void Jyheirad_thanks_once_he_stands_in_Steamwoven_only(RuleMode rules, bool cutOff)
     {
         if (Root() is not { } root) return;
         using var world = QuestWorld.Open(root, "pit of fires", new CellCoord(98, 89), premade: "human-male");
+        world.UseRules(rules);
         world.MakeCaster(); world.SetFlag(2629, true); // the hero has stepped in: the four are here and hurt (heartbeat 2716)
         world.StartRound(); world.StartAi();
         var jyheirad = world.EntityOf(2715);
@@ -181,31 +196,74 @@ public sealed class QuestScenarioNeverHeardRealDataTests
         OnlyGreets(world, jyheirad);
         world.EndTalk();
         Assert.IsNull(world.Raise(jyheirad));
-        Assert.IsFalse(world.Dialog.ConversationOpen, "no thanks");
         Assert.IsTrue(world.Flag(2630));
-        for (var talk = 1; talk <= 2; talk++) Assert.AreEqual(new QuestHeard(QuestHeardKind.Window, 2715, 1), world.Ask(jyheirad));
+        if (rules == RuleMode.Steamwoven)
+        {
+            Assert.IsTrue(world.WaitUntil(() => world.Dialog.Open?.CurrentNode.Value == 230, 200), "the thanks open by themselves");
+            if (cutOff) { world.EndTalk(); Assert.AreEqual(Window(2715, 230), world.Ask(jyheirad), "the thanks at the next talk"); }
+        }
+        else
+        {
+            world.Frames(100);
+            Assert.IsFalse(world.Dialog.ConversationOpen, "no thanks");
+        }
+        if (rules == RuleMode.Steamwoven) Assert.AreEqual(default(QuestHeard), world.Answer(jyheirad, 231));
+        for (var talk = 1; talk <= 2; talk++) Assert.AreEqual(Window(2715, 1), world.Ask(jyheirad), $"talk {talk}");
         world.EndTalk();
         world.SetFlag(2630, false);
         Assert.IsTrue(world.Slay(jyheirad, null));
         Assert.IsNull(world.Raise(jyheirad), "a second raise");
+        world.Frames(100);
         Assert.IsFalse(world.Dialog.ConversationOpen || world.Flag(2630), "his raise script removed itself at the first");
     }
 
-    /// <summary>Sogg Mead Mug has no dying script, so nothing gives him the script written for his raise (2271, by 2272): he comes back as he was.</summary>
+    /// <summary>As installed Sogg Mead Mug has no dying script, so nothing gives him the script written for his raise (2271, by 2272): he comes back as he was. What he says under Steamwoven is played in
+    /// <see cref="QuestScenarioCompanionsAfterDeathRealDataTests"/>; one who never followed comes back as he was there too.</summary>
     [TestMethod, TestCategory("RealData")]
-    public void Sogg_comes_back_with_the_talk_he_had()
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    public void Sogg_comes_back_with_the_talk_he_had(RuleMode rules, bool follows)
     {
         if (Root() is not { } root) return;
-        using var world = Open(root, Main, new(90241, 84191));
+        using var world = Open(root, Main, new(90241, 84191), rules);
         world.NpcsAct = false;
         var sogg = world.EntityOf(1644);
-        Assert.IsTrue(world.Join(sogg));
+        if (follows) Assert.IsTrue(world.Join(sogg));
         Assert.IsTrue(world.Slay(sogg, null));
-        Assert.AreEqual(0, world.Log.Of("dying").Count);
+        Assert.AreEqual(rules == RuleMode.Original ? 0 : 1, world.Log.Of("dying").Count);
         Assert.IsNull(world.CallSpirit(sogg));
         OnlyGreets(world, sogg);
         Assert.IsNull(world.Raise(sogg));
         Assert.AreEqual(1644, world.Ask(sogg).Script);
+    }
+
+    /// <summary>
+    /// Gilbert Bates has a script for his raise (1051) that stands nowhere. Under Steamwoven it runs: a line by what he thinks of the hero, kind (2) or bitter (1), and the flag of his death (1009, set by 1037) goes off. The installed script would reset
+    /// the global variable of that number, which counts the fights won in the Pit of the Isle of Despair.
+    /// </summary>
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(RuleMode.Original, 100, 0)]
+    [DataRow(RuleMode.Steamwoven, 100, 2)]
+    [DataRow(RuleMode.Steamwoven, 10, 1)]
+    public void Bates_says_his_line_at_his_raise_in_Steamwoven_only(RuleMode rules, int reaction, int line)
+    {
+        if (Root() is not { } root) return;
+        using var world = QuestWorld.Open(root, "bates mansion lev 2", new CellCoord(97, 82), premade: "human-male");
+        world.UseRules(rules);
+        world.MakeCaster(); world.RaiseStory(2); world.SetVariable(1009, 3);
+        world.NpcsAct = false;
+        var bates = world.EntityOf(1937);
+        world.StartRound(); world.StartAi(); world.Frames(5);
+        for (var raise = 1; raise <= 2; raise++)
+        {
+            Assert.IsTrue(world.Slay(bates, null));
+            Assert.IsTrue(world.Flag(1009), "his death is known");
+            var sides = world.Ai.RaisedFacts(bates)!.Reaction!.Value;
+            Assert.AreNotEqual(GameSessionDisposition.Rejected, world.Session.SetReaction(world.Session.Version, bates, sides.Npc, sides.Pc, reaction).Disposition);
+            Assert.IsNull(world.Raise(bates));
+            CollectionAssert.AreEqual(line == 0 ? [] : Enumerable.Repeat($"1051:{line}", raise).ToArray(), world.Log.Of("said").Where(said => said.Detail.StartsWith("1051:", StringComparison.Ordinal)).Select(said => said.Detail).ToArray());
+            Assert.AreEqual((rules == RuleMode.Original, 3), (world.Flag(1009), world.Session.QueryGlobalVariable(1009)), "the mark of his death, and the fights won in the Pit");
+        }
     }
 
     /// <summary>Scripts no object, prototype, tile or sector holds and no script that can run gives to anybody: Sogg's two, the raise of Gilbert Bates (1051) and the second raise of Virgil (1847).</summary>

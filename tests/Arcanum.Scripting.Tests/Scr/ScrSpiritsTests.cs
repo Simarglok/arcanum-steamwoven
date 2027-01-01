@@ -81,6 +81,14 @@ public sealed class ScrSpiritsTests
         foreach (var rules in ScrRuleProfile.All) Assert.AreEqual((1, 1), (Talk(Fenwick, Doctor, rules, dead: false).Effects.Dialog?.Node, Talk(Joachim, Elder, rules, dead: false).Effects.Dialog?.Node), rules.Name);
     }
 
+    /// <summary>Vollinger's words go with the switch of his raise, not with that of the other spirits.</summary>
+    [TestMethod]
+    public void Vollingers_spirit_has_the_switch_of_his_raise()
+    {
+        Assert.AreEqual(16, Talk(2273, Companion(), ScrRuleProfile.Steamwoven with { Name = "mix", SpiritWordsUnheard = true }).Effects.Floats.Single().Line);
+        Silent(Talk(2273, Companion(), ScrRuleProfile.Steamwoven with { Name = "mix", RaiseScriptsMisplaced = true }), "as installed");
+    }
+
     [TestMethod]
     public void Another_number_or_changed_data_has_the_flag_of_its_file_only()
     {
@@ -112,7 +120,7 @@ public sealed class ScrSpiritsTests
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in installed script check; this is not a synthetic pass."); return; }
         using var content = ScriptContent.Open(ContentMountPlan.Discover(root).Plan!).Content!;
-        Assert.AreEqual(15, ScrSpirits.Installed.Count);
+        Assert.AreEqual(17, ScrSpirits.Installed.Count);
         foreach (var spirit in ScrSpirits.Installed)
         {
             var program = content.Script(spirit.Script).Program!;

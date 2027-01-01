@@ -67,7 +67,9 @@ dispatch 0x441980 and script executor 0x4449B0):
 1. Point outside 0..35, the dialog-override slot (31, it names a DLG), a
    negative line or a default (empty) object reference: `SkipDefault`,
    `InvalidEvent`.
-2. No slot, or script 0: `RunDefault`, `NoScript` (E2).
+2. No slot, or script 0: `RunDefault`, `NoScript` (E2). Under Steamwoven the
+   slot of three dying and raise points is the one `ScrPlacements` names
+   ([R6956](../research/ledger/ARC-SCRIPT-6956.md)).
 3. A use event with a triggerer: the host's trap spot; `Spotted` gives
    `SkipDefault`, `TrapSpotted` (E2).
 4. Missing or unreadable script: `SkipDefault` (E4).

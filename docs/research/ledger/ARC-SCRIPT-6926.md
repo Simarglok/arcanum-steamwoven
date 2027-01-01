@@ -82,7 +82,7 @@ only 2273 and 2421 refuse. Three townspeople of one place without flag 0x8, kill
 
 ## Doubtful behaviour, by rule mode
 
-Three results are odd, and the original has them too ([doubtful behaviour](../../world/rule-modes.md#doubtful-behaviour)). Steamwoven has no switch for them yet and behaves as the original in both modes.
+Three results are odd, and the original has them too ([doubtful behaviour](../../world/rule-modes.md#doubtful-behaviour)). The first two are built since ([ARC-SCRIPT-6956](ARC-SCRIPT-6956.md)); Brehgo stays peaceful in both modes, since he is a source for quest 1158 (the coordinator's decision, 2027-01-01).
 
 | Case | Original | Steamwoven, what we hold to be more logical |
 | --- | --- | --- |
@@ -97,13 +97,13 @@ For the owner to choose from; Steamwoven mode only, the original stays without t
 | Idea | What a player would get | What it takes |
 | --- | --- | --- |
 | The 13 companions' spirits (built: [ARC-SCRIPT-6955](ARC-SCRIPT-6955.md)) | A line of their own when called, as the ten others have | One rule: the scripts named here count as having flag 0x8 |
-| Vollinger can be raised | His line for the dead by a called spirit, thanks after the raise, the offer to come along again | 2273 answers at his dialog point after his death, not at the raise point |
-| Jyheirad thanks | His thanks once after the raise | The call of 2717 waits until he is alive |
+| Vollinger can be raised (built: [ARC-SCRIPT-6956](ARC-SCRIPT-6956.md)) | His line for the dead by a called spirit, thanks after the raise, the offer to come along again | 2273 answers at his dialog point after his death, not at the raise point |
+| Jyheirad thanks (built: the same) | His thanks once after the raise | The call of 2717 waits until he is alive |
 | Brehgo attacks the one who raised him | The fight his script wants after his angry line | The attack waits until he is alive; whether it should come at the first raise is worth a thought, since he is a source for quest 1158 |
 | Virgil's second death ([#6934](https://github.com/Simarglok/arcanum-steamwoven/issues/6934)) | After Caladon: other words for his spirit and raise, and he keeps his later dialog 1712 instead of falling back to 1324 | His dying script gives 1847 after Caladon |
-| Sogg after a raise | Thanks and the offer to come along, as the others | He gets dying script 2272, and the last line of 2271 gives back 1644, not 1646 |
+| Sogg after a raise (built: the same) | Thanks and the offer to come along, as the others | He gets dying script 2272, and the last line of 2271 gives back 1644, not 1646 |
 | Dr. Fenwick's and Joachim's spirits (built: the same) | A line of reproach to their killer | The same rule as for the 13 |
-| Gilbert Bates raised | One line, kind or bitter by what he thinks of the hero | 1051 is given to his raise point; what variable 1009 is for has to be read first |
+| Gilbert Bates raised (built: the same) | One line, kind or bitter by what he thinks of the hero | 1051 is given to his raise point; what variable 1009 is for has to be read first |
 
 ## Limits
 

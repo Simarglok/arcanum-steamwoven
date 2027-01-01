@@ -214,7 +214,7 @@ public sealed partial class AreaUseScriptHost
         using var _host = ScrRefusalRecord.ForHost("use-script RunRaise");
         ArgumentNullException.ThrowIfNull(target); ArgumentNullException.ThrowIfNull(rules);
         var attachee = new ScrObjectRef(_shownMap, target);
-        if (Row(attachee) is not { } row || Slot(attachee, ScrPoint.Raise) is not { Script: > 0 } useSlot) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
+        if (Row(attachee) is not { } row || ScrDispatcher.SlotOf(this, attachee, ScrPoint.Raise, rules) is not { Script: > 0 } useSlot) return new(AreaScriptedUseOutcome.NoTeleport, null, [], null, "no script at the point");
         if (_content is null) return Early(AreaScriptedUseOutcome.ContentUnavailable, "no script content", useSlot.Script, ScrPoint.Raise);
         using var nested = _nesting.Enter(ScrPoint.Raise, target);
         if (nested.Verdict != ScrNestingVerdict.Run) return NestingBlocked(nested.Verdict, "raise", useSlot.Script, ScrPoint.Raise);

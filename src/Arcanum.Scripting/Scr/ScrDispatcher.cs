@@ -33,7 +33,7 @@ public static class ScrDispatcher
         options.Validate(host);
         if (e.Point is < 0 or >= ScrPoint.Count || e.Point == ScrPoint.DialogOverride || e.Line < 0 || e.Attachee.Code is null || e.Triggerer is { Code: null } || e.Extra is { Code: null })
             return Ended(ScrOutcome.SkipDefault, ScrStop.InvalidEvent);
-        var slot = host.Slot(e.Attachee, e.Point);
+        var slot = SlotOf(host, e.Attachee, e.Point, options.Rules);
         if (slot is not { Script: not 0 } own) return Ended(ScrOutcome.RunDefault, ScrStop.NoScript);
         if (e.Point == ScrPoint.Use && e.Triggerer is { } user && host.CheckTrapBeforeUse(user, e.Attachee) == ScrTrapCheck.Spotted)
             return Ended(ScrOutcome.SkipDefault, ScrStop.TrapSpotted);
@@ -75,6 +75,13 @@ public static class ScrDispatcher
             else writeback = new(ScrSource.Object, e.Attachee, e.Point, after);
         }
         return run.With(writeback, destroy);
+    }
+
+    /// <summary>The slot an event at <paramref name="point"/> of <paramref name="obj"/> runs: the object's own, but for the few raises and deaths the rules correct (<see cref="ScrRuleProfile.RaiseScriptsMisplaced"/>).</summary>
+    public static ScrSlot? SlotOf(IScrHost host, ScrObjectRef obj, int point, ScrRuleProfile rules)
+    {
+        ArgumentNullException.ThrowIfNull(host); ArgumentNullException.ThrowIfNull(rules);
+        return ScrPlacements.SlotOf(host, obj, point, rules);
     }
 
     /// <summary>Whether a dead NPC with this dialog script runs it when it is spoken to: the file's death speech flag, or a script the rules let speak without it (<see cref="ScrRuleProfile.SpiritWordsUnheard"/>).</summary>
