@@ -60,6 +60,8 @@ public partial class ViewerToolsApp
                 _mapStreamSmokeActive = true;
                 AreaSmokeFrame();
                 Require(MapStreamInFlight, "the window move began: " + _mapStreamStatus);
+                // The hero was put more than 30 tiles away: the pass of a follower that far ends a cast that has not begun to play and stands him on the hero's tile (ledger CL7), when it falls due in the tick of the cast. He stands there already.
+                Require(_areaCompanions!.JumpTo(entity, far!.Value) && ((AreaGridSession)_worldActor.Session!).State.CommittedCell == far.Value, "the companion stands by the hero before the window moves");
                 await CastBeganAsync("window-move", cast: true);
                 for (long until = 0; MapStreamInFlight && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 _mapStreamSmokeActive = streams;

@@ -332,4 +332,15 @@ public sealed class AreaCompanionStepEndTests
         CollectionAssert.AreEqual(new[] { 1, 2, 3, 4 }, walk.Did.Where(did => did.What == "trap").Select(did => did.Step).ToArray());
         CollectionAssert.AreEqual(new[] { 1, 2, 3, 4 }, walk.Did.Where(did => did.What == "door").Select(did => did.Step).Distinct().ToArray());
     }
+
+    // Ledger CL7 and VB3-2 (0x4AD200, 0x4AD4D0): the pass of a follower more than 30 tiles away interrupts at level 4 before it stands him on his leader's tile. A cast not begun (goal 26, priority 3) ends, one that plays (goal 27, priority 4) goes on.
+    [TestMethod]
+    [DataRow(GoalType.CastSpell, false), DataRow(GoalType.AttemptSpell, true)]
+    public void The_pass_of_a_far_follower_ends_a_cast_only_before_it_plays(GoalType goal, bool goesOn)
+    {
+        var walk = new Walk(16);
+        Assert.IsTrue(walk.Scene.Session.StartGoal(new(walk.Scene.Npc, GoalStarters.Generic, new GoalFrame(goal, walk.Scene.Npc)), new OpenGate()).Started);
+        walk.Scene.Host.InterruptAnimations(walk.Scene.Npc);
+        Assert.AreEqual(goesOn, walk.Scene.Session.QueryGoals().RunsOf(walk.Scene.Npc).Any(run => run.Bottom.Goal == goal));
+    }
 }
