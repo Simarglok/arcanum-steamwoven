@@ -1090,8 +1090,7 @@ public partial class AreaWorldMapArtView : Control
             {
                 hd.ScaleSource = _deviceScale ??= DeviceScale;
                 _onTextureChanged ??= TextureChanged;
-                hd.Changed -= _onTextureChanged; // it may draw another tile already
-                hd.Changed += _onTextureChanged;
+                if (_townShared.IsNew(hd)) hd.Changed += _onTextureChanged;
             }
         }
         _townTextures[index] = texture;

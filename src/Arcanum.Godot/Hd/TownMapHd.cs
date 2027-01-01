@@ -55,6 +55,7 @@ public static class TownMapHd
 internal sealed class TownMapSharedTiles
 {
     private readonly Dictionary<(string File, string Legacy), HdInterfaceTexture> _held = [];
+    private readonly HashSet<HdInterfaceTexture> _seen = new(ReferenceEqualityComparer.Instance);
     private HdPack? _pack;
 
     /// <summary>A texture held here stands for tiles of a pack that is no longer the active one.</summary>
@@ -69,7 +70,10 @@ internal sealed class TownMapSharedTiles
         _held[key] = texture;
     }
 
-    internal void Clear() => _held.Clear();
+    /// <summary>True the first time the town takes this texture, for what is done once to each.</summary>
+    internal bool IsNew(HdInterfaceTexture texture) => _seen.Add(texture);
+
+    internal void Clear() { _held.Clear(); _seen.Clear(); }
 
     private static (string File, string Legacy)? Key(HdSpriteQuery query) => InterfaceHd.Pack?.SharedFile(query) is { } file ? (file, query.Legacy.RgbaSha256) : null;
 }

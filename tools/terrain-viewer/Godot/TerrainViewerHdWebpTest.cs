@@ -102,6 +102,7 @@ public static partial class TerrainViewerSelfTest
             var textures = paths.Select((path, i) => TownMapHd.Texture(path, tiles[i], shared)).ToArray();
             Require(textures.All(texture => texture is HdInterfaceTexture { IsHd: true }), "every tile draws its redraw");
             Require(ReferenceEquals(textures[0], textures[1]) && textures.Distinct().Count() == 3, "the two tiles of one file are one texture, the others have their own");
+            Require(textures.Select(texture => shared.IsNew((HdInterfaceTexture)texture!)).SequenceEqual([true, false, true, true]), "a shared texture is new to the town once");
             Require(TownMapHd.Check(textures[1], pack).Ok && !shared.Stale, "the shared texture passes the smoke's check");
             InterfaceHd.Configure(png, true);
             Require(shared.Stale && shared.Find(queries[0]) is null, "with another pack the shared textures are not used any more");
