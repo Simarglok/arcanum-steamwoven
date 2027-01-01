@@ -123,16 +123,17 @@ internal sealed class PadGrowth
         return all;
     }
 
-    // What stands side by side with a gap scrolls apart.
+    // What stands side by side with a gap scrolls apart. The bar of a list belongs to it and takes nothing from the gap.
     private static List<List<PadElement>> Columns(IEnumerable<PadElement> elements)
     {
         var columns = new List<List<PadElement>>();
         var right = double.NegativeInfinity;
         foreach (var element in elements.OrderBy(element => element.Box.X))
         {
-            if (element.Box.X > right + Beside) columns.Add([]);
+            var bar = element.Kind == PadElementKind.Scroll && columns.Count > 0;
+            if (!bar && element.Box.X > right + Beside) columns.Add([]);
             columns[^1].Add(element);
-            right = Math.Max(right, element.Box.Right);
+            if (!bar) right = Math.Max(right, element.Box.Right);
         }
         return columns;
     }
