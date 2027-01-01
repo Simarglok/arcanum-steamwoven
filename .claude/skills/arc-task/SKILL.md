@@ -43,4 +43,4 @@ Input: `$ARGUMENTS` (an issue number or the owner's description). Rules:
    then the issue's entry files; a wider search: one Explore subagent called with
    `model: sonnet` (at most 40 lines back); mechanics: `arc-exe-reader`, `effort: medium`.
 
-Finish with `/arc-finish`, a task of a group or joined stack with `/arc-group-finish`; both take the checks from `/arc-checks`.
+Finish with `/arc-finish`, a task of a group, joined stack or train with `/arc-group-finish`; both take the checks from `/arc-checks`.

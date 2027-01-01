@@ -35,7 +35,7 @@ and its workers are threads that have a coordinator
 - Talk to the owner in Russian and lead with the result or the question.
 - Skills for the task flow: `/arc-task` (start), `/arc-checks` (which checks, how to
   run and read them), `/arc-finish` (a task that merges alone: review, merge, report),
-  `/arc-group-finish` (a task of a group or joined stack), `/arc-playtest-triage` (after the owner played),
+  `/arc-group-finish` (a task of a group, joined stack or train), `/arc-playtest-triage` (after the owner played),
   `/steamwoven-codex-images` (a ready interface image batch). Subagents:
   `arc-reviewer` (the independent review), `arc-exe-reader` (readings of the
   original executable), `steamwoven-hd` (one HD epic issue up to the owner

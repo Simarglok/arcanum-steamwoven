@@ -17,6 +17,9 @@ working-tree hash (taken when the step started) equals the current one, or when 
 rebase, or an edit of a document does not void a smoke; a change to a file of the diff does). It never starts a smoke and
 needs no Godot: it reads git, the journal, GitHub and the merge turn.
 
+`smoke_report` is the smoke part of it (stages, Crash Site smoke, windowed self-test) for other callers: `smoke pr --auto --missing`
+runs exactly its units that have no passing run (`unpassed`), so the merge turn repeats no smoke that still counts.
+
 ARC-DEV-5855: for a diff that is not docs-only it also requires the root .NET tests and docs_check, and takes these two and the viewer tests
 from the finished green run of exactly HEAD on GitHub (github_tests.py). Where GitHub gives no answer a run on the Mac counts
 (`smoke root-tests` on these very files, `smoke viewer-tests`, docs_check run here); it never outweighs a red run on GitHub.
@@ -47,6 +50,7 @@ from typing import Callable, Mapping, Sequence
 from . import github_tests, markdown_reads, merge_turn, root_tests, smoke_history, smoke_zones, structure_check, tooling_places, viewer_tests
 
 STAGE, CRASH_SITE_STEP, SELF_TEST = "stage", "crash-site", "self-test"
+SMOKE_KINDS = frozenset((STAGE, CRASH_SITE_STEP, SELF_TEST))  # what `smoke pr --auto --missing` can run
 VIEWER_TESTS = viewer_tests.STEP  # ARC-DEV-4303
 MAP_STAGE = "map"
 # ARC-DEV-5856: the step whose run on the Mac stands in for a check of GitHub that has no answer
@@ -172,13 +176,60 @@ def verify(selection: smoke_zones.Selection, known: Sequence[str], entries: Sequ
     return Report(tuple(results))
 
 
+def unpassed(report: Report) -> tuple[Need, ...]:
+    """The smoke units of a report that have no passing run on these files, in its order; the tests of GitHub and of the Mac have
+    commands of their own."""
+    return tuple(result.need for result in report.results if result.status != "ok" and result.need.kind in SMOKE_KINDS)
+
+
+def read_diff(base: str) -> tuple[str, tuple[str, ...], smoke_zones.Selection]:
+    """The merge base with `base`, the changed files and the zones they select."""
+    mark, files = smoke_zones.changed_files(base)
+    return mark, files, smoke_zones.select_zones(files, lambda path: smoke_zones.changed_lines(mark, path),
+                                                 lambda path: smoke_zones.source_text(path, mark))
+
+
+def smoke_report(base: str = "origin/main") -> Report:
+    """The smoke units this checkout's diff requires and whether each has a passing run, as verify-pr sees them. It reads git and the
+    journal only: no run, no GitHub, no merge turn."""
+    from . import smoke  # smoke imports this module only when it needs it, so the stage list is read late
+
+    _, files, selection = read_diff(base)
+    report = verify(selection, smoke.map_stages(), smoke_history.recent(smoke_history.FILE_KEEP), smoke.ROOT.name,
+                    smoke_history.work_tree(), tree_differences, files)
+    return Report(tuple(result for result in report.results if result.need.kind in SMOKE_KINDS))
+
+
+def units_to_run(base: str, say: Callable[[str], None]) -> tuple[Need, ...]:
+    """What `smoke pr --auto --missing` runs: the unpassed units. When they cannot be told it is every unit the diff requires, and
+    when the diff cannot be read either, every unit a diff can require: an error never makes the run smaller."""
+    from . import smoke
+
+    try:
+        report = smoke_report(base)
+    except Exception as error:  # noqa: BLE001 - whatever a journal line or git held, the answer is the whole set
+        say(f"SMOKE missing: cannot tell which runs still count ({error}): the whole set runs")
+    else:
+        for line in lines(report):
+            say(line)
+        return unpassed(report)
+    known = smoke.map_stages()
+    try:
+        selection = read_diff(base)[2]
+    except Exception as error:  # noqa: BLE001
+        say(f"SMOKE missing: the diff against {base} cannot be read ({error}): every zone runs")
+        zones = tuple(name for name in smoke_zones.ZONES if name not in smoke_zones.ON_REQUEST)
+        selection = smoke_zones.Selection(zones, {}, (), 0, click_walk=("unknown",))
+    return tuple(needs(selection, known))
+
+
 def docs_check() -> bool:
     done = subprocess.run((sys.executable, "-B", "tools/docs_check.py"), cwd=smoke_history.ROOT, capture_output=True, check=False)
     return done.returncode == 0
 
 
 def commit_results(entries: Sequence[Mapping[str, object]], checkout: str, tree: str | None, github: Callable[[str], github_tests.Answer],
-                   docs: Callable[[], bool] = docs_check) -> list[Result]:
+                   docs: Callable[[], bool] | None = None) -> list[Result]:
     """ARC-DEV-5855: every check of GitHub but the viewer tests, from GitHub, else from the Mac: its STAND_IN step on exactly these files (a merge
     of main changes what the tests see, so no older run stands), and docs_check run now, which takes seconds. ARC-DEV-5856: then the tests that
     run on the Mac only."""
@@ -194,7 +245,7 @@ def commit_results(entries: Sequence[Mapping[str, object]], checkout: str, tree:
         if answer.state != github_tests.NONE:
             results.append(Result(need, "ok" if answer.state == github_tests.OK else "missing", answer.detail))
         elif check == github_tests.DOCS:
-            good = docs()
+            good = (docs or docs_check)()
             results.append(Result(need, "ok" if good else "missing", f"{answer.detail}; docs_check.py here: {'passed' if good else 'failed'}"))
         else:
             run = on_the_mac(STAND_IN[check])
@@ -235,9 +286,7 @@ def run(args: argparse.Namespace, say: Callable[[str], None] = lambda line: prin
 
     base = getattr(args, "base", None) or "origin/main"
     try:
-        mark, files = smoke_zones.changed_files(base)
-        selection = smoke_zones.select_zones(files, lambda path: smoke_zones.changed_lines(mark, path),
-                                             lambda path: smoke_zones.source_text(path, mark))
+        mark, files, selection = read_diff(base)
         known = smoke.map_stages()
     except ValueError as error:
         say(f"SMOKE verify-pr: {error}")
@@ -285,8 +334,7 @@ def run(args: argparse.Namespace, say: Callable[[str], None] = lambda line: prin
         f"({', '.join(bad[:6])}{', ...' if len(bad) > 6 else ''}); run "
         + (", ".join(filter(None, (
             "`./arcanum smoke github-tests` (waits for GitHub's run of HEAD)" if any(kind in github_tests.JOBS for kind in kinds) else "",
-            "`./arcanum smoke pr --auto`" if any(kind in (STAGE, CRASH_SITE_STEP) for kind in kinds) else "",
-            "`./arcanum smoke self-test`" if SELF_TEST in kinds else "",
+            f"`./arcanum smoke pr --auto --missing{'' if base == 'origin/main' else f' --base {base}'}` (only these smoke units)" if unpassed(report) else "",
             "without an answer of GitHub `./arcanum smoke root-tests`" if github_tests.ROOT_TESTS in kinds else "",
             "`./arcanum smoke tooling-tests`" if kinds & set(tooling_places.GITHUB) else "",
             "`./arcanum smoke self-test --headless`" if github_tests.SELF_TEST in kinds else "",

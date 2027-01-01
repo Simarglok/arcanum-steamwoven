@@ -150,7 +150,7 @@ Three parts and one task beside them, in this order; after each the launcher on 
 | [#6744](https://github.com/Simarglok/arcanum-steamwoven/issues/6744) | The new screen in place of the old one: the five pages and the screen of an installation; the pages below kept their content. **Done**: `LauncherView`. A value of the window rests 0.8 s before it changes; right on a line without values leads to its presses |
 | [#6745](https://github.com/Simarglok/arcanum-steamwoven/issues/6745) | HD effects, HD fonts, the steps for Steam and the list of folders in the new form. **Done**: `LauncherAside` holds what stays in sight above the details; the signs of LB and RB beside the pages, short paths in the lines, and the size of the text and the margin on every page |
 
-The elements are plain; their [look](launcher-look.md) is designed, and [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420) begins to build it. The [inventory](#inventory) is the check list of all three parts.
+Their [look](launcher-look.md) is that of the gamepad interface since [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420); three more slices follow. The [inventory](#inventory) is the check list of all three parts.
 
 ## Measured
 

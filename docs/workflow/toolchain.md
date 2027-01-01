@@ -111,6 +111,7 @@ history held about 500 runs of such copies of one template).
 
     ./arcanum smoke pr [--stages S,...] [--map NAME] [--hero H] [--sector X,Y] [--main-menu] [--env NAME=VALUE] [--all] [--crash-site]
     ./arcanum smoke pr --auto [--base REF]     # the zones the diff against origin/main selects (ARC-DEV-396)
+    ./arcanum smoke pr --auto --missing        # of these only the units verify-pr names as missing or stale
     ./arcanum smoke pr --zones core,walk,...   # named zones: core, walk, container-click, crash-site, census, complete
     ./arcanum smoke full                       # the full map smoke chain (the batteries)
     ./arcanum smoke complete                   # the nightly run: the chain, then every stage
@@ -535,11 +536,17 @@ Measured speed of the smoke runner, the queue and each stage, and the options fo
   `--env`, `--no-config-check`, `smoke map NAME`) never counts, since it is not the stage on its own configuration. A battery step (`full`,
   `complete`) asked for `map` and `resources`, so it counts for those two. A step of the journal without `tree` (older lines) does not count. A path no `TRIGGERS` row names selects `complete` (fail closed) and
   is named in the output of both `pr --auto` and `verify-pr`. Exit 0 prints `SMOKE verify-pr PASS`; exit 1 lists the missing or stale units
-  (first twelve) and what to run; exit 2 is a git or stage-list error. For a diff that is not docs-only it also names the
+  (first twelve) and what to run, for the smoke units `./arcanum smoke pr --auto --missing`; exit 2 is a git or stage-list error. For a diff that is not docs-only it also names the
   holder of the [merge turn](tasks.md#merge-turn) and exits 1 while another checkout holds it (ARC-DEV-5841), and
   requires the root .NET, viewer and tooling tests, the self-tests and `docs_check.py` of exactly HEAD from [GitHub](#tests-on-github-arc-dev-5855) (ARC-DEV-5855) and
   `smoke mac-tests` on these files (ARC-DEV-5856). It also fails on a new comment that begins with a task code and on a raised number of the
   [code structure's list](../architecture/code-structure.md). Threads run it before every code merge ([PR floor](tasks.md#smoke-scope)).
+- **Only what is missing** (owner decision 2027-01-01): `./arcanum smoke pr --auto --missing [--base REF]` runs exactly the stages, the Crash
+  Site smoke and the windowed self-test `verify-pr` would name as missing or stale for this checkout, in the processes each stage needs (one
+  function for both: `smoke_verify.smoke_report`, `unpassed`). It asks neither GitHub nor the merge turn. With nothing left it starts no process, not
+  even the build, and prints `SMOKE PASS nothing to run: no smoke unit of this diff is missing or stale`. When the runs cannot be read it runs
+  every unit the diff requires, and when the diff cannot be read either, every zone: an error never makes the run smaller. It takes no
+  `--stages`, `--zones`, `--crash-site`, `--all` or pinned configuration; `--dry-run` shows the plan. Use: [merge turn](tasks.md#merge-turn).
 
 #### Viewer tests gate (ARC-DEV-4303)
 
@@ -1829,7 +1836,7 @@ wrapper runs).
 two folders needs no shim or list), one process per module, four at a time (`--jobs N`; module names after the options run only
 those, `test_run_queue` or `tools.local_dev.test_run_queue`). The numpy, scipy and Pillow tests (`VENV_MODULES` in the runner)
 run in the private venv of `tools/steamwoven_ui/schematics/schematic.py`, made from its lock on first use (needs the network then; a failed
-install fails the run). ARC-DEV-4806: the batch also runs `tools/hd_pack` (with `res095`), `tools/hd_font`, `tools/font_pilot`, `tools/code_questions`, `tools/load_scenario` and
+install fails the run). ARC-DEV-4806: the batch also runs `tools/hd_pack` (with `res095`), `tools/hd_font`, `tools/font_pilot`, `tools/code_questions`, `tools/load_scenario`, `tools/pad_prototype` (needs Node 22 or later and Chrome) and
 `tools/terrain-viewer/Godot/tools/test_hostfxr_validate.py`: the numpy/Pillow ones in the schematic venv, `test_hd_font` through
 `hd_font.py self-test` (its locked venv, in the main checkout's `local/hd-font/venvs/<lock hash>`) and `test_font_pilot` in its own locked venv in the main checkout's `local/font-pilot/venvs/<lock hash>`
 (`ARCANUM_FONT_PILOT_VENV`; ARC-DEV-4808: no worktree keeps a venv of its own, and the schematic venv shares the lock helper `tools/steamwoven_ui/shared/venv_guard.py`). A venv is immutable once complete (a changed lock is another folder) and is installed from one read of the lock into a private staging folder under a lock file `<venv>.lock`, then renamed into place (`tools/steamwoven_ui/shared/venv_guard.py`, shared by the schematic, `hd_font` and `font_pilot` venvs): concurrent runs never remove a venv in use, an interrupted install leaves only an ignored staging folder, and an existing destination that is no complete venv for the lock (a stale `ARCANUM_*_VENV` override, a relative one anchored to the repository) is refused, never replaced. An override pointed by hand at another hash's default folder is not a supported setup (about 15 s the first time, in parallel with the other modules).

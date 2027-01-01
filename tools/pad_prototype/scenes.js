@@ -1,0 +1,35 @@
+/* The list of scenes: the files of each folder scenes/<name>/ in their order; the page shows them in this order and opens with the first.
+   A scene is added by its folder and its line here. The lines of the planned ones stand here already, so that several people fill them without meeting: put the file names between the quotes, and leave the comments between the lines. */
+PadPrototype.folders = {
+  fight: 'marks turn draw plain scene',
+  menu: 'scene',
+  // #7085: the play screen with its HUD and slots
+  play: '',
+  // the bag
+  bag: '',
+  // trade
+  trade: '',
+  // searching a body or a chest, picking a pocket
+  search: '',
+  // #7087: the character
+  character: '',
+  // spells
+  spells: '',
+  // schematics
+  schematics: '',
+  // logbook and reading
+  logbook: '',
+  // rest and waiting
+  rest: '',
+  // fate
+  fate: '',
+  // #7086: the maps
+  map: '',
+  // a talk
+  talk: '',
+  // the menu in play, options, saves, questions, typing a name
+  system: '',
+  // the list Nearby
+  nearby: ''
+};
+for (const [folder, files] of Object.entries(PadPrototype.folders)) for (const file of files.split(' ')) if (file) document.write(`<script src="scenes/${folder}/${file}.js"><\/script>`);

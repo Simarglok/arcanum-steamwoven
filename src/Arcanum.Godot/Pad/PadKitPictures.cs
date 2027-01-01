@@ -13,7 +13,8 @@ internal sealed class PadKitPictures
 {
     private const int MostTints = 16, TintedPixels = 128 * 128;
 
-    private sealed record Sized(PadPart Part, int Width, int Height, byte[] Rgba);
+    /// <summary>A part brought to a size.</summary>
+    internal sealed record Sized(PadPart Part, int Width, int Height, byte[] Rgba);
     private sealed record Made(string Theme, double Scale, PadKit? Kit, IReadOnlyList<Sized> Parts, double Milliseconds);
 
     private readonly Func<string, byte[]?> _read;
@@ -64,14 +65,17 @@ internal sealed class PadKitPictures
         var started = Stopwatch.GetTimestamp();
         var kit = PadKit.Read(theme, _read, GD.PushWarning);
         var parts = new System.Collections.Concurrent.ConcurrentBag<Sized>();
-        if (kit is not null) Parallel.ForEach(kit.Parts, part =>
-        {
-            if (kit.Picture(part) is not { } png) return;
-            if (HdPng.Decode(png, 4L * PadPart.Master * PadPart.Master * 1024 * 1024).Image is not { } image) { kit.Lose(part.Name, "its picture was not read"); return; }
-            var (wide, high) = (PadPartPieces.Size(part.Width, scale), PadPartPieces.Size(part.Height, scale));
-            parts.Add(new(part, wide, high, PadPartSize.Brought(image.Rgba, image.Width, image.Height, wide, high)));
-        });
+        if (kit is not null) Parallel.ForEach(kit.Parts, part => { if (At(kit, part, scale) is { } sized) parts.Add(sized); });
         return new(theme, scale, kit, [.. parts], Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+    }
+
+    /// <summary>The part at so many pixels a unit; null, and told, when its picture cannot be read. Any thread may ask.</summary>
+    internal static Sized? At(PadKit kit, PadPart part, double scale)
+    {
+        if (kit.Picture(part) is not { } png) return null;
+        if (HdPng.Decode(png, 4L * PadPart.Master * PadPart.Master * 1024 * 1024).Image is not { } image) { kit.Lose(part.Name, "its picture was not read"); return null; }
+        var (wide, high) = (PadPartPieces.Size(part.Width, scale), PadPartPieces.Size(part.Height, scale));
+        return new(part, wide, high, PadPartSize.Brought(image.Rgba, image.Width, image.Height, wide, high));
     }
 
     private void Take(Made made)
@@ -89,7 +93,7 @@ internal sealed class PadKitPictures
         GD.Print($"ARC-GPAD-7027 pad kit theme={made.Theme} parts={_textures.Count} scale={made.Scale:0.###} made={Milliseconds.Worker:0} ms upload={Milliseconds.Upload:0.0} ms textures={Bytes / 1048576d:0.0} MB");
     }
 
-    private static ImageTexture Texture(Sized part, byte[] rgba) => ImageTexture.CreateFromImage(Image.CreateFromData(part.Width, part.Height, false, Image.Format.Rgba8, rgba));
+    internal static ImageTexture Texture(Sized part, byte[] rgba) => ImageTexture.CreateFromImage(Image.CreateFromData(part.Width, part.Height, false, Image.Format.Rgba8, rgba));
 
     /// <summary>Draws the part of a mark over its place.</summary>
     /// <param name="strength">1: as it is, less: the more see-through.</param>

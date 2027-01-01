@@ -20,6 +20,7 @@ sys.dont_write_bytecode = True  # ARC-DEV-5019: no __pycache__ after `tidy --app
 sys.path.insert(0, str(ROOT))
 from tools.local_dev import clean, config, daily, data_report, follow_main, il_compare, kit_copies_tidy, launch, local_audit, local_sweep, log_watchdog, main_smoke, manifests, memory_state, menubar, merge_turn, package, port_report, protected_data, qa, release, run_queue, sdk, session_trace, smoke, start_check, task_cleanup, temp_folders, tidy, trash_cleanup  # noqa: E402
 from tools.hd_pack import hd_archive  # noqa: E402
+from tools.pad_prototype import prepare as pad_prototype  # noqa: E402
 
 LOCAL = ROOT / "tools" / "arcanum-local"
 DEFAULT_GAME_ROOT = Path("/Applications/Arcanum")
@@ -552,6 +553,9 @@ def parser() -> argparse.ArgumentParser:
     command.add_argument("--kit-copies", action="store_true", help="remove old copies of the shared Steamwoven kit: full ones beyond the last three, those of a run after 14 days; a master or record that exists nowhere else stays (ARC-DEV-6405)")
     command.add_argument("--trash", action="store_true", help="empty local/trash/ of files whose MANIFEST.tsv row is 14 days old; names and keeps a file without a row, one the image registry does not know, an accepted picture without another copy and protected data (ARC-DEV-6950)")
     command.set_defaults(func=tidy_command)
+    command = commands.add_parser("pad-prototype", help="makes the page for the gamepad's look and handling ready (the game's pictures from the image archive into the ignored local/pad-prototype/) and prints its path (ARC-DEV-7081)")
+    command.add_argument("--check", action="store_true", help="also run its checks in headless Chrome (Node 22 or later)")
+    command.set_defaults(func=lambda args: pad_prototype.run(main_checkout() / "local/steamwoven-ui/archive", ROOT, args.check))
     command = commands.add_parser("local-audit", help="read-only inventory of the main checkout's local/ and the project data outside it: size, 30-day growth, last write and class of each folder (ARC-DEV-4430)")
     which = command.add_mutually_exclusive_group()
     which.add_argument("--outside", action="store_true", help="only the places outside the checkout, the monthly report of rule R9 (ARC-DEV-4435)")

@@ -1,7 +1,7 @@
 """ARC-DEV-5841: the merge turn. Lanes merge one after another, so main does not move under a lane's final checks.
 
-The rule is docs/workflow/tasks.md#merge-turn. A checkout takes the turn after its review passed and before its last merge
-of `origin/main`, runs its final checks, merges and gives the turn back; the others wait in arrival order.
+The rule is docs/workflow/tasks.md#merge-turn. A checkout takes the turn after its review passed and its full set is green, before its last
+merge of `origin/main`, runs what that merge made missing, merges and gives the turn back; the others wait in arrival order.
 
     ./arcanum merge-turn [status]    the holder, then who waits in order
     ./arcanum merge-turn take        block until this checkout holds the turn
@@ -202,7 +202,7 @@ def take(checkout: Path | str | None = None, *, sleep: Callable[[float], None] =
         asked = True
         if holder is not None and holder["checkout"] == me:
             print(f"merge turn: held by this checkout since {time.strftime('%H:%M:%S', time.localtime(holder['since']))}. Merge a fresh "
-                  "origin/main, run the final checks, merge the PR, then ./arcanum merge-turn return", flush=True)
+                  "origin/main, push, run github-tests, mac-tests, smoke pr --auto --missing and verify-pr, merge the PR, then ./arcanum merge-turn return", flush=True)
             return 0
         ahead = next(index for index, item in enumerate(state["waiting"]) if item["checkout"] == me)
         shown = (holder["checkout"] if holder else None, ahead)

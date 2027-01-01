@@ -36,7 +36,7 @@ public readonly record struct PadLaid(PadPart Part, double Inset);
 public sealed class PadKit
 {
     /// <summary>The files of the style: what many screens share, and one for each group of screens.</summary>
-    public static IReadOnlyList<string> Groups { get; } = ["base", "hud", "round", "pages", "talk", "things", "sheets", "rest"];
+    public static IReadOnlyList<string> Groups { get; } = ["base", "hud", "round", "pages", "talk", "things", "sheets", "rest", "launcher"];
     private const int MostParts = 256, LongestSide = 2048;
     /// <summary>The largest file of a kit that is read.</summary>
     public const int MostBytes = 16 * 1024 * 1024;
@@ -175,7 +175,7 @@ public sealed class PadKit
 
     private void ReadStyle(string group, JsonElement root)
     {
-        var rows = new Dictionary<string, PadLaid[]>(StringComparer.Ordinal);
+        var (rows, absent) = (new Dictionary<string, PadLaid[]>(StringComparer.Ordinal), new List<string>());
         foreach (var row in root.GetProperty("parts").EnumerateObject())
         {
             if (_style.ContainsKey(row.Name) || rows.ContainsKey(row.Name)) throw new FormatException($"'{row.Name}' stands in the style already");
@@ -183,7 +183,14 @@ public sealed class PadKit
             foreach (var one in row.Value.EnumerateArray())
             {
                 var (name, inset) = one.ValueKind == JsonValueKind.String ? (one.GetString()!, 0) : (one.GetProperty("part").GetString()!, one.TryGetProperty("inset", out var by) ? by.GetDouble() : 0);
-                laid.Add(new(_parts.TryGetValue(name, out var part) ? part : throw new FormatException($"'{row.Name}' wants the part '{name}', which the manifest does not have"), inset));
+                if (name is null) throw new FormatException($"'{row.Name}' wants a part without a name");
+                // Only what wants it is drawn plainly, as when its picture is missing.
+                if (!_parts.TryGetValue(name, out var part))
+                {
+                    part = new(name, PadStretch.Fixed, default, 0, 1, 1);
+                    absent.Add(name);
+                }
+                laid.Add(new(part, inset));
             }
             rows.Add(row.Name, [.. laid]);
         }
@@ -191,6 +198,7 @@ public sealed class PadKit
         if (root.TryGetProperty("panel_from", out var from)) PanelFrom = from.GetDouble();
         foreach (var (name, laid) in rows) (_style[name], _groupOf[name]) = (laid, group);
         _layers.UnionWith(layers);
+        foreach (var name in absent) Lose(name, "the manifest does not have it");
     }
 
     private void ReadTheme(JsonElement root)

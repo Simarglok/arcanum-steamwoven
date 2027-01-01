@@ -31,7 +31,8 @@ public partial class LauncherAside : MarginContainer
     internal void Show(LauncherLook look, LauncherPageView page, LauncherFontLook? font)
     {
         _ofEffects = page.Page == LauncherPage.HdEffects;
-        foreach (var (side, room) in new[] { ("margin_left", 34), ("margin_right", 34), ("margin_top", 28), ("margin_bottom", 0) }) AddThemeConstantOverride(side, (int)Math.Round(look.Px(room)));
+        var (left, top, right) = look.Inside(34, 28);
+        foreach (var (side, room) in new[] { ("margin_left", left), ("margin_right", right), ("margin_top", top), ("margin_bottom", 0) }) AddThemeConstantOverride(side, (int)Math.Round(room));
         _parts.AddThemeConstantOverride("separation", (int)look.Px(14));
         _font.Show(font, look);
         var waits = page.Lines.FirstOrDefault(line => line.Steps.Count > 0);

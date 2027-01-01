@@ -164,7 +164,7 @@ public sealed class PadTouch(PadStack layers, PadMeasure measure, Func<IReadOnly
     {
         var tap = element.Tap ?? (takesFocus ? new(element.Id) : element.Button != ControllerButtons.None || element.Trigger != PromptTrigger.None ? new(Button: element.Button, Trigger: element.Trigger) : null);
         // A mark on the ground or on the map covers nothing: the finger means the place under it.
-        if (tap is null && element.Kind is PadElementKind.Ring or PadElementKind.Ground or PadElementKind.Reach or PadElementKind.Land or PadElementKind.Line or PadElementKind.Spot or PadElementKind.Cursor) return null;
+        if (tap is null && element.Kind is PadElementKind.Ring or PadElementKind.Ground or PadElementKind.Land or PadElementKind.Line or PadElementKind.Spot or PadElementKind.Cursor) return null;
         return new(tap, element.Box, element.Id, element.Text) { Covered = tap is null };
     }
 }

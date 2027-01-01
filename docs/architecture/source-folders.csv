@@ -45,6 +45,7 @@ World,AreaDeathCharges.cs,Combat
 World,AreaDefaultThrow.cs,Combat
 World,AreaDialog*.cs,Dialog
 World,AreaDoorHost.cs,Locks
+World,AreaDrawLayers.cs,Rendering
 World,AreaDropMap.cs,Items
 World,AreaEncounter*.cs,Travel
 World,AreaEquipBestShow.cs,Equipment
@@ -531,6 +532,7 @@ Session,StaleGoldHandles.cs,Items
 Session,BarterTrades.cs,Items
 Session,GambleDomain.cs,Skills
 Session,ActionChances.cs,Skills
+Session,FightMarksChoice.cs,Launcher
 Session,GameSessionHolderStocks.cs,Items
 Session,HolderStocks.cs,Items
 Session,NpcShotSupply.cs,Combat
@@ -635,6 +637,8 @@ Godot,Launcher*.cs,Launcher
 Godot,MenuMessageWindow.cs,Menus
 Godot,MetalHudSwitch.cs,Diagnostics
 Godot,PadCanvas.cs,Pad
+Godot,PadFightDrawer.cs,Pad
+Godot,PadFont.cs,Pad
 Godot,PadKitFiles.cs,Pad
 Godot,PadKitPictures.cs,Pad
 Godot,PadThingPictures.cs,Pad

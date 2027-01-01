@@ -84,8 +84,15 @@ public partial class ViewerToolsApp
 
         Task Layout(string state) => LauncherFitsForSelfTest(_launcherPanel!, state, Require);
 
+        if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_PROBE") is "kit" or "shots" or "start")
+        {
+            if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_PROBE") == "start") await LauncherFirstPictureForSelfTest();
+            else if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_PROBE") == "kit") await LauncherKitForSelfTest(Require); else await LauncherScreenForSelfTest(directory, Require);
+            return "one part of it";
+        }
         await LauncherStartHoldForSelfTest(Require);
         await LauncherScreenForSelfTest(directory, Require);
+        await LauncherKitForSelfTest(Require);
         await LauncherLinuxForSelfTest(directory, Require);
         // First run: no file, no candidate: the screen, without a folder, Play off.
         await Start(false);

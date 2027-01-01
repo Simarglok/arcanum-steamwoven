@@ -19,8 +19,6 @@
   "mark.on": ["mark.on"],
   "question box": [{"part": "page", "inset": 4}, {"part": "ground", "inset": 4}, "panel"],
   "rule": ["rule"],
-  "sample": ["edge"],
-  "title": ["title"],
-  "picture": ["picture"]
+  "sample": ["edge"]
  }
 }

@@ -88,6 +88,7 @@ public partial class LauncherPanel
         _view.Show(new(page, state, _way.Tab, work, focus, _saidNow == _dropped ? "" : _saidNow, PromptsNow, LauncherPrompts.Sides(state, _way),
             page.Page == LauncherPage.HdFonts ? _fonts.Sample(focus.Line.Id == LauncherLineId.Font ? focus.Line.Number : 0) : null, LeadsOut(state, work)));
         Place();
+        Kit.Drawn();
         TakeFocus();
         KeepGuide();
     }

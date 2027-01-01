@@ -1,4 +1,4 @@
-// A small driver for Chrome over its own protocol: Node 22 or later, no package. Used by check.mjs.
+// A small driver for Chrome over its own protocol: Node 22 or later, no package. Used by check.mjs and grey/check.mjs.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,7 +21,9 @@ const FAKE_PAD = `
   navigator.getGamepads = () => window.fakePads;
 `;
 
-export async function launch({ width = 1920, height = 1080, pad = true } = {}) {
+const PROTOTYPE_OPEN = 'window.proto && document.querySelector("#hud").children.length > 0';
+
+export async function launch({ width = 1920, height = 1080, pad = true, flags = [], ready = PROTOTYPE_OPEN } = {}) {
   const chrome = PLACES.find(p => p && existsSync(p));
   if (!chrome) throw new Error('No Chrome or Edge found; set CHROME to its path');
   const profile = mkdtempSync(join(tmpdir(), 'arc-gpad-6431-chrome-'));
@@ -33,6 +35,7 @@ export async function launch({ width = 1920, height = 1080, pad = true } = {}) {
     '--hide-scrollbars',
     '--mute-audio',
     `--window-size=${width},${height}`,
+    ...flags,
     'about:blank',
   ];
   const child = spawn(chrome, args, { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -69,6 +72,7 @@ export async function launch({ width = 1920, height = 1080, pad = true } = {}) {
       return;
     }
     if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+    if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map(a => a.value ?? a.description).join(' '));
     if (m.method === 'Network.requestWillBeSent') requests.push(m.params.request.url);
   };
   // A browser that goes away ends every wait with an error.
@@ -98,7 +102,7 @@ export async function launch({ width = 1920, height = 1080, pad = true } = {}) {
       ),
     async open(url) {
       await send('Page.navigate', { url });
-      await page.until('window.proto && document.querySelector("#hud").children.length > 0');
+      await page.until(ready);
     },
     // Runs code in the page and gives back its value.
     async run(code) {
@@ -109,13 +113,15 @@ export async function launch({ width = 1920, height = 1080, pad = true } = {}) {
     async until(code, ms = 8000) {
       const end = Date.now() + ms;
       while (Date.now() < end) {
-        if (await page.run(`!!(${code})`)) return true;
+        // A page that is just going away answers with an error: ask the next one.
+        if (await page.run(`!!(${code})`).catch(e => { if (!/navigated or closed|context/i.test(e.message)) throw e; return false; })) return true;
         await page.wait(20);
       }
       throw new Error(`Waited ${ms} ms in vain for: ${code}`);
     },
     wait: ms => new Promise(done => setTimeout(done, ms)),
     key: (type, code) => send('Input.dispatchKeyEvent', { type, code, key: code, windowsVirtualKeyCode: 0 }),
+    mouse: (x, y, type = 'mouseMoved') => send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 }),
     async touch(x, y) {
       await send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
       await send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
