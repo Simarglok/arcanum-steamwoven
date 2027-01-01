@@ -1,3 +1,4 @@
+using Arcanum.Presentation;
 using Arcanum.Session.Launcher;
 using Godot;
 
@@ -9,13 +10,18 @@ public static class ViewerWindowMode
 {
     public static bool IsFullscreen(Window window) => window.Mode is Window.ModeEnum.Fullscreen or Window.ModeEnum.ExclusiveFullscreen;
 
-    /// <summary>Fullscreen of a kind, or a window (null); a window already in the wanted state is left alone.</summary>
+    /// <summary>Fullscreen of a kind, or a window (null); a window already in the wanted state is left alone. A run of
+    /// an agent through the launch queue stays in its window, whoever asks. (ARC-DEV-7082)</summary>
     public static void Set(Window window, LauncherFullscreenKind? fullscreen)
     {
-        if (fullscreen is not { } kind) { if (IsFullscreen(window)) window.Mode = Window.ModeEnum.Windowed; return; }
+        if (Allowed(fullscreen) is not { } kind) { if (IsFullscreen(window)) window.Mode = Window.ModeEnum.Windowed; return; }
         var mode = kind == LauncherFullscreenKind.Exclusive ? Window.ModeEnum.ExclusiveFullscreen : Window.ModeEnum.Fullscreen;
         if (window.Mode != mode) window.Mode = mode;
     }
+
+    /// <summary>What <see cref="Set"/> makes of a wanted kind in this process. (ARC-DEV-7082)</summary>
+    public static LauncherFullscreenKind? Allowed(LauncherFullscreenKind? wanted)
+        => ViewerFullscreen.Allowed(wanted, System.Environment.GetEnvironmentVariable(ViewerFullscreen.WindowedRunVariable));
 
     /// <summary>The window as the system has it, for the log: what a player's log must say about a title bar or a taskbar in sight. (ARC-UI-6650)</summary>
     public static string Describe(Window window)

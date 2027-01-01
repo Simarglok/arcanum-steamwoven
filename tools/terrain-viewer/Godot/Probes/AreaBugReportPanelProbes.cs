@@ -11,5 +11,15 @@ internal static class AreaBugReportPanelProbes
 
     internal static void PressSendForSelfTest(this AreaBugReportPanel self) => self._send.EmitSignal(BaseButton.SignalName.Pressed);
 
+    /// <summary>Presses Copy short text and gives what would go to the clipboard, which stays as it is.</summary>
+    internal static string CopyShortForSelfTest(this AreaBugReportPanel self)
+    {
+        var (real, copied) = (self.CopyText, "");
+        self.CopyText = text => copied = text;
+        try { self._copy.EmitSignal(BaseButton.SignalName.Pressed); }
+        finally { self.CopyText = real; }
+        return self._copy.Visible ? copied : "";
+    }
+
     internal static Rect2 PanelRectForSelfTest(this AreaBugReportPanel self) => self._panel.GetRect();
 }

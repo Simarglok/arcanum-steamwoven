@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 970 312" role="img" aria-label="Where the launcher looks for Arcanum">
+<title>Where the launcher looks for Arcanum</title>
+<rect width="970" height="312" rx="14" fill="#f3ead7"/>
+<rect x="330" y="24" width="310" height="72" rx="10" fill="#fff8e8" stroke="#4a3524" stroke-width="2"/>
+<text x="485" y="54" font-family="Georgia, 'Times New Roman', serif" font-size="20" font-weight="bold" text-anchor="middle" fill="#2b211a">The launcher looks by itself</text>
+<text x="485" y="80" font-family="Georgia, 'Times New Roman', serif" font-size="16" font-weight="normal" text-anchor="middle" fill="#2b211a">and reads only, it changes nothing</text>
+<path d="M485 96V122H169V146" fill="none" stroke="#a9792b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="24" y="146" width="290" height="112" rx="10" fill="#e4d5b7" stroke="#a9792b" stroke-width="2"/>
+<text x="169" y="178" font-family="Georgia, 'Times New Roman', serif" font-size="19" font-weight="bold" text-anchor="middle" fill="#2b211a">Steam, internal disk</text>
+<text x="169" y="208" font-family="Menlo, Consolas, monospace" font-size="15" text-anchor="middle" fill="#2b211a">~/.local/share/Steam/</text>
+<text x="169" y="232" font-family="Menlo, Consolas, monospace" font-size="15" text-anchor="middle" fill="#2b211a">steamapps/common/Arcanum</text>
+<path d="M485 96V122H485V146" fill="none" stroke="#a9792b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="340" y="146" width="290" height="112" rx="10" fill="#e4d5b7" stroke="#a9792b" stroke-width="2"/>
+<text x="485" y="178" font-family="Georgia, 'Times New Roman', serif" font-size="19" font-weight="bold" text-anchor="middle" fill="#2b211a">Steam, memory card</text>
+<text x="485" y="208" font-family="Menlo, Consolas, monospace" font-size="15" text-anchor="middle" fill="#2b211a">/run/media/.../</text>
+<text x="485" y="232" font-family="Menlo, Consolas, monospace" font-size="15" text-anchor="middle" fill="#2b211a">steamapps/common/Arcanum</text>
+<path d="M485 96V122H801V146" fill="none" stroke="#a9792b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="656" y="146" width="290" height="112" rx="10" fill="#e4d5b7" stroke="#a9792b" stroke-width="2"/>
+<text x="801" y="178" font-family="Georgia, 'Times New Roman', serif" font-size="19" font-weight="bold" text-anchor="middle" fill="#2b211a">GOG with Heroic or Lutris</text>
+<text x="801" y="208" font-family="Menlo, Consolas, monospace" font-size="15" text-anchor="middle" fill="#2b211a">~/Games/Heroic/Arcanum</text>
+<text x="801" y="232" font-family="Menlo, Consolas, monospace" font-size="15" text-anchor="middle" fill="#2b211a">~/Games/Arcanum</text>
+<text x="485" y="290" font-family="Georgia, 'Times New Roman', serif" font-size="17" font-weight="normal" text-anchor="middle" fill="#2b211a">Anywhere else: Choose folder..., and pick the folder that holds Arcanum.exe</text>
+</svg>

@@ -69,6 +69,7 @@ public static class AreaOptionChange
             case AreaOption.PromptStyle:
                 return Enum.IsDefined((PromptStyle)value) ? Save(current with { Prompts = (PromptStyle)value }) : Refused("no such prompt style");
             case AreaOption.PadPause: return Switch(value, () => Pads(current, pads => pads with { PauseRealTime = value == 1 }));
+            case AreaOption.StickWay: return Switch(value, () => Pads(current, pads => pads with { AnyAngle = value == 1 }));
             case AreaOption.PadGait:
                 return Enum.IsDefined((PadGaitChoice)value) ? Save(Pads(current, pads => pads with { Gait = (PadGaitChoice)value })) : Refused("no such choice of the gait");
             case AreaOption.PadHolds:
@@ -77,6 +78,8 @@ public static class AreaOptionChange
                 return Enum.IsDefined((PadAnswersWait)value) ? Save(Pads(current, pads => pads with { AnswersWait = (PadAnswersWait)value })) : Refused("no such wait");
             case AreaOption.NearSlots:
                 return Enum.IsDefined((PadNearSlots)value) ? Save(Pads(current, pads => pads with { NearSlots = (PadNearSlots)value })) : Refused("no such choice of the near slots");
+            case AreaOption.EmptySlots:
+                return Enum.IsDefined((PadEmptySlots)value) ? Save(Pads(current, pads => pads with { EmptySlots = (PadEmptySlots)value })) : Refused("no such choice of the empty slots");
             case AreaOption.PadText:
                 return Enum.IsDefined((PadTextSize)value) ? Save(Pads(current, pads => pads with { TextSize = (PadTextSize)value })) : Refused("no such size of the text");
             case AreaOption.PadMargin:

@@ -30,6 +30,7 @@ internal sealed partial class PadCanvas : CanvasLayer
     private PadCanvas? _below;
     private int _kitMade;
     private Vector2 _size;
+    private float _fading = 1;
 
     // The canvas of the HUD lies under the windows and covers no hint.
     private readonly bool _overWindows;
@@ -128,8 +129,10 @@ internal sealed partial class PadCanvas : CanvasLayer
     }
 
     /// <summary>What <see cref="ShowHud"/> laid out last stands there, each frame with the pictures as they are now.</summary>
-    public void Stand(float opacity)
+    /// <param name="fading">How strongly the marks that fade are drawn (<see cref="PadMark.Fades"/>).</param>
+    public void Stand(float opacity, float fading = 1)
     {
+        if (fading != _fading) { _fading = fading; if (Marks.Any(mark => mark.Fades)) _view.QueueRedraw(); }
         if (Fit()) _view.QueueRedraw();
         var pictures = PicturesOf(Marks);
         if (!pictures.SequenceEqual(_pictures)) { _pictures = pictures; _view.QueueRedraw(); }
@@ -188,16 +191,17 @@ internal sealed partial class PadCanvas : CanvasLayer
         Things.Begin();
         foreach (var mark in Marks)
         {
-            var colour = Of(mark.Colour);
+            var (colour, strength) = (Of(mark.Colour), mark.Fades ? _fading : 1);
+            colour.A *= strength;
             switch (mark.Kind)
             {
                 case PadMarkKind.Cover: _view.DrawRect(new(Vector2.Zero, _size), colour); break;
                 case PadMarkKind.Fill: Box(On(mark.Box), colour, null, 0, mark.Radius); break;
                 case PadMarkKind.Frame: Box(On(mark.Box), null, colour, Line(mark.Size), mark.Radius); break;
                 case PadMarkKind.Dashes: Dashes(On(mark.Box), colour, Line(mark.Size)); break;
-                case PadMarkKind.Part: Parts?.Draw(_view, mark, mark.Box == default ? new(Vector2.Zero, _size) : On(mark.Box), mark.Seen is { } seen ? On(seen) : null, _place.Scale); break;
+                case PadMarkKind.Part: Parts?.Draw(_view, mark, mark.Box == default ? new(Vector2.Zero, _size) : On(mark.Box), mark.Seen is { } seen ? On(seen) : null, _place.Scale, strength); break;
                 case PadMarkKind.Text:
-                    if (mark.Edge is { } edge) Text(mark.Text, On(mark.Box).Position + new Vector2(0, Line(1)), mark.Size, mark.Heavy, Of(edge));
+                    if (mark.Edge is { } edge) Text(mark.Text, On(mark.Box).Position + new Vector2(0, Line(1)), mark.Size, mark.Heavy, Of(edge) with { A = edge.A / 255f * strength });
                     Text(mark.Text, On(mark.Box).Position, mark.Size, mark.Heavy, colour);
                     break;
                 case PadMarkKind.Sign: Sign(mark, colour); break;
