@@ -133,11 +133,13 @@ public sealed class AreaGreeting : IDialogGreetingPort
     public DialogGreetingFacts? Facts(DialogReactionQuery query)
     {
         var entity = AreaConversationState.EntityId(_speaker.Row);
+        // The direct leader (0x45DE00) is the barter phrase's and the directions'; the top of the chain (0x45DDA0) the generic greeting's.
+        var direct = _state.Follows(_speaker.Index);
         // ARC-MAGIC-1551: the base stats a TraitIdx spell wrote into the NPC (gender, intelligence, race) lie over its stored ones.
         var fields = AreaWrittenCritterFields.Read(_session, _speaker.Row);
         return FactsFor(fields, AreaWrittenCritterFields.Intelligence(_session, _speaker.Row, fields), _pc.Now, _state.Reaction(_speaker.Index), _state.MetBefore(_speaker.Index),
             _session.QueryNpcDeadByLife(entity)) is { } facts
-            ? facts with { NpcLedByPc = _state.Follows(_speaker.Index), States = facts.States | PlayerStates(_session, BadAssociates?.Invoke(), PcArtCode?.Invoke()) | (_session.QueryDanger(entity).State == Arcanum.Simulation.Ai.DangerState.Surrender ? DialogGreetingStates.NpcSurrendered : DialogGreetingStates.None) } : null;
+            ? facts with { NpcLedByPc = direct, NpcChainEndsAtPc = direct || _session.QueryPcLeader(entity) is not null, States = facts.States | PlayerStates(_session, BadAssociates?.Invoke(), PcArtCode?.Invoke()) | (_session.QueryDanger(entity).State == Arcanum.Simulation.Ai.DangerState.Surrender ? DialogGreetingStates.NpcSurrendered : DialogGreetingStates.None) } : null;
     }
 
     /// <summary>
