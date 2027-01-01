@@ -8,7 +8,7 @@
    Motion   enter: the line opens. change: another cell, foe or part while it is open. exit: it closes and nothing opens in its place.
             Geometry, price, chance and warning are whole on the first frame; only the accent named in `accent` takes the time. */
 window.FIGHT_MARKS = {
-  round: 6,                        // of the prototype; the line of a choice means the same in every round, but a bare 37 is 37b since round 4
+  round: 7,                        // of the prototype; the line of a choice means the same in every round, but a bare 37 is 37b since round 4
 
   cell: { width: 80, height: 40 },
 
@@ -252,12 +252,12 @@ window.FIGHT_MARKS = {
     extraRun: 180, batchLimit: 1200,             // several lamps by one award: a run for each, every one after the first takes extraRun, all together at most batchLimit; what does not fit is shown as one number and the run of the last lamp
     strike: { time: 1600, catches: 1200, power: 0.5, over: 0.16, blinks: [[0, 70, 0.55], [220, 50, 0.35], [500, 120, 0.95], [780, 60, 0.45], [980, 160, 1.1]] },   // a new lamp from the moment its own line is full: blinks [begins, dies in, how bright], then it catches; power: 1 dims to dark between them, 0.5 to a half
     spark: { time: 320, radius: 16, opacity: 0.55, sparks: 9, flies: 700, far: [6, 24], falls: 27 },      // at the right end, when the line is full
-    levelNote: { time: 2600, fade: 250, x: 310, y: 658, height: 32, word: 'New level', award: 'Experience', between: '    \u00b7    ' },
+    levelNote: { time: 2600, fade: 250, x: 40, over: 6, height: 32, word: 'New level', award: 'Experience', between: '    \u00b7    ' },
     gain: { press: 40, big: 280, blow: 25, worth: 10 }, begin: { level: 12, progress: 480 }          // progress in thousandths of the way to the next level; worth: points of experience for one of them, made up
   },
 
-  // Health and fatigue: a name, a small number and a bar on a plate of its own, as in the HUD of the game. The colours are the rows of the bars of the original (arts 463 to 466), the same in both themes.
-  vitals: { x: 40, y: 634, height: 26, gap: 4, pad: 12, text: 15, number: 14, textAt: 9.5, bar: { at: 17.5, side: 8, height: 5, edge: 'brass', edgeWidth: 0.8, edgeOpacity: 0.6 },
+  // Health and fatigue: a name, a small number and a bar on a plate of its own, as in the HUD of the game; they never move, in a fight the points stand beside them, `beside` units to the right and as high as both. The colours are the rows of the bars of the original (arts 463 to 466), the same in both themes.
+  vitals: { x: 40, y: 634, width: 256, beside: 5, height: 26, gap: 4, pad: 12, text: 15, number: 14, textAt: 9.5, bar: { at: 17.5, side: 8, height: 5, edge: 'brass', edgeWidth: 0.8, edgeOpacity: 0.6 },
     health: { name: 'Health', now: 22, full: 30, ...PadPrototype.bars.health },
     fatigue: { name: 'Fatigue', now: 31, full: 36, ...PadPrototype.bars.fatigue } },
 
@@ -269,15 +269,16 @@ window.FIGHT_MARKS = {
     others: { lamps: 20, step: 100, apart: 7, word: 'acts' },                    // another's turn: three green lamps run along the row, a step every 100 ms, a lap of 2 s; only in full motion
     // round glass on a thin brass rod, as in the original: every place has its lamp, in groups of five with a cross between the groups
     38: { name: 'Lamps on a rod', variants: { a: 'twenty places', b: 'own places, large' }, usual: 'a', motion: { enter: 90, change: 60, exit: 50, easing: 'out', accent: 'the lamps light; on a change those that will be taken turn from green to orange' },
+      // large: what is otherwise with larger text, where the prompts come near.
       // lamp: its width; step: from one to the next; groupGap: what a cross adds; lampsAt: the middle of the rod; end: the width of the piece at each end. All stands in the middle of the plate; with more places than fit it is drawn smaller
-      a: { width: 300, height: 58, lamp: 12.4, step: 12.6, groupGap: 5, lampsAt: 41, end: 11 },
-      b: { width: 256, height: 66, lamp: 22, step: 23.4, groupGap: 9, lampsAt: 45, end: 16 },
-      margin: 7, textAt: 17, text: 18, rest: 18.5, group: 5,
+      a: { width: 300, lamp: 12.4, step: 12.6, groupGap: 5, lampsAt: 40.5, end: 11, large: { width: 288, step: 12.4, groupGap: 4, end: 9, margin: 5 } },
+      b: { width: 256, lamp: 20, step: 21.6, groupGap: 9, lampsAt: 40.5, end: 15, large: { width: 288 } },
+      margin: 7, textAt: 16, text: 18, rest: 18.5, group: 5,
       // left: green and lit; planned, what the step or blow will take: dim orange; missing, what the plan costs more than there is: red; off, spent or not there: dark glass
       pictures: { off: 'bead.off', left: 'bead.left', leftHalo: 'bead.left.halo', planned: 'bead.plan', missing: 'bead.short', missingHalo: 'bead.short.halo', rod: 'rod', joint: 'rod.joint', cross: 'rod.cross', end: 'rod.end' }, leftHaloOpacity: 0.42, missingHaloOpacity: 0.55,
       glowFrom: 0.35 },
     39: { name: 'Adding machine', motion: { enter: 80, change: 70, exit: 50, easing: 'out', accent: 'the window lights; on a change a gleam rolls through it' },
-      width: 254, height: 60, window: [156, 6, 90, 48], windowDark: '#080805', windowOpacity: 0.62, number: 27, rest: 26, short: 21, underline: 2.4, gleamOpacity: 0.35, lightFrom: 0.5, tick: { at: 42, width: 6, height: 9, off: '#2b2018', margin: 16, step: 10.35, group: 5, groupGap: 6 } }
+      width: 254, inner: 60, window: [156, 6, 90, 48], windowDark: '#080805', windowOpacity: 0.62, number: 27, rest: 26, short: 21, underline: 2.4, gleamOpacity: 0.35, lightFrom: 0.5, tick: { at: 42, width: 6, height: 9, off: '#2b2018', margin: 16, step: 10.35, group: 5, groupGap: 6 } }
   },
 
   // Two styles in one place. `reach` goes down to `rest` in the cells of the other mark and keeps its outer edge.

@@ -113,7 +113,8 @@ export async function launch({ width = 1920, height = 1080, pad = true, flags = 
     async until(code, ms = 8000) {
       const end = Date.now() + ms;
       while (Date.now() < end) {
-        if (await page.run(`!!(${code})`)) return true;
+        // A page that is just going away answers with an error: ask the next one.
+        if (await page.run(`!!(${code})`).catch(e => { if (!/navigated or closed|context/i.test(e.message)) throw e; return false; })) return true;
         await page.wait(20);
       }
       throw new Error(`Waited ${ms} ms in vain for: ${code}`);

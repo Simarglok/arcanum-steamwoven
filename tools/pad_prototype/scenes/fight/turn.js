@@ -11,8 +11,8 @@ for (const [u, from, to] of [[-5, 5, 8], [-4, 6, 8], [-3, 6, 9], [-2, -12, -11],
   for (let v = from; v <= to; v++) ground.add(u + ',' + v);
 ground.delete('1,1'); ground.delete('2,6');      // the two trunks
 
-// The points and the health stand over the lower left corner. In the game the view would move; here the cursor does not go to cells nearer to them than way.request.clearOfEdge.
-{ const R = T.way.request, far = R.clearOfEdge; for (const k of [...ground]) { const [x, y] = pos(...cellOf(k)); if (x - R.size < 299 + far && y + R.size / 2 > 607 - far) ground.delete(k); } }
+// Health, fatigue and the points stand along the foot. In the game the view would move; here the cursor does not go to cells nearer to them than way.request.clearOfEdge.
+{ const R = T.way.request, V = T.vitals, far = R.clearOfEdge, right = V.x + V.width + V.beside + T.points[38].a.width, top = V.y + 40; for (const k of [...ground]) { const [x, y] = pos(...cellOf(k)); if (x - R.size < right + far && y + R.size / 2 > top - far) ground.delete(k); } }      // 40: what a 16:9 screen cuts off at the top
 
 // What stops a shot: where it stands on the ground, and the line of the trunk on the screen.
 const trunks = [{ cell: [0.6, 1.0], radius: 0.66, line: [[690, 250], [703, 392]] }, { cell: [2.06, 5.81], radius: 0.5, line: [[957, 190], [955, 325]] }];

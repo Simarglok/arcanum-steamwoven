@@ -15,7 +15,7 @@ const write = s => '#' + (scene.id === FIRST ? '' : scene.id + ':') + [s.theme, 
 function read(line) {
   const p = named(line) === scene.id && (line.match(shape) || [])[0]; if (!p) return null;
   const [theme, motion, ...v] = p.split('/')[0].split('.'), s = { theme, motion }; if (scene.sizes) { s.text = /\/125/.test(p) ? 1.25 : /\/150/.test(p) ? 1.5 : 1; s.screen = /\/800/.test(p) ? '800' : '1080'; }
-  for (let i = 0; i < rows.length; i++) { const [l] = rows[i], n = parseInt(v[i], 10), D = T[l][n]; if (!D || !styles[l].includes(n + '')) return null; s[l] = D.finishes ? n + (letter(v[i]) || 'a') : n + other(D, letter(v[i])); }
+  for (let i = 0; i < rows.length; i++) { const [l] = rows[i], n = parseInt(v[i], 10), D = T[l][n]; if (!D || !styles[l].includes(n + '') || letter(v[i]) && !(D.finishes ? T.finishes : D.variants || {})[letter(v[i])]) return null; s[l] = D.finishes ? n + (letter(v[i]) || 'a') : n + other(D, letter(v[i])); }
   return s;
 }
 function choose(s, quiet) { st = { ...st, ...s }; for (const [l] of rows) { const m = st[l].match(/^(\d+)([abc])$/); if (m && T[l][m[1]].finishes) finishes[l + m[1]] = m[2]; } show(); if (!quiet) try { history.replaceState(null, '', write(st)); } catch { location.hash = write(st); } }
@@ -99,9 +99,9 @@ stage.addEventListener('pointermove', e => { if (mode === 'hand' && view) free.p
 stage.addEventListener('pointerdown', e => { if (e.button || !view) return; if (mode === 'loop') { setMode('hand'); free.point(...under(e), now); return; } free.press(...under(e), now); show(); });
 stage.addEventListener('contextmenu', e => { e.preventDefault(); const a = mode === 'hand' && free.actions.find(q => q.cancel); if (a) act(a); });
 let wheel = 0; stage.addEventListener('wheel', e => { if (mode !== 'hand' || !free.wheel) return; e.preventDefault(); wheel += e.deltaY; if (Math.abs(wheel) > 40) { free.wheel(Math.sign(wheel), now); wheel = 0; } }, { passive: false });
-const held = {}, leans = new Set(), quiet = ([x, y]) => { const far = Math.hypot(x, y); return far < .22 ? [0, 0] : [x / far * Math.min(1, (far - .22) / .73), y / far * Math.min(1, (far - .22) / .73)]; }; let stickOn = false, own = false, sticks = null, way = null, had = false;      // leans: I J K L as the right stick
+const held = {}, leans = new Set(), quiet = ([x, y]) => { const far = Math.hypot(x, y); return far < .22 ? [0, 0] : [x / far * Math.min(1, (far - .22) / .73), y / far * Math.min(1, (far - .22) / .73)]; }; let stickOn = false, own = false, sticks = null, way = null, had = null;      // leans: I J K L as the right stick
 function pads() {
-  sticks = { left: [0, 0], right: [leans.has('l') - leans.has('j'), leans.has('k') - leans.has('i')] }; let g = null; for (const q of navigator.getGamepads ? navigator.getGamepads() : []) if (q && q.connected && (!g || q.mapping === 'standard')) g = q; way = null; if (!g) { if (had) { had = stickOn = false; for (const i in held) held[i] = false; drop(); } return; } had = true;
+  sticks = { left: [0, 0], right: [leans.has('l') - leans.has('j'), leans.has('k') - leans.has('i')] }; let g = null; for (const q of navigator.getGamepads ? navigator.getGamepads() : []) if (q && q.connected && (!g || q.mapping === 'standard' && g.mapping !== 'standard')) g = q; way = null; const pad = g ? g.index : null; if (pad !== had) { if (had !== null) { stickOn = false; padRepeat.update(null); g && g.buttons.forEach((q, i) => held[i] = q.pressed || q.value > .5); drop(); } had = pad; } if (!g) { for (const i in held) held[i] = false; return; }
   const b = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5)), x = g.axes[0] || 0, y = g.axes[1] || 0, far = Math.hypot(x, y); stickOn = far > (stickOn ? free.repeat.stickRelease : free.repeat.stickPress);
   const X = g.axes[2] || 0, Y = g.axes[3] || 0; sticks.left = quiet([x, y]); if (Math.hypot(X, Y) > .22) sticks.right = quiet([X, Y]);
   way = b(12) || b(13) || b(14) || b(15) ? [b(15) - b(14), b(13) - b(12)] : stickOn ? 'stick' : null; const any = way || Math.hypot(X, Y) > .5 || g.buttons.some((q, i) => b(i)); if (any && mode === 'loop') setMode('hand'); if (mode !== 'hand') return;
