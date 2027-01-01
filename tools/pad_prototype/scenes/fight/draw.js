@@ -683,9 +683,10 @@ class Draw {
       const K = D.spark, ms = q.sinceEnd, x = N.x + N.width; if (ms < K.time) soft(x, y, K.radius, K.radius / 2, U.tip, K.opacity * (1 - ms / K.time));
       if (ms < K.flies) for (let i = 0; i < K.sparks; i++) { const a = mix(-3, .1, L(i, 3)), far = mix(K.far[0], K.far[1], L(i, 5)) * (1 - Math.exp(-ms / 200)), s = ms / 1000; bit(x + far * Math.cos(a), y + far * Math.sin(a) * .8 + K.falls * s * s, 1 - ms / K.flies); }
     });
+    // The note of a new level stands over the two bars, and over the cell that is pointed at when that one lies there.
     const M = D.levelNote, say = [], left = ms => this.motion === 'off' ? 1 : clamp((M.time - ms) / M.fade); let a = 0;
     if (q.sinceLevel < M.time) { say.push(`${M.word}:  ${q.level}`); a = left(q.sinceLevel); } if (q.sum && q.sinceSum < M.time) { say.push(`${M.award}  +${q.sum * D.gain.worth}`); a = Math.max(a, left(q.sinceSum)); }
-    if (a) { const text = say.join(M.between), w = Math.ceil(this.wide(c, text, 18, 740)) + 28; const y = this.corner().y - M.over - M.height; this.group(c, a, () => { this.plate(c, M.x, y, w, M.height); this.text(c, text, M.x + w / 2, y + M.height / 2 + .5, 18, 'cream', 740, 'center'); }); this.edgeBoxes.push([M.x - 6, y - 6, w + 12, M.height + 12]); }
+    if (a) { const text = say.join(M.between), w = Math.ceil(this.wide(c, text, 18, 740)) + 28; const [px, py] = pos(...this.snap.cursor), rw = T.cell.width / 2, top = py - VIEW.top - T.cell.height / 2, low = this.corner().y - M.over - M.height, y = px - rw < M.x + w + 6 && px + rw > M.x - 6 && top < low + M.height + 6 && top + T.cell.height > low - 6 ? top - M.over - M.height : low; this.group(c, a, () => { this.plate(c, M.x, y, w, M.height); this.text(c, text, M.x + w / 2, y + M.height / 2 + .5, 18, 'cream', 740, 'center'); }); this.edgeBoxes.push([M.x - 6, y - 6, w + 12, M.height + 12]); }
   }
 
   // ======================================================== a frame
