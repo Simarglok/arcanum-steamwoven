@@ -86,7 +86,7 @@ public partial class TerrainViewerApp
     /// payload. On the start map (<paramref name="sameMap"/>) the plan is a relocation: the session writes the hero on the landing cell (the
     /// original places it without a passability check, W9) and the followers' wait orders, then the window loads around the landing and
     /// stands the actor and the followers on the cell it admits, as a window move does (CD8's rule; a failed load puts the hero back on its
-    /// origin cell and leaves the followers where they were). On another map (a debug teleport) the plan writes the travellers there: the
+    /// origin cell and leaves the followers where they were). On another map (a teleport) the plan writes the travellers there: the
     /// scene load is the destination readied (CD6) and the arrival resumes the change, as a jump point's does. The sector cache the original
     /// empties before the request (RL24) is not here: the viewer opens none (K1 §3.3), so there is nothing to empty; the session's cache
     /// is emptied by the first host that opens one. The blanking, the pre-cache and the other presentation are NOT READY (B16).

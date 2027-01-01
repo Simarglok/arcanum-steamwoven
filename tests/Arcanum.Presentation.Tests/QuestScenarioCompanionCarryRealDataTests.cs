@@ -167,7 +167,7 @@ public sealed class QuestScenarioCompanionCarryRealDataTests
             Assert.AreEqual(AreaWorldMapRefusal.None, map.Teleport(target, out var landing), "Teleport on the area");
             world.CloseWorldMap();
 
-            var far = world.Land(landing);
+            var far = world.Land(landing, debugTeleport: true);
             Assert.AreSame(session, far.Session, "the far area loaded with the session carried");
             Assert.AreEqual(data.StartRuntime, far.Session.QueryActor().Map.RuntimeMap, "the hero is on the main map");
             Carried(far, entity, "after the window moved");
@@ -188,7 +188,7 @@ public sealed class QuestScenarioCompanionCarryRealDataTests
     }
 
     [TestMethod, TestCategory("RealData")]
-    public void Teleport_follow_carries_the_follower_to_the_picked_area_and_takes_the_fatigue()
+    public void Teleport_follow_lands_the_hero_and_the_follower_on_the_picked_areas_own_tile_and_takes_the_fatigue()
     {
         if (Root() is not { } root) return;
         var (world, entity, led) = Joined(root);
@@ -198,7 +198,8 @@ public sealed class QuestScenarioCompanionCarryRealDataTests
         var here = new TravelLocation(checked((uint)cell.X), checked((uint)cell.Y));
         var host = world.SpellTeleportHost();
         var target = Enumerable.Range(1, data.TravelAreas.Count - 1).Where(a => data.TravelAreas[a].Location != default
-                && host.Allowed(SessionSpellCaster.Hero, new(unchecked((uint)data.TravelAreas[a].Location.X), unchecked((uint)data.TravelAreas[a].Location.Y))))
+                && host.Allowed(SessionSpellCaster.Hero, new(unchecked((uint)data.TravelAreas[a].Location.X), unchecked((uint)data.TravelAreas[a].Location.Y)))
+                && OffTheMiddle(data.TravelAreas[a].Location) >= 8)
             .OrderBy(a => WorldTravelGeometry.Distance(data.TravelAreas[a].Location, here)).Last();
         Assert.AreNotEqual(GameSessionDisposition.Rejected, session.DiscoverArea(session.Version, target).Disposition, "the target area was made known");
 
@@ -212,9 +213,14 @@ public sealed class QuestScenarioCompanionCarryRealDataTests
         var there = world.Land(pick.Landing);
         Assert.AreSame(session, there.Session, "the far area loaded with the session carried");
         Assert.AreEqual(data.StartRuntime, there.Session.QueryActor().Map.RuntimeMap, "the hero is on the main map");
+        var place = new CellCoord(checked((int)pick.Landing.X), checked((int)pick.Landing.Y));
+        Assert.AreEqual(place, there.HeroCell, "the hero stands on the area's own tile, not by the middle of its sector");
+        Assert.AreEqual(place, there.Session.QueryActor().Cell, "the session, and so a save, has him there");
         Carried(there, entity, "after the landing");
         Carried(there, led, "after the landing (the NPC without a dialog)");
     }
+
+    private static long OffTheMiddle(TravelLocation at) => Math.Max(Math.Abs((long)(at.X & 63) - 32), Math.Abs((long)(at.Y & 63) - 32));
 
     private static (QuestWorld World, string Entity, string Led) Joined(string root)
     {

@@ -540,7 +540,7 @@ public sealed class QuestScenarioHeroKnockdownRealDataTests
             .OrderBy(a => WorldTravelGeometry.Distance(data.TravelAreas[a].Location, here)).Last();
         Assert.AreEqual(AreaWorldMapRefusal.None, map.Teleport(target, out var landing), "Teleport on the area");
         start.CloseWorldMap();
-        var world = start.Land(landing);
+        var world = start.Land(landing, debugTeleport: true);
         using var scene = new Scene(world, world.StartKnockdown(), world.HeroCell, world.HeroCell);
         world.StartAi();
         world.Frames(1);

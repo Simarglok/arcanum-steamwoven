@@ -583,7 +583,7 @@ public partial class TerrainViewerApp
             RenderWorldMap(refusal == AreaWorldMapRefusal.Travelling ? "travelling: teleport before the journey" : $"area {area} has no location on the map");
             return;
         }
-        LandWorldMap(landing, $"debug teleport to area {area}", teleport: true);
+        LandWorldMap(landing, $"debug teleport to area {area}", debugTeleport: true);
     }
 
     /// <summary>The panel closes and the start map loads around the landing location, as a transfer to it does. ARC-DEV-050: a
@@ -592,7 +592,7 @@ public partial class TerrainViewerApp
     /// and an arrival is taken whenever its sector is loaded, walkable or not). ARC-DEV-115 (MIG11 S4, WT12, RL24, RL29): the landing is
     /// the session's change of place (caller <see cref="ChangeOfPlaceCaller.WorldMapLanding"/>, blank-screen flag alone), requested for
     /// the start map and pinged in the same frame (<see cref="TerrainViewerApp.RequestWorldMapLanding"/>).</summary>
-    private protected void LandWorldMap(TravelLocation landing, string why, bool teleport = false, ChangeOfPlaceCaller caller = ChangeOfPlaceCaller.WorldMapLanding,
+    private protected void LandWorldMap(TravelLocation landing, string why, bool debugTeleport = false, ChangeOfPlaceCaller caller = ChangeOfPlaceCaller.WorldMapLanding,
         ChangeOfPlaceFlags flags = AreaChangeOfPlace.LandingFlags)
     {
         var steps = _worldMap?.Steps ?? 0; var hours = (_worldMap?.GameMs ?? 0) / WorldJourney.MsPerSector;
@@ -610,7 +610,7 @@ public partial class TerrainViewerApp
         var keepCombatMode = onStart && caller == ChangeOfPlaceCaller.TeleportSpell;
         if (!keepCombatMode) LeaveCombatModeForMapChange();
         var origin = _arguments;
-        var next = teleport
+        var next = debugTeleport
             ? origin with { AreaMapName = target, AreaMapArrival = null, AreaMapSector = new Arcanum.Data.Area.AreaSectorCoordinate(landing.X >> 6, landing.Y >> 6) }
             : origin with { AreaMapName = target, AreaMapArrival = new(landing.X, landing.Y), AreaMapSector = null };
         _worldMapStatus = $"{why} after {steps} step(s), {hours} h: landing at ({landing.X},{landing.Y})";

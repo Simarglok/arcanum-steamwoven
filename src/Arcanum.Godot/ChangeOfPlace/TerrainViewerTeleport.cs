@@ -10,7 +10,7 @@ namespace Arcanum.TerrainViewer;
 
 // ARC-MAGIC-038 (MA-5 second half; ledger TP1–TP5): the viewer's part of the Movement component's teleport types.
 // Type 3 (the area portal, record 218, helper 0x452650): the cast host logs TeleportPortal; the hero is sent to the start map at the area's location by the session's change of place (the teleport
-// spell's request, flags 0x120), as the debug teleport lands (LandWorldMap, the start map loads around the landing). An NPC is not carried by this host (NOT READY: the destination map is not opened for a
+// spell's request, flags 0x120), as a journey's arrival lands (LandWorldMap: the start map loads around the landing and the hero stands on that very tile). An NPC is not carried by this host (NOT READY: the destination map is not opened for a
 // mover with no player character, and the shown group holds companions only).
 // Type 2 (Teleportation, spell 4, 0x4608B0 → 0x560790): the cast host logs TeleportMap; the world map opens in its teleport mode (from any map, 0x5607E0 with the mode flag set): a click picks the nearest
 // KNOWN area within 320 tiles (0x4CB2A0), a click that finds none does nothing; the area's location is measured by the anti-teleport test (a refusal posts message 640 of mes/worldmap.mes to the message window and keeps the map open);
@@ -47,7 +47,7 @@ public partial class TerrainViewerApp
         if (_worldMapData?.Data is null || _readyArea is null) { GD.Print("ARC-MAGIC-038 portal refused: no world-map data"); return; }
         GD.Print($"ARC-MAGIC-038 portal hero to start map at ({landing.X},{landing.Y}) from map={CurrentAreaMap}");
         _teleportsForSelfTest.Add($"portal {landing.X},{landing.Y}");
-        LandWorldMap(landing, "area portal", teleport: true, ChangeOfPlaceCaller.TeleportSpell, ChangeOfPlaceRules.TeleportSpellFlags);
+        LandWorldMap(landing, "area portal", caller: ChangeOfPlaceCaller.TeleportSpell, flags: ChangeOfPlaceRules.TeleportSpellFlags);
     }
 
     /// <summary>Opens the world map in its teleport mode for the spell (0x560790); the original's refusals leave the spell unpaid and the mode off.</summary>
@@ -81,8 +81,8 @@ public partial class TerrainViewerApp
         if (!pick.Paid) GD.Print("ARC-MAGIC-038 teleport not paid (the original lands anyway)");
         GD.Print($"ARC-MAGIC-038 teleport to area {area} at ({location.X},{location.Y}) spell={mode.Spell}");
         _teleportsForSelfTest.Add($"area {area} landing {location.X},{location.Y}");
-        // Pixels name sector centres; the area's own location is the landing (0x561860 with the area's location).
-        LandWorldMap(location, $"teleportation to area {area}", teleport: true);
+        // Pixels name sector centres; the area's own location is the landing (0x561860 with the area's location, the call a journey's arrival makes too).
+        LandWorldMap(location, $"teleportation to area {area}");
         return true;
     }
 }
