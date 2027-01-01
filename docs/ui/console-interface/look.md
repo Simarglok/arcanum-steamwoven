@@ -1,0 +1,350 @@
+# The look of the gamepad interface and its kit of parts
+
+ARC-GPAD-6629, [#6629](https://github.com/Simarglok/arcanum-steamwoven/issues/6629), epic [#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417).
+Today every screen of the gamepad is drawn plainly: light lines and texts on dark plates. This page says which parts give it a look of its own, how those
+parts work in the game, and which two themes the owner chose.
+
+**Scope:** a design with scripts that draw the parts and put screens together from them. **Not ready:** nothing of it is in the game; [the issues](#the-issues) build it.
+The launcher and the main menu keep their look.
+
+## The choice
+
+Three looks were shown on the same screens: brass and dark wood, thin brass on dark glass, engraved paper. Owner decision 2027-01-01:
+
+- **Two themes stay, with a switch in the options.** *Brass and dark wood* is the main one, for the day and by default. *Thin brass on dark glass* is the dark one, for play at night.
+- **Auto** follows the dark mode of the device.
+- Engraved paper is not wanted.
+- The experience strip has ten lamps, and the next one fills from the left.
+- The talk stays near the original: no frames, the speaker's name over the line, the answers on one half-transparent band.
+- A thin upright line parts the tabs, in both rows.
+
+## What stays apart
+
+| What | Where it lies | Who changes it |
+| --- | --- | --- |
+| **Places:** what stands where and how large it is | The pages in `src/Arcanum.Presentation/Pad` (`PadHud`, `PadPageFrame`, `PadBagPage` and the others), in units of 1920 × 1080. They name no picture and no colour of a theme | Whoever moves something |
+| **Manifest:** which parts there are, their sizes, how they stretch | `parts.json`, one for all themes | Whoever needs a new kind of part |
+| **Style:** which parts each kind, role and state has | `style/`, one for all themes, a file for each group of screens | Whoever changes what a state looks like |
+| **Theme:** the pictures of the parts and the colours of texts and values | A folder for each theme | Whoever draws a theme |
+
+So a panel is moved or widened by its numbers alone, in every theme at once ([proof](#proof-of-the-principle)). A third theme, also one of a player's own, needs only its pictures and colours.
+
+## Parts for every element
+
+`PadElementKind` names what a layer can hold, `PadPicture` turns it into marks and `PadCanvas` draws them. Elements that are drawn alike but mean different
+things get a **role**, which the layer names and the style knows: `heading`, `speech ground`, `speaker`, `speech`, `band`, `answer`, `strip`, `divider`.
+
+| Element | Where | States | Parts | Usual size in units |
+| --- | --- | --- | --- | --- |
+| Page (the ground of a whole screen) | every page with `Covers` | one | `page` | 1920 × 1080 and more |
+| `Panel` | description, menu of the target, questions | usual | `panel` on `ground` | from 240 each way |
+| `Panel`, a side under 240 (`panel_from`) | bars of the HUD, slots, lamps of the turn | usual, off | `plate`; off also `grey` inside it | 276 × 100, 280 × 44 |
+| `Label` alone over the world | fate, time, gold, order of the turn | usual, off, marked | `plate`; off also `grey`, marked also `held` | 100 to 420 × 40 to 48 |
+| `Label` in a panel or on a page | texts | usual, second, off | none | by the text |
+| `Label` with role `heading` | character sheet | usual | none: heavy, accent ink | 36 high |
+| `Entry` | lists, menus, tabs | usual, focus, held (focus of a layer below), marked, off, off in focus | `row`, `focus`, `held`, `grey`, `focus.off`; alone over the world `plate` instead of `row` | 270 to 1400 × 48 to 60 |
+| `divider` | between two tabs, in both rows | one | `divider` | 9 × 32, the line about 1 wide |
+| `Entry` filling while a button is held | sort, sell | `Part` 0 to 1 | `held` as wide as the part | as the entry |
+| `Reading` | books, descriptions | usual | none | by the text |
+| `Title` | panels | usual | none: 34 high, heavy, title ink | 44 high |
+| `Thing` | bag, body, trade, slots | usual, focus, marked, off, in hand over cells that are taken (off and in focus) | `thing`, `focus.thing`, `held`, `thing` with `grey`, `focus.taken`; the count on `thing` | 59 to 536 × 59 to 168 |
+| `Grid` | bag, trade | usual | `cell`, around all `edge` | 61 × 61 each |
+| `Scroll` | lists, books | one | `scroll`, `thumb` | 8 × 200 to 730 |
+| `Gauge`, lying | health, fatigue, companions | `Part` 0 to 1, colour of the value | `trough`, `fill` | 256 × 7 |
+| `Gauge`, standing | points of the turn | lit, spent, will be spent | `lamp`, `lamp.off` | 19 × 28 |
+| `Gauge` of the experience | ten in a holder (role `strip`) | `Part` 0 to 1, from the left | `holder`, `long`, `long.off` | 167 × 12, holder 1752 × 24 |
+| Sign of a button | prompts, tabs, slots | usual, off | `sign`, `sign.pad`, `sign.off`, `sign.pad.off`; View and Menu as drawn lines | 40 to 56 × 40 |
+| Prompt | lower edge | usual, its button held (0 to 1, from the left) | `prompt`, `prompt.held`, and a sign | 110 to 340 × 48 |
+| Notice | beside the prompts, 1 or 2 lines, with larger text to 4 | one | `plate` | to 800 × 48 to 80; at 125 % to 1000 × 168, at 150 % to 1200 × 192 |
+| `speech ground` | talk | usual | `speech` | 920 × 210 |
+| `band`, `answer` | talk | usual, focus, off, off in focus | `band`, `answer.focus`, `answer.off`, `answer.focus.off` | whole width; 1360 × 52 and higher |
+| `Ring`, `Ground`, `Reach`, `Line`, `Spot`, `Cursor` | target, way and reach of a turn, maps | as today | none: drawn by code in the `ground` and `ring` colours of the theme | by the world |
+| `Land` | maps | one | none: the game's own map | by the page |
+
+That is 35 parts a theme. The plate of the talk's line loses its tail, because the line has no plate any more. `PadElement.Tail` stays for the hero's mark on a map, which code draws.
+
+**No state is told by colour alone**, as today:
+
+| State | What tells it beside the colour |
+| --- | --- |
+| Focus | A frame of its own with a dark gap, heavy text |
+| Off | Broken lines round a row, a plate, a slot or a thing; the sign of its button is dull |
+| Off and in focus | The frame of the focus is broken |
+| A thing in hand that does not fit | The frame is broken and red, the ground dark |
+| Chosen tab, marked row | A frame, heavy text |
+| Answer in focus | A thin whole mark at the left, heavy text |
+| Answer that is off | The mark is in pieces, in focus too |
+
+### How they stretch, and their sizes
+
+| Parts | Stretch | Size in units | 1280 × 800 | 1920 × 1080 | 3840 × 2160 |
+| --- | --- | --- | --- | --- | --- |
+| `page`, `ground` | tile | 960 × 540, 960 × 576 | 640 × 360, 640 × 384 | 960 × 540, 960 × 576 | 1920 × 1080, 1920 × 1152 |
+| `cell` | `fit`: once for each cell | 60 × 60 | 40 × 40 | 60 × 60 | 120 × 120 |
+| `fill` | tile | 48 × 6 | 32 × 4 | 48 × 6 | 96 × 12 |
+| `panel` | nine pieces, corner 48 | 264 × 264 | corner 32 | corner 48 | corner 96 |
+| `focus`, `focus.thing`, `focus.off`, `focus.taken` | nine pieces, corner 18 | 198 × 198 | 12 | 18 | 36 |
+| `plate`, `held` | nine pieces, corner 12 | 132 × 132, 174 × 174 | 8 | 12 | 24 |
+| `row`, `grey` | nine pieces, corner 9 | 162 × 162 | 6 | 9 | 18 |
+| `thing`, `edge` | nine pieces, corner 6 and 12 | 60 × 60, 72 × 72 | 4, 8 | 6, 12 | 12, 24 |
+| `scroll`, `thumb` | nine pieces, corner 3 | 18 × 18 | 2 | 3 | 6 |
+| `divider` | nine pieces, ends 9 above and below | 9 × 24 | 6 wide | 9 wide | 18 wide |
+| `speech` | nine pieces, corner 48 | 144 × 144 | 32 | 48 | 96 |
+| `band` | nine pieces, upper edge 72, lower 36 | 288 × 252 | 48, 24 | 72, 36 | 144, 72 |
+| `prompt`, `prompt.held`, `sign`, `sign.off` | three pieces, ends 24 and 21 | 48 and 42 high | 32, 28 | 48, 42 | 96, 84 |
+| `holder`, `long`, `long.off`, `trough` | three pieces, ends 18, 12, 12, 6 | 24, 12, 12, 9 high | 16, 8, 8, 6 | 24, 12, 12, 9 | 48, 24, 24, 18 |
+| `answer.focus`, `answer.off`, `answer.focus.off` | nine pieces, left 12, right 240, above and below 12 | 300 × 48 | 8, 160 | 12, 240 | 24, 480 |
+| `lamp`, `lamp.off`, `sign.pad`, `sign.pad.off` | fixed | 18 × 30, 40 × 40 | 12 × 20, 27 × 27 | as the units | twice the units |
+
+- **Size in units** is that of the whole file, its shadow included; for three-piece and fixed parts that of the part without it. `parts.json` has the exact numbers.
+- **A nine-piece part** keeps its corners. Its edges and its middle are repeated a whole number of times and drawn out or in by less than half a piece, so no seam shows
+  (`AxisStretch.TileFit` in Godot). Nothing is pulled long. A piece lower than its middle takes only a part of it, so a part that lies in rows has no slow clouds.
+- **A cell** of the bag is 61 units and its part 60, so a cell is drawn by itself and brought to the size of its place (at most a unit more). Laid side by side they would leave the things. A grid that is scrolled
+  (`WholeGrid`) keeps the places of its cells, and only what lies in the box shows.
+- **Masters** have 2 pixels a unit, the size of 3840 × 2160. Lengths are multiples of 3, so they are whole at all three sizes; only the D-pad's sign is not.
+- **Shadow and frame** may lie outside the element. `out` in `parts.json` says how far, so the numbers of the layout stay those of the element.
+
+## The kit in the game
+
+### Files
+
+```text
+assets/pad-kit/
+  README.md            where the pictures come from, licence
+  parts.json           part -> stretch, cut, out, size
+  style/base.json      kind, role and state -> parts, for what many screens share
+  style/hud.json ...   the same for one group of screens, and the layers the group dresses
+  themes/wood/         theme.json (inks, colours) and one PNG for each part
+  themes/glass/        the same names
+```
+
+`parts.json` is the **manifest**: a part that is not in it does not exist. One row:
+
+```json
+"panel": { "stretch": "nine", "cut": 48, "out": 12, "size": [264, 264] }
+```
+
+The files of `style/` give a kind and state its parts from the lowest to the uppermost. A state without an entry takes the one of its kind.
+
+```json
+"row.focus": ["focus"],
+"plate.marked": ["plate", { "part": "held" }]
+```
+
+Each group of screens has a file of its own, so groups are built beside each other and never in one file: `hud`, `round`, `pages`, `talk`, `things`, `sheets`, and `rest` once the last screens come. It names the
+**layers** it dresses and the kinds it alone uses; a kind stands in one file only. A layer no group names is drawn plainly, as today. So a screen gets its look whole and at once, by the
+line in the style that names it.
+
+The names in the style:
+
+| In the style | Means |
+| --- | --- |
+| `plate`, `row`, `tab`, `thing`, `panel`, `sign` | The element: alone over the world, `Entry`, `Entry` in a strip of tabs, `Thing`, `Panel`, button sign. A role has its own name |
+| `.focus`, `.held`, `.marked`, `.grey` | The state. `.focus.grey` is off and in focus |
+| `row.free` | An `Entry` that stands over the world without a panel |
+| `panel.slot` | A `Panel` with a side under `panel_from`, or a slot |
+| `inset` | How far the part is laid inside the element |
+
+`theme.json` names the ink of each kind of text (`ink`) and says what becomes of a colour that a page chose itself, such as the blue of an open quest (`colours`).
+`cut` is the light lower edge of letters that are cut into metal; a theme without it has none.
+
+**The rule for themes:** every theme has every part of the manifest at the manifest's size and names every ink. `parts.py` already refuses to write a kit
+that breaks it, and `measure.py` refuses a theme with other inks; in the game a test holds it.
+
+**The font** is Alegreya ([`assets/fonts`](../../../assets/fonts)) as today: weight 500, heavy 750, with upright numerals that stand under each other. Sizes belong to the
+places, because they decide how much fits ([rules](rules.md)).
+
+### Code
+
+1. **`PadKit`** in `Arcanum.Presentation/Pad`, without Godot: reads the JSON files and answers "parts and ink for this layer, kind, role and state in this theme", or nothing for a layer that no group names.
+2. **`PadPicture`** asks it and gives a new mark `Part` (id, box, tint) where it gives `Fill` and `Frame` today. Texts and signs keep their place.
+3. **`PadCanvas`** draws the mark. When the window changes its size or the theme changes, the masters are brought to that size once, in linear light and with premultiplied transparency, and
+   kept as textures. Then every pixel of a part is a pixel of the screen and its edge is crisp. Only the theme in use is loaded.
+4. **The dividers** are made by `PadPageFrame`, where the tabs get their boxes: for each pair of neighbours one, in the middle of the gap, 12 shorter above and below than the tab,
+   and none where one of the two is chosen. None stands beside LB, RB, LT and RT. So they move with the tabs at every text size and in a row of any length.
+
+- **A part is missing** (no row, no file, a broken file, in the theme in use): `PadPicture` gives the marks it gives today for that element, and the log names the part once. So the game can always be played, and
+  the kit can be built group by group: what has no part yet looks plain.
+- **Both HD settings, all rule modes:** the kit has no other version for them and asks for neither.
+- **Text at 125 and 150 %, television margin:** the places grow, the parts follow. Nothing in the kit knows the setting.
+- **Checks:** every part of the style is in the manifest; no kind stands in two files of the style; every theme has every part at its size and every ink; cuts fit the size; every kind and state of `PadElementKind` is answered; the [contrast](#contrast) holds.
+
+### The setting and Auto
+
+The page Gamepad of the options gets the line **Theme**: *Brass and Wood* (the default), *Dark Glass*, *Auto*. It works at once, over any open page.
+
+*Auto* takes the dark theme while the device is in dark mode and the main theme otherwise. What Godot 4.7.2 gives for it, in `DisplayServer`:
+
+| | `is_dark_mode_supported` | `is_dark_mode` | `set_system_theme_change_callback` |
+| --- | --- | --- | --- |
+| Windows | Yes when four functions of `uxtheme.dll` are found that Microsoft does not document | Asks the system each time | Called for every `WM_SETTINGCHANGE` and `WM_SYSCOLORCHANGE`, so also for changes that have nothing to do with it |
+| macOS | Yes from 10.14 | Reads `AppleInterfaceStyle` each time | Called for a change of the appearance and of the accent colours |
+| Linux | By the desktop portal | By the desktop portal | By the desktop portal |
+
+- **Verified:** read in the sources of 4.7.2 (`display_server_windows.cpp`, `display_server_macos_base.mm`, `godot_application_delegate.mm`, `freedesktop_portal_desktop.cpp`).
+  On the Mac a small project of 4.7.2 was run twice: `supported=true dark=false` as the machine stood, and `dark=true` when it was started with `-AppleInterfaceStyle Dark`.
+- **A pitfall found there:** when the game quits while the callback is still set to a script's function, Godot crashes (signal 11, twice of two). With `set_system_theme_change_callback(Callable())` before the quit it ended cleanly (once of one). So the game takes its callback back before it quits.
+- **Not verified:** a run on Windows and a change of the mode while the game runs. Both belong to the issue that builds it and its check on the handheld.
+- **So Auto is built like this:** the callback only notes that something changed. In the next frame the game asks `is_dark_mode` and changes the theme when the answer differs. It asks again when the window gets the focus,
+  so a missed call heals itself.
+- **Where the system tells nothing** (`is_dark_mode_supported` is false), Auto is the main theme, and the line in the options says so: "Auto (this device does not tell)".
+- Auto follows the device alone, not the hour of the game or of the clock.
+
+### What comes from the mouse kit, and what does not
+
+The mouse kit is `tools/steamwoven_ui` with its [rules](../steamwoven-interface-trd.md).
+
+| Of the mouse kit | Here | Why |
+| --- | --- | --- |
+| A manifest with a check (SWI-KIT-1, `kit_check.py`) | Taken | A missing or wrong part is found before the game runs |
+| One light from the upper left, one brass (SWI-KIT-8, -9) | Taken as rules; the brass is written anew | The owner's rule holds for both. The mouse kit's brass takes its tone from the original's art, which must not lie in the repository |
+| Resampling in linear light, premultiplied (SWI-RUN-1) | Taken | No dark seams and no halos |
+| Fall back where a part is missing (SWI-RUN-3) | Taken, to our plain drawing | The original has nothing to fall back to here |
+| Gauges as housing and light in layers (SWI-KIT-6) | Taken | A value is drawn, not chosen from frames |
+| Bake into four step sets, the HD pack, its installer | Not taken | These few parts (2.5 MB for wood, 3.8 MB for glass) are brought to size when the window opens. A pack would make the look depend on HD |
+| Masters of 3.6 pixels a unit for 800 × 600 | Not taken | Places here are units of 1920 × 1080; 2 pixels are 4K |
+| Parts for one window (backgrounds, strips, plates with a label) | Not taken | They are why a mouse window cannot be rearranged without a new picture |
+| Measures and likeness of the original | Not taken | This look is our own |
+| Pictures made by Codex | Not needed | Every part is made by code |
+
+## The two themes
+
+Thirty-five parts each, on the same places. All seven screens (calm play, a round with the target's menu, inventory, character sheet, logbook, talk, slots) were put together in both.
+
+| Theme | What it is | How the focus looks |
+| --- | --- | --- |
+| **Brass and dark wood** | A well-made instrument case: walnut boards, brass mouldings with screwed corners, engraved plates, filament lamps. Nearest to the world of the game and to its mouse interface | A bright brass plate with dark engraved letters, in a frame of its own |
+| **Thin brass on dark glass** | Old drawn glass with low waves, thin brass wire, small volutes in the corners. Everything that shines is turned low | Amber glass with a lamp turned low behind it and light letters, in a brighter frame. Under a thing the glass stays dark and only its rim glows, so a dark dagger is not lost |
+
+**In both:** light from the upper left. The line of a talk lies over the heads on a soft dark ground, with the name of the speaker in the accent colour; the answers lie on one
+half-transparent band, and the chosen one has the accent colour and a thin mark at the left. What is off has dull signs and broken lines.
+
+### Contrast
+
+Measured by `measure.py` on the finished parts, over a white and over a black world: the value that 99 of 100 pixels of the ground reach in the worse case.
+The demands are those of the [rules](rules.md#contrast): 4.5, for talk and books 7, for what is off 3.
+
+| Text | Asked | Wood | Glass |
+| --- | ---: | ---: | ---: |
+| Text on the page | 4.5 | 10.4 | 10.8 |
+| Second text on the page | 4.5 | 6.9 | 7.7 |
+| Heading on the page | 4.5 | 8.6 | 7.4 |
+| Title in a panel | 4.5 | 12.4 | 7.8 |
+| Book text in a panel | 7 | 13.2 | 10.5 |
+| Second text in a panel | 4.5 | 8.8 | 7.5 |
+| Row | 4.5 | 12.9 | 9.7 |
+| Second text in a row | 4.5 | 8.7 | 6.9 |
+| Row that is off | 3 | 5.1 | 4.9 |
+| Row in focus | 4.5 | 6.8 | 5.2 |
+| Off and in focus | 3 | 3.5 | 4.6 |
+| Chosen tab | 4.5 | 9.0 | 7.6 |
+| Blue quest | 7 | 9.8 | 8.0 |
+| Green quest | 4.5 | 9.4 | 7.2 |
+| Red quest | 4.5 | 8.4 | 6.1 |
+| HUD plate | 4.5 | 13.1 | 7.7 |
+| Second text on a plate | 4.5 | 8.8 | 5.5 |
+| Plate that is off | 3 | 5.6 | 3.5 |
+| Menu over the world | 4.5 | 14.7 | 6.8 |
+| Menu row that is off | 3 | 6.0 | 3.5 |
+| Prompt | 4.5 | 13.1 | 7.5 |
+| Sign of a button | 4.5 | 5.2 | 9.0 |
+| Sign that is off | 3 | 5.6 | 6.3 |
+| Line of a talk | 7 | 9.2 | 7.8 |
+| Name of the speaker | 4.5 | 8.3 | 5.9 |
+| Answer | 7 | 10.1 | 9.2 |
+| Answer that is off | 3 | 4.2 | 4.2 |
+| Off and in focus, answer | 3 | 5.1 | 5.1 |
+| Count of a thing that does not fit | 3 | 5.0 | 4.1 |
+| Name over a thing | 4.5 | 8.1 | 6.5 |
+| Count on a thing | 4.5 | 11.8 | 7.3 |
+| Chosen answer | 7 | 7.4 | 7.5 |
+
+The smallest text is 22 units high, which is 14.7 pixels at 1280 × 800. Rows have 24, the talk 26, the pages of books 28, titles 34. Texts, signs and prompts stay inside the safe area of a television.
+The experience strip holds no text and ends 34 from the lower edge; the television margin of the game is 54 (`PadLook.Edge`), so there it has to move up ([#7018](https://github.com/Simarglok/arcanum-steamwoven/issues/7018)).
+
+### Brightness
+
+What makes the second theme one for a dark room. Relative luminance in hundredths of white, measured by `measure.py` on the parts; the whole screens were read from the composites at 1920 × 1080.
+
+| Part | Wood | Glass |
+| --- | ---: | ---: |
+| Ground of a page | 1.4 | 0.7 |
+| Ground of a panel | 0.7 | 0.9 |
+| Plate in focus | 42.3 | 6.0 |
+| Frame of the focus | 44.4 | 31.4 |
+| Chosen tab | 3.4 | 1.4 |
+| Lit lamp of the experience | 46.0 | 26.7 |
+| Lit lamp of a point | 40.5 | 25.1 |
+| Sign of a button | 35.2 | 2.0 |
+| Mark of the chosen answer | 25.9 | 23.2 |
+| Text, its ink | 80.6 | 58.5 |
+| Title, its ink | 75.4 | 42.1 |
+| Heading, its ink | 65.8 | 38.6 |
+| Text in focus, its ink | 0.6 | 61.7 |
+
+| Whole screen | Wood, mean | Wood, pixels over 40 | Glass, mean | Glass, pixels over 40 |
+| --- | ---: | ---: | ---: | ---: |
+| Calm play | 6.0 | 2.6 % | 5.6 | 1.8 % |
+| Round with the menu | 3.4 | 1.5 % | 2.4 | 0.3 % |
+| Slots | 4.7 | 1.3 % | 4.3 | 0.5 % |
+| Talk | 4.0 | 1.9 % | 3.6 | 1.6 % |
+| Inventory | 3.1 | 1.9 % | 2.0 | 1.2 % |
+| Character sheet | 4.0 | 3.4 % | 2.7 | 2.1 % |
+| Logbook | 4.1 | 4.1 % | 2.6 | 2.1 % |
+
+Screens with the world behind them change less, because the world is not part of a theme. The largest bright area, the plate in focus, went from 42 to 6.
+
+### Proof of the principle
+
+In the theme of wood the target's menu was moved by 780 units and widened from 594 to 774, the plate "Your turn" was widened from 230 to 420, and the columns of the character sheet were set
+20 apart so that the frame of the focus no longer cuts the next heading. Only numbers of the layout changed; the manifest, the style, the theme and the pictures are the same files.
+The composite is `ARC-GPAD-6629-proof-places.png` in the image archive.
+
+### Found while laying out
+
+These are places, not pictures, and belong to the issues that build the screens:
+
+- The focus frame reaches 8 units over its row. Columns stand 20 apart, a second heading has 16 of air over it, rows in a panel stand 24 from its edge and a scroll bar 12 from its rows.
+- The plates of health and fatigue are 44 high, not 40, so the texts keep 3 from the frame and from the bar. What lies above moves up by 8 to 10.
+- In the inventory the body is drawn together by 8 units, so the lines under it have 18 above and below.
+- In the talk the line stands over the higher of the two heads, not over the speaker's alone, or it covers the other one. The world stays lifted as it is today.
+
+## Making the parts
+
+The scripts are in [`look/`](look) and need Python with Pillow, NumPy and SciPy:
+
+| File | What it does |
+| --- | --- |
+| [`surface.py`](look/surface.py) | Wood, brass, glass, light and shadow |
+| [`parts.py`](look/parts.py) | `python parts.py OUT` draws the parts of both themes; its table `PARTS` is the manifest |
+| [`style/`](look/style), [`themes/`](look/themes) | The style, and the inks and colours of each theme |
+| [`compose.py`](look/compose.py) | `python compose.py LAYOUT.json THEME PARTS OUT.png` puts a screen together |
+| [`measure.py`](look/measure.py) | `python measure.py PARTS` measures the tables above and fails when a contrast is too low |
+| [`example.json`](look/example.json) | The logbook as a layout, with sample texts |
+
+```sh
+cd docs/ui/console-interface/look
+python parts.py /tmp/parts && python compose.py example.json glass /tmp/parts /tmp/logbook.png
+```
+
+**Source and licence of the art.** Every part is drawn by these scripts from numbers: seeded noise, distance shapes and one light. No picture was used as a source, neither of the
+original game nor of anybody else, and no image generator, so there are no prompts to record. The scripts and what they draw are the project's own work under its MIT licence
+and may lie in the repository. The composites show the game's world and item pictures and therefore stay in the local image archive.
+
+## The issues
+
+One PR each, all under [#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417), in this order. Issues on one level can be built side by side: each has its own file in `style/` and its own pages.
+
+| Issue | What it builds | Waits for | Its file of the style |
+| --- | --- | --- | --- |
+| [#7027](https://github.com/Simarglok/arcanum-steamwoven/issues/7027) | The kit in the game: manifest, style, both themes, plates, signs and prompts of the play screen; plain drawing where a part is missing | nothing | `base`, `PadKit`, `PadPicture`, `PadCanvas` |
+| [#7028](https://github.com/Simarglok/arcanum-steamwoven/issues/7028) | HUD and slots | [#7027](https://github.com/Simarglok/arcanum-steamwoven/issues/7027), [#7018](https://github.com/Simarglok/arcanum-steamwoven/issues/7018), [#7021](https://github.com/Simarglok/arcanum-steamwoven/issues/7021) | `hud` |
+| [#7029](https://github.com/Simarglok/arcanum-steamwoven/issues/7029) | The line Theme with Auto | [#7027](https://github.com/Simarglok/arcanum-steamwoven/issues/7027) | none |
+| [#7030](https://github.com/Simarglok/arcanum-steamwoven/issues/7030) | The round and the menu of the target | [#7027](https://github.com/Simarglok/arcanum-steamwoven/issues/7027) | `round` |
+| [#7031](https://github.com/Simarglok/arcanum-steamwoven/issues/7031) | The frame of the pages, tabs with dividers, lists, logbook, reading | [#7027](https://github.com/Simarglok/arcanum-steamwoven/issues/7027) | `pages` |
+| [#7032](https://github.com/Simarglok/arcanum-steamwoven/issues/7032) | The talk | [#7027](https://github.com/Simarglok/arcanum-steamwoven/issues/7027) | `talk` |
+| [#7033](https://github.com/Simarglok/arcanum-steamwoven/issues/7033) | Inventory, trade, searching | [#7031](https://github.com/Simarglok/arcanum-steamwoven/issues/7031) | `things` |
+| [#7034](https://github.com/Simarglok/arcanum-steamwoven/issues/7034) | Character sheet, spells, schematics, rest, fate | [#7031](https://github.com/Simarglok/arcanum-steamwoven/issues/7031) | `sheets` |
+| [#7035](https://github.com/Simarglok/arcanum-steamwoven/issues/7035) | Maps, questions, short menus, typing; nothing plain any more | [#7028](https://github.com/Simarglok/arcanum-steamwoven/issues/7028), [#7030](https://github.com/Simarglok/arcanum-steamwoven/issues/7030), [#7032](https://github.com/Simarglok/arcanum-steamwoven/issues/7032), [#7033](https://github.com/Simarglok/arcanum-steamwoven/issues/7033), [#7034](https://github.com/Simarglok/arcanum-steamwoven/issues/7034) | `rest` |
+
+The owner's check of both themes and of Auto, on the handheld and a television, is [#6628](https://github.com/Simarglok/arcanum-steamwoven/issues/6628).
