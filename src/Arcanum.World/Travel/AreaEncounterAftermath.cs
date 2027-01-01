@@ -6,12 +6,12 @@ namespace Arcanum.World;
 public interface IEncounterAftermathLive
 {
     bool WorldMapOpen { get; }
-    /// <summary>The open world map is on a journey (the party travels with it open).</summary>
-    bool Travelling { get; }
+    /// <summary>The open world map is on a journey (the party travels with it open), or the journey has arrived and its landing is still to come (<see cref="AreaWorldMap.PartyOnTheWay"/>).</summary>
+    bool OnTheWay { get; }
     bool RestWindowOpen { get; }
     /// <summary>RK16 (0x442260): a made critter's goods are generated from the frame as a script-made critter's are.</summary>
     void QueueCreatedInventory(string entity);
-    /// <summary>The journey ends in a landing where the marker stands (0x560F40).</summary>
+    /// <summary>The journey ends in a landing where the marker stands (0x560F40), without the area snap in either rule mode: <see cref="AreaWorldMap.StopForEncounter"/>.</summary>
     void LandJourneyAtMarker();
     /// <summary>The open world map closes.</summary>
     void CloseWorldMap();
@@ -52,7 +52,7 @@ public sealed class AreaEncounterAftermath
             if (live.WorldMapOpen)
             {
                 LockedUntilMs = hostMs + WorldMapLockMs;
-                if (live.Travelling) live.LandJourneyAtMarker();
+                if (live.OnTheWay) live.LandJourneyAtMarker();
                 else live.CloseWorldMap();
             }
             else if (live.RestWindowOpen) live.CloseRestWindow();
