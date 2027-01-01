@@ -63,13 +63,13 @@ dark glass** for play at night. You will choose one, or **Auto**, which is dark 
 interface stays that of the original.
 
 **What you have today:** the play screen of the gamepad is drawn in the new look, in wood, since 1 January 2027; an older build still
-shows it plain. Everything else in this section is a **design that is still being built**, and its pictures say so.
+shows it plain. Everything else in this section is a **design that is still being built**, and the words beside each picture say so.
 
 ### The launcher
 
 The launcher starts the game, finds your Arcanum, and keeps the settings for the screen, the rules and new builds. Today it is plain
 grey. The pages and lines stay where they are; they get the wood or the glass, and the first page gets a town whose steam weaves
-itself into cloth. It is built in four steps, and [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420) is the first.
+itself into cloth. Both pictures below are **designs, not in a build yet**. It is built in four steps, and [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420) is the first.
 
 ![Design, not in a build yet: the first page of the launcher in brass and dark wood, with the tabs Play, Screen, HD, Game and Advanced, a large brass Play button, a town under the list and the facts of the start at the right.](assets/readme/launcher-wood.webp)
 
