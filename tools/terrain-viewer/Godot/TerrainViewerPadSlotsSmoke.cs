@@ -306,6 +306,11 @@ public partial class ViewerToolsApp
                 await Press(JoyButton.Misc1); session.SelectRules(RuleMode.Steamwoven);
                 if (_hud is not null) _hud.Visible = false;
                 sized = true;
+                // A thing to drink and one to wear stand beside the spells and the skills.
+                var (drunk, worn) = (TechSmokeGive(data, number, kind), TechSmokeGive(data, dagger));
+                for (var i = 0; i < PadSlots.All; i++) Put(i, HotkeyEntry.Empty);
+                Put(0, HotkeyEntry.ForSpell(strength)); Put(1, HotkeyEntry.ForItem(drunk)); Put(2, HotkeyEntry.ForSkill(SkillBarButton.Prowling));
+                Put(4, HotkeyEntry.ForSpell(harm)); Put(5, HotkeyEntry.ForSkill(SkillBarButton.PickPocket)); Put(6, HotkeyEntry.ForItem(worn)); Put(9, HotkeyEntry.ForSpell(strength));
                 foreach (var size in new[] { new Vector2I(1920, 1080), new Vector2I(1280, 800) })
                 {
                     await HdScreenAsync(_gameBarPanel!, Frames, PadSlotsRequire, size, HdScreen.Full, true);
@@ -323,6 +328,7 @@ public partial class ViewerToolsApp
                     await PadPutPicturesAsync(shown, PadSlotsRequire, Frames, Press, value => Pull(JoyAxis.TriggerLeft, value, 0), what => Picture($"{name}-{what}"));
                     session.DestroyItem(session.Version, shown, new Arcanum.Simulation.Items.ItemCondition(20, 0, 0, false)); await World();
                 }
+                foreach (var item in new[] { drunk, worn }) session.DestroyItem(session.Version, item, new Arcanum.Simulation.Items.ItemCondition(20, 0, 0, false));
             }
             GD.Print("native-smoke pad-slots PASS " + System.Text.Json.JsonSerializer.Serialize(new { Map = _readyMapName, Done = done }));
         }

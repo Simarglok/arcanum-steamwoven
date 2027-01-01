@@ -268,7 +268,7 @@ public sealed class PadSlotsPageTests
                     Assert.IsFalse(marks.Any(mark => mark.Kind == PadMarkKind.Text && PadPlate.Meet(mark.Box, picture.Box)), $"{look.Text}: no text lies on {picture.Text}");
                     var sign = marks.Single(mark => mark.Kind == PadMarkKind.Sign && PadPlate.Meet(mark.Box, picture.Box));
                     Assert.IsTrue(marks.Any(mark => mark.Kind == PadMarkKind.Fill && mark.Box == sign.Box), "the sign has a ground of its own");
-                    Assert.IsLessThan(.35, sign.Box.Width * sign.Box.Height / (picture.Box.Width * picture.Box.Height), $"{look.Text}: most of {picture.Text} is seen");
+                    Assert.IsLessThan(.25, (sign.Box.Right - picture.Box.X) * (sign.Box.Bottom - picture.Box.Y) / (picture.Box.Width * picture.Box.Height), $"{look.Text}: most of {picture.Text} is seen");
                 }
             }
         });

@@ -50,8 +50,8 @@ public static class PadPicture
 
     private const double FocusGap = 4, FocusLine = 4, PromptText = 22, SignHeight = 40, PromptGap = 12, PictureWidth = 88, NoticeWidth = 800, RingLine = 5, GroundLine = 3, ThingText = 22;
     internal const double Margin = 4, DetailGap = 14;
-    /// <summary>The free space around what stands on a slot, and where its texts begin.</summary>
-    internal const double SlotSide = 6, SlotText = SlotSide + PictureWidth + 8;
+    /// <summary>The free space around what stands on a slot, how far the sign on its corner stands out of it, and where its texts begin.</summary>
+    internal const double SlotSide = 6, SignOut = 4, SlotText = SlotSide + PictureWidth + 8;
     private const string Cut = "…";
 
     /// <summary>Where the 1920 × 1080 of the layers lie in a view: as large as they fit, in its middle. A view of 16:10 has a free strip above and below.</summary>
@@ -258,13 +258,13 @@ public static class PadPicture
         }
     }
 
-    // The picture as large as the slot, and the sign over its upper corner on a ground of its own, so that it is read over any picture. Without a picture the sign stands in the middle of its place.
+    // The picture as large as the slot, and the sign over the corner of the slot on a ground of its own, so that it is read over any picture and hides little of it. Without a picture the sign stands in the middle of its place.
     private static void SlotHead(List<PadMark> marks, PadElement element, bool on, PadColour ink, GlyphFamily family, PadMeasure measure)
     {
         var place = new PadBox(element.Box.X + SlotSide, element.Box.Y + SlotSide, PictureWidth, element.Box.Height - 2 * SlotSide);
         if (element.Picture is { Length: > 0 } picture) marks.Add(new(PadMarkKind.Picture, place, element.Grey ? Dimmed : White, Text: picture));
         if (!HasSign(element)) return;
-        var (sign, width) = Sign(Label(element, family), place.X, place.Y + SignHeight / 2, ink, measure, element.Larger);
+        var (sign, width) = Sign(Label(element, family), element.Box.X - SignOut, element.Box.Y - SignOut + SignHeight / 2, ink, measure, element.Larger);
         if (element.Picture is { Length: > 0 }) marks.Add(new(PadMarkKind.Fill, sign.Box, on ? Light : Dark, Radius: sign.Radius));
         else sign = sign with { Box = sign.Box with { X = place.CentreX - width / 2, Y = place.CentreY - SignHeight / 2 } };
         marks.Add(sign);

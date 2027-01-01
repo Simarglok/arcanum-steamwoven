@@ -164,16 +164,18 @@ public static class PadSlots
     // The picture at the left with the sign on it, or the sign alone (null: nothing lies there that has a picture), the name over the note.
     private static IEnumerable<PadElement> Plate(IPadSlotsPort port, string id, double x, double y, ControllerButtons button, PromptTrigger trigger, string name, string note, bool grey, string? picture = null)
     {
-        var (high, line) = (Higher(port.Look), Text * port.Look.Text + 6);
-        var names = PadPicture.HeightOf(2, Text * port.Look.Text) + 2 * PadPicture.Margin + .5;
+        var (high, size) = (Higher(port.Look), Text * port.Look.Text);
         var from = picture is null ? 6 + PadPicture.SignWidth(button, trigger, port.Family, port.Measure) + 8 : PadPicture.SlotText;
         // The whole plate is the button for a finger.
         var tap = new PadTap(Button: button, Trigger: trigger);
         yield return new(id, PadElementKind.Panel, new(x, y, Wide, high)) { Grey = grey, Tap = tap };
         yield return new(id + " sign", PadElementKind.Label, picture is null ? new(x + 6, y, from - 14, high) : new(x, y, from, high)) { Button = button, Trigger = trigger, Grey = grey, Tap = tap, Picture = picture, SignOnPicture = picture is not null };
-        var alone = note.Length == 0;
-        yield return new(id + " name", PadElementKind.Label, new(x + from, alone ? y + (high - names) / 2 : y + 7, Wide - from - 6, names), name, Text) { Grey = grey, Tap = tap };
-        if (!alone) yield return new(id + " note", PadElementKind.Label, new(x + from, y + high - line - 6, Wide - from - 6, line), note, Text) { Ink = PadPicture.Dim, Grey = grey, Tap = tap };
+        // The name in one line or two and the note under it stand in the middle as one text.
+        var wide = Wide - from - 6;
+        var (lines, alone) = (PadPicture.Lines(name, wide, Text, false, 2, port.Measure).Count, note.Length == 0);
+        var top = y + (high - PadPicture.HeightOf(alone ? lines : lines + 1, size)) / 2;
+        yield return new(id + " name", PadElementKind.Label, new(x + from, top - PadPicture.Margin - .25, wide, PadPicture.HeightOf(lines, size) + 2 * PadPicture.Margin + .5), name, Text) { Grey = grey, Tap = tap };
+        if (!alone) yield return new(id + " note", PadElementKind.Label, new(x + from, top + lines * size * PadPicture.LinePitch - 3, wide, size + 6), note, Text) { Ink = PadPicture.Dim, Grey = grey, Tap = tap };
     }
 
     private static readonly PadSlotWhy Dead = new("dead", "The hero is dead."), Unconscious = new("unconscious", "The hero is unconscious."), NotYourTurn = new("not your turn", "Another one has the turn."),
