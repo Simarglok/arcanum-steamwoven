@@ -144,9 +144,11 @@ public partial class AreaDrawItem : Node2D
         .Replace("blend_mix", "blend_add", StringComparison.Ordinal) });
     private static readonly Lazy<Shader> MultiplyShader = new(() => new Shader { Code = Code.Replace("BODY_COLOR", MultiplyColor, StringComparison.Ordinal)
         .Replace("blend_mix", "blend_mul", StringComparison.Ordinal) });
-    // An object's shadow: its grey times the tint, taken off the ground (blit 0x20). It has no light of its own, so it is not relit.
-    private static readonly Lazy<Shader> SubtractShader = new(() => new Shader { Code = Code.Replace("BODY_COLOR", BlendColor, StringComparison.Ordinal)
-        .Replace("blend_mix", "blend_sub", StringComparison.Ordinal) });
+    // An object's shadow (ledger R6237-8): the part its tint names is taken from what the ground shows, so dark ground keeps its drawing and the screen its alpha. The picture is dark in its middle alone
+    // (184 of 255 at most), so its curve is filled: 1 - (1 - p)^3. It has no light of its own, so it is not relit.
+    private const string ShadowColor = "vec4(vec3(1.0) - (vec3(1.0) - pow(vec3(1.0) - texel.rgb * texel.a, vec3(3.0))) * light_tint(FRAGCOORD.xy) * alpha, 1.0)";
+    private static readonly Lazy<Shader> ShadowShader = new(() => new Shader { Code = Code.Replace("BODY_COLOR", ShadowColor, StringComparison.Ordinal)
+        .Replace("blend_mix", "blend_mul", StringComparison.Ordinal) });
     // ARC-RES-1978: the relit variants (normal-mapped light term, AreaRelight). Built only when the relit look is first asked for; the three
     // Legacy programs above are never edited. The multiply body is not relit (it has no light of its own).
     private static string RelitCode(string blend) => Code.Replace("void fragment()", AreaRelight.Declarations + "\n        void fragment()", StringComparison.Ordinal)
@@ -167,7 +169,7 @@ public partial class AreaDrawItem : Node2D
     // for, so the shared cache keeps it. A frame holds thousands of items, and a walking critter changes only a few of them. ARC-RENDER-3416: the same holds
     // when only the transform differs by a whole-pixel camera move; the carried lattice's place is in the view state, so only its textures are read here.
     internal readonly record struct Prepared(ImageTexture Frame, int HdScale, int Pad, AreaLayerMask? Layer, bool Actor, TerrainRect Source, TerrainRect Destination, bool FlipX, bool FlipY,
-        bool Additive, bool Multiply, bool Subtract, int Alpha, int WadeRows, Color Ambient, Color AmbientRight, Color? Weight, AreaLatticeBinding? Lattice,
+        bool Additive, bool Multiply, bool Shadow, int Alpha, int WadeRows, Color Ambient, Color AmbientRight, Color? Weight, AreaLatticeBinding? Lattice,
         ImageTexture? CarryLighter, ImageTexture? CarryDarker, RelitSurfaceKind RelightKind, Vector4? Corners, AreaWallFade Fade, bool Relit, Transform2D Transform, Vector2I Viewport);
 
     // The uniform names as engine names, made once: a string argument made and freed a StringName at every call. Made on first use, so the class loads without an engine.
@@ -282,11 +284,11 @@ public partial class AreaDrawItem : Node2D
     /// <summary>Sends the item's raster mapping and uniforms for the view; false when nothing it reads changed since the last full preparation.</summary>
     internal bool PrepareMapping(AreaDrawCommand command, Transform2D transform, Vector2I size)
     {
-        var relit = AreaRelight.Active && !command.Multiply && !command.Subtract;
+        var relit = AreaRelight.Active && !command.Multiply && !command.Shadow;
         var view = View;
         if (view is null) { view = _ownView ??= new AreaViewState(); view.Write(transform, size, Carried?.Lattice ?? Vector4I.Zero); }
         var prepared = new Prepared(FrameTexture!, HdScale, TexturePad, LayerMask, Actor is not null, command.Source, command.Destination, command.FlipX, command.FlipY,
-            command.Additive, command.Multiply, command.Subtract, command.Alpha, command.WadeRows, Ambient, AmbientRight, WeightAmbient, Lattice, Carried?.Lighter, Carried?.Darker,
+            command.Additive, command.Multiply, command.Shadow, command.Alpha, command.WadeRows, Ambient, AmbientRight, WeightAmbient, Lattice, Carried?.Lighter, Carried?.Darker,
             RelightKind, RoofCorners, WallFade, relit, transform, size);
         var s = _s;
         if (s.Prepared is { } last && s.Key is { } held && ReferenceEquals(_worn, s.Material)
@@ -313,10 +315,10 @@ public partial class AreaDrawItem : Node2D
         var material = s.Material ??= new ShaderMaterial();
         // A terrain chunk is never additive or multiplied, so a channel layer has the two blended variants only.
         var layered = LayerMask is not null && !command.Additive && !command.Multiply;
-        if (s.MaterialState != (command.Additive, command.Multiply, command.Subtract, command.Alpha, command.WadeRows) || !ReferenceEquals(_worn, material) || s.RelitState?.Relit != relit
+        if (s.MaterialState != (command.Additive, command.Multiply, command.Shadow, command.Alpha, command.WadeRows) || !ReferenceEquals(_worn, material) || s.RelitState?.Relit != relit
             || s.Layered != layered)
         {
-            material.Shader = command.Multiply ? MultiplyShader.Value : command.Subtract ? SubtractShader.Value
+            material.Shader = command.Multiply ? MultiplyShader.Value : command.Shadow ? ShadowShader.Value
                 : relit ? (command.Additive ? RelitAddShader.Value : layered ? RelitLayerShader.Value : RelitNormalShader.Value)
                 : command.Additive ? AddShader.Value : layered ? LayerShader.Value : NormalShader.Value;
             s.Layered = layered;
@@ -326,7 +328,7 @@ public partial class AreaDrawItem : Node2D
             material.SetShaderParameter(Uniform.BodyAlpha, command.Alpha / 255f);
             material.SetShaderParameter(Uniform.WadeRows, command.WadeRows);
             material.SetShaderParameter(Uniform.WadeAlpha, AreaScenePlan.WadingAlpha / 255f);
-            s.MaterialState = (command.Additive, command.Multiply, command.Subtract, command.Alpha, command.WadeRows);
+            s.MaterialState = (command.Additive, command.Multiply, command.Shadow, command.Alpha, command.WadeRows);
             s.AmbientState = null; s.WeightState = null; s.LightState = null; s.FadeState = null; s.CornerState = null; // re-send the per-item uniforms with every shader swap
         }
         if (s.LayerState != LayerMask)
@@ -535,7 +537,7 @@ internal sealed record AreaCarriedBinding(ImageTexture Lighter, ImageTexture Dar
 internal sealed class AreaItemState
 {
     internal ShaderMaterial? Material;
-    internal (bool Additive, bool Multiply, bool Subtract, int Alpha, int WadeRows)? MaterialState;
+    internal (bool Additive, bool Multiply, bool Shadow, int Alpha, int WadeRows)? MaterialState;
     internal Color? AmbientState;
     internal Color? WeightState;
     internal (AreaWallFade Fade, int Width, bool Flip, int Scale, int Start)? FadeState;
