@@ -76,6 +76,7 @@ Pages are grouped below by kind: project (status, plans, decisions), development
 - [ARC-UI-001 display/UI validation](input/display-ui-validation.md)
 - [Gamepad prototype evidence](input/gamepad-prototype.md)
 - [Gamepad interface concept](ui/console-interface/README.md): references, rules and the inventory of our screens (ARC-GPAD-6418)
+- [The new look in pictures](player/new-look.md): the page for players behind the README, with its pictures in `assets/readme/` (ARC-DEV-7056)
 - [Pictures for a Steam library](ui/steam-library-pictures.md): the owner's choice, sizes, file names and the rule for pictures from the player's own game (ARC-UI-7042)
 - [Synthetic movement study](input/gamepad-movement-study.md)
 - [Bounded local-pathfinding study](input/arcanum-pathfinding-study.md)

@@ -109,6 +109,7 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     (".worktreeinclude", _NONE, "files copied into a new worktree"), ("LICENSE", _NONE, "licence"),
     ("icon.png", _NONE, "the project's icon in Orca, read by nothing else (ARC-DEV-6105)"),
     ("assets/steam-library/", _NONE, "pictures for a Steam library, read by no game code until the launcher of #7043 (ARC-UI-7042)"),
+    ("assets/readme/", _NONE, "pictures of the README, read by no game code (ARC-DEV-7056)"),
     ("tools/research/", _NONE, "research probes"), ("tools/hd_pack/", _NONE, "HD pack tool"),
     ("tools/hd-interface-import/", _NONE, "HD import tool"), ("tools/hd_font/", _NONE, "font tool"),
     ("tools/font_pilot/", _NONE, "font trial tool"),
