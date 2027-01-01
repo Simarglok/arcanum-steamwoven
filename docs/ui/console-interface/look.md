@@ -294,7 +294,7 @@ What makes the second theme one for a dark room. Relative luminance in hundredth
 | Plate in focus | 42.3 | 6.0 |
 | Frame of the focus | 44.4 | 31.4 |
 | Chosen tab | 3.4 | 1.4 |
-| Lit lamp of the experience | 46.0 | 28.3 |
+| Lit lamp of the experience | 46.0 | 28.2 |
 | Lit lamp of a point | 40.5 | 25.1 |
 | Sign of a button | 35.2 | 2.0 |
 | Mark of the chosen answer | 25.9 | 23.2 |
