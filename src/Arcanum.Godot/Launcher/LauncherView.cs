@@ -175,10 +175,11 @@ public partial class LauncherView : Control
     private void DrawDetails(LauncherPicture picture)
     {
         var (page, state, work, focus) = (picture.Page, picture.State, picture.Work, picture.Focus);
-        var flat = _look.Box(LauncherLook.Plate, LauncherLook.Border);
-        _panel.AddThemeStyleboxOverride("panel", _look.Part("panel", margin: flat.BorderWidthTop + _look.Frame) ?? flat);
+        _look.DressPanel(_panel);
         _look.Dress(_details);
-        LauncherLook.Margins(_rightMargins, _look.Px(34) - _look.Frame, _look.Px(28) - _look.Frame);
+        var (left, top, right) = _look.Inside(34, 28);
+        LauncherLook.Margins(_rightMargins, left, top);
+        _rightMargins.AddThemeConstantOverride("margin_right", (int)Math.Round(right));
         LauncherLook.Margins(_choiceMargins, _look.Px(4), _look.Px(8));
         _right.AddThemeConstantOverride("separation", (int)_look.Px(20));
         void Say(Label label, string text, float size, Color colour, bool heavy = false, string? ink = null) { (label.Text, label.Visible) = (LauncherRow.Breaking(text), text.Length > 0); _look.Dress(label, size, colour, heavy, ink); }

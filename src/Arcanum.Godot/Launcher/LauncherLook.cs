@@ -90,8 +90,25 @@ internal sealed record LauncherLook(float Scale, float Text, bool Television = f
         return _dressed[(kind, state, over, size, margin)] = box;
     }
 
-    /// <summary>How much thicker the frame of the panel is than its flat line, in pixels: what lies in it begins behind the frame, and its own margins are as much smaller.</summary>
-    public float Frame => Part("panel") is null ? 0 : Px(10);
+    /// <summary>Dresses the panel. What is scrolled in it, and its bar, begin behind its frame and clear of its corners; the margins of what lies there are as much smaller (<see cref="Inside"/>), so nothing moves.</summary>
+    public void DressPanel(PanelContainer panel)
+    {
+        StyleBox flat = Box(Plate, Border), box = Part("panel") ?? flat;
+        if (box != flat) (box.ContentMarginLeft, box.ContentMarginTop, box.ContentMarginRight, box.ContentMarginBottom) = (Px(Behind.Left), Px(Behind.Top), Px(Behind.Right), Px(Behind.Top));
+        panel.AddThemeStyleboxOverride("panel", box);
+    }
+
+    private static readonly (float Left, float Top, float Right) Behind = (12, 18, 22);
+
+    /// <summary>The margins inside the panel, from its frame on.</summary>
+    /// <param name="side">That at its left and right.</param>
+    /// <param name="end">That above and below.</param>
+    public (float Left, float Top, float Right) Inside(float side, float end)
+    {
+        if (Part("panel") is null) return (Px(side), Px(end), Px(side));
+        var line = Box(Plate, Border).BorderWidthTop;
+        return (Px(side - Behind.Left) + line, Px(end - Behind.Top) + line, Px(side - Behind.Right) + line);
+    }
 
     /// <summary>The height of a part that stands in the middle of its place, in whole pixels: even or odd as its picture is, so that the middles of two of them meet.</summary>
     public int Tall(float units, int whole, LauncherPartSize size)

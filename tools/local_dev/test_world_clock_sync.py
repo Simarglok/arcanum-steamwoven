@@ -33,6 +33,8 @@ HOST_READS = {
     "AreaSchematicWindowView.cs": (2, PRESS),
     "AreaWorldMapArtView.cs": (5, "the world map's scroll, compass and drag repeat"),
     "TerrainCanvasHd.cs": (1, "the bounded wait of an HD switch, and how long it took"),
+    "LauncherKit.cs": (1, "when the launcher was asked for, for the log line of its first picture"),
+    "LauncherPanelPad.cs": (2, "the log line with the time of the launcher's first picture"),
     "LauncherStartHold.cs": (2, "how long a start waits for the held key or button that opens the launcher"),
     "StartupCover.cs": (1, "start-up times in the log"),
     "TerrainViewerAreaCombatHud.cs": (1, "the blink of the combat bar's lights"),

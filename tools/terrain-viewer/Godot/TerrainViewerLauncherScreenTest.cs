@@ -528,7 +528,7 @@ public partial class ViewerToolsApp
     private static float LetterHeight(Font of)
     {
         var text = TextServerManager.GetPrimaryInterface();
-        var font = of.GetRids()[0];
+        var font = of.GetRid();
         var size = new Vector2I(100, 0);
         float Edge(char letter, bool bottom)
         {

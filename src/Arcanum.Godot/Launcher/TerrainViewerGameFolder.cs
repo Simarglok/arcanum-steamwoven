@@ -84,6 +84,7 @@ public partial class TerrainViewerApp
         {
             var read = LauncherSettingsRead();
             ApplyStoredWindowMode(read.Settings.Display);
+            if (requested || read.Settings.GameRoot is null || read.Settings.ShowAtStart) MakeLauncherKit();
             var startup = GameFolderStartup.Resolve(read.Settings, GameMachine());
             if (startup.StoredCheck is { } stored) PrintGameFolder("stored", stored);
             foreach (var check in startup.Detection?.Checked ?? []) PrintGameFolder("candidate", check);
@@ -132,15 +133,23 @@ public partial class TerrainViewerApp
     /// <summary>Where this machine keeps installed games.</summary>
     private GameFolderPlatform GameMachine() => _launcherPlatformForSelfTest ?? GameFolderPlatform.Current();
 
+    /// <summary>Begins to make the parts the launcher is drawn with, as soon as it is known that it opens: a worker makes them while the game folder is looked at and the screen is built.</summary>
+    private LauncherKit MakeLauncherKit()
+    {
+        if (_launcherKit is { } begun) return begun;
+        ReloadGameSettings();
+        return _launcherKit = LauncherLook.Ahead(GetWindow().Size, PadLook.Of(_gameSettings.PadPreferences));
+    }
+
+    private LauncherKit? _launcherKit;
+
     private void OpenLauncher(LauncherScreen screen)
     {
         _launcher = screen;
         screen.SetWindowMode(_launcherSettings.Display.WindowMode, _launcherSettings.Display.Kind); // F11 works before the screen opens too
         if (_launcherPanel is null)
         {
-            // The parts it is drawn with are made while the rest of it is built.
-            var kit = LauncherLook.Ahead(GetWindow().Size, PadLook.Of(_gameSettings.PadPreferences));
-            _launcherPanel = new LauncherPanel { Kit = kit, OnLinux = GameMachine().Kind == GameFolderPlatformKind.Linux, Pad = () => _pad.Controllers is { Device: Arcanum.Input.ActiveDevice.Pad } pad ? pad.PadFamily : null }; AddChild(_launcherPanel);
+            _launcherPanel = new LauncherPanel { Kit = MakeLauncherKit(), OnLinux = GameMachine().Kind == GameFolderPlatformKind.Linux, Pad = () => _pad.Controllers is { Device: Arcanum.Input.ActiveDevice.Pad } pad ? pad.PadFamily : null }; AddChild(_launcherPanel);
             _launcherPanel.CandidateRequested += index => LauncherChange(launcher => launcher.UseCandidate(index));
             _launcherPanel.FolderChosen += path => LauncherChange(launcher =>
             {

@@ -152,6 +152,7 @@ public partial class ViewerToolsApp
         Has(Tab(LauncherPage.Game), "a page", "", "edge");
         await stage.Press(JoyButton.DpadDown);
         Has(view.Row(new(LauncherSpot.Play))!, "Play", "plate", "plate held");
+        // frames: each turn is one press, at most one for each row
         for (var up = 0; up < 3 && stage.Focus is not { Spot: LauncherSpot.Tab }; up++) await stage.Press(JoyButton.DpadUp);
         Has(Tab(LauncherPage.Play), "a page in focus", "focus", "focus");
         panel.Open(LauncherPage.Screen); await stage.Frames();
@@ -192,6 +193,9 @@ public partial class ViewerToolsApp
         panel.Look = new(1.5); panel.Open(LauncherPage.Screen); await stage.Frames(4);
         foreach (var scroll in new[] { view._list, view._details })
             require(PartsOf(scroll.GetVScrollBar().GetThemeStylebox("scroll")) == "scroll" && PartsOf(scroll.GetVScrollBar().GetThemeStylebox("grabber")) == "thumb", $"{theme}: {scroll.Name} has its bar");
+        var (frame, moved) = (((Control)view.FindChild("DetailsPanel", true, false)).GetGlobalRect(), view._details.GetGlobalRect());
+        var unit = Math.Min(stage.Window.Size.X / 1728f, stage.Window.Size.Y / 1080f);
+        require(frame.GrowIndividual(-11 * unit, -17 * unit, -21 * unit, -17 * unit).Encloses(moved), $"{theme}: what is scrolled lies behind the frame and clear of its corners: {moved} in {frame}");
         panel.Look = PadLook.Usual; panel.Open(LauncherPage.Play); await stage.Frames(4);
     }
 
