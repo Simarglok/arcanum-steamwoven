@@ -2,6 +2,8 @@
 using Arcanum.Session;
 using Arcanum.Simulation;
 using Arcanum.Simulation.Ai;
+using Arcanum.Simulation.Clock;
+using Arcanum.Simulation.Goals;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Navigation;
 
@@ -112,6 +114,7 @@ public sealed partial class AreaAiHost
         var jumps = timing is { Vault: not null, VaultEntry: not null } && WindowBetween(from, next, id);
         if (jumps) { duration = timing!.Vault!.Value; if (!_followers.ContainsKey(id)) _jumpers.Add(id); }
         var ms = (int)Int128.Clamp(duration.Value.Numerator * 1000 / duration.Value.Denominator, 1, 10_000);
+        if (_followers.ContainsKey(id)) _bodyLate[id] = Math.Max(_scene.Shared.Followers!.StepRest(id) - (int)_frameLengthMs, 0);
         // ARC-MAGIC-5460: a follower's step StepBlocked let onto a new piece (Original) is given to its walk as it is, since a goal it plans itself onto a piece is refused.
         if (_followers.ContainsKey(id)) { if (_scene.Shared.Followers!.Step(id, next, running, sneaking, passesCritters || PieceOnStep(from, next))) _startedStep = id; else Trace(id).Step = $"walk refused the step to {next.X},{next.Y}"; }
         else { ms = Movers.Step(id, npc.Row.Key, npc.Origin, next, _nowMs, ms, running, sneaking: sneaking, mapOffset: npc.MapOffset, frameMs: jumps ? timing!.VaultFrameMs : timing?.FrameMs(gait) ?? 0,
@@ -121,5 +124,19 @@ public sealed partial class AreaAiHost
         if (_startedStep == id && ShownAnimation(id) == AiExecutorRules.ConcealedAnimation) ShowArt(id, 0, 0);
         _notices.Add(new(AreaAiNoticeKind.Step, id, null));
         return ms;
+    }
+
+    // By how many milliseconds the step each companion was last given ends after the run's own wait: it was given while the body still ended another step. The body's clock is at least a frame behind the goals', which the number leaves out.
+    private readonly Dictionary<string, int> _bodyLate = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// A companion's walk run comes to the centre of its tile only with the body: 0 when the run may go on from there, else the milliseconds it waits. The frame steps the goals before it drives the companions, so the body is walked to the
+    /// end of its step here (<see cref="IAreaAiFollowers.EndStep"/>); it may slip there, which ends the run.
+    /// </summary>
+    private long BodyBehind(GoalRun run, FrameClocks clocks)
+    {
+        if (!_followers.ContainsKey(run.Owner) || run.Top is not { Goal: GoalType.AttemptMove or GoalType.MeleeApproach or GoalType.RangedApproach, PathIndex: > 0 }) return 0;
+        if (_bodyLate.Remove(run.Owner, out var late) && late > 0) return late;
+        return _scene.Shared.Followers?.EndStep(run.Owner) == false ? NextFrameDelay(clocks) : 0;
     }
 }

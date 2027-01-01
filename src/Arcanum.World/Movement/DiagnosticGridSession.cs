@@ -229,6 +229,12 @@ public sealed class AreaGridSession : IGridSession
         return true;
     }
 
+    /// <summary>The settled actor takes a next step from the very time it reached its centre: an advance closes its end for further input, this opens it again. Nothing else of the actor changes but the counters, which start again as for a new session.</summary>
+    public void Reopen()
+    {
+        if (State is { Phase: MovementPhase.Settled, IsClosed: true }) State = MovementState.CreateSettled(State.Binding, State.CommittedCell, State.Time, State.Facing, State.Limits);
+    }
+
     /// <summary>
     /// ARC-COMBAT-5524 (Steamwoven's fast walk): the settled actor takes the step to the adjacent <paramref name="to"/> at once: the same admission as a timed step (terrain, occupants, the step charge with its trap check), then it
     /// stands on the cell facing that way, no time passed. The answer holds the step's evidence, as an advance that started it would, for the host's notices; null when the actor is not settled, the cells are not neighbours or the
