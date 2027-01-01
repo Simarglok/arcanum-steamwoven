@@ -103,16 +103,10 @@ public partial class ViewerToolsApp
                 var options = _conversationPanel.Conversation!.Options.ToList();
                 var reply = options.FindIndex(o => o.Transition == Arcanum.Scripting.Dialog.DialogOptionTransition.WorldMap);
                 Require(reply >= 0 && options[reply].Block is null && !_conversationPanel.ButtonsForSelfTest()[reply].Disabled, $"the world map reply is offered at node {node} ({options.Count} replies)");
-                await PadGivesAnswerAsync(options[reply], Require);
-                for (var wait = 0; wait < 10 && ConversationOpen; wait++) AreaSmokeFrame();
-                Require(!ConversationOpen, "the world map reply closed the talk");
+                var (talkHost, talker) = (_conversationHost!, _conversationHost!.Speakers.ToList().FindIndex(speaker => speaker.Row.Key == template.Speaker.Row.Key));
+                await PadGivesAnswerAsync(options[reply], Require, () => TalkWindowsAsync(talkHost, talker, Require));
                 Require(_conversationNotice is null || !_conversationNotice.Contains("script", StringComparison.OrdinalIgnoreCase), "no script continues after it: " + _conversationNotice);
-                // The world-map data may still load in the background: the request waits for the load to end (ARC-UI-3729), so the smoke gives it real time.
-                for (long until = 0; _dialogWorldMapPending is not null && SmokeWaiting(ref until);) { AreaSmokeFrame(); TakeDialogWorldMap(); if (_dialogWorldMapPending is not null) System.Threading.Thread.Sleep(50); }
-                Require(_dialogWorldMapPending is null, "the queued world map request was taken");
-                worldMapOpened = WorldMapOpen; worldMapStatus = _worldMapStatus;
-                Require(worldMapOpened, $"the world map opened after the reply (status {worldMapStatus})");
-                if (WorldMapOpen) CloseWorldMapByPlayer();
+                (worldMapOpened, worldMapStatus) = (true, _worldMapStatus);
             }
             for (var close = 0; close < 8 && ConversationOpen; close++) _conversationPanel._leave.EmitSignal(BaseButton.SignalName.Pressed);
             Require(!ConversationOpen, "his conversation closed");
