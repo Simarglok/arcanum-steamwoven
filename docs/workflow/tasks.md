@@ -662,6 +662,7 @@ committed files. Do not copy the game or the full vault into each worktree.
   image to the coordinator for a decision card. The images contain original
   art, so they are posted in the thread and kept local, never committed to git
   ([HD pack rule](hd-pack.md)); the PR text says which thread holds them.
+- A task of the gamepad's look starts in the [prototype](pad-prototype.md): when, and who does what (owner decision 2027-01-01).
 - **Image archive** (owner rule 2026-11-25, ARC-DEV-3277): every image a task
   makes or uses as evidence (raw Codex outputs, collages, masters, composites,
   screenshots, sheets) is saved to `local/steamwoven-ui/archive/<TASK>/` **of the

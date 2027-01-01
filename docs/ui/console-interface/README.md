@@ -10,7 +10,8 @@ and work without a setting as soon as a pad is in hand; what each does is in [th
 | [Rules](rules.md) | Numbers for text, contrast, safe areas, wheels, focus, prompts, holds and chords | [#6418](https://github.com/Simarglok/arcanum-steamwoven/issues/6418) |
 | [Screens](screens.md) | Every screen, HUD part and world action of ours: its limits, the original's rules it depends on, keep, adapt or replace | [#6418](https://github.com/Simarglok/arcanum-steamwoven/issues/6418) |
 | [Concepts](concepts.md) | Three concepts of the whole interface as grey layouts to open in a browser, compared, one recommended | [#6419](https://github.com/Simarglok/arcanum-steamwoven/issues/6419) |
-| [Prototype](prototype.md) | The chosen concept as a page to play with a pad, the map of transitions, two ways for trade, the tests | [#6431](https://github.com/Simarglok/arcanum-steamwoven/issues/6431) |
+| [Grey prototype](prototype.md) | The chosen concept as a page to play with a pad, the map of transitions, two ways for trade, the tests | [#6431](https://github.com/Simarglok/arcanum-steamwoven/issues/6431) |
+| [Prototype for look and handling](pad-prototype.md) | The working tool: a page where styles and new elements are tried, compared and felt with a pad before the game gets them; how to add a style, an element, a scene | [#7081](https://github.com/Simarglok/arcanum-steamwoven/issues/7081) |
 | [In the game](game-plan.md) | The accepted prototype against the code: what the game has, what is missing, which side gives way, the chances shown, the shape of the code, the issues in order | [#6577](https://github.com/Simarglok/arcanum-steamwoven/issues/6577) |
 | [Look](look.md) | The two themes (brass and dark wood, and for the night thin brass on dark glass), the kit of parts that draws them, how it works in the game, contrast and brightness measured, the setting with Auto, the issues | [#6629](https://github.com/Simarglok/arcanum-steamwoven/issues/6629) |
 | [Marks of a fight](fight-marks.md) | What lies on the ground in a turn: the model, the table of styles, their motion, the order of drawing, how they blend with the ground, the setting | [#7072](https://github.com/Simarglok/arcanum-steamwoven/issues/7072) |
@@ -21,6 +22,7 @@ and work without a setting as soon as a pad is in hand; what each does is in [th
 
 Owner decisions:
 
+- The prototype comes first, always: a new page, element, look or change is made in the [prototype](pad-prototype.md) and looked at by the owner there, and only then a task carries it into the game ([workflow](../../workflow/pad-prototype.md), 2027-01-01).
 - The gamepad is whole in every rule mode, with HD on and off.
 - Its elements are our own new work, kept in the repository and not derived from the original's art.
 - Mouse and keyboard keep the original's interface ([KM-01](../../requirements/original-keyboard-mouse.md)).

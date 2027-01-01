@@ -117,6 +117,7 @@ TRIGGERS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("tools/load_scenario/", _NONE, "frame time comparison of two commits"),
     ("tools/steamwoven_ui/", _NONE, "Steamwoven kit tools"),
     ("tools/pad_kit/", _NONE, "the tool that draws the gamepad's kit"),
+    ("tools/pad_prototype/", _NONE, "the page for the gamepad's look and handling, read by no game code (ARC-DEV-7081)"),
     ("tools/original-oracle/", _NONE, "oracle"), ("tools/terrain-inspect/", _NONE, "inspect tool"), ("tools/il-compare/", _NONE, "comparison of compiled code"), ("tools/input/", _NONE, "input evidence summary"),
     ("tools/local_dev/*", _NONE, "launcher tooling"), ("tools/menubar/", _NONE, "queue menu-bar app (ARC-DEV-1344)"),
     ("tools/docs_check.py", _NONE, "documentation check"), ("tools/reconstruction_names.json", _NONE, "list of the documentation check and a root test"), ("*.uid", _NONE, "Godot ids"),

@@ -1,4 +1,4 @@
-// Tests of the prototype (ARC-GPAD-6431): node docs/ui/console-interface/prototype/check.mjs [--only NAME] [--pictures FOLDER]
+// Tests of the prototype (ARC-GPAD-6431): node tools/pad_prototype/grey/check.mjs [--only NAME] [--pictures FOLDER]
 //
 //   measure  every screen: text sizes, contrast, safe area, touch sizes against docs/ui/console-interface/rules.md
 //   focus    every screen: the D-pad reaches each element, B leads back to the world, nothing is without a focus
@@ -13,7 +13,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { launch } from './browser.mjs';
+import { launch } from '../browser.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PAGE = pathToFileURL(join(here, 'prototype.html')).href;

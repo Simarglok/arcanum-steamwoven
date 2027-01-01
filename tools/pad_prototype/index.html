@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Prototype of the gamepad's interface</title>
+<style>
+@font-face { font-family: Book; src: url('../../assets/fonts/alegreya/Alegreya[wght].ttf'); font-weight: 100 900; }
+:root { --gold: #f2d28a; --lit: #ffe9b3; --brass: #a8722a; --cream: #f8ebcf; --dim: #beb8a7; --page: #17100b; --panel: #21150d; --chip: #2c1c11; --on: #f2d28a; --onInk: #1e0f07; --hair: #5a3d1c; }
+:root.glass { --gold: #8ecbf0; --lit: #d9eefa; --brass: #926537; --page: #0b1113; --panel: #0f191d; --chip: #15242a; --on: #8ecbf0; --onInk: #08151c; --hair: #33484f; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; background: var(--page); color: var(--cream); font: 500 16px/1.25 Book, Georgia, serif; overflow: hidden; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; }
+:focus-visible { outline: 2px solid var(--lit); outline-offset: 1px; }
+body { display: grid; grid-template-columns: 384px minmax(0, 1fr); }
+#list { background: var(--panel); border-right: 1px solid var(--hair); overflow: auto; padding: 14px 16px 12px; display: flex; flex-direction: column; gap: 10px; }
+#plain { border: 1px solid var(--brass); border-radius: 3px; padding: 6px 9px 7px; color: var(--lit); font-size: 15px; } #plain[hidden] { display: none; }
+h1 { font-size: 25px; font-weight: 700; line-height: 1; }
+.pair { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 4px 8px; }
+.pair > span { color: var(--dim); font-size: 15px; }
+.pair[hidden] { display: none; }
+.run { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { background: var(--chip); border: 1px solid var(--hair); border-radius: 3px; padding: 3px 9px 4px; font-size: 15px; line-height: 1.2; text-align: left; flex: 1 1 auto; }
+#sets .chip { flex-basis: 40%; }
+.chip b { font-weight: 700; color: var(--dim); margin-right: 5px; }
+.chip:hover { border-color: var(--gold); }
+.chip[aria-pressed=true] { background: var(--on); border-color: var(--on); color: var(--onInk); font-weight: 650; }
+.chip[aria-pressed=true] b { color: inherit; }
+.row { border-top: 1px solid var(--hair); padding-top: 7px; }
+.row header { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; min-height: 24px; }
+.row .name { font-size: 17.5px; font-weight: 680; padding: 0; margin-right: auto; border-bottom: 2px solid transparent; line-height: 1.15; }
+.row .name:hover { color: var(--gold); }
+.row.focus .name { border-color: var(--gold); color: var(--gold); }
+.abc { display: flex; gap: 3px; }
+.abc .chip { padding: 1px 7px 2px; font-size: 14px; flex: none; }
+.abc[hidden] { display: none; }
+#answer { margin-top: auto; position: sticky; bottom: -12px; margin-bottom: -12px; padding-bottom: 12px; background: var(--panel); border-top: 1px solid var(--hair); padding-top: 9px; display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+#answer p { grid-column: 1 / -1; color: var(--dim); font-size: 15px; }
+#line { min-width: 0; background: #0006; border: 1px solid var(--hair); border-radius: 3px; padding: 5px 8px; font-size: 15px; }
+.go { background: var(--chip); border: 1px solid var(--brass); border-radius: 3px; padding: 4px 12px 5px; font-size: 15px; font-weight: 620; white-space: nowrap; }
+.go:hover { border-color: var(--gold); }
+.go[aria-pressed=true] { background: var(--on); border-color: var(--on); color: var(--onInk); }
+main { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; }
+#room { display: grid; place-items: center; min-height: 0; min-width: 0; overflow: hidden; }
+#stage { display: block; cursor: crosshair; touch-action: none; }
+#bar { padding: 8px 14px 10px; display: grid; gap: 7px; border-top: 1px solid var(--hair); background: var(--panel); }
+#bar .tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+#what { margin-left: 8px; font-weight: 640; font-size: 17px; color: var(--cream); min-width: 210px; }
+#rate { margin-left: auto; color: var(--dim); font-size: 14px; font-variant-numeric: tabular-nums; }
+#time { display: block; width: 100%; height: 22px; cursor: pointer; touch-action: none; }
+#help { color: var(--dim); font-size: 15px; }
+#help b { color: var(--cream); font-weight: 650; }
+.hand .only-loop, body:not(.hand) .only-hand { display: none !important; }
+.go:disabled { opacity: .45; cursor: default; }
+body.whole { grid-template-columns: minmax(0, 1fr); } body.whole #list, body.whole #bar { display: none; }
+#back { display: none; position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); opacity: .9; }
+body.whole.idle #back { opacity: 0; } body.whole #back { display: block; }
+#round { position: fixed; right: 10px; bottom: 5px; color: var(--dim); font-size: 13px; pointer-events: none; } body.whole.idle #round { opacity: 0; }
+#help { padding-right: 64px; }
+#bad { position: fixed; inset: 0; display: grid; place-items: center; background: var(--page); font-size: 20px; } #bad[hidden] { display: none; }
+@media (max-width: 1100px) { body { grid-template-columns: 318px minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<section id="list" aria-label="Styles">
+  <h1 id="title"></h1>
+  <p id="plain" hidden></p>
+  <div class="pair"><span>Scene</span><div class="run" id="scenes"></div><span>Set</span><div class="run" id="sets"></div><span>Theme</span><div class="run" id="themes"></div><span>Motion</span><div class="run" id="motions"></div></div>
+  <div class="pair" id="sizes" hidden><span>Text</span><div class="run" id="texts"></div><span>Screen</span><div class="run" id="screens"></div></div>
+  <div id="rows" style="display:grid;gap:8px"></div>
+  <div id="answer"><p>Your choice as one line. Copy it and send it as the answer.</p><input id="line" spellcheck="false" aria-label="The choice as one line"><button class="go" id="copy">Copy</button></div>
+</section>
+<main>
+  <div id="room"><canvas id="stage" aria-label="The scene"></canvas></div>
+  <div id="bar">
+    <div class="tools">
+      <button class="go" id="mode-loop">Example</button><button class="go" id="mode-hand">Free hand</button>
+      <span class="only-loop" style="display:contents"><button class="go only-loop" id="play">Pause</button><button class="go only-loop" id="again">Whole turn</button><button class="go only-loop" id="speed">Speed 1</button></span>
+      <span class="only-hand run" id="commands" style="flex-wrap:nowrap"></span>
+      <button class="go" id="keep">Keep to compare</button><button class="go" id="kept" disabled>Hold: the kept one</button>
+      <button class="go" id="whole">Full screen</button>
+      <span id="what"></span><span id="rate"></span>
+    </div>
+    <canvas id="time" class="only-loop" aria-label="Time of the example"></canvas>
+    <p id="help"></p>
+  </div>
+</main>
+<button class="go" id="back">Back to the list (F)</button>
+<small id="round"></small>
+<div id="bad" hidden></div>
+<script src="library/registry.js"></script>
+<script src="library/kit.data.js"></script>
+<script src="library/colours.js"></script>
+<script src="library/ui.js"></script>
+<script src="library/pages.js"></script>
+<!-- the scenes: how to add one is in docs/ui/console-interface/pad-prototype.md -->
+<script src="scenes.js"></script>
+<script src="library/page.js"></script>
+</body>
+</html>

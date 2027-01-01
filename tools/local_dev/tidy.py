@@ -36,9 +36,10 @@ REGENERABLE_PATHS = {
     "local/original-oracle/venv": "./arcanum oracle ... (tools/original-oracle/oracle.py rebuilds it from its lock)",
     "local/hd-font/venv": "python3 tools/hd_font/hd_font.py ... (rebuilds it from its lock)",
     "local/ffmpeg": "./arcanum run --kind dotnet -- python3 -B tools/local_dev/ffmpeg_build.py build (from its pinned archives)",
+    "local/pad-prototype": "./arcanum pad-prototype (copies from the image archive)",
 }
 # The file that shows a REGENERABLE_PATHS folder is the tool's own; a virtual environment has pyvenv.cfg.
-MARKERS = {"local/ffmpeg": "made-by-ffmpeg_build.txt"}
+MARKERS = {"local/ffmpeg": "made-by-ffmpeg_build.txt", "local/pad-prototype": "made-by-pad_prototype.txt"}
 CACHE_NAMES = {"__pycache__": "python bytecode (recreated by any python run)", ".pytest_cache": "pytest cache"}
 SETTINGS = ".claude/settings.json"
 
