@@ -254,22 +254,17 @@ the cost.
 
 ### Review model
 
-Owner decision 2026-12-12 (ARC-DEV-4576), amending the one of 2026-10-29
-(ARC-DEV-057, token audit of 2026-10-29, item 4); since the owner decision of
-2026-12-22 (ARC-DEV-5348) Claude Opus effort `low` replaces Claude Sonnet:
+Every independent review and re-review runs on Claude Opus until the owner says otherwise
+([owner decision 2026-12-26](../architecture/decisions.md)):
 
-- The independent review runs on Codex, model `gpt-6.3-astra`, effort `medium`, as
-  an Orca [review worker](orca.md#review-worker).
-- A diff over about 800 changed lines, or one that changes original-game
-  mechanics, the save schema or threading, is reviewed on Claude Opus effort
-  `medium`, never on Codex or at `low`.
-- Codex is not used when less than 20 % of its weekly limit remains (more than
-  80 % used) or the usage is unknown (a status other than `ok`, no weekly value
-  or a failed check): the review then runs on Claude Opus effort
-  `low`.
-- A session without Orca reviews with the `arc-reviewer` subagent, whose
-  definition sets Opus effort `low`; for the big or risky cases above the call
-  passes `effort: medium`, which overrides the definition.
+- Effort `low`; effort `medium` for a diff over about 800 changed lines, or one that changes original-game
+  mechanics, the save schema or threading.
+- In Orca it is a [review worker](orca.md#review-worker). A session without Orca uses the `arc-reviewer` subagent, whose
+  definition sets Opus effort `low`; for the big or risky cases the call passes `effort: medium`, which overrides the
+  definition.
+- **The way back**, when the owner says that Codex reviews start again: `gpt-6.3-astra` effort `medium` for a diff that is
+  neither big nor risky, while the Codex `status` is `ok` and at most 80 % of its weekly limit is used
+  ([usage check](orca.md#starting-workers)); every other review stays as above.
 - Readings of the original executable stay on Opus, effort `medium`.
   `arc-exe-reader` sets no effort and takes the caller's, so a session at `low`
   passes `effort: medium` in the call.
@@ -289,7 +284,7 @@ not stated elsewhere; the others are
 - **Model.** Claude Opus effort `low` by default (owner decision 2026-12-22,
   ARC-DEV-5348; before it Claude Sonnet). Opus effort `medium`, the model's own
   default, for reading the original executable, executable audits and big or
-  risky reviews (thresholds, and the Codex review worker, in the
+  risky reviews (thresholds in the
   [review model](#review-model)). Any other task that needs more gets `medium` or
   `high`: the coordinator picks the level for the task when it starts the worker.
   Owner decision 2026-12-25, word for word: "Где надо смело запускай Opus 5.6 с
@@ -695,6 +690,9 @@ committed files. Do not copy the game or the full vault into each worktree.
 
 ### Delivery checks
 
+Which check a change needs, its command and how to read its result: the skill
+[`arc-checks`](../../.claude/skills/arc-checks/SKILL.md).
+
 - Run the task's checks and all
   [root checks](../../AGENTS.md#implementation-and-evidence) (a docs-only change:
   only `docs_check.py`), those that [run on GitHub](toolchain.md#tests-on-github-arc-dev-5855) there,
@@ -787,9 +785,12 @@ one full run of the checks, one [merge turn](#merge-turn) and one PR. HD interfa
   runs), a trial group of eight included, without asking the owner again.
 
 **Each task** keeps its issue, code, worker, branch, tests and independent review, and follows
-"one result, at most three components" for itself. It runs only the build and its own tests, and shows a visible
+"one result, at most three components" for itself. It runs only the build and its own tests (with the data classes and smoke stages that read what it changed), and shows a visible
 change as always. It ends when its branch is pushed, reviewed and, where the owner must choose a look, accepted.
 It opens no PR and takes no merge turn; it is not done until the joined PR has merged.
+
+The steps of such a task are the skill [`arc-group-finish`](../../.claude/skills/arc-group-finish/SKILL.md), those of a task
+that merges alone [`arc-finish`](../../.claude/skills/arc-finish/SKILL.md).
 
 **Before it reports**, each task reads two results of its own last pushed head and repairs what they show: GitHub's run
 (`./arcanum smoke github-tests`) and the structure check, which `verify-pr` would otherwise run first on the joined head:

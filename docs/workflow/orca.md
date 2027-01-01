@@ -98,8 +98,8 @@ took the request. This is the standing request for Orca workers that the
 | Session | Where | Does |
 | --- | --- | --- |
 | Coordinator: the session the owner started | its workspace | Takes requests, creates issues, starts workers, answers or forwards their questions, reports results. It changes no code itself |
-| Task worker: one per code | child workspace | The whole task, `/arc-task` to `/arc-finish`, its own PR and merge ([groups and joined stacks](#groups-and-joined-stacks): one worker does these for all) |
-| Review worker: one per task | child workspace of the task | The independent review, as [`arc-reviewer`](../../.claude/agents/arc-reviewer.md) describes it, on [Codex or Claude](#review-worker); changes nothing |
+| Task worker: one per code | child workspace | The whole task, `/arc-task` to `/arc-finish`, its own PR and merge ([groups and joined stacks](#groups-and-joined-stacks): `/arc-group-finish`, and one worker merges for all) |
+| Review worker: one per task | child workspace of the task | The independent review, as [`arc-reviewer`](../../.claude/agents/arc-reviewer.md) describes it, on [Claude](#review-worker); changes nothing |
 
 - Which session this is: a prompt with Task and Dispatch IDs makes a worker,
   which follows that preamble; a prompt that names it a handoff session makes one
@@ -216,12 +216,11 @@ The agent and model follow the [review model](tasks.md#review-model):
 | Case | `worker-start` options |
 | --- | --- |
 | Diff over about 800 changed lines, or original-game mechanics, save schema or threading | `--agent claude --model opus --effort medium` |
-| Any other diff, Codex `status` `ok` and a `weekly` value of at most 80 | `--agent codex --model gpt-6.3-astra --effort medium` |
-| Any other diff, Codex `weekly` above 80 or absent, `status` not `ok` or the check failed | `--agent claude --model opus --effort low` |
+| Any other diff | `--agent claude --model opus --effort low` |
 
-Before every start and every re-review, run the usage check above (Codex only) and
-find the row for the current diff again. When the row now names another agent,
-model or effort (Codex over its limit, or fixes that made the diff big or risky),
+No review runs on Codex until the owner says so ([the way back](tasks.md#review-model)).
+Before every re-review find the row for the current diff again. When the row now names
+another effort (fixes that made the diff big or risky),
 release the old worker (`orca orchestration worker-release --dispatch ID`) and
 start a new one with that row's options for the re-review.
 
@@ -230,14 +229,13 @@ run-create` or `run-use`.** Its review then joins the coordinator's Run, where
 the coordinator's sweep (Cleanup, Release) finds and releases it. A review
 started after its own `run-create` lives in a separate Run that nobody sweeps
 (ARC-DEV-5110: lane-a-2633 and lane-e-2184 did it, their reviews stayed
-`succeeded/retained` after their workspaces were removed). After the usage
-check, start it directly with `worker-start` (model options above; Codex example
-below), with no `run-create` or `run-use` before it:
+`succeeded/retained` after their workspaces were removed). Start it directly with
+`worker-start` (options above), with no `run-create` or `run-use` before it:
 
 ```text
 orca orchestration worker-start --environment local --spec-file FILE \
   --task-title "ARC-TYPE-N review" --worktree new-child --name arc-type-n-slug-review \
-  --base-branch arc-type-n-slug --agent codex --model gpt-6.3-astra --effort medium \
+  --base-branch arc-type-n-slug --agent claude --model opus --effort low \
   --json
 ```
 
@@ -248,8 +246,8 @@ and the review worker still `succeeded/live/retained` after `worker_done`; Orca
 does not close it on its own. `orca orchestration send` still reaches it for a
 re-review. It is released after the review (the Release bullet).
 
-Codex has no Claude subagents and may have no network without an approval, so its
-spec says, besides the worktree and the issue:
+Its spec says, besides the worktree and the issue (a Codex worker has no Claude subagents
+and may have no network without an approval, so the spec holds all it needs):
 
 - read `.claude/agents/arc-reviewer.md` and follow it as its instructions;
 - change nothing;
@@ -639,7 +637,7 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
   Machine local snapshots hold the data; thinning them is the owner's call.
 - **Release.** Orca releases no worker on its own here (`keepOpenByDefault`).
   A task worker releases its review worker after the review report and any
-  re-review: `orca orchestration worker-release --dispatch <review dispatch>`, and
+  re-review (in a [group or joined stack](#groups-and-joined-stacks) after the joined PR has merged, since a repair goes back to the same reviewer): `orca orchestration worker-release --dispatch <review dispatch>`, and
   names the result in its report. The coordinator, after taking and relaying a task
   worker's report, releases that worker the same way, so the rule "Delete released
   orchestration worker workspaces" can apply; the owner reads the chat until then.
