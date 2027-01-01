@@ -129,6 +129,7 @@ public partial class ViewerToolsApp
             for (long until = 0; _mapHandoff is not null && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             TickSceneSound();
             if (_mapHandoff is not null || !ReferenceEquals(session, _areaSession) || CurrentSoundSector() != Sector(to)) throw TeleportMusicFail($"{where}: stands in {CurrentSoundSector()}, asked for {Sector(to)}");
+            if (session.QueryActor().Cell is var stands && (stands.X, stands.Y) != ((int)to.X, (int)to.Y)) throw TeleportMusicFail($"{where}: the portal set the hero on {stands}, not on ({to.X},{to.Y})");
         }
 
         void RequireKept(string where)

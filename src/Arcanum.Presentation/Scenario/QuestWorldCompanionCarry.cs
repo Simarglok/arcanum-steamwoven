@@ -84,9 +84,9 @@ public sealed partial class QuestWorld
 
     /// <summary>
     /// The hero's landing on the start map (the world map's journey, the teleport mode's pick, the debug teleport), as the viewer's <c>LandWorldMap</c> takes it from the start map shown: the shared
-    /// <see cref="AreaMapChange.Land"/>, then the window around the landing's sector loaded over the same session with the followers stood on the cell it admits. This world is spent.
+    /// <see cref="AreaMapChange.Land"/>, then the window around the landing loaded over the same session with the hero and the followers stood on that tile; a debug teleport (<paramref name="debugTeleport"/>) names the sector alone, so they stand on the walkable tile nearest its middle. This world is spent.
     /// </summary>
-    public QuestWorld Land(TravelLocation landing)
+    public QuestWorld Land(TravelLocation landing, bool debugTeleport = false)
     {
         var start = WorldData.StartRuntime;
         if (MapNumber != start) throw new InvalidOperationException("QUEST_LANDING_OFF_THE_START_MAP_NOT_MODELLED");
@@ -94,7 +94,8 @@ public sealed partial class QuestWorld
         var landed = AreaMapChange.Land(Session, ChangeOfPlaceCaller.WorldMapLanding, AreaChangeOfPlace.LandingFlags, start, new(checked((int)landing.X), checked((int)landing.Y)), facing, Live,
             _ => { }, _ => { }, run => Note(new("change-of-place", "hero", run.Status.ToString())), (_, _) => ChangeOfPlaceReadiness.Failed);
         if (landed.Status != AreaMapChange.SubmitStatus.Completed) throw new InvalidOperationException("QUEST_LANDING_REFUSED " + landed.Refusal);
-        return Landed(landed, facing, default, new AreaSectorCoordinate(landing.X >> 6, landing.Y >> 6));
+        return debugTeleport ? Landed(landed, facing, default, new AreaSectorCoordinate(landing.X >> 6, landing.Y >> 6))
+            : Landed(landed, facing, new(checked((int)landing.X), checked((int)landing.Y)), null);
     }
 
     // A transfer to a place of this map outside the shown window, as the viewer's SubmitBeyondWindow takes it.
