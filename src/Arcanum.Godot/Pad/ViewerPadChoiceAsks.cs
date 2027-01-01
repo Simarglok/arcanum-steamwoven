@@ -176,6 +176,13 @@ internal sealed class ViewerPadChoiceAsks(ViewerScene scene, IViewerPadChoicePor
         _ => PadChoiceSide.Other,
     };
 
+    /// <summary>The act is a spell on the one creature or the hero himself, and whether it helps; null for anything else. What a thing casts is one too, and a bandage helps.</summary>
+    public bool? HelpsOne(ViewerPadChoiceOpen open, AreaObjectKey? key, (long X, long Y) hero, (long X, long Y) cell)
+    {
+        if (!Picks(open) || key is { } other && !client.IsSomebody(other) || Reach(open, hero, cell) is { Radius: > 0 } or { Wall: not null }) return null;
+        return Record(open) is { } record ? !record.Resist.Aggressive : client.ItemAim.Current is { } aim && client.ItemAim.Heals(aim) ? true : null;
+    }
+
     // By the record's own word; one without a word, such as a shape or a light, when it may be cast at the hero himself.
     private static bool Helps(SessionSpellRecord record, ulong mask) => record.Data.Info == Arcanum.Data.Magic.SpellInfo.Friendly || (mask & (SpellUiRules.CritterBit | SpellUiRules.NoSelfBit)) == SpellUiRules.CritterBit;
 

@@ -11,6 +11,8 @@ public sealed record PadFightPicture
     public PadFightReach? Reach { get; init; }
     public PadFightWay? Way { get; init; }
     public PadFightTarget? Target { get; init; }
+    /// <summary>The one receiver of a spell.</summary>
+    public PadFightSpell? Spell { get; init; }
     public PadFightArea? Area { get; init; }
     public PadFightLine? Line { get; init; }
     /// <summary>Who acts, and behind him who follows, as far as the hero sees them.</summary>
@@ -44,11 +46,25 @@ public sealed record PadFightWay(IReadOnlyList<CellCoord> Cells, int Paid, CellC
     public override int GetHashCode() => HashCode.Combine(Paid, Asked, Cells.Count);
 }
 
+/// <summary>What else is aimed at the target, so that its own style steps back.</summary>
+public enum PadFightAside { None, Action, Area }
+
 /// <summary>The creature or thing that is meant.</summary>
 /// <param name="Name">What the scene knows it by.</param>
 /// <param name="Foe">It is struck; else it is helped or used.</param>
 /// <param name="Chance">The chance of the blow as it is told; empty where none is.</param>
-public sealed record PadFightTarget(string Name, CellCoord Cell, bool Foe, string Chance = "");
+public sealed record PadFightTarget(string Name, CellCoord Cell, bool Foe, string Chance = "")
+{
+    /// <summary>The part of the body the blow is aimed at; the plate tells it, the marks only show that it changed.</summary>
+    public string Part { get; init; } = string.Empty;
+    public PadFightAside Aside { get; init; }
+}
+
+/// <summary>A spell on one creature.</summary>
+/// <param name="Name">What the scene knows the receiver by.</param>
+/// <param name="From">The cell of the one who casts; the receiver's own when he means himself.</param>
+/// <param name="Friend">It helps; else it harms.</param>
+public sealed record PadFightSpell(string Name, CellCoord Cell, CellCoord From, bool Friend);
 
 /// <summary>The area of a throw or a spell.</summary>
 /// <param name="Cells">The cells the rule takes.</param>

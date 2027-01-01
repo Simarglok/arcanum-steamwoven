@@ -292,6 +292,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     (long X, long Y)? IViewerPadWorldPort.ActorCell() => _areaSession is null ? null : ActorCell();
     int IViewerPadWorldPort.HeroFacing => _worldActor.State.Facing;
     TerrainRect? IViewerPadWorldPort.HeroBody => _readyActor?.Destination;
+    DecodedAreaFrame? IViewerPadWorldPort.PictureOf(AreaDrawCommand body) => body.Identity != TerrainCanvas.ActorSentinel && AreaFrames().TryGetValue(body.Frame, out var frame) ? frame : null;
     bool IViewerPadWorldPort.RingsTarget(AreaObjectKey key, bool hasPlace) => _hoverRing.MarksTarget(key, hasPlace);
     PadHeroMotion IViewerPadWorldPort.HeroMotion => _stickHeld ? PadHeroMotion.Steered : HeroWalking ? PadHeroMotion.Sent : PadHeroMotion.Stands;
     ObjectPressAnswer IViewerPadWorldPort.WouldDo(AreaObjectKey key, ObjectPressKeys keys) => _objectPress.WouldDo(key, keys);

@@ -17,6 +17,8 @@ internal interface IViewerPadWorldPort
     IAreaPickLive Pick { get; }
     IReadOnlyList<AreaDrawCommand>? AreaMovingCommands();
     byte AreaAlphaAt(AreaDrawCommand body, Transform2D transform, int x, int y);
+    /// <summary>The picture of a body as the map read it; null for one it does not hold, as the hero's own.</summary>
+    DecodedAreaFrame? PictureOf(AreaDrawCommand body);
     /// <summary>The pointer's pick takes the body: it is not taken, away or a faded wall.</summary>
     bool InPick(AreaDrawCommand body);
     bool AreaRoofHit(Vector2 screen);
@@ -187,6 +189,9 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
 
     /// <summary>The game's own rings are drawn at the hero when he is the target.</summary>
     internal bool HeroRinged => client.RingsTarget(TerrainCanvas.ActorSentinel, client.HeroBody is not null);
+
+    /// <summary>A place of the world's canvas as it is seen now, in units of 1920 × 1080.</summary>
+    internal (double X, double Y) Seen(Vector2 place) => Units(_transform * new Rect2(place, Vector2.Zero)) is var at ? (at.X, at.Y) : default;
 
     /// <summary>The ring around the middle of a cell.</summary>
     internal PadBox RingOn((long X, long Y) cell) => Ring(Middle(cell));

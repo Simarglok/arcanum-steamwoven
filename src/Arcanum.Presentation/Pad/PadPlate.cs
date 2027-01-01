@@ -72,6 +72,21 @@ public sealed class PadPlate
             && (side != PadPlateSide.Over || target.Y - box.Bottom <= MostOver) && !keep.Any(other => Meet(Around(box, around), other));
     }
 
+    /// <summary>The place of a plate with its edge at the end of a blade; null where the blade has no free side.</summary>
+    /// <param name="stands">The side it stood on, which it keeps while that is free.</param>
+    public static (PadBox Box, PadBladeSide Side)? AtBlade(double width, double height, PadBox target, IReadOnlyList<PadHilt> hilts, IReadOnlyList<PadBox> keep, PadBox free, PadBladeSide stands)
+    {
+        ArgumentNullException.ThrowIfNull(hilts);
+        foreach (var hilt in hilts.OrderBy(hilt => SideOf(hilt) == stands ? 0 : 1))
+        {
+            var box = new PadBox(hilt.Right ? hilt.X : hilt.X - width, hilt.Y - height / 2, width, height);
+            if (box.X >= free.X && box.Y >= free.Y && box.Right <= free.Right && box.Bottom <= free.Bottom && !Meet(box, target) && !keep.Any(other => Meet(box, other))) return (box, SideOf(hilt));
+        }
+        return null;
+
+        static PadBladeSide SideOf(PadHilt hilt) => hilt.Right ? PadBladeSide.Right : PadBladeSide.Left;
+    }
+
     internal static PadBox Around(PadBox box, double space) => new(box.X - space, box.Y - space, box.Width + 2 * space, box.Height + 2 * space);
 
     internal static bool Meet(PadBox a, PadBox b) => a.X < b.Right && b.X < a.Right && a.Y < b.Bottom && b.Y < a.Bottom;
