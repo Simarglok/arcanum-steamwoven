@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
 """ARC-DEV-5787: build the project's own small LGPL FFmpeg, which decodes the original's Bink movies and nothing else.
 
-    python3 -B tools/local_dev/ffmpeg_build.py build [--platform mac|win|all] [--root DIR] [--jobs N]
-    python3 -B tools/local_dev/ffmpeg_build.py check [--platform mac|win|all] [--root DIR]
+    python3 -B tools/local_dev/ffmpeg_build.py build [--platform mac|win|linux|all] [--root DIR] [--jobs N]
+    python3 -B tools/local_dev/ffmpeg_build.py check [--platform mac|win|linux|all] [--root DIR]
     python3 -B tools/local_dev/ffmpeg_build.py compare --movies DIR [--movies DIR ...] [--reference FFMPEG] [--root DIR]
-    python3 -B tools/local_dev/ffmpeg_build.py store [--platform mac|win|all]
+    python3 -B tools/local_dev/ffmpeg_build.py store [--platform mac|win|linux|all]
     python3 -B tools/local_dev/ffmpeg_build.py configure-line
 
 `build` is a queued load: `./arcanum run --kind dotnet -- python3 -B tools/local_dev/ffmpeg_build.py build`. It downloads the pinned FFmpeg
-release (ffmpeg.org) and, for Windows, the pinned llvm-mingw cross compiler (its GitHub release page) into the ignored folder `local/ffmpeg`
+release (ffmpeg.org) and the pinned cross compiler, for Windows llvm-mingw (its GitHub release page), for Linux Zig (ziglang.org), into the ignored folder `local/ffmpeg`
 (or `--root`, or ARCANUM_FFMPEG_ROOT), checks both SHA-256, and builds without a GPL, version 3 or non-free part and without an external
-library. Nothing is installed and nothing here goes into git. A finished platform is the folder `out/mac` (arm64) or `out/win`: the two
+library. Nothing is installed and nothing here goes into git. A finished platform is the folder `out/mac` (arm64), `out/win` or `out/linux`: the two
 programs, the exact source archive, the licence texts, SOURCE.txt and `build.json` (version, configure lines, SHA-256 of the source and of every
 file). ARC-DEV-5788: the packages carry that folder whole; `stored` gives it to the package step from a folder of this machine outside every
-worktree, checked by `verify_output`, and builds it only when it is not there. How to use it and what shipping asks for: docs/workflow/toolchain.md#own-ffmpeg-build-arc-dev-5787,
+worktree, checked by `verify_output`, and builds it only when it is not there. ARC-DEV-7039: the Linux programs are built on the Mac and on GitHub's
+Linux alike, from the same pins. How to use it and what shipping asks for: docs/workflow/toolchain.md#own-ffmpeg-build-arc-dev-5787,
 docs/research/bink-movies.md section 9.
 """
 from __future__ import annotations
@@ -34,6 +35,11 @@ import sys
 import tarfile
 import tempfile
 import time
+
+try:  # a module of the launcher, or run as a script
+    from . import elf_file
+except ImportError:
+    import elf_file  # type: ignore[no-redef]
 
 REPO = Path(__file__).resolve().parents[2]
 ROOT_VARIABLE = "ARCANUM_FFMPEG_ROOT"
@@ -71,6 +77,14 @@ COMPILER = Download(
     f"llvm-mingw-{COMPILER_VERSION}-ucrt-macos-universal.tar.xz",
     f"https://github.com/mstorsjo/llvm-mingw/releases/download/{COMPILER_VERSION}/llvm-mingw-{COMPILER_VERSION}-ucrt-macos-universal.tar.xz",
     "b4351e7d29b9b0a706802a29e9006b0c617e06608d8d781d521d463c783bf46c", f"llvm-mingw-{COMPILER_VERSION}-ucrt-macos-universal")
+
+# ARC-DEV-7039: one Zig release, pinned for the two systems that build the Linux programs (https://ziglang.org/download/). The programs
+# are linked with the C library musl of that Zig and need none of the system. (Against glibc 2.28 FFmpeg 9 does not compile: its configure finds
+# the function sysctl, whose header newer glibc headers, Zig's too, no longer have.)
+ZIG_VERSION = "0.17.1"
+ZIG = {system: Download(f"zig-{name}-{ZIG_VERSION}.tar.xz", f"https://ziglang.org/download/{ZIG_VERSION}/zig-{name}-{ZIG_VERSION}.tar.xz", digest, f"zig-{name}-{ZIG_VERSION}")
+       for system, name, digest in (("darwin", "aarch64-macos", "75f1bc7a1e9852f17ec9a0c1895f767c4ec56d46bc8a834920eece1d0359dd8d"),
+                                    ("linux", "x86_64-linux", "3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a"))}
 
 LICENSE_TEXT = "LGPL version 2.1 or later"
 # The first line of each program's help tells the two apart (the linker merges the shorter name away).
@@ -131,6 +145,11 @@ PLATFORMS = {
                          "--host-cc=/usr/bin/clang", "--disable-x86asm", "--disable-pthreads", "--enable-w32threads",
                          "--extra-ldflags=-static -Wl,--no-insert-timestamp")),
     ".exe", "x86_64-w64-mingw32-strip"),
+    # The linker drops the symbols (-s), so nothing is left for a strip program that understands Linux files.
+    "linux": Platform("linux",
+        Build("x86_64", ("--enable-cross-compile", "--target-os=linux", "--arch=x86_64", "--cc=zig cc -target x86_64-linux-musl", "--ar=zig ar",
+                         "--ranlib=zig ranlib", "--nm=zig nm", "--disable-stripping", "--host-cc=/usr/bin/cc", "--disable-x86asm", "--enable-pthreads", "--extra-ldflags=-static -s")),
+    "", ""),
 }
 # DLLs every Windows 10 and 11 has. Another name in the import table (libunwind, winpthreads) would have to be shipped too.
 WINDOWS_DLLS = frozenset({"advapi32.dll", "bcrypt.dll", "kernel32.dll", "ole32.dll", "psapi.dll", "shell32.dll", "user32.dll"})
@@ -140,9 +159,24 @@ LICENSE_SHA256 = {
     "COPYING.LGPLv2.1": "246041b6ecf9bc32d718a62c57877c78b5eb397b6467e74ed7ae2626ab189c30", "LICENSE.md": "2e1d16c72fd74e12063776371da757322f8b77589386532f4fd8634bde7de1af",
     "COPYING.MinGW-w64-runtime.txt": "1db8da07b436c68833c0673ffee3d9fcb2526047f3820b81661865dfedc79a1f",
     "LICENSE.llvm.txt": "8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee",
+    "COPYRIGHT.musl.txt": "f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af",
+    "LICENSE.zig.txt": "5c537d6853e005298a285d508cff9ac7192cea23576c840d485b2b586a7ff177",
 }
-# The Windows programs hold a few statically linked parts of the compiler's runtime, whose notices go with them.
-COMPILER_LICENSES = {"LICENSE.TXT": "LICENSE.llvm.txt", "x86_64-w64-mingw32/share/mingw32/COPYING.MinGW-w64-runtime.txt": "COPYING.MinGW-w64-runtime.txt"}
+# The Windows and Linux programs hold a few statically linked parts of the compiler's runtime, whose notices go with them.
+COMPILER_LICENSES: dict[str, dict[str, str]] = {
+    "mac": {}, "linux": {"LICENSE": "LICENSE.zig.txt", "lib/libc/musl/COPYRIGHT": "COPYRIGHT.musl.txt"},
+    "win": {"LICENSE.TXT": "LICENSE.llvm.txt", "x86_64-w64-mingw32/share/mingw32/COPYING.MinGW-w64-runtime.txt": "COPYING.MinGW-w64-runtime.txt"},
+}
+
+
+def compilers(name: str) -> tuple[Download, ...]:
+    """The pinned compilers that may have built a platform's programs; none: the Mac's own."""
+    return {"win": (COMPILER,), "linux": tuple(ZIG.values())}.get(name, ())
+
+
+def compiler_here(name: str) -> Download | None:
+    """The one this system builds them with."""
+    return ZIG[sys.platform] if name == "linux" else next(iter(compilers(name)), None)
 
 
 def default_root() -> Path:
@@ -285,7 +319,7 @@ def unpack(item: Download, archive: Path, folder: Path, *, fresh: bool = False) 
 
 def build_environment(compiler: Path | None, temporary: Path) -> dict[str, str]:
     """Only the system's tools and the pinned compiler: no Homebrew folder, no caller's CFLAGS."""
-    folders = ([str(compiler / "bin")] if compiler else []) + ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+    folders = ([str(compiler / "bin"), str(compiler)] if compiler else []) + ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]
     return {"PATH": ":".join(folders), "HOME": str(temporary), "TMPDIR": str(temporary), "LC_ALL": "C"}
 
 
@@ -316,6 +350,9 @@ def check_configuration(config: str, components: str) -> dict[str, list[str]]:
     return found
 
 
+SOURCE_COMPILER = {"mac": "Apple clang", "win": f"{COMPILER.top} ({COMPILER.url})", "linux": f"Zig {ZIG_VERSION} (https://ziglang.org/download/)"}
+
+
 def source_note(platform: Platform) -> str:
     lines = "\n".join(f"{arch}: configure {line}" for arch, line in configure_lines(platform).items())
     return (f"This software uses libraries from the FFmpeg project under the LGPLv2.1.\n\n"
@@ -325,7 +362,7 @@ def source_note(platform: Platform) -> str:
             f"Source archive: {SOURCE.name}, in this folder\nPublished at: {SOURCE.url}\nSHA-256: {SOURCE.sha256}\n\n"
             f"Configured in an empty folder beside the unpacked source, then `make {' '.join(platform.programs)}`:\n\n"
             f"{lines}\n\n"
-            f"Compiler: {f'{COMPILER.top} ({COMPILER.url})' if platform.suffix else 'Apple clang'}. The programs were then stripped of their symbols.\n")
+            f"Compiler: {SOURCE_COMPILER[platform.name]}. The programs were then stripped of their symbols.\n")
 
 
 def build_programs(platform: Platform, build: Build, work: Path, source: Path, env: dict[str, str], jobs: int) -> dict[str, list[str]]:
@@ -338,7 +375,8 @@ def build_programs(platform: Platform, build: Build, work: Path, source: Path, e
     run(["make", f"-j{jobs}", *platform.programs], cwd=objects, env=env, log=work / f"make-{build.arch}.log")
     for program in platform.programs:
         shutil.copy2(objects / program, stripped / program)
-        run([platform.strip, *([] if platform.suffix else ["-x"]), stripped / program], env=env)
+        if platform.strip:
+            run([platform.strip, *([] if platform.suffix else ["-x"]), stripped / program], env=env)
     return components
 
 
@@ -353,21 +391,23 @@ def build_platform(platform: Platform, root: Path, source: Path, archive: Path, 
     components = build_programs(platform, platform.build, work, source, env, jobs)
     for program in platform.programs:
         shutil.copy2(work / platform.build.arch / program, incoming / program)
-        if not platform.suffix:
+        if platform.name == "mac":
             # strip breaks the linker's ad-hoc signature, without which Apple silicon starts nothing. The package keeps this one.
             run(["/usr/bin/codesign", "--force", "--sign", "-", "--identifier", program, incoming / program], env=env)
     shutil.copyfile(archive, incoming / SOURCE.name)
     for name in SOURCE_LICENSES:
         shutil.copyfile(source / name, incoming / name)
-    if platform.suffix and compiler:
-        for name, target in COMPILER_LICENSES.items():
+    if compiler:
+        for name, target in COMPILER_LICENSES[platform.name].items():
             shutil.copyfile(compiler / name, incoming / target)
     (incoming / "SOURCE.txt").write_text(source_note(platform), encoding="utf-8")
-    tool = run([compiler / "bin" / "x86_64-w64-mingw32-clang" if compiler else "/usr/bin/clang", "--version"], env=env).splitlines()[0]
+    pinned = compiler_here(platform.name)
+    tool = f"Zig {run([compiler / 'zig', 'version'], env=env).strip()}" if platform.name == "linux" and compiler else \
+        run([compiler / "bin" / "x86_64-w64-mingw32-clang" if compiler else "/usr/bin/clang", "--version"], env=env).splitlines()[0]
     manifest = {
         "format": MANIFEST_FORMAT, "platform": platform.name, "version": VERSION, "license": LICENSE_TEXT, "configure": configure_lines(platform),
         "source": {"name": SOURCE.name, "url": SOURCE.url, "sha256": SOURCE.sha256, "signature": signature},
-        "compiler": {"version": tool.split(" (http")[0], **({"url": COMPILER.url, "sha256": COMPILER.sha256} if compiler else {})},
+        "compiler": {"version": tool.split(" (http")[0], **({"url": pinned.url, "sha256": pinned.sha256} if pinned else {})},
         "components": components, "programs": list(platform.programs),
         "files": {path.name: {"bytes": path.stat().st_size, "sha256": sha256(path)} for path in sorted(incoming.iterdir())},
     }
@@ -384,19 +424,20 @@ def build_platform(platform: Platform, root: Path, source: Path, archive: Path, 
 
 
 def build(names: Sequence[str], root: Path, jobs: int, say: Callable[[str], None] = print) -> None:
-    if sys.platform != "darwin":
-        raise BuildError("the build runs on the owner's Mac")
+    if sys.platform != "darwin" and not (sys.platform == "linux" and list(names) == ["linux"]):
+        raise BuildError("the build runs on the owner's Mac; only the Linux programs are also built on Linux")
     claim_root(root)
     downloads, unpacked = root / "downloads", root / "unpacked"
-    wanted = [SOURCE] + ([COMPILER] if "win" in names else [])
-    with ThreadPoolExecutor(2) as pool:
+    needed = {name: item for name in names if (item := compiler_here(name))}
+    wanted = [SOURCE, *needed.values()]
+    with ThreadPoolExecutor(3) as pool:
         archives = list(pool.map(lambda item: fetch(item, downloads), wanted))
         signature = check_signature(archives[0], downloads)
         folders = list(pool.map(lambda pair: unpack(pair[0], pair[1], unpacked, fresh=pair[0] is SOURCE), zip(wanted, archives)))
-        compiler = folders[1] if "win" in names else None
-        # Both platforms side by side share the job count: configure is one process each.
+        compiler = dict(zip(needed, folders[1:]))
+        # The platforms side by side share the job count: configure is one process each.
         share = max(1, jobs // len(names))
-        for done in [pool.submit(build_platform, PLATFORMS[name], root, folders[0], archives[0], compiler if name == "win" else None, signature, share, say) for name in names]:
+        for done in [pool.submit(build_platform, PLATFORMS[name], root, folders[0], archives[0], compiler.get(name), signature, share, say) for name in names]:
             done.result()
 
 
@@ -407,9 +448,11 @@ def store_folder() -> Path:
     return Path(named).expanduser().resolve() if named else Path.home() / STORE
 
 
-def store_key() -> str:
-    """The FFmpeg version and a digest of everything else that decides the output: the pins, the configure lines, the output's own layout."""
-    decided = [MANIFEST_FORMAT, SOURCE.sha256, COMPILER.sha256, *(source_note(platform) for platform in PLATFORMS.values())]
+def store_key(name: str) -> str:
+    """The FFmpeg version and a digest of everything else that decides the output: the pins, the configure lines, the output's own layout.
+    macOS and Windows share one key, Linux has its own, so a change for one does not build the others again."""
+    shared = [other for other in PLATFORMS if (other == "linux") == (name == "linux")]
+    decided = [MANIFEST_FORMAT, SOURCE.sha256, *(item.sha256 for other in shared for item in compilers(other)), *(source_note(PLATFORMS[other]) for other in shared)]
     return f"{VERSION}-{hashlib.sha256(json.dumps(decided).encode()).hexdigest()[:12]}"
 
 
@@ -417,7 +460,7 @@ def stored(name: str, say: Callable[[str], None] = print) -> tuple[Path, dict[st
     """The finished platform folder of this machine and its manifest, checked by `verify_output` on every use. It is built, with a download,
     only when it is missing or damaged; a build that fails raises BuildError and leaves what was there."""
     store = store_folder()
-    folder = store / store_key() / name
+    folder = store / store_key(name) / name
     try:
         return folder, verify_output(folder, name)
     except BuildError as error:
@@ -501,6 +544,15 @@ def check_mac_program(path: Path) -> None:
         raise BuildError(f"{path.name} -L does not say {LICENSE_TEXT}")
 
 
+def check_linux_program(data: bytes) -> None:
+    try:
+        elf = elf_file.read(data)
+    except elf_file.ElfError as error:
+        raise BuildError(str(error)) from error
+    if not elf.program or elf.machine != elf_file.X86_64 or elf.interpreter or elf.libraries or elf.versions:
+        raise BuildError(f"not an x86-64 program that needs no library: machine {elf.machine}, interpreter {elf.interpreter}, libraries {', '.join(elf.libraries) or 'none'}")
+
+
 def verify_output(folder: Path, name: str) -> dict[str, object]:
     """The manifest of a finished platform folder, after every check of it: the pins of this script, the files, the programs."""
     platform = PLATFORMS[name]
@@ -513,9 +565,9 @@ def verify_output(folder: Path, name: str) -> dict[str, object]:
         raise BuildError(f"{folder}: no usable {MANIFEST}: {error}") from error
     if pinned != (MANIFEST_FORMAT, name, VERSION, LICENSE_TEXT, configure_lines(platform), SOURCE.sha256, expected_components(), list(platform.programs)):
         raise BuildError(f"{folder}: {MANIFEST} is of another build than this script makes")
-    if name == "win" and manifest.get("compiler", {}).get("sha256") != COMPILER.sha256:
+    if compilers(name) and manifest.get("compiler", {}).get("sha256") not in [item.sha256 for item in compilers(name)]:
         raise BuildError(f"{folder}: built by another compiler than the pinned one")
-    needed = {*platform.programs, *SOURCE_LICENSES, SOURCE.name, "SOURCE.txt", *(COMPILER_LICENSES.values() if name == "win" else ())}
+    needed = {*platform.programs, *SOURCE_LICENSES, SOURCE.name, "SOURCE.txt", *COMPILER_LICENSES[name].values()}
     present = {path.name for path in folder.iterdir()} - {MANIFEST}
     if set(files) != needed or present != needed:
         raise BuildError(f"{folder}: files {sorted(present)}, expected {sorted(needed)}")
@@ -537,7 +589,10 @@ def verify_output(folder: Path, name: str) -> dict[str, object]:
             raise BuildError(f"{program}: its licence or configure text is not that of this script")
         if [words for words in PROGRAM_WORDS.values() if words in data] != [PROGRAM_WORDS[Path(program).stem]] or VERSION.encode() + b"\0" not in data:
             raise BuildError(f"{program} is another program or another version than FFmpeg {VERSION}")
-        check_windows_program(data) if name == "win" else check_mac_program(folder / program)
+        try:
+            check_windows_program(data) if name == "win" else check_linux_program(data) if name == "linux" else check_mac_program(folder / program)
+        except BuildError as error:
+            raise BuildError(f"{program}: {error}") from error
     return manifest
 
 

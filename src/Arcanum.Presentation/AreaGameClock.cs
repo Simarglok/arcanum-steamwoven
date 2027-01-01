@@ -1,3 +1,4 @@
+using System.Globalization;
 using Arcanum.Simulation.Clock;
 
 namespace Arcanum.Presentation;
@@ -199,5 +200,25 @@ public static class AreaClockText
             if (letter == 'y') return AreaClockDateOrder.YearMonthDay;
         }
         return AreaClockDateOrder.MonthDayYear;
+    }
+
+    /// <summary>The system's short date pattern. The Linux game runs without the system's culture library (ARC-DEV-7039), so it knows none of the
+    /// user's language; there the country in the locale's name gives one.</summary>
+    public static string SystemDatePattern()
+        => OperatingSystem.IsLinux() && CultureInfo.CurrentCulture.Equals(CultureInfo.InvariantCulture)
+            ? PatternOfLocale(new[] { "LC_ALL", "LC_TIME", "LANG" }.Select(Environment.GetEnvironmentVariable).FirstOrDefault(value => !string.IsNullOrEmpty(value)))
+            : CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern;
+
+    /// <summary>A pattern in the order of a locale name such as <c>ru_RU.UTF-8</c>, by its country: the year first in the countries that write it so,
+    /// month/day/year in the USA and for a name without a country (<c>C</c>, none), day/month/year elsewhere.</summary>
+    public static string PatternOfLocale(string? locale)
+    {
+        var name = (locale ?? "").Split('.', '@')[0].Split('_');
+        return name.Length < 2 ? "M/d/y" : name[1] switch
+        {
+            "US" => "M/d/y",
+            "CN" or "JP" or "KR" or "TW" or "HU" or "LT" or "MN" or "SE" or "CA" => "y/M/d",
+            _ => "d/M/y",
+        };
     }
 }

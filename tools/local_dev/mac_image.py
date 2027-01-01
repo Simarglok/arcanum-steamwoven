@@ -117,15 +117,19 @@ def check_arm64(app: Path) -> None:
 def readme(instruction: str) -> str:
     """The image's README: the marked part of the player instruction (docs/player/alpha-build.md) as plain text. Only ASCII, so that
     TextEdit shows it right whatever encoding it guesses."""
-    if instruction.count(README_START) != 1 or instruction.count(README_END) != 1:
-        raise ImageError("the player instruction has no part marked for the disk image's README")
-    text = instruction.split(README_START, 1)[1].split(README_END, 1)[0].strip()
+    return marked_text(instruction, README_START, README_END, "disk image", "Arcanum Steamwoven for macOS: how to open it")
+
+
+def marked_text(instruction: str, start: str, end: str, what: str, title: str) -> str:
+    if instruction.count(start) != 1 or instruction.count(end) != 1:
+        raise ImageError(f"the player instruction has no part marked for the {what}'s README")
+    text = instruction.split(start, 1)[1].split(end, 1)[0].strip()
     text = re.sub(r"^#+ .*\n+", "", text)  # the section's own heading; the file has its title
     text = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", r"\1 (\2)", text)
     text = text.replace("**", "").replace("`", "")
-    text = f"Arcanum Steamwoven for macOS: how to open it\n============================================\n\n{text}\n"
+    text = f"{title}\n{'=' * len(title)}\n\n{text}\n"
     if not text.isascii():
-        raise ImageError(f"the README of the disk image must be plain ASCII, it holds {sorted({c for c in text if not c.isascii()})}")
+        raise ImageError(f"the README of the {what} must be plain ASCII, it holds {sorted({c for c in text if not c.isascii()})}")
     return text
 
 

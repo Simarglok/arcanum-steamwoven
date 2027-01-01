@@ -32,7 +32,7 @@ OWN_ASSEMBLY = r"Arcanum\.[A-Za-z.]+\.(?:dll|pdb)|Arcanum\.TerrainViewer\.(?:dep
 RUNTIME = (r"(?:System|Microsoft)(?:\.[A-Za-z0-9]+)*\.dll|GodotSharp\.dll|ICSharpCode\.SharpZipLib\.dll|WindowsBase\.dll|mscorlib\.dll|netstandard\.dll|"
            r"createdump(?:\.exe)?|lib[A-Za-z.]+\.dylib|"
            r"(?:clretwrc|clrgc|clrgcexp|clrjit|coreclr|hostfxr|hostpolicy|mscordaccore|mscordaccore_amd64_amd64_[0-9.]+|mscordbi|mscorrc|msquic)\.dll")
-FFMPEG = r"ffmpeg(?:\.exe)?|ffprobe(?:\.exe)?|ffmpeg-[0-9.]+\.tar\.xz|COPYING\.[A-Za-z0-9.-]+|LICENSE\.(?:llvm\.txt|md)|SOURCE\.txt|build\.json"
+FFMPEG = r"ffmpeg(?:\.exe)?|ffprobe(?:\.exe)?|ffmpeg-[0-9.]+\.tar\.xz|COPYING\.[A-Za-z0-9.-]+|COPYRIGHT\.musl\.txt|LICENSE\.(?:llvm\.txt|zig\.txt|md)|SOURCE\.txt|build\.json"
 FONT_LICENCES = tuple(name for _, name in package.text_font_files() if name.endswith("-OFL.txt"))
 NAME = re.escape(package.PLAYER_NAME)
 
@@ -41,14 +41,17 @@ def _files(key: str, own: str, engine: str, resources: str) -> tuple[re.Pattern[
     """The product's own files and those of others, as two patterns over a path inside it."""
     data = resources + r"data_Arcanum\.TerrainViewer_" + package.DATA_FOLDERS[key][0] + "/"
     licence = "|".join(re.escape(name) for name in (*licences.needed(key), *FONT_LICENCES))
+    runtime = RUNTIME + (r"|lib[A-Za-z.]+\.so" if key == "linux" else "")
     return (re.compile(rf"{own}|{data}(?:{OWN_ASSEMBLY})"),
-            re.compile(rf"{engine}|{data}(?:{RUNTIME})|{resources}ffmpeg/(?:{FFMPEG})|{resources}licences/(?:{licence})"))
+            re.compile(rf"{engine}|{data}(?:{runtime})|{resources}ffmpeg/(?:{FFMPEG})|{resources}licences/(?:{licence})"))
 
 
 FILES = {
     "mac": _files("mac", rf"Contents/Info\.plist|Contents/PkgInfo|Contents/_CodeSignature/CodeResources|Contents/Resources/{NAME}\.pck",
                   rf"Contents/MacOS/{NAME}|Contents/Resources/(?:icon\.icns|Assets\.car|PrivacyInfo\.xcprivacy)", "Contents/Resources/"),
     "win": _files("win", rf"{NAME}\.pck", rf"{NAME}\.exe", ""),
+    # ARC-DEV-7039: package.py and linux_start.py run the check; the release does not publish this package yet (#7041).
+    "linux": _files("linux", rf"{NAME}\.pck|BUILD\.txt|README\.txt", rf"{NAME}\.x86_64", ""),
 }
 FONTS = {f"{package.TEXT_FONT_TARGET}/{name}" for _, name in package.text_font_files()}
 # What Godot packs of the game project: the scene, the scripts' names, the icon, the splash, the fonts. No other picture is part of it.
@@ -67,6 +70,10 @@ MAIL = re.compile(rb"@(?<=[A-Za-z0-9._%+-]@)(?:[A-Za-z0-9-]{1,63}\.){1,6}"
                   rb"(?:com|org|net|io|dev|me|ru|de|uk|fr|eu|us|edu|gov|info|app|gg|co|su|by|ua|kz)(?![A-Za-z0-9-])", re.IGNORECASE)
 
 
+# ARC-DEV-7039: the home folder of GitHub's Linux machine, where linux_export.py runs the check, and where Godot was built: it names no person.
+BUILD_MACHINE = "/home/runner"
+
+
 @dataclass(frozen=True)
 class Identity:
     """What names the person of this Mac; read when needed, never written."""
@@ -78,7 +85,7 @@ class Identity:
         person = pwd.getpwuid(os.getuid())
         name = person.pw_gecos.split(",")[0].strip()
         found = [str(Path.home()), person.pw_dir, done.stdout.strip(), name if " " in name else ""]
-        return cls(tuple(sorted({text for text in found if len(text) > 4})))
+        return cls(tuple(sorted({text for text in found if len(text) > 4 and text != BUILD_MACHINE})))
 
 
 FOREIGN_HOME_BYTES, ANY_HOME_BYTES = re.compile(FOREIGN_HOME.encode()), re.compile(ANY_HOME.encode())
