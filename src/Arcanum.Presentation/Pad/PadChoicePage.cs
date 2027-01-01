@@ -35,6 +35,8 @@ public interface IPadChoicePort : IPadLookPort
     PadChoiceView? View { get; }
     IReadOnlyList<PadBox> KeepInView { get; }
     PadBox Free { get; }
+    /// <summary>What the HUD shows now.</summary>
+    IReadOnlyList<PadBox> Hud { get; }
     GlyphFamily Family { get; }
 
     double Measure(string text, double size, bool heavy);
@@ -59,8 +61,8 @@ public sealed class PadChoicePage(IPadChoicePort port, PadSlotsPage? slots = nul
     public const string Act = "act", Previous = "previous target", Next = "next target", Spare = "spare the party";
 
     private const double AsksSize = 24, ThingEvery = .4;
-    /// <summary>Where the choice says what it is for: over the values of the hero and the panel of a turn.</summary>
-    private const double AsksX = 28, AsksGap = 18, AsksHeight = 48;
+    /// <summary>Where the choice says what it is for: over the values of the hero and the panel of a turn, and higher where the HUD stands there.</summary>
+    private const double AsksX = 28, AsksGap = 6, AsksHeight = 40;
 
     private static readonly PromptEntry ActRow = PadLayer.Row(Act, "Use", ControllerButtons.A), BackRow = PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B), SpareRow = PadLayer.Row(Spare, "Spare the party", ControllerButtons.LB);
     private readonly PadLayer _things = Rows(ActRow, SpareRow, BackRow, PadLayer.Row(Previous, "Previous", ControllerButtons.DpadLeft), PadLayer.Row(Next, "Next", ControllerButtons.DpadRight)), _ground = Rows(ActRow, SpareRow, BackRow);
@@ -91,7 +93,10 @@ public sealed class PadChoicePage(IPadChoicePort port, PadSlotsPage? slots = nul
         // Larger, it has the line up to the edge, or up to the six slots, and goes on upwards.
         wide = Math.Min(port.Look.Text == 1 ? 900 : (slots is { IsOpen: true } ? PadSlots.X - 12 : PadPicture.Width - 96) - x, wide);
         var more = port.Look.Text == 1 ? 0 : (PadPicture.TextHeight(asks, wide - 2 * PadPicture.Padding, AsksSize, false, port.Measure) - AsksSize) * port.Look.Text;
-        elements.Add(new("asks", PadElementKind.Label, new(x, PadHud.ValuesAt(port.Look).Y - AsksGap - AsksHeight - more, wide, AsksHeight + more), asks, AsksSize));
+        var high = AsksHeight + AsksSize * (port.Look.Text - 1) + more;
+        var place = new PadBox(x, PadHud.ValuesAt(port.Look).Y - AsksGap - high, wide, high);
+        while (port.Hud.Where(box => PadPlate.Meet(box, place)).ToArray() is { Length: > 0 } met) place = place with { Y = met.Min(box => box.Y) - AsksGap - high };
+        elements.Add(new("asks", PadElementKind.Label, place, asks, AsksSize));
         return elements;
     }
 

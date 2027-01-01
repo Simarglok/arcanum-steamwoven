@@ -34,8 +34,6 @@ public sealed record PadTurnView(int Points, PadTargetWord Word, PadWorldTarget 
 public interface IPadTurnPort
 {
     PadTurnView? View { get; }
-    /// <summary>The lamps of the points, whoever has the turn and while the hero acts too; null outside a round.</summary>
-    PadTurnLamps? Lamps { get; }
     void MoveMarker(NeighborDirection to);
     /// <summary>The marker goes to a place, or the target is what stands there; true when that is what was meant already.</summary>
     bool PointAt(double x, double y);
@@ -87,17 +85,14 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
 
     public IReadOnlyList<PadElement> Elements()
     {
+        if (port.View is not { } view) { _plate.Forget(); return []; }
         var elements = new List<PadElement>();
-        if (port.View is not { } view) { _plate.Forget(); Lamps(); return elements; }
         // The reach, the way and the cell that is meant are marks of the fight; a thing that has no ring of the game gets one here.
         if (!view.AtHero && !view.OnGround && !view.Target.Ringed) elements.Add(new("mark", PadElementKind.Ring, view.Target.Ground));
         // The menu names the target itself, and at the names his stands there already.
         if (!world.MenuOpen && !world.NamesStand && !slots.IsOpen)
             elements.AddRange(_plate.Elements(view.Target, view.Word, view.Word.Acts ? ControllerButtons.A : ControllerButtons.None, world.KeepInView, world.Free, world.Family, world.Measure, world.Look));
-        Lamps();
         return elements;
-
-        void Lamps() { if (port.Lamps is { } lamps) elements.AddRange(lamps.Elements(PadHud.TurnAt(world.Look))); }
     }
 
     public bool Can(string action, string? focus) => action switch

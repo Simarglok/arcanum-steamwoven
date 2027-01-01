@@ -18,6 +18,11 @@ internal static class TestLook
         try { test(); } finally { _family = null; }
     }
 
+    [ThreadStatic] private static IReadOnlyList<PadBox>? _hud;
+
+    /// <summary>What the HUD shows in the test.</summary>
+    public static IReadOnlyList<PadBox> Hud { get => _hud ?? []; set => _hud = value; }
+
     public static PadLook Now => _now ?? PadLook.Usual;
 
     public static void With(PadLook look, Action test)

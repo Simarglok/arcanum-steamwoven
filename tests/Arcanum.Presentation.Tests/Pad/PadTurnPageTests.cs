@@ -23,9 +23,6 @@ public sealed class PadTurnPageTests
     private sealed class Turn(PadWorldPageTests.Port world) : IPadTurnPort
     {
         public PadTurnView? View { get; set; } = Foe;
-        /// <summary>The lamps while nothing of the hero's own turn is shown.</summary>
-        public PadTurnLamps? Others { get; set; }
-        public PadTurnLamps? Lamps => View is { } view ? new(view.Points, view.Takes) : Others;
         public void MoveMarker(NeighborDirection to) => world.Done.Add("marker " + to);
         public (double, double)? Pointed { get; private set; }
         public bool PointAt(double x, double y) { if (Pointed == (x, y)) return true; Pointed = (x, y); world.Done.Add($"point {x},{y}"); return false; }
@@ -73,14 +70,6 @@ public sealed class PadTurnPageTests
         var pad = new PadDriver(stack).Wait(.1);
         stack.Follow(PadPages.Turn);
         return (world, turn, page, pad);
-    }
-
-    /// <summary>What the page draws while another one acts.</summary>
-    internal static IReadOnlyList<PadElement> OfAnothersTurn(PadTurnLamps lamps)
-    {
-        var (_, turn, page, _) = Opened();
-        (turn.View, turn.Others) = (null, lamps);
-        return page.Elements();
     }
 
     internal static IEnumerable<Func<PadScene>> Scenes()
@@ -304,12 +293,11 @@ public sealed class PadTurnPageTests
     }
 
     [TestMethod]
-    public void The_page_shows_the_target_and_the_points_and_leaves_the_ground_to_the_marks_of_the_fight()
+    public void The_page_shows_the_target_and_leaves_the_ground_to_the_marks_of_the_fight()
     {
         var (_, turn, page, pad) = Opened();
         var elements = page.Elements();
         Assert.AreEqual(PadElementKind.Ring, elements.Single(e => e.Id == "mark").Kind);
-        Assert.AreEqual((20, 3), (elements.Count(e => e.Kind == PadElementKind.Gauge), elements.Count(e => e.Kind == PadElementKind.Gauge && e.Part == 1)), "of eight points three stay");
         var texts = string.Join(" ", PadPicture.Draw(pad.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, (text, size, heavy) => text.Length * size * .5).Where(mark => mark.Kind == PadMarkKind.Text).Select(mark => mark.Text));
         StringAssert.Contains(texts, "62%");
         var target = turn.View!.Target;

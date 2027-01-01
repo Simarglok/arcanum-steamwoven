@@ -22,6 +22,8 @@ public sealed record PadHudFacts(AreaLife Life, FateState Fate, BarCounter3 Coun
     public int? Points { get; init; }
     /// <summary>What the chosen step or blow takes of them, also where it is more than the hero has.</summary>
     public int Takes { get; init; }
+    /// <summary>The step of the lights that run while another one acts (<see cref="PadTurnLamps.Cue"/>).</summary>
+    public int Cue { get; init; }
     /// <summary>Who has the turn when it is not the hero; null at any other time.</summary>
     public string? Acting { get; init; }
     /// <summary>The order of the turns, from the one who acts where it is long; empty without a round and where the rules show none.</summary>
@@ -266,13 +268,13 @@ public static class PadHud
         if (facts.News.Count > 0) RightLine(["New: " + string.Join(", ", facts.News)], "news");
         for (var i = 0; i < facts.Spells.Count; i++) RightLine(["Kept up: " + facts.Spells[i]], "spell " + i);
 
-        // The lamps in the panel are those of the turn's own layer (PadTurnLamps).
         if (facts.Points is not null || facts.Acting is not null)
         {
             var (panel, line) = (TurnAt(look), Head * larger + 6);
             elements.Add(new("turn", PadElementKind.Panel, panel));
             elements.Add(new("turn words", PadElementKind.Label, new(panel.X + 15, PadTurnLamps.WordsAt(panel) - line / 2, panel.Width - 30, line), facts.Points is null ? facts.Acting + " acts" : "Your turn", Head)
                 { Role = "number", Detail = facts.Points is { } points ? Counted(points, facts.Takes) : string.Empty });
+            elements.AddRange(new PadTurnLamps(facts.Points ?? 0, facts.Takes, facts.Points is null ? facts.Cue : null).Elements(panel));
         }
 
         // A name is cut only where all of them would not fit between the messages and the clock.

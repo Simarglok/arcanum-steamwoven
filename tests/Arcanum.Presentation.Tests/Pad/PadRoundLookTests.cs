@@ -17,9 +17,10 @@ public sealed class PadRoundLookTests
 
     private static IReadOnlyList<PadMark> Drawn(PadScene scene, PadKit? kit) => PadPicture.Draw(scene.Pad.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, Measure, kit);
 
-    private static IReadOnlyList<PadElement> RowOf(PadTurnLamps lamps) => PadTurnPageTests.OfAnothersTurn(lamps);
+    private static IReadOnlyList<PadElement> RowOf(PadTurnLamps lamps, PadLook? look = null) => [.. PadHud.Elements(PadHudTests.Full with { Points = lamps.Cue is null ? lamps.Points : null, Acting = "Wolf", Takes = lamps.Takes, Cue = lamps.Cue ?? 0 }, [], Measure, look)
+        .Where(element => element.Role?.StartsWith("lamp", StringComparison.Ordinal) == true)];
 
-    private static PadElement[] LampsOf(PadTurnLamps lamps) => [.. RowOf(lamps).Where(element => element.Kind == PadElementKind.Gauge)];
+    private static PadElement[] LampsOf(PadTurnLamps lamps, PadLook? look = null) => [.. RowOf(lamps, look).Where(element => element.Kind == PadElementKind.Gauge)];
 
     // G: left, O: the plan takes it, R: it is missing, a point: dark.
     private static string Row(PadTurnLamps lamps) => string.Concat(lamps.States.Select(state => state switch { ActionPointLamp.Left => 'G', ActionPointLamp.Cost => 'O', ActionPointLamp.Shortfall => 'R', _ => '.' }));
@@ -34,6 +35,7 @@ public sealed class PadRoundLookTests
         Assert.AreEqual(new string('G', 20), Row(new(60, 5)), "never more than the twenty of the original");
         Assert.AreEqual("G......G.....G......", Row(new(0, 0, 0)), "another's turn");
         Assert.AreEqual(".G......G.....G.....", Row(new(0, 0, 1)));
+        Assert.AreEqual("1 8 14", string.Join(" ", LampsOf(new(0, 0, 0)).Select((lamp, i) => lamp.Part > 0 ? i + 1 : 0).Where(i => i > 0)), "the HUD draws them, whatever layer is open over it");
     }
 
     [TestMethod]
@@ -61,7 +63,7 @@ public sealed class PadRoundLookTests
         {
             var hud = PadHud.Elements(PadHudTests.Full with { Points = 14, Companions = [] }, [], look.Widths(Measure), look);
             PadBox Of(string id) => hud.Single(element => element.Id == id).Box;
-            var (panel, words, rod, lamps) = (Of("turn"), Of("turn words"), RowOf(new(14, 3, null)).Single(element => element.Id == "points rod").Box, LampsOf(new(14, 3)));
+            var (panel, words, rod, lamps) = (Of("turn"), Of("turn words"), RowOf(new(14, 3), look).Single(element => element.Id == "points rod").Box, LampsOf(new(14, 3), look));
             Assert.AreEqual((Of("health").Right + 6, Of("health").Y, Of("fatigue").Bottom), (panel.X, panel.Y, panel.Bottom), look.ToString());
             Assert.IsTrue(panel.Right <= PadSlots.X - 12, look.ToString());
             Assert.AreEqual((15, 15), (rod.X - panel.X, panel.Right - rod.Right), look.ToString());
@@ -82,7 +84,7 @@ public sealed class PadRoundLookTests
             {
                 var marks = Drawn(Scene(name), kit);
                 Assert.IsFalse(marks.Any(mark => mark.Kind is PadMarkKind.Fill or PadMarkKind.Frame or PadMarkKind.Dashes), $"{theme} {name}");
-                string[] wanted = name.StartsWith("menu", StringComparison.Ordinal) ? ["ground", "panel", "focus", "row", "grey", "prompt", "sign"] : ["plate", "lamp.rod", "lamp.off", "prompt", "sign"];
+                string[] wanted = name.StartsWith("menu", StringComparison.Ordinal) ? ["ground", "panel", "focus", "row", "grey", "prompt", "sign"] : ["plate", "prompt", "sign"];
                 CollectionAssert.IsSubsetOf(wanted, marks.Where(mark => mark.Kind == PadMarkKind.Part).Select(mark => mark.Text).Distinct().ToArray(), $"{theme} {name}");
             }
         }

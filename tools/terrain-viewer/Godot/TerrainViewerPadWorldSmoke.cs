@@ -21,8 +21,7 @@ public partial class ViewerToolsApp
         {
             require(_pad.Layers.Top is PadWorldPage or PadTurnPage && _pad.Hud.Stands && _pad.Hud.Canvas is { Visible: true } && _gameBarPanel is not { Visible: true }, $"{when}: the world has its target and its HUD, not the strips");
             var hud = _pad.Hud.Elements.Select(element => element.Box).ToArray();
-            // The row of the points lies in its panel of the HUD.
-            var plate = _pad.Layers.Top.Elements().Where(element => element.Kind is PadElementKind.Label or PadElementKind.Panel && element.Role?.StartsWith("lamp", StringComparison.Ordinal) != true).Select(element => element.Box).ToArray();
+            var plate = _pad.Layers.Top.Elements().Where(element => element.Kind is PadElementKind.Label or PadElementKind.Panel).Select(element => element.Box).ToArray();
             var line = _pad.Canvas!.Marks.Where(mark => (mark.Kind == PadMarkKind.Fill || mark.Part?.Name == "prompt") && mark.Box.Bottom == PadPicture.PromptLine.Bottom).Select(mark => mark.Box).ToArray();
             require(plate.Length > 0 && line.Length > 0 && hud.Length > 0, $"{when}: plate {plate.Length}, prompts {line.Length}, HUD {hud.Length}");
             require(!plate.Any(box => hud.Concat(line).Any(other => Meet(box, other))) && !line.Any(box => hud.Any(other => Meet(box, other))),

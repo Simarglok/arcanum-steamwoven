@@ -26,7 +26,7 @@ public readonly record struct PadTurnLamps(int Points, int Takes, int? Cue = nul
     /// <summary>What each lamp of the row shows, from the left.</summary>
     public IReadOnlyList<ActionPointLamp> States => Cue is { } step ? ActionPointRules.CueLampStates(step) : ActionPointRules.Lamps(Points, Takes);
 
-    /// <summary>The row for the panel of the turn, which the HUD draws with its words.</summary>
+    /// <summary>The row, in the panel of the turn.</summary>
     internal IEnumerable<PadElement> Elements(PadBox panel)
     {
         var states = States;
