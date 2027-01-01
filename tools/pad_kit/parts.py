@@ -547,7 +547,7 @@ def _():
 def _():
     x, y = grid(18, 18)
     edge = box(x, y, 0, 0, 18, 18, 1)
-    return wire(over(empty(18, 18), colour("#4a5654"), inside(edge)), edge, 1.5, 355)
+    return wire(over(empty(18, 18), gaslight(x.shape, .62), inside(edge)), edge, 1.5, 355)
 
 
 @draws("glass", "prompt")
