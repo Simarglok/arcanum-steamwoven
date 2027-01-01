@@ -41,6 +41,35 @@ updated.
 owner, who decides. A missing place is skipped. A place that macOS keeps closed to the terminal prints as `unreadable`,
 not as 0.
 
+`./arcanum local-audit --real` (ARC-DEV-6953) adds the column "Deleting frees": the space that comes back when that folder alone is
+deleted. APFS clones share their blocks, so on 2027-01-01 three full kit copies looked like 2.5 GB and took 0.02 GB. Files with the same
+physical first block are clones; such a file counts only when all its clones are in the folder. macOS also says how many
+clones and hard links a file has, so a copy outside the folders of the tables is noticed too. Files are opened to ask for
+the block, and their content is never read. Below the tables stand the free space, what all folders take together, the sizes of `~/.claude`
+and `~/.codex` (no file there is opened), the local Time Machine snapshots, and git's merged local branches and loose objects.
+
+- **What it cannot see:** blocks shared in part. A clone that was changed later counts as shared whole, or as not shared at all when its first block was
+  changed, so a number can be too small or too large. Local snapshots
+  hold deleted space until they expire, so the disk may gain it only days later.
+- A row that is a link says `only a link`: deleting it frees nothing of its target.
+- Off macOS and on another file system the column says `unknown`.
+
+## Weekly report (ARC-DEV-6953)
+
+`./arcanum local-audit --weekly` makes the report when the last one is 7 days old, else it says "not due". `./arcanum daily` runs it after
+every day's work, also on a day without a build or with a failed one, but not when it was stopped; its lines go under the day's report. A report that fails is a `WARNING` there, never a
+failed build, and the next day tries again; while the owner plays it waits for the next day. `--weekly --dry-run` makes it on any day and saves nothing.
+
+- **It removes and moves nothing.** It writes only `local/data-report/<day>.json` (the numbers) and `<day>.md` (the whole report with all
+  tables and folders) in the main checkout.
+- **The five largest changes** since the last report. A change is the smaller one of the changes of both sizes, because a new clone
+  makes its own folder look larger and the folder of the other copy look smaller, and neither is growth. A folder with rows of its own inside counts without them.
+- **What the rules would let go**, as estimates without reading a picture: `local-sweep` (its own plan), `tidy --task` for the folders
+  of closed tasks and `tidy --trash`. The last two are upper bounds: a file whose content is nowhere else, or that the image registry does not know,
+  stays. [Protected data](#protected-working-data-arc-dev-6941) is never in them. When GitHub, git or `lsof` does not answer, the line says `unknown` with the reason.
+  Before a clean-up the dry run of the command itself decides.
+- **A `WARNING` below 80 GB free** (10^9 bytes), with the largest folders of each command by name.
+
 ## Protected working data (ARC-DEV-6941)
 
 [`tools/local_dev/protected_data.json`](../../tools/local_dev/protected_data.json) is the one list of working data that no
@@ -310,6 +339,7 @@ is a follow-up issue ([below](#scripts-and-rules-still-missing)).
 | Tool | Enforces | Does not |
 | --- | --- | --- |
 | `./arcanum clean` ([build-retention](build-retention.md)) | `artifacts/`: removes only DISPOSABLE and FAILED build payloads and outdated packages | nothing in `local/`, nothing outside `artifacts/` |
+| `./arcanum local-audit --weekly` ([above](#weekly-report-arc-dev-6953)) | the weekly report: growth, real sizes, a warning below 80 GB free | removes and moves nothing |
 | `./arcanum local-sweep` ([above](#moving-outdated-data-arcanum-local-sweep)) | R4, R5, R6, R8: moves into `local/trash/` with a manifest row (dry run unless `--apply`) | deletes nothing; leaves `work/` to `tidy --task` |
 | `./arcanum tidy --task` ([below](#what-a-finished-task-leaves-arc-dev-6949)) | T1 and all other places of one finished task, with a list of what it removed (dry run unless `--apply`) | no copies of the kit, no `final/`, no file whose content is nowhere else |
 | `./arcanum tidy --trash` ([above](#emptying-the-trash-by-age-arc-dev-6950)) | R10: empties `local/trash/` by the age of the manifest rows, with a list of what it removed (dry run unless `--apply`) | no file the registry does not know, no last copy of an accepted picture, no protected data |
@@ -330,6 +360,7 @@ Each is a GitHub issue (numbers in the PR).
 | M4 | done by #4433: the `steamwoven-hd` agent, the `steamwoven-kit` rule and the [HD playbook](../ui/steamwoven-hd-playbook.md#running-an-hd-task-in-orca): captures only in `work/<TASK>/cap*`, accepted results to `masters/` and `archive/<TASK>/final/` before the PR, the sweep dry run and the size left in `work/<TASK>` before `worker_done` | #4433 |
 | M5 | done by #5128: `./arcanum tidy --task TASK` and `--scratch` ([T1-T5](#temporary-files-of-a-worker-rules-t1-t5-arc-dev-5128)) | #4434 |
 | M6 | done by #4435: [`./arcanum local-audit --outside`](#current-inventory-arcanum-local-audit), the monthly report of R9: sizes only, no removal | #4435 |
+| M7 | done by #6953: [`./arcanum local-audit --real` and `--weekly`](#weekly-report-arc-dev-6953), the real sizes and the weekly report | #6953 |
 
 ## Temporary files of a worker: rules T1-T5 (ARC-DEV-5128)
 

@@ -385,8 +385,9 @@ def installed_packs(packs: Path) -> list[Path]:
 
 # ---- the plan ----------------------------------------------------------------------------------------------------------------
 
-def _whole(search: Search, rel: str, issues: tuple[int, ...], tracked: str) -> list[str]:
-    """Why nothing of this folder may go, whatever is in it."""
+def _whole(search: Search, rel: str, issues: tuple[int, ...], tracked: str, read: bool = True) -> list[str]:
+    """Why nothing of this folder may go, whatever is in it. `read=False` is for an estimate only: no picture is read, so a candidate set
+    is not judged."""
     if not local_sweep._plain(search.local, rel) or not (search.local / rel).is_dir():
         return ["is not a plain folder (a link on the way, or a file)"]
     reasons = search.world.protected.reasons(search.local, rel)
@@ -397,7 +398,7 @@ def _whole(search: Search, rel: str, issues: tuple[int, ...], tracked: str) -> l
     work = rel.startswith(f"{UI}/work/")  # the worker clears it at its end, while its review workspace is still there (T1)
     if named := local_sweep.named_by(_item(rel, issues), search.world, tracked, workspaces=not work):
         reasons.append(named)
-    if work:
+    if work and (read or not tidy.candidate_sets(search.local / rel)):
         try:
             reasons += _work_rules(search, rel)[0]
         except OSError as error:

@@ -18,7 +18,7 @@ import time
 ROOT = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True  # ARC-DEV-5019: no __pycache__ after `tidy --apply` (it keeps an Orca workspace)
 sys.path.insert(0, str(ROOT))
-from tools.local_dev import clean, config, daily, follow_main, il_compare, kit_copies_tidy, launch, local_audit, local_sweep, log_watchdog, main_smoke, manifests, memory_state, menubar, merge_turn, package, port_report, protected_data, qa, release, run_queue, sdk, session_trace, smoke, start_check, task_cleanup, temp_folders, tidy, trash_cleanup  # noqa: E402
+from tools.local_dev import clean, config, daily, data_report, follow_main, il_compare, kit_copies_tidy, launch, local_audit, local_sweep, log_watchdog, main_smoke, manifests, memory_state, menubar, merge_turn, package, port_report, protected_data, qa, release, run_queue, sdk, session_trace, smoke, start_check, task_cleanup, temp_folders, tidy, trash_cleanup  # noqa: E402
 from tools.hd_pack import hd_archive  # noqa: E402
 
 LOCAL = ROOT / "tools" / "arcanum-local"
@@ -429,6 +429,13 @@ def tidy_command(args: argparse.Namespace) -> int:
 
 def local_audit_command(args: argparse.Namespace) -> int:
     """ARC-DEV-4430: the read-only inventory of local/ and the outside project data (docs/workflow/local-data.md)."""
+    if args.dry_run and not args.weekly:
+        print("LOCAL-AUDIT FAIL: --dry-run belongs to --weekly")
+        return 2
+    if args.real or args.weekly:  # ARC-DEV-6953
+        code, lines = data_report.command(main_checkout(), Path.home(), args.weekly, args.dry_run)
+        print("\n".join(lines))
+        return code
     try:
         rules = local_audit.load_rules()
         if args.outside:
@@ -545,7 +552,11 @@ def parser() -> argparse.ArgumentParser:
     command.add_argument("--trash", action="store_true", help="empty local/trash/ of files whose MANIFEST.tsv row is 14 days old; names and keeps a file without a row, one the image registry does not know, an accepted picture without another copy and protected data (ARC-DEV-6950)")
     command.set_defaults(func=tidy_command)
     command = commands.add_parser("local-audit", help="read-only inventory of the main checkout's local/ and the project data outside it: size, 30-day growth, last write and class of each folder (ARC-DEV-4430)")
-    command.add_argument("--outside", action="store_true", help="only the places outside the checkout, the monthly report of rule R9 (ARC-DEV-4435)")
+    which = command.add_mutually_exclusive_group()
+    which.add_argument("--outside", action="store_true", help="only the places outside the checkout, the monthly report of rule R9 (ARC-DEV-4435)")
+    which.add_argument("--real", action="store_true", help="also what deleting each folder would free (APFS clones share their blocks), the free space, the local snapshots and git's merged branches and loose objects (ARC-DEV-6953)")
+    which.add_argument("--weekly", action="store_true", help="the weekly report: when the last one is 7 days old, save the numbers in local/data-report/, print the largest changes and what the retention rules would let go; warns below 80 GB free, removes nothing (ARC-DEV-6953)")
+    command.add_argument("--dry-run", action="store_true", help="with --weekly: make the report on any day and save nothing")
     command.set_defaults(func=local_audit_command)
     command = commands.add_parser("local-sweep", help="list what the retention rules R4, R5, R6 and R8 let go from the main checkout's local/ (dry run); --apply moves it into local/trash/ with a MANIFEST.tsv row each and deletes nothing (ARC-DEV-4431)")
     command.add_argument("--apply", action="store_true", help="move the listed paths into local/trash/")
