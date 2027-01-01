@@ -43,7 +43,7 @@ travel step.
 - **Known.** Known areas are one bit per area for the local PC, set by discovery and never
   cleared by travel.
   - Setting the bit also records the area as the PC's "last discovered"; the travel step
-    clears that record again at once (WT3).
+    clears that record again at once, and only when it names the area the step found (WT3).
   - It also calls the interface callback 0x460790(3, 1), which is not read (F0).
 - **Discovery.** Each travel step discovers an area whose radius covers the PC's new location
   by Chebyshev tile distance (WT3). The first area in range is the candidate; a later one
@@ -153,8 +153,8 @@ original data reader beyond `mes/gamearea.mes`. Its parts:
 - **Simulation.** The route rules (WT5–WT8: straight step, pass test, detour search) as pure
   functions over a sector pass predicate. The travel step rules (WT9–WT13: one sector per
   step, hours per step, discovery, snap, arrival) as a stepper.
-- **Session.** The PC's known areas and last discovered area (cleared again by each travel
-  step, WT3), and the travel state.
+- **Session.** The PC's known areas and last discovered area (cleared by a travel
+  step that finds that area, WT3), and the travel state.
   Encounters are not scheduled (W3 boundary).
 - **Viewer.** A diagnostic world-map panel in map mode on the start map. It picks a known
   area or a sector, shows the route, travels and lands through the existing map transfer.

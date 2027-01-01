@@ -95,7 +95,8 @@ The anomalies of the research are switches; Steamwoven has them off and Original
 - **Known areas.** The story keeps the PC's known areas and last discovered area (schema 28: `knownAreas`, ascending,
   and `lastArea`). Areas are 1..4,095 (`SessionStoryLimits.LastArea`, project policy).
   - `DiscoverArea` (0x4CAFD0) makes an unknown area known and the last discovered one; a known area is NoChange.
-  - `ClearLastDiscoveredArea` (0x4CB160) clears the record, as each travel step does after its discovery.
+  - `ClearLastDiscoveredArea` (0x4CB160) clears the record. A discovery (`TownSectorDiscovery.Discover`, for a travel step and a
+    walk into a town) does it only when the record names the area it found, known before or not (0x564A70).
   - A restore refuses a last area the PC does not know.
 - **A walk into a town.** `TownSectorDiscovery` (0x564F60, ledger R6991-1) makes the area known whose radius covers the first tile of a sector with a
   town map, when the hero comes to stand in it: by a walk, a landing, a change of map or a load. The viewer and the quest kit ask it every frame.

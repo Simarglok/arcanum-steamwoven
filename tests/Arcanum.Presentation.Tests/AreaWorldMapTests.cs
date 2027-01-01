@@ -62,10 +62,56 @@ public sealed class AreaWorldMapTests
         Assert.AreEqual(5, map.Steps);
         CollectionAssert.AreEqual(new[] { 1 }, discovered);
         Assert.IsTrue(session.IsAreaKnown(1));
-        // The travel step clears the last discovered record again (ledger WT3).
+        // The record does not keep the area the step found (ledger WT3).
         Assert.AreEqual(0, session.QueryLastDiscoveredArea());
         Assert.AreEqual(data.TravelAreas[1].Location, map.Landing);
         Assert.AreEqual(WorldTravelGeometry.Pixel(data.TravelAreas[1].Location, Width), map.Position);
+    }
+
+    [TestMethod]
+    public void The_mark_of_the_area_told_of_last_outlives_a_journey_through_a_known_area_and_a_save()
+    {
+        using var session = ConversationSessionFixture.Create();
+        session.DiscoverArea(session.Version, 1); session.DiscoverArea(session.Version, 2);
+        var map = Journey(session, Sector(5, 10), 1);
+        while (map.Travelling)
+        {
+            Assert.AreEqual(0, map.Step(_ => { }).Discovered);
+            Assert.AreEqual(2, session.QueryLastDiscoveredArea(), $"step {map.Steps} is in the radius of area 1, which was known");
+        }
+        using var loaded = ConversationSessionFixture.SaveAndLoad(session);
+        Assert.AreEqual(2, loaded.QueryLastDiscoveredArea());
+    }
+
+    [TestMethod]
+    public void The_mark_of_the_area_told_of_last_goes_when_a_journey_comes_to_it()
+    {
+        using var session = ConversationSessionFixture.Create();
+        session.DiscoverArea(session.Version, 2);
+        var map = Journey(session, Sector(22, 35), 2); // eight sectors: the radius of five begins at the fourth step
+        for (var step = 1; step <= 3; step++) { map.Step(_ => { }); Assert.AreEqual(2, session.QueryLastDiscoveredArea(), $"step {step}"); }
+        Assert.AreEqual(0, map.Step(_ => { }).Discovered, "known since the talk");
+        Assert.AreEqual(0, session.QueryLastDiscoveredArea());
+    }
+
+    [TestMethod]
+    public void An_area_a_journey_finds_takes_the_mark_of_the_one_told_of_last()
+    {
+        // 0x4CAFD0 overwrites the record with the area found, and the discovery then clears it.
+        using var session = ConversationSessionFixture.Create();
+        session.DiscoverArea(session.Version, 2);
+        var map = Journey(session, Sector(2, 10), 1);
+        for (var step = 1; step <= 3; step++) { Assert.AreEqual(0, map.Step(_ => { }).Discovered); Assert.AreEqual(2, session.QueryLastDiscoveredArea(), $"step {step}"); }
+        Assert.AreEqual(1, map.Step(_ => { }).Discovered);
+        Assert.AreEqual(0, session.QueryLastDiscoveredArea());
+    }
+
+    private static AreaWorldMap Journey(GameSessionOwner session, TravelLocation from, int area)
+    {
+        var map = new AreaWorldMap(Data(), session, from);
+        Assert.AreEqual(AreaWorldMapRefusal.None, map.AddArea(area));
+        Assert.AreEqual(AreaWorldMapRefusal.None, map.Start());
+        return map;
     }
 
     [TestMethod]
