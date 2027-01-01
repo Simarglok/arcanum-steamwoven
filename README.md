@@ -131,6 +131,8 @@ art, so it stays on the player's device and is never shared here, and the tools 
 3. Show it the folder of your Arcanum, choose the rules and press **Play**. Your Arcanum folder is only read, never changed.
 4. When a newer build is out, the launcher offers it: press **Download it**, then **Restart now**.
 
+**A Steam Deck or another SteamOS device?** There is a first test build, the `.tar.gz`: [how to install it and what to try](docs/player/steamos.md).
+
 No Windows at hand? The launcher can unpack the GOG installer on a Mac. This, a Steam copy and the place of your saves are in the
 same instruction.
 

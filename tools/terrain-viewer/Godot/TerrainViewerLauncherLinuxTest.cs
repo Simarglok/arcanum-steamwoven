@@ -249,6 +249,7 @@ public partial class ViewerToolsApp
             await stage.Press(JoyButton.DpadDown); await stage.Press(JoyButton.DpadDown); await Shot("no-game");
             stage.Screen.InstallToolMissing(linux ? GameFolderPlatformKind.Linux : GameFolderPlatformKind.MacOS); stage.Panel.Render(stage.Screen); await Shot("no-innoextract");
             ShowLinux(stage, ExampleScreen(ExampleGame(linux ? SteamOfDeck : ExampleFolder)));
+            await Shot("ready"); // The picture of docs/player/steamos.md
             stage.Panel.Open(LauncherPage.Game); await stage.Frames(4);
             // frames: each turn is one press, at most as many as the page has lines
             for (var at = 0; at < 8 && stage.Focus?.Line.Id != LauncherLineId.SteamCopy; at++) await stage.Press(JoyButton.DpadDown);
