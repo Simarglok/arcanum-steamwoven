@@ -125,6 +125,9 @@ public sealed class RuleModeTests
         // A hidden walker without prowling training gets no straight line under Original only (R6995-3).
         Assert.IsTrue(GameRules.Original.Navigation.HiddenWalkerHasNoStraightLine);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.HiddenWalkerHasNoStraightLine);
+        // A way round longer than the walk's budget is no way for an NPC under Original only (R7005-1).
+        Assert.IsTrue(GameRules.Original.Navigation.NpcLongWayRoundIsNoWay);
+        Assert.IsFalse(GameRules.Steamwoven.Navigation.NpcLongWayRoundIsNoWay);
         // The second leaf of a double door on a step (R6808-3).
         Assert.IsTrue(GameRules.Original.Navigation.OtherLeafStaysShut);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.OtherLeafStaysShut);

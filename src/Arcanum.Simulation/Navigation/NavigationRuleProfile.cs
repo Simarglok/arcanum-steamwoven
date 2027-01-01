@@ -174,9 +174,15 @@ public sealed record NavigationRuleProfile
     /// </summary>
     public bool HiddenWalkerHasNoStraightLine { get; init; }
 
+    /// <summary>
+    /// An NPC of the original (a companion too) that walks to a tile, onto an object or away from an enemy looks for a way of at most four times the distance and five steps more; a longer way round is no way, and it stays. Original keeps
+    /// it; in Steamwoven the search has the request's whole budget and the NPC walks the long way. The owner's rule for doubtful behaviour of 2026-12-27. Read at each plan (ledger R7005-1, 0x426320).
+    /// </summary>
+    public bool NpcLongWayRoundIsNoWay { get; init; }
+
     public static readonly NavigationRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
-    public static readonly NavigationRuleProfile Original = new() { Name = "original", HiddenWalkerHasNoStraightLine = true, CalmNpcJumpsWindows = true, FollowWaitsForAiPass = true, FollowRunEndsBesideLeader = true, RangeTestPassesLockedDoors = true, HeroRangeTestRefusesBlockedGround = true, FollowerAlwaysRuns = true, OffCentreFlightStepsBack = true, OffCentreWalkLosesClick = true, RetargetWalksOneMoreTile = true, FastWalkIsOneJump = true, FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true, PlannedStepPassesNewPieces = true, BrokenPieceStillBlocks = true, OverloadedRunnerRunsOn = true, TileUseWalks = true, HeldPressSpringsNoticedTrap = true, OtherLeafStaysShut = true };
+    public static readonly NavigationRuleProfile Original = new() { Name = "original", NpcLongWayRoundIsNoWay = true, HiddenWalkerHasNoStraightLine = true, CalmNpcJumpsWindows = true, FollowWaitsForAiPass = true, FollowRunEndsBesideLeader = true, RangeTestPassesLockedDoors = true, HeroRangeTestRefusesBlockedGround = true, FollowerAlwaysRuns = true, OffCentreFlightStepsBack = true, OffCentreWalkLosesClick = true, RetargetWalksOneMoreTile = true, FastWalkIsOneJump = true, FarClickDoesNotMove = true, SegmentEndCritterEndsWalk = true, EntangledPcKeepsMoving = true, RefusedStepEndsWalk = true, MiddleStepPassesCritters = true, NpcPlanPassesCritters = true, FarNpcWalkDoesNotStart = true, PolymorphedPcMeetsPortalsAsWalls = true, PlannedStepPassesNewPieces = true, BrokenPieceStillBlocks = true, OverloadedRunnerRunsOn = true, TileUseWalks = true, HeldPressSpringsNoticedTrap = true, OtherLeafStaysShut = true };
 
     public static IReadOnlyList<NavigationRuleProfile> All { get; } = new[] { Steamwoven, Original };
 

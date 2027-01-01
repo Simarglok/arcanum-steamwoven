@@ -90,7 +90,7 @@ public sealed class AreaAiHostLookupTests
         var asks = 0;
         // The passages every door has here, fixed in advance: the step evidence of the doors without a lookup in the session.
         IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage> fixedOpen = portals?.All.ToDictionary(p => p.Key, _ => AreaPortalPassage.Open) ?? [];
-        var scene = AreaAiRouteTests.Open(AreaAiRouteTests.Npc(0, [], 0, (10, 20), (10, 20)), rules: RuleMode.Original, size: 64,
+        var scene = AreaAiRouteTests.Open(AreaAiRouteTests.Npc(0, [], 0, (10, 20), (10, 20)), size: 64,
             wall: cell => !AreaAiRouteOverlayTests.Winding(cell), walls: walls, adjust: (session, s) => s with
             {
                 Shared = s.Shared with
@@ -108,10 +108,10 @@ public sealed class AreaAiHostLookupTests
         // The movers stand on the walls below the rows, each a step from where the map data has it.
         for (var i = 0; i < movers; i++)
             scene.Host.Movers.Restore($"oid:mover{i}", AreaAiRouteOverlayTests.Invented(100 + i), new(2 + i, 52), new(2 + i, 53), NeighborDirection.XPlus);
-        Assert.IsNull(scene.Host.PlanPath(scene.Npc, AreaAiRouteOverlayTests.To(AreaAiRouteOverlayTests.Unreachable)));
+        Assert.IsNull(scene.Host.PlanPath(scene.Npc, AreaAiRouteOverlayTests.WholeBudget));
         asks = 0;
         var builds = scene.Host.OverlayBuilds;
-        var bytes = AllocationProbe.BytesAllocatedBy(() => Assert.IsNull(scene.Host.PlanPath(scene.Npc, AreaAiRouteOverlayTests.To(AreaAiRouteOverlayTests.Unreachable))));
+        var bytes = AllocationProbe.BytesAllocatedBy(() => Assert.IsNull(scene.Host.PlanPath(scene.Npc, AreaAiRouteOverlayTests.WholeBudget)));
         // The probe runs the plan twice: two overlays, one per plan.
         Assert.AreEqual(2, scene.Host.OverlayBuilds - builds);
         assessed = asks / 2;
