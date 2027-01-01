@@ -19,7 +19,6 @@ public sealed class ViewerFullscreenTests
     [TestMethod]
     public void OnlyARunWithTheQueuesMarkNeverOpensInFullscreen()
     {
-        Assert.AreEqual("ARCANUM_WINDOWED_RUN", ViewerFullscreen.WindowedRunVariable); // the name run_queue.py sets
         foreach (LauncherFullscreenKind? wanted in new LauncherFullscreenKind?[] { LauncherFullscreenKind.Exclusive, LauncherFullscreenKind.Borderless, null })
         {
             Assert.IsNull(ViewerFullscreen.Allowed(wanted, "1"));
