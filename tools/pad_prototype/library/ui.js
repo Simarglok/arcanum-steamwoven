@@ -36,7 +36,7 @@ class Ui {
     x -= o; y -= o; w += 2 * o; h += 2 * o;
     if (P.stretch === 'fixed') { c.drawImage(pic, x, y, i.width / k, i.height / k); return; }
     if (P.stretch === 'fit') { c.drawImage(pic, x, y, w, h); return; }
-    if (P.stretch === 'tile') { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); for (let a = x; a < x + w; a += i.width / k) for (let b = y; b < y + h; b += i.height / k) c.drawImage(pic, a, b, i.width / k, i.height / k); c.restore(); return; }
+    if (P.stretch === 'tile') { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); const wide = i.width / k, high = i.height / k; for (let n = 0; n * high < h; n++) for (let a = x - (n * .375 % 1) * wide; a < x + w; a += wide) c.drawImage(pic, a, y + n * high, wide, high); c.restore(); return; }      // like bricks, each row moved along, as the game lays them (PadPartPieces)
     const cut = (Array.isArray(P.cut) ? P.cut : [P.cut, P.cut, P.cut, P.cut]).map(q => q + o), fitX = Math.min(1, w / (cut[0] + cut[2] || 1)), three = P.stretch === 'three';
     const a = [0, cut[0] * k, i.width - cut[2] * k, i.width], u = [x, x + cut[0] * fitX, x + w - cut[2] * fitX, x + w], fitY = three ? 1 : Math.min(1, h / (cut[1] + cut[3] || 1));
     const b = three ? [0, i.height] : [0, cut[1] * k, i.height - cut[3] * k, i.height], v = three ? [y, y + h] : [y, y + cut[1] * fitY, y + h - cut[3] * fitY, y + h];
