@@ -511,7 +511,7 @@ def place(element, name="Box"):
 
 
 def drawn(label):
-    return {"D-pad Up": "pad.up", "D-pad Down": "pad.down", "D-pad Left": "pad.left", "D-pad Right": "pad.right", "View": "view", "Menu": "menu"}.get(label)
+    return {"D-pad": "pad", "D-pad Up": "pad.up", "D-pad Down": "pad.down", "D-pad Left": "pad.left", "D-pad Right": "pad.right", "View": "view", "Menu": "menu"}.get(label)
 
 
 def button(element):

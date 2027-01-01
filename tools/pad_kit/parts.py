@@ -28,7 +28,7 @@ PARTS = {
     "focus.off": ("nine", 18, 9, 198, 198), "focus.taken": ("nine", 18, 9, 198, 198),
     "thing": ("nine", 6, 0, 60, 60), "edge": ("nine", 12, 0, 72, 72),
     "scroll": ("nine", 3, 0, 18, 18), "thumb": ("nine", 3, 0, 18, 18), "divider": ("nine", [3, 9, 3, 9], 0, 9, 24),
-    "sign": ("three", 21, 3, 72, 48), "sign.off": ("three", 21, 3, 72, 48), 
+    "sign": ("three", 21, 3, 72, 48), "sign.off": ("three", 21, 3, 72, 48),
     **{"sign.pad" + arm + off: ("fixed", 0, 0, 40, 40) for arm in ("", ".up", ".right", ".down", ".left") for off in ("", ".off")},
     "prompt": ("three", 24, 6, 108, 60), "prompt.held": ("three", 24, 6, 108, 60), "trough": ("three", 6, 0, 60, 9), "lamp": ("fixed", 0, 3, 24, 36), "lamp.off": ("fixed", 0, 3, 24, 36),
     "holder": ("three", 18, 6, 96, 36), "long": ("three", 12, 6, 84, 24), "long.off": ("three", 12, 6, 84, 24),
