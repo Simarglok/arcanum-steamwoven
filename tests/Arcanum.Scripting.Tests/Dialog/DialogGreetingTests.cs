@@ -303,8 +303,9 @@ public sealed class DialogGreetingTests
         Assert.AreEqual(DialogGreetingSlotKind.Default, slots[9].Kind);
         var states = DialogGreetingStates.BadAssociates | DialogGreetingStates.PcInvisible | DialogGreetingStates.PcElementalBody | DialogGreetingStates.PcPolymorphed
             | DialogGreetingStates.PcShrunk | DialogGreetingStates.PcArtCodeZero | DialogGreetingStates.PcArtCodeSeven;
-        var living = Generic(Greeter(Facts() with { States = states, NpcLedByPc = true }));
+        var living = Generic(Greeter(Facts() with { States = states, NpcChainEndsAtPc = true }));
         Assert.AreEqual("L10000", living.Text, "a follower's talk passes the slot text: no state of slots 1..8 speaks; the neutral, unmet reaction line does");
+        Assert.AreNotEqual("L10000", Generic(Greeter(Facts() with { States = states, NpcLedByPc = true }, rolls: [])).Text, "the direct leader alone is not what 0x4132A0 asks");
         // Any other NPC gets no slot text (0x45DDA0 of the NPC is not the talker): every slot is on, so the first state that holds speaks.
         var stranger = Generic(Greeter(Facts() with { States = DialogGreetingStates.PcInvisible }, rolls: []));
         Assert.AreEqual((DialogGenericGreetingStatus.Said, "L22000"), (stranger.Status, stranger.Text), "slot 2 (invisible PC) is on: class line 22000");

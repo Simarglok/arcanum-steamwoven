@@ -1,4 +1,5 @@
 using Arcanum.Data.Audio;
+using Arcanum.Presentation;
 using Arcanum.Presentation.Audio;
 using Arcanum.Session;
 using Arcanum.World;
@@ -47,9 +48,23 @@ public partial class ViewerToolsApp
     }
 
     /// <summary>The player stops a journey before its first step, in the Original setting: the hero lands in the sector the journey began in, so nothing asks for a scheme and it is silent.
-    /// The map's sound is asked for again afterwards, in the setting before.</summary>
+    /// The map's sound is asked for again afterwards, in the setting before. The stop is the key W, then the Travel button, then each view button, which in the Steamwoven setting does nothing.</summary>
     private async Task RunTravelCancelSmokeAsync()
     {
+        foreach (var button in new AreaWorldMapArtButton?[] { null, AreaWorldMapArtButton.Travel, AreaWorldMapArtButton.Zoom, AreaWorldMapArtButton.Whole }) await RunTravelCancelSmokeAsync(button);
+    }
+
+    private async Task RunTravelCancelSmokeAsync(AreaWorldMapArtButton? button)
+    {
+        void Click(AreaWorldMapArtButton pressed)
+        {
+            var view = _worldMapPanel!.ArtView;
+            var (art, x, y) = AreaWorldMapArtLayout.Button(pressed);
+            if (view._look is not { } look) throw TravelMusicFail($"cancel: no window art to press {pressed} in");
+            var centre = new Vector2(x, y) + look.Art[art][0].GetSize() / 2;
+            if (view.ButtonAt(centre) != pressed) throw TravelMusicFail($"cancel: {pressed} is not at {centre}");
+            view.LeftForSelfTest(centre, true); view.LeftForSelfTest(centre, false);
+        }
         var session = _areaSession!;
         var rules = session.Rules;
         session.SelectRules(RuleMode.Original);
@@ -62,14 +77,25 @@ public partial class ViewerToolsApp
             RenderWorldMap(null);
             InventoryKey(Key.Enter);
             RequireTravelMusicForSmoke("a journey the player will stop");
-            CloseWorldMapByPlayer();
+            var ahead = map.Waypoints.Count;
+            if (button is AreaWorldMapArtButton.Zoom or AreaWorldMapArtButton.Whole)
+            {
+                session.SelectRules(RuleMode.Steamwoven);
+                Click(button.Value);
+                if (!WorldMapOpen || !map.Travelling || _worldMapPanel!.ArtView.Kind != AreaWorldMapKind.Map) throw TravelMusicFail($"{button} touched the journey in the Steamwoven setting");
+                session.SelectRules(RuleMode.Original);
+            }
+            _worldMapPanel!.Confirm();
+            if (!map.Travelling) throw TravelMusicFail("Enter stopped the journey it began");
+            if (button is { } stop) Click(stop); else CloseWorldMapByPlayer();
+            if (map.Travelling || map.Waypoints.Count != ahead) throw TravelMusicFail($"cancel by {button}: travelling={map.Travelling}, {map.Waypoints.Count} of {ahead} waypoint(s) stay");
             if (_sound._travelMusic is not null) throw TravelMusicFail("cancel: the travel music outlived the journey");
             for (long until = 0; _mapHandoff is not null && SmokeWaiting(ref until, 300_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             TickSceneSound();
             var state = session.QuerySound().State;
             if (WorldMapOpen || _mapHandoff is not null || !ReferenceEquals(session, _areaSession) || CurrentSoundSector() != began) throw TravelMusicFail($"cancel: landed in {CurrentSoundSector()}, began in {began}");
             if ((state.Slot0, state.Slot1) != (0, 0) || _schemeVoices.Count != 0) throw TravelMusicFail($"cancel: schemes {state.Slot0}/{state.Slot1} after an Original landing in the same sector");
-            GD.Print($"native-smoke travel-music PASS (cancel, Original, silent) sector={began?.Sector}");
+            GD.Print($"native-smoke travel-music PASS (cancel by {button?.ToString() ?? "W"}, Original, silent) sector={began?.Sector}");
         }
         finally
         {

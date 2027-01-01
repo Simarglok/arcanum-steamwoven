@@ -299,15 +299,26 @@ public sealed class PadLandMapPageTests
     }
 
     [TestMethod]
-    public void A_kept_way_is_not_changed_where_no_journey_starts()
+    public void A_kept_way_only_loses_points_where_no_journey_starts()
     {
         using var game = new Game();
-        game.Pad.Press(A);
+        game.Stack.SetFocus("place 1"); game.Pad.Press(A);
+        game.Stack.SetFocus("place 2"); game.Pad.Press(A);
+        game.Stack.SetFocus("place 3"); game.Pad.Press(A);
+        var points = game.Open.Waypoints.Select(point => point.Pixel).ToArray();
+        Assert.HasCount(3, points);
         game.Reopen(walkable: false, keep: true);
         game.Stack.SetFocus("point 1"); game.Pad.Wait(.02);
-        Assert.AreEqual(("X Cursor, B Back", "point 1"), (game.Pad.Prompts, game.Stack.Focus));
+        Assert.AreEqual(("A Take back, X Cursor, B Back", "point 1"), (game.Pad.Prompts, game.Stack.Focus));
         game.Pad.Press(A);
-        Assert.AreEqual(1, game.Open.Waypoints.Count);
+        CollectionAssert.AreEqual(points[1..], game.Open.Waypoints.Select(point => point.Pixel).ToArray());
+        // The cursor takes them back as well, and sets none.
+        game.Stack.SetFocus("place 4"); game.Pad.Press(X).Wait(.05);
+        Assert.AreEqual("X Take back point 2, B To the list, R3 Write a note", game.Pad.Prompts);
+        game.Pad.Press(A, Y, X);
+        CollectionAssert.AreEqual(points[1..2], game.Open.Waypoints.Select(point => point.Pixel).ToArray());
+        game.Pad.Press(X, X);
+        Assert.AreEqual(0, game.Open.Waypoints.Count);
     }
 
     [TestMethod]

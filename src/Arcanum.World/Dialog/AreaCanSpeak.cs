@@ -12,7 +12,7 @@ namespace Arcanum.World;
 public sealed class AreaCanSpeak(Func<GameSessionOwner?> session, Func<AreaCombatHost?> combat, Func<AreaAiHost?> ai, Func<AreaSpeaker, bool> dead, Action<AreaObjectKey>? interruptGoals = null)
 {
     /// <summary>
-    /// What the head of the test asks about a speaker now, from the session's writes over the stored fields: destroyed or off (object flags 0x3), stunned, paralysed or mute (critter flags 0x2060), asleep (0x1000), spell 58 in
+    /// What the head of the test asks about a speaker now, from the session's writes over the stored fields: destroyed or off (object flags 0x3; a script's toggle of an NPC the map data stores on is a record of its own), stunned, paralysed or mute (critter flags 0x2060), asleep (0x1000), spell 58 in
     /// effect, stoned (spell flag 0x10000), dead (with the spoken-with-dead flag) and the spent fatigue (0x45D800). ARC-SCRIPT-4145: the life facts are read by identity, so a companion from another window of the shown map,
     /// which that map's rows do not list, is read too.
     /// </summary>
@@ -28,7 +28,7 @@ public sealed class AreaCanSpeak(Func<GameSessionOwner?> session, Func<AreaComba
         LifeEvaluations++;
         var life = host?.Build(owner, entity).Combat is { } built ? owner.QueryLife(built.Target).View?.Status : null;
         var unconscious = life?.IsUnconscious == true;
-        return new CanSpeakFacts(Destroyed: Destroyed(owner, entity) || (objectFlags & 0x3) != 0, StunnedParalysedOrMute: (critter & 0x2060) != 0, Asleep: (critter & 0x1000) != 0,
+        return new CanSpeakFacts(Destroyed: Destroyed(owner, entity) || SwitchedOff(owner, entity) || (objectFlags & 0x3) != 0, StunnedParalysedOrMute: (critter & 0x2060) != 0, Asleep: (critter & 0x1000) != 0,
             Spell58: ai()?.UnderInfluence(entity, CanSpeakRules.MuteSpell) == true, Stoned: (spell & 0x10000) != 0,
             // ARC-WORLD-4665: 0x4AD800 asks the dead test 0x45D8D0 (maximum minus damage), so a maximum fallen under the damage with no death is dead too.
             Dead: dead(speaker) || life?.IsDead == true, SpokenWithDead: (spell & unchecked((uint)SessionSpellCaster.SpokenWithDeadSpellFlag)) != 0, Unconscious: unconscious);
@@ -72,15 +72,19 @@ public sealed class AreaCanSpeak(Func<GameSessionOwner?> session, Func<AreaComba
             () => { if (!endsRuns) return host?.RefusesTalkInterrupt(entity) == true; if (host?.InterruptForTalk(entity) == false) return true; interruptGoals?.Invoke(speaker.Row.Key); return false; }, TalksToAnother(entity, listener));
     }
 
-    /// <summary>The head of the test alone, which ends no run: whether the speaker still can speak at all (not dead, gone, stunned, asleep or unconscious). Asked at the opening of a talk with the hero whose whole test was passed before, so there is no other partner.</summary>
+    /// <summary>
+    /// The head of the test alone, which ends no run: whether the speaker still can speak at all (not dead, gone, stunned, asleep or unconscious). Asked at the opening of a talk with the hero whose whole test was passed before,
+    /// so there is no other partner. An NPC switched off since then does not refuse: the original opened the window when the script asked, and the off flag closes none (ledger R6948-2, R6960-2); the next reply is refused.
+    /// </summary>
     public bool StillAble(AreaSpeaker speaker) =>
-        session() is not { } owner || CanSpeakRules.Test(Facts(owner, speaker, AreaConversationState.EntityId(speaker.Row)), skipsActivityTests: true, () => false, () => false, otherPartner: false) == CanSpeakRules.Free;
+        session() is not { } owner || CanSpeakRules.Test(Facts(owner, speaker, AreaConversationState.EntityId(speaker.Row)) with { Destroyed = Destroyed(speaker) }, skipsActivityTests: true, () => false, () => false, otherPartner: false) == CanSpeakRules.Free;
 
     /// <summary>Whether <paramref name="speaker"/> was destroyed (object flag 0x1), whoever did it; one that is dead or switched off was not.</summary>
     public bool Destroyed(AreaSpeaker speaker) => session() is { } owner && Destroyed(owner, AreaConversationState.EntityId(speaker.Row));
 
     // No written flag says it: a placed NPC's destroy is a record of its own, found by identity whatever map is named, and a created critter is no longer held.
     private static bool Destroyed(GameSessionOwner owner, string entity) => AreaUseScriptHost.Destroyed(owner, owner.QueryActor().Map.RuntimeMap, entity);
+    private static bool SwitchedOff(GameSessionOwner owner, string entity) => AreaUseScriptHost.SwitchedOff(owner, owner.QueryActor().Map.RuntimeMap, entity);
 
     /// <summary>Whether the hero is dead: no talk waits for that to pass, as it does for an unconscious hero.</summary>
     public bool HeroDead => session()?.QueryHeroLife()?.Status.IsDead == true;

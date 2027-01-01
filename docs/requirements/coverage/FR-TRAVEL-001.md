@@ -28,7 +28,7 @@ The right button in the continent view removes a point as in the window (ARC-UI-
 
 ## Left
 
-The zoom and whole-map buttons do not interrupt a journey under way, as they do in the original (WM63; no issue).
+None.
 
 ## Documents
 

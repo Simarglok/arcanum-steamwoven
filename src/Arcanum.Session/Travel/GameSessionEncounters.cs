@@ -175,6 +175,9 @@ public sealed partial class GameSessionOwner
                 // The facing is the creature's recorded place (npc.pos), which the AI host stands it in and a save keeps; a full change budget leaves the prototype's own facing.
                 var place = new MapChangeEdit(site.Map, SessionNpcPlacement.Key(critter.Entity), SessionNpcPlacement.Encode(tile, EncounterSpots.Facing(site, tile)));
                 if (ChangesFit([place])) _maps.Set(place.Map, place.Key, place.Value!.Value);
+                var home = EncounterSpots.Home(_rules.Travel, site.Map, critter.Entity, spot, tile);
+                if (ChangesFit(home))
+                    foreach (var standpoint in home) _maps.Set(standpoint.Map, standpoint.Key, standpoint.Value!.Value);
             }
         }
         Notice(SessionEncounterOutcome.Fired, EncounterOutcome.Fired, site.Place, roll.Table, roll.UsedRow ?? -1, made, lost);

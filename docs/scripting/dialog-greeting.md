@@ -127,10 +127,10 @@ silent.
 A talk request whose dialog point ran default (a dead NPC whose script file lacks the death-speech flag 0x8, an NPC with no dialog script, a
 `run default` script) shows the **generic greeting** (0x57CC70 → 0x5681C0 → 0x4132A0, [GT220–GT222](../architecture/goal-table.md#the-b24-read-of-the-executable-arc-dev-304),
 [SU20](../research/ledger/npc-ai.md)): the same builder (RG4) over the slot text at 0x5A0A60 (`DialogGenericGreeting.DefaultSlotText`, slots 1..8 off),
-said as a floating line over the NPC; no dialog window opens (the slot text is passed only for an NPC that follows the PC, `DialogGreetingFacts.NpcLedByPc`; any other NPC has every slot on). A corpse says an NPC line 1500..1599 (its own override record 12014 first), a
+said as a floating line over the NPC; no dialog window opens (the slot text is passed only for an NPC whose chain of leaders ends at the PC, 0x45DDA0, `DialogGreetingFacts.NpcChainEndsAtPc`: a follower of the PC, or of a companion at any depth; any other NPC has every slot on). A corpse says an NPC line 1500..1599 (its own override record 12014 first), a
 surrendered NPC 3000..3099, any other NPC the reputation greeting or its reaction line. `DialogGenericGreeting.Say` returns the line (or
 `NoLine`, `FactsUnknown`, `Failed`); `AreaConversationHost` queues it on `AreaScriptHost.TakeFloats` and the viewer floats it. It has no voice, as in the original.
-The flight of a surrendered NPC in 0x57CC70 is the network game's alone (R6938-12). A follower of a companion is taken for a stranger here (#6958). The can-speak refusal of 0x4132A0
+The flight of a surrendered NPC in 0x57CC70 is the network game's alone (R6938-12). The barter phrase and the directions ask the direct leader (0x45DE00, `NpcLedByPc`) instead, so a follower of a companion is a stranger to them, as in the original. The can-speak refusal of 0x4132A0
 is built (ARC-SCRIPT-4156): the empty line replaces the bubble and turns an idle NPC.
 
 **An NPC without a dialog script** (ARC-SCRIPT-6390). The original's click builds the talk goal for every living NPC, whatever scripts it has (0x54ED30, GT115), so the hero

@@ -208,6 +208,7 @@ public sealed class AreaWorldMap
     /// selection then stays in range. During a journey the selection is empty, so the last goes, and the journey is left (landing as
     /// <see cref="Cancel"/>). Whether the following segments keep the deleted waypoint's steps is the travel setting's
     /// <see cref="TravelRuleProfile.DeletedWaypointKeepsSteps"/> (WM97).
+    /// A map that is not <see cref="Walkable"/> removes one too, and plans nothing from its place, which is not where the journey goes on: the next open that can start one plans the way (<see cref="TakeUp"/>).
     /// </summary>
     [OriginalFunction(0x5618B0, OriginalFunctionScope.Partial)]
     public AreaWorldMapRemoval RemoveWaypoint()
@@ -215,7 +216,7 @@ public sealed class AreaWorldMap
         var count = _journey.Waypoints.Count;
         if (count == 0) return new(AreaWorldMapRemoved.Nothing, null);
         var index = Travelling || Selected < 0 ? count - 1 : Selected;
-        if (_journey.RemoveWaypoint(index, Passes, Rules) != TravelWaypointRefusal.None) return new(AreaWorldMapRemoved.NoRoute, null);
+        if (_journey.RemoveWaypoint(index, Passes, Walkable ? Rules : Rules with { DeletedWaypointKeepsSteps = true }) != TravelWaypointRefusal.None) return new(AreaWorldMapRemoved.NoRoute, null);
         Selected = Math.Min(index, _journey.Waypoints.Count - 1);
         if (!Travelling) return new(AreaWorldMapRemoved.Removed, null);
         Selected = -1;
@@ -307,6 +308,13 @@ public sealed class AreaWorldMap
         EndTravel(); Landing = landing; Selected = -1;
         return landing;
     }
+
+    /// <summary>A release of the Travel button during a journey stops it as <see cref="Cancel"/> does (WM89); null without a journey, when the button starts one.</summary>
+    public TravelLocation? StopByTravelButton() => Travelling ? Cancel() : null;
+
+    /// <summary>A release of one of the two view buttons during a journey: under <see cref="TravelRuleProfile.ViewButtonsEndJourney"/> it stops the journey as
+    /// <see cref="Cancel"/> does, whichever view is shown (WM63); null when the journey goes on or none runs.</summary>
+    public TravelLocation? StopByViewButton() => Travelling && Rules.ViewButtonsEndJourney ? Cancel() : null;
 
     /// <summary>The window closes (0x560F40): a journey still running, which a teleport out of it leaves without a landing of its own, ends for the followers too. Nothing without a journey.</summary>
     public void Close()

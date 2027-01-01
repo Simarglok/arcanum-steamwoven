@@ -24,8 +24,8 @@ public sealed record DialogGenericGreetingResult(DialogGenericGreetingStatus Sta
 /// </summary>
 public static class DialogGenericGreeting
 {
-    /// <summary>The slot text at 0x5A0A60 that 0x4132A0 passes when the NPC's leader (0x45DDA0, up its leader chain) is the talker, that is when the NPC follows the PC
-    /// (<see cref="DialogGreetingFacts.NpcLedByPc"/>); for any other NPC it passes none, which leaves every slot on.</summary>
+    /// <summary>The slot text at 0x5A0A60 that 0x4132A0 passes when the NPC's leader (0x45DDA0, up its leader chain) is the talker, that is when the NPC follows the PC or a
+    /// companion of it at any depth (<see cref="DialogGreetingFacts.NpcChainEndsAtPc"/>); for any other NPC it passes none, which leaves every slot on.</summary>
     public const string DefaultSlotText = "1 0, 2 0, 3 0, 4 0, 5 0, 6 0, 7 0, 8 0";
 
     /// <summary>
@@ -39,7 +39,7 @@ public static class DialogGenericGreeting
         var facts = port.Facts(query);
         if (facts is null) return new(DialogGenericGreetingStatus.FactsUnknown);
         GreetingOutcome outcome;
-        var slotText = facts.NpcLedByPc ? DefaultSlotText : string.Empty;
+        var slotText = facts.NpcChainEndsAtPc ? DefaultSlotText : string.Empty;
         try { outcome = DialogGreeting.Resolve(DialogGreeting.ParseSlots(slotText), facts, port.Sources(query), port, query, names, encoding, maxTextBytes); }
         catch (DialogGreeting.InvalidGreetingRoll) { return new(DialogGenericGreetingStatus.Failed); }
         // The default slot text names no node, so a line is the only kind of answer; any other is a refusal.

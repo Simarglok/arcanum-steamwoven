@@ -179,6 +179,8 @@ public sealed partial class AreaAiHost
         if (!_followers.ContainsKey(run.Owner) && !SectorLoaded(run.Owner)) return SessionGoalStepAnswer.After(NextFrameDelay(clocks));
         // Stepped in this frame already: it waits for the next one. The guard holds only while the host's frame runs (its participant is bound, as in the viewer).
         if (_lastFrameMs >= 0 && _steppedThisFrame.Contains(run.Handle)) return SessionGoalStepAnswer.After(NextFrameDelay(clocks));
+        if (BodyBehind(run, clocks) is > 0 and var behind) return SessionGoalStepAnswer.After(behind);
+        if (Ended(run.Handle)) return SessionGoalStepAnswer.End;
         _steppedThisFrame.Add(run.Handle);
         var npc = run.Owner;
         GoalStepperResult stepped;

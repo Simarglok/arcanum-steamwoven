@@ -39,10 +39,12 @@ public enum DialogGreetingStates
 /// What the greeting reads of the NPC and the PC. <paramref name="NpcDumb"/> is the original's test 0x45FC00 on the NPC
 /// (intelligence 4 or less); <paramref name="NpcSocialClass"/> is NPC field 0x128; races and genders are stats 27 and 26.
 /// <paramref name="NpcLedByPc"/> (ARC-SCRIPT-043) is whether the PC is the NPC's leader (0x45DE00), which chooses the barter
-/// phrase of a Player <c>b:</c> option.
+/// phrase of a Player <c>b:</c> option. <paramref name="NpcChainEndsAtPc"/> is whether the PC stands at the top of the NPC's chain of leaders
+/// (0x45DDA0: a direct follower, and a follower of a companion at any depth), which switches the slots 1 to 8 of the generic greeting off.
 /// </summary>
 public sealed record DialogGreetingFacts(bool NpcMale, bool PcMale, bool NpcDumb, int NpcSocialClass, int NpcRace, int PcRace,
-    DialogReactionCategory Category, bool MetBefore, DialogGreetingStates States = DialogGreetingStates.None, bool NpcLedByPc = false);
+    DialogReactionCategory Category, bool MetBefore, DialogGreetingStates States = DialogGreetingStates.None, bool NpcLedByPc = false,
+    bool NpcChainEndsAtPc = false);
 
 /// <summary>The texts a greeting reads: the module's generated-dialog files, its four reputation greeting files (NPC gender to
 /// PC gender: m2m, m2f, f2f, f2m; null when absent) and the NPC's own override dialog (the DLG of its script at SAP key 31, null
