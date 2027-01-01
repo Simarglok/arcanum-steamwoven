@@ -1128,8 +1128,8 @@ fog glitch, not reproduced in either rule mode). The viewer watches the hero's c
 **Decisions of ARC-UI-083** (owner rule 2026-10-28): WM17 and WM57 (only the first eight markers show as dots in the continent view) are technical
 presentation flaws and are fixed in both rule modes: every marker shows; WM43 and WM48 are latent or dead work and are not reproduced; WM50 (an id equal to
 the area count reads one past the offset arrays) cannot occur here, the markers being areas below the count. WM63 (the zoom and whole buttons work during a
-journey and end it, the effect taken from WM23, F1) is not reproduced: the viewer guards the buttons as it guards Z; whether the original's behaviour is a
-gameplay switch is left open until 0x5615D0(0) is read. The 1 px off-centre of the last discovered area's and the party's squares (WM55, WM56) is kept.
+journey and end it, the effect taken from WM23, F1) was not reproduced then; since ARC-UI-6969 the buttons end the journey under Original alone
+(`TravelRuleProfile.ViewButtonsEndJourney`). The 1 px off-centre of the last discovered area's and the party's squares (WM55, WM56) is kept.
 
 **Decisions of ARC-UI-6312**: every refusal of the world map the original puts into words is the player's own text of `mes\WorldMap.mes`, posted as type 6 (no sound, not stored, not shown within
 3 s of a stored entry or while a pane owns the window): 602, 605 for a blocked sector, 600, 605 for a module without a readable world map (in this order), 601 for a missing route, 610 and 611 in the
