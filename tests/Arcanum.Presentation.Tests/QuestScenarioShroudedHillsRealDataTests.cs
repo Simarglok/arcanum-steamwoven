@@ -141,9 +141,10 @@ public sealed class QuestScenarioShroudedHillsRealDataTests
         .. OneTileCloser_(mode),
         new("the fight is over: Virgil follows the hero and can be talked to", world =>
         {
-            // A robber may have knocked him out (seed 0): he lies until he comes to, gets up and follows again. One who never does is not talked to, and the step fails.
+            // A robber may have knocked him out (seed 0): only then the step waits, until he has come to, got up and follows again.
             var virgil = world.EntityOf(Virgil);
-            world.WaitUntil(() => world.Ai.Active(virgil) && !world.Ai.Holds(virgil), UntilHeIsUp);
+            if (!world.Ai.Active(virgil))
+                Assert.IsTrue(world.WaitUntil(() => world.Ai.Active(virgil) && !world.Ai.Holds(virgil), UntilHeIsUp), "Virgil came to and follows again");
             world.TalkTo(Virgil);
         }, [new("dialog-open", "1324")]),
     ];
