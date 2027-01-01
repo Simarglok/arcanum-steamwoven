@@ -7,20 +7,26 @@ const PP = window.PadPrototype, DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0
 // The pages on LB and RB and the scene each opens. A page without its scene yet says so.
 PP.pages = [['Inventory', 'bag'], ['Character', 'character'], ['Spells', 'spells'], ['Schematics', 'schematics'], ['Logbook', 'logbook'], ['Map', 'map'], ['Rest', 'rest'], ['Fate', 'fate']].map(([title, scene]) => ({ title, scene }));
 
-/* The nearest place that lies wholly on the pressed side; a step aside counts three times. Null when there is none. */
-PP.next = (places, from, dir) => {
-  const [dx, dy] = DIRS[dir]; let best = null, score = Infinity;
+/* The place a direction goes to, by the rule of the game (src/Arcanum.Presentation/Pad/PadFocus.cs): the nearest one whose middle lies ahead; a gap to the side counts three times.
+   When nothing lies ahead, a list in one line goes round to its other end, a grid does not, and neither does a direction that is held (`again`).
+   A row that is scrolled away is reached only from its own list. Null when there is none. */
+const AHEAD = 4, OVERLAP = 8;
+PP.next = (places, from, dir, again = false) => {
+  const along = p => dir === 'up' ? [-p.y - p.h, -p.y, p.x, p.x + p.w] : dir === 'down' ? [p.y, p.y + p.h, p.x, p.x + p.w] : dir === 'left' ? [-p.x - p.w, -p.x, p.y, p.y + p.h] : [p.x, p.x + p.w, p.y, p.y + p.h];      // near, far, and the two edges across
+  const A = along(from), mine = p => p.list !== undefined && p.list === from.list; let best = null, low = Infinity;
   for (const p of places) {
-    if (p.id === from.id) continue; const ahead = dx > 0 ? p.x - from.x - from.w : dx < 0 ? from.x - p.x - p.w : dy > 0 ? p.y - from.y - from.h : from.y - p.y - p.h; if (ahead < -1) continue;
-    const aside = dx ? Math.max(0, p.y - from.y - from.h, from.y - p.y - p.h) : Math.max(0, p.x - from.x - from.w, from.x - p.x - p.w), middle = dx ? Math.abs(p.y + p.h / 2 - from.y - from.h / 2) : Math.abs(p.x + p.w / 2 - from.x - from.w / 2), s = ahead + 3 * aside + middle / 100; if (s < score) { score = s; best = p; }
-  } return best;
+    if (p.id === from.id || p.hidden && !mine(p)) continue; const B = along(p), ahead = B[0] - A[1]; if (B[0] + B[1] - A[0] - A[1] <= 2 * AHEAD || ahead < -OVERLAP) continue;
+    const score = Math.max(0, ahead) + Math.max(0, B[2] - A[3], A[2] - B[3]) * 3 + Math.abs(B[2] + B[3] - A[2] - A[3]) / 2 * .35; if (score < low) { low = score; best = p; }
+  }
+  if (best || again) return best; const line = places.filter(mine).map(p => [p, along(p)]).sort((a, b) => a[1][0] - b[1][0]);
+  return line.length < 2 || line.some(([, B], i) => i && B[0] < line[i - 1][1][1] - OVERLAP) || line[0][0].id === from.id ? null : line[0][0];
 };
 
 // One going of a page: its state and what the library keeps beside it. The example has one, the free hand another.
 class Run {
   constructor(page, art, live) { Object.assign(this, { page, art, live }); this.clear(0); }
-  clear(now) { Object.assign(this, { now, state: null, lists: {}, changes: {}, down: {}, done: {}, layers: [], left: null, said: null, places: [], choice: null }); }
-  begin(now, choice) { this.clear(now); this.choice = choice; this.state = this.page.begin(); this.layers = [{ name: this.page.layer || 'page', focus: null, since: -1e9, opened: now, from: null }]; this.look(); if (this.page.first) this.focus(this.page.first, true); }
+  clear(now) { Object.assign(this, { now, state: null, lists: {}, changes: {}, down: {}, done: {}, home: {}, layers: [], left: null, said: null, places: [], choice: null }); }
+  begin(now, choice) { this.clear(now); this.choice = choice; this.state = this.page.begin(); this.layers = [{ name: this.page.layer || 'page', focus: null, since: -1e9, opened: now, from: null }]; this.look(); if (this.page.first) { this.focus(this.page.first, true); this.look(); } }
   get top() { return this.layers[this.layers.length - 1]; }
   get focused() { return this.top.focus; }
 
@@ -42,16 +48,21 @@ class Run {
   standing() { return this.places.filter(p => p.layer === this.top.name && !p.aside); }
   place(id = this.focused) { return this.places.find(p => p.layer === this.top.name && p.id === id) || null; }
 
-  press(b, now) {
-    this.now = now; if (!DIRS[b]) { this.down[b] = now; this.done[b] = false; }
+  // again: a direction that is held and repeats
+  press(b, now, again = false) {
+    this.now = now; if (!DIRS[b]) { this.down[b] = now; this.done[b] = false; this.home[b] = this.top; }
     const at = this.place(), did = this.page.press && this.page.press(this, b, this.state);
-    if (!did) { if (DIRS[b]) { const to = at && PP.next(this.standing(), at, b); if (to) this.focus(to.id); } else if (b === 'A') { if (at && at.press && !at.off) at.press(); } else if (b === 'B') this.close(); else if (this.page.tab && this.layers.length === 1) { const n = PP.pages.length, i = PP.pages.findIndex(p => p.scene === this.page.id); if (b === 'LB') this.turn((i + n - 1) % n); else if (b === 'RB') this.turn((i + 1) % n); else if (b === 'View') this.leave(); } }
+    if (!did) { if (DIRS[b]) { const to = at && PP.next(this.standing(), at, b, again); if (to) this.focus(to.id); } else if (b === 'A') { if (at && at.press && !at.off) at.press(); } else if (b === 'B') this.close(); else if (this.page.tab && this.layers.length === 1) { const n = PP.pages.length, i = PP.pages.findIndex(p => p.scene === this.page.id); if (b === 'LB') this.turn((i + n - 1) % n); else if (b === 'RB') this.turn((i + 1) % n); else if (b === 'View') this.leave(); } }
     this.look();
   }
-  release(b, now) { this.now = now; const held = this.down[b] !== undefined ? now - this.down[b] : 0, was = this.done[b]; delete this.down[b]; delete this.done[b]; if (this.page.release) { this.page.release(this, b, this.state, { held, was }); this.look(); } }
+  // A button that was not pressed here, or was dropped, is not let go here either.
+  release(b, now) { this.now = now; if (this.down[b] === undefined) return; const held = now - this.down[b], was = this.done[b]; delete this.down[b]; delete this.done[b]; delete this.home[b]; if (this.page.release) { this.page.release(this, b, this.state, { held, was }); this.look(); } }
+  // The page lost the hand: what is held is forgotten, without its hold and without its release.
+  drop() { this.down = {}; this.done = {}; this.home = {}; }
   update(now, sticks, ms) {
     this.now = now; let own = false;
-    for (const b in this.down) if (!this.done[b] && now - this.down[b] >= PP.motion.hold) { this.done[b] = true; if (this.page.hold) { this.page.hold(this, b, this.state); this.look(); } }
+    for (const b in this.home) if (this.home[b] !== this.top) this.home[b] = null;      // another layer came or went: what was held then is no hold any more, not even back there
+    for (const b in this.down) if (!this.done[b] && this.home[b] === this.top && now - this.down[b] >= PP.motion.hold) { this.done[b] = true; if (this.page.hold) { this.page.hold(this, b, this.state); this.look(); } }
     if (sticks && this.page.sticks) { own = !!this.page.sticks(this, sticks, ms, this.state); if (own || sticks.right[0] || sticks.right[1]) this.look(); } if (this.said && now > this.said.until) this.said = null; return own;
   }
   // A finger or the mouse. Gives back whether something lies there.
@@ -96,7 +107,7 @@ PP.page = page => PP.add({
         start: (now, choice) => { if (!run.state) run.begin(now, choice); },
         update: (now, sticks, ms) => run.update(now, sticks, ms),
         frame: (stage, now, choice) => run.paint(stage, now, choice),
-        step: ([dx, dy], now) => run.press(dy ? (dy > 0 ? 'down' : 'up') : dx > 0 ? 'right' : 'left', now),
+        step: ([dx, dy], now, again) => run.press(dy ? (dy > 0 ? 'down' : 'up') : dx > 0 ? 'right' : 'left', now, again), drop: () => run.drop(),
         point: (x, y, now) => run.point(x, y, now), press: (x, y, now) => run.touch(x, y, now),
         actions: BUTTONS.map((b, i) => ({ keys: keys[b], pad: i, cancel: b === 'B', run: now => run.press(b, now), up: now => run.release(b, now) }))
       }

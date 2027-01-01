@@ -66,18 +66,19 @@ function show() {
 }
 
 // ---- hands
-function setMode(m) { if (mode === m || !free) return; mode = m; if (m === 'hand') free.start(now, st); show(); }
+const drop = () => { if (free && free.drop) free.drop(); };      // what is held when the page loses the hand
+function setMode(m) { if (mode === m || !free) return; mode = m; drop(); if (m === 'hand') free.start(now, st); show(); }
 const act = a => { a.run(now); if (a.up) a.up(now); show(); }, lift = a => { if (a.up) a.up(now); };      // a button of the page is pressed and let go at once
 class Repeat {              // one step at once, the next after repeatFirst, then every repeatNext
   constructor() { this.dir = null; }
   update(dir, t, step) {
     if (!dir) { this.dir = null; return; }
-    if (!this.dir) { this.dir = dir; this.next = t + free.repeat.repeatFirst; step(dir); return; }
-    this.dir = dir; while (t >= this.next) { this.next += free.repeat.repeatNext; step(dir); }
+    if (!this.dir) { this.dir = dir; this.next = t + free.repeat.repeatFirst; step(dir, false); return; }
+    this.dir = dir; while (t >= this.next) { this.next += free.repeat.repeatNext; step(dir, true); }
   }
 }
 const keys = new Set(), keyRepeat = new Repeat(), padRepeat = new Repeat(), arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }; let firstKey = 0, origin = null;
-const stepHand = d => free.step(d, now);
+const stepHand = (d, again = false) => free.step(d, now, again);
 function keyDir() { let x = 0, y = 0; for (const k of keys) { x += arrows[k][0]; y += arrows[k][1]; } return x || y ? [Math.sign(x), Math.sign(y)] : null; }
 addEventListener('keydown', e => {
   if (!view || e.target === $('line') || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key, t = now;
@@ -91,23 +92,24 @@ addEventListener('keydown', e => {
   if (mode === 'loop') { if (k === ' ') { e.preventDefault(); playing = !playing; show(); } if (k === ',' || k === '.') { playing = false; const all = spans().some(([, b]) => b > L) ? 2 * L : L; jump((local + (k === '.' ? 1000 / 60 : -1000 / 60) + 2 * L) % all); show(); } return; }
   if (e.repeat) return; if ('ijkl'.includes(c) && scene.sizes) { leans.add(c); return; } const a = free.actions.find(q => q.keys.includes(c)); if (a) { if (c === ' ' || c === 'enter' || c === 'tab') e.preventDefault(); a.run(now); show(); }
 });
-addEventListener('keyup', e => { keys.delete(e.key); leans.delete(e.key.toLowerCase()); const a = mode === 'hand' && view && free.actions.find(q => q.keys.includes(e.key.toLowerCase())); if (a) lift(a); if (e.key.toLowerCase() === 'c' && showKept) { showKept = false; show(); } }); addEventListener('blur', () => { keys.clear(); leans.clear(); showKept = false; });
+addEventListener('keyup', e => { keys.delete(e.key); leans.delete(e.key.toLowerCase()); const a = mode === 'hand' && view && free.actions.find(q => q.keys.includes(e.key.toLowerCase())); if (a) lift(a); if (e.key.toLowerCase() === 'c' && showKept) { showKept = false; show(); } }); addEventListener('blur', () => { keys.clear(); leans.clear(); showKept = false; drop(); });
 const stage = $('stage');
 const under = e => { const r = stage.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * VIEW.w, scene.sizes ? (e.clientY - r.top) / r.width * VIEW.w - (r.height / r.width * VIEW.w - VIEW.h) / 2 : (e.clientY - r.top) / r.height * VIEW.h]; };
 stage.addEventListener('pointermove', e => { if (mode === 'hand' && view) free.point(...under(e), now); idleAt = performance.now() + 2500; });
 stage.addEventListener('pointerdown', e => { if (e.button || !view) return; if (mode === 'loop') { setMode('hand'); free.point(...under(e), now); return; } free.press(...under(e), now); show(); });
 stage.addEventListener('contextmenu', e => { e.preventDefault(); const a = mode === 'hand' && free.actions.find(q => q.cancel); if (a) act(a); });
 let wheel = 0; stage.addEventListener('wheel', e => { if (mode !== 'hand' || !free.wheel) return; e.preventDefault(); wheel += e.deltaY; if (Math.abs(wheel) > 40) { free.wheel(Math.sign(wheel), now); wheel = 0; } }, { passive: false });
-const held = {}, leans = new Set(), quiet = ([x, y]) => { const far = Math.hypot(x, y); return far < .22 ? [0, 0] : [x / far * Math.min(1, (far - .22) / .73), y / far * Math.min(1, (far - .22) / .73)]; }; let stickOn = false, own = false, sticks = null;      // leans: I J K L as the right stick
+const held = {}, leans = new Set(), quiet = ([x, y]) => { const far = Math.hypot(x, y); return far < .22 ? [0, 0] : [x / far * Math.min(1, (far - .22) / .73), y / far * Math.min(1, (far - .22) / .73)]; }; let stickOn = false, own = false, sticks = null, way = null, had = false;      // leans: I J K L as the right stick
 function pads() {
-  sticks = { left: [0, 0], right: [leans.has('l') - leans.has('j'), leans.has('k') - leans.has('i')] }; let g = null; for (const q of navigator.getGamepads ? navigator.getGamepads() : []) if (q && q.connected && (!g || q.mapping === 'standard')) g = q; if (!g) { padRepeat.update(null); return; }
+  sticks = { left: [0, 0], right: [leans.has('l') - leans.has('j'), leans.has('k') - leans.has('i')] }; let g = null; for (const q of navigator.getGamepads ? navigator.getGamepads() : []) if (q && q.connected && (!g || q.mapping === 'standard')) g = q; way = null; if (!g) { if (had) { had = stickOn = false; for (const i in held) held[i] = false; drop(); } return; } had = true;
   const b = i => !!(g.buttons[i] && (g.buttons[i].pressed || g.buttons[i].value > .5)), x = g.axes[0] || 0, y = g.axes[1] || 0, far = Math.hypot(x, y); stickOn = far > (stickOn ? free.repeat.stickRelease : free.repeat.stickPress);
   const X = g.axes[2] || 0, Y = g.axes[3] || 0; sticks.left = quiet([x, y]); if (Math.hypot(X, Y) > .22) sticks.right = quiet([X, Y]);
-  let d = b(12) || b(13) || b(14) || b(15) ? [b(15) - b(14), b(13) - b(12)] : stickOn && !own ? (() => { const a = Math.round(Math.atan2(y, x) / (Math.PI / 4)) * Math.PI / 4; return [Math.round(Math.cos(a)), Math.round(Math.sin(a))]; })() : null; if (d && !d[0] && !d[1]) d = null;
-  const any = d || stickOn || Math.hypot(X, Y) > .5 || g.buttons.some((q, i) => b(i)); if (any && mode === 'loop') setMode('hand'); if (mode !== 'hand') return;
-  padRepeat.update(d, now, stepHand);
+  way = b(12) || b(13) || b(14) || b(15) ? [b(15) - b(14), b(13) - b(12)] : stickOn ? 'stick' : null; const any = way || Math.hypot(X, Y) > .5 || g.buttons.some((q, i) => b(i)); if (any && mode === 'loop') setMode('hand'); if (mode !== 'hand') return;
+  if (way === 'stick') { const a = Math.round(Math.atan2(y, x) / (Math.PI / 4)) * Math.PI / 4; way = { stick: [Math.round(Math.cos(a)), Math.round(Math.sin(a))] }; } else if (way && !way[0] && !way[1]) way = null;
   for (const a of free.actions) if (a.pad !== undefined) { const i = a.pad, down = b(i); if (down && !held[i]) { a.run(now); show(); } else if (!down && held[i]) lift(a); held[i] = down; }
 }
+// The direction of the cross or the left stick, after the page has said whether the stick is its own.
+const steer = () => padRepeat.update(way && way.stick ? own ? null : way.stick : way, now, stepHand);
 
 // ---- buttons
 const on = (id, f) => $(id).addEventListener('click', e => { f(); show(); if (e.detail) $(id).blur(); });
@@ -117,7 +119,7 @@ $('kept').addEventListener('pointerdown', () => { showKept = !!kept; show(); });
 let idleAt = 0; function whole() { const w = document.body.classList.toggle('whole'); idleAt = performance.now() + 2500; if (w && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {}); else if (!w && document.fullscreenElement) document.exitFullscreen().catch(() => {}); fit(); }
 on('whole', whole); on('back', whole); document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('whole')) { document.body.classList.remove('whole'); } fit(); });
 on('copy', () => { const i = $('line'), text = write(st), done = () => { $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy', 1400); }, old = () => { i.value = text; i.select(); document.execCommand('copy') && done(); }; navigator.clipboard ? navigator.clipboard.writeText(text).then(done, old) : old(); });
-function follow(line, quiet) { if (!scene) return; const s = read(line); if (s) { choose(s, quiet); return fit(); } const id = named(line); if (id !== scene.id && sceneOf(id) && (/:$/.test(line) || /(wood|glass)\./.test(line))) enter(id, line); }
+function follow(line, quiet) { if (!scene) return; const s = read(line); if (s) { turn++; choose(s, quiet); return fit(); } const id = named(line); if (id !== scene.id && sceneOf(id) && (/:$/.test(line) || /(wood|glass)\./.test(line))) go(id, line); }
 $('line').addEventListener('input', () => follow($('line').value)); $('line').addEventListener('focus', e => e.target.select()); $('line').addEventListener('blur', show);
 addEventListener('hashchange', () => follow(location.hash, true));
 
@@ -147,7 +149,7 @@ function paint() {
 function tick(at) {
   const ms = Math.min(100, at - last); last = at; now += ms;
   if (mode === 'loop' && playing && !drag) advance(ms * speed);
-  pads(); if (mode === 'hand') own = !!free.update(now, sticks, ms); if (mode === 'hand') keyRepeat.update(keyDir(), now, stepHand);
+  pads(); if (mode === 'hand') own = !!free.update(now, sticks, ms); if (mode === 'hand') { steer(); keyRepeat.update(keyDir(), now, stepHand); } else padRepeat.update(null);
   paint(); paintTime();
   const q = mode === 'hand' ? '' : partNow(); if (q !== shown) $('what').textContent = shown = q;
   frames.push(at); while (frames[0] < at - 1000) frames.shift(); if (at - frames[0] > 950 && frames.length % 20 === 0) $('rate').textContent = frames.length + ' frames a second';
@@ -156,9 +158,10 @@ function tick(at) {
 const fail = s => { $('bad').hidden = false; $('bad').textContent = s; };
 // Opens a scene; until its pictures are there the old one goes on. `line`: a choice to begin with; the theme, the motion and the sizes are kept otherwise.
 let turn = 0;
+const go = (...a) => { drop(); const at = turn + 1; enter(...a).catch(e => at === turn && fail(e.message)); };      // a scene that was given up meanwhile says nothing
 async function enter(id, line = '', example = true) {
   const mine = ++turn, next = sceneOf(id), got = await PP.pictures(next, PLAIN); if (mine !== turn) return;
-  const keep = st && { theme: st.theme, motion: st.motion, text: st.text, screen: st.screen }; scene = next; T = scene.numbers; VIEW = scene.view; L = T.loop.length; rows = scene.elements; missing = got.missing; kept = null; showKept = false; own = false; $('keep').textContent = 'Keep to compare';
+  const keep = st && { theme: st.theme, motion: st.motion, text: st.text, screen: st.screen }; scene = next; T = scene.numbers; VIEW = scene.view; L = T.loop.length; rows = scene.elements; missing = got.missing; kept = null; showKept = false; own = false; $('bad').hidden = true; $('keep').textContent = 'Keep to compare';
   styles = Object.fromEntries(rows.map(([l]) => [l, Object.keys(T[l]).filter(k => /^\d+$/.test(k))])); finishes = {}; for (const [l] of rows) for (const n of styles[l]) if (T[l][n].finishes) finishes[l + n] = 'a';
   shape = new RegExp(`(wood|glass)\\.(full|calm|off)((\\.\\d+[abc]?){${rows.length}})${scene.sizes ? '(/125|/150)?(/800)?' : ''}(?![./\\w])`);
   $('plain').hidden = !missing; if (missing) $('plain').textContent = 'A simple scene of our own: the pictures of the game are ' + (missing === 'asked for' ? 'left out on purpose.' : 'not here. ./arcanum pad-prototype brings them.');
@@ -168,7 +171,7 @@ async function enter(id, line = '', example = true) {
   window.proto = { ...view.inside, view, scene, T, styles, missing, choose, read, write, setMode, setFocus, get mode() { return mode; }, get st() { return st; }, get now() { return now; }, still(t) { mode = 'loop'; playing = false; focus = null; part = 0; local = t; round = 1; show(); paint(); }, size(w) { stage.width = w; stage.height = w * (st.screen === '800' ? 10 : 9) / 16; } };
 }
 // A scene goes to another one: false when there is none of that name yet. From a page the hand keeps the lead.
-PP.visit = (id, example = mode === 'loop') => { if (!sceneOf(id)) return false; if (scene.id !== id) enter(id, '', example).catch(e => fail(e.message)); return true; };
+PP.visit = (id, example = mode === 'loop') => { if (!sceneOf(id)) return false; if (scene.id === id) turn++; else go(id, '', example); return true; };      // the scene that is open already: one that still loads is given up
 async function open() {
   await Promise.all([500, 600, 700, 750, 800].map(w => document.fonts.load(w + ' 18px Book'))).catch(() => {}); PP.fontReady();      // without it the page is set in Georgia
   await enter(sceneOf(named(location.hash)) ? named(location.hash) : FIRST, location.hash); last = performance.now(); requestAnimationFrame(t => { last = t; tick(t); }); window.ready = true;

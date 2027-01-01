@@ -158,7 +158,7 @@ class Ui {
   // 0 to 1 since the scene called run.changed(name), for its own short movements (a page turned, a thing laid down); 1 in Calm and Off.
   since(name, ms = PP.motion.tab) { const t = this.run.changes[name]; return t === undefined || this.choice.motion !== 'full' ? 1 : ease((this.now - t) / ms); }
   // 0 to 1 while the button is held down.
-  held(button) { const t = this.run.down[button]; return t === undefined ? 0 : clamp((this.now - t) / PP.motion.hold); }
+  held(button) { const t = this.run.down[button]; return t === undefined || this.run.home[button] !== this.run.top ? 0 : clamp((this.now - t) / PP.motion.hold); }
 }
 Ui.tints = new Map();
 PP.Ui = Ui;

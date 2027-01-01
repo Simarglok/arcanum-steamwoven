@@ -68,7 +68,8 @@ PadPrototype.page({
 ```
 
 - **Units** are those of 1920 x 1080, as in the game. At 1280 x 800 the same picture has 60 units more above and below.
-- **The focus.** Every element with a name (`row`, `list`, `thing`, or `ui.place` for one of your own) is a place. Directions go to the nearest place wholly on that side; A calls the place's `press`, B closes the layer. `press` comes first and may do it otherwise. A place that goes hands the focus to the nearest one.
+- **The focus.** Every element with a name (`row`, `list`, `thing`, or `ui.place` for one of your own) is a place. A direction goes to the place the game would choose (`PadFocus`): the nearest one ahead, a step aside counts more; a list in one line goes round at its end unless the direction is held, and a row that is scrolled away is reached only from its own list. A calls the place's `press`, B closes the layer. `press` comes first and may do it otherwise. A place that goes hands the focus to the nearest one.
+- **Held buttons.** `hold` comes only in the layer in which the button was pressed, `release` only after a `press`. When the page loses the hand (another window, the example, a pad that goes, another scene) what is held is forgotten without either.
 - **Layers.** `run.open('sure', 'no')` opens a layer with the focus on `no`, `run.close()` leaves it; each keeps its focus. Opening and leaving move by themselves; no button waits for it.
 - **Words.** Give `text`, `row` and `lines` the width they have. `ui.size` is the chosen size of the text and `ui.line()` the height of a line: what stands under several lines asks `lines` where they end.
 - `run.tell('...')` says something beside the prompts, `run.changed('name')` with `ui.since('name')` starts a short movement of the scene's own, `PadPrototype.visit('bag')` goes to another scene and is false when there is none yet.
