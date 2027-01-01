@@ -202,7 +202,8 @@ def queued(args: argparse.Namespace) -> int:
     if args.take_focus:
         os.environ[run_queue.TAKE_FOCUS_ENV] = "1"  # ARC-DEV-4491: no focus guard for this run (to watch it)
     return run_queue.run(args.kind, command, label=args.label or "", timeout=args.timeout, quiet=not args.verbose,
-                         start=check, estimate=args.estimate, strict_memory=args.strict_memory)
+                         start=check, estimate=args.estimate, strict_memory=args.strict_memory,
+                         fullscreen=args.fullscreen, refuse_unguarded=not args.allow_unguarded)
 
 
 def package_build(args: argparse.Namespace) -> int:
@@ -593,6 +594,12 @@ def parser() -> argparse.ArgumentParser:
     command.add_argument("--take-focus", action="store_true",
                          help="with --kind window or solo: do not load the focus guard (ARC-DEV-4491), so the window may take the focus; "
                               "without it every automated window run is guarded on macOS")
+    command.add_argument("--fullscreen", action="store_true",
+                         help="let the game open in full screen as its settings say; without it a queued run keeps its window of "
+                              "1280 x 800 (ARC-DEV-7082)")
+    command.add_argument("--allow-unguarded", action="store_true",
+                         help="with --kind window: start a command that drops the focus guard (bash, env, a shell script), which is refused "
+                              f"otherwise (exit {run_queue.UNGUARDED_EXIT}, ARC-DEV-7082)")
     command.add_argument("--strict-memory", action="store_true",
                          help="with --kind solo: do not start the command when the system's memory is low at the run's start (pressure "
                               f"level warning or critical; level unreadable: below {memory_state.FALLBACK_LOW_FREE_PERCENT}%% free) "
@@ -652,7 +659,7 @@ def parser() -> argparse.ArgumentParser:
     release.configure(command)
     command.set_defaults(func=release.run)
     command = commands.add_parser("hd-archive", help="the installed HD pack, its fonts and the baked kit as one archive for other devices: --out FILE writes it, "
-                                  "--publish puts it into the owner's cloud folders, --status compares them (docs/workflow/hd-pack.md)")
+                                  "--publish puts it into the owner's cloud folders, --status compares them, --build makes only the small WebP form (docs/workflow/hd-pack.md)")
     hd_archive.configure(command)
     command.set_defaults(func=hd_archive.run)
     # ARC-DEV-2226: the rolling smoke on origin/main (docs/workflow/toolchain.md#rolling-smoke-on-main-arc-dev-2226).

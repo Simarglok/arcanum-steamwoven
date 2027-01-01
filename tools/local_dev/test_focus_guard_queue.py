@@ -196,14 +196,14 @@ class GuardLibraryTests(unittest.TestCase):
             self.assertEqual(run_queue.guard_library(build=lambda target: (None, "no clang")), (None, "no clang"))
 
 
-class QueuedRunTests(unittest.TestCase):
-    """The real wrapper: the command sees the guard in its environment and the history line records it."""
+class QueueHome(unittest.TestCase):
+    """A queue of its own for the tests that start the real wrapper."""
 
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
         self.env = mock.patch.dict(os.environ, {"ARCANUM_LOCAL_HOME": str(Path(self.temp.name) / "home")})
         self.env.start()
-        for name in (run_queue.TICKET_ENV, run_queue.KIND_ENV, run_queue.TAKE_FOCUS_ENV, focus_guard.INSERT):
+        for name in (run_queue.TICKET_ENV, run_queue.KIND_ENV, run_queue.TAKE_FOCUS_ENV, run_queue.WINDOWED_ENV, focus_guard.INSERT):
             os.environ.pop(name, None)
         patcher = mock.patch.object(run_queue.menubar, "ensure_running")
         patcher.start()
@@ -212,6 +212,10 @@ class QueuedRunTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.env.stop()
         self.temp.cleanup()
+
+
+class QueuedRunTests(QueueHome):
+    """The real wrapper: the command sees the guard in its environment and the history line records it."""
 
     def run_command(self, kind: str) -> tuple[str, dict]:
         """(the DYLD_INSERT_LIBRARIES the child was started with, its history line). The child itself runs without it:
@@ -243,6 +247,50 @@ class QueuedRunTests(unittest.TestCase):
         seen, entry = self.run_command("dotnet")
         self.assertEqual(seen, "")
         self.assertNotIn("focusGuard", entry)
+
+
+class WindowedRunTests(QueueHome):
+    """ARC-DEV-7082: an agent's run never opens in full screen nor without the guard; the owner's launches are unchanged."""
+
+    def mark(self, **options) -> str:
+        """The mark the game sees when a shell script starts it."""
+        out = Path(self.temp.name) / "mark"
+        script = f'/bin/sh -c \'printf "%s" "${{{run_queue.WINDOWED_ENV}-none}}"\' > "{out}"'
+        self.assertEqual(run_queue.run("quick", ["/bin/sh", "-c", script], timeout=2, estimate=1, **options), 0)
+        return out.read_text()
+
+    def test_the_mark_reaches_a_program_below_a_shell_script_but_not_the_owners_launch(self) -> None:
+        self.assertEqual(self.mark(), "1")
+        self.assertEqual(self.mark(fullscreen=True), "none")
+        self.assertEqual(self.mark(priority=run_queue.FRONT), "none")
+
+    def test_the_client_reads_the_same_name(self) -> None:
+        source = Path(run_queue.__file__).parents[2] / "src/Arcanum.Presentation/ViewerFullscreen.cs"
+        self.assertIn(f'"{run_queue.WINDOWED_ENV}"', source.read_text())
+
+    def test_a_window_command_that_drops_the_guard_is_refused_before_it_starts(self) -> None:
+        made = Path(self.temp.name) / "made"
+        command = ["/bin/sh", "-c", f"touch '{made}'"]
+        with mock.patch.object(focus_guard, "supported", return_value=True), \
+                mock.patch.object(run_queue, "guard_library", no_library), mock.patch.object(run_queue, "say") as said:
+            self.assertEqual(run_queue.run("window", command, refuse_unguarded=True), run_queue.UNGUARDED_EXIT)
+            self.assertFalse(made.exists())
+            said.assert_called_once()
+            self.assertIn("--allow-unguarded", said.call_args.args[0])
+            self.assertNotIn("\n", said.call_args.args[0])
+            self.assertEqual(run_queue.run("window", command, timeout=2, estimate=1), 0)  # --allow-unguarded, and the smokes' own steps
+            self.assertTrue(made.exists())
+
+    def test_what_is_not_refused(self) -> None:
+        def dropped(kind, command, environment=None, platform="darwin"):
+            return run_queue.dropped_guard(kind, command, environment or {}, platform=platform)
+        self.assertIsNotNone(dropped("window", ("env", "A=b", "/opt/Godot")))
+        self.assertIsNone(dropped("window", ("/opt/Godot", "--path", "x")))
+        self.assertIsNone(dropped("window", ("env", f"{focus_guard.INSERT}={LIB}", "/opt/Godot")))  # a smoke
+        self.assertIsNone(dropped("solo", ("bash", "install.sh")))  # a script that only needs the machine to itself
+        self.assertIsNone(dropped("export", ("/usr/bin/env", "python3")))
+        self.assertIsNone(dropped("window", ("bash", "x.sh"), {run_queue.TAKE_FOCUS_ENV: "1"}))
+        self.assertIsNone(dropped("window", ("bash", "x.sh"), platform="linux"))
 
 
 class UnguardedReportTests(unittest.TestCase):

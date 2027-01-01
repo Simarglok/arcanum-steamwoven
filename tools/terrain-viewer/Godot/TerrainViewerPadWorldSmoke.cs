@@ -22,7 +22,7 @@ public partial class ViewerToolsApp
             require(_pad.Layers.Top is PadWorldPage or PadTurnPage && _pad.Hud.Stands && _pad.Hud.Canvas is { Visible: true } && _gameBarPanel is not { Visible: true }, $"{when}: the world has its target and its HUD, not the strips");
             var hud = _pad.Hud.Elements.Select(element => element.Box).ToArray();
             var plate = _pad.Layers.Top.Elements().Where(element => element.Kind is PadElementKind.Label or PadElementKind.Panel).Select(element => element.Box).ToArray();
-            var line = _pad.Canvas!.Marks.Where(mark => (mark.Kind == PadMarkKind.Fill || mark.Part?.Name == "prompt") && mark.Box.Bottom == PadPicture.PromptLine.Bottom).Select(mark => mark.Box).ToArray();
+            var line = _pad.Canvas!.Marks.Where(mark => (mark.Kind == PadMarkKind.Fill || mark.Part?.Name == "prompt") && mark.Box.Bottom == PadPicture.PromptLine.Bottom - _pad.Layers.LineRaise).Select(mark => mark.Box).ToArray();
             require(plate.Length > 0 && line.Length > 0 && hud.Length > 0, $"{when}: plate {plate.Length}, prompts {line.Length}, HUD {hud.Length}");
             require(!plate.Any(box => hud.Concat(line).Any(other => Meet(box, other))) && !line.Any(box => hud.Any(other => Meet(box, other))),
                 $"{when}: plate, prompts and HUD do not cover one another: plate {string.Join(" ", plate)}, prompts {string.Join(" ", line)}, HUD {string.Join(" ", hud)}");
@@ -63,7 +63,7 @@ public partial class ViewerToolsApp
             require(session.QueryCombatRound() is not null, "a round runs: " + _combatModeNotice);
             await Turn(his: true);
             require(await choose(talker), "the talker is the target in the round"); await frames(2);
-            require(Heros(true) && PadHudTexts.Contains($"Your turn: {session.QueryCombatRound()!.ActionPoints} point", StringComparison.Ordinal), $"the HUD tells that it is the hero's turn: {PadHudTexts}");
+            require(Heros(true) && PadHudTexts.Contains($"Your turn {Math.Abs(session.QueryCombatRound()!.ActionPoints - _pad.Turn.Lamps!.Value.Takes)} point", StringComparison.Ordinal), $"the HUD tells that it is the hero's turn and what the blow leaves or lacks: {PadHudTexts}");
             require(world.Word == new PadTargetWord("Attack", true), $"and A attacks: {world.Word}");
             var chance = ((IViewerPadWorldPort)this).ObjectText(talker)?.Entry.CombatPanel;
             require(chance is not null && _pad.Canvas!.Marks.Any(mark => mark.Text == $"{chance.Percent}%"), $"the target tells the chance of the game: {chance?.Percent}");

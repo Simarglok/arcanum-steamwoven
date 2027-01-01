@@ -75,7 +75,7 @@ def cut(canvas, box):
 BRIGHT = [
     ("Ground of a page", [], ROW), ("Ground of a panel", [("panel", BOX)], ROW), ("Plate in focus", [("row.focus", ROW)], (340, 375, 760, 32)),
     ("Frame of the focus", [("row.focus", ROW)], (340, 353, 760, 2)), ("Chosen tab", [("tab.marked", ROW)], (340, 372, 760, 40)),
-    ("Lit lamp of the experience", [("long", (320, 360, 167, 12))], (340, 361, 127, 10)), ("Lit lamp of a point", [("lamp", (320, 360, 18, 30))], (323, 366, 12, 18)),
+    ("Lit lamp of the experience", [("long", (320, 360, 167, 12))], (340, 361, 127, 10)), ("Lit lamp of a point", [("lamp", (320, 360, 18, 18))], (323, 363, 12, 12)),
     ("Sign of a button", [("sign", (320, 360, 42, 42))], (326, 366, 28, 28)), ("Mark of the chosen answer", [("answer.focus", (320, 360, 1360, 48))], (321, 366, 4, 36)),
 ]
 

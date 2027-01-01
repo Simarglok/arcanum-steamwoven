@@ -4,7 +4,7 @@ namespace Arcanum.Presentation.Hud;
 /// The way of the experience line and its lamps to a new value. Within a section the line grows to its new place. When a gain passes one lamp or several, or a level, it grows once to the right end, there the lamps change to
 /// those of the new value, and it grows once from the left to its new place. A gain on the way goes on from where the line stands. The value itself changes at once; this is only what is drawn. (ARC-UI-6780)
 /// </summary>
-public sealed class StripLineRun
+public sealed class StripLineRun : IStripRun
 {
     /// <summary>The time of a way over no length and over the whole line.</summary>
     public const double ShortSeconds = 0.25, LongSeconds = 1.1;

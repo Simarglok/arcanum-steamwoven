@@ -28,6 +28,8 @@ public interface IHeroLive
     AreaGridSession? Grid { get; }
     /// <summary>The rotation 0..7 the hero's art shows now (a turn in place counts).</summary>
     int ActorFacing { get; }
+    /// <summary>The rotation the hero's art shows on a step of <paramref name="rotation"/>: another one while a stick's course keeps his facing.</summary>
+    int StepFacing(int rotation) => rotation;
     /// <summary>ARC-COMBAT-5427: the player's "fast turn-based" setting (off in a host without one).</summary>
     bool FastTurnBased => false;
     /// <summary>ARC-COMBAT-5524: the body takes the step to the adjacent chart cell <paramref name="cell"/> at once and the live side notices it as any step the hero started (location, run steps, tile entry, trap, door); false when the
@@ -743,6 +745,7 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
 
     // ARC-DEV-148: goal 53 is stepped by the table (30 ms a 45-degree step, GT102); the body holds the art's rotation and the live side draws it.
     public int HeroFacing => _live.ActorFacing;
+    public int StepFacing(int rotation) => _live.StepFacing(rotation);
     public bool FastTurnBased => _live.FastTurnBased;
 
     // ---- IAreaHeroRunsViewer: the live side's ports ----

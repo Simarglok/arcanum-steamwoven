@@ -22,7 +22,7 @@ public enum AreaOption
     Brightness, TextDuration, Floats, FloatSpeed, CombatTaunts,
     Effects, Voice, Music,
     Rules, ControlScheme, PromptStyle, EvidenceLog,
-    PadPause, PadHolds, LeftDeadzone, LeftSensitivity, RightDeadzone, RightSensitivity, PadGait, AnswersWait, NearSlots, PadText, PadMargin,
+    PadPause, PadHolds, LeftDeadzone, LeftSensitivity, RightDeadzone, RightSensitivity, PadGait, AnswersWait, NearSlots, PadText, PadMargin, EmptySlots, StickWay, PadTheme,
 }
 
 /// <param name="Max">The original's highest value (a slider's 10 unless its record says otherwise, a list's last message number; a
@@ -78,7 +78,7 @@ public static class AreaOptionTable
     /// <summary>ARC-GPAD-1374, ARC-GPAD-1463: the pad controls' values (project lists, no game file): <see cref="ControlChoice"/> (the
     /// Controls line) and <see cref="Arcanum.Input.PromptStyle"/> in their order, the pad pause off and on, and <see cref="PadHoldMode"/> in its order.</summary>
     public const string ControlSchemes = "project:control scheme", PromptStyles = "project:prompt style",
-        PadPauses = "project:pad pause", PadHoldModes = "project:pad holds", PadGaits = "project:pad gait", AnswersWaits = "project:answers wait", NearSlotsShown = "project:near slots", PadTexts = "project:pad text", PadMargins = "project:pad margin";
+        PadPauses = "project:pad pause", PadHoldModes = "project:pad holds", PadGaits = "project:pad gait", AnswersWaits = "project:answers wait", NearSlotsShown = "project:near slots", EmptySlotsShown = "project:empty slots", PadTexts = "project:pad text", PadMargins = "project:pad margin", StickWays = "project:stick way", PadThemesOffered = "project:pad theme";
 
     /// <summary>Every control of the original's table (0x5CCD78, three pages of eight slots; OP2).</summary>
     public static IReadOnlyList<AreaOptionControl> All { get; } = Array.AsReadOnly(new AreaOptionControl[]
@@ -127,6 +127,10 @@ public static class AreaOptionTable
         new(AreaOption.NearSlots, AreaOptionsPage.Gamepad, 4, AreaOptionKind.List, 1, 1, NearSlotsShown, "near slots", (int)PadNearSlots.Always, null, Project: true),
         new(AreaOption.PadText, AreaOptionsPage.Gamepad, 0, AreaOptionKind.List, 2, 2, PadTexts, "pad text", (int)PadTextSize.Normal, null, Project: true),
         new(AreaOption.PadMargin, AreaOptionsPage.Gamepad, 1, AreaOptionKind.List, 1, 1, PadMargins, "pad margin", (int)Arcanum.Input.PadMargin.Screen, null, Project: true),
+        new(AreaOption.EmptySlots, AreaOptionsPage.Gamepad, 5, AreaOptionKind.List, 2, 2, EmptySlotsShown, "empty slots", (int)PadEmptySlots.Briefly, null, Project: true),
+        new(AreaOption.StickWay, AreaOptionsPage.Gamepad, 6, AreaOptionKind.List, 1, 1, StickWays, "stick way", 0, null, Project: true),
+        // The last of the eight places.
+        new(AreaOption.PadTheme, AreaOptionsPage.Gamepad, 7, AreaOptionKind.List, 2, 2, PadThemesOffered, "pad theme", (int)Arcanum.Input.PadTheme.Wood, null, Project: true),
     });
 
     public static AreaOptionControl Of(AreaOption option) => All[(int)option];
@@ -172,8 +176,11 @@ public sealed record AreaGameOptions(int Difficulty, int CombatMode, bool AutoAt
         AreaOption.RightSensitivity => Schemes.Preferences.RightStick.Sensitivity,
         AreaOption.AnswersWait => (int)Schemes.Preferences.AnswersWait,
         AreaOption.NearSlots => (int)Schemes.Preferences.NearSlots,
+        AreaOption.EmptySlots => (int)Schemes.Preferences.EmptySlots,
         AreaOption.PadText => (int)Schemes.Preferences.TextSize,
         AreaOption.PadMargin => (int)Schemes.Preferences.Margin,
+        AreaOption.StickWay => Schemes.Preferences.AnyAngle ? 1 : 0,
+        AreaOption.PadTheme => (int)Schemes.Preferences.Theme,
         AreaOption.Floats => Floats,
         AreaOption.FloatSpeed => FloatSpeed,
         AreaOption.CombatTaunts => CombatTaunts ? 1 : 0,
@@ -407,8 +414,9 @@ public sealed class AreaOptionsTexts
         [AreaOption.RightDeadzone] = "Right Deadzone", [AreaOption.RightSensitivity] = "Right Speed",
         [AreaOption.PadGait] = "Walk and Run",
         [AreaOption.AnswersWait] = "Answers Wait",
-        [AreaOption.NearSlots] = "Near Slots",
+        [AreaOption.NearSlots] = "Near Slots", [AreaOption.EmptySlots] = "Empty Slots",
         [AreaOption.PadText] = "Pad Text", [AreaOption.PadMargin] = "Pad Margin",
+        [AreaOption.StickWay] = "Stick Walks", [AreaOption.PadTheme] = "Theme",
     };
     private static readonly IReadOnlyDictionary<string, string[]> ProjectControlValues = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
@@ -421,8 +429,11 @@ public sealed class AreaOptionsTexts
         [AreaOptionTable.PadGaits] = ["By tilt", "By switch"],
         [AreaOptionTable.AnswersWaits] = ["Off", "1/4 second", "1/2 second"],
         [AreaOptionTable.NearSlotsShown] = ["Always", "In a fight"],
+        [AreaOptionTable.EmptySlotsShown] = ["Briefly", "Always", "Never"],
         [AreaOptionTable.PadTexts] = ["100 %", "125 %", "150 %"],
         [AreaOptionTable.PadMargins] = ["Screen", "Television"],
+        [AreaOptionTable.StickWays] = ["8 directions", "Any angle"],
+        [AreaOptionTable.PadThemesOffered] = ["Brass and Wood", "Dark Glass", AutoWood],
     };
     private readonly Func<string, int, string?> _original;
 
@@ -430,6 +441,18 @@ public sealed class AreaOptionsTexts
     {
         _original = original; FromGame = fromGame; Detail = detail;
     }
+
+    /// <summary>What the value Auto of the line Theme says, as long as its field holds: the theme it gives now.</summary>
+    public const string AutoWood = "Auto (Wood)", AutoGlass = "Auto (Glass)";
+
+    /// <summary>What the window says in its notice on a device that does not tell whether it is in dark mode (<see cref="AreaMainMenu.Told"/>).</summary>
+    public const string AutoUntoldNote = "Theme: this device does not tell whether it is in dark mode, so Auto is Brass and Wood";
+
+    /// <summary>The device tells whether it is in dark mode (<see cref="Pad.PadThemeMode.Tells"/>).</summary>
+    public bool DeviceTells { get; set; } = true;
+
+    /// <summary>The theme in use, one of <see cref="Pad.PadThemes.All"/>.</summary>
+    public string ThemeNow { get; set; } = Pad.PadThemes.Usual;
 
     public bool FromGame { get; }
     public string Detail { get; }
@@ -478,6 +501,7 @@ public sealed class AreaOptionsTexts
     {
         ArgumentNullException.ThrowIfNull(control);
         if (control.ValueTable is not { } table) return value.ToString(CultureInfo.InvariantCulture) + "/" + control.Max.ToString(CultureInfo.InvariantCulture);
+        if (control.Option == AreaOption.PadTheme && value == (int)Arcanum.Input.PadTheme.Auto) return ThemeNow == Pad.PadThemes.Glass ? AutoGlass : AutoWood;
         if (control.Project)
             return ProjectControlValues.TryGetValue(table, out var own) && value >= 0 && value < own.Length ? own[value] : $"[{value}]";
         if (_original(table, value) is { Length: > 0 } text) return text;

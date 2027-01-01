@@ -59,10 +59,18 @@ public sealed class DiagnosticGridActor
     /// <summary>ARC-MAGIC-018: the octant a settled actor was turned to in place (the casting goal's facing turn, 0x42C850) and the
     /// movement facing it was turned from; drawn while the actor stays settled with that facing, dropped when it moves. Null otherwise.</summary>
     public (int Octant, NeighborDirection From)? TurnedFacing { get; set; }
+    // StepsLeft: once the stick is let go, the steps that may still begin with the facing; null while it is kept.
+    private (NeighborDirection Facing, int? StepsLeft)? _kept;
+    /// <summary>The facing a stick's course keeps on its steps, which change between two directions (<see cref="StickCourse.Facing"/>), told in every frame; null: each step is faced. Once it is null the step under way, the one already given after it, and the stand that follows still keep it; where no step was given yet, that one may be the first of the next order.</summary>
+    public void KeepFacing(NeighborDirection? facing) => _kept = facing is { } f ? (f, null) : Session?.State.Phase is null or MovementPhase.Settled ? null : _kept is { } kept ? (kept.Facing, kept.StepsLeft ?? 1) : null;
+    /// <summary>The rotation a step of <paramref name="rotation"/> that begins now is drawn with: the kept one, when the step goes at most 45 degrees beside it.</summary>
+    public int StepFacing(int rotation) => _kept is { StepsLeft: null } kept ? Kept(kept.Facing, rotation) : rotation;
+    private int StepShown(MovementState state) => _kept is { } kept && state.Phase != MovementPhase.Settled ? Kept(kept.Facing, (int)state.Facing) : Octant(state.Facing);
+    private static int Kept(NeighborDirection facing, int step) => ((step - (int)facing + 8) % 8) is 0 or 1 or 7 ? (int)facing : step;
     /// <summary>ARC-COMBAT-4100: the octant the actor stands facing with no host pose: <see cref="TurnedFacing"/> while it holds, else the movement's. A pose that keeps the standing
     /// facing (the fidget, the stun) reads this, so a facing written under it is drawn.</summary>
     public int StandingFacing => Session?.State is { } state ? (TurnedFacing is { } turned && state.Phase == MovementPhase.Settled && state.Facing == turned.From
-        ? turned.Octant : RenderState(state).Facing) : State.Facing;
+        ? turned.Octant : StepShown(state)) : State.Facing;
     /// <summary><see cref="StandingFacing"/> as the rules' direction: what a location, a save or a change of place writes. The original keeps one rotation, that of the critter's current art, whatever turned it.</summary>
     public NeighborDirection StandingDirection => (NeighborDirection)StandingFacing;
     /// <summary>Turns the settled actor to <paramref name="octant"/> where it stands; it keeps that facing, under any pose and after it, until it moves or is turned again. A moving actor faces its step.</summary>
@@ -84,7 +92,8 @@ public sealed class DiagnosticGridActor
     private DiagnosticActorState RenderRaw(MovementState state) => Pose is { } pose && state.Phase == MovementPhase.Settled
         ? RenderState(state) with { Facing = pose.Octant, Action = pose.Action }
         : TurnedFacing is { } turned && state.Phase == MovementPhase.Settled && state.Facing == turned.From
-            ? RenderState(state) with { Facing = turned.Octant } : RenderState(state);
+            ? RenderState(state) with { Facing = turned.Octant }
+            : RenderState(state) with { Facing = StepShown(state) };
     /// <summary>ARC-RENDER-5593 (0x42FA50, ledger WO9): the pixel offset the hero stands at inside its tile (object fields 3 and 4 of any critter): what a knockback cut half way left. As a companion's
     /// (<see cref="AreaCompanion.Rest"/>) it is carried whole over the straight steps of the next walk and dropped at its first turn, by an action's end node or by a relocation. The drawn placement has it, the camera's
     /// anchor does not (the original centres the view by the tile, 0x4B8CE0).</summary>
@@ -215,6 +224,9 @@ public sealed class DiagnosticGridActor
         ObserveWalk(result.Movement);
         // ARC-MAGIC-018: a turn in place lasts until the actor moves.
         if (session.State.Phase != MovementPhase.Settled || session.State.CommittedCell != previous.CommittedCell) TurnedFacing = null;
+        // Later steps than that are not the stick's any more and are faced; he stands as he went.
+        if (_kept is { StepsLeft: { } left } ending && result.Movement.Events.Count(item => item.Kind == MovementEventKind.StepStarted) is > 0 and var begun) _kept = begun > left ? null : (ending.Facing, left - begun);
+        if (_kept is { } kept && session.State.Phase == MovementPhase.Settled && (previous.Phase != MovementPhase.Settled || session.State.CommittedCell != previous.CommittedCell)) TurnedFacing = (Kept(kept.Facing, (int)session.State.Facing), session.State.Facing);
         return result;
     }
     public ActorDiagnosticPlacementInput Placement() => Session is AreaGridSession area

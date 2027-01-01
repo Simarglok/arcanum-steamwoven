@@ -17,6 +17,7 @@ internal static class ViewerEngineTeardown
     /// <summary>Main thread, once, at the end of the <c>_ExitTree</c> of the app that is the main scene (never a self-test's child).</summary>
     public static void Run()
     {
+        PadKitFiles.Mode.Stop();
         var clock = Stopwatch.StartNew();
         var (waited, left) = Work.Close(TimeSpan.FromSeconds(5));
         var images = HeldImage.Finish(); // ARC-DEV-5686: before the finalizers, while the rendering thread still runs

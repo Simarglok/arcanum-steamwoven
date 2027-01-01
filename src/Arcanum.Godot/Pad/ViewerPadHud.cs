@@ -24,6 +24,8 @@ internal interface IViewerPadHudPort
     IReadOnlyList<PadHudCompanion> HudCompanions(GameSessionOwner session);
     string CombatantName(SessionCombatant who);
     string SpellName(int spell);
+    /// <summary>The order the clock of the strips writes its date in.</summary>
+    AreaClockDateOrder DateOrder { get; }
     AreaMessageLog MessageLog { get; }
     Vector2 ViewSize { get; }
     void AddLayer(CanvasLayer layer);
@@ -46,7 +48,10 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
 
     private readonly PadHudMessages _messages = new();
     private double _seconds, _asideUntil = double.NegativeInfinity;
-    private (object? Session, long Revision, long Minute, int Lights, IReadOnlyList<string> Messages, long Asked, Vector2 View, IReadOnlyList<PadElement> Slots, GlyphFamily Family, PadLook Look, int Parts)? _stamp;
+    private (object? Session, long Revision, long Minute, int Lights, IReadOnlyList<string> Messages, long Asked, Vector2 View, IReadOnlyList<PadElement> Slots, GlyphFamily Family, PadLook Look, int Parts, string Told, PadTurnLamps? Lamps)? _stamp;
+
+    // The game whose strip is lit.
+    private object? _lit;
 
     /// <summary>The HUD stands in place of the strips, by the last frame. Who asks for the place or the values of the HUD asks this.</summary>
     public bool Stands { get; private set; }
@@ -84,7 +89,9 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
     /// <param name="notice">What stands beside the prompts now.</param>
     /// <param name="look">The size of the text the player chose.</param>
     /// <param name="slots">The slots that stand in view, the same list as long as nothing changed.</param>
-    public void Sync(bool plays, PadStack layers, double seconds, float opacity, string? notice, IReadOnlyList<PadElement> slots, GlyphFamily family, PadLook look)
+    /// <param name="fading">How strongly the empty ones of them are drawn.</param>
+    /// <param name="lamps">The points of the turn that runs, with what is chosen; null outside a round.</param>
+    public void Sync(bool plays, PadStack layers, double seconds, float opacity, string? notice, IReadOnlyList<PadElement> slots, double fading, GlyphFamily family, PadLook look, PadTurnLamps? lamps)
     {
         _seconds = seconds;
         if (!plays) _asideUntil = double.NegativeInfinity;
@@ -97,14 +104,22 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
         Canvas?.InGame(ObjectMark.Of(scene.Session));
         if (!Stands || scene.Session is not { } session) { Canvas?.Clear(); return; }
         if (Canvas is null) client.AddLayer(Canvas = new("PadHud", Number) { Picture = Picture, Parts = Parts });
-        var stamp = (ObjectMark.Of(session), session.Version.Revision, session.QueryClockSnapshot().GameTimestampMs / 60_000, client.BarLights.LitMask, _messages.Shown, (long)(seconds / AskAgain), client.ViewSize, slots, family, look, Parts?.Count ?? 0);
+        var stamp = (ObjectMark.Of(session), session.Version.Revision, session.QueryClockSnapshot().GameTimestampMs / 60_000, client.BarLights.LitMask, _messages.Shown, (long)(seconds / AskAgain), client.ViewSize, slots, family, look, Parts?.Count ?? 0, string.Join('|', Canvas.Strip?.Run.Tells ?? []), lamps);
         if (_stamp != stamp)
         {
             _stamp = stamp;
-            var facts = PadHudFacts.Read(session, client.HeroCounter(session), client.BarLights, client.HudCompanions(session), client.CombatantName, client.SpellName);
-            Canvas.ShowHud(measure => Elements = [.. Values = facts is null ? [] : PadHud.Elements(facts, _messages.Shown, measure, look), .. slots], family, look);
+            var told = Canvas.Strip?.Run.Tells ?? [];
+            var facts = PadHudFacts.Read(session, client.HeroCounter(session), client.BarLights, client.HudCompanions(session), client.CombatantName, client.SpellName, client.DateOrder) is { } read ? read with { Tells = told, Takes = lamps?.Takes ?? 0, Cue = lamps?.Cue ?? 0 } : null;
+            // What burns of the strip is drawn by its light, which moves.
+            Canvas.ShowHud(measure =>
+            {
+                Elements = [.. Values = facts is null ? [] : PadHud.Elements(facts, _messages.Shown, measure, look), .. slots];
+                return Canvas.LightsStrip ? [.. Elements.Select(element => element.Role is "strip.lamp" or "strip.line" ? element with { Part = 0 } : element)] : Elements;
+            }, family, look);
+            Canvas.LightStrip(Values, session.QueryHeroExperience(), _lit != stamp.Item1);
+            _lit = stamp.Item1;
         }
-        Canvas.Stand(opacity);
+        Canvas.Stand(opacity, (float)fading);
     }
 
     /// <summary>A key that works on the strips was pressed: they are back at once, before the keyboard counts as the device in hand.</summary>

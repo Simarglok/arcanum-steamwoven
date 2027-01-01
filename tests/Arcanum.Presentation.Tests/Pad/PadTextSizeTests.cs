@@ -212,11 +212,14 @@ public sealed class PadTextSizeTests
             var (measure, port) = (look.Widths(Measure), new PadSlotsPageTests.Port());
             var facts = PadHudTests.Full with { Points = 14, Progress = 950, Companions = [.. PadHudTests.Full.Companions.Take(5)] };
             PadElement[] hud = [.. PadHud.Elements(facts, ["You cannot carry that much more.", "The door is locked."], measure, look), .. PadSlots.NearElements(port)];
-            bool Of(PadElement element) => element.Id.StartsWith("experience", StringComparison.Ordinal);
-            var (way, others, place) = (hud.Where(Of).ToArray(), hud.Where(element => !Of(element)).Select(element => element.Box).ToList(), PadHud.Strip(look));
+            bool Of(PadElement element) => element.Role is "strip" or "strip.lamp" or "strip.line";
+            var (way, others, place) = (hud.Where(element => element.Role == "strip.lamp").ToArray(), hud.Where(element => !Of(element)).Select(element => element.Box).ToList(), PadHud.Strip(look));
             var name = look.ToString();
             Assert.HasCount(10, way);
-            Assert.IsTrue(way.All(element => element.Box.X >= place.X + 12 && element.Box.Y == place.Y + 4 && element.Box.Right <= place.Right - 12 + .01 && element.Box.Bottom == place.Bottom - 4), name + ": room for a holder");
+            var line = hud.Single(element => element.Role == "strip.line").Box;
+            Assert.IsTrue(line.Y == way[0].Box.Bottom + 4 && line.Bottom == place.Bottom - 4 && line.X == way[0].Box.X && Math.Abs(line.Right - way[^1].Box.Right) < .01, name + ": the line under the lamps");
+            Assert.AreEqual(place, hud.Single(element => element.Role == "strip").Box, name + ": the holder");
+            Assert.IsTrue(way.All(element => element.Box.X >= place.X + 12 && element.Box.Y == place.Y + 4 && element.Box.Right <= place.Right - 12 + .01 && element.Box.Height == 12), name + ": room for a holder");
             Assert.IsTrue(way.All(one => way.All(other => one == other || !Cross(one.Box, other.Box))), name + ": over one another");
             Assert.IsTrue(place.X >= look.Side && place.Right <= PadPicture.Width - look.Side && place.Bottom <= PadPicture.Height - look.Edge, name + ": in the margin");
             Assert.AreEqual(PadPicture.Height - look.Edge, place.Bottom, name + ": along the lower edge");
@@ -239,12 +242,14 @@ public sealed class PadTextSizeTests
     public void The_layers_over_the_world_leave_the_plates_of_the_hud_free()
     {
         var checkedPages = 0;
-        foreach (var look in Looks.Where(look => look.Text > 1)) TestLook.With(look, () =>
+        foreach (var look in Looks) TestLook.With(look, () =>
         {
             var measure = look.Widths(Measure);
-            foreach (var turn in new[] { PadHudTests.Full with { Points = 14, Companions = [] }, PadHudTests.Full with { Points = null, Acting = "The Keeper of the Lighthouse", Companions = [] } })
+            foreach (var companions in new[] { 0, 1, 4, 6 })
+            foreach (var turn in new[] { PadHudTests.Full with { Points = 14 }, PadHudTests.Full with { Points = null, Acting = "The Keeper of the Lighthouse" } })
             {
-                var hud = PadHud.Elements(turn, [], measure, look).Where(element => element.Id is "turn" or "stock" or "poison" || element.Id.EndsWith("health", StringComparison.Ordinal) || element.Id == "fatigue").ToArray();
+                var hud = PadHud.Elements(turn with { Companions = [.. turn.Companions.Take(companions)] }, [], measure, look).Where(element => element.Box.Y > PadPicture.Height / 2).ToArray();
+                TestLook.Hud = [.. hud.Select(element => element.Box)];
                 Assert.IsTrue(hud.Any(element => element.Id == "turn"));
                 var near = PadSlots.NearElements(new PadSlotsPageTests.Port());
                 foreach (var element in hud) Assert.IsFalse(near.Any(slot => Cross(slot.Box, element.Box)), $"{look.Text}: {element.Id} meets the slots");
@@ -256,10 +261,11 @@ public sealed class PadTextSizeTests
                     foreach (var element in scene.Pad.Stack.Elements(scene.Pad.Stack.Top).Where(element => element.Id is "asks" or "line"))
                     {
                         checkedPages++;
-                        Assert.IsFalse(hud.Any(plate => Cross(plate.Box, element.Box)), $"{look.Text} {scene.Name}: {element.Id} {element.Box}");
+                        Assert.IsFalse(hud.Any(plate => Cross(plate.Box, element.Box)), $"{look.Text} {scene.Name}: {element.Id} {element.Box}, {companions} companions");
                     }
                 }
             }
+            TestLook.Hud = [];
         });
         Assert.IsGreaterThan(8, checkedPages);
     }

@@ -90,6 +90,16 @@ public sealed class PadPutPageTests
     }
 
     [TestMethod]
+    public void A_name_of_three_lines_leaves_the_line_under_it()
+    {
+        var (_, _, _, pad) = Opened(Harm, set: bar => bar.Entries[0] = HotkeyEntry.ForItem("Exceptionally Enchanted Ceremonial Broadsword"));
+        var texts = PadPicture.Draw(pad.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, (text, size, _) => text.Length * size * .5).Where(mark => mark.Kind == PadMarkKind.Text).ToArray();
+        var note = texts.Single(mark => mark.Text == "note");
+        var name = texts.Where(mark => mark.Box.X == note.Box.X && mark.Box.Bottom <= note.Box.Y && note.Box.Y - mark.Box.Y < 96).ToArray();
+        Assert.AreEqual("Exceptionally|Enchanted…", string.Join("|", name.Select(mark => mark.Text)));
+    }
+
+    [TestMethod]
     [DataRow(X, 1)]
     [DataRow(Y, 2)]
     [DataRow(RB, 3)]

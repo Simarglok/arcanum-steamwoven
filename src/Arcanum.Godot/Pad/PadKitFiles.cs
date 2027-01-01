@@ -1,3 +1,4 @@
+using Arcanum.Input;
 using Arcanum.Presentation.Pad;
 using Godot;
 
@@ -9,9 +10,29 @@ internal static class PadKitFiles
     /// <summary>The folder beside the resources of a package. Its files end in <see cref="Packed"/>, so that Godot packs them as they are and imports none (tools/local_dev/pad_kit.py).</summary>
     internal const string PackageFolder = "pad-kit", Packed = ".bin";
 
+    private static readonly string? Named = System.Environment.GetEnvironmentVariable("ARC_PAD_THEME") is { Length: > 0 } named && PadThemes.All.Contains(named) ? named : null;
+
+    /// <summary>Which theme the player's choice and the device ask for.</summary>
+    internal static PadThemeMode Mode { get; set; } = new(new SystemTheme());
+
     /// <summary>The theme the pad's interface has now.</summary>
     /// <remarks><c>ARC_PAD_THEME</c> chooses another one for a picture or a test.</remarks>
-    internal static string Theme { get; } = System.Environment.GetEnvironmentVariable("ARC_PAD_THEME") is { Length: > 0 } named && PadThemes.All.Contains(named) ? named : PadThemes.Usual;
+    internal static string Theme => Named ?? Mode.Theme;
+
+    /// <summary>The theme is another one: what draws in its accent without the kit draws again.</summary>
+    internal static event Action? Changed;
+    private static string _last = Theme;
+
+    /// <summary>Once a frame: the theme follows the player's choice and the device.</summary>
+    /// <returns>It is another one than before.</returns>
+    internal static bool Follow(PadTheme chosen)
+    {
+        Mode.Follow(chosen);
+        if (Theme == _last) return false;
+        _last = Theme;
+        Changed?.Invoke();
+        return true;
+    }
 
     // Another kit than the project's, for work on its parts and its style.
     private static readonly string? Own = System.Environment.GetEnvironmentVariable("ARC_PAD_KIT") is { Length: > 0 } folder ? folder : null;
