@@ -307,7 +307,7 @@ public partial class ViewerToolsApp
                 if (_hud is not null) _hud.Visible = false;
                 sized = true;
                 // A thing to drink and one to wear stand beside the spells and the skills.
-                var (drunk, worn) = (TechSmokeGive(data, number, kind), TechSmokeGive(data, dagger));
+                var (drunk, worn) = (TechSmokeGive(data, number, kind), TechSmokeGive(data, dagger, new(SessionItemType.Weapon, dagger, CombatPrototype(dagger)!.Object.Name, CombatPrototype(dagger)!.Object.Description)));
                 for (var i = 0; i < PadSlots.All; i++) Put(i, HotkeyEntry.Empty);
                 Put(0, HotkeyEntry.ForSpell(strength)); Put(1, HotkeyEntry.ForItem(drunk)); Put(2, HotkeyEntry.ForSkill(SkillBarButton.Prowling));
                 Put(4, HotkeyEntry.ForSpell(harm)); Put(5, HotkeyEntry.ForSkill(SkillBarButton.PickPocket)); Put(6, HotkeyEntry.ForItem(worn)); Put(9, HotkeyEntry.ForSpell(strength));
