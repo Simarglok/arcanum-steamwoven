@@ -289,9 +289,9 @@ def _():
 
 @draws("wood", "fill")
 def _():
-    """The liquid of a bar, grey: the element gives its colour. 6 high."""
+    """The liquid of a bar, grey: the element gives its colour. 6 high. Over .8 the colour goes to white, so its light stays close to that: a white line over the bar would be read before its colour."""
     x, y = grid(48, 6)
-    value = .78 - .05 * (y - 3) + .30 * np.exp(-((y - 1.5) / .7) ** 2) + .05 * noise(91, 5, .6, 48, 6)
+    value = .70 - .05 * (y - 3) + .07 * np.exp(-((y - 1.5) / .7) ** 2) + .05 * noise(91, 5, .6, 48, 6)
     return opaque(np.repeat(np.clip(value, 0, 1)[..., None], 3, -1))
 
 
@@ -563,9 +563,9 @@ def _():
 
 @draws("glass", "fill")
 def _():
-    x, y = grid(48, 6)
-    rib = np.cos((x % 3) / 3 * 2 * np.pi)
-    return opaque(np.repeat(np.clip(.80 + .035 * rib + .16 * np.exp(-((y - 1.1) / .8) ** 2) - .07 * (y - 3) / 3, 0, 1)[..., None], 3, -1))
+    """As that of wood. No ribs: at one pixel a unit they are a comb."""
+    _, y = grid(48, 6)
+    return opaque(np.repeat(np.clip(.76 + .08 * np.exp(-((y - 1.3) / .8) ** 2) - .07 * (y - 3) / 3, 0, 1)[..., None], 3, -1))
 
 
 def prism(lit):

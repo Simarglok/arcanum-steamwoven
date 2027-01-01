@@ -75,7 +75,7 @@ public static class PadSlots
     public const string NothingYet = "Nothing was chosen from the lists of spells and skills yet.";
 
     internal const double X = 984;
-    private const double Low = 934, Column = 282, Wide = 276, LastX = 96, LastLow = 766, Text = 22, Head = 48, Gap = 12;
+    private const double Low = 934, Column = 282, Wide = 276, LastX = 96, LastLow = 752, Text = 22, Head = 48, Gap = 12;
 
     /// <summary>The buttons in the order of the slots, with their places under the thumb; the first four are also those of the slots 1 to 4.</summary>
     private static readonly (ControllerButtons Button, PromptTrigger Trigger, double X, double Y)[] Thumb =

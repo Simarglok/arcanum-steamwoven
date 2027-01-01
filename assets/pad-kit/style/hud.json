@@ -4,7 +4,10 @@
   "fill": ["fill"],
   "trough": ["trough"],
   "panel.slot": ["plate"],
-  "panel.slot.grey": ["plate", {"part": "grey", "inset": 3}],
-  "slot.picture": ["thing"]
+  "panel.slot.grey": ["plate", {"part": "grey", "inset": 4.5}],
+  "slot.picture": ["thing"],
+  "strip": ["holder"],
+  "strip.lamp": ["long"],
+  "strip.lamp.off": ["long.off"]
  }
 }

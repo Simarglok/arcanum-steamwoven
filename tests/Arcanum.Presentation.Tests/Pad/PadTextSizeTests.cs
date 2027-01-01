@@ -212,11 +212,12 @@ public sealed class PadTextSizeTests
             var (measure, port) = (look.Widths(Measure), new PadSlotsPageTests.Port());
             var facts = PadHudTests.Full with { Points = 14, Progress = 950, Companions = [.. PadHudTests.Full.Companions.Take(5)] };
             PadElement[] hud = [.. PadHud.Elements(facts, ["You cannot carry that much more.", "The door is locked."], measure, look), .. PadSlots.NearElements(port)];
-            bool Of(PadElement element) => element.Id.StartsWith("experience", StringComparison.Ordinal);
-            var (way, others, place) = (hud.Where(Of).ToArray(), hud.Where(element => !Of(element)).Select(element => element.Box).ToList(), PadHud.Strip(look));
+            bool Of(PadElement element) => element.Role is "strip" or "strip.lamp";
+            var (way, others, place) = (hud.Where(element => element.Role == "strip.lamp").ToArray(), hud.Where(element => !Of(element)).Select(element => element.Box).ToList(), PadHud.Strip(look));
             var name = look.ToString();
             Assert.HasCount(10, way);
-            Assert.IsTrue(way.All(element => element.Box.X >= place.X + 12 && element.Box.Y == place.Y + 4 && element.Box.Right <= place.Right - 12 + .01 && element.Box.Bottom == place.Bottom - 4), name + ": room for a holder");
+            Assert.AreEqual(place, hud.Single(element => element.Role == "strip").Box, name + ": the holder");
+            Assert.IsTrue(way.All(element => element.Box.X >= place.X + 12 && element.Box.Y == place.Y + 6 && element.Box.Right <= place.Right - 12 + .01 && element.Box.Bottom == place.Bottom - 6), name + ": room for a holder");
             Assert.IsTrue(way.All(one => way.All(other => one == other || !Cross(one.Box, other.Box))), name + ": over one another");
             Assert.IsTrue(place.X >= look.Side && place.Right <= PadPicture.Width - look.Side && place.Bottom <= PadPicture.Height - look.Edge, name + ": in the margin");
             Assert.AreEqual(PadPicture.Height - look.Edge, place.Bottom, name + ": along the lower edge");

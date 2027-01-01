@@ -278,7 +278,7 @@ public sealed class PadSlotsPageTests
     [TestMethod]
     public void The_slots_keep_to_the_share_of_the_screen_and_leave_the_hero_and_the_prompts_free()
     {
-        var hud = PadLayerCheck.Covered(PadHudTests.Plates(PadHudTests.Calm with { Progress = 500 }));
+        var hud = PadLayerCheck.Covered([.. PadHudTests.Plates(PadHudTests.Calm), PadHud.Strip(PadLook.Usual)]);
         foreach (var look in new[] { PadLook.Usual, new PadLook(1.25), new PadLook(1.5), new PadLook(1, true), new PadLook(1.5, true) }) TestLook.With(look, () =>
         {
             var (port, _, _, page, _) = Opened();

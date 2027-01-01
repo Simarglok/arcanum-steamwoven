@@ -101,13 +101,13 @@ public partial class ViewerToolsApp
         GD.Print("ARC-GPAD-6599 native-smoke pad hud PASS " + PadHudTexts);
     }
 
-    /// <summary>The strip of the way to the next level: it lies on the lower edge, tells what the strip of the mouse's bar counts and follows a gain.</summary>
+    /// <summary>The strip of the way to the next level: it lies on the lower edge, tells the way in tenths and follows a gain.</summary>
     private async Task PadExperienceAsync(Action<bool, string> require, Func<int, Task> frames)
     {
         var session = _areaSession!;
         void Told(string when)
         {
-            var (whole, rest) = AreaExperienceStripLayout.Split(session.QueryHeroExperience()!.Progress);
+            var (whole, rest) = Math.DivRem(session.QueryHeroExperience()!.Progress!.Value, 100);
             var lamps = _pad.Hud.Elements.Where(element => element.Id.StartsWith("experience lamp", StringComparison.Ordinal)).Select(element => element.Part).ToArray();
             require(lamps.SequenceEqual(Enumerable.Range(0, 10).Select(i => i < whole ? 1 : i == whole ? rest / 100d : 0)), $"{when}: {whole} lamps and {rest} percent of the next, shown {string.Join(" ", lamps)}");
             require(_pad.Canvas!.Marks.All(mark => mark.Kind != PadMarkKind.Text || mark.Box.Bottom <= PadHud.Strip(_pad.Look).Y), $"{when}: no prompt lies on the strip");

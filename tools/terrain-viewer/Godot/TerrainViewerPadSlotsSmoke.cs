@@ -312,6 +312,8 @@ public partial class ViewerToolsApp
                 for (var i = 0; i < PadSlots.All; i++) Put(i, HotkeyEntry.Empty);
                 Put(0, HotkeyEntry.ForSpell(strength)); Put(1, HotkeyEntry.ForItem(drunk)); Put(2, HotkeyEntry.ForSkill(SkillBarButton.Prowling));
                 Put(4, HotkeyEntry.ForSpell(harm)); Put(5, HotkeyEntry.ForSkill(SkillBarButton.PickPocket)); Put(6, HotkeyEntry.ForItem(worn)); Put(9, HotkeyEntry.ForSpell(strength));
+                // Some lamps of the way to the next level are lit, and one in part.
+                if (session.QueryHeroExperience() is { Progress: < 600, ToNextLevel: > 9 and var next }) session.AwardHeroExperience(session.Version, next * 64 / 100);
                 foreach (var size in new[] { new Vector2I(1920, 1080), new Vector2I(1280, 800) })
                 {
                     await HdScreenAsync(_gameBarPanel!, Frames, PadSlotsRequire, size, HdScreen.Full, true);
@@ -329,6 +331,8 @@ public partial class ViewerToolsApp
                     var shown = TechSmokeGive(data, 15101);
                     await PadPutPicturesAsync(shown, PadSlotsRequire, Frames, Press, value => Pull(JoyAxis.TriggerLeft, value, 0), what => Picture($"{name}-{what}"));
                     session.DestroyItem(session.Version, shown, new Arcanum.Simulation.Items.ItemCondition(20, 0, 0, false)); await World();
+                    await PadHudCapturesAsync(capture, name, Frames, Press, () => { clock += 2.5; return Send(new InputEventMouseMotion { Position = new(400, 300), GlobalPosition = new(400, 300), Relative = new(40, 0) }); }, PadSlotsRequire);
+                    Settle(); Rest(); await World();
                 }
                 foreach (var item in new[] { drunk, worn }) session.DestroyItem(session.Version, item, new Arcanum.Simulation.Items.ItemCondition(20, 0, 0, false));
             }

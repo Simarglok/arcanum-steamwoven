@@ -176,12 +176,14 @@ public static class PadHud
 {
     private const double Left = 96, Right = 1824, Top = 54, Text = 22, Head = 24, Plate = 40, Clock = 48, Gap = 6, Padding = 2 * PadPicture.Padding;
     private const double VitalWidth = 280, CompanionWidth = 100, CompanionStep = 106, MessageWidth = 470;
-    private const double StripHeight = 20, HolderSide = 12, HolderEdge = 4, LampGap = 6;
+    // The plate of a value: its text keeps 3 and more from the frame above it and from the bed of the bar, and the bed 3 from the frame below. The bar says where the middle of its bed is.
+    private const double Vital = 48, VitalText = 6, VitalBar = 34, VitalGap = 6;
+    private const double StripHeight = 24, HolderSide = 12, HolderEdge = 6, LampGap = 6;
     private const int InARow = 9, Lamps = 10;
 
     public static readonly PadColour Health = new(0xd8, 0x62, 0x55), Fatigue = new(0x6d, 0xa0, 0xe6), Poison = new(0x86, 0xc4, 0x52), Experience = new(0xe2, 0xb0, 0x4a);
 
-    /// <summary>Where the way to the next level lies with room for a holder around its lamps: under the prompts, as far from the edge as the player wants.</summary>
+    /// <summary>Where the way to the next level lies, its holder and the lamps in it: under the prompts, as far from the edge as the player wants.</summary>
     public static PadBox Strip(PadLook look) { ArgumentNullException.ThrowIfNull(look); return new(Left, PadPicture.Height - look.Edge - StripHeight, Right - Left, StripHeight); }
 
     /// <summary>What the counter beside the weapon counts, by its icon in the original strip.</summary>
@@ -225,10 +227,10 @@ public static class PadHud
         PadElement Label(string id, string text, double x, double y, double size = Text, double height = 0) => new(id, PadElementKind.Label, new(x, y, Wide(text, size), height > 0 ? height : plate), text, size);
 
         var life = facts.Life;
-        var lowest = 986 - add - look.Raise;
-        var low = lowest - 48 - add;
-        Vital("fatigue", "Fatigue", lowest, life.Fatigue, life.MaxFatigue, Fatigue, false);
-        Vital("health", "Health", low, life.Health, life.MaxHealth, life.Poisoned ? Poison : Health, true);
+        var lowest = PadPicture.PromptLine.Bottom - Vital - add - look.Raise;
+        var low = lowest - Vital - VitalGap - add;
+        Value("fatigue", "Fatigue", lowest, life.Fatigue, life.MaxFatigue, Fatigue, false);
+        Value("health", "Health", low, life.Health, life.MaxHealth, life.Poisoned ? Poison : Health, true);
         var counter = Label("stock", $"{Stock(facts.Counter)} {facts.Counter.Value}", Left, low - Gap - plate);
         elements.Add(counter);
         if (life.Poisoned) elements.Add(Label("poison", $"Poison {life.Poison}", counter.Box.Right + Gap, counter.Box.Y));
@@ -273,21 +275,22 @@ public static class PadHud
         if (facts.Progress is { } progress) Way(progress);
         return elements;
 
-        // Each lamp is a whole piece of the original's strip, an eleventh of the way, and the next one fills as far as the line of that strip goes; the last eleventh has no lamp.
+        // A lamp is a tenth of the way, so the last one is full when the level is reached. The strip of the mouse's bar counts in elevenths, as the original, and tells the last one by its thin line, which is not here.
         void Way(int progress)
         {
-            var ((whole, rest), place) = (AreaExperienceStripLayout.Split(progress), Strip(look));
+            var place = Strip(look);
+            elements.Add(new("experience", PadElementKind.Panel, place) { Role = "strip" });
             var wide = (place.Width - 2 * HolderSide + LampGap) / Lamps;
             for (var i = 0; i < Lamps; i++)
-                elements.Add(Gauge("experience lamp " + (i + 1), new(place.X + HolderSide + i * wide, place.Y + HolderEdge, wide - LampGap, place.Height - 2 * HolderEdge), i < whole ? 100 : i == whole ? rest : 0, 100, Experience) with { Role = "strip.lamp" });
+                elements.Add(Gauge("experience lamp " + (i + 1), new(place.X + HolderSide + i * wide, place.Y + HolderEdge, wide - LampGap, place.Height - 2 * HolderEdge), progress - i * 1000 / Lamps, 1000 / Lamps, Experience) with { Role = "strip.lamp" });
         }
 
         // The number stands over its column, so the column is only its picture.
-        void Vital(string id, string word, double at, int now, int most, PadColour colour, bool warns)
+        void Value(string id, string word, double at, int now, int most, PadColour colour, bool warns)
         {
-            elements.Add(new(id, PadElementKind.Panel, new(Left, at, vital, Plate + add)));
-            elements.Add(new(id + " number", PadElementKind.Label, new(Left + 12, at + 3, vital - 24, 24 + add), warns && Low(life) ? word + ", low" : word, Text) { Detail = $"{now} of {most}" });
-            elements.Add(Gauge(id + " column", new(Left + 12, at + 29 + add, vital - 24, 7), now, most, colour));
+            elements.Add(new(id, PadElementKind.Panel, new(Left, at, vital, Vital + add)));
+            elements.Add(new(id + " number", PadElementKind.Label, new(Left + 12, at + VitalText, vital - 24, 24 + add), warns && Low(life) ? word + ", low" : word, Text) { Detail = $"{now} of {most}" });
+            elements.Add(Gauge(id + " column", new(Left + 12, at + VitalBar + add, vital - 24, 7), now, most, colour));
         }
 
         void Companions(double bottom)
@@ -302,10 +305,10 @@ public static class PadHud
                 elements.Add(new("companion " + i, PadElementKind.Panel, new(x, at, column, height)));
                 elements.Add(new($"companion {i} name", PadElementKind.Label, new(x + 6, at + 5, column - 12, 24 + add), name, Text) { Centred = true });
                 var number = $"{state.Health}/{state.MaxHealth}";
-                elements.Add(new($"companion {i} number", PadElementKind.Label, new(x + 6, at + 33 + add, column - 12, 24 + add), Down(state) ? "down" : Low(state) ? "! " + number : number, Text) { Centred = true });
-                elements.Add(Gauge($"companion {i} health", new(x + 6, at + 62 + 2 * add, column - 12, 10), state.Health, state.MaxHealth, state.Poisoned ? Poison : Health));
-                elements.Add(Gauge($"companion {i} fatigue", new(x + 6, at + 76 + 2 * add, column - 12, 6), state.Fatigue, state.MaxFatigue, Fatigue));
-                if (state.Poisoned) elements.Add(new($"companion {i} poison", PadElementKind.Label, new(x + 6, at + 86 + 2 * add, column - 12, 24 + add), "poison", Text) { Centred = true });
+                elements.Add(new($"companion {i} number", PadElementKind.Label, new(x + 6, at + 32 + add, column - 12, 24 + add), Down(state) ? "down" : Low(state) ? "! " + number : number, Text) { Centred = true });
+                elements.Add(Gauge($"companion {i} health", new(x + 6, at + 61 + 2 * add, column - 12, 7), state.Health, state.MaxHealth, state.Poisoned ? Poison : Health));
+                elements.Add(Gauge($"companion {i} fatigue", new(x + 6, at + 74 + 2 * add, column - 12, 7), state.Fatigue, state.MaxFatigue, Fatigue));
+                if (state.Poisoned) elements.Add(new($"companion {i} poison", PadElementKind.Label, new(x + 6, at + 85 + 2 * add, column - 12, 24 + add), "poison", Text) { Centred = true });
             }
         }
 

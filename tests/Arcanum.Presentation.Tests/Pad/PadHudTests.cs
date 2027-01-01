@@ -135,7 +135,7 @@ public sealed class PadHudTests
     // How many lamps are whole and how far the next one is; -1 without a strip.
     private static (int Lit, double Next) Way(int? progress)
     {
-        var lamps = Elements(Calm with { Progress = progress }).Where(element => element.Id.StartsWith("experience", StringComparison.Ordinal)).Select(element => element.Part).ToArray();
+        var lamps = Elements(Calm with { Progress = progress }).Where(element => element.Role == "strip.lamp").Select(element => element.Part).ToArray();
         if (lamps.Length == 0) return (-1, 0);
         Assert.HasCount(10, lamps);
         var lit = lamps.TakeWhile(part => part == 1).Count();
@@ -145,14 +145,17 @@ public sealed class PadHudTests
 
     [TestMethod]
     [DataRow(0, 0, 0)]
-    [DataRow(40, 0, .44)]
-    [DataRow(90, 0, .99)]
-    [DataRow(91, 1, 0)]
-    [DataRow(500, 5, .5)]
-    [DataRow(909, 9, .99)]
-    [DataRow(950, 10, 0)]
+    [DataRow(-3, 0, 0)]
+    [DataRow(1, 0, .01)]
+    [DataRow(40, 0, .4)]
+    [DataRow(99, 0, .99)]
+    [DataRow(100, 1, 0)]
+    [DataRow(550, 5, .5)]
+    [DataRow(909, 9, .09)]
+    [DataRow(999, 9, .99)]
     [DataRow(1000, 10, 0)]
-    public void The_way_to_the_next_level_counts_as_the_original_strip(int progress, int lit, double next) => Assert.AreEqual((lit, next), Way(progress));
+    [DataRow(1200, 10, 0)]
+    public void A_lamp_is_a_tenth_of_the_way_and_the_last_is_full_with_the_level(int progress, int lit, double next) => Assert.AreEqual((lit, next), Way(progress));
 
     [TestMethod]
     public void Without_the_data_of_the_levels_no_strip_stands() => Assert.AreEqual((-1, 0d), Way(null));
@@ -171,16 +174,16 @@ public sealed class PadHudTests
             return Way(PadHudFacts.Read(session, new(0, null), new(), [], _ => "", _ => "")!.Progress);
         }
         Assert.AreEqual((0, 0d), Gains(0));
-        Assert.AreEqual((5, .5), Gains(500));
-        Assert.AreEqual((10, 0d), Gains(450));
+        Assert.AreEqual((5, 0d), Gains(500));
+        Assert.AreEqual((9, .5), Gains(450));
         Assert.AreEqual((0, 0d), Gains(50), "level 2 begins");
         Assert.AreEqual(2, session.QueryHeroExperience()!.Level);
-        Assert.AreEqual((5, .5), Gains(1500));
+        Assert.AreEqual((5, 0d), Gains(1500));
         const int highest = ExperienceRules.MaxLevel - 1;
         for (var i = 0; i < highest && session.QueryHeroExperience()!.Level < highest; i++) Gains(session.QueryHeroExperience()!.ToNextLevel!.Value);
         // No hero passes level 50: the strip fills as in the original, and at its end the experience goes back to the begin of the level.
         Assert.AreEqual((0, 0d), Gains(0));
-        Assert.AreEqual((5, .5), Gains(session.QueryHeroExperience()!.ToNextLevel!.Value / 2));
+        Assert.AreEqual((5, 0d), Gains(session.QueryHeroExperience()!.ToNextLevel!.Value / 2));
         Assert.AreEqual((0, 0d), Gains(session.QueryHeroExperience()!.ToNextLevel!.Value), "dark again");
         Assert.AreEqual(highest, session.QueryHeroExperience()!.Level);
     }
@@ -206,9 +209,35 @@ public sealed class PadHudTests
     [TestMethod]
     public void In_calm_play_the_plates_cover_less_than_the_prototype()
     {
-        // 11 % of the world in the prototype, with its four near slots; PadSlotsPageTests counts them as they are.
-        var covered = PadLayerCheck.Covered(Plates(Calm));
-        Assert.IsTrue(covered is > .01 and < .03, $"{covered:P1}");
+        // 11 % of the world in the prototype, with its four near slots; PadSlotsPageTests counts them as they are. The strip with its holder is a fiftieth by itself.
+        var (covered, strip) = (PadLayerCheck.Covered(Plates(Calm)), PadLayerCheck.Covered([PadHud.Strip(PadLook.Usual)]));
+        Assert.IsTrue(covered is > .01 and < .03 && strip < .0201, $"{covered:P1} and {strip:P2}");
+    }
+
+    // A frame of a plate is 3 wide and the bed of a bar 9 high, whatever the theme.
+    [TestMethod]
+    public void The_texts_of_the_values_keep_away_from_the_frame_and_from_the_bar()
+    {
+        const double frame = 3, air = 3;
+        foreach (var theme in PadThemes.All) foreach (var look in from size in new[] { 1, 1.25, 1.5 } from television in new[] { false, true } select new PadLook(size, television)) TestLook.With(look, () =>
+        {
+            var kit = PadKitTests.Kit(theme);
+            var companions = Full.Companions.Take(2).ToArray();
+            var marks = PadPicture.DrawHud(PadHud.Elements(Full with { Companions = companions }, [], look.Widths(Measure), look), Measure, GlyphFamily.Xbox, look, kit);
+            var beds = marks.Where(mark => mark.Text == "trough").ToArray();
+            Assert.HasCount(2 + 2 * companions.Length, beds);
+            foreach (var plate in marks.Where(mark => mark.Text == "plate"))
+            {
+                var inside = new PadBox(plate.Box.X + frame, plate.Box.Y + frame, plate.Box.Width - 2 * frame, plate.Box.Height - 2 * frame);
+                var (texts, bars) = (marks.Where(mark => mark.Kind == PadMarkKind.Text && Meet(mark.Box, plate.Box)).ToArray(), beds.Where(bed => Meet(bed.Box, plate.Box)).ToArray());
+                foreach (var text in texts)
+                {
+                    Assert.IsTrue(text.Box.Y - inside.Y >= air - .01 && inside.Bottom - text.Box.Bottom >= air - .01, $"{theme} {look}: '{text.Text}' {text.Box} in {inside}");
+                    foreach (var bar in bars) Assert.IsTrue(bar.Box.Y - text.Box.Bottom >= air - .01 || text.Box.Y - bar.Box.Bottom >= air - .01, $"{theme} {look}: '{text.Text}' {text.Box} at the bar {bar.Box}");
+                }
+                foreach (var bar in bars) Assert.IsTrue(inside.Bottom - bar.Box.Bottom >= air - .01, $"{theme} {look}: the bar {bar.Box} runs into {inside}");
+            }
+        });
     }
 
     [TestMethod]
