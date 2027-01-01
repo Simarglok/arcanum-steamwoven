@@ -67,7 +67,7 @@ public sealed class QuestScenarioCompanionsAfterDeathRealDataTests
         public bool QuestsComeBack { get; init; }
         /// <summary>One of the three of the Void whose deaths are counted together.</summary>
         public bool Counted { get; init; }
-        /// <summary>The rules it is played under: the words of Virgil (<see cref="ScrRuleProfile.RaisedVirgilLosesHisWords"/>), Dante, Waromon and Torian Kel (<see cref="ScrRuleProfile.RaisedCompanionOfferSlips"/>), Magnus and Raven
+        /// <summary>The rules it is played under: the words of Virgil (<see cref="ScrRuleProfile.RaisedVirgilLosesHisWords"/>), Dante, Waromon and Torian Kel (<see cref="ScrRuleProfile.RaisedCompanionOfferSlips"/>), the mark of Loghaire (<see cref="ScrRuleProfile.RaisedLoghaireCountsAsDead"/>), Magnus and Raven
         /// (<see cref="Arcanum.Data.Fixes.DataFixProfile.RaisedCompanionRefusalForgotten"/>) differ.</summary>
         public RuleMode Rules { get; init; } = RuleMode.Steamwoven;
         public override string ToString() => $"{Name} {Talk} {Rules}";
@@ -98,7 +98,8 @@ public sealed class QuestScenarioCompanionsAfterDeathRealDataTests
         Pattern(new("Weldo Rubin", Main, 29872, 47351, 1077, 3083, 30) { Spirit = 20, Stage = Story, Alone = -1000, Quests = [1047] }) with { Again = 21, ReplyAgain = 22 },
         Pattern(new("The Bane of Kree", "void", 1176, 858, 1115, 2394, 34) { Spirit = 20, Mark = 2695, Flags = [2683, 2099], Slides = (5, 0), Counted = true }),
         Pattern(new("Arronax", "void - arronax's interior", 351, 331, 1116, 2393, 34) { Spirit = 20, Forced = true, Mark = 2043, Flags = [2091], Slides = (39, 0) }),
-        new("Loghaire", "wheel clan", 480, 224, 1758, 1839, 17) { Mark = 2690, MarkComesOff = false, Flags = [1050, 2616], Slides = (31, 32) },
+        new("Loghaire", "wheel clan", 480, 224, 1758, 1839, 17) { Mark = 2690, Flags = [1050, 2616], Slides = (31, 32) },
+        new("Loghaire", "wheel clan", 480, 224, 1758, 1839, 17) { Mark = 2690, MarkComesOff = false, Flags = [1050, 2616], Slides = (31, 32), Rules = RuleMode.Original },
         new("Franklin Payne", Main, 70245, 92172, 1677, 1855, 17) { Stage = Story },
         new("Geoffrey Tarellond-Ashe", Main, 32343, 62443, 1358, 1858, 17) { Quests = [1075] },
         new("Raven", "qintarra", 1976, 2060, 1074, 1874, 17) { Stage = Story, Quests = [1046, 1019] },

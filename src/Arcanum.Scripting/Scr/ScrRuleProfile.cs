@@ -101,6 +101,11 @@ public sealed record ScrRuleProfile
     /// </summary>
     public bool RaisedCompanionOfferSlips { get; init; }
 
+    /// <summary>
+    /// The raise script of Loghaire sets the flag of his death once more (ledger R6933), so the ending shows the slide of a dead king while he lives. Steamwoven takes the flag off at his raise (<see cref="ScrRepairs"/>).
+    /// </summary>
+    public bool RaisedLoghaireCountsAsDead { get; init; }
+
     /// <summary>Recorded fixes; the default setting.</summary>
     public static readonly ScrRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
@@ -108,7 +113,7 @@ public sealed record ScrRuleProfile
     public static readonly ScrRuleProfile Original = new() { Name = "original", GlobalFlagWriteSpills = true, TileScriptChangesDiscarded = true, CallDelayWraps = true,
         VicinityListCapped = true, CreatedItemsUnbounded = true, HelmetUnwieldKeepsEffect = true,
         CreatureRunTileNeverRuns = true, DialogEndStoreOverwritesFirstLine = true, TileVicinityKeepsEntryOrder = true, FarCompanionMissesHisWord = true, RaisedVirgilLosesHisWords = true,
-        RaisedCompanionOfferSlips = true };
+        RaisedCompanionOfferSlips = true, RaisedLoghaireCountsAsDead = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<ScrRuleProfile> All { get; } = new[] { Steamwoven, Original };

@@ -14,7 +14,7 @@ public sealed class ScrRepairsTests
     private const byte Attachee = 1, AnyoneInVicinity = 9, Player = 21;
     private const int CameBack = 2449;
     private static readonly ScrAdmissionSet Commands = new("test-repairs", [ScrCatalogue.Condition.True, ScrCatalogue.Condition.Equal, ScrCatalogue.Condition.LocalFlag, ScrCatalogue.Condition.FollowingPc],
-        [ScrCatalogue.Action.DoNothing, ScrCatalogue.Action.ReturnSkipDefault, ScrCatalogue.Action.ChangeScript, ScrCatalogue.Action.FloatLine], ScrAdmissionSet.S3.ValueKinds, ScrAdmissionSet.S3.FocusKinds);
+        [ScrCatalogue.Action.DoNothing, ScrCatalogue.Action.ReturnSkipDefault, ScrCatalogue.Action.ChangeScript, ScrCatalogue.Action.FloatLine, ScrCatalogue.Action.Assign], ScrAdmissionSet.S3.ValueKinds, ScrAdmissionSet.S3.FocusKinds);
 
     // The value of an object operand is what the editor left there, and so is an operand no type reads.
     private static Clause SetDialog(int script) => C(ScrCatalogue.Action.ChangeScript, (Attachee, 1244364), N(ScrPoint.Dialog), N(script), (204, 1));
@@ -152,6 +152,26 @@ public sealed class ScrRepairsTests
         Assert.AreEqual(7, Talk(2277, waromon, ScrRuleProfile.Steamwoven, follows: false, asked: true).Effects.Dialog?.Node);
         Assert.AreEqual(17, Talk(2277, waromon, ScrRuleProfile.Steamwoven, follows: true).Effects.Floats.Single().Line);
         Assert.IsNull(ScrRepairs.Of(2277, waromon, ScrRuleProfile.Original), "as installed");
+    }
+
+    [TestMethod]
+    public void Loghaires_raise_takes_the_flag_of_his_death_off_in_Steamwoven_only()
+    {
+        const int dead = 2690;
+        var raise = Program(Do(C(ScrCatalogue.Action.Assign, (GlobalFlag, dead), N(1))), Do(C(ScrCatalogue.Action.ReturnRunDefault)));
+        var set = new ScrAdmissionSet("test-raise", Commands.Conditions, Commands.Actions.Append(ScrCatalogue.Action.ReturnRunDefault), Commands.ValueKinds, Commands.FocusKinds);
+        // Only a changed flag is reported: the installed script is seen from a clear flag, the repaired one from a set flag.
+        foreach (var rules in ScrRuleProfile.All)
+        foreach (var before in new[] { true, false })
+        {
+            var host = new FakeHost();
+            if (before) host.Flags.Add(dead);
+            host.Attach(Npc, ScrPoint.Raise, 3054, raise);
+            var run = ScrDispatcher.RunObject(new(ScrPoint.Raise, Npc, Pc, null), new ScrTalkCommandTests.TalkHost(host) { Critters = { Npc, Pc } }, new() { Admission = set, Rules = rules });
+            Assert.AreEqual(0, run.LineFailures.Count, string.Join("; ", run.LineFailures));
+            var after = rules.RaisedLoghaireCountsAsDead;
+            CollectionAssert.AreEqual(before == after ? Array.Empty<ScrFlagWrite>() : [new ScrFlagWrite(dead, after)], run.Effects.GlobalFlags.ToArray(), $"{rules.Name}, flag {before} before");
+        }
     }
 
     [TestMethod]
