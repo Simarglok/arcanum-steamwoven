@@ -256,6 +256,15 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         return started;
     }
 
+    /// <summary>The hero slipped (ledger R6971-2): his runs are interrupted at level 5 and the knock-down goal starts, unless he falls, gets up or dies already. True when it started.</summary>
+    public bool FallFromSlip()
+    {
+        if (DownRun is not null) return false;
+        var started = StartHeroGoal(new GoalStartRequest(Hero, GoalStarters.KnockDown, AiExecutorRules.KnockDownFrame()), new UngatedPorts());
+        foreach (var end in started.Ended) EndNodes(end, AreaGridSession.SlippedReason);
+        return started.Started;
+    }
+
     /// <summary>ARC-DEV-189: the milliseconds between the steps of a knock-down or a get-up run waiting for the viewer's animation.</summary>
     public const int DownStepMs = 50;
 
@@ -1183,6 +1192,14 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
     private sealed class StartPorts(AreaHeroRunsHost host) : IGoalStartPorts
     {
         public bool GatePasses(GoalStartRequest request) => host._viewer.MayStart();
+        public bool Loading => false;
+        public bool IsDestroyed(string owner) => false;
+    }
+
+    // The knock-down's starter asks neither whether the hero can act nor whose turn it is.
+    private sealed class UngatedPorts : IGoalStartPorts
+    {
+        public bool GatePasses(GoalStartRequest request) => true;
         public bool Loading => false;
         public bool IsDestroyed(string owner) => false;
     }

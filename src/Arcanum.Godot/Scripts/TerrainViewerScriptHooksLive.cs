@@ -122,5 +122,6 @@ public partial class TerrainViewerApp
         public GaitTiming? BodyTiming(string entity, AreaObjectRecord row) => app.NpcBodyTiming(entity, row);
         public Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?> NpcSheet => app.AreaFollowerSheet;
         public AreaScriptHooks Hooks => app.ScriptHooks;
+        public bool Icy(CellCoord cell) => app.IcyGround(cell);
     }
 }

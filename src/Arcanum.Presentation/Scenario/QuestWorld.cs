@@ -155,6 +155,7 @@ public sealed partial class QuestWorld : IDisposable
         hero.AreaCrittersPass = () => current.Value?.Actions.InCombatMode != true;
         hero.AreaStepPassesCritters = (from, to) => current.Value?.Actions.FollowedRoute?.GivenStepPassesCritters(from, to) == true;
         hero.AreaStepPassesPieces = (from, to) => current.Value is { } shown && shown.Session.Rules.Navigation.PlannedStepPassesNewPieces && shown.Actions.FollowedRoute?.StepPlanned(from, to) == true;
+        hero.AreaSlips = cell => current.Value?.HeroSlipsOn(cell) == true;
         hero.Configure(steps, SimulationTime.At(0), chart: area.Plan.Chart, start: area.Plan.Chart.ToChart(new(arrival.X, arrival.Y)));
         var data = AreaCompanionData.Open(module);
         var talk = new AreaConversationHost(area.Snapshot, content, session, inventory: inventory, party: true,
@@ -316,6 +317,7 @@ public sealed partial class QuestWorld : IDisposable
                 foreach (var (portal, started) in AreaPortalSteps.OpenCrossed(heroPortals, session, heroDoors, advance)) Note(new("door-open", portal.Entity, started ? "run" : "at once"));
                 // The viewer's NoteMapEntries (the shared pass): every step the hero started into a tile, for the tile script check of the frame; the kit runs the tile scripts only.
                 _heroEntries.Note(_transfers, advance, tileScriptOnly: true);
+                NoteHeroSlip(advance);
             });
         Actions.Openings = () => _ai is { } ai ? (_doors, ai) : null;
         BindClickFacts();
@@ -456,6 +458,7 @@ public sealed partial class QuestWorld : IDisposable
         public GaitTiming? BodyTiming(string entity, AreaObjectRecord row) => world.BodyTiming(entity, row);
         public Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?> NpcSheet => world._npcSheet ?? (_ => null);
         public AreaScriptHooks Hooks => world.ScriptHooks;
+        public bool Icy(CellCoord cell) => world.Icy(cell);
     }
 
     private long _hostMs = 31_000_000L;

@@ -39,6 +39,7 @@ public sealed partial class AreaAiHost
             NoteEntered(id, to);
         }
         _startedStep = id;
+        NoteArrival(id, to, walked: false);
         OpenRestOnStep(id, before, to);
         FastMoves++;
         _notices.Add(new(AreaAiNoticeKind.Step, id, null));
