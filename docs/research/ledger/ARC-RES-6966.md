@@ -40,7 +40,7 @@ nothing was played, so the gaps are by reading.
   area's own tile (R6966-2); built since by ARC-MAGIC-6968. Met at nearly every cast. Of the 81 installed areas (1 to 81) 62 lie 8 tiles or more from that middle on an axis, 44 lie 16 or more; the save
   kept the wrong place. Both rule modes.
 - **G2** [#6969](https://github.com/Simarglok/arcanum-steamwoven/issues/6969): the Travel button does not stop a journey, nor do the view buttons (R6966-2). Met on any journey. Travel in both rule modes; the
-  view buttons are doubtful behaviour (WM63), so Original alone.
+  view buttons are doubtful behaviour (WM63), so Original alone. Closed by ARC-UI-6969.
 - **G3** [#6970](https://github.com/Simarglok/arcanum-steamwoven/issues/6970): the points of a kept route cannot be taken back where no journey can start (R6966-2). Met when a journey was broken off and the map is opened in
   a town or off the start map. Both rule modes. Closed by ARC-UI-6970.
 
