@@ -20,7 +20,7 @@ public partial class ViewerToolsApp
     private async Task SpellHintAmountsAsync(GameSessionOwner session, AreaMessageLogView log, Func<int, Task> frames, Action<bool, string> require)
     {
         const int effect = 399, harm = 55, healing = 60, shield = 30, line = 291, gap = 4;
-        var (settings, rules, ground) = (_gameSettings, session.Rules.Mode, session.HeroGround);
+        var (settings, rules, ground, zoom) = (_gameSettings, session.Rules.Mode, session.HeroGround, _camera!.State.Zoom);
         var capture = System.Environment.GetEnvironmentVariable("ARC_SPELL_HINT_CAPTURE");
         var told = new List<string>();
         AreaMessageEntry Hovered(HotkeyEntry entry)
@@ -112,6 +112,8 @@ public partial class ViewerToolsApp
         {
             _messageLog.ClearHover();
             session.SelectRules(rules); _gameSettings = settings; SyncInterfaceHd(); await frames(4);
+            // The end of the HD look takes the player's stored zoom; the steps after this one aim at points of the view they found.
+            _camera.SetWorldZoom(zoom, WorldAnchor, WorldViewport);
         }
 
         async Task Pictures(string part)
