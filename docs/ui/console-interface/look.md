@@ -64,7 +64,7 @@ things get a **role**, which the layer names and the style knows: `heading`, `sp
 | `Ring`, `Ground`, `Reach`, `Line`, `Spot`, `Cursor` | target, way and reach of a turn, maps | as today | none: drawn by code in the `ground` and `ring` colours of the theme | by the world |
 | `Land` | maps | one | none: the game's own map | by the page |
 
-That is 48 parts a theme. The plate of the talk's line loses its tail, because the line has no plate any more. `PadElement.Tail` stays for the hero's mark on a map, which code draws.
+That is 54 parts a theme. The plate of the talk's line loses its tail, because the line has no plate any more. `PadElement.Tail` stays for the hero's mark on a map, which code draws.
 
 **No state is told by colour alone**, as today:
 
@@ -148,6 +148,7 @@ The names in the style:
 | --- | --- |
 | `plate`, `row`, `tab`, `thing`, `panel`, `sign` | The element: alone over the world, `Entry`, `Entry` in a strip of tabs, `Thing`, `Panel`, button sign. A role has its own name; a `Panel` with the role `plate` is a plate at every size, for texts that begin where a panel has its corners |
 | `number` | A line with a value, in the ink of the words for both; the theme names no ink of its own for it |
+| `value` | The words of health, fatigue and the turn: weight 600, in the ink of the words |
 | `.focus`, `.held`, `.marked`, `.grey` | The state. `.focus.grey` is off and in focus |
 | `row.free` | An `Entry` that stands over the world without a panel |
 | `panel.slot` | A `Panel` with a side under `panel_from`, or a slot |
