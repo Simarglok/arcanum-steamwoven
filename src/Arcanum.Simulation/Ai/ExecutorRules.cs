@@ -677,6 +677,8 @@ public static partial class AiExecutorRules
         }
         // Ledger R6352-3: the whole run ends with every goal in it, whatever it was made for.
         if (goal.Node == JumpedNode) return End(AiExecutorReason.WindowEndsRun);
+        // The slip comes at the centre of the walked tile, before the end of the path, a retarget and the points of the next tile. The fall's start has interrupted this run already; a run it could not interrupt ends here.
+        if (goal.PathIndex > 0 && world.SlipsOnArrival(owner)) return new(Move.Kill, Reason: AiExecutorReason.Slipped);
         // ARC-WORLD-4162 (0x425430, goal 5 node 5; the hero's step node shares it): a retarget in place (GS14) set the run's replan flag; the step under way has ended (the walk reaches this node
         // only between steps), so the walk charges one step's cost (0x430FC0, in a round for the critter whose turn it is; a refusal kills the run as an unpaid step does), clears the flag,
         // drops the rest of the segment and pops to the plan goal (3, 4, 7, 55), which plans again from the tile the walker stands on. No wait. The charge is read in F1 only (ledger RW1).

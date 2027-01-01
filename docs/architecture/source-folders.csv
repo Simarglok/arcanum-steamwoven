@@ -100,6 +100,7 @@ World,AreaHomes.cs,Maps
 World,AreaHover.cs,Interface
 World,AreaHoverDecision.cs,Interface
 World,AreaHoverIndex.cs,Interface
+World,AreaIceSlips.cs,Movement
 World,AreaInterfaceFrame.cs,Interface
 World,AreaInventory*.cs,Items
 World,AreaItem*.cs,Items

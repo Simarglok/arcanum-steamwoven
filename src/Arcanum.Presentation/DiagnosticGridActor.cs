@@ -138,10 +138,12 @@ public sealed class DiagnosticGridActor
     public Func<GaitPace>? AreaPace { get; set; }
     /// <summary>ARC-COMBAT-020: the step charge every AREA session this actor configures asks (<see cref="AreaGridSession.StepCharge"/>).</summary>
     public Func<AdmissionKey, MovementGait, string?>? AreaStepCharge { get; set; }
+    /// <summary>Whether the actor slips at the centre of a chart cell, for every AREA session this actor configures (<see cref="AreaGridSession.Slips"/>).</summary>
+    public Func<CellCoord, bool>? AreaSlips { get; set; }
     public void Configure(AreaStepSnapshot snapshot, SimulationTime time, StepDuration? duration = null, MovementLimits? limits = null,
         AreaChart? chart = null, CellCoord? start = null, NeighborDirection facing = NeighborDirection.XPlus)
     {
-        var session = new AreaGridSession(snapshot, time, duration, limits, chart, start, facing) { Occupancy = AreaOccupancy, KnownTraps = AreaKnownTraps, Fires = AreaFires, CrittersPass = AreaCrittersPass, StepPassesCritters = AreaStepPassesCritters, StepPassesPieces = AreaStepPassesPieces, Dead = AreaDead, Timing = duration is null ? AreaGaitTiming : null, Gait = AreaGait, Pace = AreaPace, StepCharge = AreaStepCharge };
+        var session = new AreaGridSession(snapshot, time, duration, limits, chart, start, facing) { Occupancy = AreaOccupancy, KnownTraps = AreaKnownTraps, Fires = AreaFires, CrittersPass = AreaCrittersPass, StepPassesCritters = AreaStepPassesCritters, StepPassesPieces = AreaStepPassesPieces, Dead = AreaDead, Timing = duration is null ? AreaGaitTiming : null, Gait = AreaGait, Pace = AreaPace, StepCharge = AreaStepCharge, Slips = AreaSlips };
         Session = session; AttackPose = null; DownPose = null; TurnedFacing = null; Centre(); _timeline = Timeline(ActorDiagnosticAction.Idle);
     }
     public void DisposeSession() { Session = null; AttackPose = null; DownPose = null; TurnedFacing = null; Centre(); _timeline = Timeline(ActorDiagnosticAction.Idle); }

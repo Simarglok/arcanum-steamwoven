@@ -17,6 +17,8 @@ public sealed record AreaGridStepEvidence(AdmissionKey Key, AreaStepAssessment A
 public sealed record GridAdvance(MovementResult Movement, IReadOnlyList<GridStepEvidence> Evidence)
 {
     public IReadOnlyList<AreaGridStepEvidence> AreaEvidence { get; init; } = Array.Empty<AreaGridStepEvidence>();
+    /// <summary>The chart cell the actor slipped on at the end of a step (<see cref="AreaGridSession.Slips"/>): it stands there and took no further step; null when it did not.</summary>
+    public CellCoord? SlippedOn { get; init; }
 }
 
 /// <summary>An authoritative grid session the viewer actor can drive, independent of its Data profile.</summary>
@@ -171,6 +173,13 @@ public sealed class AreaGridSession : IGridSession
     /// action points when it starts, 0x430FC0); a reason refuses the step (its live verdict is blocked with that reason), null lets it
     /// go. Null: every open step goes.</summary>
     public Func<AdmissionKey, MovementGait, string?>? StepCharge { get; set; }
+    /// <summary>Asked once as a walked step reaches the centre of its chart cell, before a next step begins: whether the actor slips there. One that slips takes no next step in this advance, and the advance tells the cell
+    /// (<see cref="GridAdvance.SlippedOn"/>). A window jump, a step taken at once and a relocation ask nothing. Null: nobody slips.</summary>
+    public Func<CellCoord, bool>? Slips { get; set; }
+    // The cell of the walked step under way, until its centre has asked.
+    private CellCoord? _arriving;
+    /// <summary>The reason of the step an actor does not take because it slipped.</summary>
+    public const string SlippedReason = "WALKER_SLIPPED";
     public const string PcActorId = "HUMAN_FIXED_DIAGNOSTIC", PcCapabilities = "ISOLATED_PC_HUMAN_FIXED_V1";
 
     public AreaGridSession(AreaStepSnapshot snapshot, SimulationTime initialTime, StepDuration? duration = null, MovementLimits? limits = null,
@@ -216,7 +225,7 @@ public sealed class AreaGridSession : IGridSession
     {
         if (!Chart.Contains(cell) || !Snapshot.IsAdmitted(Chart.ToWorld(cell))) return false;
         State = MovementState.CreateSettled(State.Binding, cell, State.Time, facing ?? State.Facing, State.Limits);
-        LastAdvance = null;
+        LastAdvance = null; _arriving = null;
         return true;
     }
 
@@ -255,12 +264,20 @@ public sealed class AreaGridSession : IGridSession
     {
         var occupancy = Occupancy?.Invoke();
         var pass = CrittersPass?.Invoke() == true;
+        CellCoord? slipped = null;
+        void AskCentre(CellCoord centre)
+        {
+            if (_arriving == centre && Slips?.Invoke(centre) == true) slipped = centre;
+            _arriving = null;
+        }
         var (result, evidence) = GridReplay.Run(State, target, batches, key =>
         {
+            AskCentre(key.From);
             var (assessment, live) = Verdict(key.From, key.To, key.Direction, occupancy, pass);
             var gait = Gait?.Invoke() ?? MovementGait.Walk;
-            if (live.Disposition == CardinalTraversalDisposition.Open && StepCharge?.Invoke(key, gait) is { } refusal)
+            if (live.Disposition == CardinalTraversalDisposition.Open && (slipped is null ? StepCharge?.Invoke(key, gait) : SlippedReason) is { } refusal)
                 live = new AreaStepVerdict(live.Coverage, CardinalTraversalDisposition.Blocked, refusal, true);
+            if (live.Disposition == CardinalTraversalDisposition.Open && assessment.WindowJump is null) _arriving = key.To;
             if (BodyTiming?.Invoke() is { } own) Timing = own;
             // ARC-WORLD-021: an Open window jump is the vault (its own time and ART), whatever the gait.
             var vault = Timing?.Vault is { } vaultTime && assessment.WindowJump is not null ? vaultTime : (StepDuration?)null;
@@ -270,8 +287,10 @@ public sealed class AreaGridSession : IGridSession
                 new AreaGridStepEvidence(key, assessment) { Live = live.Overlaid ? live : null, Gait = gait });
         }, validatePresentation);
         if (result.Movement.Status != MovementStatus.Completed) return result;
-        result = new GridAdvance(result.Movement, Array.Empty<GridStepEvidence>()) { AreaEvidence = evidence };
-        State = result.Movement.State!; LastAdvance = result;
+        State = result.Movement.State!;
+        if (State.Phase == MovementPhase.Settled) AskCentre(State.CommittedCell);
+        result = new GridAdvance(result.Movement, Array.Empty<GridStepEvidence>()) { AreaEvidence = evidence, SlippedOn = slipped };
+        LastAdvance = result;
         return result;
     }
 }

@@ -185,6 +185,17 @@ public sealed class AreaHeroRunsHostTests
         public void Dispose() => Session.Dispose();
     }
 
+    [TestMethod]
+    public void AHeroWhoSlipsFallsWithHisWalkOverAlsoWhenItIsNotHisTurn()
+    {
+        using var f = new Fixture(ConversationSessionFixture.CreateWithHero());
+        f.Host.Walk(new CellCoord(105, 100), false);
+        f.Feet.May = false;
+        Assert.IsTrue(f.Host.FallFromSlip());
+        Assert.AreEqual(GoalType.KnockDown, f.Walk.Bottom.Goal, "the walk's run is over");
+        Assert.IsFalse(f.Host.FallFromSlip(), "one who falls does not fall again");
+    }
+
     // ARC-WORLD-4875 (run flag 0x80000 of 0x4305D0): the town travel's follow is a flag of the hero's walk run: set by the town route, absent on an ordinary walk, kept by a save, gone with the run.
     [TestMethod]
     public void TheTownTravelFollowIsAFlagOfTheWalkRunAndGoesWithIt()

@@ -46,6 +46,9 @@ public interface IAiSceneLive
     /// <summary>An NPC's skills for its skill attempts (the NPC sheet), null for one whose sheet cannot be read.</summary>
     Func<string, (SessionNpcAdvancement Loaded, Arcanum.Simulation.Character.AdvancementModifiers Modifiers)?> NpcSheet { get; }
 
+    /// <summary>Whether the ground at a world cell of the shown map is ice (<see cref="AreaHeroGround.Icy"/>).</summary>
+    bool Icy(CellCoord cell);
+
     /// <summary>The script hooks of the shown map's NPCs (heartbeat, combat scripts).</summary>
     AreaScriptHooks Hooks { get; }
 }
@@ -108,6 +111,7 @@ public static class AreaAiAssembly
             // ARC-UI-039: never the hero body's timing; ARC-WORLD-5468: each NPC's own body's, the human's where that does not read.
             Timing = live.HumanTiming ? GaitTiming.HumanFixed : null,
             BodyTiming = live.BodyTiming,
+            Slippery = live.Icy,
             // ARC-WORLD-114: the NPCs' first-heartbeat and heartbeat scripts; ARC-SCRIPT-2820: the combat scripts.
             Heartbeat = live.Hooks.Heartbeat,
             CombatScript = live.Hooks.CombatScript,

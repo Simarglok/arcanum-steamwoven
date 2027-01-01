@@ -474,6 +474,8 @@ public sealed class AreaCompanionGroup
                 // ARC-AI-4169 (ledger DN3, 0x440700): then the closed door on the step's way is opened by this follower, or refuses the step.
                 return group.StepDoors?.Invoke(entityId, companion.Grid.Assess(key.From, key.To, key.Direction)) == false ? DoorRefusedReason : null;
             };
+            // Also for one the AI host walks: one asker, so each tile is asked once.
+            grid.Slips = cell => group!.StepSlips?.Invoke(entityId, WorldCell(chart, cell)) == true;
             grid.StepPassesCritters = (from, to) => companion.Follow.Route.GivenStepPassesCritters(from, to);
             // ARC-MAGIC-5460: under Original a step it planned before a created piece came is walked through the piece.
             grid.StepPassesPieces = (from, to) => group!.PlannedStepPassesNewPieces?.Invoke() == true && companion.Follow.Route.StepPlanned(from, to);
@@ -512,6 +514,12 @@ public sealed class AreaCompanionGroup
     /// <summary>ARC-MAGIC-1189 (ledger TT10, SP2): the walk check of a companion's step: the companion's session entity and the world cell of its next tile in, whether it spots an unknown
     /// trap there out (the step is then refused; the companion marks it, so the player knows it). Null: no check, as before.</summary>
     public Func<string, CellCoord, bool>? StepTrap { get; set; }
+
+    /// <summary>Asked when a follower's step reaches the centre of a world cell: whether it slips there, which ends its walk. Null: nobody slips.</summary>
+    public Func<string, CellCoord, bool>? StepSlips { get; set; }
+
+    /// <summary>Told after the drive of a follower that slipped: it falls.</summary>
+    public Action<string>? Falls { get; set; }
 
     private static CellCoord WorldCell(AreaChart chart, CellCoord chartCell)
     {
@@ -796,16 +804,19 @@ public sealed class AreaCompanionGroup
                 companion.Jumps++;
                 continue;
             }
+            var slipped = false;
             var drive = companion.Follow.Drive(grid.State, frontier, (until, batches) =>
             {
                 var advance = grid.Advance(until, batches.ToArray());
                 if (advance.Movement.Status != MovementStatus.Completed)
                     throw new InvalidOperationException($"GRID_COMPANION_{advance.Movement.Status}_{advance.Movement.Failure?.Kind}");
                 advances.Add((companion, advance));
+                if (advance.SlippedOn is not null) { slipped = true; companion.Follow.Interrupt(grid.State.Time, AreaGridSession.SlippedReason); }
                 companion.ObserveWalk(held ? WalkGoesOn : null);
                 return advance.Movement;
             });
             if (!drive.Completed) throw new InvalidOperationException("GRID_COMPANION_" + drive.FailureCode);
+            if (slipped) Falls?.Invoke(companion.Entity);
         }
         return advances;
     }
@@ -1146,7 +1157,7 @@ public sealed class AreaCompanionGroup
         new(_steps, time, chart: _chart, start: cell, facing: facing, actorId: grid.State.Binding.ActorId, capabilities: Capabilities)
         {
             Occupancy = grid.Occupancy, CrittersPass = grid.CrittersPass, StepPassesCritters = grid.StepPassesCritters, StepPassesPieces = grid.StepPassesPieces, Dead = grid.Dead, Timing = grid.Timing, BodyTiming = grid.BodyTiming, Pace = grid.Pace,
-            Gait = grid.Gait, StepCharge = grid.StepCharge, Portals = grid.Portals,
+            Gait = grid.Gait, StepCharge = grid.StepCharge, Slips = grid.Slips, Portals = grid.Portals,
         };
 
     private static bool Admitted(AreaStepSnapshot steps, AreaChart chart, CellCoord cell) =>

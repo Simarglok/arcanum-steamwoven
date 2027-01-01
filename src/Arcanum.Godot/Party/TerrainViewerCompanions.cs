@@ -303,6 +303,8 @@ public partial class TerrainViewerApp
         public IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>? Passages(string entity) => app._areaPortals is { } portals && app._areaSession is { } shown ? portals.Passages(shown, entity) : null;
         public bool StepDoors(string entity, AreaStepAssessment step) => app.OpenCompanionDoors(entity, step);
         public bool TrapSpottedOn(string entity, CellCoord cell) => app._aiHost?.TrapSpottedOn(entity, cell) == true;
+        public bool SlipsOn(string entity, CellCoord cell) => app._aiHost?.SlipsOn(entity, cell) == true;
+        public void KnockDown(string entity) => app._aiHost?.KnockDown(entity);
         public void AttachHome(GameSessionOwner session, string entity, int homeMap) => app._inventoryHost?.AttachCompanionHome(session, entity, homeMap);
     }
 

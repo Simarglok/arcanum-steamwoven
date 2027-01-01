@@ -192,6 +192,8 @@ public sealed record AreaAiSharedPorts
     public required Action<string, AreaStepAssessment> OpenRestOf { get; init; }
     /// <summary>ARC-SCRIPT-2860 (TQ11, UL3): the live passage of every door and window of the shown map as one walker asks it, which the planners and the step tests read in place of the T0 edge rules (<see cref="AreaPortals.Passages(GameSessionOwner, string)"/>): a portal's unlock script runs for that walker as the triggerer at the step test. Null: the map has no portals, and the T0 rules hold.</summary>
     public required Func<string, IReadOnlyDictionary<Arcanum.Data.Area.AreaObjectKey, AreaPortalPassage>?> PassagesOf { get; init; }
+    /// <summary>Whether the ground at a world cell is ice, where a walker may slip (<see cref="AreaHeroGround.Icy"/>).</summary>
+    public required Func<CellCoord, bool> Slippery { get; init; }
     /// <summary>The companions standing here: their session entity, the T0 record they were made from (a visitor's is a row of its home map) and
     /// the world cells they hold now (their live overlay). ARC-DEV-075: the entity is given, never read back from the key on the shown map.</summary>
     public required Func<IReadOnlyList<(string Entity, AreaObjectKey Key, CellCoord Cell)>> Companions { get; init; }

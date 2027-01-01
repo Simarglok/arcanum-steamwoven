@@ -180,6 +180,7 @@ public partial class TerrainViewerApp
         // ARC-COMBAT-020: in a turn-based round each step the PC starts charges its action points; ARC-WORLD-110: the walk's trap check
         // of the next tile comes first.
         _worldActor.AreaStepCharge = HeroStepGate;
+        _worldActor.AreaSlips = HeroSlipsOn;
         ConfigureGait();
         _worldPanel = new DiagnosticInputSettingsPanel(); AddChild(_worldPanel);
         _worldPanel.Changed += SaveWorldSettings;
@@ -769,6 +770,7 @@ public partial class TerrainViewerApp
         ObserveCombatRunSteps(advance);
         NoteMapEntries(advance);
         NoteTrapSteps(session, advance);
+        NoteHeroSlip(advance);
         NoteMapPortals(advance);
         foreach (var evidence in advance.AreaEvidence)
         {

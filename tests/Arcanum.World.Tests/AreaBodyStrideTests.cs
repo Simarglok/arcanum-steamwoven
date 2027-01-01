@@ -334,6 +334,9 @@ public sealed class AreaBodyStrideTests
         public IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>? Passages(string entity) => null;
         public bool StepDoors(string entity, AreaStepAssessment step) => true;
         public bool TrapSpottedOn(string entity, CellCoord cell) => false;
+        public bool SlipsOn(string entity, CellCoord cell) => false;
+        public void KnockDown(string entity) { }
+        public bool Icy(CellCoord cell) => false;
         public void AttachHome(GameSessionOwner session, string entity, int homeMap) { }
         public GameSessionOwner? Session => null;
         public AreaDoorHost? Doors => null;

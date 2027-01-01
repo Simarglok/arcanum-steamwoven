@@ -44,6 +44,10 @@ public interface ICompanionBodiesLive
     bool StepDoors(string entity, AreaStepAssessment step);
     /// <summary>ARC-MAGIC-1189: a companion on its own follow walk spots a trap on its next tile (its own spot attempt, as the AI host's walkers do).</summary>
     bool TrapSpottedOn(string entity, CellCoord cell);
+    /// <summary>A follower stands at the centre of a world cell: whether it slips there (<see cref="AreaAiHost.SlipsOn"/>).</summary>
+    bool SlipsOn(string entity, CellCoord cell);
+    /// <summary>The follower that slipped falls (<see cref="AreaAiHost.KnockDown"/>).</summary>
+    void KnockDown(string entity);
     /// <summary>ARC-SCRIPT-3530: a companion carried from another map (or another window of the shown map number) has its list read and attached, so a script's item questions find it.</summary>
     void AttachHome(GameSessionOwner session, string entity, int homeMap);
 }
@@ -223,6 +227,7 @@ public sealed class AreaCompanionBodies(ICompanionBodiesLive live)
         group.PlannedStepPassesNewPieces = () => session.Rules.Navigation.PlannedStepPassesNewPieces;
         group.StepDoors = live.StepDoors;
         group.StepTrap = live.TrapSpottedOn;
+        group.StepSlips = live.SlipsOn; group.Falls = live.KnockDown;
         group.SentBeyond = _beyond.Sent;
         Group = group;
         return group;
