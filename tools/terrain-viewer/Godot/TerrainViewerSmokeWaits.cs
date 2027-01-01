@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
@@ -10,13 +11,28 @@ public partial class ViewerToolsApp
     /// call with <paramref name="giveUpAt"/> 0 starts the bound; the bound only ends a wait that will not end, and the caller's check after the
     /// loop then fails the stage. A wait that must stay a count of frames (the synthetic world clock steps once per iteration, or the loop counts
     /// attempts) says so in a <c>// frames:</c> comment on the line above; tools/local_dev/test_smoke_waits.py fails any other counted wait
-    /// (#3671).
+    /// (#3671). A wait its bound of 5 s or more ended (a shorter one may be a pause on purpose) prints <c>ARC-DEV-7091 wait ran out FILE:LINE after N ms</c>, which the smoke's summary repeats: two waits whose caller checked
+    /// nothing after them took 60 seconds each of every full set, and nothing said so.
     /// </summary>
-    internal static bool SmokeWaiting(ref long giveUpAt, long boundMs = 60_000)
+    internal static bool SmokeWaiting(ref long giveUpAt, long boundMs = 60_000, [CallerFilePath] string file = "", [CallerLineNumber] int line = 0)
     {
         var now = (long)Time.GetTicksMsec();
         if (giveUpAt == 0) giveUpAt = now + boundMs;
-        return now < giveUpAt;
+        if (now < giveUpAt) return true;
+        if (boundMs >= 5_000) GD.Print($"ARC-DEV-7091 wait ran out {System.IO.Path.GetFileName(file)}:{line} after {boundMs} ms");
+        return false;
+    }
+
+    /// <summary>
+    /// Runs a stage whose frames are drawn and never presented, as the synthetic self-test's (ARC-DEV-3803): each presented frame of a smoke's window takes at least about 8.3 ms on the Metal renderer, whatever the
+    /// vsync mode, and a stage that lets thousands of frames pass reads the viewport, never the screen (ARC-DEV-7091). Not for a stage that measures frame times.
+    /// </summary>
+    private async Task UnpresentedAsync(Func<Task> stage)
+    {
+        var keeper = System.Environment.GetEnvironmentVariable(HiddenWindowDrawKeeper.PresentVariable) == "1" ? null : GetNodeOrNull<HiddenWindowDrawKeeper>(HiddenWindowDrawKeeper.NodeName);
+        keeper?.StopPresenting();
+        try { await stage(); }
+        finally { keeper?.StartPresenting(); }
     }
 
     /// <summary>

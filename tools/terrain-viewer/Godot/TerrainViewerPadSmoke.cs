@@ -30,13 +30,13 @@ public partial class ViewerToolsApp
         var (clock, step) = (3000.0, .3); const int pad = SimulatedPadId;
         async Task Frames(int count) { for (var i = 0; i < count; i++) { await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (i > 0) PadScreenHolds(Require); } } // the first frame is the one before
         // An event as the machine sends it, and the frames in which the device in hand changes and the layers get it.
-        async Task Send(InputEvent input) { GetViewport().PushInput(input); clock += step; await Frames(2); }
+        async Task Send(InputEvent input, int count = 2) { GetViewport().PushInput(input); clock += step; await Frames(count); }
         async Task Press(JoyButton button)
         {
             // The frames an automated run does not poll: the pad at rest, after which its next press counts for the original's windows too.
             for (var i = 0; i < 3; i++) WorldObservation(() => ApplyWorldObservedFrame(.1, true, new(-1, default), new[] { new RawInputFrame(pad, default) }, "pad smoke: at rest"));
             await Send(new InputEventJoypadButton { ButtonIndex = button, Pressed = true, Device = pad });
-            await Send(new InputEventJoypadButton { ButtonIndex = button, Pressed = false, Device = pad });
+            await Send(new InputEventJoypadButton { ButtonIndex = button, Pressed = false, Device = pad }, 1); // the frame that sees the button up; the device in hand does not change
         }
         // Two presses of A as a hasty finger gives them.
         async Task Twice() { step = .03; await Press(JoyButton.A); await Press(JoyButton.A); step = .3; clock += step; await Frames(2); }

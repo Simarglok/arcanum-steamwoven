@@ -58,11 +58,11 @@ public partial class ViewerToolsApp
                 down && after.SpreadOut == spread && after.Standing == CompanionStanding.Following && byKey?.Contains("None -> NoOrder", StringComparison.Ordinal) == true
                 && byMenu?.Contains("reached no follower", StringComparison.Ordinal) == true, $"down {down} spread {spread}->{after.SpreadOut} {after.Standing} key '{byKey}' menu '{byMenu}'");
             session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
-            for (long until = 0; (HeroLyingDown || HeroRunsHost() is { DownRun: not null }) && SmokeWaiting(ref until);) await Frames(1);
+            for (long until = 0; (HeroLyingDown || HeroRunsHost() is { DownRun: not null }) && SmokeWaiting(ref until);) { AreaSmokeFrame(); await Frames(1); }
             await Press(key);
             var obeyed = session.QueryCompanion(follower).SpreadOut;
             await Press(spread ? Key.F4 : Key.F3);
-            fact("on his feet again he is obeyed", obeyed != spread && session.QueryCompanion(follower).SpreadOut == spread, $"spread {spread}->{obeyed}->{session.QueryCompanion(follower).SpreadOut} {_companionNotice}");
+            fact("on his feet again he is obeyed", !HeroLyingDown && obeyed != spread && session.QueryCompanion(follower).SpreadOut == spread, $"spread {spread}->{obeyed}->{session.QueryCompanion(follower).SpreadOut} {_companionNotice}");
         }
         // R6895-1, R6895-2: the text of a key and of a menu row stands over the hero, with the sign it begins with in the Original rules only, also when it reaches nobody (F6 of the Original rules).
         async Task OrdersAreSaidAsync()

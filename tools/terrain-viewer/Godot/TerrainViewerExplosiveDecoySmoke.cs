@@ -39,6 +39,7 @@ public partial class ViewerToolsApp
             for (var frame = 0; frame < 12; frame++) await Frame();
             await Capture("blast");
             for (long until = 0; (_fallenBodies.ContainsKey(npc.Row.Key) is false || session.QuerySpellRuns().Runs.Any()) && SmokeWaiting(ref until);) await Frame();
+            require(_fallenBodies.ContainsKey(npc.Row.Key) && !session.QuerySpellRuns().Runs.Any(), "the blast is over and the decoy lies there");
             if (capture is not null) for (var frame = 0; frame < 300; frame++) await Frame();
             await settle();
             var hurt = SpellCasterNow()!.Log.Skip(log).Where(e => e.Kind == SpellCastEventKind.Damaged && e.Object is not null).Select(e => e.Object!).Distinct().ToArray();
@@ -57,6 +58,9 @@ public partial class ViewerToolsApp
         async Task Frame()
         {
             SpellSmokeTick();
+            // The blast's eye candy plays and calls its spell back here: a stage before this one can leave the world's test time set, and then the frame itself does neither (ARC-DEV-394) and the spell's run never ends.
+            ProcessAreaEyeCandy();
+            ProcessEyeCandyCallbacks();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         }
 

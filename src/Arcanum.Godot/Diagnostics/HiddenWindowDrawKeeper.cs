@@ -73,6 +73,13 @@ internal sealed partial class HiddenWindowDrawKeeper : Node
         GD.Print("ARC-DEV-3803 self-test window presentation off: frames are drawn without a buffer swap");
     }
 
+    /// <summary>ARC-DEV-7091: ends <see cref="StopPresenting"/>: the engine draws and presents again from the next frame.</summary>
+    internal void StartPresenting()
+    {
+        _unpresented = false;
+        RenderingServer.RenderLoopEnabled = true;
+    }
+
     private bool EngineDraws => !_unpresented && DisplayServer.WindowCanDraw();
 
     public override void _Process(double delta)
