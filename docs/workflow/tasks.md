@@ -32,7 +32,7 @@ record above (base, head, workspace, reviewer findings) plus the next item
 plan row verbatim), decisions taken, branch and open questions; it goes to the
 project's coordinator thread, which keeps the queue of follow-up work. The next code starts in a new
 thread with a fresh session from that handoff; a thread does not take a second
-code (only the worker that joins a [group or stack](#groups-and-stacks-of-game-tasks) carries several), even a small fix found on the way, which goes back to the coordinator
+code (only the worker that joins a [group, stack](#groups-and-stacks-of-game-tasks) or [train](#trains) carries several), even a small fix found on the way, which goes back to the coordinator
 thread. Inside one task, do not clear or restart the context while it is still
 needed for correctness (part of the same decision).
 
@@ -438,7 +438,8 @@ narrowed the same day in ARC-DEV-061):
   not listed but also fails on clean main is named in the PR the same way.
 - Run them with the shared runner ([smoke runner](toolchain.md#smoke-runner-arc-dev-061)):
   `./arcanum smoke pr --auto` (or `--stages S,... [--crash-site]`, on top of
-  the floor) per PR, `./arcanum smoke verify-pr` before the merge and
+  the floor) per PR before the [merge turn](#merge-turn), `./arcanum smoke pr --auto --missing` for the units `verify-pr`
+  names as missing or stale, `./arcanum smoke verify-pr` before the merge and
   `./arcanum smoke complete` for the nightly run; no scratch smoke scripts.
 - `SMOKE PASS` means every requested stage ran and printed its `PASS` line
   (ARC-DEV-063): a skipped stage fails the smoke, a stage that needs a hero
@@ -510,10 +511,11 @@ ready only when it follows these rules.
    AC2. ...
    ```
 
-   Two exceptions let several tasks share one PR: HD interface tasks as a
+   Three exceptions let several tasks share one PR: HD interface tasks as a
    [group](../ui/steamwoven-hd-playbook.md#groups-one-full-check-run-for-several-tasks)
-   (owner decision 2026-12-25) and game tasks as a
-   [group or stack](#groups-and-stacks-of-game-tasks) (owner decision 2026-12-26).
+   (owner decision 2026-12-25), game tasks as a
+   [group or stack](#groups-and-stacks-of-game-tasks) (owner decision 2026-12-26) and ready tasks of any topic as a
+   [train](#trains) (owner decision 2027-01-01).
 
    An issue of the [backlog](#backlog-in-github-issues) is this contract: `Goal`
    is the `Result`, `Components` and `Requirements` are the same lines, the
@@ -647,7 +649,7 @@ committed files. Do not copy the game or the full vault into each worktree.
   as a workaround, and never force-push. If the merge is refused or its result is
   unclear, read the PR state first instead of retrying. After a merge, read back
   the MERGED state and merge commit, and report the merged PR.
-- GitHub deletes a PR's branch by itself after the merge (repository setting, 2026-12-27); a session does it only for the members of a [group or stack](#groups-and-stacks-of-game-tasks), HD groups included.
+- GitHub deletes a PR's branch by itself after the merge (repository setting, 2026-12-27); a session does it only for the members of a [group, stack](#groups-and-stacks-of-game-tasks) or [train](#trains), HD groups included.
 - Owner rule 2026-11-11: a change that alters what the player sees (a drawn
   element, an HD art, a layout, a colour) shows the result before it is merged:
   one **composite image** in the thread with every version labelled (before,
@@ -730,19 +732,22 @@ turn is shared by every checkout of the Mac, those of the HD lanes too
 ./arcanum merge-turn return   # gives it back, or leaves the line
 ```
 
-1. **Take it** when the review has passed and its findings are fixed and
-   re-reviewed, before the last merge of `origin/main`. It is one blocking command:
+1. **Before it**, when the review has passed and its findings are fixed and re-reviewed: run the full set on the
+   pushed head: `./arcanum smoke github-tests`, `./arcanum smoke mac-tests`, `./arcanum smoke pr --auto` (with the windowed
+   `./arcanum smoke self-test` for a click or walk change), and `./arcanum smoke data-checks` only when the task changes
+   something it covers. A red check is repaired here, where it holds nobody up. Other tasks wait for the turn too:
+   the coordinator may make a [train](#trains) of them, and the joining worker then runs this set once for all.
+2. **Take it** when that set is green, before the last merge of `origin/main`. It is one blocking command:
    run it in the background with a long limit and end the turn of the chat, never
    poll. If the command is cut off, run it again within 10 minutes: the place in
    the line is kept.
-2. **While it waits**, a lane does what no later merge repeats: the review, the
-   composite, the PR text, the report. It starts no full run (root checks, smoke,
-   `smoke data-checks`): the merge of `main` in its turn would repeat it.
-3. **In the turn**: merge a fresh `origin/main`, run the final checks on that head
-   (none is dropped or shortened because of the turn), push, wait with
-   `./arcanum smoke github-tests` while the Mac's checks (`./arcanum smoke mac-tests`, the smoke) run,
-   `./arcanum smoke verify-pr`, then the merge as a command of its own.
-   The holder's waiting runs go first in the
+3. **In the turn**: merge a fresh `origin/main`, push, then on that last head wait with `./arcanum smoke github-tests`
+   while `./arcanum smoke mac-tests` and `./arcanum smoke pr --auto --missing` run, `./arcanum smoke verify-pr`, then the
+   merge as a command of its own. **A smoke that passed is not run again** (owner decision 2027-01-01): a run counts until a
+   file of the diff that chose a zone changes, a merge of `main` alone does not void it, and `--missing` runs exactly
+   the units `verify-pr` still names as missing or stale; with none left it starts nothing. `smoke data-checks` stays out of
+   the turn; only a task that changes something it covers runs it again there, when the merge of `main` changed a file
+   of its diff. The holder's waiting runs go first in the
    [launch queue](toolchain.md#the-merge-turn-first-arc-dev-6113).
 4. **Give it back** right after the merge is read back as MERGED, and as soon as a
    check fails or the update needs a new review: fix it, then take the
@@ -815,10 +820,10 @@ worker runs it after each merge: limits that every task keeps alone can break on
    it. It does not repeat the single reviews.
 3. Open one PR with base `main` and one `Closes #N` for each joined issue: GitHub ignores the keyword in a PR
    with another base. `gh pr view P --json closingIssuesReferences` must list exactly these issues.
-4. Before the merge turn, on the joined and pushed head: `./arcanum smoke github-tests`, the structure check above,
-   `./arcanum smoke data-checks` and `./arcanum smoke pr --auto` with the stages the tasks name. On 2026-12-27 the groups H and I
+4. Before the [merge turn](#merge-turn), on the joined and pushed head: its full set, the structure check above and the smoke
+   stages the tasks name; `data-checks` when one of the tasks changes something it covers. On 2026-12-27 the groups H and I
    left them to the turn and repeated three full rounds; group J ran them before it and held the turn for 9 minutes.
-5. Then take the merge turn once: the last merge of `main` and what `verify-pr` asks for on that head; then merge as usual.
+5. Then take the merge turn once: the last merge of `main` and, on that head, only what the turn asks for; then merge as usual.
 6. After the merge check that every joined issue is closed (close one that is not, with a link to the PR), and that every single
    PR, if a task had opened one, is shown as merged or is closed with a comment that names the joined PR. GitHub
    marks a PR merged only when its commits reach its own base, so the upper PRs of a stack stay open.
@@ -832,6 +837,29 @@ doc line). The PR names each, and the joined review looks at it. A fault in the 
 merged again into the joined one. When that is not quick, the task leaves the group and the others merge: make a new joined
 branch and PR without it and close the old PR with a comment. Do not take it out with `git revert`: a later merge of
 its branch would then bring nothing back. In a stack the tasks above the failed one leave with it.
+
+### Trains
+
+Owner decision 2027-01-01 ([decisions](../architecture/decisions.md)): a **train** joins tasks of any topic that are ready at
+the same time, with one review of the joining, one full set of checks, one [merge turn](#merge-turn) and one PR. A group is
+planned before its tasks start; a train is made of what stands ready. Why: on 2027-01-01 from 12:00 to 23:00 almost every task
+merged alone with a full set of its own, about 28 steps and 12 to 30 minutes of the turn.
+
+- **Who rides.** Tasks whose own review has passed and that wait for the merge turn, tooling and HD tasks included; 4 to 6 to
+  begin with (two or three when no more are ready). The coordinator names the train and changes its size by what the first ones show.
+- **Always alone**: the hero's walk, clicks on the world, the save schema.
+- **Who joins.** The first task in the line, which merges the other branches into its own, or a joining worker on a branch
+  `arc-type-n-slug-train` with the code of the lowest issue. The others start no full set, leave the line
+  (`./arcanum merge-turn return`) and end like a [group's task](#groups-and-stacks-of-game-tasks): branch pushed and reviewed,
+  GitHub's run and the structure check green. A PR one of them had opened is closed after the joined merge.
+- **How.** The steps of *Joining* [above](#groups-and-stacks-of-game-tasks), with its rule on trifles: one merge commit for each
+  task, a review of the joined diff that covers the joining and not the tasks again, one PR with a `Closes #N` for each issue,
+  the full set once before the turn, in the turn only what it asks for.
+- **A red check because of one task**: that task leaves the train at once, the others go on without waiting for its repair.
+  Make a new joined branch and PR without it, **in the same checkout**: the runs there still count for the files of the
+  tasks that stay, so `./arcanum smoke pr --auto --missing` repeats only the rest. Close the old PR with a comment, never use
+  `git revert`. The repaired task takes the next train. When it is not clear whose fault it is, run the red check on
+  the single branches.
 
 ### Save schema changes
 

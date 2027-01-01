@@ -98,7 +98,7 @@ took the request. This is the standing request for Orca workers that the
 | Session | Where | Does |
 | --- | --- | --- |
 | Coordinator: the session the owner started | its workspace | Takes requests, creates issues, starts workers, answers or forwards their questions, reports results. It changes no code itself |
-| Task worker: one per code | child workspace | The whole task, `/arc-task` to `/arc-finish`, its own PR and merge ([groups and joined stacks](#groups-and-joined-stacks): `/arc-group-finish`, and one worker merges for all) |
+| Task worker: one per code | child workspace | The whole task, `/arc-task` to `/arc-finish`, its own PR and merge ([groups and joined stacks](#groups-and-joined-stacks): `/arc-group-finish`, and one worker merges for all; a [train](tasks.md#trains) the same way) |
 | Review worker: one per task | child workspace of the task | The independent review, as [`arc-reviewer`](../../.claude/agents/arc-reviewer.md) describes it, on [Claude](#review-worker); changes nothing |
 
 - Which session this is: a prompt with Task and Dispatch IDs makes a worker,
@@ -194,7 +194,8 @@ orca orchestration worker-start --environment local --spec-file FILE \
 - Workers merge one after another by the [merge turn](tasks.md#merge-turn): each takes
   it itself after its review and gives it back after the merge or a failed check. The
   coordinator hands out no turns and stops no lane by hand; `./arcanum merge-turn`
-  shows the holder and the line.
+  shows the holder and the line. When several reviewed tasks stand ready or wait in it, the coordinator makes a
+  [train](#trains-of-ready-tasks) of them.
 - A task spec does not ask for the root .NET tests, `smoke viewer-tests`, `run_tests.py`,
   the self-tests of the root block or `docs_check.py` on the Mac: they [run on GitHub](toolchain.md#tests-on-github-arc-dev-5855) for every push, the worker
   waits with `./arcanum smoke github-tests`, and `verify-pr` requires that run. The spec
@@ -300,6 +301,17 @@ How the coordinator runs a [group or a stack that merges as one](tasks.md#groups
   sends it to the task's own worker with `orca orchestration send --to dispatch:ID --subject "..." --body "..."`. The joining worker does not repair it. The
   coordinator decides when the repair is not quick and the task leaves the group.
 - After the merge the coordinator sets the cards of all the tasks to `completed`.
+
+#### Trains of ready tasks
+
+How the coordinator runs a [train](tasks.md#trains): 4 to 6 reviewed tasks of any topic that wait for the merge turn.
+
+- It picks them from the line and from the lanes whose review has passed, leaves out the hero's walk, clicks on the
+  world and the save schema, and sends each worker one message: who joins, which issues, branches and reviewed heads ride.
+- The joining worker is the first in the line, or a new task worker when that one has other work left. The
+  other workers leave the line, start no full set, finish by `/arc-group-finish` and report "waits for the joined PR".
+- Release, repair and cards are those of a [group](#groups-and-joined-stacks), but a task whose fault turns a check red leaves at
+  once, without a wait for its repair, and rides in the next train.
 
 ### Messages and decisions
 
@@ -637,7 +649,7 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
   Machine local snapshots hold the data; thinning them is the owner's call.
 - **Release.** Orca releases no worker on its own here (`keepOpenByDefault`).
   A task worker releases its review worker after the review report and any
-  re-review (in a [group or joined stack](#groups-and-joined-stacks) after the joined PR has merged, since a repair goes back to the same reviewer): `orca orchestration worker-release --dispatch <review dispatch>`, and
+  re-review (in a [group, joined stack](#groups-and-joined-stacks) or [train](#trains-of-ready-tasks) after the joined PR has merged, since a repair goes back to the same reviewer): `orca orchestration worker-release --dispatch <review dispatch>`, and
   names the result in its report. The coordinator, after taking and relaying a task
   worker's report, releases that worker the same way, so the rule "Delete released
   orchestration worker workspaces" can apply; the owner reads the chat until then.
@@ -655,7 +667,7 @@ orca automations create --name lessons-walk --trigger weekly --day 3 --time 02:0
   so when a page of 100 was full, run the command again until it prints nothing and
   the same list (without `jq`) shows no `nextCursor`; follow `--cursor` past a page
   of unsettled workers.
-  Workers of a [group or joined stack](#groups-and-joined-stacks) are kept until the joined PR has
+  Workers of a [group, joined stack](#groups-and-joined-stacks) or [train](#trains-of-ready-tasks) are kept until the joined PR has
   merged, for a repair: while one waits, run the command without the `xargs` part and release the others by ID.
   Without the `xargs` part it only lists the dispatch IDs (selection checked
   2026-12-20; on an unbound terminal the unguarded list printed scope `all`).

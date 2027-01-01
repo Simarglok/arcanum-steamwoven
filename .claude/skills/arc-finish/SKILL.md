@@ -1,13 +1,14 @@
 ---
 name: arc-finish
-description: Finish an Arcanum Steamwoven task that merges alone - review, PR, merge turn, final checks, merge, report. Use when the change is written and this session opens and merges its own PR. A task of a group or joined stack uses arc-group-finish instead.
+description: Finish an Arcanum Steamwoven task that merges alone - review, PR, merge turn, final checks, merge, report. Use when the change is written and this session opens and merges its own PR. A task of a group, joined stack or train uses arc-group-finish instead.
 ---
 
 # Finish a task that merges alone
 
 Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-publication-and-merge). Read
 [pitfalls](../../../docs/workflow/pitfalls.md) once. A task whose brief names a group, a joined stack or a joining worker:
-`arc-group-finish`.
+`arc-group-finish`. So does a task the coordinator puts on a [train](../../../docs/workflow/tasks.md#trains) before it has merged;
+the one that joins the train stays here and merges the other branches, with a review of the joining, before step 6.
 
 1. **Checks and records.** Load the skill `arc-checks` (`.claude/skills/arc-checks/SKILL.md`) and do its sections "While you
    write" and "Before the review". Docs-only: `python3 -B tools/docs_check.py` is all.
@@ -23,13 +24,15 @@ Rules: [review, publication and merge](../../../docs/workflow/tasks.md#review-pu
    `gh pr view P --json title,closingIssuesReferences` lists only your issue. Set the [workspace card](../../../docs/workflow/orca.md#the-workspace-card) to `in-review`. A slice of a stack that merges one PR at a time
    follows [stacked PRs](../../../docs/workflow/tasks.md#stacked-prs) here and in steps 5 to 7.
 5. **A look the owner must choose** and a PR the owner asked to review stop here: report the PR as open and not done.
-6. **Merge turn and final head.** Docs-only (`verify-pr` says it; a page that a test reads is not): no turn; merge `origin/main`, `docs_check`, push, `verify-pr`. Else:
-   1. `./arcanum merge-turn take` blocks until it prints `merge turn: held by this checkout`; run it in the background and
-      start no full run meanwhile ([merge turn](../../../docs/workflow/tasks.md#merge-turn)).
-   2. `git fetch origin main && git merge origin/main`; no conflict markers are left, and `git diff origin/main...HEAD --stat`
+6. **Full set, merge turn, final head.** Docs-only (`verify-pr` says it; a page that a test reads is not): no turn; merge `origin/main`, `docs_check`, push, `verify-pr`. Else
+   ([merge turn](../../../docs/workflow/tasks.md#merge-turn)):
+   1. Before the turn, on the reviewed and pushed head: the column "Before the turn" of "The final head" in `arc-checks`. Repair what
+      is red here.
+   2. `./arcanum merge-turn take` blocks until it prints `merge turn: held by this checkout`; run it in the background.
+   3. `git fetch origin main && git merge origin/main`; no conflict markers are left, and `git diff origin/main...HEAD --stat`
       lists only the task's files. Push.
-   3. The section "The final head" of `arc-checks`, with `verify-pr` last.
-   4. A red check that is yours, or a change to the task's own diff: `./arcanum merge-turn return`, repair, review the changed
+   4. The column "In the turn" of the same table, with `verify-pr` last. A smoke that passed is not repeated.
+   5. A red check that is yours, or a change to the task's own diff: `./arcanum merge-turn return`, repair, review the changed
       diff (step 3), take it again. The rerun of a run that was cut off keeps the turn.
 7. **Merge**, as a command of its own after you have read `SMOKE verify-pr PASS`; any edit since needs a new `verify-pr`:
    ```sh

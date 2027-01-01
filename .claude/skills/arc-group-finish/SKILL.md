@@ -1,12 +1,14 @@
 ---
 name: arc-group-finish
-description: Finish an Arcanum Steamwoven task that is part of a group or a joined stack - own tests, review, pushed branch, GitHub's result, report - without a PR, a merge turn or a merge. Use when the change is written and the brief says the task belongs to a group or stack, or that a joining worker merges it.
+description: Finish an Arcanum Steamwoven task that is part of a group, a joined stack or a train - own tests, review, pushed branch, GitHub's result, report - without a PR, a merge turn or a merge. Use when the change is written and the brief says the task belongs to a group, stack or train, or that a joining worker merges it.
 ---
 
-# Finish a task of a group or stack
+# Finish a task of a group, stack or train
 
 Your part ends with a pushed, reviewed branch whose tests are green. The joining worker makes the PR, runs the full checks
-and merges ([groups and stacks](../../../docs/workflow/tasks.md#groups-and-stacks-of-game-tasks)). So here you never run
+and merges ([groups and stacks](../../../docs/workflow/tasks.md#groups-and-stacks-of-game-tasks),
+[trains](../../../docs/workflow/tasks.md#trains)). A task that was finishing alone when the coordinator put it on a train leaves the
+merge line first (`./arcanum merge-turn return`) and goes on at the first step below it has not done. So here you never run
 `smoke pr --auto`, `smoke data-checks`, `smoke mac-tests` or `smoke verify-pr`, take no merge turn and open no PR.
 A task that merges alone: `arc-finish`.
 
@@ -54,7 +56,7 @@ A task that merges alone: `arc-finish`.
     - each doubtful behaviour you split by rule mode, a changed save schema, the composite's path, the owner check file;
     - issues filed, as `Found (open): #N`.
 12. **Stay open.** Stop, but keep the branch, the workspace and the review worker until the joined PR has merged. When the
-    joined run fails in your part, the coordinator sends it back: repair it on this branch (copy `.claude/settings.json` from
+    joined run fails in your part, the coordinator sends it back (on a train the others go on and your task rides in the next one): repair it on this branch (copy `.claude/settings.json` from
     the main checkout again, tidy removed it) and go through steps 6 to 11. The issue is done only when the joined PR has
     merged; the joining worker closes it and deletes the branch, and the review worker is
     [released](../../../docs/workflow/orca.md#cleanup) then.
