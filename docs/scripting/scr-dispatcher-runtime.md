@@ -84,6 +84,10 @@ dispatch 0x441980 and script executor 0x4449B0):
    surrendered without the surrender-speech flag: `RunDefault`; then
    mind-controlled: script 2188 runs on the NPC's slot instead, its own number is
    kept afterwards, and a missing 2188 gives `RunDefault` (X5).
+   Under Steamwoven the scripts of `ScrSpirits` pass the dead gate without the
+   flag, in this event only. The same gates of a called line (call script, call
+   script ex) read the file's flag alone, on purpose
+   ([R6955-4](../research/ledger/ARC-SCRIPT-6955.md)).
 8. The run, then the writeback (E3).
 
 ## The run

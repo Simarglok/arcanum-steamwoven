@@ -117,6 +117,11 @@ A new case is a row, and a switch of its own name with its line in the [rule mod
 | [R6935](../research/ledger/ARC-SCRIPT-6935.md) | `RaisedCompanionOfferSlips` | 2461 lines 4 to 8, 2277 line 1, 1844 line 3 | Dante's offer opens again after he took it and its flag leaves him one line for good; Waromon, left behind, makes no offer; Torian Kel's thanks float over everybody near. | Dante's talk ends and the flag goes off, Waromon makes his offer, the thanks float over Torian Kel alone (ARC-SCRIPT-6935). |
 | [R6942-3](../research/ledger/ARC-SCRIPT-6942.md) | none (both modes) | 2698 line 0, and 49 added lines | The end of the mastery test in Tulla asks for the medallion only: without the five spells the one test is used up and gives no mastery. | A college counts only with its medallion and its fifth spell; when none counts, the hero is back in Tulla with nothing marked (ARC-SCRIPT-6942, owner decision 2027-01-01). |
 | [R6933](../research/ledger/ARC-SCRIPT-6933.md) | `RaisedLoghaireCountsAsDead` | 3054 line 0 | Loghaire's raise sets the flag of his death (2690) again, so the ending shows the Wheel Clan slide of a dead king (32). | The raise takes the flag off, and slide 31 is shown (ARC-SCRIPT-6933). |
+| [R6955](../research/ledger/ARC-SCRIPT-6955.md) | `SpiritWordsUnheard` | 1863 line 38; the scripts of `ScrSpirits`, below | Elder Joachim's spirit would answer with a reply of the hero's (dialog line 65); it is never heard there. | He says his own last line, 69 (ARC-SCRIPT-6955). |
+
+`ScrSpirits.Installed` names the 15 installed dialog scripts that count as having the death speech flag 0x8 while `SpiritWordsUnheard` is off, so a called spirit says the words they hold for it: 1839, 1855, 1858, 1874, 1886, 2265, 2275, 2277, 2835, 2871, 2872,
+2887 and 3095 (companions), 1072 (Dr. Fenwick) and 1863 (Elder Joachim). A row applies only while the script has its count of lines and the lines that lead to those words. The flag counts in a talk with the spirit only; a script that calls a line of such a
+script on the dead one is refused as before.
 
 ## Coverage
 
@@ -133,6 +138,7 @@ A new case is a row, and a switch of its own name with its line in the [rule mod
   `QuestScenarioCraftedArachnidRealDataTests` (`RealData`): made in the bag, thrown, it follows and heals the hero in both modes.
 - [`InventoryStockFixTests`](../../tests/Arcanum.Data.Tests/Fixes/InventoryStockFixTests.cs) (synthetic) and `IlluminatedDecoyPaperRealDataTests` (`RealData`): DF10.
 - [`ScrRepairsTests`](../../tests/Arcanum.Scripting.Tests/Scr/ScrRepairsTests.cs) (synthetic, and `RealData`: every row fits its installed script); `QuestScenarioCompanionsAfterDeathRealDataTests` plays the rows of both tables' companions (Virgil, Dante, Waromon, Torian Kel, Loghaire; DF11: Magnus, Raven) in both modes, `QuestScenarioTullaMasteryRealDataTests` the row of 2698 and DF12.
+- [`ScrSpiritsTests`](../../tests/Arcanum.Scripting.Tests/Scr/ScrSpiritsTests.cs) (synthetic, and `RealData`: every row fits its installed script, which lacks the flag); `QuestScenarioNeverHeardRealDataTests` calls the 15 spirits in both modes.
 
 ## Limits and NOT READY
 
