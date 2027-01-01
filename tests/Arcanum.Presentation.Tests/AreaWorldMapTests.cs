@@ -221,6 +221,44 @@ public sealed class AreaWorldMapTests
         CollectionAssert.AreEqual(new byte[] { 110, 150, 80, 255 }, data.Picture[at..(at + 4)]);
     }
 
+    [TestMethod]
+    [DataRow(RuleMode.Original)]
+    [DataRow(RuleMode.Steamwoven)]
+    public void The_travel_button_stops_a_journey_in_both_modes_and_the_view_buttons_under_original_only(RuleMode mode)
+    {
+        using var session = ConversationSessionFixture.Create();
+        session.SelectRules(mode);
+        foreach (var travelButton in new[] { true, false })
+        {
+            TravelLocation? Press(AreaWorldMap on) => travelButton ? on.StopByTravelButton() : on.StopByViewButton();
+            AreaWorldMap Journey()
+            {
+                var map = new AreaWorldMap(Data(), session, Sector(5, 30));
+                Assert.IsNull(Press(map), "no point, no journey");
+                Assert.AreEqual(AreaWorldMapRefusal.None, map.AddWaypoint(WorldTravelGeometry.Pixel(Sector(15, 30), Width)));
+                Assert.AreEqual(AreaWorldMapRefusal.None, map.AddWaypoint(WorldTravelGeometry.Pixel(Sector(15, 25), Width)));
+                Assert.IsNull(Press(map), "a planned journey does not run yet");
+                Assert.AreEqual(AreaWorldMapRefusal.None, map.Start());
+                map.Step(_ => { }); map.Step(_ => { });
+                return map;
+            }
+            var (map, cancelled) = (Journey(), Journey());
+            var landing = Press(map);
+            if (!travelButton && mode == RuleMode.Steamwoven)
+            {
+                Assert.IsNull(landing);
+                Assert.IsTrue(map.Travelling, "the journey goes on");
+                continue;
+            }
+            Assert.AreEqual(cancelled.Cancel(), landing, "the landing of a cancel");
+            Assert.AreEqual(Sector(7, 30), landing);
+            Assert.IsFalse(map.Travelling);
+            Assert.AreEqual(landing, map.Landing);
+            Assert.AreEqual(2, map.Waypoints.Count, "the points ahead stay");
+            Assert.IsNull(Press(map), "a second press stops nothing");
+        }
+    }
+
     private sealed class NoEvents : ISessionEventWorld
     {
         public LifeFacts? CritterFacts(SessionMapId map, string entity) => null;

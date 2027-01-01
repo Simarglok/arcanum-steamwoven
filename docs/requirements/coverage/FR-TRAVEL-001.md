@@ -28,7 +28,7 @@ The right button in the continent view removes a point as in the window (ARC-UI-
 
 ## Left
 
-The zoom and whole-map buttons do not interrupt a journey under way, as they do in the original (WM63; no issue).
+The points of a kept route cannot be taken back where no journey can start ([#6970](https://github.com/Simarglok/arcanum-steamwoven/issues/6970)).
 
 ## Documents
 

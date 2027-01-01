@@ -89,6 +89,8 @@ public partial class AreaWorldMapArtView : Control
     /// <summary>ARC-UI-092: the Travel button in the town map with waypoints (WM89): the PC walks along them and the window closes.</summary>
     public event Action? TownTravelRequested;
     public event Action? TravelRequested;
+    /// <summary>A view button released during a journey (WM63): the view stays, and the rules say whether the journey ends.</summary>
+    public event Action? ViewButtonWhileTravelling;
     /// <summary>An interface sound (3000/3001 an art button's press and release).</summary>
     public event Action<int>? SoundRequested;
     /// <summary>A hovered marker's description for the message window, null when the pointer left it (WM59, WM60).</summary>
@@ -319,8 +321,8 @@ public partial class AreaWorldMapArtView : Control
     /// <summary>Button 811 (WM32): the town map in a town-map sector, else the map view.</summary>
     public bool ShowMapOrTown() => SetKind(_town is not null ? AreaWorldMapKind.Town : AreaWorldMapKind.Map);
 
-    /// <summary>Switches the view kind (the buttons 811 and 812, Z, WM62); each kind keeps its own offset and nothing is re-centred. The executable's
-    /// buttons also work during a journey and then end it (WM63, a possible gameplay flaw whose effect is F1); the viewer guards them as Z is guarded.</summary>
+    /// <summary>Switches the view kind (the buttons 811 and 812, Z, WM62); each kind keeps its own offset and nothing is re-centred. No switch
+    /// during a journey: the key Z does nothing then, and a button may end the journey (<see cref="ViewButtonWhileTravelling"/>).</summary>
     public bool SetKind(AreaWorldMapKind kind)
     {
         // WM62: the continent view needs its picture (the executable refuses the switch without it).
@@ -702,6 +704,7 @@ public partial class AreaWorldMapArtView : Control
                     case AreaWorldMapArtButton.Travel:
                         PressTravel();
                         break;
+                    case AreaWorldMapArtButton.Zoom or AreaWorldMapArtButton.Whole when Travelling: ViewButtonWhileTravelling?.Invoke(); break;
                     case AreaWorldMapArtButton.Zoom: ShowMapOrTown(); break;
                     case AreaWorldMapArtButton.Whole: SetKind(AreaWorldMapKind.Continent); break;
                 }

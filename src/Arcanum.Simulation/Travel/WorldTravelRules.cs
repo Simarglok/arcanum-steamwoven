@@ -51,12 +51,17 @@ public sealed record TravelRuleProfile
     /// so from another place it runs beside its line and jumps onto the waypoint at the segment's end. Steamwoven plans it anew from the hero's place.</summary>
     public bool ReopenedRouteKeepsSteps { get; init; }
 
+    /// <summary>Ledger WM63 (doubtful behaviour): a view button of the world map pressed during a journey ends it where the party stands, also when the view
+    /// stays the same, while the key Z does nothing then. Steamwoven: the journey goes on, for the buttons as for the key.</summary>
+    public bool ViewButtonsEndJourney { get; init; }
+
     public static readonly TravelRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     public static readonly TravelRuleProfile Original = new()
     {
         Name = "original", DiscoveryUsesBestRadius = true, DetourKeepsStaleStep = true, SegmentEndAddsNoTime = true, CancelSkipsAreaSnap = true,
         DeletedWaypointKeepsSteps = true, MapWithoutAreaOpensWorldMap = true, EncounterSearchStartsAtHero = true, ReopenedRouteKeepsSteps = true,
+        ViewButtonsEndJourney = true,
     };
 
     public static IReadOnlyList<TravelRuleProfile> All { get; } = new[] { Steamwoven, Original };

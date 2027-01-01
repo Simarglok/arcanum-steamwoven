@@ -178,7 +178,8 @@ public partial class TerrainViewerApp
         // ARC-MAGIC-038: in the teleport mode a click picks the nearest known area (0x5618B0 case 0) in place of adding a waypoint.
         _worldMapPanel.WaypointRequested += ChooseWorldMapPixel;
         _worldMapPanel.AreaRequested += ChooseWorldMapArea;
-        _worldMapPanel.TravelRequested += StartWorldMapTravel;
+        _worldMapPanel.TravelRequested += () => { if (_worldMap?.StopByTravelButton() is { } at) LandWorldMap(at, "cancelled"); else StartWorldMapTravel(); };
+        _worldMapPanel.ViewButtonWhileTravelling += () => { if (_worldMap?.StopByViewButton() is { } at) LandWorldMap(at, "cancelled"); };
         _worldMapPanel.ClearRequested += () => { if (_worldMap?.Clear() == true) RenderWorldMap(null); };
         _worldMapPanel.RemoveRequested += WorldMapRemoveWaypoint;
         _worldMapPanel.TownWaypointRefused += refusal => { GD.Print($"ARC-UI-092 town waypoint refused {refusal} waypoints={_townWaypoints.Count}"); PostWorldMapRefusal(AreaWorldMapMessages.Of(refusal)); };
