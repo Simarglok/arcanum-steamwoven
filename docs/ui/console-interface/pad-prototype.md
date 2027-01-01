@@ -51,7 +51,7 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 | `bag.js` | `cells`, `details` (the panel of a thing with the comparison), `thingRow`, `slot`, `carried`, and the boxes over a page: `PP.more`, `PP.ask`, `PP.amount`, drawn by `ui.boxes(s)`, handled by `PP.boxes` |
 | `exchange.js` | `PP.exchange`: the screen on which things change hands. Trade and search are it with other words |
 | `sheet.js` | For pages of words and numbers: `facts` (a name and its value in a row), `becomes` (now and then), `steps` (a skill, craft or college as bars), `story` (the panel of what is open, with words that fit), `heading`, `paper`, `image`; the sixteen colleges, the eight crafts and their signs; `PP.put` with `ui.putBox(s)` and `PP.putting` (a spell or a skill on one of the ten buttons, as the bag has it for things); the pictures `signs/...`, `drawings/...`, `faces/...` |
-| `world.js` | The world behind a page (`ground`), the people and things that stand in it (`figure`, drawn by us) and words with an edge, for a map (`inked`) |
+| `world.js` | The world behind a page (`ground`), the people and things that stand in it (`figure`, drawn by us) and words with an edge, for a map (`inked`) on a soft shade of its ground (`shade`) |
 | `typing.js` | The keyboard of the pad: `PP.type` opens it, `ui.typing(s)` draws it, `PP.typed` and `PP.typedHeld` are its hands |
 | `page.js` | The list at the left, the line of choice, the time line, keys and pad |
 | `kit.data.js` | How the parts of the kit stretch and which a kind has: made from `assets/pad-kit` by the command, never by hand. When the kit changes, run the command and commit it |
@@ -222,7 +222,7 @@ They need Node 22 or later and Chrome or Edge, no package, and draw with the sim
 | `plates` | The fight: the plates of a way keep apart, and stand the same whether the example ran to a moment or was set there; the lamps of the points are right in number and state; in the three sizes of the text the points stand beside health and fatigue, clear of the prompts, the near slots and the cell that is pointed at |
 | `pages` | Every page, at 100, 125 and 150 % and on both screens, over its example and after presses by chance: the focus is never lost, every place can be reached and is large enough for a finger, none lies over another or beyond the screen, no word runs into a place or out of the screen or is under 18 units, B leads out |
 | `things` | 250 bags by chance: nothing over another, nothing lost by sorting or dividing, every thing in reach. In the four scenes of things: moving, dividing, wearing, buying, selling for less, taking all, one attempt at a pocket, and the way from scene to scene |
-| `ways` | The map, a talk, what is near and the menu in play: points, notes, a journey, answers, the menu of a target, an option changed, a save named and saved, and the way between these scenes |
+| `ways` | The map, a talk, what is near and the menu in play: points, notes, a journey, answers, the menu of a target, an option changed, a save named and saved, and the way between these scenes; the band of every answer lies round its words, and a long name is whole in focus |
 | `choice` | Every set and lines of older rounds come back the same from the address; a wrong line is refused; a line of another scene opens it |
 | `hands` | Keys, a simulated pad, the mouse, 3,000 frames by chance |
 | all | No error in the console and no call to the network |

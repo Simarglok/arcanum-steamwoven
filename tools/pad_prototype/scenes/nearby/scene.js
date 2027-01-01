@@ -8,7 +8,7 @@ const near = s => ALL.filter(p => far(s, p) < T.reach && !s.gone.includes(p.id))
 const grouped = ui => ui.style.list === '4', shown = (ui, s) => { const L = near(s); return grouped(ui) ? [...L].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)) : s.kind ? L.filter(p => p.kind === KINDS[s.kind][1]) : L; }, of = run => ALL.find(p => run.focused === 'near ' + p.id || run.focused === 'name ' + p.id);
 
 function draw(ui, s) {      // the world; gives back where each stands on the screen
-  const room = ui.style.names === '2', w = Math.min(1000, 704 * ui.size), q = room ? (s.open ? ui.since('open', 220) : 1 - ui.since('open', 220)) : 0, mid = s.x + q * (960 - (1824 - w) / 2) / T.zoom, at = ui.ground([mid, s.y - 40, T.zoom]), k = T.zoom, boxes = {}, now = (ui.run.top.name !== 'page' && s.target) || (s.open && of(ui.run)) || null; s.at = at;
+  const room = ui.style.names === '2', w = broad(ui), q = room ? (s.open ? ui.since('open', 220) : 1 - ui.since('open', 220)) : 0, mid = s.x + q * (960 - (1824 - w) / 2) / T.zoom, at = ui.ground([mid, s.y - 40, T.zoom]), k = T.zoom, boxes = {}, now = (ui.run.top.name !== 'page' && s.target) || (s.open && of(ui.run)) || null; s.at = at;
   for (const p of [...ALL.filter(q => !s.gone.includes(q.id)), { id: 'hero', x: s.x, y: s.y, looks: 'hero', left: s.left }].sort((a, b) => a.y - b.y)) boxes[p.id] = ui.figure(p.looks, at[0] + p.x * k, at[1] + p.y * k, k * (p.looks === 'hero' || p.looks === 'man' ? .86 : .8), { left: p.left, tint: p.tint, ring: now === p });
   return boxes;
 }
@@ -16,6 +16,7 @@ function draw(ui, s) {      // the world; gives back where each stands on the sc
 function places(ui, L, boxes, keep) {
   const out = [], high = T.plate + 24 * (ui.size - 1); for (const p of L) { const b = boxes[p.id], w = Math.min(620 * ui.size, Math.ceil(ui.wide(p.name, 24, true)) + 38), x = clamp(b.x + b.w / 2 - w / 2, 96, 1824 - w), from = clamp(b.y - 12 - high, 40, 900); let y = from; for (;;) { const hit = [...keep, ...out].filter(o => x - T.space < o.x + o.w && o.x < x + w + T.space && y - T.space < o.y + o.h && o.y < y + high + T.space); if (!hit.length) break; y = Math.min(...hit.map(o => o.y)) - T.space - high - 1; if (y < 40 || from - y > 260) return null; } out.push({ x, y, w, h: high }); } return out;
 }
+const broad = ui => Math.min(1000, (grouped(ui) ? 790 : 704) * ui.size);      // the list: with groups it has their names at the left
 const line = ui => { const w = Math.min(900, 700 * ui.size); return { x: 1824 - w, y: 894, w, h: 60 }; };
 function names(ui, s, boxes) {
   const L = near(s); s.listed = s.listed || ui.style.names === '2' || L.length > T.most; if (!s.listed) {
@@ -25,12 +26,16 @@ function names(ui, s, boxes) {
       ui.whole(L[i].name, a, P.y + 30, b - a - r, { heavy: true }); ui.text(say, b, P.y + 30, { align: 'right', role: 'quiet' }); return;
     } s.listed = true;
   }
-  const w = Math.min(1000, 704 * ui.size), x = 1824 - w, y = 96, g = grouped(ui), all = shown(ui, s), now = of(ui.run), gutter = g ? 148 * ui.size : 0; 
+  const w = broad(ui), x = 1824 - w, y = 96, g = grouped(ui), all = shown(ui, s), now = of(ui.run), gutter = g ? 148 * ui.size : 0; 
   if (ui.style.names === '2') for (const p of L) if (p !== now) { const b = boxes[p.id], a = b.x + b.w / 2, t = b.y - 16; if (a > 40 && a < x - 20) ui.paint(c => { c.shadowColor = '#000'; c.shadowBlur = 4; c.fillStyle = ui.role('text'); c.strokeStyle = ui.role('ground'); c.lineWidth = 3; c.beginPath(); c.moveTo(a, t - 9); c.lineTo(a + 9, t); c.lineTo(a, t + 9); c.lineTo(a - 9, t); c.closePath(); c.stroke(); c.fill(); }); }
   ui.panel(x, y, w, 850); ui.text('Nearby', x + 26, y + 44, { size: M.title, heavy: true, role: 'title' }); ui.text(count(L.length, 'thing'), x + w - 26, y + 44, { align: 'right', role: 'quiet' }); let top = y + 84;
-  if (!g) { ui.strip(KINDS.map(k => k[0]), s.kind, top, 'LB', 'RB', i => { s.kind = i; }, x + 14, w - 28); top += 72; } const h = y + 850 - 16 - top, at = top; ui.list('near', x + 16 + gutter, top, w - 48 - gutter, h, all.map(p => ({ id: p.id, label: p.name, draw: b => { const say = about(s, p), r = ui.wide(say, 22); ui.whole(p.name, b.x + 18, b.y + b.h / 2, b.w - r - 54, { role: b.role, heavy: b.heavy }); ui.text(say, b.x + b.w - 18, b.y + b.h / 2, { size: 22, align: 'right', role: b.role === 'onFocus' ? b.role : 'quiet' }); } })), { empty: 'Nothing of this kind is near' });
+  if (!g) { ui.strip(KINDS.map(k => k[0]), s.kind, top, 'LB', 'RB', i => { s.kind = i; }, x + 14, w - 28); top += 72; } const h = y + 850 - 16 - top, at = top; ui.list('near', x + 16 + gutter, top, w - 48 - gutter, h, all.map(p => ({ id: p.id, label: p.name, draw: b => { const say = about(s, p), r = ui.wide(say, 22); full(ui, p.name, b, b.w - r - 54); ui.text(say, b.x + b.w - 18, b.y + b.h / 2, { size: 22, align: 'right', role: b.role === 'onFocus' ? b.role : 'quiet' }); } })), { empty: 'Nothing of this kind is near' });
   if (g && all.length) { const first = ui.run.lists.near ? ui.run.lists.near.top : 0, n = Math.floor((h + 8) / 68); all.forEach((p, i) => { if (i < first || i >= first + n || i > first && all[i - 1].kind === p.kind) return; const yy = at + (i - first) * 68; ui.lines(WORD[p.kind], x + 22, yy + 30 - ui.line(22) / 2, gutter - 14, { size: 22, role: 'quiet', most: 2 }); if (i > first) ui.rule(x + 22, yy - 4, gutter - 20); }); }
   if (now && ui.style.names === '2') { const b = boxes[now.id], W = Math.ceil(ui.wide(now.name, 24, true)) + 36, X = clamp(b.x + b.w / 2 - W / 2, 40, x - 20 - W); if (X >= 40) { ui.plate(X, Math.max(40, b.y - 60 * ui.size), W, 44 * ui.size, { marked: true }); ui.text(now.name, X + W / 2, Math.max(40, b.y - 60 * ui.size) + 22 * ui.size, { heavy: true, align: 'center', role: 'bright' }); } }
+}
+// A name in a row: smaller before it is cut, and in two lines where the focus is.
+function full(ui, name, b, w) {
+  const z = ui.size; ui.size = 1; const L = b.heavy && ui.wide(name, 24, true) > w ? ui.wrap(name, w, 22, true).slice(0, 2) : null; if (L) L.forEach((l, i) => ui.text(l, b.x + 18, b.y + b.h / 2 + (i - (L.length - 1) / 2) * 25, { size: 22, role: b.role, heavy: true, w })); ui.size = z; if (!L) ui.whole(name, b.x + 18, b.y + b.h / 2, w, { role: b.role, heavy: b.heavy });
 }
 // The menu beside its target, or what the game tells of it when one looks closely.
 function menu(ui, s) {

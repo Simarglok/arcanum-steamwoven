@@ -23,6 +23,8 @@ U.figure = function (kind, x, y, k, { left = false, tint = null, ring = false } 
   });
   return { x: x - w * k / 2, y: y - h * k, w: w * k, h: h * k };
 };
+// A soft shade of the picture's own ground under words, without an edge: what is drawn there no longer runs through them.
+U.shade = function (x, y, w, h, role = 'ground') { this.paint(c => { c.globalAlpha *= .72; c.fillStyle = c.shadowColor = this.role(role); c.shadowBlur = 10; c.beginPath(); c.roundRect(x, y + 2, w, h - 4, 8); c.fill(); }); };
 // Words that lie straight on a picture: a dark or light edge keeps them apart from it. ink, edge: roles.
 U.inked = function (s, x, y, { ink = 'text', edge = 'ground', ...more } = {}) { if (this.dry) { this.text(s, x, y, { role: ink, ...more }); return; } const log = PP.log; this.paint(c => { c.shadowColor = this.role(edge); c.shadowBlur = 7; for (let i = 0; i < 4; i++) { this.text(s, x, y, { role: ink, ...more }); PP.log = null; } }); PP.log = log; };
 })();
