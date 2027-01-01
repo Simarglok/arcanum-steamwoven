@@ -57,7 +57,7 @@ public sealed class AreaObjectShadowsTests
         Assert.AreEqual(5, far.Count); Assert.AreEqual(217, far[0].Strength, "the round one is as it is alone");
         Assert.IsTrue(Left(far) >= .0985, $"{Left(far)}");
         var near = Of(252, new(0, 10, 765, null), new(50, 0, 765, null), new(51, 0, 765, null), new(52, 0, 765, null));
-        Assert.IsTrue(near.Count == 4 && Left(near) >= .149, $"no round one: {Left(near)}");
+        Assert.IsTrue(near.Count == 4 && near[0].Strength == 217 && Left(near) >= .0985, $"no round one: {Left(near)}");
     }
 
     [TestMethod]
@@ -65,7 +65,8 @@ public sealed class AreaObjectShadowsTests
     {
         // Of the light 552 - 252 = 300 is the lamp's own, so 217 x 300 / 552 = 117; at distance 2 five sevenths of that.
         CollectionAssert.AreEqual(new[] { new AreaShadow(2, 0, 217), new AreaShadow(24, 2, 83) }, Of(252, new AreaShadowLight(50, 0, 552, Lamp)));
-        CollectionAssert.AreEqual(new[] { new AreaShadow(16, 0, 117) }, Of(252, new AreaShadowLight(0, 10, 552, null)), "right beside a light the round shadow goes");
+        CollectionAssert.AreEqual(new[] { new AreaShadow(16, 0, 217) }, Of(252, new AreaShadowLight(0, 10, 552, null)), "right beside a light the round shadow goes");
+        Assert.AreEqual(217, Of(580, new AreaShadowLight(0, 10, 600, null)).Single().Strength, "a weak light right beside leaves no weak shadow");
         CollectionAssert.AreEqual(new[] { new AreaShadow(2, 0, 217), new AreaShadow(8, 6, 16) }, Of(252, new AreaShadowLight(-100, 0, 552, null)), "the farthest");
     }
 
@@ -155,6 +156,10 @@ public sealed class AreaObjectShadowsTests
         original.Of(Settings(Plain, keeps: true), [Body(500, 300)], _ => false, light, Night, View);
         var kept = original.Of(Settings(hidden, keeps: true), [Body(510, 300)], _ => false, light, Noon, View).Single();
         Assert.AreEqual((217, 510 - 31), (kept.Strength, kept.Command.Destination.X), "the old one at the new place");
+        // The lamp is out when the critter hides: the shadow it cast is kept too.
+        var lamp = Lighting(new StationaryLight(1, 0, 92928, 82560, 50, 0, StationaryLightFlags.None, 7u << 19 | 9u << 28, new(200, 200, 152), Digest));
+        Assert.AreEqual(2, original.Of(Settings(Plain, lights: true, keeps: true), [Body(40, 20)], _ => false, lamp, Night, View).Count);
+        Assert.AreEqual(2, original.Of(Settings(hidden, lights: true, keeps: true), [Body(40, 20)], _ => false, light, Night, View).Count, "the old ones, not new ones");
         original.Clear();
         Assert.AreEqual(0, original.Of(Settings(hidden, keeps: true), [Body(500, 300)], _ => false, light, Night, View).Count, "another map");
         var steamwoven = new AreaObjectShadows();

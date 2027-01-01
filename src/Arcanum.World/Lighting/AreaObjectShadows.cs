@@ -15,13 +15,13 @@ public readonly record struct AreaShadowLight(long X, long Y, int Brightness, Ar
 public static class AreaShadowRules
 {
     /// <summary>
-    /// The part of the ground's brightness, of 255, a shadow takes in its middle: 85 %, at every hour, outdoors and indoors, in both rule modes (ledger R6237-8, the owner's choice of 2027-01-01). The original takes a fixed amount off the ground
+    /// The part of the ground's brightness, of 255, a shadow takes at most, where its picture is full: 85 %, at every hour, outdoors and indoors, in both rule modes (ledger R6237-8, the owner's choice of 2027-01-01). The original takes a fixed amount off the ground
     /// instead, down to black. The one place to change how dark a shadow is.
     /// </summary>
     public const int Taken = 217;
 
-    /// <summary>What the shadows the lights cast take together at most beside the round one: where all of them lie over one another a tenth of the ground is still seen.</summary>
-    public const int TakenBesideRound = 85;
+    /// <summary>What the other shadows of a critter take together at most beside its first one: where all of them lie over one another a tenth of the ground is still seen.</summary>
+    public const int TakenByOthers = 85;
 
     /// <summary>The direction of the round shadow no light casts, the map value a light's direction and distance are counted from, and the most lights that cast one.</summary>
     public const int RoundRotation = 2, MapBase = 32, MostLights = 4;
@@ -55,11 +55,11 @@ public static class AreaShadowRules
         }
         shadows.Sort(static (a, b) => a.Distance != b.Distance ? a.Distance.CompareTo(b.Distance) : a.Strength != b.Strength ? b.Strength.CompareTo(a.Strength) : a.Rotation.CompareTo(b.Rotation));
         if (shadows.Count > MostLights) shadows.RemoveRange(MostLights, shadows.Count - MostLights);
-        var round = shadows.Count == 0 || shadows[0].Distance > 1;
-        var (together, most) = (0, round ? TakenBesideRound : Taken);
-        foreach (var shadow in shadows) together += shadow.Strength;
-        for (var i = 0; together > most && i < shadows.Count; i++) shadows[i] = shadows[i] with { Strength = shadows[i].Strength * most / together };
-        if (round) shadows.Insert(0, new(RoundRotation, 0, Taken));
+        // The first one, round or of a light right beside, is as strong as any shadow, however weak its light; the others share what is left.
+        if (shadows.Count == 0 || shadows[0].Distance > 1) shadows.Insert(0, new(RoundRotation, 0, Taken)); else shadows[0] = shadows[0] with { Strength = Taken };
+        var others = 0;
+        for (var i = 1; i < shadows.Count; i++) others += shadows[i].Strength;
+        for (var i = 1; others > TakenByOthers && i < shadows.Count; i++) shadows[i] = shadows[i] with { Strength = shadows[i].Strength * TakenByOthers / others };
     }
 }
 

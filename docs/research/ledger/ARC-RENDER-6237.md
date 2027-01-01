@@ -14,8 +14,9 @@ installed archives (`ObjectShadowCensusRealDataTests`); nothing run. It continue
 | R6237-7 | the refresh | The records are made again on a change of tile, of the hour, of the light around and of some flags; inside a tile they only go along. | Ours are made from the present place at each submission: the same for the round one |
 | R6237-8 | blitter 0x505EB0, how dark (ARC-RENDER-7036) | The fixed amount of R6237-5: the picture reaches 184 of 255 and the grey is 232 and more by day, so all but light ground is black in the middle of the shadow. | **The owner's decision against the original's way**, 2027-01-01, both modes, every hour, outdoors and indoors, HD on and off: «везде F». A shadow takes a part of what the ground shows, 85 % in its middle (`AreaShadowRules.Taken`), so dark ground keeps its drawing |
 
-**How dark (R6237-8).** With `p` the picture (0 to 1) the ground keeps `1 - s * (1 - (1 - p)^3)` of its brightness; the curve fills the picture, which is dark in its very middle alone. `s` is 217 of 255 for the round shadow. A light's shadow (Steamwoven) has
-that times the light's own part of the light at the place, `(light - ambient) / light`, less a seventh for each step of distance. The shadows the lights cast beside the round one take at most a third together (`TakenBesideRound`), so where all shadows of a
+**How dark (R6237-8).** With `p` the picture (0 to 1) the ground keeps `1 - s * (1 - (1 - p)^3)` of its brightness; the curve fills the picture, which is dark in its very middle alone. `s` is 217 of 255 for the round shadow (85 %; 83 % with the installed picture, which reaches 184). A light's shadow (Steamwoven) has
+that times the light's own part of the light at the place, `(light - ambient) / light`, less a seventh for each step of distance. Where a light stands at distance 0 or 1 and the round shadow is left out (R6237-3), the nearest light's
+shadow has the full 217 in its place, however weak the light. The others take at most a third together (`TakenByOthers`), so where all shadows of a
 critter lie over one another a tenth of the ground is still seen. In water each is times 92/255, as in the original. The owner chose from pictures on the save of the report (#7036) and on lighter ground, grass and stone, at 6:00, 9:00, 18:00, 0:00 and
 indoors: the fixed amount at 255, 150, 110 and 75, and the part at 60 % and 85 % (F).
 
