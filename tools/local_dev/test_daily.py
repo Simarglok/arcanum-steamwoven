@@ -297,7 +297,7 @@ class DailyTests(unittest.TestCase):
     def test_a_passing_day_checks_smokes_and_packages_the_same_commit_in_a_removed_worktree(self) -> None:
         self.assertEqual(self.run_daily(), daily.PASS)
         self.assertEqual(self.names(), ["dotnet", "dat-probe", "oracle", "local-dev", "docs-check", "self-test", "viewer-tests", "data-checks", "smoke", "export-gates",
-                                        "package-mac", "package-win", "release", "data-report"])
+                                        "package-mac", "package-win", "release"])
         commands = {name: command for name, command, *_ in self.calls}
         self.assertEqual(commands["dotnet"][:4], ("./arcanum", "run", "--kind", "dotnet"))
         self.assertIn("--locked-mode", commands["dotnet"][-1])
