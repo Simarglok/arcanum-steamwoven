@@ -65,7 +65,7 @@ It is a part of the HUD, above the world. Only the Steamwoven rules show it (`Tu
 | 38b | As many lamps as the hero has points in this turn, in larger sockets; a plan that takes more adds the missing ones in red |
 | 39 | No lamps: what there is, the prices of the way and of the act below one another, and the rest in a lit window |
 
-Above the lamps stand what the plan takes at the left ("Move 7 Strike 5") and the rest at the right ("4 points left", "2 points short"). Without a plan the left says "Action points", or "Your turn" where the order is hidden. Left is lit, planned is orange, missing is red, spent is dark; no lamp is struck through.
+Above the lamps stand what the plan takes at the left ("Move 7 Strike 5") and the rest at the right ("4 points left", "2 points short"). Without a plan the left says "Action points", or "Your turn" where the order is hidden. In the turn of another the panel says who acts, or "Not your turn" where that has no room and the order tells it. Left is lit, planned is orange, missing is red, spent is dark; no lamp is struck through.
 
 Nothing of the order and of the points reads the screen: no `BackBufferCopy` and no `hint_screen_texture`.
 

@@ -36,7 +36,8 @@ internal static class PadPointsLook
     /// <summary>What the panel says over its lamps: at the left what the plan takes, or whose turn it is where the order does not say it, at the right what is left.</summary>
     public static (string Left, string Right) Words(PadHudFacts facts, Func<string, double> wide, double room)
     {
-        if (facts.Points is not { } points) return (facts.Acting is { Length: > 0 } who ? who + " acts" : "Not your turn", string.Empty);
+        // A name without room here is whole in the order.
+        if (facts.Points is not { } points) return (facts.Acting is { Length: > 0 } who && (facts.Order.Count == 0 || wide(who + " acts") <= room) ? who + " acts" : "Not your turn", string.Empty);
         var (takes, plan) = (facts.Takes, facts.Lamps.Items);
         var left = plan.Count > 0 ? string.Join("   ", plan.Select(item => $"{item.Word} {item.Cost}")) : facts.Order.Count > 0 ? "Action points" : "Your turn";
         var (number, word) = takes <= points ? (points - takes, "left") : (takes - points, "short");
@@ -50,7 +51,7 @@ internal static class PadPointsLook
         yield return new("turn", PadElementKind.Panel, panel) { Strength = round.Points.Opacity };
         if (round.PointsStyle == "39")
         {
-            foreach (var element in facts.Points is { } have ? Adding(facts.Lamps, have, round, panel, measure) : Ticking(facts, round, panel, look)) yield return element;
+            foreach (var element in facts.Points is { } have ? Adding(facts.Lamps, have, round, panel, measure) : Ticking(facts, round, panel, measure, look)) yield return element;
             yield break;
         }
         var line = PadHud.Head * look.Text + 6;
@@ -96,10 +97,10 @@ internal static class PadPointsLook
         new(id, PadElementKind.Label, new(x, middle - size * .9, width, size * 1.8), text, size) { Role = "value", OnPlate = true };
 
     // In another's turn twenty small marks, three of them lit, run under his name.
-    private static IEnumerable<PadElement> Ticking(PadHudFacts facts, PadHudRound round, PadBox panel, PadLook look)
+    private static IEnumerable<PadElement> Ticking(PadHudFacts facts, PadHudRound round, PadBox panel, PadMeasure measure, PadLook look)
     {
         var (tick, top, states) = (Machine.Tick, panel.CentreY - Machine.Inner * Unit / 2, facts.Lamps.States);
-        yield return Text("turn words", Words(facts, _ => 0, 0).Left, panel.X + 15, top + (22 - 4 * (look.Text - 1)) * Unit, panel.Width - 30, PadHud.Head) with { Centred = true };
+        yield return Text("turn words", Words(facts, text => measure(text, PadHud.Head, true), panel.Width - 30).Left, panel.X + 15, top + (22 - 4 * (look.Text - 1)) * Unit, panel.Width - 30, PadHud.Head) with { Centred = true };
         for (var i = 0; i < states.Count; i++)
             yield return Block($"tick {i + 1}", panel.X + (tick.Margin + i * tick.Step + i / tick.Group * tick.GroupGap) * Unit, top + tick.At * Unit, tick.Width * Unit, tick.Height * Unit,
                 states[i] == ActionPointLamp.Left ? Left : Table.Colour(round.Theme, tick.Off));

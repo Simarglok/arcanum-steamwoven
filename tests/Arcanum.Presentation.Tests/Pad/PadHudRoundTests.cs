@@ -120,6 +120,18 @@ public sealed class PadHudRoundTests
     }
 
     [TestMethod]
+    public void The_panel_says_who_acts_or_that_it_is_not_your_turn_but_cuts_no_name_the_order_shows()
+    {
+        foreach (var style in Points)
+        {
+            string Said(string who, params string[] order) => Texts(Hud(PadHudTests.Calm with { Acting = who, Cue = 0, Order = Fighters(order) }, Style(FightMark.Points, style)), "turn words");
+            Assert.AreEqual("Bandit acts", Said("Bandit", "Bandit", "Hero"), style);
+            Assert.AreEqual("Not your turn", Said("Schuylers' Reanimated Guard of the Cellar", "Schuylers' Reanimated Guard of the Cellar", "Hero"), style);
+            Assert.AreEqual("Schuylers' Reanimated Guard of the Cellar acts", Said("Schuylers' Reanimated Guard of the Cellar"), style + ": without the order the name is told");
+        }
+    }
+
+    [TestMethod]
     public void Long_names_twelve_fighters_and_sixteen_points_fit_in_every_size()
     {
         static bool Cross(PadBox a, PadBox b) => a.X < b.Right - .01 && b.X < a.Right - .01 && a.Y < b.Bottom - .01 && b.Y < a.Bottom - .01;
