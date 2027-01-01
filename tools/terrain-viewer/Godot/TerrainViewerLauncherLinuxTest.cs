@@ -58,6 +58,7 @@ public partial class ViewerToolsApp
         panel.WindowRequested += kind => Changed("window", () => stage.Screen.SetWindowMode(kind is null ? LauncherWindowMode.Windowed : LauncherWindowMode.Fullscreen, kind));
         panel.HdWorldZoomRequested += step => { Changed("zoom"); panel.Hd = panel.Hd with { WorldZoom = step }; };
         panel.HdScreenRequested += screen => { Changed("shape"); panel.Hd = panel.Hd with { Screen = screen }; };
+        panel.ThemeRequested += theme => { Changed("theme"); panel.Hd = panel.Hd with { Theme = theme }; };
         panel.HdPackRequested += mode => { Changed("pack"); panel.Hd = panel.Hd with { Pack = mode }; };
         panel.HdRequested += on => { Changed("hd"); panel.Hd = panel.Hd with { Hd = on }; };
         panel.EffectsRequested += effects => { Changed("effects"); panel.Hd = panel.Hd with { Effects = effects }; };

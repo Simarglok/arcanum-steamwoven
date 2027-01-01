@@ -41,6 +41,10 @@ public static partial class LauncherModel
         lines.Add(Values(LauncherLineId.PictureShape, "Picture shape",
             [new("Full width", "The world fills the whole window."), new("Original 4:3", "The original's screen with black bars, for mouse and keyboard.")],
             (int)state.Game.HdScreen, state.Hand == LauncherHand.Pad ? "With the gamepad in hand the game always fills the window." : "", needs));
+        // In the order of PadTheme.
+        lines.Add(Values(LauncherLineId.Theme, "Theme",
+            [new("Brass and Wood"), new("Dark Glass"), new("Auto", state.DeviceTells ? "" : "This device does not tell, so it is Brass and Wood.")],
+            (int)state.Game.PadPreferences.Theme, (state.Plain ? "This build has only the plain look. " : "") + "The look of this launcher and of the game's gamepad pages. Auto is dark while this device is in dark mode."));
         return lines;
     }
 

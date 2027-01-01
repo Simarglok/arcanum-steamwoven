@@ -1,4 +1,5 @@
 using Arcanum.Data.Content;
+using Arcanum.Input;
 using Arcanum.Presentation.Steamwoven;
 using Arcanum.Session;
 using Arcanum.Presentation;
@@ -42,10 +43,12 @@ public partial class LauncherPanel
     internal LauncherState? State => _launcherScreen is not { } screen ? null : new(screen, AreaGameSettings.Defaults with
     {
         HdInterface = _hd.Hd, HdPackSource = _hd.Pack, WorldZoomStep = _hd.WorldZoom, HdScreen = _hd.Screen, HdEffects = _hd.Effects ?? HdEffects.Defaults,
+        PadPreferences = PadPreferences.Default with { Theme = _hd.Theme },
     })
     {
-        Hand = Hand, Pad = Pad() ?? Arcanum.Input.GlyphFamily.Xbox, Monitors = _monitors, Window = _windowWanted ?? ViewerFullscreen.Line(screen.Settings.Display, OS.GetName()), WorldZoomCap = _hd.WorldZoomCap,
+        Hand = Hand, Pad = Pad() ?? GlyphFamily.Xbox, Monitors = _monitors, Window = _windowWanted ?? ViewerFullscreen.Line(screen.Settings.Display, OS.GetName()), WorldZoomCap = _hd.WorldZoomCap,
         HdReads = _hd.Reads, HdProblem = _hd.Problem, Archive = _hdArchiveScreen, Update = _update, Build = Build, Fonts = _fonts.Choices, Folders = _folders,
+        DeviceTells = PadKitFiles.Mode.Tells, Plain = Kit.Plain,
         Linux = OnLinux, ThreadRefusal = RenderThreadRestart.Refusal(OperatingSystem.IsMacOS(), RenderingServer.GetCurrentRenderingDriverName()),
     };
 
@@ -258,6 +261,7 @@ public partial class LauncherPanel
                 break;
             case LauncherLineId.WorldZoom: HdWorldZoomRequested?.Invoke(at); break;
             case LauncherLineId.PictureShape: HdScreenRequested?.Invoke((HdScreen)at); break;
+            case LauncherLineId.Theme: ThemeRequested?.Invoke((PadTheme)at); break;
             case LauncherLineId.Hd: HdRequested?.Invoke(at == 1); break;
             case LauncherLineId.HdSource: HdPackRequested?.Invoke((HdPackSourceMode)at); break;
             case LauncherLineId.Font: _fonts.Choose(line.Key.Number, at); break;

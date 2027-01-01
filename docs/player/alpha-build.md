@@ -199,6 +199,8 @@ is saved at once, **Reset settings** leaves these alone, and the source applies 
 the original's screen in the middle with black bars around it. The choice is saved at once. It holds for mouse and keyboard:
 with a gamepad in hand and its interface (Options, Controls: Pad Interface, the default) the game always fills the window.
 
+**Theme**, the last line of the page Screen: Brass and Wood, Dark Glass or Auto, which is dark while your device is in dark mode. It is the same setting as Theme in the gamepad options of the game; the launcher changes at once.
+
 **Monitor** shows on the page Screen when two or more monitors are attached. Pick the one the game should open on and press
 **Play**; "The system's choice" is the default. If that monitor is not attached at a later start, the game opens where the
 system puts it and uses your monitor again once it is back. **Reset settings** keeps this choice.
