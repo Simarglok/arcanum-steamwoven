@@ -9,6 +9,7 @@
   "play.focus": ["focus"],
   "leave": ["plate"],
   "leave.hover": ["plate", {"part": "held"}],
+  "row.free.hover": ["plate", {"part": "held"}],
   "play.hover": ["plate", {"part": "held"}],
   "hover": ["edge"],
   "step.marked": ["held"],

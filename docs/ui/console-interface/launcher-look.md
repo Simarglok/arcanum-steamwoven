@@ -34,7 +34,7 @@ What `LauncherView`, `LauncherRow`, `LauncherAside` and `LauncherQuestionBox` dr
 | Line | usual | `row`; over the picture `plate` | 914 × 76 and higher |
 | | focus | `focus`, heavy text | |
 | | its values or presses have the focus | `held` | |
-| | under the mouse | `row` and `edge` | |
+| | under the mouse | `row` and `edge`; over the picture `plate` and `held` | |
 | | refused | `grey`, over the picture `plate` with `grey`; off and in focus `focus.off` | |
 | | something is wrong | as the state says, the value in red beside its words | |
 | Value with its signs ‹ › | each sign only while that way leads somewhere | none: letters | |
@@ -45,7 +45,7 @@ What `LauncherView`, `LauncherRow`, `LauncherAside` and `LauncherQuestionBox` dr
 | | taken | `row` with `mark.on`, **new**; heavy text | |
 | | focus, focus and taken | `focus` with `mark` or `mark.on`, heavy text | |
 | | under the mouse | `row` and `edge` | |
-| | cannot be used | `grey` with `mark` | |
+| | cannot be used | `grey` with `mark`; in focus `focus.off` | |
 | Press beside a line ("Open", "Change…") | as a choice | as a choice, without a mark | |
 | Sample of a font, sample of the strip | one | the sample as the game draws it, `edge` round it | 842 × 130 |
 | Progress | `Part` 0 to 1 | `holder` with ten `long` over `long.off`, half as large again, as the way to the next level in the game | 842 × 36 |
@@ -64,7 +64,7 @@ What `LauncherView`, `LauncherRow`, `LauncherAside` and `LauncherQuestionBox` dr
 | | under the mouse | `plate` and `held` | |
 | Name of the build | one | none | 24 high |
 
-- **Under the mouse** is a state the gamepad does not have. It needs no part of its own: the frame `edge` of the bag is brighter than the line of a `row` and has no dark gap, so it is not taken for the focus. Pressed looks as in focus, because a press takes the focus.
+- **Under the mouse** is a state the gamepad does not have. It needs no part of its own: the frame `edge` of the bag is brighter than the line of a `row` and has no dark gap, so it is not taken for the focus. What is a `plate` already has such a frame, so it gets the amber ground `held` instead. Pressed looks as in focus, because a press takes the focus.
 - **No state is told by colour alone**, as [look.md](look.md#parts-for-every-element) asks: the focus has its own frame and heavy text, what is refused has broken lines and its reason in words, a choice that is taken has a lit bead in place of an empty ring.
 - **Rows over the picture** are `plate`, which the kit already has for an entry that stands over the world. So the picture never lies behind letters.
 - **Prompts, signs and the progress** grow with the text as a whole, ends too: the part is brought to that size from its master. A prompt stays 4 clear of the panel and of the edge of the window.
@@ -120,7 +120,7 @@ For every text the value is the contrast that 99 of 100 pixels under it reach; t
 | Play | 4.5 | 6.6 / 6.8 / 6.8 | 6.6 / 6.8 / 6.8 | 5.2 / 5.2 / 5.2 | 5.2 / 5.2 / 5.2 |
 | Prompt | 4.5 | 14.7 / 14.5 / 14.5 | 14.7 / 14.6 / 14.6 | 10.9 / 10.7 / 10.7 | 10.9 / 10.7 / 10.7 |
 | What a list of folders is for | 4.5 | 10.7 / 9.4 / 9.1 |  | 8.0 / 7.9 / 7.8 |  |
-| Sign of a button | 4.5 | 5.2 / 5.1 / 5.1 | 5.2 / 5.1 / 5.1 | 9.0 / 9.0 / 9.0 | 9.0 / 9.0 / 9.0 |
+| Sign of a button | 4.5 | 5.1 / 5.1 / 5.1 | 5.1 / 5.1 / 5.1 | 8.8 / 9.0 / 9.0 | 8.8 / 9.0 / 9.0 |
 | Stage | 4.5 | 9.5 / 9.6 / 9.6 |  | 6.6 / 6.5 / 6.6 |  |
 | Step to come | 3 | 3.9 / 4.2 / 4.1 |  | 4.8 / 4.8 / 4.8 |  |
 | Step, name | 4.5 | 8.6 / 8.8 / 8.6 |  | 7.5 / 7.5 / 7.5 |  |

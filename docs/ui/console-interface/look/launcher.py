@@ -298,10 +298,10 @@ class Launcher(Canvas):
             if marked:
                 self.dress("step.marked", element["box"])
         else:
-            state = ".focus" if focus else ".grey" if off else ""
+            state = ".focus.grey" if focus and off else ".focus" if focus else ".grey" if off else ""
             self.dress(kind + state, element["box"]) or self.dress(kind, element["box"])
         if element.get("hover"):
-            self.dress(kind + ".hover", element["box"]) or self.dress("hover", element["box"])
+            self.dress(("row.free" if element.get("free") else kind) + ".hover", element["box"]) or self.dress("hover", element["box"])
         if "mark" in element:
             self.dress("mark.on" if marked else "mark", element["mark"])
         self.keep(before, clip)
@@ -367,6 +367,9 @@ class Launcher(Canvas):
     def button(self, sign, x, middle, room, factor):
         box = (x, middle - 20 * factor, room, 40 * factor)
         self.larger(factor, lambda to: self.dress("sign", to(box)))
+        # The middle of the disc as it lies on the pixels: the part is 48 high and reaches 3 over its place.
+        top = round(box[1] * self.scale) - round(3 * self.scale * factor)
+        box = (x, (top + round(48 * self.scale * factor) / 2) / self.scale - 20 * factor, room, 40 * factor)
         self.say({"text": sign, "size": 22 * factor, "heavy": True, "align": "center", "ink": "sign", "capitals": True, "name": "sign of a button"}, box)
 
     def draw(self, layout, picture=False, sample=None):
