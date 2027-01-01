@@ -5,8 +5,8 @@ using Arcanum.Simulation;
 
 namespace Arcanum.World;
 
-/// <summary>One shadow of an object: the direction (0 to 31) and distance (0 to 6) that pick its picture, the grey its picture is multiplied by, and how much of the light of the place it keeps off, of 255 (Steamwoven).</summary>
-public readonly record struct AreaShadow(int Rotation, int Distance, int Grey, int Share = byte.MaxValue);
+/// <summary>One shadow of an object: the direction (0 to 31) and distance (0 to 6) that pick its picture and the part of the ground it takes in its middle, of 255.</summary>
+public readonly record struct AreaShadow(int Rotation, int Distance, int Strength);
 
 /// <summary>A light as a shadow is cast by it: where its anchor is on the chart's screen, the sum of its colour, and whose it is.</summary>
 public readonly record struct AreaShadowLight(long X, long Y, int Brightness, AreaObjectKey? Owner);
@@ -15,29 +15,23 @@ public readonly record struct AreaShadowLight(long X, long Y, int Brightness, Ar
 public static class AreaShadowRules
 {
     /// <summary>
-    /// The grey of a shadow by day. The original looks its grey up in a table of 256 and by day, outdoors, reads past the end (302 to 306): what it finds there is not known, so this value stands in for it in both rule modes. The one place to
-    /// change how dark a shadow is at noon.
+    /// The part of the ground's brightness, of 255, a shadow takes in its middle: 85 %, at every hour, outdoors and indoors, in both rule modes (ledger R6237-8, the owner's choice of 2027-01-01). The original takes a fixed amount off the ground
+    /// instead, down to black. The one place to change how dark a shadow is.
     /// </summary>
-    public const int GreyPastTable = 255;
+    public const int Taken = 217;
 
-    /// <summary>The part of the ground's brightness, of 255, a shadow takes in its middle in Steamwoven (ledger R7036-1): 85 %, the same at every hour, so that dark ground keeps its drawing. The one place to change how dark its shadows are.</summary>
-    public const int PartTaken = 217;
+    /// <summary>What the shadows the lights cast take together at most beside the round one: where all of them lie over one another a tenth of the ground is still seen.</summary>
+    public const int TakenBesideRound = 85;
 
     /// <summary>The direction of the round shadow no light casts, the map value a light's direction and distance are counted from, and the most lights that cast one.</summary>
     public const int RoundRotation = 2, MapBase = 32, MostLights = 4;
-
-    /// <summary>Four tenths of a brightness (the sum of a colour's three channels), a fraction dropped.</summary>
-    public static int Grey(int brightness) => (int)(brightness * (double)0.4f);
-
-    /// <summary>The grey as the table gives it.</summary>
-    public static int Shown(int grey, int pastTable = GreyPastTable) => grey > byte.MaxValue ? pastTable : grey;
 
     /// <summary>The sum of a colour's channels.</summary>
     public static int Brightness(AmbientColor color) => color.R + color.G + color.B;
 
     /// <summary>
     /// The shadows of an object at (<paramref name="x"/>, <paramref name="y"/>) in the order they are drawn: the round one, then those the lights cast, the nearer first. The round one is left out when the nearest light stands at distance 0 or 1. A light
-    /// casts one when it is brighter than the <paramref name="ambient"/> of the object's tile and in reach of the shadow map; its grey is less the farther it stands. The original takes the first four of its light lists; here the four nearest
+    /// casts one when it is brighter than the <paramref name="ambient"/> of the object's tile and in reach of the shadow map; its shadow takes the light's own part of the light at the place, less the farther it stands. The original takes the first four of its light lists; here the four nearest
     /// do, the brighter of two equally far ones first, so that no shadow jumps when another light comes near.
     /// </summary>
     /// <param name="ambient">The brightness of the light of the object's tile, outdoors or indoors.</param>
@@ -56,13 +50,16 @@ public static class AreaShadowRules
             if (value == 0) continue;
             var step = value - MapBase;
             var distance = Math.Clamp(step % ObjectShadowArt.Distances, 0, ObjectShadowArt.Distances - 1);
-            var grey = Grey(light.Brightness - ambient);
-            shadows.Add(new((step / ObjectShadowArt.Distances + ObjectShadowArt.Rotations / 2) & (ObjectShadowArt.Rotations - 1), distance, grey - grey / ObjectShadowArt.Distances * distance,
-                byte.MaxValue * (light.Brightness - ambient) / light.Brightness * (ObjectShadowArt.Distances - distance) / ObjectShadowArt.Distances));
+            var strength = Taken * (light.Brightness - ambient) / light.Brightness;
+            shadows.Add(new((step / ObjectShadowArt.Distances + ObjectShadowArt.Rotations / 2) & (ObjectShadowArt.Rotations - 1), distance, strength * (ObjectShadowArt.Distances - distance) / ObjectShadowArt.Distances));
         }
-        shadows.Sort(static (a, b) => a.Distance != b.Distance ? a.Distance.CompareTo(b.Distance) : a.Grey != b.Grey ? b.Grey.CompareTo(a.Grey) : a.Rotation.CompareTo(b.Rotation));
+        shadows.Sort(static (a, b) => a.Distance != b.Distance ? a.Distance.CompareTo(b.Distance) : a.Strength != b.Strength ? b.Strength.CompareTo(a.Strength) : a.Rotation.CompareTo(b.Rotation));
         if (shadows.Count > MostLights) shadows.RemoveRange(MostLights, shadows.Count - MostLights);
-        if (shadows.Count == 0 || shadows[0].Distance > 1) shadows.Insert(0, new(RoundRotation, 0, Grey(ambient)));
+        var round = shadows.Count == 0 || shadows[0].Distance > 1;
+        var (together, most) = (0, round ? TakenBesideRound : Taken);
+        foreach (var shadow in shadows) together += shadow.Strength;
+        for (var i = 0; together > most && i < shadows.Count; i++) shadows[i] = shadows[i] with { Strength = shadows[i].Strength * most / together };
+        if (round) shadows.Insert(0, new(RoundRotation, 0, Taken));
     }
 }
 
@@ -73,14 +70,13 @@ public readonly record struct AreaShadowSubject(int ArtNumber, int Scale, bool S
 /// <param name="Subject">What is known of the critter drawn under a key; null for an object that casts no shadow.</param>
 /// <param name="LightsCast">Lights cast shadows too (Steamwoven).</param>
 /// <param name="ConcealedKeeps">A critter that hides after it was seen keeps the shadow it had (Original).</param>
-/// <param name="FixedAmount">A shadow takes a fixed amount off the ground, down to black (Original); else a part of what the ground shows (Steamwoven).</param>
-public sealed record AreaShadowSettings(ObjectShadowArt Art, Func<AreaObjectKey, AreaShadowSubject?> Subject, bool LightsCast, bool ConcealedKeeps, int GreyPastTable = AreaShadowRules.GreyPastTable, bool FixedAmount = true);
+public sealed record AreaShadowSettings(ObjectShadowArt Art, Func<AreaObjectKey, AreaShadowSubject?> Subject, bool LightsCast, bool ConcealedKeeps);
 
-/// <summary>One shadow to draw: its command and its strength, the grey its picture is multiplied by before it is taken off the ground, or (<see cref="AreaDrawCommand.Multiply"/>) the part of the ground it takes, of 255.</summary>
-public readonly record struct AreaShadowDraw(AreaDrawCommand Command, int Grey, ObjectShadowFrame Frame);
+/// <summary>One shadow to draw: its command and the part of the ground it takes in its middle, of 255.</summary>
+public readonly record struct AreaShadowDraw(AreaDrawCommand Command, int Strength, ObjectShadowFrame Frame);
 
 /// <summary>
-/// The shadows of the critters of a view, made anew at each submission from where the bodies stand (ledger R6237-4, R6237-6): they stand at the body's anchor and go with its steps, know nothing of its pose, its facing or its clothes, and take its scale. A
+/// The shadows of the critters of a view, made anew at each submission from where the bodies stand (ledger R6237-6, R6237-8): they stand at the body's anchor and go with its steps, know nothing of its pose, its facing or its clothes, and take its scale. A
 /// shadow that did not change keeps its command, so the canvas sends nothing again for it.
 /// </summary>
 public sealed class AreaObjectShadows
@@ -140,20 +136,19 @@ public sealed class AreaObjectShadows
                 var shadow = _shadows[i];
                 var frame = settings.Art.Frame(subject.ArtNumber, shadow.Rotation, shadow.Distance);
                 var place = Place(frame.Visual, x, y, subject.Scale, shrunk);
-                var kept = last is not null && i < last.Count && last[i].Command is var old && old.Visual == frame.Visual.Key && old.Destination == place && old.Multiply == !settings.FixedAmount && (old.MapX, old.MapY) == (body.MapX, body.MapY) ? old : null;
+                var kept = last is not null && i < last.Count && last[i].Command is var old && old.Visual == frame.Visual.Key && old.Destination == place && (old.MapX, old.MapY) == (body.MapX, body.MapY) ? old : null;
                 var command = kept ?? new AreaDrawCommand(frame.Visual.Key, AreaFrameKey.From(frame.Visual), null, new(0, 0, frame.Visual.Width, frame.Visual.Height), place, false, false, 3, body.MapX, body.MapY, 0, 0, 255, false)
-                { ArtClass = 9, Subtract = true, Multiply = !settings.FixedAmount, Unlit = true, PartOwner = key, PartSlot = i };
+                { ArtClass = 9, Shadow = true, Unlit = true, PartOwner = key, PartSlot = i };
                 next.Add((shadow, command));
-                var strength = settings.FixedAmount ? shadow.Grey : shadow.Share * AreaShadowRules.PartTaken / byte.MaxValue;
-                if (Meets(place, view)) draws.Add(new(command, Drawn(strength, settings.GreyPastTable, body.Sunk || overWater?.Invoke(body) == true), frame));
+                if (Meets(place, view)) draws.Add(new(command, Drawn(shadow.Strength, body.Sunk || overWater?.Invoke(body) == true), frame));
             }
             _last[key] = next;
         }
         return draws;
     }
 
-    /// <summary>The grey as drawn: out of the table, and for a critter that stands in water, one that walks on it too, times the alpha of the rows in it (0x43B390).</summary>
-    public static int Drawn(int grey, int pastTable, bool inWater) => AreaShadowRules.Shown(grey, pastTable) is var shown && inWater ? shown * AreaScenePlan.WadingAlpha / byte.MaxValue : shown;
+    /// <summary>The strength as drawn: for a critter that stands in water, one that walks on it too, times the alpha of the rows in it (0x43B390).</summary>
+    public static int Drawn(int strength, bool inWater) => inWater ? strength * AreaScenePlan.WadingAlpha / byte.MaxValue : strength;
 
     /// <summary>The rectangle of a picture about the anchor (<see cref="AreaBodyStyleRules.Sized"/>): the scale, rounded, then the half of a small object, for the size and the hotspot alike. A shadow is never mirrored.</summary>
     public static TerrainRect Place(AreaVisualRecord picture, long x, long y, int scale, bool shrunk)

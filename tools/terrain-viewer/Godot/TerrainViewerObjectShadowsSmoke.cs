@@ -11,9 +11,9 @@ public partial class ViewerToolsApp
 {
     internal const string ObjectShadowsCode = "ARC-RENDER-6237";
 
-    // Stage "object-shadows" (only when named, with --hero, on a lit map; ledger R6237-1 to R6237-6): at noon the hero has the one round shadow at his feet, taken off the ground pixel by pixel; at night beside a lamp he has one more that
+    // Stage "object-shadows" (only when named, with --hero, on a lit map; ledger R6237-1 to R6237-6): at noon the hero has the one round shadow at his feet, a part of the ground pixel by pixel; at night beside a lamp he has one more that
     // points away from it, under the Original rules the round one alone; it goes with him, and the view has none while he is concealed. ARC_OBJECT_SHADOWS_CAPTURE (a path prefix) saves views, which stay local: the crowd nearest to the start
-    // at noon with each grey of ARC_OBJECT_SHADOWS_GREYS, at dusk and at night, without shadows, under both rule modes and beside the lamp.
+    // at noon, at dusk and at night, without shadows, under both rule modes and beside the lamp.
     private async Task RunObjectShadowsSmokeAsync(TerrainLoadResult? mapMode)
     {
         if (_areaSession is not { } session || session.QueryHero() is null || _worldActor.Session is not AreaGridSession || _canvas is not { } canvas || _areaAmbient is not { } driver || _readyArea is not { Lighting.Local: { } local })
@@ -74,9 +74,7 @@ public partial class ViewerToolsApp
                 await Stand(open);
                 Require(Hero().Length == 1, $"the hero has one shadow at noon, not {Hero().Length}");
                 round = Hero()[0];
-                var outdoor = local.TileChannel(round.Command.MapX, round.Command.MapY) == AreaAmbientChannel.Outdoor;
-                var grey = AreaShadowRules.Shown(AreaShadowRules.Grey(AreaShadowRules.Brightness(outdoor ? driver.Effective.Outdoor : driver.Effective.Indoor)));
-                Require(round.Grey == grey, $"its grey is {grey}, not {round.Grey}");
+                Require(round.Strength == AreaShadowRules.Taken, $"it takes {AreaShadowRules.Taken} of 255, not {round.Strength}");
                 (taken, off) = await Taken(round);
                 Require(off * 20 <= taken + 40, $"the shadow is taken off the ground: {taken} pixels as counted, {off} otherwise");
                 if (taken > 300) break;
@@ -84,15 +82,7 @@ public partial class ViewerToolsApp
             Require(taken > 300, $"the shadow is seen on the ground: {taken} pixels");
             var others = canvas.AreaVisibleShadows.Select(s => s.Command.PartOwner).Distinct().Count() - 1;
             var standing = canvas.AreaVisibleCommands.Count(c => c is { Phase: 4, ArtClass: 2 or 12 or 13 });
-            GD.Print($"{ObjectShadowsCode} object-shadows noon grey={round.Grey} pixels={taken} critters={others} standing={standing}");
-
-            // Under the Steamwoven rules the same shadow takes a part of the ground, so it is black nowhere the ground is not.
-            session.SelectRules(RuleMode.Steamwoven); await Settle();
-            round = Hero().First(s => s.Frame.Parts.Rotation == AreaShadowRules.RoundRotation);
-            Require(round.Command.Multiply && round.Grey == AreaShadowRules.PartTaken, $"it takes the part {AreaShadowRules.PartTaken}, not {round.Grey}");
-            var (part, otherwise) = await Taken(round);
-            Require(part > 300 && otherwise * 20 <= part + 40, $"the shadow takes a part of the ground: {part} pixels as counted, {otherwise} otherwise");
-            GD.Print($"{ObjectShadowsCode} object-shadows part strength={round.Grey} pixels={part}");
+            GD.Print($"{ObjectShadowsCode} object-shadows noon strength={round.Strength} pixels={taken} critters={others} standing={standing}");
 
             // It goes with the walking hero, and a concealed one keeps it under the Original rules alone.
             session.SelectRules(RuleMode.Steamwoven);
@@ -154,14 +144,14 @@ public partial class ViewerToolsApp
         }
         finally
         {
-            (_shadows.GreyPastTableForSelfTest, _shadows.OffForSelfTest) = (AreaShadowRules.GreyPastTable, false);
+            _shadows.OffForSelfTest = false;
             session.SelectRules(rules); AreaSmokePlace(map, home);
             if (_hud is not null) _hud.Visible = hudWas;
             driver.Enabled = litWas; PushAreaAmbient(); _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
             (_worldFocusSimulationForSelfTest, _worldFocused, _aiForSmoke) = (focusWas, focused, aiWas);
         }
 
-        // How many pixels of the shadow's rectangle the draw changed as the formula says, and how many it changed otherwise (0x505EB0: the ground less picture times grey, never below 0; or, under the Steamwoven rules, the part of it that is left).
+        // How many pixels of the shadow's rectangle the draw changed as the formula says, and how many it changed otherwise (ledger R6237-8: the ground times what the shadow leaves of it).
         async Task<(int Taken, int Off)> Taken(AreaShadowDraw shadow)
         {
             await Off(true);
@@ -172,13 +162,13 @@ public partial class ViewerToolsApp
                 for (var x = 0; x < at.Width; x++)
                 {
                     var picture = shadow.Frame.Rgba[(y * shadow.Frame.Visual.Width + x) * 4];
-                    var level = picture * shadow.Grey / 255;
-                    var kept = 1 - (1 - MathF.Pow(1 - picture / 255f, 3)) * shadow.Grey / 255;
+                    var left = 1 - (1 - MathF.Pow(1 - picture / 255f, 3)) * shadow.Strength / 255;
                     var pixel = (Vector2I)(transform * new Vector2(at.X + x + .5f, at.Y + y + .5f)).Floor();
-                    if (level < 8 || pixel.X < 0 || pixel.Y < 0 || pixel.X >= before.GetWidth() || pixel.Y >= before.GetHeight()) continue;
+                    if (picture < 8 || pixel.X < 0 || pixel.Y < 0 || pixel.X >= before.GetWidth() || pixel.Y >= before.GetHeight()) continue;
                     var (was, now) = (before.GetPixelv(pixel), after.GetPixelv(pixel));
+                    Require(now.A > .99f, $"the screen keeps its alpha under the shadow, for a save's preview and a bug report: {now.A} at {pixel}");
                     if (was == now) continue; // a body stands before it, or the ground is black
-                    bool Near(float a, float b) => Math.Abs((shadow.Command.Multiply ? a * 255 * kept : Math.Max(0, a * 255 - level)) - b * 255) <= 2.5f;
+                    bool Near(float a, float b) => Math.Abs(a * left - b) * 255 <= 2.5f;
                     if (Near(was.R, now.R) && Near(was.G, now.G) && Near(was.B, now.B)) taken++; else off++;
                 }
             return (taken, off);
@@ -191,7 +181,7 @@ public partial class ViewerToolsApp
             await Stand(home);
             session.SelectRules(RuleMode.Original); await Settle();
             PaletteProwlToggle(); await Settle();
-            var grey = Hero().Single().Grey;
+            var strength = Hero().Single().Strength;
             // One sector on; the client brings the window back to the hero's own by itself, else the stage does.
             var scene = _readyArea; var moves = 0;
             foreach (var next in new[] { new Arcanum.Data.Area.AreaSectorCoordinate(centre.X + 1, centre.Y), centre })
@@ -201,7 +191,7 @@ public partial class ViewerToolsApp
                 for (long until = 0; MapStreamInFlight && SmokeWaiting(ref until, 180_000);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 if (!ReferenceEquals(scene, _readyArea)) { moves++; scene = _readyArea; }
                 map = _mapTransfers!.Map; _camera!.ResetWorld(WorldAnchor, WorldViewport, 1); await Settle();
-                Require(session.IsConcealed(SessionCombatant.Hero) && Hero().Length == 1 && Hero()[0].Grey == grey, $"the hidden hero keeps his shadow when the window moves: {Hero().Length} {_mapStreamStatus}");
+                Require(session.IsConcealed(SessionCombatant.Hero) && Hero().Length == 1 && Hero()[0].Strength == strength, $"the hidden hero keeps his shadow when the window moves: {Hero().Length} {_mapStreamStatus}");
             }
             Require(moves > 0 && _mapWindowCentre == centre && !MapStreamInFlight, $"the window moved and came back to {centre}: {moves} {_mapWindowCentre} {_mapStreamStatus}");
             PaletteProwlToggle();
@@ -256,13 +246,7 @@ public partial class ViewerToolsApp
                 if ((await Taken(Hero()[0])).Taken > 300) break;
             }
             await Off(true); await Shot("noon-before"); await Off(false);
-            await Shot("noon-steamwoven"); session.SelectRules(RuleMode.Original);
-            foreach (var value in (System.Environment.GetEnvironmentVariable("ARC_OBJECT_SHADOWS_GREYS") ?? "255").Split(','))
-            {
-                _shadows!.GreyPastTableForSelfTest = int.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
-                await Settle(); await Shot("noon-" + value);
-            }
-            _shadows!.GreyPastTableForSelfTest = AreaShadowRules.GreyPastTable; session.SelectRules(RuleMode.Steamwoven);
+            await Shot("noon");
             foreach (var hour in new[] { 18, 6, 0 }) { await Hour(hour); await Shot($"hour-{hour}"); }
             // The thickest crowd of the window, seen from afar, at night.
             await Hour(0);

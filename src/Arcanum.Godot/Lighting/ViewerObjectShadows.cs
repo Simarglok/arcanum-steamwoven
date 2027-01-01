@@ -25,9 +25,6 @@ internal sealed class ViewerObjectShadows(ViewerScene scene, IHoverRingPort map,
     private object? _stamp;
     private Dictionary<AreaObjectKey, AreaShadowSubject?> _known = [];
 
-    /// <summary>What a grey past the original's table is drawn as; a picture for the owner compares other values.</summary>
-    internal int GreyPastTableForSelfTest { get; set; } = AreaShadowRules.GreyPastTable;
-
     /// <summary>No shadow is drawn: the view to compare with.</summary>
     internal bool OffForSelfTest { get; set; }
 
@@ -39,15 +36,15 @@ internal sealed class ViewerObjectShadows(ViewerScene scene, IHoverRingPort map,
         var rules = _scene.ActiveRules.Scene;
         // Another map: its critters are asked anew.
         if (!ReferenceEquals(_index, index)) { _index = index; _known = []; _stamp = null; }
-        var stamp = (ObjectMark.Of(session), session.Version.Revision, rules, GreyPastTableForSelfTest);
+        var stamp = (ObjectMark.Of(session), session.Version.Revision, rules);
         if (Equals(stamp, _stamp)) return;
         _stamp = stamp;
         var concealed = Concealed(session);
         if (canvas.AreaShadows is { } shown && _shownKnown == _known && _concealed.SetEquals(concealed)
-            && (shown.LightsCast, shown.ConcealedKeeps, shown.GreyPastTable, shown.FixedAmount) == (!rules.LightsCastNoShadows, rules.ConcealedCritterKeepsShadow, GreyPastTableForSelfTest, rules.ShadowTakesFixedAmount)) return;
+            && (shown.LightsCast, shown.ConcealedKeeps) == (!rules.LightsCastNoShadows, rules.ConcealedCritterKeepsShadow)) return;
         (_concealed, _shownKnown) = (concealed, _known);
         var known = _known;
-        canvas.AreaShadows = new(art, key => Subject(index, known, key) is { } subject ? subject with { Concealed = concealed.Contains(key) } : null, !rules.LightsCastNoShadows, rules.ConcealedCritterKeepsShadow, GreyPastTableForSelfTest, rules.ShadowTakesFixedAmount);
+        canvas.AreaShadows = new(art, key => Subject(index, known, key) is { } subject ? subject with { Concealed = concealed.Contains(key) } : null, !rules.LightsCastNoShadows, rules.ConcealedCritterKeepsShadow);
     }
 
     private HashSet<AreaObjectKey> _concealed = [];
