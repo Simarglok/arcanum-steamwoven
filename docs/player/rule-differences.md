@@ -227,7 +227,7 @@ difference gets the next free number, whatever its area.
 | 147 | Sent elsewhere while walking, the hero sometimes takes one step too many | He turns at once | Fix in both | It depends on a frame of the animation | `RetargetWalksOneMoreTile` |
 | 148 | To set a trap on a tile the hero always walks | He goes by the "always run" option and Ctrl | Fix in both | The only exception from a general rule | `TileUseWalks` |
 | 149 | A held button leads the hero straight into the trap he has just noticed | He waits for a new press | Fix in both | The player has no time to decide | `HeldPressSpringsNoticedTrap` |
-| 222 | A sneaking hero who never learned prowling stands still while the mouse button is held, and does not walk up to a place he cannot reach | He walks straight, as when he does not sneak | Fix in both | Control is lost | `HiddenWalkerHasNoStraightLine` |
+| 223 | A sneaking hero who never learned prowling stands still while the mouse button is held, and does not walk up to a place he cannot reach | He walks straight, as when he does not sneak | Fix in both | Control is lost | `HiddenWalkerHasNoStraightLine` |
 | 150 | Only one half of a double door opens, and one walks through the other | Both open | Fix in both | Walking through a closed door | `OtherLeafStaysShut` |
 | 151 | 2 containers and 42 doors and windows cannot be opened by a click | They can | Keep split, borderline | They stand on ground that cannot be walked on; some may be closed on purpose | `HeroRangeTestRefusesBlockedGround` |
 | 152 | Calm NPCs jump through windows on their way | They go by the door | Keep split | The price of a window was set on purpose | `CalmNpcJumpsWindows` |
@@ -263,6 +263,7 @@ difference gets the next free number, whatever its area.
 | 172 | A journey taken up again runs from the old place, beside the drawn line | From where the hero is | Fix in both | The line on the map shows another way | `ReopenedRouteKeepsSteps` |
 | 173 | In the Void the world map opens, with the party at its edge | It does not open | Fix in both | The Void is not on the world map | `MapWithoutAreaOpensWorldMap` |
 | 174 | A journey broken off lands the party in the middle of the map square | As an arrival does, at the place itself when it is there | Keep split, borderline | It looks like a rule of the original | `CancelSkipsAreaSnap` |
+| 209 | The view buttons of the world map end a journey | The journey goes on | Keep split, borderline | It looks like chance: the key Z changes the view too and does not end it | `ViewButtonsEndJourney` |
 | 175 | A creature of a random encounter may appear far from it | Near the encounter | Fix in both | The search begins at the wrong spot | `EncounterSearchStartsAtHero` |
 | 176 | When one leaves and comes back across midnight, NPCs are back at their posts, however short the absence | Only after a real absence | Fix in both | A mistake in reckoning time at midnight | `FoldOnDayChange` |
 | 177 | When two former followers go home at the same moment, one is lost | Both go | Fix in both | A character is lost | `NonPlayerRequestsOverwriteEachOther` |
@@ -274,6 +275,7 @@ difference gets the next free number, whatever its area.
 | 183 | After death the main menu comes at once | The hero's latest save is offered | Keep split | A convenience of ours | `DeathResetsToMainMenu` |
 | 184 | For a race with only one gender, pressing the other clears the chosen background | Nothing changes | Fix in both | A refusal should change nothing | `RefusedGenderClearsBackground` |
 | 217 | Going into most houses and dungeons marks an unused place, "A Place Unimportant", in the corner of the world map | It does not | Fix in both | The tiles of the house are taken for tiles of the world | `SectorOfAnyMapDiscoversArea` |
+| 222 | A creature of a random encounter whose place was inside a cliff, a wall or water is set on free ground, and may later be put back into it | It is at home where it was set | Fix in both | Nobody can stand there | `MovedEncounterCreatureKeepsBlockedHome` |
 
 ## Sound and picture
 
@@ -317,7 +319,6 @@ and keeps its number. Number 216 is only proposed: the owner has not decided tha
 
 | No. | Original | Steamwoven | Proposal | Why | Issue |
 | --- | --- | --- | --- | --- | --- |
-| 209 | The view buttons of the world map end a journey | The journey goes on | Keep split, borderline | It looks like chance: the key Z does the same and does not end it | [#6969](https://github.com/Simarglok/arcanum-steamwoven/issues/6969) |
 | 210 | A sneaking hero with "always run" on pays 1 action point a tile | He pays 2 | Keep split | It changes the balance of stealth | [#6972](https://github.com/Simarglok/arcanum-steamwoven/issues/6972) |
 | 211 | To attack a door the hero steps onto its tile | He strikes from the tile before it | Keep split | It may be meant | [#6973](https://github.com/Simarglok/arcanum-steamwoven/issues/6973) |
 | 215 | An NPC that was once under mind control never flees again | It flees as before | Keep split, borderline | The mark may be meant to last | [#6977](https://github.com/Simarglok/arcanum-steamwoven/issues/6977) |

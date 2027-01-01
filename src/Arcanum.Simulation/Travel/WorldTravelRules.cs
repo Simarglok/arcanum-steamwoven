@@ -47,6 +47,10 @@ public sealed record TravelRuleProfile
     /// during a journey is the tile the party left, so the creature stands far from the encounter. Steamwoven searches round the place of the roll.</summary>
     public bool EncounterSearchStartsAtHero { get; init; }
 
+    /// <summary>Ledger R6996-1 (doubtful behaviour): a creature of a random encounter moved off its blocked tile keeps that tile as its day and night standpoint,
+    /// so the forced standpoint step puts it back where nobody can stand. Steamwoven: its home is the tile it was moved to.</summary>
+    public bool MovedEncounterCreatureKeepsBlockedHome { get; init; }
+
     /// <summary>Ledger R6388-3 (doubtful behaviour): a route left by an encounter or a close is walked on with the steps planned from the place it was left at,
     /// so from another place it runs beside its line and jumps onto the waypoint at the segment's end. Steamwoven plans it anew from the hero's place.</summary>
     public bool ReopenedRouteKeepsSteps { get; init; }
@@ -55,13 +59,17 @@ public sealed record TravelRuleProfile
     /// on the start map's areas and makes the unused area of its corner known. Steamwoven: only the start map's sectors make an area known.</summary>
     public bool SectorOfAnyMapDiscoversArea { get; init; }
 
+    /// <summary>Ledger WM63 (doubtful behaviour): a view button of the world map pressed during a journey ends it where the party stands, also when the view
+    /// stays the same, while the key Z does nothing then. Steamwoven: the journey goes on, for the buttons as for the key.</summary>
+    public bool ViewButtonsEndJourney { get; init; }
+
     public static readonly TravelRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     public static readonly TravelRuleProfile Original = new()
     {
         Name = "original", DiscoveryUsesBestRadius = true, DetourKeepsStaleStep = true, SegmentEndAddsNoTime = true, CancelSkipsAreaSnap = true,
         DeletedWaypointKeepsSteps = true, MapWithoutAreaOpensWorldMap = true, EncounterSearchStartsAtHero = true, ReopenedRouteKeepsSteps = true,
-        SectorOfAnyMapDiscoversArea = true,
+        SectorOfAnyMapDiscoversArea = true, ViewButtonsEndJourney = true, MovedEncounterCreatureKeepsBlockedHome = true,
     };
 
     public static IReadOnlyList<TravelRuleProfile> All { get; } = new[] { Steamwoven, Original };

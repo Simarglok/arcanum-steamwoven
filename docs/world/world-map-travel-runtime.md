@@ -79,7 +79,7 @@ The host applies a step: it advances the session clock by `GameMs`, calls `Disco
 ## Rule settings (`TravelRuleProfile`, `GameRules.Travel`)
 
 The anomalies of the research are switches; Steamwoven has them off and Original on (registry rows in
-[rule modes](rule-modes.md)). The Steamwoven values fix the first four (owner decision 2026-10-21) and the fifth (ARC-UI-085); the last three are doubtful behaviour (ARC-UI-6348, ARC-WORLD-6388, ARC-WORLD-6991).
+[rule modes](rule-modes.md)). The Steamwoven values fix the first four (owner decision 2026-10-21) and the fifth (ARC-UI-085); the last four are doubtful behaviour (ARC-UI-6348, ARC-WORLD-6388, ARC-WORLD-6991, ARC-UI-6969).
 
 | Switch | Ledger | Original | Steamwoven |
 | --- | --- | --- | --- |
@@ -91,6 +91,7 @@ The anomalies of the research are switches; Steamwoven has them off and Original
 | `MapWithoutAreaOpensWorldMap` | WM7 | On a map of area 0 (the Void) the world map opens with the party on the picture's east edge. | The world map is refused with message 605. |
 | `ReopenedRouteKeepsSteps` | R6388-3 | A route taken up at a later open goes on with its old steps from the new place and jumps onto the waypoint at the segment's end. | The segments are planned anew from the hero's place. |
 | `SectorOfAnyMapDiscoversArea` | R6991-2 | A house or a dungeon whose sector has a town map makes the unused area 36 at (0, 0) known. | Only the start map's sectors make an area known. |
+| `ViewButtonsEndJourney` | WM63 | A view button pressed during a journey ends it where the party stands, also when the view stays the same. | The journey goes on, as with the key Z. |
 
 ## Session (`GameSessionOwner`, GameSessionAreas.cs)
 

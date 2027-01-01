@@ -36,7 +36,10 @@ public partial class AreaWorldMapPanel : CanvasLayer
     public event Action<WorldMapPixel>? WaypointRequested;
     public event Action<int>? AreaRequested;
     public event Action<int>? TeleportRequested;
+    /// <summary>The Travel button, which starts a journey or stops the running one, and Enter, which only starts.</summary>
     public event Action? TravelRequested;
+    /// <summary>A view button during a journey (WM63).</summary>
+    public event Action? ViewButtonWhileTravelling;
     public event Action? ClearRequested;
     /// <summary>ARC-UI-085: the art window's right release or Delete (WM98): the selected waypoint, or the last, is to go.</summary>
     public event Action? RemoveRequested;
@@ -118,6 +121,7 @@ public partial class AreaWorldMapPanel : CanvasLayer
         _artView.TownWaypointRefused += refusal => TownWaypointRefused?.Invoke(refusal);
         _artView.TownTravelRequested += () => TownTravelRequested?.Invoke();
         _artView.TravelRequested += () => { if (!_travel.Disabled) TravelRequested?.Invoke(); };
+        _artView.ViewButtonWhileTravelling += () => ViewButtonWhileTravelling?.Invoke();
         _artView.SoundRequested += id => SoundRequested?.Invoke(id);
         _artView.PollGate = () => PollGate?.Invoke() ?? true;
         _artView.DescriptionRequested += text => DescriptionRequested?.Invoke(text);
@@ -205,7 +209,7 @@ public partial class AreaWorldMapPanel : CanvasLayer
             : $"{map.Waypoints.Count} waypoint(s), {steps} sector step(s), about {hours} h"
                 + (map.Landing is { } landing ? $" | landed at ({landing.X},{landing.Y})" : "");
         _message.Text = message ?? "";
-        _travel.Disabled = map.Travelling || map.Waypoints.Count == 0 || _teleportMode;
+        _travel.Disabled = !map.Travelling && (map.Waypoints.Count == 0 || _teleportMode);
         _clear.Disabled = map.Travelling || map.Waypoints.Count == 0;
         _teleport.Disabled = !_debugMode || map.Travelling;
         _overlay.QueueRedraw();
@@ -216,7 +220,8 @@ public partial class AreaWorldMapPanel : CanvasLayer
     {
         // The Travel button is hidden in the continent view (WM62), so Enter does not start a journey from there.
         if (ArtMode && _artView.Kind != AreaWorldMapKind.Map) return;
-        if (_travel.Disabled) return;
+        // Enter and the controller's confirm start a journey and never stop one: a second press would end what the first began.
+        if (_travel.Disabled || _map is { Travelling: true }) return;
         if (ArtMode) _artView.LeaveQuill();
         TravelRequested?.Invoke();
     }

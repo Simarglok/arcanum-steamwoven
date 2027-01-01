@@ -44,23 +44,38 @@ public partial class ViewerToolsApp
             // Opposite to its map data; rotation 0 would leave the entry's art as it is.
             var wanted = (NeighborDirection)(((int)map + 4) % 8);
             if (wanted == 0) wanted = (NeighborDirection)1;
-            // A step it is on ends first: only a settled companion turns.
-            // frames: each iteration steps the synthetic world clock
-            for (var i = 0; i < 100 && Companion().Grid.State.Phase != MovementPhase.Settled; i++) await Settle();
-            _areaCompanions!.FaceTo(entity, RoutePlanner.Neighbor(Companion().Grid.State.CommittedCell, wanted));
-            var facing = Companion().Grid.State.Facing;
-            require(facing == wanted && facing != map, $"the companion stands turned: {facing}, its map data {map}");
+            async Task Turn()
+            {
+                // A step it is on ends first: only a settled companion turns.
+                // frames: each iteration steps the synthetic world clock
+                for (var i = 0; i < 100 && Companion().Grid.State.Phase != MovementPhase.Settled; i++) await Settle();
+                _areaCompanions!.FaceTo(entity, RoutePlanner.Neighbor(Companion().Grid.State.CommittedCell, wanted));
+                var turned = Companion().Grid.State.Facing;
+                require(turned == wanted && turned != map, $"the companion stands turned: {turned}, its map data {map}");
+            }
+            await Turn();
+            var facing = wanted;
             // The entries a script's play shows another way round: their ART has a group for each rotation.
             var turning = Enumerable.Range(0, table.Entries.Count).Where(n => table.At(n)?.Art is { } art && extra.Load(EyeCandyArt.TurnTo(art, (int)facing)).Frame is { } seen
                 && !(extra.Load(EyeCandyArt.TurnTo(art, (int)map)).Frame is { } other && seen.Frame.Rgba.SequenceEqual(other.Frame.Rgba))).ToArray();
             var number = turning.Length > 0 ? turning[0] : 35;
-            var cell = _areaCompanions.WorldCell(Companion().Speaker);
+            var cell = _areaCompanions!.WorldCell(Companion().Speaker);
             var tile = Arcanum.Data.Terrain.TerrainGeometry.Project(checked((int)(cell.X - area.Plan.Chart.OriginX)), checked((int)(cell.Y - area.Plan.Chart.OriginY)));
             _camera!.ResetWorld(new GamepadLab.Core.Vec2(tile.X + 40d, tile.Y + 20d), WorldViewport, 2);
-            _scriptEyeCandyTurnedForSelfTest.Clear();
-            QueueScriptEyeCandies([new ScrEyeCandy(number, new ScrObjectRef(Companion().Template.Home.RuntimeMap, entity))]);
             var entryRef = EyeCandyEntryRef.Make(EyeCandyList.Script, number)!.Value;
             bool Shown() => ShownEyeCandyHost?.Shown().Any(o => o.Owner == entity && o.Eye.Entry == entryRef) ?? false;
+            // The AI host goes before the scripts' requests in a frame, and the companion may be in a fight: when it turned to its foe in the very frame of the play, it is turned back and the eye candy is played again.
+            // frames: at most ten plays
+            for (var tries = 1; ; tries++)
+            {
+                _scriptEyeCandyTurnedForSelfTest.Clear();
+                QueueScriptEyeCandies([new ScrEyeCandy(number, new ScrObjectRef(Companion().Template.Home.RuntimeMap, entity))]);
+                // frames: each iteration steps the synthetic world clock
+                for (var i = 0; i < 40 && _scriptEyeCandyTurnedForSelfTest.Count == 0; i++) await Settle();
+                if (Companion().Grid.State.Facing == facing || tries == 10) break;
+                ShownEyeCandyHost?.StopScript(entity, number);
+                await Turn();
+            }
             // frames: each iteration steps the synthetic world clock
             for (var i = 0; i < 40 && !Shown(); i++) await Settle();
             require(_scriptEyeCandyTurnedForSelfTest.Count == 1 && _scriptEyeCandyTurnedForSelfTest[0] is var played && played.Owner == entity && played.Rotation == (int)facing,
