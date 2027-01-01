@@ -26,12 +26,14 @@ public sealed class SessionDialogItemHoldPort(
     private readonly Func<DialogParticipantId, string?> _entityOf = entityOf ?? throw new ArgumentNullException(nameof(entityOf));
     private readonly Func<string, string?> _substituteOf = substituteOf ?? throw new ArgumentNullException(nameof(substituteOf));
 
-    public bool PartyHolds(DialogItemQuery query)
+    public bool PartyHolds(DialogItemQuery query) => query.PlayerCharacter == playerCharacter && PartyHolds(_session, query.ItemName, prepare);
+
+    /// <summary>Whether the hero or a direct follower holds an item of that name, worn ones too.</summary>
+    internal static bool PartyHolds(GameSessionOwner session, int name, Action<string>? prepare)
     {
-        if (query.PlayerCharacter != playerCharacter) return false;
-        if (_session.QueryHeroKit().Any(item => _session.QueryItemName(item.Entity, item.Kind.Name) == query.ItemName) || _session.QueryPcInventory().Any(item => _session.QueryItemName(item.Entity, item.Kind.Name) == query.ItemName)
-            || _session.QueryMadeItems().Any(item => _session.QueryItemName(item.Entity, item.Kind.Name) == query.ItemName)) return true;
-        return FirstFollowerHolding(_session, query.ItemName, prepare) is not null;
+        if (session.QueryHeroKit().Any(item => session.QueryItemName(item.Entity, item.Kind.Name) == name) || session.QueryPcInventory().Any(item => session.QueryItemName(item.Entity, item.Kind.Name) == name)
+            || session.QueryMadeItems().Any(item => session.QueryItemName(item.Entity, item.Kind.Name) == name)) return true;
+        return FirstFollowerHolding(session, name, prepare) is not null;
     }
 
     /// <summary>ARC-SCRIPT-5456 (ledger TK1, TK5): the first direct follower, in the follower array's order (0x4411C0), whose list has an item of that name, and the first such item of its list (0x462480: worn ones too); null when none has.

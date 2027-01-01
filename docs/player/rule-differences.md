@@ -204,6 +204,7 @@ difference gets the next free number, whatever its area.
 | 134 | The spirits of 15 characters say a general line | They say the words written for them | Keep split | Unused ideas of the original come to life only in Steamwoven | `SpiritWordsUnheard` |
 | 135 | A book or plaque whose text names no font loses its first letter | The whole text is shown | Fix in both | A mistake in showing the text | `UnprefixedMessageLosesFirstCharacter` |
 | 212 | After Loghaire is raised from the dead, the ending of the Wheel Clan still speaks of a dead king | It speaks of a living one | Fix in both, borderline | A mistake in the data: the script sets 1 in place of 0 | `RaisedLoghaireCountsAsDead` |
+| 219 | In Tulla a hero who lost the medallion of the test he is to take never gets another, and the way to the mastery is closed | The master who set the test gives him one again; no merchant pays for it | Keep split | The loss is the player's own doing and may be meant; the masters' words do not say so | `LostTestMedallionStaysLost` |
 | 221 | In Tulla a second master can give his medallion before the test of the first is passed; the mastery may then go to the wrong college | While a test is pending no other master offers one | Fix in both, borderline | A mistake in the data: three replies lack the question their twins ask. But a hero who lost the first medallion can go on that way | `SecondMasteryTestWhilePending` |
 
 ## Walking and doors
