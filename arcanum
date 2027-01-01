@@ -18,7 +18,7 @@ import time
 ROOT = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True  # ARC-DEV-5019: no __pycache__ after `tidy --apply` (it keeps an Orca workspace)
 sys.path.insert(0, str(ROOT))
-from tools.local_dev import clean, config, daily, data_report, follow_main, il_compare, kit_copies_tidy, launch, local_audit, local_sweep, log_watchdog, main_smoke, manifests, memory_state, menubar, merge_turn, package, port_report, protected_data, qa, release, run_queue, sdk, session_trace, smoke, start_check, task_cleanup, temp_folders, tidy, trash_cleanup  # noqa: E402
+from tools.local_dev import clean, config, daily, data_report, follow_main, il_compare, kit_copies_tidy, launch, local_audit, local_sweep, log_watchdog, main_smoke, manifests, memory_state, menubar, merge_turn, package, port_report, protected_data, qa, release, run_queue, sdk, session_trace, smoke, start_check, task_cleanup, task_runs, temp_folders, tidy, trash_cleanup  # noqa: E402
 from tools.hd_pack import hd_archive  # noqa: E402
 from tools.pad_prototype import prepare as pad_prototype  # noqa: E402
 
@@ -311,7 +311,8 @@ def queue(args: argparse.Namespace) -> int:
         print("arcanum queue: --timeout goes with --wait", file=sys.stderr)
         return 2
     if args.wait is not None or args.all:  # ARC-DEV-1983: block until a run (or the whole queue) has finished
-        if args.pause or args.resume or args.playing or args.not_playing or args.app or args.lanes or args.history or args.unguarded is not None \
+        if args.pause or args.resume or args.playing or args.not_playing or args.app or args.with_group or args.alone or args.lanes or args.history \
+                or args.unguarded is not None \
                 or args.set_lanes is not None or args.set_max_load is not None or args.set_smoke_steps is not None:
             print("arcanum queue: --wait cannot be combined with another queue option", file=sys.stderr)
             return 2
@@ -351,6 +352,14 @@ def queue(args: argparse.Namespace) -> int:
             print("not playing: window and solo runs start again" if changed else "was not playing")
             if run_queue.game_ticket() is not None:  # ARC-DEV-2291: the automatic mode follows the game, not this switch
                 print("the packaged game is running: window and solo runs still wait until it quits (the automatic mode)")
+    if args.with_group or args.alone:  # ARC-DEV-7088: who runs the full set for this checkout
+        try:
+            task_runs.set_mark(args.with_group)
+        except (OSError, ValueError) as error:
+            print(f"arcanum queue: {error}", file=sys.stderr)
+            return 1
+        print("this checkout merges " + ("with its group: the list of tasks asks no runs of it" if args.with_group else "alone: the list of tasks asks the full set of it"))
+        return 0
     if args.app:  # ARC-DEV-1344: start the menu-bar app now (builds it first when needed), (the build is foreground)
         target, why = menubar.build()
         if target is None:
@@ -359,8 +368,7 @@ def queue(args: argparse.Namespace) -> int:
         if menubar.running():
             print("menu-bar app already running")
         else:
-            roots = [item for root in run_queue.game_roots() for item in ("--game-root", root)]  # ARC-DEV-2291
-            subprocess.Popen([str(target), *roots, *(["--open-menu"] if args.open_menu else [])], start_new_session=True,
+            subprocess.Popen([str(target), *menubar.app_arguments(), *(["--open-menu"] if args.open_menu else [])], start_new_session=True,
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             print("menu-bar app started")
         return 0
@@ -384,7 +392,9 @@ def queue(args: argparse.Namespace) -> int:
     for line in (run_queue.lane_report(args.history) if args.lanes else run_queue.status(args.history)):
         print(line)
     if not args.lanes and not args.history:
-        print(run_queue.settings_line())  # last, so a reader of the run lines above sees them unchanged
+        print(run_queue.settings_line())  # after the runs, so a reader of the run lines above sees them unchanged
+        for line in task_runs.status():  # ARC-DEV-7088
+            print(line)
     return 0
 
 
@@ -711,6 +721,9 @@ def parser() -> argparse.ArgumentParser:
     group.add_argument("--playing", action="store_true", help="the owner is playing (ARC-DEV-2272): no window run (smoke, lab, `run --kind "
                        "window`) and no solo run starts until --not-playing or the limit (default " + f"{run_queue.DEFAULT_PLAYING_MINUTES / 60:g}"
                        + " h, --for MIN); headless, quick and dotnet runs go on; runs that already hold a window finish; the owner's own launches are not held")
+    group.add_argument("--with-group", action="store_true", help="this checkout's task merges with a group, stack or train, whose joining "
+                       "worker runs the full set: the list of tasks asks no runs of it (ARC-DEV-7088)")
+    group.add_argument("--alone", action="store_true", help="take --with-group back: this checkout's task merges alone")
     group.add_argument("--not-playing", action="store_true", help="end the playing mode: the held runs start in their order")
     command.add_argument("--for", dest="for_minutes", type=playing_limit, metavar="MIN",
                          help="with --playing: end the mode after MIN minutes (90, 30m, 4h; 0 or 'off' for no limit; default "

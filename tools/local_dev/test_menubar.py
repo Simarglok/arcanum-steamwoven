@@ -5,6 +5,7 @@ import fcntl
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -124,7 +125,14 @@ class AppTests(unittest.TestCase):
                     patch.object(run_queue, "game_roots", return_value=roots), patch.object(menubar.fcntl, "flock"), \
                     patch.object(os, "execv") as execv:  # (flock: the first call's descriptor still holds the start lock)
                 menubar.start(["--open-menu"])
-            execv.assert_called_once_with(built, [str(built), *expected, "--open-menu"])
+            execv.assert_called_once_with(built, [str(built), *expected, *self.list_arguments(), "--open-menu"])
+
+    @staticmethod
+    def list_arguments() -> list[str]:
+        """ARC-DEV-7088: the interpreter and the checkouts for the list of tasks, the main checkout first."""
+        from tools.local_dev import run_queue
+        roots = dict.fromkeys((str(run_queue._main_checkout(menubar.ROOT)), str(menubar.ROOT)))
+        return ["--tasks-python", sys.executable, *(item for root in roots for item in ("--tasks-root", root))]
 
 
 if __name__ == "__main__":

@@ -679,6 +679,7 @@ before it. It replaces the earlier
     ./arcanum queue --resume
     ./arcanum queue --playing [--for MIN]   # the owner is playing: no window or solo run starts until --not-playing or the limit (default 4 h; ARC-DEV-2272)
     ./arcanum queue --not-playing   # (the packaged game running turns the mode on by itself: ARC-DEV-2291)
+    ./arcanum queue --with-group    # this checkout merges with a group or train: the list of tasks asks no runs of it; --alone takes it back (ARC-DEV-7088)
     ./arcanum queue --app           # start the menu-bar view of the queue now (a queued run starts it by itself)
     ./arcanum queue --wait [RUN_ID | --all] [--timeout MIN]   # block until that run (or the whole queue) has ended (ARC-DEV-1983)
 
@@ -970,6 +971,37 @@ display and reads the queue's own files, so it works from whichever checkout sta
 
 Tests: `python3 -B -m unittest tools.local_dev.test_menubar tools.local_dev.test_run_queue` (the pause tests are in the latter); the app itself is checked
 by running it (`./arcanum queue --app`, then a queued run and a screenshot of the menu); `ArcanumQueue --set-pause` / `--clear-pause` / `--set-playing` / `--clear-playing` / `--set-lanes` / `--set-max-load` do what its menu items do and exit, to check that the flag it writes is the one the queue reads.
+
+### What each task still needs (ARC-DEV-7088)
+
+Owner request 2027-01-01: the queue shows not only the runs already asked for, but all a task must pass before it is accepted.
+`./arcanum queue` and the menu end with the part `Tasks` (`tools/local_dev/task_runs.py`): the time the Mac still needs for all of them,
+one run after another (runs side by side need less), then a line a task:
+
+    ARC-GPAD-7025  Gamepad: the hero goes ...  ·  final checks  ·  20 of 29 passed, 1 running, 1 waiting, 7 to repeat  ·  9m left  ·  GitHub 5 of 6
+
+- **A task** is a worktree on a branch `ARC-TYPE-N-...` with changes against `main`, asked for a run or not. Left out are review worktrees, closed
+  issues, cards set to `completed` and issues with `status:blocked` (parked). Of two worktrees of one code the one at work counts.
+- **Its runs** come from its own checkout's code: `task_runs_probe.py` runs there and asks the functions of `smoke verify-pr` for the units and
+  `smoke.map_runs` for the steps `smoke pr --auto` makes of them, then adds `mac-tests`, and `data-checks` when the diff changes one of those
+  checks (that a changed *rule* is covered by one, no code can tell). The build and the import are not counted.
+- **Words.** `passed`: it counts for the files as they are now. `to repeat`: it passed, but on files that have changed since, a merge of `main`
+  included, so `mac-tests` goes back to it with every merge. `failed`: the last run on these files. `to come`: nobody has asked for it. The tooltip names each run.
+- **Time**: the last passing run of the same step in any checkout.
+- **Stage**: `final checks` holds the [merge turn](tasks.md#merge-turn), `waiting for the merge turn, place N`; `review`: the card says `in-review` or a
+  review worktree stands on this head; else `writing`.
+- **Groups and trains.** The joining worker runs the full set, so a member's line says `N runs with the group` and adds no time. A member is a
+  task whose head another task in review or in the merge line, or a branch `-train`, `-group` or `-stack`, has merged, or a checkout that said
+  `./arcanum queue --with-group` ([`arc-group-finish`](../../.claude/skills/arc-group-finish/SKILL.md)). One that stands in the merge line itself is never marked.
+- **GitHub's checks** stand apart, since they cost the Mac nothing. One without a pass is asked again after 2 minutes; while GitHub has no answer a
+  pass on the Mac stands in, as in `verify-pr`.
+- **Cost.** No Godot or `dotnet` run. The answers are kept in `tasks.json` of the queue folder until the worktree's files, `main` or its journal entries
+  change; a refresh with nothing new took 1.3 s for 11 tasks, the very first one 35 to 50 s, nearly all of it GitHub's job logs. The menu only reads the file (3 ms) and
+  starts a refresh in the background, every 10 s while open and every minute while closed; `./arcanum queue` starts one when the list is older than a minute.
+  A worktree that cannot be read says `cannot be read` in its line, with the reason in the tooltip.
+
+An app that runs already keeps its old menu until it ends (`Quit`, or a quiet quarter of an hour); then the next run of a checkout with this
+change starts the new one. Tests: `tools.local_dev.test_task_runs`.
 
 ### Log watchdog (ARC-DEV-4150)
 

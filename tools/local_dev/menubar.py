@@ -146,6 +146,15 @@ def ensure_running(*, spawn=subprocess.Popen) -> bool:
         return False
 
 
+def app_arguments() -> list[str]:
+    """What every start of the app is given: the folders of the packaged game (ARC-DEV-2291: the automatic playing mode), and the
+    interpreter and the checkouts for the list of tasks (ARC-DEV-7088): the main one first, which stays when this one is removed."""
+    from . import run_queue  # not at the top: run_queue imports this module
+    roots = dict.fromkeys((str(run_queue._main_checkout(ROOT)), str(ROOT)))
+    return [*(item for root in run_queue.game_roots() for item in ("--game-root", root)), "--tasks-python", sys.executable,
+            *(item for root in roots for item in ("--tasks-root", root))]
+
+
 def start(extra: Sequence[str] = ()) -> int:
     """Build when needed, then become the app (exec). A second helper that finds another one building or the app running
     just ends. Exits non-zero with the reason on stderr when the app cannot be built."""
@@ -161,9 +170,7 @@ def start(extra: Sequence[str] = ()) -> int:
     if target is None:
         print(f"menubar: {why}", file=sys.stderr)
         return 1
-    from . import run_queue  # not at the top: run_queue imports this module
-    roots = [item for root in run_queue.game_roots() for item in ("--game-root", root)]  # ARC-DEV-2291: the automatic playing mode
-    os.execv(target, [str(target), *roots, *extra])
+    os.execv(target, [str(target), *app_arguments(), *extra])
     return 1  # unreachable
 
 
