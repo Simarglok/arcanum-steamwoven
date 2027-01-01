@@ -58,6 +58,9 @@ public interface IHeroLive
     /// <summary>ARC-WORLD-5393: the gait a walk of the table gives its next step, whatever the walk is for (no new move: the run steps go on counting).</summary>
     void NoteWalkGait(bool running) { }
 
+    /// <summary>The body's step under way goes on at <paramref name="gait"/>; false when it was no walk or run of the other gait.</summary>
+    bool Repace(MovementGait gait) => false;
+
     // ---- the route (the feet) ----
 
     /// <summary>The route follower of the hero's grid (made on first use); null when the shown mode has no route.</summary>
@@ -492,6 +495,27 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
         // ARC-WORLD-5393: the body takes the gait of the run, not of the click: a walk click on a running hero runs on (0x433640), a run click on a walking one runs (0x433C80); only the gamepad's stick slows a run.
         _live.NoteGait(Runs!.WalkRunning, held);
         return result != HeroWalkRunResult.Unchanged;
+    }
+
+    /// <summary>
+    /// The gait the stick chose holds from now on, not from the next tile: the step under way goes on at it, and the table's walk, which waited for the end of the step, waits for its new end. The same for a step that is given and has
+    /// not begun: it begins at the new gait, so the wait counted by the old one is wrong. Not in a round, whose steps are paid by their gait.
+    /// </summary>
+    public void PaceStep()
+    {
+        if (InRound || Grid is not { } grid || _live.RouteOf(grid) is not { } route || HeroTile is not { } tile) return;
+        var gait = _live.StepGait;
+        var paced = _live.Repace(gait);
+        var (end, at) = (grid.State.Segment?.EndTime ?? _live.Now, Chart(grid, tile));
+        if (route is { Given: true, Target: { } next } && route.GivenStepPending(at, next))
+        {
+            var way = RoutePlanner.Toward(at, next);
+            if (WindowOn(tile, WorldTile(grid, next)) || grid.StepTime(gait, way) is not { } step) return;
+            (end, at) = (new(end.Value + step.Value), next);
+        }
+        else if (!paced) return;
+        var rest = end.Value - _live.Now.Value;
+        Runs?.StepEndsIn(WorldTile(grid, at), (int)Int128.Clamp(rest.Numerator * 1000 / rest.Denominator, 1, 10_000));
     }
 
     public void InterruptOrdinary(string why)

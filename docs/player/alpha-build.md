@@ -7,8 +7,8 @@ reimplementation: the game can be played, but it is an alpha and not complete
 The copy may be from GOG or Steam, and the launcher can import both ([section 4](#4-point-the-game-at-your-arcanum-files)). The game is tested with the GOG release
 1.0.7.4; the Steam copy is less tried.
 
-Platforms: **macOS on Apple Silicon** (M1 or later; a compressed disk image, `.dmg`) and **Windows 11 x64** (a folder with
-`Arcanum Steamwoven.exe`, delivered as one zip).
+Platforms: **macOS on Apple Silicon** (M1 or later; a compressed disk image, `.dmg`), **Windows 11 x64** (a folder with
+`Arcanum Steamwoven.exe`, delivered as one zip) and, new and untried on a device, **SteamOS and other Linux x86-64** (a `.tar.gz`, section 3a).
 
 The macOS app needs a Mac with **Apple Silicon** and **macOS 13 or later**; it does not start on an Intel Mac. .NET 10, which is inside, is
 supported by Microsoft on macOS 15 and later. The build is tried on macOS 27 only.
@@ -96,6 +96,31 @@ The Windows build is **not signed** (a code-signing certificate costs money), so
 
 These steps follow Microsoft's documentation. The game has been played on one Windows 11 device, a handheld PC, where Windows asked about the
 unknown publisher once, at the first start. How Smart App Control treats this build has not been reported yet.
+
+## 3a. First start on SteamOS and other Linux systems
+
+This build is new: it starts on a clean Ubuntu in an automatic check, and nobody has played it on a real device yet. The launcher does not yet find Arcanum by
+itself there and does not offer updates ([#7040](https://github.com/Simarglok/arcanum-steamwoven/issues/7040)), and the releases page does not have this build
+yet ([#7041](https://github.com/Simarglok/arcanum-steamwoven/issues/7041)).
+
+<!-- The part between the two marks is also the README.txt of the Linux archive (tools/local_dev/linux_package.py): plain ASCII. -->
+<!-- linux-readme:start -->
+This build is for SteamOS 3 and other 64-bit Linux systems with an x86-64 processor (glibc 2.31 or later, OpenGL 3.3, OpenSSL as
+every desktop system has it). Nothing is installed and no administrator password is needed: the .NET runtime and FFmpeg are inside.
+It holds no file of the original game; you need your own copy of Arcanum.
+
+1. Unpack the archive into a folder of your own, for example your home folder: in the file manager **Extract here**, or in a
+   terminal: `tar -xzf "Arcanum Steamwoven Linux x86_64.tar.gz"`
+2. Open the new folder **Arcanum Steamwoven** and start **Arcanum Steamwoven.x86_64**. Keep everything in the folder together.
+   If the system says that the file may not be run, allow it: right-click, **Properties**, **Permissions**, **Is executable**.
+3. On SteamOS do this in Desktop Mode. To play in Gaming Mode, add the program to Steam: in Steam **Games**,
+   **Add a Non-Steam Game to My Library**, **Browse**, choose **Arcanum Steamwoven.x86_64**.
+4. In the launcher choose the folder of your own Arcanum: the one that holds `Arcanum.exe`. It may lie on another disk or on a memory card, and
+   the letters of its file names may be large or small.
+
+Your settings, saves and bug reports are in `~/.local/share/Arcanum Steamwoven Game` (or in `$XDG_DATA_HOME`, if you set it), never
+beside the program. To remove the game, delete its folder; your saves stay until you delete that one too.
+<!-- linux-readme:end -->
 
 ## 4. Point the game at your Arcanum files
 
@@ -205,6 +230,7 @@ The build keeps its own folder, separate from any developer build:
 
     macOS:    ~/Library/Application Support/Arcanum Steamwoven Game/
     Windows:  %APPDATA%\Arcanum Steamwoven Game\      (C:\Users\<you>\AppData\Roaming\Arcanum Steamwoven Game)
+    Linux:    ~/.local/share/Arcanum Steamwoven Game/    ($XDG_DATA_HOME, if it is set; bug reports always go here)
 
 It holds your settings (`arcanum.cfg`: the launcher settings, the options, Always Run, the volumes and the HD choices), the game data prepared from your `Arcanum.exe` (`prototypes/`, built once; it is
 rebuilt by itself when the executable or the game's data change), the options, the saves (`saves/`) and Godot's log of the last runs

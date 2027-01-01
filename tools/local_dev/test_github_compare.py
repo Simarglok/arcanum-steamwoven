@@ -24,7 +24,7 @@ VALUES = {  # what the keys that decide about security may say
 EXPRESSIONS = frozenset(("group: tests-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}",))
 SCHEDULED = "daily.yml"  # ARC-DEV-5856: the one workflow that runs by the clock, or by hand, and by nothing else; it counts for no merge
 # ARC-DEV-6656: what only daily.yml may say besides: the upload of one folder, also after a failed step. Its commands are the ones of COMMANDS.
-UPLOAD = {"if": re.compile(r"always\(\)"), "path": re.compile(r"artifacts/windows-window"), "retention-days": re.compile(r"[1-9]|1[0-4]")}
+UPLOAD = {"if": re.compile(r"always\(\)"), "path": re.compile(r"artifacts/(?:windows-window|linux-start)"), "retention-days": re.compile(r"[1-9]|1[0-4]")}
 UPLOAD_ACTION = "actions/upload-artifact@"
 CRON = re.compile(r"'\d+ \d+ \* \* \*'")  # once a day
 DOWNLOAD = re.compile(r'curl -sSfL --retry \d+ -o ("\$RUNNER_TEMP/[\w.-]+") https://github\.com/[\w./-]+')  # the only form, a line of its own, checked in the next one
