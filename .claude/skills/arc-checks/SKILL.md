@@ -98,7 +98,7 @@ Only after the review's PASS: any later edit, a comment too, makes the smoke sta
 | Command | Time | Good end |
 | --- | --- | --- |
 | `./arcanum smoke github-tests` | 7 to 10 min | `GITHUB-TESTS PASS <head>` |
-| `./arcanum smoke mac-tests` | 1 min | `LOCAL_DEV TESTS PASS` |
+| `./arcanum smoke mac-tests` | 1 min | `MAC-TESTS PASS` |
 | `./arcanum smoke pr --auto` | 5 to 15 min | `SMOKE PASS` |
 | `./arcanum smoke data-checks` | 3 to 14 min | `DATA-CHECKS PASS` |
 | `./arcanum smoke verify-pr` | seconds, runs nothing | `SMOKE verify-pr PASS` |
