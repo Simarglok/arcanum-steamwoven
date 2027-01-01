@@ -43,7 +43,7 @@ internal static class ScrRepairs
     private const int DeadEmbittered = 1841, DeadLaterSelf = 1847, Dead = 1849;
     /// <summary>The flag of the Virgil who came back from Caladon.</summary>
     private const int CameBack = 2449;
-    private const int Dante = 1013, DeadDante = 2461, DeadWaromon = 2277, DeadTorian = 1844, Joachim = 1863;
+    private const int Dante = 1013, DeadDante = 2461, DeadWaromon = 2277, DeadTorian = 1844, Joachim = 1863, JoachimOfVirgil = 1912;
     internal const int DeadVollinger = 2273, Sogg = 1644, DeadSogg = 2271, RaisedBates = 1051;
     private const int Jyheirad = 2715, RaisedJyheirad = 2717;
     /// <summary>The flag of Gilbert Bates's death, which his dying script sets. The global variable of the same number counts the fights won in the Pit of the Isle of Despair.</summary>
@@ -85,6 +85,10 @@ internal static class ScrRepairs
         // Elder Joachim's spirit has said its words once: the line after them is a reply of the hero's, his own is the one his twin 1912 has there.
         new(Joachim, 40, rules => rules.SpiritWordsUnheard,
             new ScrLineRepair(38, Say(65), Always, Say(69), Nothing)),
+        // The spirit of his twin says its last line and is silent: no return followed the line, so the run went on into the talk of the living. Line 22 stays as it is, the living man comes to it from line 17.
+        new(JoachimOfVirgil, 23, rules => rules.SpokenOutJoachimGreetsAsAlive,
+            new ScrLineRepair(21, Say(59), Always, Goto(23), Nothing))
+        { Added = [new(23, Always, Say(59), Nothing), new(24, Always, Skip, Nothing)] },
         // A fight that begins gives Vollinger his living dialog; the talk after his raise stays until it is held, as Virgil's does.
         new(2007, 2, rules => rules.RaiseScriptsMisplaced) { KeptDialogs = [DeadVollinger] },
         // Sogg's talk after a raise, which no installed NPC has: it did not ask whether he follows, had its thanks (8) out of reach, and gave him the dialog of Perriman Smythe. The reply after the join leads to line 10.

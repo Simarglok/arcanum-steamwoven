@@ -205,6 +205,7 @@ difference gets the next free number, whatever its area.
 | 135 | A book or plaque whose text names no font loses its first letter | The whole text is shown | Fix in both | A mistake in showing the text | `UnprefixedMessageLosesFirstCharacter` |
 | 212 | After Loghaire is raised from the dead, the ending of the Wheel Clan still speaks of a dead king | It speaks of a living one | Fix in both, borderline | A mistake in the data: the script sets 1 in place of 0 | `RaisedLoghaireCountsAsDead` |
 | 213 | Vollinger cannot be raised; Jyheirad, Sogg Mead Mug and Gilbert Bates do not say their words after it | He can, and the words are said | Keep split | Unused ideas of the original come to life only in Steamwoven | `RaiseScriptsMisplaced` |
+| 214 | The spirit of Elder Joachim says its last words and then greets the hero like a living man | It falls silent | Fix in both | A mistake in the data: the script lacks its end | `SpokenOutJoachimGreetsAsAlive` |
 
 ## Walking and doors
 
@@ -314,6 +315,5 @@ and keeps its number. Number 216 is only proposed: the owner has not decided tha
 | 209 | The view buttons of the world map end a journey | The journey goes on | Keep split, borderline | It looks like chance: the key Z does the same and does not end it | [#6969](https://github.com/Simarglok/arcanum-steamwoven/issues/6969) |
 | 210 | A sneaking hero with "always run" on pays 1 action point a tile | He pays 2 | Keep split | It changes the balance of stealth | [#6972](https://github.com/Simarglok/arcanum-steamwoven/issues/6972) |
 | 211 | To attack a door the hero steps onto its tile | He strikes from the tile before it | Keep split | It may be meant | [#6973](https://github.com/Simarglok/arcanum-steamwoven/issues/6973) |
-| 214 | The spirit of Elder Joachim says its last words and then greets the hero like a living man | It falls silent | Fix in both | A mistake in the data: the script lacks its end | [#6928](https://github.com/Simarglok/arcanum-steamwoven/issues/6928) |
 | 215 | An NPC that was once under mind control never flees again | It flees as before | Keep split, borderline | The mark may be meant to last | [#6977](https://github.com/Simarglok/arcanum-steamwoven/issues/6977) |
 | 216 | Creatures and goods can appear before the player's eyes on a wide screen | Only beyond what is visible | Fix in both | The original was made for a view of 800 × 400. Today it depends on the window, not on the rules | [#6978](https://github.com/Simarglok/arcanum-steamwoven/issues/6978) |
