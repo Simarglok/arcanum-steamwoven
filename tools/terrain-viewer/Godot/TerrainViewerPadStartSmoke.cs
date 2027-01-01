@@ -50,6 +50,31 @@ public partial class ViewerToolsApp
         Lit("the mouse in hand", false, other);
         await takePad();
         Lit("the pad in hand again", true, row);
+        // Beside the picture the mouse takes the mark too.
+        wait(2.5);
+        GetViewport().PushInput(new InputEventMouseMotion { Position = new(2, 2), GlobalPosition = new(2, 2), Relative = new(40, 0) }, inLocalCoords: true);
+        wait(.3);
+        await frames(2);
+        require(!_pad.Plays && art.Marked is null, $"the mouse beside the picture: the mark is on {art.Marked}, pad {_pad.Plays}");
+        // The arrow keys go the same way with the same mark.
+        async Task Key(Key key) { foreach (var down in new[] { true, false }) GetViewport().PushInput(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down }); await frames(2); }
+        foreach (var expected in AreaNewCharacterArtLayout.Rows.Skip(1).Append(AreaNewCharacterArtLayout.Rows[0]))
+        {
+            await Key(Godot.Key.Down);
+            require(!_pad.Plays && _mainMenu!.CreationRow == expected && art.Marked == expected, $"the key Down goes to {expected}: row {_mainMenu!.CreationRow}, mark {art.Marked}");
+        }
+        var before = _mainMenu!.Creation!.Portrait;
+        await Key(Godot.Key.Right);
+        require(_mainMenu.Creation.Portrait != before, "the key Right gives the next portrait");
+        await Key(Godot.Key.Left);
+        require(_mainMenu.Creation.Portrait == before, "the key Left gives it back");
+        await Key(Godot.Key.Down); await Key(Godot.Key.Enter);
+        require(_mainMenu.Creation.TypingName, "the key Enter opens the name");
+        await Key(Godot.Key.Down);
+        require(_mainMenu.CreationRow == AreaNewCharacterRow.Name, "while the name is typed the focus stays");
+        await Key(Godot.Key.Enter); await Key(Godot.Key.Up);
+        require(!_mainMenu.Creation.TypingName && _mainMenu.CreationRow == AreaNewCharacterRow.Portrait, "Enter ends the typing");
+        await takePad();
         GD.Print("pad-start smoke PASS the light of the new character's window");
     }
 
@@ -185,7 +210,7 @@ public partial class ViewerToolsApp
             Shows(AreaMenuWindow.NewCharacter, "A Next, B Back");
             // A finger beside every button leaves the row lit that A acts on.
             var art = _mainMenuPanel!._newCharacterArt;
-            Require(art._focusLit, "the row in focus is lit");
+            Require(art.Marked == AreaNewCharacterRow.Portrait, "the top row is marked: " + art.Marked);
             await NewCharacterLightAsync(art, Require, Frames, seconds => clock += seconds, () => Press(JoyButton.LeftStick), Picture);
             // Down the window row by row: each mark lies lower than the one before, or at the same height for the two buttons at the bottom.
             var last = float.MinValue;
@@ -208,7 +233,7 @@ public partial class ViewerToolsApp
             var corner = art.GetGlobalTransformWithCanvas() * new Vector2(5, 5);
             var (scale, left, top) = PadPicture.Place(GetViewport().GetVisibleRect().Size.X, GetViewport().GetVisibleRect().Size.Y);
             await PadFingerAsync((corner.X - left) / scale, (corner.Y - top) / scale, Frames);
-            Require(art._focusLit && _pad.Plays, "and still after a finger: " + State());
+            Require(art.Marked == AreaNewCharacterRow.Portrait && _pad.Plays, "and still after a finger: " + State());
             var creation = _mainMenu!.Creation!;
             var race = creation.Race;
             await Press(JoyButton.DpadDown, JoyButton.DpadDown, JoyButton.DpadDown, JoyButton.DpadRight); Require(creation.Race != race, "right gives the next race");

@@ -359,7 +359,7 @@ public partial class AreaMainMenuPanel : CanvasLayer
         ResizePanel();
     }
 
-    /// <summary>ARC-UI-030: the new-character window's rows (gender, race, background; ARC-UI-033: portrait, then the name field) with
+    /// <summary>ARC-UI-030: the new-character window's rows (<see cref="AreaNewCharacterRow"/>) with
     /// their arrows, the background's text, Accept and Cancel; the controller's focus row is highlighted.</summary>
     private void RenderCreation(AreaMainMenu? menu, bool creating)
     {
@@ -486,10 +486,19 @@ public partial class AreaMainMenuPanel : CanvasLayer
         foreach (var child in _controls.ChildList()) { _controls.RemoveChild(child); child.QueueFree(); }
         RenderCreation(null, false);
         RenderShop(null, false, "");
+        KeysInHand = false;
         GetViewport().GuiReleaseFocus();
     }
 
-    internal void LightFocus() { _art.LightFocus(); _newCharacterArt.LightFocus(); }
+    internal void LightFocus() => _art.LightFocus();
+
+    /// <summary>The keys are in hand for the marks of the focus, until the mouse moves or is pressed anywhere in the window.</summary>
+    internal bool KeysInHand { set => _art.KeysInHand = _newCharacterArt.KeysInHand = value; }
+
+    public override void _Input(InputEvent input)
+    {
+        if (input is InputEventMouseMotion or InputEventMouseButton { Pressed: true }) KeysInHand = false;
+    }
 
     private void ResizePanel()
     {

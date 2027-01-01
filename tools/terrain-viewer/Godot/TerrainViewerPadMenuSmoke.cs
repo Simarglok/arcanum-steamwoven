@@ -99,6 +99,9 @@ public partial class ViewerToolsApp
                 await Picture($"{(hd ? "hd" : "original")}-{rules}-options-pad");
                 await mouse();
                 require(options.MarkedControl is null, $"{look}: with the mouse no mark: {options.MarkedControl}");
+                foreach (var down in new[] { true, false }) GetViewport().PushInput(new InputEventKey { Keycode = Key.Up, PhysicalKeycode = Key.Up, Pressed = down });
+                await frames(2);
+                require(options.MarkedControl is not null, $"{look}: the keys have the mark too");
                 await press(JoyButton.LeftStick);
                 require(options.MarkedControl is not null, $"{look}: with the pad the mark is back");
                 await press(JoyButton.LeftShoulder);

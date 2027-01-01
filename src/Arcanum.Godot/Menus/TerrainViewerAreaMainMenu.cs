@@ -712,6 +712,7 @@ public partial class TerrainViewerApp
         {
             if (key.PhysicalKeycode == Key.O) return;
             // The keyboard moves the focus over the controls and buttons as a controller does (the original has no such keys).
+            if (routed is Key.Up or Key.Down or Key.Left or Key.Right) _mainMenuPanel!.KeysInHand = true;
             if (routed is Key.Up or Key.Down) { MainMenuCommand(() => { _mainMenu.Move(routed == Key.Up ? -1 : 1); return AreaMenuCommand.Nothing; }); return; }
             if (routed is Key.Left or Key.Right)
             {
@@ -719,6 +720,18 @@ public partial class TerrainViewerApp
                 MainMenuCommand(() => _mainMenu.Change(_mainMenu.OptionsFocus, direction));
                 return;
             }
+        }
+        // PROJECT: the same in the window of a new character, and Enter as the pad's A; while the name is typed the arrows do nothing.
+        if (_mainMenu is { Window: AreaMenuWindow.NewCharacter, QuitPending: false, Creation.TypingName: false } && routed is Key.Up or Key.Down or Key.Left or Key.Right or Key.Enter or Key.KpEnter)
+        {
+            _mainMenuPanel!.KeysInHand = true;
+            MainMenuCommand(() =>
+            {
+                if (routed is Key.Enter or Key.KpEnter) return _mainMenu.Confirm();
+                if (routed is Key.Up or Key.Down) _mainMenu.Move(routed == Key.Up ? -1 : 1); else _mainMenu.TurnCreationRow(routed == Key.Left ? -1 : 1);
+                return AreaMenuCommand.Nothing;
+            });
+            return;
         }
         if (key.Unicode is > 0 and < 0x10000 && !char.IsControl((char)key.Unicode) && _mainMenu.Window != AreaMenuWindow.PickCharacter)
             MainMenuCommand(() => _mainMenu.Type((char)key.Unicode, () => PlayBarSound(AreaGameBarLayout.MenuPressSound, "menu letter")));
