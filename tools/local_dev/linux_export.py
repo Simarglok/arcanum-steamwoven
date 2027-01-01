@@ -19,6 +19,7 @@ from tools.local_dev import package  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "artifacts" / "linux-export"
 ARCHIVE = OUTPUT / package.LINUX.folder / package.LINUX.installed
+REPORT = ROOT / "artifacts" / "linux-start"
 GODOT = "Godot_v4.7.2-stable_mono_linux.x86_64"
 
 
@@ -46,7 +47,12 @@ def main() -> int:
         print("linux_export: FAIL it runs only on GitHub's Linux machine; the Mac builds with ./arcanum package linux", file=sys.stderr)
         return 2
     package.GODOT = unpack(Path(os.environ["RUNNER_TEMP"]), Path.home() / ".local" / "share" / "godot" / "export_templates")
+    if "DOTNET_ROOT" in os.environ:  # the runner's folder may be a link, and Godot names the real one in its log, which the builder reads
+        os.environ["DOTNET_ROOT"] = os.path.realpath(os.environ["DOTNET_ROOT"])
     code = package.main(["linux", "--ref", "HEAD", "--no-fetch", "--output", str(OUTPUT)])
+    REPORT.mkdir(parents=True, exist_ok=True)  # kept with the report of linux_start.py, also when the build failed
+    for log in (OUTPUT / "logs" / package.LINUX.folder).glob("*.log"):
+        shutil.copyfile(log, REPORT / f"build-{log.name}")
     if code == 0 and not ARCHIVE.is_file():
         raise SystemExit("linux_export: FAIL the builder ended without an error and without an archive")
     print(f"linux_export: {'PASS' if code == 0 else 'FAIL'}")

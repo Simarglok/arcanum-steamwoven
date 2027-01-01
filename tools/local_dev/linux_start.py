@@ -25,10 +25,9 @@ import zlib
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools" / "research")]
 from tools.local_dev import linux_package, release_check  # noqa: E402
-from tools.local_dev.linux_export import ARCHIVE  # noqa: E402
+from tools.local_dev.linux_export import ARCHIVE, REPORT as OUT  # noqa: E402
 from tools.local_dev.windows_window import game_folder  # noqa: E402
 
-OUT = ROOT / "artifacts" / "linux-start"
 UBUNTU = "ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09"
 DEBIAN = "debian:11-slim@sha256:e5b6442dd2e9684cf5e87d8338b5968f3b348636fc0be6d7850a381e3731a2bd"
 # What the game needs of a system, as the packages of Ubuntu 24.04 are called: every desktop has them. The display is added for the check.
@@ -250,8 +249,7 @@ def main() -> int:
     if sys.platform != "linux" or not ARCHIVE.is_file():
         print("linux_start: FAIL it needs GitHub's Linux machine and the archive linux_export.py makes", file=sys.stderr)
         return 2
-    shutil.rmtree(OUT, ignore_errors=True)
-    OUT.mkdir(parents=True)
+    OUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="linux-start-", ignore_cleanup_errors=True) as folder:
         check = Check(Path(folder))
         boxes: list[Box] = []

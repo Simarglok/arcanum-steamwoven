@@ -1935,8 +1935,8 @@ the latter holds for a public repository the page does not say. `tests.yml` uplo
 and stay 90 days. On 2026-12-25 37 runs had started by 17:34, with 3 to 23 s of waiting for a runner.
 
 **Once a day** (ARC-DEV-5856): `.github/workflows/daily.yml` runs, by a schedule and for `main`, the .NET tests on `windows-latest`, because Windows is a
-player's system and the run is too long for every push, the [window of the exported Windows game](#the-window-of-the-windows-game-arc-dev-6656), and the tooling modules of `ALSO_DAILY` (`tooling_places.py`) on `macos-latest`. It counts for no merge; `./arcanum daily` names the last
-results (`windows-tests`, `windows-window` and `macos-tooling-tests`, each `PASS|FAIL|NONE`, and `LATE` when it is older than 30 hours: GitHub stops the schedules of a repository without activity). A run is held to the modules and test projects of its own commit, not of the checkout that reads it (ARC-DEV-6266). A red one becomes an issue. Besides the skips the tests name themselves, a test
+player's system and the run is too long for every push, the [window of the exported Windows game](#the-window-of-the-windows-game-arc-dev-6656), the [start of the Linux package](packaging.md#the-linux-package-arc-dev-7039), and the tooling modules of `ALSO_DAILY` (`tooling_places.py`) on `macos-latest`. It counts for no merge; `./arcanum daily` names the last
+results (`windows-tests`, `windows-window`, `linux-start` and `macos-tooling-tests`, each `PASS|FAIL|NONE`, and `LATE` when it is older than 30 hours: GitHub stops the schedules of a repository without activity). A run is held to the modules and test projects of its own commit, not of the checkout that reads it (ARC-DEV-6266). A red one becomes an issue. Besides the skips the tests name themselves, a test
 there meets three differences: a file we hold open cannot be rewritten, replaced or deleted (close it first; an archive under an open `ContentStack` never changes),
 a checkout has CRLF line ends (`ReplaceLineEndings` on a repository text a test compares, and on a raw string of the test's own source in which it looks for a line end), and `/opt/...` is not a full path.
 
@@ -2729,13 +2729,13 @@ The original's Bink movies play through `ffmpeg` as a separate program ([Bink mo
 
 ### Own FFmpeg build (ARC-DEV-5787)
 
-`tools/local_dev/ffmpeg_build.py` builds a small FFmpeg of our own for macOS (arm64, from macOS 13.0; Apple Silicon only since ARC-DEV-5808) and Windows (x64), under
+`tools/local_dev/ffmpeg_build.py` builds a small FFmpeg of our own for macOS (arm64, from macOS 13.0; Apple Silicon only since ARC-DEV-5808), Windows (x64) and Linux (x86_64, ARC-DEV-7039), under
 LGPL-2.1-or-later, that decodes the original's movies and nothing else. It is the program [the packages carry](packaging.md#ffmpeg-in-the-packages-arc-dev-5788)
 (ARC-DEV-5788). What shipping it asks for:
 [Bink movies, section 9](../research/bink-movies.md#9-the-projects-own-ffmpeg-and-what-shipping-it-asks-for-arc-dev-5787).
 
 ```sh
-./arcanum run --kind dotnet -- python3 -B tools/local_dev/ffmpeg_build.py build     # both platforms; --platform mac|win for one
+./arcanum run --kind dotnet -- python3 -B tools/local_dev/ffmpeg_build.py build     # all three; --platform mac|win|linux for one
 python3 -B tools/local_dev/ffmpeg_build.py check                                    # an existing output, no build
 ./arcanum run --kind dotnet -- python3 -B tools/local_dev/ffmpeg_build.py store     # this machine's copy for the packages, built when missing
 python3 -B tools/local_dev/ffmpeg_build.py compare --movies FOLDER [--movies FOLDER]  # against the installed ffmpeg, on the player's own .bik files
@@ -2744,7 +2744,8 @@ python3 -B tools/local_dev/ffmpeg_build.py compare --movies FOLDER [--movies FOL
 - **Pins.** FFmpeg 9.0.3, `https://ffmpeg.org/releases/ffmpeg-9.0.3.tar.xz`, SHA-256 `ca9648b3add91f598ae8fecdddc18d8e58adc210efff22fd14a3ed39664aa7da`. The archive's OpenPGP signature was checked
   on 2026-12-25, when it was pinned: a good RSA/SHA-512 signature of the release key `FCF986EA15E6E293A5644F10B4322F04D67658D8`. The script checks it again only where `gpg` and
   that key are there (this Mac has no `gpg`), and `build.json` says which. The Windows compiler is llvm-mingw 20261215 from its GitHub
-  release page, `llvm-mingw-20261215-ucrt-macos-universal.tar.xz`, SHA-256 `b4351e7d29b9b0a706802a29e9006b0c617e06608d8d781d521d463c783bf46c`. Every path and link of an archive is checked before it is unpacked. A new version is a change of
+  release page, `llvm-mingw-20261215-ucrt-macos-universal.tar.xz`, SHA-256 `b4351e7d29b9b0a706802a29e9006b0c617e06608d8d781d521d463c783bf46c`. The Linux compiler is Zig 0.17.1 from `https://ziglang.org/download/0.17.1/`, `zig-aarch64-macos-0.17.1.tar.xz`, SHA-256 `75f1bc7a1e9852f17ec9a0c1895f767c4ec56d46bc8a834920eece1d0359dd8d`, on GitHub's Linux
+  `zig-x86_64-linux-0.17.1.tar.xz`, SHA-256 `3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a` (the sums of ziglang.org's own list, 2027-01-01). Every path and link of an archive is checked before it is unpacked. A new version is a change of
   the pins in the script and here.
 - **Where.** The ignored folder `local/ffmpeg` of the checkout that runs it (`--root` or `ARCANUM_FFMPEG_ROOT` name another one): `downloads/` 137 MB, `unpacked/`
   884 MB (nearly all of it the compiler), `build/` the logs, `out/` 12 MB. A folder that is not empty and not its own is refused, and
@@ -2755,6 +2756,10 @@ python3 -B tools/local_dev/ffmpeg_build.py compare --movies FOLDER [--movies FOL
 - **Output.** `out/mac` and `out/win` are each complete: the two programs, the source archive, `COPYING.LGPLv2.1`, FFmpeg's `LICENSE.md`, `SOURCE.txt` (version, source
   archive, configure line), for Windows the two notices of the compiler's runtime, and `build.json` (version, licence, configure line, components, compiler, SHA-256 of
   the source archive and of every file). An unfinished or failed build never replaces an output. A second build from another folder gave the same bytes for all four programs (2026-12-25).
+- **Linux** (ARC-DEV-7039). The same pinned source is built on the Mac and by the job `linux-start` on GitHub's Linux, each time with that system's archive of the same Zig. The programs are linked statically
+  with Zig's C library musl, so they need no library of the system at all, of no version; the check refuses a program that names one. (With glibc 2.28 as the target FFmpeg 9 does not compile: its configure finds
+  `sysctl`, whose header newer glibc headers no longer have, and the source stays unmodified.) The licence texts of Zig and musl lie beside the programs. Linux has a store folder of its own digest, so a change of its pins does not build the
+  other two again.
 - **Checks in every build.** The licence and the exact component list that configure chose; no path of this machine in a program; on macOS arm64 and nothing else, the minimum
   system, only system libraries, a valid ad-hoc signature and the text of `-L`; on Windows the header (x64, console) and an import table of system DLLs only (the C runtime is the
   UCRT of Windows 10 and later). The Windows programs were never started: that is part of the owner's check ([#5624](https://github.com/Simarglok/arcanum-steamwoven/issues/5624)).
@@ -2766,6 +2771,7 @@ The configure lines (the prefix is fixed, because FFmpeg writes it and the line 
 ```text
 mac arm64: configure --prefix=/usr/local --disable-everything --disable-autodetect --disable-doc --disable-network --disable-debug --disable-ffplay --disable-avdevice --enable-static --disable-shared --enable-demuxer=bink --enable-decoder='bink,binkaudio_dct,binkaudio_rdft' --enable-encoder='pcm_s16le,rawvideo' --enable-muxer='pcm_s16le,rawvideo' --enable-protocol='file,pipe' --enable-filter='aresample,scale' --arch=arm64 --cc=clang --enable-pthreads --extra-cflags='-mmacosx-version-min=13.0' --extra-ldflags='-mmacosx-version-min=13.0'
 win x86_64: configure --prefix=/usr/local --disable-everything --disable-autodetect --disable-doc --disable-network --disable-debug --disable-ffplay --disable-avdevice --enable-static --disable-shared --enable-demuxer=bink --enable-decoder='bink,binkaudio_dct,binkaudio_rdft' --enable-encoder='pcm_s16le,rawvideo' --enable-muxer='pcm_s16le,rawvideo' --enable-protocol='file,pipe' --enable-filter='aresample,scale' --enable-cross-compile --target-os=mingw32 --arch=x86_64 --cross-prefix=x86_64-w64-mingw32- --cc=x86_64-w64-mingw32-clang --host-cc=/usr/bin/clang --disable-x86asm --disable-pthreads --enable-w32threads --extra-ldflags='-static -Wl,--no-insert-timestamp'
+linux x86_64: configure --prefix=/usr/local --disable-everything --disable-autodetect --disable-doc --disable-network --disable-debug --disable-ffplay --disable-avdevice --enable-static --disable-shared --enable-demuxer=bink --enable-decoder='bink,binkaudio_dct,binkaudio_rdft' --enable-encoder='pcm_s16le,rawvideo' --enable-muxer='pcm_s16le,rawvideo' --enable-protocol='file,pipe' --enable-filter='aresample,scale' --enable-cross-compile --target-os=linux --arch=x86_64 --cc='zig cc -target x86_64-linux-musl' --ar='zig ar' --ranlib='zig ranlib' --nm='zig nm' --disable-stripping --host-cc=/usr/bin/cc --disable-x86asm --enable-pthreads --extra-ldflags='-static -s'
 ```
 
 ## Compiled code of two commits (ARC-DEV-5899)
