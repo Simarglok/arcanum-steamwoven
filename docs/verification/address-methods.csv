@@ -631,6 +631,7 @@ Arcanum.Simulation,StepPlanned,,exempt,host
 Arcanum.Simulation,StepProjectile,,pending,
 Arcanum.Simulation,StepScenery,,pending,
 Arcanum.Simulation,StepTowardClear,IAiHeroWalkWorld,exempt,host
+Arcanum.Simulation,StopForEncounter,,exempt,reference
 Arcanum.Simulation,StoredRange,,exempt,reference
 Arcanum.Simulation,StunFrame,,pending,
 Arcanum.Simulation,SummonedListHolds,,pending,
@@ -1350,6 +1351,7 @@ Arcanum.World,StepNextTurn,,exempt,host
 Arcanum.World,StepNpc,,exempt,host
 Arcanum.World,StepOverlay,,pending,
 Arcanum.World,StepTurn,,pending,
+Arcanum.World,StopForEncounter,,exempt,host
 Arcanum.World,StopPartyAttacks,,exempt,host
 Arcanum.World,Strike,,pending,
 Arcanum.World,Struck,,pending,
