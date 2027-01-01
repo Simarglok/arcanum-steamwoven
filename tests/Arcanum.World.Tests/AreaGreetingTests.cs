@@ -22,14 +22,14 @@ public sealed class AreaGreetingTests
     public void The_facts_come_from_the_npcs_stored_fields_and_the_pc()
     {
         var stats = new int[CombatFieldReader.BaseStats];
-        stats[4] = 4; stats[26] = 1; stats[27] = 3;
-        var facts = AreaGreeting.FactsFor(Npc(stats, socialClass: 7), new DialogPcFacts(DialogPcGender.Female, 8, false, 2), 85, true, dead: true)!;
-        Assert.AreEqual(new DialogGreetingFacts(true, false, true, 7, 3, 2, DialogReactionCategory.Amiable, true, DialogGreetingStates.NpcDown), facts);
+        stats[4] = 8; stats[26] = 1; stats[27] = 3;
+        var facts = AreaGreeting.FactsFor(Npc(stats, socialClass: 7), 4, new DialogPcFacts(DialogPcGender.Female, 8, false, 2), 85, true, dead: true)!;
+        Assert.AreEqual(new DialogGreetingFacts(true, false, true, 7, 3, 2, DialogReactionCategory.Amiable, true, DialogGreetingStates.NpcDown), facts, "dumb by the given intelligence now (4), not by the stored one (8)");
         stats[4] = 5; stats[26] = 0;
-        var other = AreaGreeting.FactsFor(Npc(stats, 0), new DialogPcFacts(DialogPcGender.Male, 8, false, 0), 0, false, dead: false)!;
+        var other = AreaGreeting.FactsFor(Npc(stats, 0), 5, new DialogPcFacts(DialogPcGender.Male, 8, false, 0), 0, false, dead: false)!;
         Assert.AreEqual((false, true, false, DialogReactionCategory.Hatred, DialogGreetingStates.None), (other.NpcMale, other.PcMale, other.NpcDumb, other.Category, other.States));
-        Assert.IsNull(AreaGreeting.FactsFor(Npc(stats, 0) with { Npc = null }, new DialogPcFacts(DialogPcGender.Male, 8, false, 0), 50, false, false), "not an NPC");
-        Assert.IsNull(AreaGreeting.FactsFor(null, new DialogPcFacts(DialogPcGender.Male, 8, false, 0), 50, false, false));
+        Assert.IsNull(AreaGreeting.FactsFor(Npc(stats, 0) with { Npc = null }, 5, new DialogPcFacts(DialogPcGender.Male, 8, false, 0), 50, false, false), "not an NPC");
+        Assert.IsNull(AreaGreeting.FactsFor(null, null, new DialogPcFacts(DialogPcGender.Male, 8, false, 0), 50, false, false));
     }
 
     [TestMethod]
@@ -55,7 +55,7 @@ public sealed class AreaGreetingTests
         var female = AreaGreeting.ListenerFacts(Npc(stats, 0))!;
         Assert.AreEqual(new DialogPcFacts(DialogPcGender.Female, 9, false, 5), female);
         // The facts of the line a male NPC says to that listener: the PC-side gender is the listener's, not the hero's.
-        var facts = AreaGreeting.FactsFor(Npc(new int[CombatFieldReader.BaseStats].Select((v, i) => i == 26 ? 1 : v).ToArray(), 0), female, 50, false, dead: false)!;
+        var facts = AreaGreeting.FactsFor(Npc(new int[CombatFieldReader.BaseStats].Select((v, i) => i == 26 ? 1 : v).ToArray(), 0), 8, female, 50, false, dead: false)!;
         Assert.AreEqual((true, false, 5), (facts.NpcMale, facts.PcMale, facts.PcRace));
         Assert.IsNull(AreaGreeting.ListenerFacts(null));
         var pc = new DialogPcFacts(DialogPcGender.Male, 8, false, 0);

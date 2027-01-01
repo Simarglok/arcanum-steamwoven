@@ -61,7 +61,7 @@ public sealed partial class AreaAiHost
             // ARC-DEV-298 (B25, GR12): a pushed companion is a PC-side NPC that moved onto the tile, so the tile's script runs for it as for a step (TG2, TR3); its
             // catch-up to the leader (MoveToLeader) and its route relocation (RelocateFollower) tell their own cell (ARC-DEV-328); its steps are the companion drive's.
             if (!_followers.ContainsKey(id) || _scene.Shared.Followers?.Push(id, tile) != true) return false;
-            _notices.Add(new(AreaAiNoticeKind.Entered, id, null) { Cell = tile });
+            _notices.Add(new(AreaAiNoticeKind.Entered, id, null) { Cell = tile, Body = true });
             return true;
         }
         _nowMs = Math.Max(_nowMs, nowMs);
@@ -69,7 +69,8 @@ public sealed partial class AreaAiHost
         if (Movers.Of(id) is null) Movers.Restore(id, npc.Row.Key, npc.Origin, npc.Origin, FacingOf(npc), npc.MapOffset, keepOffset: true);
         Movers.Step(id, npc.Row.Key, npc.Origin, tile, _nowMs, ms, keepFacing: true, mapOffset: npc.MapOffset);
         RecordPlace(id);
-        NoteEntered(id, tile);
+        // 0x42FA50 moves the object by 0x43E770, whose notification (0x444270) runs the tile's script for any PC or NPC, dead or not: the four stones of the conveyance test in Tulla are dead critters.
+        NoteEntered(id, tile, body: true);
         return true;
     }
 

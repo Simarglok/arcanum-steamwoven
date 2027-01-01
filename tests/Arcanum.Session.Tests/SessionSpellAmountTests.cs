@@ -139,6 +139,23 @@ public sealed class SessionSpellAmountTests
         Assert.AreEqual(item is not null, owner.HeroFateArmed(FateKind.SpellAtMaximum));
     }
 
+    /// <summary>A step into a sector of another aptitude changes the number at once, though the session has no new revision then; and the hero of a session without a map to cast on is told the same.</summary>
+    [TestMethod]
+    public void The_ground_under_the_hero_moves_the_amount_without_a_revision()
+    {
+        var (owner, caster) = Session(40);
+        using var _ = owner;
+        var sector = 0;
+        owner.HeroGround = () => new(SectorAptitudeAdjustment: sector);
+        int Now() => caster.ForecastAmounts(90)!.Parts.Single().Least;
+        var (before, version) = (Now(), owner.Version);
+        sector = -30;
+        Assert.AreEqual((before - 3, version), (Now(), owner.Version));
+        Assert.AreEqual(Now(), SessionSpellCaster.ForecastAmounts(owner, Bolt(), null)!.Parts.Single().Least);
+        Assert.AreEqual(GameSessionDisposition.Changed, owner.SelectRules(RuleMode.Original));
+        Assert.IsNull(SessionSpellCaster.ForecastAmounts(owner, Bolt(), null), "the original tells no number");
+    }
+
     [TestMethod]
     public void The_original_and_a_spell_without_amounts_tell_nothing()
     {

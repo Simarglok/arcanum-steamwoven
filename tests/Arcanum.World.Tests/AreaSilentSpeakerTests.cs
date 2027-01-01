@@ -1,3 +1,4 @@
+using Arcanum.Data.Objects;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Scripting.Scr;
 using Arcanum.Session;
@@ -74,7 +75,110 @@ public sealed class AreaSilentSpeakerTests
             }
         }
 
+        // What every destroyer of a placed NPC leaves in the session.
+        public void Destroy()
+        {
+            Assert.AreEqual(GameSessionDisposition.Changed, Session.SetMapChange(Session.Version, new(Live.Map), MapChangeKey.ForEntity(Npc, AreaUseScriptHost.DestroyedProperty), 1).Disposition);
+            Assert.IsTrue(CanSpeak.Destroyed(Speaker));
+        }
+
+        // The window is open, as the viewer and the quest kit hold it.
+        public DialogConversation OpenWindow()
+        {
+            var talk = Open();
+            Live.Open = true;
+            Assert.IsNotNull(Host.ReactionOpen);
+            return talk;
+        }
+
+        public void AssertEndedWithoutAScript()
+        {
+            Assert.IsFalse(Live.Open, "the window is closed");
+            Assert.IsNull(Flow.Speaker);
+            Assert.IsNull(Flow.VoiceStart);
+            Assert.IsNull(Host.ReactionOpen, "the reaction conversation is closed");
+            CollectionAssert.DoesNotContain(Live.Reports, "resumed", "only a picked reply resumes the script");
+        }
+
         public void Dispose() => _talk.Dispose();
+    }
+
+    // Destroying an NPC ends the hero's talk with it at once (0x43CCA0 to 0x5678D0), and no script point runs.
+    [TestMethod]
+    [DataRow(RuleMode.Original, false)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Steamwoven, true)]
+    public void A_talk_ends_with_its_destroyed_speaker_and_no_script_runs(RuleMode mode, bool companion)
+    {
+        using var rig = new Rig(mode, companion);
+        rig.OpenWindow();
+        rig.Flow.OpenHeartbeatConversation();
+        Assert.IsTrue(rig.Live.Open, "the speaker is there: the talk stays");
+        rig.Destroy();
+        rig.Flow.OpenHeartbeatConversation();
+        rig.AssertEndedWithoutAScript();
+        CollectionAssert.AreEqual(new[] { "dialog-open", "dialog-gone" }, rig.Live.Reports);
+        rig.Flow.OpenHeartbeatConversation();
+        Assert.AreEqual(2, rig.Live.Reports.Count, "it ends once");
+    }
+
+    // A created critter leaves no record of its destroy: the session holds it no longer.
+    [TestMethod]
+    public void A_talk_ends_with_its_destroyed_created_critter()
+    {
+        using var rig = new Rig(RuleMode.Original, companion: false);
+        rig.OpenWindow();
+        var made = rig.Session.CreateObject(rig.Session.Version, SessionCreatedKind.Critter, 28359, new(1), new(12, 21)).Object!.Entity;
+        rig.Flow.Speaker = rig.Speaker with { Row = rig.Speaker.Row with { Key = rig.Speaker.Row.Key with { ObjectIdSha256 = CreatedObjectRows.KeyId(made) } } };
+        rig.Flow.OpenHeartbeatConversation();
+        Assert.IsTrue(rig.Live.Open, "it is there: the talk stays");
+        Assert.AreEqual(GameSessionDisposition.Changed, rig.Session.DestroyCreatedObject(rig.Session.Version, made).Disposition);
+        rig.Flow.OpenHeartbeatConversation();
+        rig.AssertEndedWithoutAScript();
+    }
+
+    [TestMethod]
+    public void A_reply_picked_before_the_talk_of_the_destroyed_speaker_is_closed_resumes_no_script()
+    {
+        using var rig = new Rig(RuleMode.Original, companion: false);
+        var talk = rig.OpenWindow();
+        rig.Destroy();
+        Assert.AreEqual(DialogConversationSelectStatus.Ended, talk.Select(talk.Options[0].Token).Status);
+        Assert.IsTrue(talk.Unheard);
+        rig.Flow.EndConversation(talk, resume: true);
+        rig.AssertEndedWithoutAScript();
+        Assert.IsFalse(rig.Session.HeroHasReputation(1001));
+    }
+
+    // 0x43D0E0 (the off flag) and a death call no dialog end: the talk stays open to the next reply.
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void A_speaker_that_died_or_was_switched_off_keeps_the_talk_open(bool switchedOff)
+    {
+        using var rig = new Rig(RuleMode.Original, companion: false);
+        rig.OpenWindow();
+        if (switchedOff) Assert.AreEqual(GameSessionDisposition.Changed, rig.Session.SetMapChange(rig.Session.Version, new(rig.Live.Map), MapChangeKey.ForEntity(rig.Npc, AreaUseScriptHost.OffProperty), 1).Disposition);
+        else rig.Let(Falls.Dies);
+        rig.Flow.OpenHeartbeatConversation();
+        Assert.IsTrue(rig.Live.Open);
+        Assert.IsNotNull(rig.Flow.Speaker);
+    }
+
+    // The talk of the destroyed NPC is over in the call that destroyed it, so a talk another script asks for next is not refused by it.
+    [TestMethod]
+    public void A_talk_asked_after_the_destroy_opens_in_place_of_the_ended_one()
+    {
+        using var rig = new Rig(RuleMode.Original, companion: false);
+        rig.OpenWindow();
+        rig.Destroy();
+        var talk = new ScrDialogStart(new ScrObjectRef(rig.Live.Map, AreaScriptHost.PcCode), new ScrObjectRef(rig.Live.Map, "npc:another"), 7, 0, 0);
+        rig.Flow.AskTalk(talk);
+        Assert.AreEqual(talk, rig.Flow.HeartbeatDialog);
+        rig.Flow.OpenHeartbeatConversation();
+        rig.AssertEndedWithoutAScript();
+        Assert.IsTrue(rig.Flow.TakeAskedOpened(), "the asked talk was taken to its opening, not dropped");
     }
 
     [TestMethod]

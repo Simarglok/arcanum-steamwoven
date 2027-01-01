@@ -248,6 +248,8 @@ public sealed partial class QuestWorld
             // ARC-DEV-4766: the holds and the hero's equipment around a monster body, as the viewer takes them from the log.
             _spellHolds.Take(entry, Session, () => Actions.Runs.InterruptForHold(), npc => _ai?.InterruptForHold(npc) ?? 0);
             _traitEquipment.Take(entry);
+            // The viewer's TakeKnockbackEvent: a spell's push of a critter (Unseen Force).
+            if (entry.Kind == SpellCastEventKind.Knockback && entry.Object is { } pushed) Knockbacks.Start(pushed, new(entry.Value, entry.Detail), entry.Actor);
         }
         // The kit has no starting-kit wear table (as its projectile host), so only items whose own facts are wearable are chosen again.
         _traitEquipment.Drain(Session, Inventory, null, _ => { }, _ => { }, (_extraArt ??= new(_stack)).CritterArtExists);

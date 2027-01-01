@@ -217,7 +217,7 @@ public enum GameSessionFailure
     // Inventory domain (ARC-WORLD-014).
     InventoryUnavailable, InvalidInventorySeed, InventoryMismatch, InvalidItem, ItemNotAvailable, UnknownHolder,
     HolderNotLootable, HolderScriptUnsupported, ItemScriptUnsupported, ItemTypeUnsupported, WornItemUnsupported,
-    SubstituteInventoryUnsupported, InsertRefused,
+    InsertRefused,
     // ARC-SCRIPT-1279: a script moves an item between two holders neither of which is the hero.
     HolderPairUnsupported,
     // Hero domain (ARC-WORLD-015).

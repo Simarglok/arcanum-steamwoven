@@ -215,7 +215,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     bool IViewerPadHudPort.HudWaits => TransitionFadePending || ReportModalOpen || HeroDeathCovering || MovieCovering;
     void IViewerPadHudPort.HudChanged() { if (_readyArea is null) return; SyncGameBar(); RefreshFollowerPortraits(); }
     AreaBarLights IViewerPadHudPort.BarLights => _gameBar.Lights;
-    BarCounter3 IViewerPadHudPort.HeroCounter(GameSessionOwner session) => HeroCounter3(session);
+    BarCounter3 IViewerPadHudPort.HeroCounter(GameSessionOwner session) => _barCounters.HeroCounter3(session);
     IReadOnlyList<PadHudCompanion> IViewerPadHudPort.HudCompanions(GameSessionOwner session) => _areaCompanions is not { } group ? []
         : [.. session.QueryParty().Followers.Select(follower => group.Companions.FirstOrDefault(c => c.Entity == follower.Entity)).OfType<AreaCompanion>()
             .Select(c => CompanionLife(c) is { } life ? new PadHudCompanion(CompanionName(c), life) : null).OfType<PadHudCompanion>()];

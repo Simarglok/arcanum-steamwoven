@@ -40,7 +40,7 @@ public sealed partial class SessionSpellCaster
     {
         ArgumentNullException.ThrowIfNull(target);
         if (_owner.Rules.Interface.ActionChancesHidden || _records(spell) is not { } record || RunObject(target) is not { } struck) return null;
-        var maximized = !fromItem && ArmedMaximum();
+        var maximized = !fromItem && ArmedMaximum(_owner);
         return ActionChanceRules.OfResistance(ResistRecord(spell), ResistTarget(spell, Hero, struck), new(true, record.Run.NoResist, maximized), Profile);
     }
 
@@ -51,11 +51,18 @@ public sealed partial class SessionSpellCaster
     /// </summary>
     public SpellAmountForecast? ForecastAmounts(int spell, string? item = null)
     {
-        if (_owner.Rules.Interface.ActionChancesHidden || _records(spell) is not { } record || RunObject(Hero) is not { } caster) return null;
+        if (_records(spell) is not { } record) return null;
         var holds = item is null ? null : Item(item);
-        if (item is not null && holds is null) return null;
-        if (item is null && ArmedMaximum()) caster = caster with { Aptitude = 100 };
-        return SpellAmountForecast.Of(record, new(caster, Caster(caster), EffectDefinitions, SummonPrototypes, stat => Stat(caster, stat)) { ItemCharges = holds?.Charges }, Difficulty);
+        return item is not null && holds is null ? null : ForecastAmounts(_owner, record, EffectDefinitions, SummonPrototypes, holds);
+    }
+
+    /// <summary>The same for the hero of a session that has no map to cast on, the draft of the character editor.</summary>
+    public static SpellAmountForecast? ForecastAmounts(GameSessionOwner owner, SessionSpellRecord record, Func<int, SessionEffectDefinition?>? effects, Func<int, SessionSummonPrototype?>? prototypes = null, SessionItemSpells? item = null)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        if (owner.Rules.Interface.ActionChancesHidden || HeroObject(owner) is not { } caster || HeroBook(owner) is not { } book) return null;
+        if (item is null && ArmedMaximum(owner)) caster = caster with { Aptitude = 100 };
+        return SpellAmountForecast.Of(record, new(caster, book, effects, prototypes, stat => HeroStat(owner, stat)) { ItemCharges = item?.Charges }, owner.Difficulty);
     }
 
     /// <summary>The fatigue the hero's own cast of a spell takes now (<see cref="SpellCostRules.RunCost"/>). Null for a spell this host does not know, without a hero, and under the Original rules, whose windows tell
@@ -63,5 +70,5 @@ public sealed partial class SessionSpellCaster
     public int? ForecastCost(int spell) => _owner.Rules.Interface.ActionChancesHidden || _records(spell) is not { } record || RunObject(Hero) is not { } caster ? null
         : SpellCostRules.RunCost(record.Run.Cost, spell, Caster(caster), cheat: false);
 
-    private bool ArmedMaximum() => _owner.QueryHeroFate() is { } fate && FateRules.IsArmed(fate, FateKind.SpellAtMaximum);
+    private static bool ArmedMaximum(GameSessionOwner owner) => owner.QueryHeroFate() is { } fate && FateRules.IsArmed(fate, FateKind.SpellAtMaximum);
 }

@@ -4,7 +4,7 @@ With a pad in hand the player reads how much a spell harms or heals before he ca
 
 ## Left
 
-Mouse and keyboard show it with [#6921](https://github.com/Simarglok/arcanum-steamwoven/issues/6921); [the owner's check](../../project/owner-rechecks/ARC-GPAD-6920.md) is open.
+[The owner's check](../../project/owner-rechecks/ARC-GPAD-6920.md) is open.
 
 ## Documents
 

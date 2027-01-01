@@ -425,7 +425,8 @@ The pointer entering a slot or a recent-action button shows its entry's descript
    (`HotkeyBarRules.ButtonSkill`, 0x57A6A0); a spell hint (type 8) the college's icon (`HotkeyBarRules.CollegeIcon`), the name, the
    minimum willpower, right of it the fatigue cost the hero pays with the maintenance (intgame.mes 59, 73, 74, 75; the spells page's row),
    and the description. Both are hover entries: never stored, drawn only in the message mode and more than 3 s after the last stored
-   entry; a right-aligned text uses the text draw's flag 2.
+   entry; a right-aligned text uses the text draw's flag 2. Steamwoven adds what the spell does now on the title's line
+   ([the mouse hint](spell-amounts.md#the-mouse-hint)).
 3. **Pane names** (HK21). While the spells (mode 1), skills (2) or weapon's spells (8) pane holds the window, a hover writes only the name
    (a skill-bar button's from `skill_ui.mes` 100 + button, a spell's, an item's) centred on a black fill of the mode's text area; leaving
    keeps it, as the original's leave acts in the message mode only; the pane's change takes it away.

@@ -205,8 +205,8 @@ A companion of the main map is taken through an exit and dies there. Its body is
 
 ## Companions after their death (`QuestScenarioCompanionsAfterDeathRealDataTests`, ARC-SCRIPT-6925)
 
-One test over a table of 26 rows: every companion with words of its own after death joins, dies, is called, raised, left behind and taken back; heard lines, followers, dialog scripts, quests, flags and ending slides are compared
-([results](../research/ledger/ARC-SCRIPT-6925.md)). A new row is one line of ids.
+One test over a table of 35 rows (in both rule modes Virgil's three states, ARC-SCRIPT-6934, and Magnus, Raven, Waromon, Dante and Torian Kel, ARC-SCRIPT-6935, and Loghaire, ARC-SCRIPT-6933; the others under Steamwoven): every companion with words of its own after death joins, dies, is called, raised, left behind and taken back; heard lines, followers, dialog scripts, quests, flags and ending slides are compared
+([results](../research/ledger/ARC-SCRIPT-6925.md)). A new row is one line of ids. A second test plays Virgil's fight and a save and load between the raise and the talk, and a death under the Original rules with the talk under Steamwoven.
 
 ## The Void by a kill (`QuestScenarioVoidByKillRealDataTests`, ARC-SCRIPT-6932)
 
@@ -512,3 +512,10 @@ The kit answers the dialog's hero-down and combat-mode questions from the sessio
 The called spirits of 18 town and story NPCs, each at its stage of the story: first line, every reply on the way with what it changes, second call. The table is in the [ledger](../research/ledger/ARC-SCRIPT-6924.md). `CalledSpiritScene` (tests) is the hero beside one
 NPC over [`QuestAfterDeath`](#parts-srcarcanumpresentationscenario-godot-free): `Talk` is a real click on the body, `Say` gives `reply>node [changes]`, where the changes are the difference of the session, so an effect nobody expected fails too. For these scenes the kit opens the talk a deferred
 script call asks for and stops a spell by a script (action 130), as the viewer does.
+
+## Mastery of a college (`QuestScenarioTullaMasteryRealDataTests`, ARC-SCRIPT-6942)
+
+The test in Tulla for each of the sixteen colleges, from the talk with the master over the portal and the test map to the mastery; the table is in the [ledger](../research/ledger/ARC-SCRIPT-6942.md). `TullaMastery` (tests) finds the way itself: it walks what the
+hero can reach, takes keys, steps on jump points and opens doors by a spell until the end tile is in reach; only the stones of Conveyance and the hole of Morph are written out. For it the kit got a transfer to a place of the shown window
+(`ApplyTransfer` moves the hero and the followers and returns the same world), `TakeJump` (the hero stands on a jump point and takes it; the kit's steps run tile scripts only), the push of a spell (the caster's knockback event starts the slide, as in the
+viewer) and the script of a used scenery.

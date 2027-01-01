@@ -151,7 +151,7 @@ visitor host cache (`_visitorHosts`, `_talkHost`, `VisitorHost`, `VisitorCallHos
   in the log (`ARC-DEV-081 companion refused`), and refused again silently until the host is rebound over another session.
 - **Quick load.** `Rebind` keeps the map's own speakers only; the companions standing here are admitted again over the new session when asked,
   their state read then (a damaged state refuses that companion, not the quick load).
-- **Negative `IN`.** The port is the shown map's (`SessionDialogInventoryPort` by entity); the host has no refusal rule of its own. Since ARC-DEV-087
+- **Negative `IN`.** The port is the shown map's (`SessionDialogInventoryPort` by entity); the host has no refusal rule of its own and names the speaker's substitute container (ARC-SCRIPT-6944). Since ARC-DEV-087
   (MIG6e) the session (`GameSessionOwner.GiveItemToPc`) finds the speaker's holder in the attached seed that lists it, the hero's map first, then the others, and the
   item enters the hero's list with that map as its origin: a companion carried here from its home map gives its item like one of the hero's own map
   ([object directory](../architecture/object-directory.md#mig6e-what-is-built)). The port's `prepare` hook (`AreaInventoryHost.AttachHolderMap`) attaches the home

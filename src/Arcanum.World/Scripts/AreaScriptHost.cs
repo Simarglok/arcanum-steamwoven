@@ -219,7 +219,7 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
     /// <param name="npcAdvancement">ARC-SCRIPT-016: an NPC's advancement as its map data holds it (sheet and scheme), by entity id, or
     /// null for an object that is not such an NPC; a scheme request for one is ignored, as the original ignores an object that is
     /// neither a PC nor an NPC. Without it only the PC's scheme changes.</param>
-    /// <param name="profile">ARC-SCRIPT-050: the talks' PC facts and names, which a float line's text uses (null: the diagnostic profile).</param>
+    /// <param name="profile">ARC-SCRIPT-050: the talks' given profile (null: the diagnostic one): its names and, without a session hero, its PC facts, which a float line's text uses.</param>
     public AreaScriptHost(GameSessionOwner session, SessionMapId map, IReadOnlyList<AreaSpeaker> speakers, AreaConversationState state, ScriptContent? content,
         Func<string, SessionNpcAdvancement?>? npcAdvancement = null, Func<string, (SessionNpcAdvancement Loaded, AdvancementModifiers Modifiers)?>? npcSheet = null,
         AreaConversationProfile? profile = null)
@@ -576,7 +576,7 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         foreach (var line in effects.Floats)
         {
             if (_content?.Dialog(line.Script, _session.Rules.Data) is not { Status: ScriptContentStatus.Read, Document: { } document }) continue;
-            var printed = ScrPrintedLine.Read(document, line.Line, _profile.Pc.Gender != Arcanum.Scripting.Dialog.DialogPcGender.Male,
+            var printed = ScrPrintedLine.Read(document, line.Line, _profile.PcOf(_session).Gender != Arcanum.Scripting.Dialog.DialogPcGender.Male,
                 AreaDialogNames.For(_session, _profile.Names, AreaDialogNames.NpcName(NpcName, Speaker(line.Speaker)?.Row)));
             if (printed.Status != ScrPrintedLineStatus.Shown)
             {
@@ -708,7 +708,7 @@ public sealed class AreaScriptHost : ScrDelegatingQueries, IScrHost
         var participants = new Arcanum.Scripting.Dialog.DialogParticipants(new Arcanum.Scripting.Dialog.DialogId(line.Script), AreaConversationState.PcParticipant, AreaConversationState.Npc(speaker.Index));
         var names = AreaDialogNames.For(_session, _profile.Names, AreaDialogNames.NpcName(NpcName, speaker.Row));
         var request = new Arcanum.Scripting.Dialog.DialogConversationRequest(new Arcanum.Scripting.Dialog.DialogNodeId(line.Line), participants,
-            new Arcanum.Scripting.Dialog.DialogScriptLine(0), _profile.Pc, names);
+            new Arcanum.Scripting.Dialog.DialogScriptLine(0), _profile.PcOf(_session), names);
         var gated = new AreaFloatActionPorts(_state, npc => Slot(new ScrObjectRef(_map.RuntimeMap, AreaConversationState.EntityId(_speakers[checked((int)(npc.Value - 1000))].Row)), ScrPoint.Dialog) is { Script: > 0 });
         var ports = new Arcanum.Scripting.Dialog.DialogConversationPorts(_state, gated, _session.Flags, World: _state, Rumors: _state, Stores: new SessionDialogScriptStorePort(_session, AreaConversationState.PcParticipant),
             Story: new SessionDialogStoryPort(_session, AreaConversationState.PcParticipant), Counters: gated);

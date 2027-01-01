@@ -220,13 +220,18 @@ public sealed partial class GameSessionOwner
         return new(StealthRules.Margin(effectiveness, difficulty.Total), effectiveness, difficulty);
     }
 
-    // A dialog's start (0x567460 at 0x567784..0x5677BC, ST4): each side is gated by its own flag (0x45EDE0) and then runs 0x45EE30 with 0 on the object and its recursive follower list
-    // (0x441260, followers of followers included, no filter): a concealed hero stands up with its whole follower tree, a concealed talk partner with its own; the sides are independent
-    // (a partner outside the party counts), and a hero that is not concealed leaves its concealed followers alone (ARC-SKILLS-2142). True when that changed anything.
+    /// <summary>
+    /// A dialog opens (0x567460 at 0x567784..0x5677BC, ST4): each side is gated by its own flag (0x45EDE0) and then runs 0x45EE30 with 0 on the object and its recursive follower list (0x441260, followers of
+    /// followers included, no filter): a concealed hero stands up with its whole follower tree, a concealed talk partner with its own; the sides are independent (a partner outside the party counts), and a hero that is
+    /// not concealed leaves its concealed followers alone (ARC-SKILLS-2142). The caller asks it after the talk's start and not at all for a talk that ended there (state 4): that one leaves everybody hidden.
+    /// </summary>
     [OriginalFunction(0x567460, OriginalFunctionScope.Partial)]
-    private bool EndConcealmentForDialog(string entity)
+    public GameSessionMutationResult EndConcealmentForDialog(GameSessionVersion expected, string entity)
     {
-        var changed = _combat.HeroConcealed || _combat.Concealed.Contains(entity);
+        ThrowIfDisposed();
+        if (!IsCurrent(expected)) return Reject(GameSessionFailure.StaleVersion);
+        if (!_combat.HeroConcealed && !_combat.Concealed.Contains(entity)) return new(GameSessionDisposition.NoChange, GameSessionFailure.None, Version);
+        if (_revision == long.MaxValue) return Reject(GameSessionFailure.RevisionExhausted);
         if (_combat.HeroConcealed)
         {
             _combat.RevealHeroWith(_followers.TreeOf(SessionEventKinds.PlayerEntity));
@@ -234,7 +239,9 @@ public sealed partial class GameSessionOwner
         }
         // The partner's own flag is tested after the hero's clear (0x5677AF): a partner in the hero's tree is already up.
         if (_combat.Concealed.Contains(entity)) SetConcealment(entity, false);
-        return changed;
+        Revise();
+        TellConcealment();
+        return new(GameSessionDisposition.Changed, GameSessionFailure.None, Version);
     }
 
     // The attack event (0x4A9650, ST4): when the victim is the hero or a critter the hero leads (following or waiting, or through a chain of leaders) and the hero is

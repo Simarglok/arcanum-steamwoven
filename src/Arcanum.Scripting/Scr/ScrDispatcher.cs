@@ -50,7 +50,7 @@ public static class ScrDispatcher
         if (e.Point == ScrPoint.Dialog)
         {
             var state = host.DialogState(e.Attachee);
-            if ((state & ScrDialogState.Dead) != 0 && (program.FileFlags & ScrCatalogue.FileFlag.DeathSpeech) == 0)
+            if ((state & ScrDialogState.Dead) != 0 && !SpeaksWhenDead(own.Script, program, options.Rules))
                 return Ended(ScrOutcome.RunDefault, ScrStop.DeadWithoutSpeech);
             if ((state & ScrDialogState.Surrendered) != 0 && (program.FileFlags & ScrCatalogue.FileFlag.SurrenderSpeech) == 0)
                 return Ended(ScrOutcome.RunDefault, ScrStop.SurrenderedWithoutSpeech);
@@ -75,6 +75,13 @@ public static class ScrDispatcher
             else writeback = new(ScrSource.Object, e.Attachee, e.Point, after);
         }
         return run.With(writeback, destroy);
+    }
+
+    /// <summary>Whether a dead NPC with this dialog script runs it when it is spoken to: the file's death speech flag, or a script the rules let speak without it (<see cref="ScrRuleProfile.SpiritWordsUnheard"/>).</summary>
+    public static bool SpeaksWhenDead(int number, ScrProgram program, ScrRuleProfile rules)
+    {
+        ArgumentNullException.ThrowIfNull(program); ArgumentNullException.ThrowIfNull(rules);
+        return ScrSpirits.Speaks(number, program, rules);
     }
 
     /// <summary>A tile script (E3 tile, X3): run for the entering critter; the changed attachment is written back, or

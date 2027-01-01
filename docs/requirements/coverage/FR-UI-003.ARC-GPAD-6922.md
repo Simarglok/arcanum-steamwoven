@@ -4,7 +4,7 @@ The gamepad's page of spells tells harm or healing, then effects and creatures, 
 
 ## Left
 
-Mouse and keyboard show it with [#6921](https://github.com/Simarglok/arcanum-steamwoven/issues/6921); [the owner's check](../../project/owner-rechecks/ARC-GPAD-6922.md) is open.
+[The owner's check](../../project/owner-rechecks/ARC-GPAD-6922.md) is open.
 
 ## Documents
 
