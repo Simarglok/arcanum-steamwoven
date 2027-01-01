@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Arcanum.Data.Content;
 
-/// <summary>ARC-DEV-7040: where a copy of Arcanum may lie on SteamOS and other Linux systems. The game is a Windows one there: Steam keeps it in a library like any other game, Heroic and Lutris
+/// <summary>Where a copy of Arcanum may lie on SteamOS and other Linux systems (ARC-DEV-7040). The game is a Windows one there: Steam keeps it in a library like any other game, Heroic and Lutris
 /// install the copy from GOG below the home folder. Only these places are looked at. Of Steam the library list is read (<see cref="SteamLibraries"/>), of Heroic the list of the installed GOG games, and of that only the
 /// folder of Arcanum is taken. The paths are those the programs' own sources and documents name, not yet seen on a device (level F0).</summary>
 internal static class LinuxGameFolders

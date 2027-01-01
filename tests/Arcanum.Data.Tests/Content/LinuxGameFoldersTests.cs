@@ -3,7 +3,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.Data.Tests.Content;
 
-/// <summary>ARC-DEV-7040: the game found on a synthetic SteamOS: Steam, Flatpak, a memory card, Heroic and Lutris.</summary>
+/// <summary>The game found on a synthetic SteamOS: Steam, Flatpak, a memory card, Heroic and Lutris. (ARC-DEV-7040)</summary>
 [TestClass]
 public sealed class LinuxGameFoldersTests
 {
