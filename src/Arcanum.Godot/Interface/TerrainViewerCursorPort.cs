@@ -28,7 +28,7 @@ public partial class TerrainViewerApp : ICursorPort, IHoverRingPort
     string? IHoverRingPort.ModulePath => _arguments?.ModulePath;
     AreaObjectKey? IHoverRingPort.HoveredKeyNow => HoveredKeyNow;
     bool IHoverRingPort.PadMarks => _pad.Plays;
-    AreaObjectKey? IHoverRingPort.PadTarget => _pad.RingedTarget;
+    AreaObjectKey? IHoverRingPort.PadTarget => _pad.RingedTarget(_canvas);
     bool IHoverRingPort.PadTargetCovered => _pad.TargetCovered(_canvas);
     AreaHoverIndex? IHoverRingPort.HoverIndex => _hoverIndex;
     bool IHoverRingPort.HeroInCombatMode => HeroInCombatMode;

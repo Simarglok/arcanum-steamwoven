@@ -133,6 +133,7 @@ public partial class ViewerToolsApp
                 if (_hud is not null) _hud.Visible = false;
                 var size = System.Environment.GetEnvironmentVariable("ARC_PAD_TURN_SIZE")?.Split('x').Select(int.Parse).ToArray() ?? [1280, 800];
                 await HdScreenAsync(_gameBarPanel!, Go, PadTurnRequire, new(size[0], size[1]), HdScreen.Full, true);
+                if (System.Environment.GetEnvironmentVariable("ARC_PAD_TURN_TEXT") == "150") { _gameSettings = _gameSettings with { PadPreferences = _gameSettings.PadPreferences with { TextSize = Arcanum.Input.PadTextSize.Largest } }; ConfigureControllers(); await Go(4); }
                 // With the pad the game keeps the whole window without HD too.
                 if (System.Environment.GetEnvironmentVariable("ARC_PAD_TURN_HD") == "0") { _gameSettings = _gameSettings with { HdInterface = false }; SyncInterfaceHd(); await Go(4); }
             }

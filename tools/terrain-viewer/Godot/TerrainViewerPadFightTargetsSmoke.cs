@@ -22,7 +22,7 @@ public partial class ViewerToolsApp
     private async Task PadFightTargetsAsync(string look, GameSessionOwner session, Func<int, Task> go, Func<JoyButton, Task> press, Func<string, Task> picture, bool capture)
     {
         var (turn, world, canvas, settings, slot) = (_pad.Turn, _pad._world, _canvas!, _launcherSettings, session.QueryHotkeys().Entries[0]);
-        var hero = ActorCell()!.Value;
+        var (hero, marker) = (ActorCell()!.Value, turn.Choice.Marker);
         var made = new List<(string What, bool Right, string Entity, AreaObjectKey Key)>();
         void Style(FightMark mark, string style) => _launcherSettings = _launcherSettings with { FightMarks = _launcherSettings.FightMarks.With(mark, style) };
         async Task Aim(AreaObjectKey key)
@@ -149,6 +149,9 @@ public partial class ViewerToolsApp
             world.Drop();
             foreach (var (_, _, entity, _) in made) session.DestroyCreatedObject(session.Version, entity);
             await go(6);
+            // The fight of the stage goes on with the marker it had.
+            turn.Choice.Marker = marker;
+            await go(6);
         }
     }
 
@@ -216,14 +219,14 @@ public partial class ViewerToolsApp
         await go(2);
     }
 
-    // What one copy of the screen for the worn finish costs: the length of a frame without it, with many of the whole view and with many of a part, in turns, so that other work on the machine falls on all alike.
-    // By the clock and not by the graphics unit's own times, which this driver does not give.
+    // What one copy of the screen for the worn finish costs: the length of a frame without it, with two numbers of copies of the whole view and two of a part, in turns, so that other work on the machine falls on all alike.
+    // By the clock and not by the graphics unit's own times, which this driver does not give. A frame waits for the screen, so only copies enough to go past that wait tell the cost: it is the difference between the two numbers.
     private async Task PadFightCopyCostAsync()
     {
-        const int rounds = 8, frames = 40, copies = 20;
+        const int rounds = 6, frames = 20, copies = 600;
         var size = GetViewport().GetVisibleRect().Size;
-        var names = new[] { "none", "whole view", "400 x 250" };
-        var times = names.Select(_ => new List<double>()).ToArray();
+        var kinds = new (string Name, int Copies, Vector2 Part)[] { ("none", 0, size), ("whole view", copies / 2, size), ("whole view", copies, size), ("400 x 250", copies / 2, new(400, 250)), ("400 x 250", copies, new(400, 250)) };
+        var times = kinds.Select(_ => new List<double>()).ToArray();
         var shader = new Shader { Code = "shader_type canvas_item;\nrender_mode unshaded;\nuniform sampler2D ground : hint_screen_texture, filter_nearest;\nvoid fragment() { COLOR = vec4(texture(ground, SCREEN_UV).rgb, 1.0); }" };
         var layer = new CanvasLayer { Layer = 1 };
         var pairs = Enumerable.Range(0, copies).Select(_ => (Copy: new BackBufferCopy(), Reader: new ColorRect { Size = new(4, 4), Material = new ShaderMaterial { Shader = shader } })).ToArray();
@@ -232,10 +235,14 @@ public partial class ViewerToolsApp
         var vsync = DisplayServer.WindowGetVsyncMode();
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         for (var round = 0; round < rounds; round++)
-            for (var kind = 0; kind < names.Length; kind++)
+            for (var kind = 0; kind < kinds.Length; kind++)
             {
-                layer.Visible = kind > 0;
-                foreach (var (copy, _) in pairs) (copy.CopyMode, copy.Rect) = (BackBufferCopy.CopyModeEnum.Rect, new(Vector2.Zero, kind == 2 ? new(400, 250) : size));
+                for (var i = 0; i < copies; i++)
+                {
+                    var (copy, reader) = pairs[i];
+                    (copy.CopyMode, copy.Rect) = (BackBufferCopy.CopyModeEnum.Rect, new(Vector2.Zero, kinds[kind].Part));
+                    copy.Visible = reader.Visible = i < kinds[kind].Copies;
+                }
                 for (var i = 0; i < 5; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 for (var i = 0; i < frames; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
@@ -245,6 +252,8 @@ public partial class ViewerToolsApp
         layer.QueueFree();
         // The middle round, so that one hitch of the machine is not in it.
         var middle = times.Select(all => all.Order().ElementAt(rounds / 2)).ToArray();
-        GD.Print($"pad-turn copy of the screen at {size}: " + string.Join(", ", names.Select((name, i) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{name} {middle[i]:0.000} ms a frame, one copy {(i == 0 ? 0 : (middle[i] - middle[0]) / copies):0.0000} ms"))));
+        static string Ms(double of) => of.ToString("0.0000", System.Globalization.CultureInfo.InvariantCulture);
+        GD.Print($"pad-turn copy of the screen at {size}: " + string.Join(", ", kinds.Select((kind, i) => $"{kind.Copies} of {kind.Name} {Ms(middle[i])} ms a frame"))
+            + $"; one of the whole view {Ms((middle[2] - middle[1]) / (copies / 2))} ms, one of 400 x 250 {Ms((middle[4] - middle[3]) / (copies / 2))} ms");
     }
 }
