@@ -110,7 +110,7 @@ public sealed class PadPutPage(IPadPutPort port, Func<IPadLayers> layers, Func<P
     {
         var (at, slot) = (PadSlots.ThumbOf(place), port.Slots[place]);
         return new(PadSlots.IdOf(place), PadElementKind.Entry, new((place < PadSlots.Near ? Left + Side : FarLeft) + at.X, SlotsTop + at.Y, SlotWidth, SlotHeight), slot.Empty ? $"Empty\nslot {place + 1}" : $"{slot.Name}\n{slot.Note}", Text)
-            { Button = at.Button, Trigger = at.Trigger, Marked = lies };
+            { Button = at.Button, Trigger = at.Trigger, Marked = lies, Picture = slot.Picture, SignOnPicture = true };
     }
 
     public void Watch(PadFrame frame, double seconds)

@@ -96,6 +96,8 @@ public partial class ViewerToolsApp
             // The map's window moves while he walks.
             _gameSettings = _gameSettings with { Control = ControlChoice.Gamepad }; ConfigureControllers();
             Controllers.Observe(DeviceSignal.PadButton(1, SimulatedPadId)); Controllers.Update(clock + 1);
+            AreaSmokePlace(new AreaMapRuntime(_readyArea!.Snapshot, Grid().Snapshot, Grid().Chart), free.From); await Rest();
+            await StickGaitAsync(Grid, Frame, free.Stick.Normalized(), Require); await Rest();
             var (centre, moves) = (_mapWindowCentre!.Value, _mapWindowMoves);
             var beyond = StickFree(Grid(), 12, cell => Beyond(centre, Grid().Chart.ToWorld(cell)) >= StreamMargin + 1);
             AreaSmokePlace(new AreaMapRuntime(_readyArea!.Snapshot, Grid().Snapshot, Grid().Chart), beyond.From); await Rest();
@@ -114,6 +116,29 @@ public partial class ViewerToolsApp
             (_worldFocusSimulationForSelfTest, _worldFocused, _turnBasedSetting, _mapStreamSmokeActive, _aiForSmoke) = (simulated, focused, turnBased, streams, ai);
             RestoreWorldTestTime(testTime);
         }
+    }
+
+    // The gait the stick chooses holds within the tile: the step under way is run or walked to its end, its ART too, and the next one begins without a stand.
+    private async Task StickGaitAsync(Func<AreaGridSession> grid, Func<Vec2, Task> frame, Vec2 stick, Action<bool, string> require)
+    {
+        string Seen() => $"{grid().State.Phase} {grid().State.CommittedCell} {_worldActor.State.Action} {string.Join(",", grid().State.Segment?.Assessment.Provenance ?? [])}";
+        // frames: his first step begins within a few of them, or the check fails
+        for (var i = 0; i < 20 && grid().State.Phase == MovementPhase.Settled; i++) await frame(stick * .6);
+        require(grid().State.Segment is not null && _worldActor.State.Action == ActorDiagnosticAction.Walk, "a light push walks: " + Seen());
+        var tile = grid().State.Segment!.StepId;
+        foreach (var (push, action) in new[] { (1.0, ActorDiagnosticAction.Run), (.6, ActorDiagnosticAction.Walk) })
+        {
+            await frame(stick * push);
+            // A quick move inward may be a stick let go, so the walk begins when it rests.
+            if (action == ActorDiagnosticAction.Walk) await frame(stick * push);
+            if (action == ActorDiagnosticAction.Run) require(grid().State.Segment?.StepId == tile, "still on his first tile: " + Seen());
+            for (var i = 0; i < 12; i++)
+            {
+                require(grid().State.Phase != MovementPhase.Settled && _worldActor.State.Action == action, $"{action} at once and on, frame {i}: {Seen()}");
+                await frame(stick * push);
+            }
+        }
+        GD.Print("stick-walk gait PASS");
     }
 
     // A reachable cell from which this many steps in one direction are open.

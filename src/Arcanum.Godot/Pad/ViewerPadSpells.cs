@@ -43,6 +43,11 @@ internal interface IViewerPadSpellsHost
 internal sealed class ViewerPadSpells(ViewerScene scene, IViewerPadSpellsHost client, PadMeasure measure) : IPadSpellsPort
 {
     private const string Icon = "spell icon ";
+    /// <summary>The name of a picture of the interface by its number, as <see cref="IconOf"/> reads it.</summary>
+    public static string IconName(int art) => Icon + art.ToString(CultureInfo.InvariantCulture);
+    // The pane shows no spell that is technological, and only a spell of magic takes a place among the kept-up ones.
+    public static string PictureOf(int spell) => IconName(MagickWeaponPaneRules.SpellIcon(spell, technological: false));
+
     private ((ObjectMark, GameSessionVersion, GameRules, int SpellCollege, SpellData? SpellData) For, AreaSpellsPageView? Book)? _book;
 
     /// <summary>The number of the interface picture a name of this class stands for; null for the name of a thing.</summary>
@@ -81,8 +86,7 @@ internal sealed class ViewerPadSpells(ViewerScene scene, IViewerPadSpellsHost cl
     public string? Description(int spell) => spell is >= 0 and < SpellRecord.CollegeSpells ? client.SpellData?.Texts.Description(spell) : null;
     public SpellAmountForecast? Amounts(int spell, bool held) => !held ? client.SpellCaster?.ForecastAmounts(spell) : client.HeldSpells is { } pane ? client.SpellCaster?.ForecastAmounts(spell, pane.Item) : null;
     public string? Creature(int prototype) => client.CreatureName(prototype);
-    // The pane shows no spell that is technological, and only a spell of magic takes a place among the kept-up ones.
-    public string Picture(int spell) => Icon + MagickWeaponPaneRules.SpellIcon(spell, technological: false).ToString(CultureInfo.InvariantCulture);
+    public string Picture(int spell) => PictureOf(spell);
     private string Name(int spell) => AreaSpellsPage.SpellName(client.SpellData, spell);
 
     public int CastPoints => TurnBasedRules.CastSpellCost;

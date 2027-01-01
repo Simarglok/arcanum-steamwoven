@@ -14,7 +14,7 @@ import shutil
 from typing import Callable
 
 ROOT = Path(__file__).resolve().parents[2]
-FOLDERS = {"mac": Path("Contents/Resources/licences"), "win": Path("licences")}
+FOLDERS = {"mac": Path("Contents/Resources/licences"), "win": Path("licences"), "linux": Path("licences")}
 OWN, NOTICES = "Arcanum-Steamwoven-LICENSE.txt", "THIRD-PARTY-NOTICES.md"
 GODOT, GODOT_NOTICES = "Godot-LICENSE.txt", "Godot-THIRD-PARTY-NOTICES.txt"
 DOTNET, DOTNET_NOTICES = "dotnet-LICENSE.txt", "dotnet-THIRD-PARTY-NOTICES.txt"
@@ -25,7 +25,7 @@ LIBRARIES: dict[str, str | None] = {"GodotSharp": None, "SharpZipLib": "SharpZip
 DOTNET_LIBRARY, DOTNET_LIBRARY_PAGE = "dotnet-library-LICENSE.txt", "https://dotnet.microsoft.com/dotnet_library_license.htm"
 DOTNET_LIBRARY_FILES = ("coreclr.dll", "Microsoft.DiaSymReader.Native.amd64.dll")
 NEEDED = (OWN, NOTICES, GODOT, GODOT_NOTICES, DOTNET, DOTNET_NOTICES, *(text for text in LIBRARIES.values() if text))
-ONLY = {"mac": (), "win": (DOTNET_LIBRARY,)}  # the texts of one system's package
+ONLY = {"mac": (), "win": (DOTNET_LIBRARY,), "linux": ()}  # the texts of one system's package
 SCRIPT = Path(__file__).with_name("licences.gd")
 RUNTIME_PACK = "runtimepack."
 

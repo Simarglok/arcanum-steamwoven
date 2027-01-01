@@ -20,7 +20,7 @@ from typing import Any, Callable, Sequence
 
 from . import config, retention, tidy
 from .manifests import SUPPORTED_TOOLS, resolve_pointer
-from .package import PLATFORMS, PROFILING, Platform, remove
+from .package import PROFILING, TARGETS, Platform, remove
 
 MARKER = "README-DO-NOT-DELETE.md"
 MARKER_TEXT = """# Do not delete this folder by hand
@@ -236,8 +236,8 @@ def _within(path: Path, other: Path) -> bool:
 # (ARC-DEV-055); only a link or a file in place of the folder is reported here.
 PACKAGES = "packages"
 PACKAGES_REASON = "artifacts/packages is not the folder ./arcanum package writes (a link or a file); owner decides"
-PLATFORM_NAMES = {"mac": "macOS", "win": "Windows"}
-PACKAGED = (*PLATFORMS.values(), PROFILING)  # every folder ./arcanum package writes (ARC-DEV-3379: the profiling package too)
+PLATFORM_NAMES = {"mac": "macOS", "win": "Windows", "linux": "Linux"}
+PACKAGED = (*TARGETS.values(), PROFILING)  # every folder ./arcanum package writes (ARC-DEV-3379: the profiling package too)
 PACKAGE_BUILDER = ("local_dev/package.py", "local_dev.package")  # the builder run as a script or as a module
 PACKAGE_FILES = ("BUILD.txt", "README.md", ".DS_Store")
 
