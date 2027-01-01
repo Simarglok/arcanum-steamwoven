@@ -200,6 +200,19 @@ public sealed class AreaGameClockTests
     }
 
     [TestMethod]
+    public void Without_a_culture_library_the_date_order_comes_from_the_locales_country()
+    {
+        foreach (var (locale, order) in new[]
+                 {
+                     ("en_US.UTF-8", AreaClockDateOrder.MonthDayYear), ("C.UTF-8", AreaClockDateOrder.MonthDayYear), ("", AreaClockDateOrder.MonthDayYear),
+                     ("ru_RU.UTF-8", AreaClockDateOrder.DayMonthYear), ("en_GB", AreaClockDateOrder.DayMonthYear), ("de_DE@euro", AreaClockDateOrder.DayMonthYear),
+                     ("sv_SE.UTF-8", AreaClockDateOrder.YearMonthDay), ("ja_JP.UTF-8", AreaClockDateOrder.YearMonthDay),
+                 })
+            Assert.AreEqual(order, AreaClockText.OrderOf(AreaClockText.PatternOfLocale(locale)), locale);
+        Assert.AreEqual(AreaClockDateOrder.MonthDayYear, AreaClockText.OrderOf(AreaClockText.PatternOfLocale(null)));
+    }
+
+    [TestMethod]
     public void The_clock_labels_have_the_projects_words_until_the_games_file_reads()
     {
         var texts = AreaGameBarTexts.Project("no game folder");

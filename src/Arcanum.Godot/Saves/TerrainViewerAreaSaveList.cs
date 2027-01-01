@@ -300,7 +300,7 @@ public partial class TerrainViewerApp
         panel.SetMessageArt(AreaSaveListArtLayout.MessageArtNumbers.ToDictionary(number => number,
             number => _saveListArtContent.Art[number].Frames.Select(frame => InterfaceHd.Texture(frame)).ToArray()));
         panel.SetArt(art, font, _saveListArtContent.NewSaveLabel, _saveListArtContent.Messages,
-            AreaSaveListArtLayout.DateOrder(System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern), _saveListArtContent.StoryTexts,
+            AreaSaveListArtLayout.DateOrder(AreaClockText.SystemDatePattern()), _saveListArtContent.StoryTexts,
             new AreaArtFontFace(_saveListArtContent.Art[AreaSaveListArtLayout.TitleFontArt].Frames));
         panel.PortraitSource = SavePortrait;
         GD.Print($"ARC-UI-062 save window art ready {_saveListArtContent.Detail}; glyphs={font.Frames.Count}; ms={Time.GetTicksMsec() - started}");

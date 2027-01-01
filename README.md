@@ -141,7 +141,7 @@ A documentation-only change runs only the last one. Tests on your own game files
 ./arcanum map NAME               # open one map
 ./arcanum run --kind KIND -- COMMAND   # any Godot run, export or dotnet build and test, one queue for all
 ./arcanum smoke pr --auto        # the smoke checks a change needs
-./arcanum package mac|win        # the player's build
+./arcanum package mac|win|linux  # the player's build
 ./arcanum clean                  # which old builds may go; never delete artifacts/ by hand
 ```
 
