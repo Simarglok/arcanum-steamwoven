@@ -344,7 +344,8 @@ python3 -B tools/hd_pack/world_map_upscale.py outline --original WorldMap_full_2
   --candidate x4plus=up_realesrgan-x4plus.png --candidate x4plus-anime=up_realesrgan-x4plus-anime.png
 ```
 
-The pictures are local only: the joined map under `local/steamwoven-ui/inbox/world-map-arts/worldmap-assembled/`, the upscales of ARC-RES-2992 under `local/res2992/world/`
+The pictures are local only. The joined map (`inbox/world-map-arts/worldmap-assembled/`) is since 2027-01-01 in an archive on the owner's external disk
+([ARC-DEV-6985](../workflow/local-data.md#what-was-moved)); it is made again by joining the 64 tiles of the installed game as in **Method** above (no script in git does it). The upscales of ARC-RES-2992 are under `local/res2992/world/`
 (a missing one is made again with `realesrgan-ncnn-vulkan -i MAP -o OUT -n MODEL -s 4 -t 250 -f png`).
 
 **Numbers replaced on 2026-12-24 (ARC-DEV-3080, [#3080](https://github.com/Simarglok/arcanum-steamwoven/issues/3080)).** The outline script of ARC-RES-2992 was lost and its Canny
