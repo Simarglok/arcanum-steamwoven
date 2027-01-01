@@ -218,7 +218,9 @@ public partial class ViewerToolsApp
                     PadTurnRequire(turn.Choice.Marker is null && turn.View is { AtHero: true }, $"{look}: B brings the marker back: {State()}");
                 }
                 PadTurnRequire(turn.Choice is { Marker: { } first, True: { Order: PadTurnOrder.Walk, Walked: 1 } } && Math.Max(Math.Abs(first.X - hero.X), Math.Abs(first.Y - hero.Y)) == 1, $"{look}: the marker stands one cell away: {State()}");
-                PadTurnRequire(PadGroundUnderHud(), $"{look}: the reach and the way lie under the HUD: {State()}");
+                if (!fast) await PadFightMarksAsync(look, Go, Picture, !string.IsNullOrEmpty(capture) && by == RuleMode.Steamwoven);
+                // For the pictures of the marks alone the rest of the fight is left out, and the stage does not pass.
+                if (System.Environment.GetEnvironmentVariable("ARC_PAD_TURN_MARKS_ONLY") == "1") { GD.Print("pad-turn: the marks alone were asked for"); return; }
                 await Picture($"{by}-{(fast ? "fast" : "normal")}-1-marker".ToLowerInvariant());
                 var (goal, left) = (turn.Choice.Marker!.Value, turn.Choice.True!.Left);
                 if (fast)

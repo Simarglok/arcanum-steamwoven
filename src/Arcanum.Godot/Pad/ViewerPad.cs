@@ -412,7 +412,7 @@ internal sealed class ViewerPad
     /// <summary>The scene on screen goes away, for another window of the same map or for another map.</summary>
     internal void LeaveMap(bool windowMove)
     {
-        if (windowMove) { _world.WindowMoved(); _choice.WindowMoved(); return; }
+        if (windowMove) { _world.WindowMoved(); _choice.WindowMoved(); Turn.WindowMoved(); return; }
         _world.Ask(null); OpenTargetMenu(false); Layers.Close(PadNamesPage.Id); Layers.Close(PadCompanionsPage.Id); _world.Clear(); Turn.Clear(); _choice.Close();
     }
 
@@ -514,6 +514,7 @@ internal sealed class ViewerPad
         (Layers.LineFrom, Layers.LineRaise) = (Hud.LineEnd(Look), Hud.Stands ? Look.Raise : 0);
         if (shows) { EnsureCanvas().Below = Hud.Stands ? Hud.Canvas : null; Canvas!.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1); }
         else Canvas?.Clear();
+        Turn.ShowMarks(shows && Layers.Layers.Contains(_turnPage), ControllerNow);
         _pages.LandMap.StandBack(shows && Layers.Layers[0] is PadLandMapPage or PadTownMapPage);
         var hides = shows && Layers.Top != _worldPage || (shows || Hud.Stands) && !Controllers.CursorVisible(ControllerNow);
         if (HidesPointer != hides) { HidesPointer = hides; _client.SyncPointer(); }

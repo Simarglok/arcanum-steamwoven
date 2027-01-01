@@ -268,7 +268,7 @@ class Canvas:
         if kind == "Grid":
             self.grid(element, box)
             return
-        if kind in ("Ring", "Ground", "Reach", "Land", "Line", "Cursor", "Spot"):
+        if kind in ("Ring", "Ground", "Land", "Line", "Cursor", "Spot"):
             return
         on = self.cutting = focus and top
         if kind == "Thing":
@@ -455,18 +455,7 @@ class Canvas:
         draw = ImageDraw.Draw(layer)
         def at(px, py):
             return 2 * (self.x0 + px * self.scale), 2 * (self.y0 + py * self.scale)
-        line = rgb(self.theme["colours"].get("ground", "#9cc4ff"))
-        if element["Kind"] == "Reach":
-            cx, cy = x + w / 2, y + h / 2
-            def cell(a, b):
-                # PadGroundArea.At: one step along the first axis goes left and down, along the second right and down.
-                return at(*ground_at((x, y, w, h), a, b))
-            for row in element["Reach"]["Rows"]:
-                v, a, b = row["Item1"], row["Item2"], row["Item3"]
-                draw.polygon([cell(a - .5, v - .5), cell(b + .5, v - .5), cell(b + .5, v + .5), cell(a - .5, v + .5)], fill=line + (36,))
-            for edge in element["Reach"]["Edges"]:
-                draw.line([cell(edge["Item1"], edge["Item2"]), cell(edge["Item3"], edge["Item4"])], fill=line + (200,), width=max(2, round(4 * self.scale)))
-        elif element["Kind"] == "Ring":
+        if element["Kind"] == "Ring":
             for ink, width in (((17, 17, 17), 9), (rgb(self.theme["colours"].get("ring", "#f2f2f2")), 5)):
                 left, top = at(x, y)
                 right, bottom = at(x + w, y + h)
@@ -475,11 +464,6 @@ class Canvas:
 
     def shade(self):
         self.image.alpha_composite(Image.new("RGBA", self.size, rgb(self.theme["colours"].get("shade", "#000000")) + (115,)))
-
-
-def ground_at(box, a, b):
-    x, y, w, h = box
-    return x + w / 2 + (b - a) * w / 2, y + h / 2 + (a + b) * h / 2
 
 
 def pieces(start, end, first, last, size):
@@ -552,7 +536,7 @@ def screen(layout, style, theme, parts, size, under=None, things=None):
     covered = any(layer["covers"] for layer in layers)
     for layer in layers:
         for element in layer["elements"]:
-            if element["Kind"] in ("Reach", "Ring", "Ground") and not covered:
+            if element["Kind"] in ("Ring", "Ground") and not covered:
                 canvas.ground(element)
     if hud and not covered:
         for element in hud:

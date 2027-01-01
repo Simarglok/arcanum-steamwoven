@@ -16,6 +16,8 @@
   <ItemGroup>
     <!-- ARC-DEV-4315: the log watchdog's rules, shared with tools/local_dev/log_watchdog.py -->
     <EmbeddedResource Include="../../tools/local_dev/log_watchdog_rules.json" LogicalName="log_watchdog_rules.json" />
+    <!-- The look of the marks of a fight, made by tools/pad_kit/fight_marks.js -->
+    <EmbeddedResource Include="Pad/fight-marks.json" LogicalName="fight-marks.json" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Arcanum.Presentation.Tests" />

@@ -216,7 +216,8 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     internal double AwayFromView((long X, long Y) cell) => GroundBox(cell) is var box ? Math.Max(0, Math.Max(Free.X - box.CentreX, box.CentreX - Free.Right)) + Math.Max(0, Math.Max(Free.Y - box.CentreY, box.CentreY - Free.Bottom)) : 0;
 
     private Vector2 Middle((long X, long Y) cell) => Middle(ChartCell(cell));
-    private static Vector2 Middle(CellCoord cell) => AreaCellPicking.Center(cell) is var at ? new((float)at.X, (float)at.Y) : default;
+    /// <summary>The middle of a cell of the drawn chart on the world's canvas.</summary>
+    internal static Vector2 Middle(CellCoord cell) => AreaCellPicking.Center(cell) is var at ? new((float)at.X, (float)at.Y) : default;
 
     /// <summary>The cell of the drawn chart that a cell of the map is.</summary>
     internal CellCoord ChartCell((long X, long Y) cell) => scene.Actor.Session is AreaGridSession grid ? grid.Chart.ToChart(new(cell.X, cell.Y)) : new(checked((int)cell.X), checked((int)cell.Y));

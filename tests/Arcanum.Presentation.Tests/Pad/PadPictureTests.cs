@@ -43,11 +43,10 @@ public sealed class PadPictureTests
     public void What_lies_on_the_ground_goes_under_the_plates_of_the_HUD_and_nothing_else_does()
     {
         var box = new PadBox(100, 100, 80, 40);
-        var page = new TestPage(new("aim", PadLayer.Row("use", "Use", A)), new PadElement("reach", PadElementKind.Reach, box) { Reach = new([(0, 0)]) }, new("cell", PadElementKind.Ground, box),
-            new("unpaid", PadElementKind.Ground, box) { Grey = true }, new("mark", PadElementKind.Ring, box), new("word", PadElementKind.Label, new(100, 60, 200, 40), "Throw", 24));
+        var page = new TestPage(new("aim", PadLayer.Row("use", "Use", A)), new PadElement("cell", PadElementKind.Ground, box), new("mark", PadElementKind.Ring, box), new("word", PadElementKind.Label, new(100, 60, 200, 40), "Throw", 24));
         var marks = Draw(Open(page));
         var ground = marks.Where(PadPicture.OnGround).ToArray();
-        CollectionAssert.AreEquivalent(new[] { PadMarkKind.Reach, PadMarkKind.Ground, PadMarkKind.GroundLine, PadMarkKind.Ring }, ground.Select(mark => mark.Kind).Distinct().ToArray());
+        CollectionAssert.AreEquivalent(new[] { PadMarkKind.Ground, PadMarkKind.GroundLine, PadMarkKind.Ring }, ground.Select(mark => mark.Kind).Distinct().ToArray());
         CollectionAssert.AreEqual(marks.Take(ground.Length).ToArray(), ground, "on one canvas too the ground comes first");
         Assert.IsFalse(PadPicture.OnGround(Text(marks, "Throw")) || PadPicture.OnGround(Text(marks, "Use")), "words and prompts stay above");
         var hud = PadPicture.DrawHud([new("fate", PadElementKind.Label, box, "Fate 0", 24)], Measure);

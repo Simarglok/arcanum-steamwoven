@@ -637,15 +637,16 @@ public partial class TerrainCanvas
         AreaDrawCommand[] ringLow = ringUnder is null || raised ? [] : [ringUnder], ringHigh = raised ? [ringUnder!] : [];
         var underlays = draw.Skip(terrainCount).TakeWhile(command => command.Place == AreaPartPlace.UnderAll).Count();
         var lying = draw.Skip(terrainCount + underlays).TakeWhile(command => command is { Place: AreaPartPlace.Body, Phase: < 4 }).Count();
-        var shadowStart = terrainCount + masks.Length + underlays + ringLow.Length + lying; var shadowEnd = shadowStart + _areaShadowDraws.Count;
+        var standing = draw.Length - terrainCount - underlays - lying;
         draw = draw.Take(terrainCount).Concat(masks).Concat(draw.Skip(terrainCount).Take(underlays)).Concat(ringLow)
             .Concat(draw.Skip(terrainCount + underlays).Take(lying)).Concat(_areaShadowDraws.Select(shadow => shadow.Command)).Concat(draw.Skip(terrainCount + underlays + lying))
             .Concat(highlight is null ? Array.Empty<AreaDrawCommand>() : new[] { highlight }).Concat(ringHigh).Concat(ringOver is null ? Array.Empty<AreaDrawCommand>() : new[] { ringOver })
             .Concat(roofs.Select(roof => roof.Command)).ToArray();
-        var maskStart = terrainCount; var maskEnd = terrainCount + masks.Length; var roofStart = draw.Length - roofs.Length;
-        var ringOverIndex = ringOver is null ? -1 : roofStart - 1;
-        var highlightIndex = highlight is null ? -1 : roofStart - 1 - (ringOver is null ? 0 : 1) - ringHigh.Length;
-        var ringUnderIndex = ringUnder is null ? -1 : raised ? roofStart - 1 - (ringOver is null ? 0 : 1) : maskEnd + underlays;
+        var layers = new AreaDrawLayers(terrainCount, masks.Length, underlays, ringLow.Length, lying, _areaShadowDraws.Count,
+            standing, highlight is null ? 0 : 1, ringHigh.Length, ringOver is null ? 0 : 1, roofs.Length);
+        DrawnLayers = layers;
+        var (maskStart, maskEnd, roofStart, shadowStart, shadowEnd) = (layers.MaskStart, layers.MaskEnd, layers.RoofStart, layers.ShadowStart, layers.ShadowEnd);
+        var (ringOverIndex, highlightIndex, ringUnderIndex) = (layers.RingOverIndex, layers.HighlightIndex, layers.RingUnderIndex);
         var ringTint = _areaRing is { } tint ? Color.Color8(tint.Colour.R, tint.Colour.G, tint.Colour.B) : Colors.White;
         _areaVisibleRoofFrames = masks.Concat(roofs.Select(roof => roof.Command)).Select(command => command.Frame).ToHashSet();
         // A roof faded out at all four corners leaves the pixels beneath it as they are.
@@ -676,6 +677,7 @@ public partial class TerrainCanvas
                 _areaChunkCommands.TryGetValue(command, out var drawnPart) && drawnPart.Split ? drawnPart.Channel : null));
         }
         MoveAreaStates();
+        PlaceGroundMarks();
         // Hide only items that were shown by the previous submission.
         for (var index = visible.Length; index < _areaActive; index++)
         {

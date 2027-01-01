@@ -315,6 +315,8 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     void IViewerPadTargetMenuPort.Disarm(AreaObjectKey key, bool myself) => DisarmOn(key, null, myself);
     PadTurn IViewerPadTurnPort.PlanTurn(Func<IReadOnlyCollection<(AreaObjectKey, CellCoord)>> unseen) { var adapter = HeroAdapter; return new(_heroLive!, adapter, HeroAttackPorts, unseen); }
     void IViewerPadTurnPort.MoveView(Vector2 by) => _camera?.UpdateWorld(WorldAnchor, new(-by.X, -by.Y), actorActive: false, manualActive: true, WorldViewport);
+    bool IViewerPadTurnPort.ThrowsWeapon => HeroTakesDefaultThrow();
+    Arcanum.Session.Launcher.FightMarksChoice IViewerPadTurnPort.FightMarks => _launcherSettings.FightMarks;
     bool IViewerPadTurnPort.MayWalk => !WorldPressHeld(false) && !TargetChoiceOpen;
     void IViewerPadTurnPort.EndOrders(string why) { CancelPortalApproach(why, keepArmed: true); CancelAreaAttack(why); }
     void IViewerPadTurnPort.Walk(WalkRequest walk) { HeroRequests.Apply(walk); RefreshReadyStatus(); }
