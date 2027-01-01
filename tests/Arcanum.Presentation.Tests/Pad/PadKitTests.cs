@@ -283,9 +283,9 @@ public sealed class PadKitTests
                 Assert.AreEqual(around.Width * around.Height, pieces.Sum(piece => piece.To.Width * piece.To.Height), .01, what + ": a gap or twice the same place");
                 static bool Near(double from, double to) => Math.Abs(to - from) <= from / 2 + 1;
                 var beyond = Math.Round(part.Out * scale);
-                if (part.Stretch is not PadStretch.Fixed) Assert.IsTrue(Math.Abs(around.X - place.X + (part.Stretch == PadStretch.Fit ? 0 : beyond)) < .01 && Math.Abs(around.Right - place.Right - (part.Stretch == PadStretch.Fit ? 0 : beyond)) < .01, what + ": from end to end");
+                if (part.Stretch is not (PadStretch.Fixed or PadStretch.Upright)) Assert.IsTrue(Math.Abs(around.X - place.X + (part.Stretch == PadStretch.Fit ? 0 : beyond)) < .01 && Math.Abs(around.Right - place.Right - (part.Stretch == PadStretch.Fit ? 0 : beyond)) < .01, what + ": from end to end");
                 // Nothing is pulled long: a piece is drawn out or in by less than half of it.
-                if (part.Stretch is PadStretch.Nine or PadStretch.Three) Assert.IsTrue(pieces.All(piece => Near(piece.From.Width, piece.To.Width) && Near(piece.From.Height, piece.To.Height)), what + ": pulled");
+                if (part.Stretch is PadStretch.Nine or PadStretch.Three or PadStretch.Upright) Assert.IsTrue(pieces.All(piece => Near(piece.From.Width, piece.To.Width) && Near(piece.From.Height, piece.To.Height)), what + ": pulled");
             }
     }
 
