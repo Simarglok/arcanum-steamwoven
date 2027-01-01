@@ -367,6 +367,7 @@ With HD Off the text is drawn in the virtual screen and reduced with it: 18 unit
 #### The size of the text and the margin (ARC-GPAD-6627)
 
 - **Two options** on the page **Gamepad** of the options, saved in `arcanum.cfg`: **Pad Text** (`pad text`: `normal`, `larger`, `largest` for 100, 125 and 150 %) and **Pad Margin** (`pad margin`: `screen`, `television`). They act at once, also on the page that is open. 100 % and Screen are the default and change nothing of the picture.
+  The last line of the page is **Theme** (`pad theme`: `wood`, `glass`, `auto`), the [look of the gamepad interface](../ui/console-interface/look.md#the-setting-and-auto).
   The page also holds Walk and Run, Answers Wait and Near Slots, which stood on the page Video. It is there in both rule modes; the original's own lines stay where they were.
 - **`PadLook`** is the choice as the layouts read it: the factor of the text, and the margin: 32 units, or 96 at the sides and 54 above and below. Units are those of 1920 × 1080 and go with the view.
 - **A page names the usual size of a text, never the larger one.** `Measure` of its port takes the usual size and gives the width the text has now. Then one of two holds:

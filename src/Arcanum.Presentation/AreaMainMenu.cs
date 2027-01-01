@@ -220,6 +220,10 @@ public sealed class AreaMainMenu
     /// <summary>ARC-UI-013: the controller's focus in the options window over its controls, then its shown buttons; -1 none.</summary>
     public int OptionsFocus { get; private set; } = -1;
 
+    /// <summary>What the window says: its notice, or why Auto of the line Theme has nothing to follow here.</summary>
+    public string? Told => Notice ?? (Window == AreaMenuWindow.Options && Page == AreaOptionsPage.Gamepad && !OptionsTexts.DeviceTells
+        && Options?.Value(AreaOption.PadTheme) == (int)Arcanum.Input.PadTheme.Auto ? AreaOptionsTexts.AutoUntoldNote : null);
+
     /// <summary>ARC-UI-013: the host's values after it applied a change, or when the window opens.</summary>
     public void SetOptions(AreaGameOptions options) => Options = options ?? throw new ArgumentNullException(nameof(options));
 

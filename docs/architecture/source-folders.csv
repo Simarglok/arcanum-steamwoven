@@ -649,6 +649,7 @@ Godot,SelfTestLists.cs,Diagnostics
 Godot,SpellTargeting.cs,Magic
 Godot,StartupCover.cs,Movies
 Godot,Steamwoven*.cs,Hd
+Godot,SystemTheme.cs,Pad
 Godot,TerminationSignal.cs,Launcher
 Godot,TerrainCameraController.cs,Rendering
 Godot,TerrainCanvas*.cs,Rendering

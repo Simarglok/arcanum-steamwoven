@@ -287,11 +287,20 @@ internal sealed class ViewerPad
         ObservePad(input);
     }
 
+    // Before anything is laid out with it, so that no part of a frame has the colours of the other theme.
+    private void FollowTheme()
+    {
+        if (!PadKitFiles.Follow(Controllers.Settings.Preferences.Theme)) return;
+        _client.MenuThemeChanged();
+        if (_parts.Count > 0) _parts.Fit(PadPicture.Place(_client.ViewSize.X, _client.ViewSize.Y).Scale);
+    }
+
     /// <summary>Once a frame: a device change that stood for the hysteresis shows, and the prompt line follows the device in hand.</summary>
     internal void SyncControllerPrompts()
     {
         var controllers = Controllers;
         controllers.Update(ControllerNow);
+        FollowTheme();
         // The parts are ready before the first press, so taking the pad in hand does not wait for them.
         if (_parts.Count == 0 && ConnectedPads.Ids.Length > 0) _parts.Fit(PadPicture.Place(_client.ViewSize.X, _client.ViewSize.Y).Scale, ahead: true);
         _window.Update(Plays, ControllerNow);
@@ -302,6 +311,8 @@ internal sealed class ViewerPad
         if (_client.Talk is { } talk) talk.StandsBack = Plays && (!talk.IsOpen || Layers.Layers[0] is PadTalkPage);
         if (_pages.Reading is { } document) document.StandsBack = Plays && (!document.IsOpen || Layers.Layers[0] is PadReadingPage { ShowsPicture: false });
         if (controllers.PauseChanged(PadPauseHeld && !_client.WorldMenuPause) is { } paused) _client.RecordPadPause(paused);
+        // A press of this frame may have chosen another one.
+        FollowTheme();
         var text = ShowCanvas() ? string.Empty : LayerPrompts();
         PlacePromptStrip();
         // The fonts are read once a module and only when a strip shows (a start with the mouse in hand reads nothing).

@@ -20,6 +20,9 @@ public enum PadTextSize { Normal, Larger, Largest }
 /// <summary>How far the gamepad interface stays from the edge of the picture: as on a screen that shows all of it, or as on a television that may hide its edge.</summary>
 public enum PadMargin { Screen, Television }
 
+/// <summary>The look of the gamepad interface: brass and dark wood, thin brass on dark glass, or the one of the two that fits the dark mode of the device.</summary>
+public enum PadTheme { Wood, Glass, Auto }
+
 /// <summary>One stick's deadzone and sensitivity as sliders of 0 to 10. The middle is the normal value, each step is 10 %, so an end is half as much or
 /// half as much again (concept §0.7: ±50 %).</summary>
 public sealed record StickTuning(int Deadzone = StickTuning.Middle, int Sensitivity = StickTuning.Middle)
@@ -55,6 +58,7 @@ public sealed record PadPreferences(bool PauseRealTime = true, PadHoldMode Holds
     public PadNearSlots NearSlots { get; init; } = PadNearSlots.Always;
     public PadTextSize TextSize { get; init; } = PadTextSize.Normal;
     public PadMargin Margin { get; init; } = PadMargin.Screen;
+    public PadTheme Theme { get; init; } = PadTheme.Wood;
     public StickTuning LeftStick { get; init; } = StickTuning.Default;
     public StickTuning RightStick { get; init; } = StickTuning.Default;
 
@@ -66,6 +70,7 @@ public sealed record PadPreferences(bool PauseRealTime = true, PadHoldMode Holds
         NearSlots = Enum.IsDefined(NearSlots) ? NearSlots : PadNearSlots.Always,
         TextSize = Enum.IsDefined(TextSize) ? TextSize : PadTextSize.Normal,
         Margin = Enum.IsDefined(Margin) ? Margin : PadMargin.Screen,
+        Theme = Enum.IsDefined(Theme) ? Theme : PadTheme.Wood,
         LeftStick = LeftStick.Validated(),
         RightStick = RightStick.Validated(),
     };

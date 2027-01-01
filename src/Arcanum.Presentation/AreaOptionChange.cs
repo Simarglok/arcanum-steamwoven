@@ -81,6 +81,8 @@ public static class AreaOptionChange
                 return Enum.IsDefined((PadTextSize)value) ? Save(Pads(current, pads => pads with { TextSize = (PadTextSize)value })) : Refused("no such size of the text");
             case AreaOption.PadMargin:
                 return Enum.IsDefined((PadMargin)value) ? Save(Pads(current, pads => pads with { Margin = (PadMargin)value })) : Refused("no such margin");
+            case AreaOption.PadTheme:
+                return Enum.IsDefined((PadTheme)value) ? Save(Pads(current, pads => pads with { Theme = (PadTheme)value })) : Refused("no such theme");
             case AreaOption.LeftDeadzone or AreaOption.LeftSensitivity or AreaOption.RightDeadzone or AreaOption.RightSensitivity:
                 if (value < 0 || value > StickTuning.Max) return OutOfRange;
                 return Save(Pads(current, pads => option switch

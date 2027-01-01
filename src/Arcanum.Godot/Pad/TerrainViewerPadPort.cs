@@ -178,6 +178,8 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
         if (MainMenuOpen) { RenderMainMenu(); if (on) _mainMenuPanel!.LightFocus(); }
     }
 
+    void IViewerPadMenuHost.MenuThemeChanged() { if (_mainMenu is { Window: AreaMenuWindow.Options }) RenderMainMenu(); }
+
     void IViewerPadMenuHost.LightMenuFocus() { if (MainMenuOpen) _mainMenuPanel?.LightFocus(); }
 
     AreaConversationPanel? IViewerPadPort.Talk => _conversationPanel;
