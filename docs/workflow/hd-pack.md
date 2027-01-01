@@ -29,8 +29,8 @@ reopens it, and the build/import tooling ARC-DEV-003 stays deferred ([decision](
    `local/res095/pack-out/<id>/` (ignored by git). `hd_pack.py stage` refuses a target that is not a plain folder under a
    `local/**/pack-out/` path, and wipes (`--fresh`) only a folder that holds a pack manifest. The `<id>` of a new folder carries the task code
    (`interface-maps-ARC-RENDER-3065`; [names](local-data.md#names-of-working-folders-arc-dev-6951)); only `interface-redraw-4x` needs none. The older names in the commands of this page
-   work while their folder exists. The first staging packs of the portraits, the world map and Ashbury left the checkout on 2027-01-01 ([record](local-data.md#what-was-moved));
-   the commands below build them again.
+   work while their folder exists. The first staging packs left `pack-out/` on 2027-01-01 ([record](local-data.md#what-was-moved)): portraits and world map to `local/trash/`, Ashbury to the
+   archive on the owner's external disk. The commands below build them again, Ashbury after a new render of its tiles (`town_render.py`).
 5. **Back up outside `hd-packs`.** The game discovers every folder inside `hd-packs/` as a pack; a backup there is
    a second pack. Backups live in `~/Library/Application Support/Arcanum Steamwoven Game/hd-pack-backups/`.
 6. **One writer at a time.** `apply`, `relayout`, `refresh`, `index`, `fonts-install`, `rollback`, `mirror` and `backups prune --apply` take the lock `hd-packs/.hd-pack.lock` next to

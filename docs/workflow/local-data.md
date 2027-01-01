@@ -266,7 +266,7 @@ normal state for every tool and rule here, and the next move creates it again wi
 
 On 2027-01-01 (ARC-DEV-6985, by the owner's word) 61 old places without a task, 308 trash files without a registry row and the three `registry.jsonl.bak-*` copies (74 997 files, 3.04 GB) went into one archive on the owner's external disk, compared by SHA-256 before the originals were removed, and 7 places (0.25 GB) into `local/trash/`; each of the 68 places has its row in the new `MANIFEST.tsv`, the other 34 on the list of [#6951](https://github.com/Simarglok/arcanum-steamwoven/issues/6951) stay.
 
-`MANIFEST.tsv` holds one row per move with from, to, size, class evidence and date. The moves of this task:
+`MANIFEST.tsv` holds one row per move with from, to, size, class evidence and date. The moves of 2026-12-10:
 
 | Group | What | Count | Size |
 | --- | --- | --- | --- |
