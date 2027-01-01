@@ -297,11 +297,11 @@ public sealed class AreaWorldMap
         return landing;
     }
 
-    /// <summary>A release of the Travel button during a journey stops it as <see cref="Cancel"/> does (WM89, 0x5618B0); null without a journey, when the button starts one.</summary>
+    /// <summary>A release of the Travel button during a journey stops it as <see cref="Cancel"/> does (WM89); null without a journey, when the button starts one.</summary>
     public TravelLocation? StopByTravelButton() => Travelling ? Cancel() : null;
 
     /// <summary>A release of one of the two view buttons during a journey: under <see cref="TravelRuleProfile.ViewButtonsEndJourney"/> it stops the journey as
-    /// <see cref="Cancel"/> does, whichever view is shown (WM63, 0x562B70); null when the journey goes on or none runs.</summary>
+    /// <see cref="Cancel"/> does, whichever view is shown (WM63); null when the journey goes on or none runs.</summary>
     public TravelLocation? StopByViewButton() => Travelling && Rules.ViewButtonsEndJourney ? Cancel() : null;
 
     /// <summary>The window closes (0x560F40): a journey still running, which a teleport out of it leaves without a landing of its own, ends for the followers too. Nothing without a journey.</summary>
