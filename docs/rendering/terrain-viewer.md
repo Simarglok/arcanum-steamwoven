@@ -199,11 +199,12 @@ reason the start opens the stored folder at once. `--launcher` with other viewer
 - **Start-up loading picture (ARC-UI-3501).** Between the Troika logo and movie 8 the game build shows one of the
   installed `art\splash` pictures on the movie screen, in the original's rotation by the `splash` line of `arcanum.cfg`
   (saved when the game closes), exactly while the start-up loading runs under it (ARC-UI-3507: before the logos only the settings, the
-  audio and the content the logos need; the HD pack choice, the world, the menu's art and the first load run once the picture
-  has been drawn; no minimum time, no key ends it); it shows without a movie decoder too and when the start-up
+  audio and the content the logos need; the HD pack choice, the world, the menu's art and the menu run once the picture
+  has been drawn; no minimum time, no key ends it) and until the main menu under it has been drawn whole, also after movie 8 (ARC-UI-7038); it shows without a movie decoder too and when the start-up
   movies are skipped (owner decision 2026-11-28). HD off draws the
   original's 800 × 600 screen with the picture in its play view; HD on draws the pack's 16:9 redraw
-  ([rules and differences](../research/startup-loading-picture.md)). Checked by unit tests and the `movies` smoke stage.
+  ([rules and differences](../research/startup-loading-picture.md)). Checked by unit tests and the smoke stages `movies` and `start-screen`, which looks at
+  every frame drawn from the start to the menu while the work after the movies is slow on purpose.
 - **Separate rendering thread (ARC-RENDER-3420).** The line "Drawing thread" of the page Advanced, Safe by default, stored at once as `separateRenderThread` of the
   `launcher` line (Reset settings turns it off). On, the game draws on the engine's own rendering thread (`--render-thread separate`),
   which the engine calls experimental. The engine reads its thread model only when it starts, so the first process always runs the

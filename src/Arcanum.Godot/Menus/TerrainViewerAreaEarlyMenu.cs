@@ -76,7 +76,7 @@ public partial class TerrainViewerApp
 
     /// <summary>Opens the main menu over the start map's load, right after the load began (the launch's first load only; area mode with
     /// the menu asked for). Does nothing when the load already ended (it failed at once, or a self-test publishes it).</summary>
-    private void OpenEarlyMainMenu()
+    private protected void OpenEarlyMainMenu()
     {
         if (_arguments is not { MainMenu: true, Mode: TerrainViewerMode.Area } arguments || SelfTestBootstrap || _mainMenuShown || _sceneFlow is not null
             || (!_startLoadPending && (_lastLoad is null || _lastLoad.IsCompleted))) return;
@@ -89,11 +89,14 @@ public partial class TerrainViewerApp
         _earlyMenuRecord = new(Time.GetTicksMsec());
         GD.Print($"ARC-DEV-381 early main menu open, the start scene {(_startLoadPending ? "is not loaded yet (ARC-DEV-387)" : "loads behind it")} (ms since start {Time.GetTicksMsec()})");
         // A smoke runs its stages on the published scene, so it takes the player's route to the load: Single Player, New Game.
-        if (_startLoadPending && _nativeSmoke) Callable.From(SmokeOpenNewGameWindow).CallDeferred();
+        if (_startLoadPending && _nativeSmoke && !_smokeHoldsStartLoad) Callable.From(SmokeOpenNewGameWindow).CallDeferred();
         Callable.From(SoakOpenWindow).CallDeferred();
     }
 
-    private void SmokeOpenNewGameWindow()
+    /// <summary>A stage looks at the first menu before any map loads and opens the New Game window itself.</summary>
+    private protected bool _smokeHoldsStartLoad;
+
+    private protected void SmokeOpenNewGameWindow()
     {
         if (_mainMenu is null || !_startLoadPending) return;
         foreach (var message in new[] { 10, 50 })
