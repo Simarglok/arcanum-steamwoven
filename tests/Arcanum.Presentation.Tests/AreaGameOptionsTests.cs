@@ -369,7 +369,14 @@ public sealed class AreaGameOptionsTests
         string[] Shown() => [.. Enumerable.Range(0, 3).Select(value => texts.Value(control, value))];
         CollectionAssert.AreEqual(new[] { "Brass and Wood", "Dark Glass", "Auto" }, Shown());
         texts.DeviceTells = false;
-        CollectionAssert.AreEqual(new[] { "Brass and Wood", "Dark Glass", "Auto (this device does not tell)" }, Shown());
+        CollectionAssert.AreEqual(new[] { "Brass and Wood", "Dark Glass", "Auto (not told)" }, Shown());
+        menu.OptionsTexts = texts;
+        menu.SetOptions(Values);
+        Assert.IsNull(menu.Told, "a chosen theme needs no device");
+        menu.SetOptions(Values with { Controls = AreaOptionChange.Plan(AreaGameSettings.Defaults, AreaOption.PadTheme, 2).Settings!.Controls });
+        Assert.AreEqual(AreaOptionsTexts.AutoUntoldNote, menu.Told);
+        texts.DeviceTells = true;
+        Assert.IsNull(menu.Told);
         Assert.AreEqual(0, Values.Value(AreaOption.PadTheme), "brass and wood is the default");
         foreach (var theme in Enum.GetValues<PadTheme>())
         {

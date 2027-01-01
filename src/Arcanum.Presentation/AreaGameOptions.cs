@@ -435,8 +435,8 @@ public sealed class AreaOptionsTexts
         _original = original; FromGame = fromGame; Detail = detail;
     }
 
-    /// <summary>The value Auto of the line Theme on a device that does not tell whether it is in dark mode.</summary>
-    public const string AutoUntold = "Auto (this device does not tell)";
+    /// <summary>The value Auto of the line Theme on a device that does not tell whether it is in dark mode, as long as its field holds, and what the window says about it below (<see cref="AreaMainMenu.Told"/>).</summary>
+    public const string AutoUntold = "Auto (not told)", AutoUntoldNote = "Theme: this device does not tell whether it is in dark mode, so Auto is Brass and Wood";
 
     /// <summary>The device tells whether it is in dark mode (<see cref="Pad.PadThemeMode.Tells"/>).</summary>
     public bool DeviceTells { get; set; } = true;

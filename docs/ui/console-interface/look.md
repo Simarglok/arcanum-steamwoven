@@ -206,7 +206,7 @@ The page Gamepad of the options has the line **Theme** (`pad theme` in `arcanum.
 - **So Auto is built like this:** the callback only notes that something changed. In the next frame the game asks `is_dark_mode` and changes the theme when the answer differs. It asks again when the window gets the focus,
   so a missed call heals itself. `PadThemeMode` holds this rule without Godot, `SystemTheme` is the system behind it, and `ViewerEngineTeardown` takes the callback back before the quit.
 - **A change of the theme** waits for the parts of the other one, so the next frame is whole: parts and inks change together.
-- **Where the system tells nothing** (`is_dark_mode_supported` is false), Auto is the main theme, and the line in the options says so: "Auto (this device does not tell)".
+- **Where the system tells nothing** (`is_dark_mode_supported` is false), Auto is the main theme, and the options say so: the line has "Auto (not told)", and the box below it the whole sentence.
 - Auto follows the device alone, not the hour of the game or of the clock.
 
 ### What comes from the mouse kit, and what does not
@@ -235,8 +235,9 @@ Thirty-five parts each, on the same places. All seven screens (calm play, a roun
 | **Brass and dark wood** | A well-made instrument case: walnut boards, brass mouldings with screwed corners, engraved plates, filament lamps. Nearest to the world of the game and to its mouse interface | A bright brass plate with dark engraved letters, in a frame of its own |
 | **Thin brass on dark glass** | Old drawn glass with low waves, thin brass wire, small volutes in the corners. Everything that shines is turned low | Blue glass with a gas light turned low behind it and light letters, in a brighter blue frame. Under a thing the glass stays dark and only its rim glows, so a dark dagger is not lost |
 
-**Gold and blue are accents, not the theme** (owner, 2027-01-01). Wood has gold, dark glass has blue (`#8ecbf0`, in focus `#d9eefa`, letters on the buttons `#a9d8f5`), and both only for the focus with its frame, what is chosen,
-the signs of the buttons, the one who acts, and the rings and the plan on the ground. Titles, headings, names and numbers that are only read are cream, lists cream and grey, frames brass. What has a colour of its own in the game keeps it in both themes: health, fatigue, lamps.
+**Gold and blue are accents, not the theme** (owner, 2027-01-01). Wood has gold (`#f2d28a`, bright `#ffe9b3`), dark glass has blue (`#8ecbf0`, bright `#d9eefa`, letters on the buttons `#a9d8f5`), and both only for the focus with its frame, what is chosen,
+the signs of the buttons, the one who acts, and the rings and the plan on the ground. In both themes alike words, numbers, names and headings are cream (`#f8ebcf`), second texts grey (`#beb8a7`), frames brass, health red (`#fe1a1a`) and fatigue blue (`#211dfe`).
+The lamps have the colours of the game in both themes. The roles come from round 5 of the fight's prototype ([#7030](https://github.com/Simarglok/arcanum-steamwoven/issues/7030)).
 
 **In both:** light from the upper left. The line of a talk lies over the heads on a soft dark ground, with the name of the speaker in cream; the answers lie on one
 half-transparent band, and the chosen one has the accent colour and a thin mark at the left. What is off has dull signs and broken lines.
@@ -248,38 +249,38 @@ The demands are those of the [rules](rules.md#contrast): 4.5, for talk and books
 
 | Text | Asked | Wood | Glass |
 | --- | ---: | ---: | ---: |
-| Text on the page | 4.5 | 10.4 | 10.8 |
-| Second text on the page | 4.5 | 6.9 | 7.7 |
-| Heading on the page | 4.5 | 10.8 | 12.7 |
-| Title in a panel | 4.5 | 13.7 | 12.3 |
-| Book text in a panel | 7 | 13.2 | 10.5 |
-| Second text in a panel | 4.5 | 8.8 | 7.5 |
-| Row | 4.5 | 12.9 | 9.7 |
-| Second text in a row | 4.5 | 8.7 | 6.9 |
+| Text on the page | 4.5 | 10.8 | 15.1 |
+| Second text on the page | 4.5 | 6.4 | 9.0 |
+| Heading on the page | 4.5 | 10.8 | 15.1 |
+| Title in a panel | 4.5 | 13.7 | 14.6 |
+| Book text in a panel | 7 | 13.7 | 14.6 |
+| Second text in a panel | 4.5 | 8.2 | 8.7 |
+| Row | 4.5 | 13.4 | 13.5 |
+| Second text in a row | 4.5 | 8.0 | 8.1 |
 | Row that is off | 3 | 5.1 | 4.9 |
 | Row in focus | 4.5 | 6.8 | 6.9 |
 | Off and in focus | 3 | 3.5 | 5.4 |
-| Chosen tab | 4.5 | 7.5 | 8.8 |
+| Chosen tab | 4.5 | 7.6 | 8.8 |
 | Blue quest | 7 | 9.8 | 8.0 |
 | Green quest | 4.5 | 9.4 | 7.2 |
 | Red quest | 4.5 | 8.4 | 6.1 |
-| HUD plate | 4.5 | 13.1 | 7.7 |
-| Second text on a plate | 4.5 | 8.8 | 5.5 |
+| HUD plate | 4.5 | 13.6 | 10.8 |
+| Second text on a plate | 4.5 | 8.1 | 6.5 |
 | Plate that is off | 3 | 5.6 | 3.5 |
-| Menu over the world | 4.5 | 14.7 | 6.8 |
+| Menu over the world | 4.5 | 15.2 | 9.6 |
 | Menu row that is off | 3 | 6.0 | 3.5 |
-| Prompt | 4.5 | 13.1 | 7.5 |
-| Sign of a button | 4.5 | 5.2 | 11.8 |
+| Prompt | 4.5 | 13.6 | 10.5 |
+| Sign of a button | 4.5 | 5.3 | 11.8 |
 | Sign that is off | 3 | 5.6 | 6.3 |
-| Line of a talk | 7 | 9.2 | 7.8 |
-| Name of the speaker | 4.5 | 10.4 | 10.1 |
-| Answer | 7 | 10.1 | 9.2 |
+| Line of a talk | 7 | 9.6 | 10.9 |
+| Name of the speaker | 4.5 | 10.4 | 11.9 |
+| Answer | 7 | 10.4 | 12.9 |
 | Answer that is off | 3 | 4.2 | 4.2 |
 | Off and in focus, answer | 3 | 5.1 | 4.7 |
 | Count of a thing that does not fit | 3 | 5.0 | 4.1 |
-| Name over a thing | 4.5 | 8.1 | 6.5 |
-| Count on a thing | 4.5 | 12.4 | 10.6 |
-| Chosen answer | 7 | 7.4 | 10.0 |
+| Name over a thing | 4.5 | 7.5 | 7.6 |
+| Count on a thing | 4.5 | 12.4 | 12.6 |
+| Chosen answer | 7 | 7.9 | 10.0 |
 
 The smallest text is 22 units high, which is 14.7 pixels at 1280 × 800. Rows have 24, the talk 26, the pages of books 28, titles 34. Texts, signs and prompts stay inside the safe area of a television.
 The experience strip holds no text and ends 34 from the lower edge; the television margin of the game is 54 (`PadLook.Edge`), so there it has to move up ([#7018](https://github.com/Simarglok/arcanum-steamwoven/issues/7018)).
@@ -299,9 +300,9 @@ What makes the second theme one for a dark room. Relative luminance in hundredth
 | Lit lamp of a point | 40.5 | 25.1 |
 | Sign of a button | 35.2 | 2.0 |
 | Mark of the chosen answer | 25.9 | 32.9 |
-| Text, its ink | 80.6 | 58.5 |
-| Title, its ink | 83.9 | 69.8 |
-| Heading, its ink | 83.9 | 69.8 |
+| Text, its ink | 83.9 | 83.9 |
+| Title, its ink | 83.9 | 83.9 |
+| Heading, its ink | 83.9 | 83.9 |
 | Text in focus, its ink | 0.6 | 82.8 |
 
 | Whole screen | Wood, mean | Wood, pixels over 40 | Glass, mean | Glass, pixels over 40 |
