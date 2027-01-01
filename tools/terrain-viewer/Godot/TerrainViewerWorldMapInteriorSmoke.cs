@@ -75,11 +75,14 @@ public partial class ViewerToolsApp
     /// <summary>The points of a route left on the start map go here too (WM98): by the right release in the map view, by Delete in the continent view.</summary>
     private async Task KeptRoutePointsGoAsync(GameSessionOwner session, AreaWorldMapData data, WorldMapPixel place, Action<bool, string> require)
     {
-        var start = WorldTravelGeometry.Sector(data.TravelAreas[1].Location);
-        var left = new AreaWorldMap(data, session, WorldTravelGeometry.Centre(start));
-        // Points the walk can reach, near the middle of the view that opens here.
-        foreach (var (x, y) in new[] { (-60, -40), (60, -40), (60, 40), (-60, 40), (0, -60), (0, 60), (-90, 0), (90, 0) })
-            if (left.Waypoints.Count < 3) left.AddWaypoint(new(place.X + x, place.Y + y));
+        // Points the walk can reach, near the middle of the view that opens here, from a place beside the area.
+        (int X, int Y)[] around = [(-60, -40), (60, -40), (60, 40), (-60, 40), (0, -60), (0, 60), (-90, 0), (90, 0)];
+        var left = around.Select(from =>
+        {
+            var map = new AreaWorldMap(data, session, WorldTravelGeometry.Location(new(place.X + from.X, place.Y + from.Y), data.Width));
+            foreach (var (x, y) in around) if (map.Waypoints.Count < 3) map.AddWaypoint(new(place.X + x, place.Y + y));
+            return map;
+        }).MaxBy(map => map.Waypoints.Count)!;
         require(left.Waypoints.Count == 3, $"a route of three points was planned ({left.Waypoints.Count})");
         _keptWorldRoute.Leave(left);
         InventoryKey(Key.W);
