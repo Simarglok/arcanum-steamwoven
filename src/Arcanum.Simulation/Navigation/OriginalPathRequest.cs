@@ -22,10 +22,14 @@ public interface IOriginalPathMap
     OriginalPathTraversal Traverse(CellCoord from, int rotation);
     int EnterCost(CellCoord to);
     bool DestinationOpen(CellCoord to);
+    /// <summary>The request's flag 0x200 (ledger LR9): the mover keeps to the dark, so the straight attempt is left out and the search asks <see cref="Light"/>.</summary>
+    bool KeepsToDark => false;
+    /// <summary>The light level of a tile, asked only when <see cref="KeepsToDark"/>.</summary>
+    int Light(CellCoord cell) => 0;
 }
 
 /// <summary>How a request ended: found by the direct attempt or the search, or why it found nothing.</summary>
-public enum OriginalPathEnd { Same, Gate, Direct, Search, SearchOutOfRange, SearchExhausted, SearchPruned, BufferFull }
+public enum OriginalPathEnd { Same, Gate, Direct, Search, SearchOutOfRange, SearchExhausted, SearchPruned }
 
 /// <summary>
 /// The result of one path request (ARC-WORLD-073): the count it returns (<see cref="Result"/>, capped at
@@ -45,7 +49,8 @@ public sealed record OriginalPath(int Result, int Partial, IReadOnlyList<int> Ro
 /// </summary>
 public static class OriginalPathRequest
 {
-    public const int DirectLimit = 32, Window = 64, ResultCap = 8, BufferRotations = 200, BaseCost = 10, TrapCost = 90, FireCost = 80, WindowCost = 50, TurnCost = 1;
+    public const int DirectLimit = 32, Window = 64, ResultCap = 8, BufferRotations = 200, BaseCost = 10, TrapCost = 90, FireCost = 80, WindowCost = 50, TurnCost = 1,
+        LightStep = 20, BrighterCost = 40, DarkerCost = -6;
     private static readonly (int X, int Y)[] Offsets = [(-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1)];
 
     /// <summary>The neighbour of a tile in rotation 0..7, any other value the tile itself (0x4B8FF0's table), before the map's bounds.</summary>
@@ -54,6 +59,9 @@ public static class OriginalPathRequest
 
     /// <summary>0x4B8D50: the rotation from one tile toward another (<see cref="Combat.LineOfFireRules.Rotation"/>).</summary>
     public static int Rotation(CellCoord a, CellCoord b) => Combat.LineOfFireRules.Rotation(a, b);
+
+    /// <summary>What the light adds to a step of a mover that keeps to the dark: <see cref="BrighterCost"/> onto a tile more than <see cref="LightStep"/> brighter than the one left, <see cref="DarkerCost"/> onto one more than that darker, else nothing.</summary>
+    public static int LightCost(int from, int to) => to - from > LightStep ? BrighterCost : from - to > LightStep ? DarkerCost : 0;
 
     /// <summary>One request from <paramref name="from"/> to <paramref name="to"/> with the search's <paramref name="budget"/>
     /// (1..<see cref="BufferRotations"/>; the drop asks 200, a walk <c>min(4 × distance + 5, 200)</c>, LR2). With
@@ -67,7 +75,8 @@ public static class OriginalPathRequest
         var rotations = new int[BufferRotations];
         if (from == to) return new(0, 0, rotations, 0, OriginalPathEnd.Same, false, 0);
         if (!intoGoal && !map.DestinationOpen(to)) return new(0, 0, rotations, 0, OriginalPathEnd.Gate, false, 0);
-        var direct = Direct(map, from, to, rotations, intoGoal, out var partial);
+        var partial = 0;
+        var direct = map.KeepsToDark ? 0 : Direct(map, from, to, rotations, intoGoal, out partial);
         if (direct > 0) return new(Math.Min(direct, ResultCap), partial, rotations, direct, OriginalPathEnd.Direct, false, 0);
         var search = Search(map, from, to, budget, rotations, intoGoal);
         return new(Math.Min(search.Length, ResultCap), partial, rotations, search.Length, search.End, search.WindowEdge, search.Expansions);
@@ -141,7 +150,8 @@ public static class OriginalPathRequest
             budget, null, intoGoal);
         if (found.Path is not { } path)
             return new(0, found.Pruned ? OriginalPathEnd.SearchPruned : OriginalPathEnd.SearchExhausted, found.WindowEdge, found.Expansions);
-        if (path.Count > BufferRotations) return new(0, OriginalPathEnd.BufferFull, found.WindowEdge, found.Expansions);
+        // Steps into the dark cost less than 10, so a route within the budget's cost can have more steps than the budget, which the original refuses.
+        if (path.Count > budget) return new(0, OriginalPathEnd.SearchPruned, found.WindowEdge, found.Expansions);
         for (var i = 0; i < path.Count; i++) rotations[i] = path[i];
         // With flag 0x1 the route's length less the step onto the goal (0x420089).
         return new(intoGoal ? path.Count - 1 : path.Count, OriginalPathEnd.Search, found.WindowEdge, found.Expansions);
@@ -154,7 +164,7 @@ public static class OriginalPathRequest
 /// the first in row-major order on a tie; the target ends it. Its neighbours in rotation order: off the map, outside the area or dropped,
 /// skipped; a blocked tile is dropped; a refused step is skipped, and a cardinal one refused by an object other than a wall or portal (or
 /// an unknown blocker the map names, type ≥ 2) drops the tile; a step costs the map's entry cost (10, 90 onto an avoided trap, 80 more onto an avoided fire), + 50 across
-/// a window piece, + 1 when it turns from the step before; a cheaper cost opens or reopens a tile. With a budget, a tile whose estimate
+/// a window piece, + the light's part for a mover that keeps to the dark (<see cref="OriginalPathRequest.LightCost"/>), + 1 when it turns from the step before; a cheaper cost opens or reopens a tile. With a budget, a tile whose estimate
 /// over 10 exceeds it is dropped when it is opened (the linear scan drops it before any later expansion); with an expansion limit the
 /// search ends when it is reached. A priority queue keyed by (estimate, row, column) takes the tile the original's scan takes.
 /// </summary>
@@ -202,6 +212,7 @@ internal static class BestFirst
                 }
                 var step = (long)map.EnterCost(n);
                 if (traversal.Window) step += OriginalPathRequest.WindowCost;
+                if (map.KeepsToDark) step += OriginalPathRequest.LightCost(map.Light(cur), map.Light(n));
                 var next = c + step;
                 if (parents.TryGetValue(cur, out var entered) && entered.Rotation != rotation) next += OriginalPathRequest.TurnCost;
                 var known = cost.TryGetValue(n, out var v) ? v : 0;

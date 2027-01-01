@@ -460,7 +460,7 @@ public sealed class AreaCompanionGroup
                 // ARC-WORLD-5468: and with its own body's stride; a body that does not answer keeps the group's timing.
                 BodyTiming = timing is null ? null : () => group!.TimingOf?.Invoke(template.Entity, template.Speaker.Row) ?? timing };
             var source = new AreaRouteSource(steps, chart, Planning, Passages, crittersPass: Passes, dead: key => group!.Dead?.Invoke(key) == true,
-                knownTraps: () => group!.KnownTraps?.Invoke(), fires: () => group!.Fires?.Invoke(template.Entity));
+                knownTraps: () => group!.KnownTraps?.Invoke(), fires: () => group!.Fires?.Invoke(template.Entity), light: () => group!.WayLight?.Invoke(template.Entity));
             var companion = new AreaCompanion(template, grid, new CompanionFollower(source, segmentEndCritterCheck: () => group!._segmentEndCritter));
             // ARC-RENDER-5384: the offset recorded for it; one without a record (never moved, or a save from before schema 113) has its map data's.
             companion.Rest = session.QueryNpcOffset(entity) ?? companion.MapOffset;
@@ -499,6 +499,8 @@ public sealed class AreaCompanionGroup
 
     /// <summary>The burning chart cells a follower (its session entity) keeps out of (<see cref="AreaPcOverlay.Fires"/>), read by each plan. Null: none.</summary>
     public Func<string, IReadOnlySet<CellCoord>?>? Fires { get; set; }
+    /// <summary>The light of the chart's cells for a follower that keeps to the dark (<see cref="AreaPcOverlay.WayLight"/>), read by each plan. Null: none does.</summary>
+    public Func<string, Func<CellCoord, int>?>? WayLight { get; set; }
 
     /// <summary>ARC-AI-4169: the live passage of the shown map's doors and windows as the follower (its session entity) asks it; null, or a null answer, keeps their T0 rules.</summary>
     public Func<string, IReadOnlyDictionary<AreaObjectKey, AreaPortalPassage>?>? Passages { get; set; }

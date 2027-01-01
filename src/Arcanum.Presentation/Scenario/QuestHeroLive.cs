@@ -78,7 +78,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     /// <summary>In combat mode, and so in a round, the hero's walk goes round living critters, as the viewer's RouteSourceFor plans it.</summary>
     internal bool InCombatMode => _session.QueryHero() is not null && _session.QueryCombatMode(SessionCombatant.Hero);
 
-    private AreaRouteSource Source(AreaGridSession grid) => new(grid.Snapshot, grid.Chart, grid.Occupancy, () => grid.Portals?.Invoke(), () => !InCombatMode, _critterDead, grid.KnownTraps, grid.Fires);
+    private AreaRouteSource Source(AreaGridSession grid) => new(grid.Snapshot, grid.Chart, grid.Occupancy, () => grid.Portals?.Invoke(), () => !InCombatMode, _critterDead, grid.KnownTraps, grid.Fires, light: grid.Light);
 
     private RouteFollower Route()
     {
@@ -86,7 +86,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
         var grid = Grid;
         return _route = new RouteFollower(Source(grid), corridorLimits: new RouteCorridorLimits(), corridorAllowed: () => _session.Rules.Navigation.FarClickDoesNotMove != true, straightRetry: true,
             segmentEndCritterEndsWalk: () => _session.Rules.Navigation.SegmentEndCritterEndsWalk == true, replanOnDenial: true,
-            refusedStepEndsWalk: () => _session.Rules.Navigation.RefusedStepEndsWalk == true && Runs.Approaching != true) { Held = () => StepsHeld, WaitsBefore = (cell, way) => Adapter.WaitsAtDoor(cell, way), EndsWalk = (cell, _) => Adapter.RouteEnds(cell), NewPieceOn = (from, direction) => AreaOccupancyRules.PieceHolds(grid.Occupancy?.Invoke()?.Pieces, from, direction) };
+            refusedStepEndsWalk: () => _session.Rules.Navigation.RefusedStepEndsWalk == true && Runs.Approaching != true) { NoStraightWhenHidden = () => !StickHeld && _session.Rules.Navigation.HiddenWalkerHasNoStraightLine, Held = () => StepsHeld, WaitsBefore = (cell, way) => Adapter.WaitsAtDoor(cell, way), EndsWalk = (cell, _) => Adapter.RouteEnds(cell), NewPieceOn = (from, direction) => AreaOccupancyRules.PieceHolds(grid.Occupancy?.Invoke()?.Pieces, from, direction) };
     }
 
     /// <summary>One frame of the hero's body, as the viewer's world frame spends it: the route drives the grid actor to the frame's time, and the committed cell is written as the hero's location.</summary>

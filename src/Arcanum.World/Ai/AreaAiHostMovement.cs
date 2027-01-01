@@ -165,7 +165,7 @@ public sealed partial class AreaAiHost
     }
 
     private AreaRouteSource RouteSource(string id, AiPathRequest request, bool passes, WindowPlan windows = default) =>
-        new(Steps, _scene.Chart, OccupancyOnce(id, request.Target, windows.RoundWindows), PassagesFor(id), crittersPass: () => passes, dead: DeadRecord, knownTraps: () => KnownTrapCells(id), fires: () => _scene.Shared.Fires(id), refused: windows.RoundFires ? _scene.Shared.Fires(id) : null);
+        new(Steps, _scene.Chart, OccupancyOnce(id, request.Target, windows.RoundWindows), PassagesFor(id), crittersPass: () => passes, dead: DeadRecord, knownTraps: () => KnownTrapCells(id), fires: () => _scene.Shared.Fires(id), refused: windows.RoundFires ? _scene.Shared.Fires(id) : null, light: () => _scene.Shared.WayLight(id));
 
     private AiPath? PlanFrom(string id, AiPathRequest request, CellCoord from, CellCoord to, bool passes, bool asksPassing)
     {
@@ -206,7 +206,7 @@ public sealed partial class AreaAiHost
             case AiPathKind.Near:
                 return NearRoute.Plan(source, ToChart(from), ToChart(to), new(request.Range, StepsAside(request.Target), request.NearOccupied, windows.OntoTarget), _session.Rules.Navigation.FollowRunEndsBesideLeader) is { } near
                     ? new([.. near.Select(ToWorld)]) : null;
-            case AiPathKind.Escape when request.Straight: return Straight(from, to);
+            case AiPathKind.Escape when request.Straight: return source.Light is not null && _session.Rules.Navigation.HiddenWalkerHasNoStraightLine ? null : Straight(from, to);
             case AiPathKind.ToTile when request.StopsShort: plan = RoutePlanner.PlanApproach(source, ToChart(from), ToChart(to)); break;
             default: plan = RoutePlanner.Plan(source, ToChart(from), ToChart(to)); break;
         }
@@ -223,7 +223,7 @@ public sealed partial class AreaAiHost
     public const long FarWalkRetryMs = 30_000;
 
     // ARC-SCRIPT-4165: the far searches that found nothing (not saved: a rebuilt or rebound host asks again), and whether one met a window its walk goes round (AreaRouteSource.MetWindow).
-    private readonly Dictionary<(string Id, bool Passes, WindowPlan Windows), (CellCoord From, CellCoord To, IReadOnlySet<CellCoord>? Traps, IReadOnlySet<CellCoord>? Fires, long Until, bool MetWindow)> _noFarWalk = [];
+    private readonly Dictionary<(string Id, bool Passes, WindowPlan Windows), (CellCoord From, CellCoord To, IReadOnlySet<CellCoord>? Traps, IReadOnlySet<CellCoord>? Fires, bool Dark, long Until, bool MetWindow)> _noFarWalk = [];
     private IReadOnlySet<CellCoord>? _noFarWalkPieces;
 
     /// <summary>How many corridor searches the far walk made since the host was built.</summary>
@@ -239,15 +239,15 @@ public sealed partial class AreaAiHost
         // ARC-MAGIC-5460: a wall that came or went changes what a search finds.
         if (Pieces() is var pieces && !ReferenceEquals(pieces, _noFarWalkPieces)) { _noFarWalk.Clear(); _noFarWalkPieces = pieces; }
         // ARC-WORLD-5470: and so may a trap the walker came to know or that is gone, or a fire that began or ended (the search is bounded).
-        var (traps, fires) = (source.KnownTraps, source.Fires);
-        if (_noFarWalk.TryGetValue((id, passes, windows), out var failed) && failed.From == from && failed.To == to && ReferenceEquals(failed.Traps, traps) && ReferenceEquals(failed.Fires, fires) && _nowMs < failed.Until)
+        var (traps, fires, dark) = (source.KnownTraps, source.Fires, source.Light is not null);
+        if (_noFarWalk.TryGetValue((id, passes, windows), out var failed) && failed.From == from && failed.To == to && ReferenceEquals(failed.Traps, traps) && ReferenceEquals(failed.Fires, fires) && failed.Dark == dark && _nowMs < failed.Until)
         {
             if (failed.MetWindow) source.NoteWindow();
             return null;
         }
         FarWalkSearches++;
         var plan = RouteCorridor.FarWalk(source, ToChart(from), ToChart(to), nearToo: windows.RoundFires);
-        if (plan is null) _noFarWalk[(id, passes, windows)] = (from, to, traps, fires, _nowMs + FarWalkRetryMs, source.MetWindow);
+        if (plan is null) _noFarWalk[(id, passes, windows)] = (from, to, traps, fires, dark, _nowMs + FarWalkRetryMs, source.MetWindow);
         else _noFarWalk.Remove((id, passes, windows));
         return plan;
     }

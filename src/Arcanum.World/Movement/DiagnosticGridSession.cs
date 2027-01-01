@@ -154,6 +154,8 @@ public sealed class AreaGridSession : IGridSession
     public Func<IReadOnlySet<CellCoord>?>? KnownTraps { get; set; }
     /// <summary>The burning chart cells this session's actor keeps out of, for the routes planned for it (<see cref="AreaRouteSource.Fires"/>); no step reads it. Null: none.</summary>
     public Func<IReadOnlySet<CellCoord>?>? Fires { get; set; }
+    /// <summary>The light of the chart's cells while this session's actor keeps to the dark, for the routes planned for it (<see cref="AreaRouteSource.Light"/>). Null, or a null answer: it does not.</summary>
+    public Func<Func<CellCoord, int>?>? Light { get; set; }
     /// <summary>ARC-WORLD-051: the runtime passage of the map's doors and windows (read at every assessment); null keeps
     /// their T0 rules.</summary>
     public Func<IReadOnlyDictionary<Arcanum.Data.Area.AreaObjectKey, AreaPortalPassage>?>? Portals { get; set; }

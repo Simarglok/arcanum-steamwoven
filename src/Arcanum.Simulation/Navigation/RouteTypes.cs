@@ -38,6 +38,10 @@ public interface IRouteStepSource
     /// straight attempt, and is never refused. Null: nothing burns, or the walker does not mind fire. An unchanged set keeps its instance. A wrapping source must forward it.</summary>
     IReadOnlySet<CellCoord>? Fires => null;
 
+    /// <summary>The light level (0..255) of a cell for a walker that keeps to the dark (<see cref="Skills.StealthRules.KeepsToDark"/>, ledger LR9), taken once per plan and then asked at most once per cell: no straight attempt is made, and
+    /// the search prices a step by the light (<see cref="OriginalPathRequest.LightCost"/>). Null: the light does not matter to this walker. A wrapping source must forward it.</summary>
+    Func<CellCoord, int>? Light => null;
+
     /// <summary>ARC-WORLD-073 (ledger LR5, 0x427110): whether the cell this step enters holds a living PC or NPC (the dead skipped),
     /// asked before a segment's last step. Default no.</summary>
     bool StepEntersCritter(CellCoord from, NeighborDirection direction) => false;

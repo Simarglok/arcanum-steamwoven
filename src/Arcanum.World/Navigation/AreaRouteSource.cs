@@ -20,13 +20,17 @@ namespace Arcanum.World;
 public sealed class AreaRouteSource(AreaStepSnapshot snapshot, AreaChart? chart = null, Func<AreaOccupancy?>? occupancy = null,
     Func<IReadOnlyDictionary<Arcanum.Data.Area.AreaObjectKey, AreaPortalPassage>?>? portals = null, Func<bool>? crittersPass = null,
     Func<Arcanum.Data.Area.AreaObjectKey, bool>? dead = null, Func<IReadOnlySet<CellCoord>?>? knownTraps = null,
-    Func<IReadOnlySet<CellCoord>?>? fires = null, IReadOnlySet<CellCoord>? refused = null) : IRouteStepSource
+    Func<IReadOnlySet<CellCoord>?>? fires = null, IReadOnlySet<CellCoord>? refused = null,
+    Func<Func<CellCoord, int>?>? light = null) : IRouteStepSource
 {
     /// <summary>ARC-WORLD-5470: the chart cells whose trap this walker knows (<see cref="AreaTrapCells"/>), as they are when a plan starts.</summary>
     public IReadOnlySet<CellCoord>? KnownTraps => knownTraps?.Invoke();
 
     /// <summary>The chart cells with burning scenery this walker keeps out of (<see cref="AreaBurningTiles"/>), as they are when a plan starts.</summary>
     public IReadOnlySet<CellCoord>? Fires => fires?.Invoke();
+
+    /// <summary>The light of the chart's cells for a walker that keeps to the dark (<see cref="AreaPcOverlay.WayLight"/>), as it is when a plan starts.</summary>
+    public Func<CellCoord, int>? Light => light?.Invoke();
 
     public AreaStepSnapshot Snapshot { get; } = snapshot ?? throw new ArgumentNullException(nameof(snapshot));
     public AreaChart Chart { get; } = chart ?? AreaChart.Exterior;

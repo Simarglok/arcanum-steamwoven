@@ -213,6 +213,8 @@ public sealed record AreaAiSharedPorts
     public required Func<AreaTrapCells> KnownTraps { get; init; }
     /// <summary>The burning chart cells a walker keeps out of (<see cref="AreaPcOverlay.Fires"/>), read by each plan; null: none.</summary>
     public required Func<string, IReadOnlySet<CellCoord>?> Fires { get; init; }
+    /// <summary>The light of the chart's cells for a walker that keeps to the dark (<see cref="AreaPcOverlay.WayLight"/>), read by each plan; null for any other.</summary>
+    public required Func<string, Func<CellCoord, int>?> WayLight { get; init; }
     /// <summary>The AI parameter table; null (the module has none that reads): every NPC reads row values 0 (the original's out-of-table read is refused as data).</summary>
     public required AiParameterTable? Parameters { get; init; }
     /// <summary>The per-gait step durations; null (the hero's own grid has no timing): <see cref="DiagnosticGridSession.LiveDuration"/>.</summary>

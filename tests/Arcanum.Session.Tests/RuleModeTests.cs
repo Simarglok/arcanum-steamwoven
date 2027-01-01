@@ -122,6 +122,9 @@ public sealed class RuleModeTests
         // The repeats of a held button use a thing whose trap was just noticed under Original only (R6823-1).
         Assert.IsTrue(GameRules.Original.Navigation.HeldPressSpringsNoticedTrap);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.HeldPressSpringsNoticedTrap);
+        // A hidden walker without prowling training gets no straight line under Original only (R6995-3).
+        Assert.IsTrue(GameRules.Original.Navigation.HiddenWalkerHasNoStraightLine);
+        Assert.IsFalse(GameRules.Steamwoven.Navigation.HiddenWalkerHasNoStraightLine);
         // The second leaf of a double door on a step (R6808-3).
         Assert.IsTrue(GameRules.Original.Navigation.OtherLeafStaysShut);
         Assert.IsFalse(GameRules.Steamwoven.Navigation.OtherLeafStaysShut);
