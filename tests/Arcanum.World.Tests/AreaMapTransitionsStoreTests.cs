@@ -184,6 +184,22 @@ public sealed class AreaMapTransitionsStoreTests
         Assert.IsTrue(Path.IsPathRooted(path));
     }
 
+    // ARC-DEV-7039: on Linux the map cache lies in the user folder Godot gives the packaged game, whatever XDG_DATA_HOME says.
+    [TestMethod]
+    public void On_linux_the_device_folder_follows_the_xdg_rule()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        var named = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+        try
+        {
+            Environment.SetEnvironmentVariable("XDG_DATA_HOME", "/not/there/yet");
+            Assert.AreEqual("/not/there/yet/Arcanum Steamwoven Game/map-cache", AreaMapTransitionsStore.DeviceFolder());
+            Environment.SetEnvironmentVariable("XDG_DATA_HOME", null);
+            StringAssert.EndsWith(AreaMapTransitionsStore.DeviceFolder(), "/.local/share/Arcanum Steamwoven Game/map-cache");
+        }
+        finally { Environment.SetEnvironmentVariable("XDG_DATA_HOME", named); }
+    }
+
     // ARC-DEV-3856: a candidate package names its own folder, so the player's stays untouched; the caller's variable still wins.
     [TestMethod]
     public void A_host_with_its_own_folder_does_not_use_the_device_folder()

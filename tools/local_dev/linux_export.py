@@ -1,0 +1,57 @@
+"""ARC-DEV-7039: builds the Linux package on GitHub's Linux machine with package.py itself, for linux_start.py.
+
+    python3 -B tools/local_dev/linux_export.py
+
+The step before it (.github/workflows/daily.yml) has fetched Godot and its export templates into RUNNER_TEMP and checked their hashes. The
+package is that of the checked-out commit, made as `./arcanum package linux` makes it on the Mac; it goes into artifacts/linux-export.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import shutil
+import sys
+import zipfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.local_dev import package  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
+OUTPUT = ROOT / "artifacts" / "linux-export"
+ARCHIVE = OUTPUT / package.LINUX.folder / package.LINUX.installed
+GODOT = "Godot_v4.7.2-stable_mono_linux.x86_64"
+
+
+def templates_wanted(names: list[str]) -> list[str]:
+    """The files of the template archive an x86-64 Linux export reads; the archive holds every system's."""
+    return [name for name in names if name == "templates/version.txt" or name.startswith("templates/linux_") and name.endswith(".x86_64")]
+
+
+def unpack(temp: Path, templates: Path) -> Path:
+    """Godot and the templates where Godot looks for them; the path of Godot."""
+    with zipfile.ZipFile(temp / "godot.zip") as archive:
+        archive.extractall(temp / "godot")
+    with zipfile.ZipFile(temp / "templates.zip") as archive:
+        archive.extractall(temp / "templates", templates_wanted(archive.namelist()))
+    source = temp / "templates" / "templates"
+    version = (source / "version.txt").read_text(encoding="utf-8").strip()
+    shutil.copytree(source, templates / version, dirs_exist_ok=True)
+    godot = next((temp / "godot").glob(f"*/{GODOT}"))
+    godot.chmod(0o755)
+    return godot
+
+
+def main() -> int:
+    if sys.platform != "linux" or "RUNNER_TEMP" not in os.environ:
+        print("linux_export: FAIL it runs only on GitHub's Linux machine; the Mac builds with ./arcanum package linux", file=sys.stderr)
+        return 2
+    package.GODOT = unpack(Path(os.environ["RUNNER_TEMP"]), Path.home() / ".local" / "share" / "godot" / "export_templates")
+    code = package.main(["linux", "--ref", "HEAD", "--no-fetch", "--output", str(OUTPUT)])
+    if code == 0 and not ARCHIVE.is_file():
+        raise SystemExit("linux_export: FAIL the builder ended without an error and without an archive")
+    print(f"linux_export: {'PASS' if code == 0 else 'FAIL'}")
+    return code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

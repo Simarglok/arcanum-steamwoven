@@ -60,9 +60,9 @@ PLACES: dict[str, tuple[str, ...]] = {
         "tools.research.audio_resource_probe_tests",
         "tools.terrain-viewer.Godot.tools.test_hostfxr_validate",
     ) + _in("local_dev", """
-    apt_install area_full_comparator area_metadata area_runner area_validation bar_windows clean_dev copy_hang_reports crash_report daily data_checks data_report entity_lookup_census ffmpeg_build focus_guard follow_main
+    apt_install area_full_comparator area_metadata area_runner area_validation bar_windows clean_dev copy_hang_reports crash_report daily data_checks data_report elf_file entity_lookup_census ffmpeg_build focus_guard follow_main
     foreign_kill_guard gamepad_export_gates gamepad_matrix_authority git_env github_compare github_tests godot_uids grid_authority grid_dev human_dev
-    il_compare kit_copies_tidy launcher_bytecode local_audit local_dev log_watchdog markdown_reads memory_state merge_turn merge_turn_order move_sources notices owner_checks perf_correlate port_report protected_data qa release render007_dev sdk session_trace smoke smoke_history
+    il_compare kit_copies_tidy launcher_bytecode linux_package local_audit local_dev log_watchdog markdown_reads memory_state merge_turn merge_turn_order move_sources notices owner_checks perf_correlate port_report protected_data qa release render007_dev sdk session_trace smoke smoke_history
     smoke_pair smoke_verify smoke_waits smoke_zones start_check structure_check task_cleanup temp_folders tidy trash_cleanup ui_tool_folders universal_dev viewer_projects viewer_tests windows_window windowserver_report world_clock_sync
     world_dev world_runner world_zoom_dev
     """) + _in("steamwoven_ui.checks", """

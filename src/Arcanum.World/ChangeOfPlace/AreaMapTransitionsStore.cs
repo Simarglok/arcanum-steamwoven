@@ -50,12 +50,14 @@ public static class AreaMapTransitionsStore
     /// <summary>The identity of the code whose records are stored; tests set another to see the stamp work.</summary>
     internal static string? CodeStampOverride { get; set; }
 
-    /// <summary>The device's folder of Steamwoven's own files.</summary>
+    /// <summary>The device's folder of Steamwoven's own files. On Linux (ARC-DEV-7039) it lies where Godot keeps the game's settings and saves:
+    /// <c>$XDG_DATA_HOME</c>, by default <c>~/.local/share</c>, also when that folder is not there yet.</summary>
     public static string DeviceFolder()
     {
         var support = OperatingSystem.IsMacOS()
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support")
-            : Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            : OperatingSystem.IsWindows() ? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)
+            : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify);
         return Path.Combine(support, "Arcanum Steamwoven Game", "map-cache");
     }
 

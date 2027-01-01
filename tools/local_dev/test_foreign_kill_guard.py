@@ -15,7 +15,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-from tools.local_dev import daily, run_queue
+from tools.local_dev import daily, linux_start, run_queue
 from tools.local_dev.hang_guard import HANG_GUARD_SECONDS
 
 REPO = Path(__file__).resolve().parents[2]
@@ -31,7 +31,8 @@ THIS = Path(__file__).resolve()
 # ARC-DEV-3769: the launchd agents' zsh script (daily and main-smoke, daily.agent_script) passes a stop on to the one child it started: `$child` is only ever
 # that child's `$!`. Exactly these commands, with nothing between them and their `2>/dev/null` and the end of the command,
 # are taken out of a line before the scan; any other kill, or another argument of one of these, is still found.
-OWN_CHILD_SHELL = {"tools/local_dev/daily.py": ('kill -TERM "$child"', "kill -TERM $child", "kill -0 $child")}
+OWN_CHILD_SHELL = {"tools/local_dev/daily.py": ('kill -TERM "$child"', "kill -TERM $child", "kill -0 $child"),
+                   "tools/local_dev/linux_start.py": ('kill -TERM "$child"',)}  # ARC-DEV-7039: the game it started itself, in its own container
 
 
 def scanned(path: Path, line: str) -> str:
@@ -73,6 +74,10 @@ class SourceScanTests(unittest.TestCase):
                      "kill -0 $child $PPID 2>/dev/null;", "kill -TERM $child$x 2>/dev/null;",
                      "kill -TERM $child 2>/dev/null 1;"):
             self.assertTrue(FORBIDDEN.search(scanned(path, line)), line)
+
+    def test_the_linux_start_signals_only_the_game_it_started(self) -> None:  # ARC-DEV-7039
+        self.assertEqual(["$!"], re.findall(r"\bchild=([^;]*)", linux_start.START))
+        self.assertIn("{arguments} & child=$!;", linux_start.START)
 
     def test_only_known_sites_send_a_signal_and_each_is_a_started_group_or_a_liveness_check(self) -> None:
         # The allowed sites (Python only): the queue's _signal_group and its _signal_started_group (ARC-DEV-3767: the group of a

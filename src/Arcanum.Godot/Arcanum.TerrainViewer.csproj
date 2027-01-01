@@ -22,6 +22,11 @@
   <ItemGroup Condition="'$(GodotTargetPlatform)' == 'macos'">
     <RuntimeHostConfigurationOption Include="System.GC.HeapCount" Value="4" />
   </ItemGroup>
+  <!-- ARC-DEV-7039: the Linux game does not use the system's ICU library: .NET ends the program at its start where it finds none, and the
+       player need not install one. The client uses cultures only for the order of a date (AreaClockText.SystemDatePattern). -->
+  <PropertyGroup Condition="'$(GodotTargetPlatform)' == 'linuxbsd'">
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
   <!-- ARC-DEV-4710: the game client. The tool project (tools/terrain-viewer/Godot) references this one and derives
        ViewerToolsApp from TerrainViewerApp; the player's package is exported from here and holds none of the tool code. -->
   <ItemGroup>
