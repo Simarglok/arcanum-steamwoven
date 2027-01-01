@@ -292,7 +292,7 @@ public static class PadHud
             var (panel, line) = (TurnAt(look), Head * larger + 6);
             elements.Add(new("turn", PadElementKind.Panel, panel));
             elements.Add(new("turn words", PadElementKind.Label, new(panel.X + 15, PadTurnLamps.WordsAt(panel) - line / 2, panel.Width - 30, line), facts.Points is null ? facts.Acting + " acts" : "Your turn", Head)
-                { Role = "number", Detail = facts.Points is { } points ? Counted(points, facts.Takes) : string.Empty });
+                { Role = "value", Detail = facts.Points is { } points ? Counted(points, facts.Takes) : string.Empty });
             elements.AddRange(new PadTurnLamps(facts.Points ?? 0, facts.Takes, facts.Points is null ? facts.Cue : null).Elements(panel));
         }
 

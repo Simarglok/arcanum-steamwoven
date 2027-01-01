@@ -339,6 +339,7 @@ These are places, not pictures, and belong to the issues that build the screens:
 - The plates of health and fatigue are 48 high, so the texts keep at least 3 from the frame and from the bed of the bar, and the bed 3 from the frame below. With 44, as laid out first, the bed ran into the frame at 1280 × 800.
 - The strip with its holder is 30 high. Over the world the prompts, the values and the slots stand 14 higher than on the pages (`PadLook.Raise`), so that the strip has the same 6 under them that lie between the plates.
 - The broken line of a slot that is off lies 4.5 inside it, which parts it from the frame at 1280 × 800 too.
+- The words of health, fatigue and the turn have weight 600, as in round 7 of the prototype, between the usual 500 and the heavy 750 (role `value`): they are read at a glance on a small screen.
 - The fills of the bars have neither ribs nor a white line: at one pixel a unit the first were a comb, and the second was read before the colour.
 - In the inventory the body is drawn together by 8 units, so the lines under it have 18 above and below.
 - In the talk the line stands over the higher of the two heads, not over the speaker's alone, or it covers the other one. The world stays lifted as it is today.

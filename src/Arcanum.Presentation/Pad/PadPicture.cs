@@ -25,6 +25,8 @@ public sealed record PadMark(PadMarkKind Kind, PadBox Box, PadColour Colour, dou
     public PadBox? Seen { get; init; }
     /// <summary>A sign without its own outline: a part lies under it.</summary>
     public bool Bare { get; init; }
+    /// <summary>A text between the usual and the heavy weight.</summary>
+    public bool Firm { get; init; }
     /// <summary>The light lower edge of letters cut into metal.</summary>
     public PadColour? Edge { get; init; }
 }
@@ -235,7 +237,7 @@ public static class PadPicture
         {
             var detail = Short(element.Detail, right - left, size, heavy, measure);
             var width = measure(detail, size, heavy);
-            marks.Add(new(PadMarkKind.Text, new(right - width, box.CentreY - size / 2, width, size), second, size, detail, heavy) { Edge = edge });
+            marks.Add(new(PadMarkKind.Text, new(right - width, box.CentreY - size / 2, width, size), second, size, detail, heavy) { Edge = edge, Firm = element.Firm });
             right -= width + DetailGap;
         }
         if (element.Text.Length == 0 && below.Count == 0 || right <= left) return;
@@ -249,14 +251,14 @@ public static class PadPicture
         {
             var width = measure(line, size, heavy);
             var from = element.Centred ? (left + right - width) / 2 : left;
-            marks.Add(new(PadMarkKind.Text, new(from, y, width, size), ink, size, line, heavy) { Edge = edge });
+            marks.Add(new(PadMarkKind.Text, new(from, y, width, size), ink, size, line, heavy) { Edge = edge, Firm = element.Firm });
             if (element.Struck && line.Length > 0) marks.Add(new(PadMarkKind.Fill, new(from, y + size * .58, width, 2), ink));
             y += pitch;
         }
         foreach (var line in below)
         {
             var width = measure(line, size, heavy);
-            marks.Add(new(PadMarkKind.Text, new(right - width, y, width, size), second, size, line, heavy) { Edge = edge });
+            marks.Add(new(PadMarkKind.Text, new(right - width, y, width, size), second, size, line, heavy) { Edge = edge, Firm = element.Firm });
             y += pitch;
         }
 
