@@ -1,3 +1,4 @@
+using Arcanum.Presentation.Hud;
 using Arcanum.Data.Area;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
@@ -22,6 +23,13 @@ public partial class ViewerToolsApp
     {
         var (choice, turn, rules, hero) = (_pad._choice, _pad.Turn, session.Rules, session.QueryHeroLife()!.Record.State);
         SessionCombatRound? Round() => session.QueryCombatRound();
+        // The panel of the turn stands under a choice with its whole row, and what is meant takes its points there.
+        void Lamps(int points, int takes, string when)
+        {
+            string Now() => string.Concat(_pad.Hud.Elements.Where(element => element.Kind == PadElementKind.Gauge && element.Role?.StartsWith("lamp", StringComparison.Ordinal) == true).Select(element => element.Role == "lamp.cost" ? 'O' : element.Role == "lamp.short" ? 'R' : element.Part > 0 ? 'G' : '.'));
+            var wanted = string.Concat(ActionPointRules.Lamps(points, takes).Select(lamp => lamp switch { ActionPointLamp.Left => 'G', ActionPointLamp.Cost => 'O', ActionPointLamp.Shortfall => 'R', _ => '.' }));
+            PadChoiceRequire(Now() == wanted, $"{when}: the lamps under the choice: {Now()}, not {wanted}");
+        }
         string Told(string text) => string.Join(" + ", (choice.View?.Target?.Lines ?? []).Where(line => line.Text == text).Select(line => line.Detail));
         bool Warns(string why) => choice.View?.Target?.Lines.Any(line => line.Text.Length == 0 && line.Detail == why) == true;
         async Task<bool> Until(Func<bool> what)
@@ -90,6 +98,7 @@ public partial class ViewerToolsApp
                 var points = Round()!.ActionPoints;
                 await Lock($"{by} enough");
                 PadChoiceRequire(way.BlowCost == TurnBasedRules.UseSkillCost && Told("Takes") == $"{takes} of {points} points" && choice.View!.Target!.Lines.All(line => line.Text.Length > 0), $"{by}: the way and the try are told together, {way}: {state()}");
+                Lamps(points, takes, "enough");
                 await picture($"round-{by}-enough".ToLowerInvariant());
                 await press(JoyButton.A);
                 PadChoiceRequire(await Until(() => HeroRunsHost()?.SkillRun is null && HeroCombat.HeroIdle) && Round() is { Actor.IsHero: true } after && after.ActionPoints == points - takes, $"{by}: he picked it for {takes} of {points}: {Round()}, {state()}");
@@ -153,6 +162,7 @@ public partial class ViewerToolsApp
                 PadChoiceRequire(choice.OpenForSelfTest?.For == PadChoiceFor.Spell && !choice.AimForSelfTest.None, $"{by}: the spell asks for its target: {state()}");
                 await frames(12);
                 PadChoiceRequire(Told("Takes") == $"{TurnBasedRules.CastSpellCost} of {points} points", $"{by}: the spell: {state()}");
+                Lamps(points, TurnBasedRules.CastSpellCost, "spell");
                 await picture($"round-{by}-spell".ToLowerInvariant());
 
                 // A theft, the way to the pocket included.

@@ -246,8 +246,8 @@ public partial class ViewerToolsApp
                 && _gameSettingsStore?.Load().Prompts == Arcanum.Input.PromptStyle.PlayStation, "the prompt style changed and is saved: " + Controls()[1]);
             // The page Gamepad: a size of the text changes at once and is saved.
             Key(Godot.Key.P, 'p');
-            Require(_mainMenu!.Page == AreaOptionsPage.Gamepad && Controls().SequenceEqual(["Pad Text: 100 %", "Pad Margin: Screen", "Walk and Run: By tilt", "Answers Wait: 1/4 second", "Near Slots: Always"]),
-                "the page Gamepad holds its five lines: " + string.Join("|", Controls()));
+            Require(_mainMenu!.Page == AreaOptionsPage.Gamepad && Controls().SequenceEqual(["Pad Text: 100 %", "Pad Margin: Screen", "Walk and Run: By tilt", "Answers Wait: 1/4 second", "Near Slots: Always", "Empty Slots: Briefly", "Stick Walks: 8 directions", "Theme: Brass and Wood"]),
+                "the page Gamepad holds its eight lines: " + string.Join("|", Controls()));
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_OPTIONS_CAPTURE") is { Length: > 0 } gamepadCapture)
             {
                 await Frames(2);
@@ -261,6 +261,7 @@ public partial class ViewerToolsApp
                 "the size and the margin act at once and are saved: " + _pad.Look);
             panel.ChangeForSelfTest(0, -1); panel.ChangeForSelfTest(1, 1);
             Require(_pad.Look == Arcanum.Presentation.Pad.PadLook.Usual, "and back: " + _pad.Look);
+            await PadThemeOverThePageAsync(panel, Controls, Frames, Require);
             // ARC-UI-1737 (OH1): the Brightness slider is the Video page's first line; the pixels are checked below, on the Sound page (the Video page redraws its own slider).
             Key(Godot.Key.V, 'v');
             Require(Controls()[0] == "Brightness: 0/9", "the Brightness slider starts at 0: " + Controls()[0]);

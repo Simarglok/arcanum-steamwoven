@@ -178,6 +178,8 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
         if (MainMenuOpen) { RenderMainMenu(); if (on) _mainMenuPanel!.LightFocus(); }
     }
 
+    void IViewerPadMenuHost.MenuThemeChanged() { if (_mainMenu is { Window: AreaMenuWindow.Options }) RenderMainMenu(); }
+
     void IViewerPadMenuHost.LightMenuFocus() { if (MainMenuOpen) _mainMenuPanel?.LightFocus(); }
 
     AreaConversationPanel? IViewerPadPort.Talk => _conversationPanel;
@@ -232,6 +234,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     AreaMessageLog IViewerPadHudPort.MessageLog => _messageLog;
     Vector2 IViewerPadHudPort.ViewSize => GetViewport().GetVisibleRect().Size;
     void IViewerPadHudPort.AddLayer(CanvasLayer layer) => AddChild(layer);
+    AreaClockDateOrder IViewerPadHudPort.DateOrder => ClockDateOrder;
     string IViewerPadHudPort.CombatantName(SessionCombatant who) => ParticipantName(who);
     string IViewerPadHudPort.SpellName(int spell) { AdoptSpellData(); return AreaSpellsPage.SpellName(_spellData?.Data, spell); }
 

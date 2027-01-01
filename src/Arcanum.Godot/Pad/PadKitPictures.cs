@@ -6,7 +6,7 @@ using Godot;
 namespace Arcanum.TerrainViewer;
 
 /// <summary>
-/// The parts of the kit as textures at the size of the window, so that a pixel of a part is a pixel of the screen. They are made once for a size and a theme, on a worker: the first ones are waited for, and while those for another size
+/// The parts of the kit as textures at the size of the window, so that a pixel of a part is a pixel of the screen. They are made once for a size and a theme, on a worker: the first ones and those of another theme are waited for, and while those for another size
 /// are made the old ones are drawn larger or smaller. Needs no game and no page. Only the theme in use is held.
 /// </summary>
 internal sealed class PadKitPictures
@@ -22,6 +22,8 @@ internal sealed class PadKitPictures
     private readonly Dictionary<(string Part, PadColour Tint), Texture2D> _tinted = [];
     private Task<Made>? _making;
     private (string Theme, double Scale) _asked;
+    // The parts being made are those of another theme than the ones drawn.
+    private bool _otherTheme;
 
     public PadKitPictures(Func<string, byte[]?>? read = null) => _read = read ?? PadKitFiles.Read;
 
@@ -43,13 +45,14 @@ internal sealed class PadKitPictures
     public int Fit(double scale, bool ahead = false)
     {
         var wanted = (PadKitFiles.Theme, scale);
-        if (_asked != wanted && _making is null)
+        // Parts of another theme than the wanted one are no longer waited for.
+        if (_asked != wanted && (_making is null || _asked.Theme != wanted.Theme))
         {
-            _asked = wanted;
+            (_otherTheme, _asked) = (Kit is { } drawn && drawn.Theme != wanted.Theme, wanted);
             _making = Task.Run(() => Make(wanted.Theme, scale));
         }
-        // Without any yet the picture would be plain for a moment.
-        if (_making is { } making && (making.IsCompleted || Count == 0 && !ahead)) { _making = null; Take(Result(making)); }
+        // Without any yet the picture would be plain for a moment; and a theme the player chose is there in the next frame.
+        if (_making is { } making && (making.IsCompleted || (Count == 0 || _otherTheme) && !ahead)) { _making = null; Take(Result(making)); }
         return Count;
     }
 
@@ -96,7 +99,8 @@ internal sealed class PadKitPictures
     internal static ImageTexture Texture(Sized part, byte[] rgba) => ImageTexture.CreateFromImage(Image.CreateFromData(part.Width, part.Height, false, Image.Format.Rgba8, rgba));
 
     /// <summary>Draws the part of a mark over its place.</summary>
-    public void Draw(CanvasItem canvas, PadMark mark, Rect2 place, Rect2? seen, double scale)
+    /// <param name="strength">1: as it is, less: the more see-through.</param>
+    public void Draw(CanvasItem canvas, PadMark mark, Rect2 place, Rect2? seen, double scale, float strength = 1)
     {
         if (mark.Part is not { } part || !_textures.TryGetValue(part.Name, out var kept)) return;
         var texture = kept.Texture;
@@ -108,6 +112,6 @@ internal sealed class PadKitPictures
         static PadBox Box(Rect2 rect) => new(rect.Position.X, rect.Position.Y, rect.Size.X, rect.Size.Y);
         static Rect2 Rect(PadBox box) => new((float)box.X, (float)box.Y, (float)box.Width, (float)box.Height);
         foreach (var (from, to) in PadPartPieces.Lay(part, Box(place), scale, texture.GetWidth(), texture.GetHeight(), seen is { } only ? Box(only) : null))
-            canvas.DrawTextureRectRegion(texture, Rect(to), Rect(from), clipUV: true);
+            canvas.DrawTextureRectRegion(texture, Rect(to), Rect(from), new Color(1, 1, 1, strength), clipUV: true);
     }
 }

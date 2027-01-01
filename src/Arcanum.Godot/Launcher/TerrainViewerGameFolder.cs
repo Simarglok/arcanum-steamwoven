@@ -274,10 +274,10 @@ public partial class TerrainViewerApp
     private void ApplyStoredWindowMode(LauncherDisplay display)
     {
         if (ViewerAutomatedStorage.Automated) return;
-        var fullscreen = display.WindowMode == LauncherWindowMode.Fullscreen;
+        var fullscreen = ViewerWindowMode.Allowed(display.WindowMode == LauncherWindowMode.Fullscreen ? KindOf(display) : null);
         ApplyMonitor(display.Monitor); // before the mode: fullscreen takes the monitor the window is on, and leaves back to that place
-        if (_monitorMove is null) ViewerWindowMode.Set(GetWindow(), fullscreen ? KindOf(display) : null); // a move under way ends in fullscreen by itself
-        GD.Print($"ARC-UI-2771 window mode applied={(fullscreen ? "fullscreen" : "windowed")} {ViewerWindowMode.Describe(GetWindow())}");
+        if (_monitorMove is null) ViewerWindowMode.Set(GetWindow(), fullscreen); // a move under way ends in fullscreen by itself
+        GD.Print($"ARC-UI-2771 window mode applied={(fullscreen is not null ? "fullscreen" : "windowed")} {ViewerWindowMode.Describe(GetWindow())}");
     }
 
     /// <summary>ARC-UI-5789: puts the window on the chosen monitor. The system's choice, and a monitor that is not attached, leave the window

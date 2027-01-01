@@ -19,6 +19,11 @@ public partial class AreaBugReportPanel : CanvasLayer
     internal Button _send = null!;
     private Button _cancel = null!;
     private Button _close = null!;
+    internal Button _copy = null!;
+    private string _short = "";
+    /// <summary>Takes the short text to the clipboard; a smoke run puts its own in place, so the clipboard of this computer stays.</summary>
+    internal Action<string> CopyText = text => DisplayServer.ClipboardSet(text);
+    private const string CopyLabel = "Copy short text", CopiedText = "Copied: paste it into the form on GitHub";
     public event Action? SendRequested;
     public event Action? CancelRequested;
     public event Action? CloseRequested;
@@ -49,7 +54,9 @@ public partial class AreaBugReportPanel : CanvasLayer
         {
             Modulate = new Color(.3f, .3f, .3f), AutowrapMode = TextServer.AutowrapMode.WordSmart,
             Text = "What went wrong? Send writes a report folder with your text, a screenshot taken when you pressed Ctrl+B, the last 120 seconds " +
-                "of the log and a save of that moment. Ctrl+Enter sends, Escape cancels.",
+                "of the log and a save of that moment. Ctrl+Enter sends, Escape cancels.\n" +
+                "That folder holds pictures and texts of the original game: never post it in public. The button \"Copy short text\" copies only the build, " +
+                "the device, the screen, the driver, the frame rate and the last errors: that you may post.",
         };
         _text = new TextEdit
         {
@@ -72,7 +79,9 @@ public partial class AreaBugReportPanel : CanvasLayer
         _cancel.Pressed += () => CancelRequested?.Invoke();
         _close = new Button { Name = "Close", Text = "Close", FocusMode = Control.FocusModeEnum.None };
         _close.Pressed += () => CloseRequested?.Invoke();
-        foreach (var button in new[] { _send, _cancel, _close }) buttons.AddChild(button);
+        _copy = new Button { Name = "CopyShort", FocusMode = Control.FocusModeEnum.None };
+        _copy.Pressed += () => { CopyText(_short); _copy.Text = CopiedText; };
+        foreach (var button in new[] { _send, _cancel, _close, _copy }) buttons.AddChild(button);
         foreach (var control in new Control[] { _header, _hint, _text, _checkRow, _notice, buttons }) contents.AddChild(control);
         GetViewport().SizeChanged += ResizePanel;
         // ARC-DEV-064: a word-wrapped label measures its height at the width it has, and it gets the panel's width only when the
@@ -83,9 +92,11 @@ public partial class AreaBugReportPanel : CanvasLayer
     }
 
     /// <summary>An empty field with the keyboard; <paramref name="notice"/> says what the report could not take (a save, a screenshot).
-    /// <paramref name="check"/> (ARC-DEV-2189) is the active owner check, shown in its own editable row; null hides the row.</summary>
-    public void Open(string notice, string? check = null)
+    /// <paramref name="check"/> (ARC-DEV-2189) is the active owner check, shown in its own editable row; null hides the row.
+    /// <paramref name="brief"/> (ARC-DEV-7041) is the text that may be posted in public; the pointer over its button shows it.</summary>
+    public void Open(string notice, string? check = null, string? brief = null)
     {
+        _short = brief ?? ""; _copy.Visible = _short.Length > 0; _copy.Text = CopyLabel; _copy.TooltipText = _short;
         Finished = false;
         _checkRow.Visible = check is not null; _check.Text = check ?? "";
         _text.Text = ""; _text.Editable = true; _text.Visible = true; _hint.Visible = true;

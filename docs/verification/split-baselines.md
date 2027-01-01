@@ -120,7 +120,7 @@ python3 -B tools/load_scenario/scenario.py build f796abcf067a1d3cb2047e77300d6f0
 cp -cR WORK/base WORK/control
 python3 -B tools/load_scenario/scenario.py build NEW_COMMIT WORK/new
 python3 -B tools/load_scenario/scenario.py settings
-./arcanum run --kind solo --take-focus --timeout 60 --estimate 2400 --start-within 0 --label "load scenario" -- \
+./arcanum run --kind solo --take-focus --fullscreen --timeout 60 --estimate 2400 --start-within 0 --label "load scenario" -- \
   python3 -B tools/load_scenario/scenario.py run WORK base control new --rounds 6
 python3 -B tools/load_scenario/scenario.py table WORK base control new
 python3 -B tools/load_scenario/scenario.py settings --delete

@@ -7,9 +7,9 @@ namespace Arcanum.TerrainViewer;
 /// <param name="Letters">From there down to the bottom of a hanging letter, as a part of the em.</param>
 /// <param name="Capital">The height of a capital, as a part of the em.</param>
 /// <param name="Own">The font of the project was read; otherwise the engine's own stands in.</param>
-internal sealed record PadFont(Font Plain, Font Heavy, double Tall, double Letters, double Capital, bool Own)
+internal sealed record PadFont(Font Plain, Font Firm, Font Heavy, double Tall, double Letters, double Capital, bool Own)
 {
-    private const int Weight = 500, HeavyWeight = 750, Probe = 200;
+    private const int Weight = 500, FirmWeight = 600, HeavyWeight = 750, Probe = 200;
 
     /// <param name="behind">The font that draws a letter this one has not, as in the name of a folder; null: such a letter is not drawn.</param>
     internal static PadFont Read(Font? behind = null)
@@ -17,14 +17,14 @@ internal sealed record PadFont(Font Plain, Font Heavy, double Tall, double Lette
         if (AreaHdTextFont.ReadFile() is not { } data || AreaHdFontRaster.Open(data, Weight) is not { } raster)
         {
             GD.PushWarning("The font of the gamepad interface was not read; the engine's own is used.");
-            return new(ThemeDB.FallbackFont, ThemeDB.FallbackFont, .74, .95, .71, false);
+            return new(ThemeDB.FallbackFont, ThemeDB.FallbackFont, ThemeDB.FallbackFont, .74, .95, .71, false);
         }
         var (high, hanging, capital) = (raster.Shape("d", Probe)!.Value, raster.Shape("p", Probe)!.Value, raster.Shape("H", Probe)!.Value);
         var tall = -raster.Offset(Probe, high.Index, high.Font).Y / (double)Probe;
         var (picture, offset) = raster.Picture(Probe, hanging.Index, hanging.Font);
         var letters = tall + (offset.Y + picture!.GetHeight()) / (double)Probe;
         var file = new FontFile { Data = data, Antialiasing = TextServer.FontAntialiasing.Gray, Hinting = TextServer.Hinting.Light, SubpixelPositioning = TextServer.SubpixelPositioning.Auto, AllowSystemFallback = false };
-        return new(Face(Weight), Face(HeavyWeight), tall, letters, -raster.Offset(Probe, capital.Index, capital.Font).Y / (double)Probe, true);
+        return new(Face(Weight), Face(FirmWeight), Face(HeavyWeight), tall, letters, -raster.Offset(Probe, capital.Index, capital.Font).Y / (double)Probe, true);
 
         Font Face(int weight)
         {

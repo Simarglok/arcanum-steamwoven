@@ -34,7 +34,8 @@ public sealed class PadTargetMenuPage(IPadTargetMenuPort port) : IPadPage
 {
     public const string Choose = "choose";
 
-    private const double LeastWidth = 460, MostWidth = 760, Side = 20, TitleSize = 34, TitleTop = 16, TitleHeight = 48, RowsTop = 78, Between = 40, LineGap = 10;
+    // The rows stand so far from the edge that the frame of the focus, 8 around a row, is clear of the panel's own, and the last one (Below) also of its corners.
+    private const double LeastWidth = 460, MostWidth = 760, Side = 24, Below = 36, TitleSize = 34, TitleTop = 20, TitleHeight = 48, RowsTop = 82, Between = 40, LineGap = 10;
 
     private readonly PadPlate _plate = new();
     private bool _looks;
@@ -63,7 +64,7 @@ public sealed class PadTargetMenuPage(IPadTargetMenuPort port) : IPadPage
         const double pitch = PadList.RowHeight + PadList.Gap;
         var entries = port.Entries;
         var width = entries.Select(entry => port.Measure(entry.Text, PadList.TextSize, true) + (entry.Detail.Length > 0 ? Between + port.Measure(entry.Detail, PadList.TextSize, true) : 0)).DefaultIfEmpty(0).Max();
-        var box = Box(target, width + 2 * PadPicture.Padding, RowsTop + Lower + entries.Count * pitch - PadList.Gap + Side, entries.Count);
+        var box = Box(target, width + 2 * PadPicture.Padding, RowsTop + Lower + entries.Count * pitch - PadList.Gap + Below, entries.Count);
         var elements = Frame(target, box);
         for (var i = 0; i < entries.Count; i++)
             elements.Add(new(IdOf(entries[i].Order), PadElementKind.Entry, new(box.X + Side, box.Y + RowsTop + Lower + i * pitch, box.Width - 2 * Side, PadList.RowHeight), entries[i].Text, PadList.TextSize, "entries") { Detail = entries[i].Detail, Grey = entries[i].Grey });
@@ -80,7 +81,7 @@ public sealed class PadTargetMenuPage(IPadTargetMenuPort port) : IPadPage
         var elements = Frame(target, box);
         var y = box.Y + RowsTop + Lower;
         for (var i = 0; i < heights.Length; y += heights[i++])
-            elements.Add(new("line " + (i + 1), PadElementKind.Label, new(box.X + Side, y, box.Width - 2 * Side, heights[i]), target.Lines[i].Text, PadList.TextSize) { Detail = target.Lines[i].Detail });
+            elements.Add(new("line " + (i + 1), PadElementKind.Label, new(box.X + Side, y, box.Width - 2 * Side, heights[i]), target.Lines[i].Text, PadList.TextSize) { Detail = target.Lines[i].Detail, Role = "number" });
         return elements;
     }
 
