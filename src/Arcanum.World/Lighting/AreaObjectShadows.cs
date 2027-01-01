@@ -5,8 +5,8 @@ using Arcanum.Simulation;
 
 namespace Arcanum.World;
 
-/// <summary>One shadow of an object: the direction (0 to 31) and distance (0 to 6) that pick its picture and the grey its picture is multiplied by.</summary>
-public readonly record struct AreaShadow(int Rotation, int Distance, int Grey);
+/// <summary>One shadow of an object: the direction (0 to 31) and distance (0 to 6) that pick its picture, the grey its picture is multiplied by, and how much of the light of the place it keeps off, of 255 (Steamwoven).</summary>
+public readonly record struct AreaShadow(int Rotation, int Distance, int Grey, int Share = byte.MaxValue);
 
 /// <summary>A light as a shadow is cast by it: where its anchor is on the chart's screen, the sum of its colour, and whose it is.</summary>
 public readonly record struct AreaShadowLight(long X, long Y, int Brightness, AreaObjectKey? Owner);
@@ -19,6 +19,9 @@ public static class AreaShadowRules
     /// change how dark a shadow is at noon.
     /// </summary>
     public const int GreyPastTable = 255;
+
+    /// <summary>The part of the ground's brightness, of 255, a shadow takes in its middle in Steamwoven (ledger R7036-1): 85 %, the same at every hour, so that dark ground keeps its drawing. The one place to change how dark its shadows are.</summary>
+    public const int PartTaken = 217;
 
     /// <summary>The direction of the round shadow no light casts, the map value a light's direction and distance are counted from, and the most lights that cast one.</summary>
     public const int RoundRotation = 2, MapBase = 32, MostLights = 4;
@@ -54,7 +57,8 @@ public static class AreaShadowRules
             var step = value - MapBase;
             var distance = Math.Clamp(step % ObjectShadowArt.Distances, 0, ObjectShadowArt.Distances - 1);
             var grey = Grey(light.Brightness - ambient);
-            shadows.Add(new((step / ObjectShadowArt.Distances + ObjectShadowArt.Rotations / 2) & (ObjectShadowArt.Rotations - 1), distance, grey - grey / ObjectShadowArt.Distances * distance));
+            shadows.Add(new((step / ObjectShadowArt.Distances + ObjectShadowArt.Rotations / 2) & (ObjectShadowArt.Rotations - 1), distance, grey - grey / ObjectShadowArt.Distances * distance,
+                byte.MaxValue * (light.Brightness - ambient) / light.Brightness * (ObjectShadowArt.Distances - distance) / ObjectShadowArt.Distances));
         }
         shadows.Sort(static (a, b) => a.Distance != b.Distance ? a.Distance.CompareTo(b.Distance) : a.Grey != b.Grey ? b.Grey.CompareTo(a.Grey) : a.Rotation.CompareTo(b.Rotation));
         if (shadows.Count > MostLights) shadows.RemoveRange(MostLights, shadows.Count - MostLights);
@@ -69,9 +73,10 @@ public readonly record struct AreaShadowSubject(int ArtNumber, int Scale, bool S
 /// <param name="Subject">What is known of the critter drawn under a key; null for an object that casts no shadow.</param>
 /// <param name="LightsCast">Lights cast shadows too (Steamwoven).</param>
 /// <param name="ConcealedKeeps">A critter that hides after it was seen keeps the shadow it had (Original).</param>
-public sealed record AreaShadowSettings(ObjectShadowArt Art, Func<AreaObjectKey, AreaShadowSubject?> Subject, bool LightsCast, bool ConcealedKeeps, int GreyPastTable = AreaShadowRules.GreyPastTable);
+/// <param name="FixedAmount">A shadow takes a fixed amount off the ground, down to black (Original); else a part of what the ground shows (Steamwoven).</param>
+public sealed record AreaShadowSettings(ObjectShadowArt Art, Func<AreaObjectKey, AreaShadowSubject?> Subject, bool LightsCast, bool ConcealedKeeps, int GreyPastTable = AreaShadowRules.GreyPastTable, bool FixedAmount = true);
 
-/// <summary>One shadow to draw: its command and the grey its picture is multiplied by before it is taken off the ground.</summary>
+/// <summary>One shadow to draw: its command and its strength, the grey its picture is multiplied by before it is taken off the ground, or (<see cref="AreaDrawCommand.Multiply"/>) the part of the ground it takes, of 255.</summary>
 public readonly record struct AreaShadowDraw(AreaDrawCommand Command, int Grey, ObjectShadowFrame Frame);
 
 /// <summary>
@@ -135,11 +140,12 @@ public sealed class AreaObjectShadows
                 var shadow = _shadows[i];
                 var frame = settings.Art.Frame(subject.ArtNumber, shadow.Rotation, shadow.Distance);
                 var place = Place(frame.Visual, x, y, subject.Scale, shrunk);
-                var kept = last is not null && i < last.Count && last[i].Command is var old && old.Visual == frame.Visual.Key && old.Destination == place && (old.MapX, old.MapY) == (body.MapX, body.MapY) ? old : null;
+                var kept = last is not null && i < last.Count && last[i].Command is var old && old.Visual == frame.Visual.Key && old.Destination == place && old.Multiply == !settings.FixedAmount && (old.MapX, old.MapY) == (body.MapX, body.MapY) ? old : null;
                 var command = kept ?? new AreaDrawCommand(frame.Visual.Key, AreaFrameKey.From(frame.Visual), null, new(0, 0, frame.Visual.Width, frame.Visual.Height), place, false, false, 3, body.MapX, body.MapY, 0, 0, 255, false)
-                { ArtClass = 9, Subtract = true, Unlit = true, PartOwner = key, PartSlot = i };
+                { ArtClass = 9, Subtract = true, Multiply = !settings.FixedAmount, Unlit = true, PartOwner = key, PartSlot = i };
                 next.Add((shadow, command));
-                if (Meets(place, view)) draws.Add(new(command, Drawn(shadow.Grey, settings.GreyPastTable, body.Sunk || overWater?.Invoke(body) == true), frame));
+                var strength = settings.FixedAmount ? shadow.Grey : shadow.Share * AreaShadowRules.PartTaken / byte.MaxValue;
+                if (Meets(place, view)) draws.Add(new(command, Drawn(strength, settings.GreyPastTable, body.Sunk || overWater?.Invoke(body) == true), frame));
             }
             _last[key] = next;
         }

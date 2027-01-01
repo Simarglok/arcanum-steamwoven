@@ -185,8 +185,8 @@ public sealed class RuleModeTests
         Assert.IsTrue(GameRules.Original.Lifecycle.LoadKeepsRunningRandom);
         Assert.IsFalse(GameRules.Steamwoven.Lifecycle.LoadKeepsRunningRandom);
         // ARC-UI-056: CUA1 is a Steamwoven fix with an Original switch.
-        Assert.IsTrue(GameRules.Original.Scene is { LightsCastNoShadows: true, ConcealedCritterKeepsShadow: true });
-        Assert.IsTrue(GameRules.Steamwoven.Scene is { LightsCastNoShadows: false, ConcealedCritterKeepsShadow: false });
+        Assert.IsTrue(GameRules.Original.Scene is { LightsCastNoShadows: true, ConcealedCritterKeepsShadow: true, ShadowTakesFixedAmount: true });
+        Assert.IsTrue(GameRules.Steamwoven.Scene is { LightsCastNoShadows: false, ConcealedCritterKeepsShadow: false, ShadowTakesFixedAmount: false });
         Assert.IsTrue(GameRules.Original.Scene.FlatWadingShowsLowestRowsOnly);
         Assert.IsFalse(GameRules.Steamwoven.Scene.FlatWadingShowsLowestRowsOnly);
         Assert.IsTrue(GameRules.Original.Items.PickPocketCursorOpensBodyFromAfar);

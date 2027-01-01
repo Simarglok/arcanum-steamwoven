@@ -147,6 +147,10 @@ public partial class AreaDrawItem : Node2D
     // An object's shadow: its grey times the tint, taken off the ground (blit 0x20). It has no light of its own, so it is not relit.
     private static readonly Lazy<Shader> SubtractShader = new(() => new Shader { Code = Code.Replace("BODY_COLOR", BlendColor, StringComparison.Ordinal)
         .Replace("blend_mix", "blend_sub", StringComparison.Ordinal) });
+    // The same shadow as a part of what the ground shows (Steamwoven, ledger R7036-1). The picture is dark in its middle alone (184 of 255 at most), so its curve is filled: 1 - (1 - p)^3.
+    private const string ShadowPartColor = "vec4(vec3(1.0) - (vec3(1.0) - pow(vec3(1.0) - texel.rgb * texel.a, vec3(3.0))) * light_tint(FRAGCOORD.xy) * alpha, 1.0)";
+    private static readonly Lazy<Shader> ShadowPartShader = new(() => new Shader { Code = Code.Replace("BODY_COLOR", ShadowPartColor, StringComparison.Ordinal)
+        .Replace("blend_mix", "blend_mul", StringComparison.Ordinal) });
     // ARC-RES-1978: the relit variants (normal-mapped light term, AreaRelight). Built only when the relit look is first asked for; the three
     // Legacy programs above are never edited. The multiply body is not relit (it has no light of its own).
     private static string RelitCode(string blend) => Code.Replace("void fragment()", AreaRelight.Declarations + "\n        void fragment()", StringComparison.Ordinal)
@@ -316,7 +320,7 @@ public partial class AreaDrawItem : Node2D
         if (s.MaterialState != (command.Additive, command.Multiply, command.Subtract, command.Alpha, command.WadeRows) || !ReferenceEquals(_worn, material) || s.RelitState?.Relit != relit
             || s.Layered != layered)
         {
-            material.Shader = command.Multiply ? MultiplyShader.Value : command.Subtract ? SubtractShader.Value
+            material.Shader = command.Multiply ? (command.Subtract ? ShadowPartShader : MultiplyShader).Value : command.Subtract ? SubtractShader.Value
                 : relit ? (command.Additive ? RelitAddShader.Value : layered ? RelitLayerShader.Value : RelitNormalShader.Value)
                 : command.Additive ? AddShader.Value : layered ? LayerShader.Value : NormalShader.Value;
             s.Layered = layered;

@@ -28,11 +28,17 @@ public sealed record SceneRuleProfile
     /// </summary>
     public bool ConcealedCritterKeepsShadow { get; init; }
 
+    /// <summary>
+    /// Ledger R7036-1 (ARC-RENDER-7036; doubtful behaviour, the owner's rule of 2026-12-27): the blitter 0x505EB0 takes a shadow off the ground as a fixed amount, down to black, so on dark ground it is a black spot. In Steamwoven a shadow
+    /// takes a part of what the ground shows, the same at every hour.
+    /// </summary>
+    public bool ShadowTakesFixedAmount { get; init; }
+
     /// <summary>The original with every recorded fix; the default setting.</summary>
     public static readonly SceneRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     /// <summary>The retail 1.0.7.4 behaviour.</summary>
-    public static readonly SceneRuleProfile Original = new() { Name = "original", FlatWadingShowsLowestRowsOnly = true, LightsCastNoShadows = true, ConcealedCritterKeepsShadow = true };
+    public static readonly SceneRuleProfile Original = new() { Name = "original", FlatWadingShowsLowestRowsOnly = true, LightsCastNoShadows = true, ConcealedCritterKeepsShadow = true, ShadowTakesFixedAmount = true };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<SceneRuleProfile> All { get; } = [Steamwoven, Original];

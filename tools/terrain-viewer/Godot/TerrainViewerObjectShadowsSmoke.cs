@@ -86,6 +86,14 @@ public partial class ViewerToolsApp
             var standing = canvas.AreaVisibleCommands.Count(c => c is { Phase: 4, ArtClass: 2 or 12 or 13 });
             GD.Print($"{ObjectShadowsCode} object-shadows noon grey={round.Grey} pixels={taken} critters={others} standing={standing}");
 
+            // Under the Steamwoven rules the same shadow takes a part of the ground, so it is black nowhere the ground is not.
+            session.SelectRules(RuleMode.Steamwoven); await Settle();
+            round = Hero().First(s => s.Frame.Parts.Rotation == AreaShadowRules.RoundRotation);
+            Require(round.Command.Multiply && round.Grey == AreaShadowRules.PartTaken, $"it takes the part {AreaShadowRules.PartTaken}, not {round.Grey}");
+            var (part, otherwise) = await Taken(round);
+            Require(part > 300 && otherwise * 20 <= part + 40, $"the shadow takes a part of the ground: {part} pixels as counted, {otherwise} otherwise");
+            GD.Print($"{ObjectShadowsCode} object-shadows part strength={round.Grey} pixels={part}");
+
             // It goes with the walking hero, and a concealed one keeps it under the Original rules alone.
             session.SelectRules(RuleMode.Steamwoven);
             await Walk();
@@ -153,7 +161,7 @@ public partial class ViewerToolsApp
             (_worldFocusSimulationForSelfTest, _worldFocused, _aiForSmoke) = (focusWas, focused, aiWas);
         }
 
-        // How many pixels of the shadow's rectangle the draw changed as the formula says, and how many it changed otherwise (0x505EB0: the ground less picture times grey, never below 0).
+        // How many pixels of the shadow's rectangle the draw changed as the formula says, and how many it changed otherwise (0x505EB0: the ground less picture times grey, never below 0; or, under the Steamwoven rules, the part of it that is left).
         async Task<(int Taken, int Off)> Taken(AreaShadowDraw shadow)
         {
             await Off(true);
@@ -163,12 +171,14 @@ public partial class ViewerToolsApp
             for (var y = 0; y < at.Height; y++)
                 for (var x = 0; x < at.Width; x++)
                 {
-                    var level = shadow.Frame.Rgba[(y * shadow.Frame.Visual.Width + x) * 4] * shadow.Grey / 255;
+                    var picture = shadow.Frame.Rgba[(y * shadow.Frame.Visual.Width + x) * 4];
+                    var level = picture * shadow.Grey / 255;
+                    var kept = 1 - (1 - MathF.Pow(1 - picture / 255f, 3)) * shadow.Grey / 255;
                     var pixel = (Vector2I)(transform * new Vector2(at.X + x + .5f, at.Y + y + .5f)).Floor();
                     if (level < 8 || pixel.X < 0 || pixel.Y < 0 || pixel.X >= before.GetWidth() || pixel.Y >= before.GetHeight()) continue;
                     var (was, now) = (before.GetPixelv(pixel), after.GetPixelv(pixel));
                     if (was == now) continue; // a body stands before it, or the ground is black
-                    bool Near(float a, float b) => Math.Abs(Math.Max(0, a * 255 - level) - b * 255) <= 2.5f;
+                    bool Near(float a, float b) => Math.Abs((shadow.Command.Multiply ? a * 255 * kept : Math.Max(0, a * 255 - level)) - b * 255) <= 2.5f;
                     if (Near(was.R, now.R) && Near(was.G, now.G) && Near(was.B, now.B)) taken++; else off++;
                 }
             return (taken, off);
@@ -246,12 +256,13 @@ public partial class ViewerToolsApp
                 if ((await Taken(Hero()[0])).Taken > 300) break;
             }
             await Off(true); await Shot("noon-before"); await Off(false);
+            await Shot("noon-steamwoven"); session.SelectRules(RuleMode.Original);
             foreach (var value in (System.Environment.GetEnvironmentVariable("ARC_OBJECT_SHADOWS_GREYS") ?? "255").Split(','))
             {
                 _shadows!.GreyPastTableForSelfTest = int.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
                 await Settle(); await Shot("noon-" + value);
             }
-            _shadows!.GreyPastTableForSelfTest = AreaShadowRules.GreyPastTable;
+            _shadows!.GreyPastTableForSelfTest = AreaShadowRules.GreyPastTable; session.SelectRules(RuleMode.Steamwoven);
             foreach (var hour in new[] { 18, 6, 0 }) { await Hour(hour); await Shot($"hour-{hour}"); }
             // The thickest crowd of the window, seen from afar, at night.
             await Hour(0);

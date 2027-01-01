@@ -292,6 +292,7 @@ difference gets the next free number, whatever its area.
 | 192 | Of a body or a thing lying in water only the lowest rows are drawn | It is drawn whole | Fix in both | A drawing mistake | `FlatWadingShowsLowestRowsOnly` |
 | 193 | One who hides leaves his shadow behind | The shadow goes | Fix in both | A drawing mistake | `ConcealedCritterKeepsShadow` |
 | 194 | Shadows from lamps and fires are off, and no window can turn them on | Up to four such shadows | Keep split | Unused ideas of the original come to life only in Steamwoven | `LightsCastNoShadows` |
+| 225 | The shadow under a person or a creature is a black spot on dark ground | It is soft, and the ground is seen through it | Keep split | The look of the original is kept in its own rules | `ShadowTakesFixedAmount` |
 
 ## Interface
 

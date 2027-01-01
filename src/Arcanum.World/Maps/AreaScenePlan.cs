@@ -33,7 +33,7 @@ public sealed record AreaDrawCommand(AreaVisualKey Visual, AreaFrameKey Frame, A
     /// beneath it; transparent pixels leave it unchanged.</summary>
     public bool Multiply { get; init; }
 
-    /// <summary>The colour is taken off what lies beneath, down to black (blit <c>0x20</c>): an object's shadow (<see cref="AreaObjectShadows"/>).</summary>
+    /// <summary>The colour is taken off what lies beneath, down to black (blit <c>0x20</c>): an object's shadow (<see cref="AreaObjectShadows"/>). With <see cref="Multiply"/> a part of what lies beneath is taken off instead (Steamwoven).</summary>
     public bool Subtract { get; init; }
 
     /// <summary>ARC-RENDER-4992: the screen offset a moved body has left inside its present cell (the object's current pixel offsets, fields 3 and 4, on top of the visual's own),

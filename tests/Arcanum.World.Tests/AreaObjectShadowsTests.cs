@@ -55,10 +55,10 @@ public sealed class AreaObjectShadowsTests
     [TestMethod]
     public void A_light_casts_a_shadow_away_from_itself_and_weaker_with_the_distance()
     {
-        // 552 - 252 = 300, four tenths are 120; at distance 2 less 2 x 17.
-        CollectionAssert.AreEqual(new[] { new AreaShadow(2, 0, 100), new AreaShadow(24, 2, 86) }, Of(252, new AreaShadowLight(50, 0, 552, Lamp)));
-        CollectionAssert.AreEqual(new[] { new AreaShadow(16, 0, 120) }, Of(252, new AreaShadowLight(0, 10, 552, null)), "right beside a light the round shadow goes");
-        CollectionAssert.AreEqual(new[] { new AreaShadow(2, 0, 100), new AreaShadow(8, 6, 18) }, Of(252, new AreaShadowLight(-100, 0, 552, null)), "the farthest");
+        // 552 - 252 = 300, four tenths are 120; at distance 2 less 2 x 17. Of the light 300 / 552 is its own, 138 of 255; at distance 2 five sevenths of that.
+        CollectionAssert.AreEqual(new[] { new AreaShadow(2, 0, 100), new AreaShadow(24, 2, 86, 98) }, Of(252, new AreaShadowLight(50, 0, 552, Lamp)));
+        CollectionAssert.AreEqual(new[] { new AreaShadow(16, 0, 120, 138) }, Of(252, new AreaShadowLight(0, 10, 552, null)), "right beside a light the round shadow goes");
+        CollectionAssert.AreEqual(new[] { new AreaShadow(2, 0, 100), new AreaShadow(8, 6, 18, 19) }, Of(252, new AreaShadowLight(-100, 0, 552, null)), "the farthest");
     }
 
     [TestMethod]
@@ -106,6 +106,20 @@ public sealed class AreaObjectShadowsTests
     }
 
     [TestMethod]
+    public void In_Steamwoven_a_shadow_takes_the_same_part_of_the_ground_at_every_hour()
+    {
+        // 217 of 255 is 85 %, ledger R7036-1.
+        var shadows = new AreaObjectShadows(); var light = Lighting(); var steamwoven = Settings(Plain) with { FixedAmount = false };
+        AreaShadowDraw One(AreaShadowSettings settings, AmbientPair pair, bool sunk = false) => shadows.Of(settings, [Body(500, sunk ? 315 : 300, sunk)], _ => false, light, pair, View).Single();
+        foreach (var level in new byte[] { 84, 150, 205, 206, 230, 255 }) Assert.AreEqual(217, One(steamwoven, new(new(level, level, level), new(60, 60, 60))).Grey, $"light {level}");
+        Assert.IsTrue(One(steamwoven, Night).Command is { Subtract: true, Multiply: true });
+        Assert.AreEqual(217 * 92 / 255, One(steamwoven, Night, sunk: true).Grey, "in water");
+        var original = One(Settings(Plain), Night);
+        Assert.IsTrue(original is { Grey: 100, Command: { Subtract: true, Multiply: false } }, "the rules change under the same critter");
+        Assert.IsTrue(One(steamwoven, Night).Command.Multiply, "and back");
+    }
+
+    [TestMethod]
     public void Beside_the_view_only_critters_are_looked_at()
     {
         AreaDrawCommand At(int index, int x, int artClass) => new(default, default!, Key(index), new(0, 0, 10, 10), new(x, 0, 10, 10), false, false, 4, 92929, 82560 + index, 0, 0, 255, false) { ArtClass = artClass };
@@ -139,8 +153,8 @@ public sealed class AreaObjectShadowsTests
     [TestMethod]
     public void A_critter_that_hides_keeps_its_last_shadow_under_the_Original_rules_only()
     {
-        Assert.IsTrue(SceneRuleProfile.Original is { LightsCastNoShadows: true, ConcealedCritterKeepsShadow: true });
-        Assert.IsTrue(SceneRuleProfile.Steamwoven is { LightsCastNoShadows: false, ConcealedCritterKeepsShadow: false });
+        Assert.IsTrue(SceneRuleProfile.Original is { LightsCastNoShadows: true, ConcealedCritterKeepsShadow: true, ShadowTakesFixedAmount: true });
+        Assert.IsTrue(SceneRuleProfile.Steamwoven is { LightsCastNoShadows: false, ConcealedCritterKeepsShadow: false, ShadowTakesFixedAmount: false });
         var light = Lighting(); var hidden = Plain with { Concealed = true };
         var original = new AreaObjectShadows();
         Assert.AreEqual(0, original.Of(Settings(hidden, keeps: true), [Body(500, 300)], _ => false, light, Night, View).Count, "one that was hidden from the start has none");

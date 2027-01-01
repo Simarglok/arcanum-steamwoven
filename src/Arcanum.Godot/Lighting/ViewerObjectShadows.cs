@@ -44,10 +44,10 @@ internal sealed class ViewerObjectShadows(ViewerScene scene, IHoverRingPort map,
         _stamp = stamp;
         var concealed = Concealed(session);
         if (canvas.AreaShadows is { } shown && _shownKnown == _known && _concealed.SetEquals(concealed)
-            && (shown.LightsCast, shown.ConcealedKeeps, shown.GreyPastTable) == (!rules.LightsCastNoShadows, rules.ConcealedCritterKeepsShadow, GreyPastTableForSelfTest)) return;
+            && (shown.LightsCast, shown.ConcealedKeeps, shown.GreyPastTable, shown.FixedAmount) == (!rules.LightsCastNoShadows, rules.ConcealedCritterKeepsShadow, GreyPastTableForSelfTest, rules.ShadowTakesFixedAmount)) return;
         (_concealed, _shownKnown) = (concealed, _known);
         var known = _known;
-        canvas.AreaShadows = new(art, key => Subject(index, known, key) is { } subject ? subject with { Concealed = concealed.Contains(key) } : null, !rules.LightsCastNoShadows, rules.ConcealedCritterKeepsShadow, GreyPastTableForSelfTest);
+        canvas.AreaShadows = new(art, key => Subject(index, known, key) is { } subject ? subject with { Concealed = concealed.Contains(key) } : null, !rules.LightsCastNoShadows, rules.ConcealedCritterKeepsShadow, GreyPastTableForSelfTest, rules.ShadowTakesFixedAmount);
     }
 
     private HashSet<AreaObjectKey> _concealed = [];
