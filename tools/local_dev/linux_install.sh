@@ -93,8 +93,8 @@ install_files() {
     entries | while IFS= read -r name; do cp -R "$here/$name" "$work/new/$name" || exit 1; done ||
         give_up "The game could not be copied into $games (is the disk full?). Nothing was changed."
     chmod +x "$work/new/$program" "$work/new/install.sh" || give_up "The program could not be made executable. Nothing was changed."
-    stage=swap
-    move_entries "$target" "$work/old" && move_entries "$work/new" "$target" ||
+    stage=swap # open as long as $work/old is there: the rename at the end closes it, so recover never takes the rest of a finished one
+    move_entries "$target" "$work/old" && move_entries "$work/new" "$target" && mv "$work/old" "$work/done" ||
         give_up "The new build could not be put into $target; the one before is back."
     trap - HUP INT TERM
     rm -rf "$work"

@@ -206,7 +206,7 @@ class InstallerTests(unittest.TestCase):
         before = {path.relative_to(self.target): path.read_bytes() for path in self.target.rglob("*") if path.is_file()}
         newer = self.build("two")
         # The move number N fails, for every N; a copy that fails is the full disk. The ones that put back go through.
-        for program, count in (("cp", 9), ("mv", 18)):
+        for program, count in (("cp", 9), ("mv", 19)):
             for number in (1, 2, count // 2, count // 2 + 1, count):
                 counter = self.root / "counter"
                 counter.write_text("0")
@@ -223,9 +223,10 @@ class InstallerTests(unittest.TestCase):
         files = lambda: {path.relative_to(self.target): path.read_bytes() for path in self.target.rglob("*") if path.is_file()}
         self.run_it(self.unpacked)
         before, newer, counter = files(), self.build("two"), self.root / "counter"
-        for number in (1, 2, 8, 9, 10, 14, 18):
+        for number in (1, 2, 8, 9, 10, 14, 18, 19):
             counter.write_text("0")
-            self.fake("mv", f'n=$(($(cat "{counter}") + 1)); echo $n > "{counter}"; [ $n != {number} ] || {{ kill -KILL $(ps -o ppid= -p $PPID) $PPID; exit 1; }}; exec /bin/mv "$@"')
+            above = "$(ps -o ppid= -p $PPID) " if number < 19 else ""  # the entries are moved in a subshell of install.sh; the last move is its own, and above it is this test
+            self.fake("mv", f'n=$(($(cat "{counter}") + 1)); echo $n > "{counter}"; [ $n != {number} ] || {{ kill -KILL {above}$PPID; exit 1; }}; exec /bin/mv "$@"')
             subprocess.run(["sh", str(newer / "install.sh")], capture_output=True, check=False, cwd=self.root, timeout=HANG_GUARD_SECONDS, env={"HOME": str(self.home), "PATH": f"{self.programs}:/usr/bin:/bin"})
             self.assertTrue((self.target.parent / ".arcanum-steamwoven-install").is_dir(), f"killed at {number}")
             (self.programs / "mv").unlink()
@@ -235,6 +236,19 @@ class InstallerTests(unittest.TestCase):
             (self.programs / "cp").unlink()
         self.run_it(newer)
         self.assertEqual((self.target / linux_package.PACK).read_text(), "two")
+
+    def test_a_run_that_was_killed_while_it_tidied_up_keeps_the_new_build(self) -> None:
+        self.run_it(self.unpacked)
+        newer, work, counter = self.build("two"), self.target.parent / ".arcanum-steamwoven-install", self.root / "counter"
+        counter.write_text("0")
+        self.fake("rm", f'n=$(($(cat "{counter}") + 1)); echo $n > "{counter}"; [ $n != 2 ] || {{ /bin/rm "{work}"/*/"{linux_package.PACK}"; kill -KILL $PPID; exit 1; }}; exec /bin/rm "$@"')
+        subprocess.run(["sh", str(newer / "install.sh")], capture_output=True, check=False, cwd=self.root, timeout=HANG_GUARD_SECONDS, env={"HOME": str(self.home), "PATH": f"{self.programs}:/usr/bin:/bin"})
+        (self.programs / "rm").unlink()
+        self.assertTrue((work / "done" / "BUILD.txt").is_file() and not (work / "done" / linux_package.PACK).exists())
+        for folder in (self.target, newer):
+            self.run_it(folder)
+            self.assertEqual({(self.target / name).read_text() for name in (linux_package.PACK, "BUILD.txt")}, {"two"})
+        self.assertFalse(work.exists())
 
     def test_what_it_refuses_changes_nothing(self) -> None:
         (self.unpacked / "icon.png").rename(self.root / "icon.png")
