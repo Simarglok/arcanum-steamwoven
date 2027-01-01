@@ -30,7 +30,7 @@ const people = {
   wolf: { name: 'Ailing Wolf', kind: 'beast', side: 'foe', strike: { Head: 57, Torso: 83, Legs: 61 }, shoot: 71 },
   grey: { name: 'Grey Wolf', kind: 'beast', side: 'foe', flip: true, strike: { Head: 51, Torso: 78, Legs: 55 }, shoot: 59 }
 };
-const turns = ['hero', 'wolf', 'bandit', 'scout', 'grey'], shownTurns = 4, price = { strike: 2, shoot: 3, spell: 3, throw: 4 }, most = 7;
+const turns = ['hero', 'wolf', 'bandit', 'scout', 'grey'], shownTurns = T.order.shown, price = { strike: 2, shoot: 3, spell: 3, throw: 4 }, most = 7;
 const around = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
 const same = (a, b) => a && b && a[0] === b[0] && a[1] === b[1];
 
@@ -116,7 +116,7 @@ const whoAt = (s, c) => Object.keys(s.cells).find(w => same(s.cells[w], c)) || n
 // The picture of the fight: everything a mark shows, nothing of how it looks.
 function snapshot(s) {
   const first = turns.indexOf(s.turn), order = turns.slice(0, shownTurns).map((_, i) => turns[(first + i) % turns.length]);
-  const snap = { cells: s.cells, cursor: s.cursor, command: s.command, order: { key: s.turn, who: order, names: order.map(w => people[w].name) }, points: null, reach: null, way: null, target: null, area: null, spell: null, shot: null, note: null, can: false, word: '' };
+  const snap = { cells: s.cells, cursor: s.cursor, command: s.command, order: { key: s.turn, who: order, names: order.map(w => people[w].name), more: turns.length - order.length }, points: null, reach: null, way: null, target: null, area: null, spell: null, shot: null, note: null, can: false, word: '' };
   if (s.turn !== 'hero') { snap.points = { key: 'other', other: people[s.turn].name, most }; return snap; }
   const hero = s.cells.hero, taken = new Set(Object.entries(s.cells).filter(([w]) => w !== 'hero').map(([, c]) => key(c)));
   // What the turn has, what the step or blow takes, and what is missing when the plan costs more than there is. `sum`: what is paid in the end; a plan that is too dear shows its whole cost in `items`.

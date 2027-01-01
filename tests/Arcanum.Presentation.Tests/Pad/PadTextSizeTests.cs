@@ -178,7 +178,7 @@ public sealed class PadTextSizeTests
     [TestMethod]
     public void The_hud_grows_with_its_text_and_its_plates_do_not_meet()
     {
-        var round = PadHudTests.Full with { Points = 14, Order = [("Virgil", true), ("Magnus Shale", false), ("Wolf", false), ("Bandit Leader", false), ("Sogg Mead Mug", false)], OrderMore = 3, Companions = [.. PadHudTests.Full.Companions.Take(5)] };
+        var round = PadHudTests.Full with { Points = 14, Order = [new("Virgil"), new("Magnus Shale"), new("Wolf"), new("Bandit Leader")], OrderMore = 3, Companions = [.. PadHudTests.Full.Companions.Take(5)] };
         var slots = new PadSlotsPageTests.Port();
         slots.Set[0] = new("Strength of Earth", "5 fatigue");
         var wrong = new List<string>();

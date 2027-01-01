@@ -1,15 +1,17 @@
+using Arcanum.Data.Area;
 using Arcanum.Input;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
+using Arcanum.Session.Launcher;
 using Arcanum.World;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
 
 /// <summary>What <see cref="ViewerPadHud"/> asks of the client.</summary>
-internal interface IViewerPadHudPort
+internal interface IViewerPadHudPort : IViewerPadFacesPort
 {
     /// <summary>The game is one the HUD can tell of, and nothing that only the strips have is open: no typed order, no menu of a follower, no palette.</summary>
     bool StripsMayGo { get; }
@@ -47,8 +49,11 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
     private const double Aside = 1;
 
     private readonly PadHudMessages _messages = new();
+    private readonly PadHudRoundTracks _round = new();
+    private PadHudFacts? _facts;
+    private bool _ordered;
     private double _seconds, _asideUntil = double.NegativeInfinity;
-    private (object? Session, long Revision, long Minute, int Lights, IReadOnlyList<string> Messages, long Asked, Vector2 View, IReadOnlyList<PadElement> Slots, GlyphFamily Family, PadLook Look, int Parts, string Told, PadTurnLamps? Lamps)? _stamp;
+    private (object? Session, long Revision, long Minute, int Lights, IReadOnlyList<string> Messages, long Asked, Vector2 View, IReadOnlyList<PadElement> Slots, GlyphFamily Family, PadLook Look, int Parts, string Told, PadTurnLamps? Lamps, FightMarksChoice Marks)? _stamp;
 
     // The game whose strip is lit.
     private object? _lit;
@@ -65,6 +70,21 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
 
     /// <summary>The pictures of the slots by their names, for the canvas.</summary>
     internal Func<string, Texture2D?> Picture { get; set; } = _ => null;
+
+    /// <summary>The pictures of those who have a turn.</summary>
+    internal ViewerPadFaces? Faces { get; set; }
+
+    /// <summary>The player sees somebody who is in the round.</summary>
+    internal Func<SessionCombatant, bool> Sees { get; set; } = _ => true;
+
+    /// <summary>How the player wants the marks of a fight to look.</summary>
+    internal Func<FightMarksChoice> Marks { get; set; } = () => FightMarksChoice.Workshop;
+
+    /// <summary>A round made by hand in place of the one of the game.</summary>
+    internal Func<PadHudFacts, PadHudFacts>? FactsForSelfTest { get; set; }
+
+    /// <summary>The facts are read again in the next frame.</summary>
+    internal void AskForSelfTest() => _stamp = null;
 
     /// <summary>The kit it is drawn with.</summary>
     internal PadKitPictures? Parts { get; set; }
@@ -102,18 +122,29 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
         if (!plays) _messages.Forget();
         _messages.Step(client.MessageLog, seconds, notice, Stands, HasScreen && !Stands);
         Canvas?.InGame(ObjectMark.Of(scene.Session));
-        if (!Stands || scene.Session is not { } session) { Canvas?.Clear(); return; }
+        if (!Stands || scene.Session is not { } session) { Canvas?.Clear(); _round.Clear(); _stamp = null; return; }
         if (Canvas is null) client.AddLayer(Canvas = new("PadHud", Number) { Picture = Picture, Parts = Parts });
-        var stamp = (ObjectMark.Of(session), session.Version.Revision, session.QueryClockSnapshot().GameTimestampMs / 60_000, client.BarLights.LitMask, _messages.Shown, (long)(seconds / AskAgain), client.ViewSize, slots, family, look, Parts?.Count ?? 0, string.Join('|', Canvas.Strip?.Run.Tells ?? []), lamps);
-        if (_stamp != stamp)
+        var marks = Marks();
+        var stamp = (ObjectMark.Of(session), session.Version.Revision, session.QueryClockSnapshot().GameTimestampMs / 60_000, client.BarLights.LitMask, _messages.Shown, (long)(seconds / AskAgain), client.ViewSize, slots, family, look, Parts?.Count ?? 0, string.Join('|', Canvas.Strip?.Run.Tells ?? []), lamps, marks);
+        Faces?.Step(seconds, PadPicture.Place(client.ViewSize.X, client.ViewSize.Y).Scale);
+        var changed = _stamp != stamp;
+        if (changed || _round.Moves)
         {
             _stamp = stamp;
             var told = Canvas.Strip?.Run.Tells ?? [];
-            var facts = PadHudFacts.Read(session, client.HeroCounter(session), client.BarLights, client.HudCompanions(session), client.CombatantName, client.SpellName, client.DateOrder) is { } read ? read with { Tells = told, Takes = lamps?.Takes ?? 0, Cue = lamps?.Cue ?? 0 } : null;
+            // While only an accent runs the facts are those of its first frame.
+            if (changed) _facts = PadHudFacts.Read(session, client.HeroCounter(session), client.BarLights, client.HudCompanions(session), client.CombatantName, client.SpellName, client.DateOrder, Sees, ViewerPadFaces.NameOf) is { } read
+                ? read with { Tells = told, Takes = lamps?.Takes ?? 0, Cue = lamps?.Cue ?? 0, Way = lamps?.Way ?? 0, Act = lamps?.Act, Most = lamps?.Most ?? 0 } : null;
+            if (changed && _facts is not null && FactsForSelfTest is { } other) _facts = other(_facts);
+            var facts = _facts;
+            // The pictures of the last fight go before those of this one are made.
+            if (!_ordered && facts is { Order.Count: > 0 }) Faces?.Clear();
+            _ordered = facts is { Order.Count: > 0 };
+            var round = _round.Step(facts, marks, PadKitFiles.Theme, seconds * 1000);
             // What burns of the strip is drawn by its light, which moves.
             Canvas.ShowHud(measure =>
             {
-                Elements = [.. Values = facts is null ? [] : PadHud.Elements(facts, _messages.Shown, measure, look), .. slots];
+                Elements = [.. Values = facts is null ? [] : PadHud.Elements(facts, _messages.Shown, measure, look, round), .. slots];
                 return Canvas.LightsStrip ? [.. Elements.Select(element => element.Role is "strip.lamp" or "strip.line" ? element with { Part = 0 } : element)] : Elements;
             }, family, look);
             Canvas.LightStrip(Values, session.QueryHeroExperience(), _lit != stamp.Item1);
@@ -121,6 +152,9 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
         }
         Canvas.Stand(opacity, (float)fading);
     }
+
+    internal AreaObjectKey? KeyOf(SessionCombatant who) => client.KeyOf(who);
+    internal ViewerPadFaces FacesIn(ViewerPadWorld world) => new(client, world);
 
     /// <summary>A key that works on the strips was pressed: they are back at once, before the keyboard counts as the device in hand.</summary>
     public void StepAside()

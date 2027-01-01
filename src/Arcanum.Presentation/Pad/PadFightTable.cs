@@ -135,5 +135,6 @@ public sealed class PadFightTable
         return here;
     }
 
-    private T Part<T>(params ReadOnlySpan<string> names) => At(names).Deserialize<T>(Strict)!;
+    /// <summary>A part of the table by its names, from the outside in.</summary>
+    internal T Part<T>(params ReadOnlySpan<string> names) => At(names).Deserialize<T>(Strict)!;
 }
