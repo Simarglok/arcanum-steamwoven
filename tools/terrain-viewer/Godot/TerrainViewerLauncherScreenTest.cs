@@ -638,6 +638,8 @@ public partial class ViewerToolsApp
                 stage.Panel.Open(LauncherPage.Advanced); await stage.Frames(); stage.Panel.PressForSelfTest(new(LauncherSpot.Line, Line: new(LauncherLineId.Reset))); await Shot("reset"); await stage.Press(JoyButton.B);
                 if (text == 1)
                 {
+                    show(ready(), false, 2, null, null); await Shot("play-without-hd"); // a picture for the README
+                    show(ready(), true, 2, ExampleArchive(), null);
                     // What no page shows by itself: a page in focus, a value that is not taken and one that cannot be had in focus, what is wrong, and with the mouse the element under it and the way out.
                     var view = stage.Panel._view;
                     async Task Under(Control at) { stage.Window.PushInput(new InputEventMouseMotion { Position = at.GetGlobalRect().GetCenter(), GlobalPosition = at.GetGlobalRect().GetCenter() }, inLocalCoords: true); await stage.Frames(2); }
