@@ -6,7 +6,7 @@ namespace Arcanum.Scripting.Dialog;
 /// ARC-SCRIPT-1533 (ledger DIR1–DIR9): the talk of a Player <c>d:</c> or <c>x:</c> reply, the original's directions to places. The reply text is
 /// <c>d:$price,areas</c> (or <c>x:</c>): the price is the number after the first <c>$</c>, the areas the comma list after it (the list reader of
 /// <see cref="ParseNumberList"/>). The reply is offered only while the PC does not know one of the areas (0x416C10 → 0x419E20 → 0x4CAF50, else it is
-/// left out, and does not take a slot of the five). Picking it (states 0x12 and 0x15 of 0x414810, 0x419E70) replaces the NPC line and the replies by a page of
+/// left out, and takes a slot of the five all the same, DIR1). Picking it (states 0x12 and 0x15 of 0x414810, 0x419E70) replaces the NPC line and the replies by a page of
 /// at most four of the unknown areas, each named by the area table (0x4CAE90), then the more option (PC lines 600..699, the next page) or, on the last
 /// page, the way out (800..899); the NPC's own line is the range 100..199 (<c>x:</c>: 500..599). Picking an area (0x41A0F0, 0x41A230) tells the way at once for a
 /// price below 1 (a follower of the PC is never charged), else asks the price first, the screen of the trainer's talk (0x418A40, 0x418B30). The way is the NPC's
