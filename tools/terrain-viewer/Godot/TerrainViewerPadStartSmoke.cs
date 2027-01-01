@@ -22,7 +22,7 @@ public partial class ViewerToolsApp
     }
 
     // The light of the new character's window: a trembling pointer over another row's button leaves it on the row in focus, the mouse in hand takes it.
-    private async Task NewCharacterLightAsync(AreaNewCharacterArtView art, Action<bool, string> require, Func<int, Task> frames, Action later, Func<Task> takePad, Func<string, Task> picture)
+    private async Task NewCharacterLightAsync(AreaNewCharacterArtView art, Action<bool, string> require, Func<int, Task> frames, Action<double> wait, Func<Task> takePad, Func<string, Task> picture)
     {
         var row = AreaNewCharacterArtLayout.Focused(_mainMenu!.Focus).Order().ToArray();
         var other = Enum.GetValues<AreaNewCharacterArtButton>().First(button => !row.Contains(button));
@@ -42,8 +42,10 @@ public partial class ViewerToolsApp
         require(art._hovered == other, $"the pointer is over {other}: {art._hovered}");
         await picture("new-character-trembled");
         Lit("the pointer trembled", true, row);
-        later();
+        wait(2.5);
         await Move(40);
+        wait(.3);
+        await frames(2);
         Lit("the mouse in hand", false, other);
         await takePad();
         Lit("the pad in hand again", true, row);
@@ -183,7 +185,7 @@ public partial class ViewerToolsApp
             // A finger beside every button leaves the row lit that A acts on.
             var art = _mainMenuPanel!._newCharacterArt;
             Require(art._focusLit, "the row in focus is lit");
-            await NewCharacterLightAsync(art, Require, Frames, () => clock += 2.5, () => Press(JoyButton.LeftStick), Picture);
+            await NewCharacterLightAsync(art, Require, Frames, seconds => clock += seconds, () => Press(JoyButton.LeftStick), Picture);
             var corner = art.GetGlobalTransformWithCanvas() * new Vector2(5, 5);
             var (scale, left, top) = PadPicture.Place(GetViewport().GetVisibleRect().Size.X, GetViewport().GetVisibleRect().Size.Y);
             await PadFingerAsync((corner.X - left) / scale, (corner.Y - top) / scale, Frames);
