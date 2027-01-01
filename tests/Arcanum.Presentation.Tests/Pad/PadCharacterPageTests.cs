@@ -51,7 +51,7 @@ public sealed class PadCharacterPageTests
         public AreaCharacterSheetTexts Texts { get; set; } = Words;
         public SkillTexts? SkillTexts { get; set; }
         public Arcanum.Data.Magic.SpellData? Spells { get; set; }
-        public AreaSpellsPageView? College(int college) => Person?.Spells(Spells, college, AutoLevelRules.DefaultSpellWillpower) ?? AreaSpellsPage.Build(Session, Spells, college);
+        public AreaSpellsPageView? College(int college) => Person?.Spells(Spells, college, AutoLevelRules.DefaultSpellWillpower, Session.Rules.Interface.MasteredSpellCostToldShort) ?? AreaSpellsPage.Build(Session, Spells, college);
         public void Press(AreaSheetPage page, int row, bool spend)
         {
             Orders.Add($"{(spend ? "+" : "-")}{page} {row}");

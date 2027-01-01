@@ -19,9 +19,9 @@ namespace Arcanum.World;
 public sealed record AreaNpcSheetPages(string Entity, AreaCharacterSheetView View, AreaSkillsPageView Skills, AreaStatsPageView Stats, AreaTechPageView Tech,
     AdvancementSheet Sheet, AdvancementModifiers Modifiers, int AutoLevelScheme = 0)
 {
-    /// <summary>The spells page of <paramref name="college"/> (0..15) from the NPC's spell book.</summary>
-    public AreaSpellsPageView Spells(SpellData? data, int college, System.Collections.Immutable.ImmutableArray<int> willpower) =>
-        AreaSpellsPage.BuildFor(data, college, Sheet.Colleges, Sheet.MasteredCollege, Sheet.Race, willpower, null, Sheet.UnspentPoints);
+    /// <summary>The spells page of <paramref name="college"/> (0..15) from the NPC's spell book; <paramref name="costToldShort"/> as in <see cref="AreaSpellsPage.BuildFor"/>.</summary>
+    public AreaSpellsPageView Spells(SpellData? data, int college, System.Collections.Immutable.ImmutableArray<int> willpower, bool costToldShort) =>
+        AreaSpellsPage.BuildFor(data, college, Sheet.Colleges, Sheet.MasteredCollege, Sheet.Race, willpower, null, Sheet.UnspentPoints, costToldShort);
 }
 
 /// <summary>

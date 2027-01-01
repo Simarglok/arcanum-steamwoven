@@ -25,18 +25,19 @@ or item on any map: `SpellCaster` (is it a PC or NPC, its race stat, its mastere
 critter, item or other object; fatigue-limiting flag; the mana store of the item worn in each of the nine slots; current
 fatigue and stored fatigue damage; an item's spell charges). Arithmetic is the original's 32-bit integer arithmetic.
 
-## Cost formulas (MG1, MG2: the original's, no switch)
+## Cost formulas (MG1, MG2: the original's)
 
 | Rule | Formula | Original |
 | --- | --- | --- |
 | `RunCost` (charged at BEGIN) | for a spell 0..79 of the caster's mastered college (spell / 5): `cost / 2` toward zero, `+ 1` when `cost` is odd; then 1 under the cheat flag; then `× 2` for a dwarf PC or NPC | 0x4507D0, oracle F3 |
 | `CheckCost` (the spell UI's affordability check) | `cost`, 1 under the cheat flag, `× 2` for a dwarf PC or NPC; no mastery | 0x4508A0, oracle F3 |
 | `PreAnimationCost` (the casting animation's check, MG1) | the cast spell's `Cost:` for a BEGIN, its maintenance cost otherwise; then as `CheckCost` for the run's source, which pays; not tested for a free run or a run without a source (`PreAnimationChecked`) | 0x450940 |
-| `CastCost` (the spell UI shows it, the AI weighs it) | `× 2` for any object of the dwarf race (no PC/NPC test), then `/ 2` toward zero when spell / 5 is the mastered college (any spell number) | 0x4B1660, oracle F3 |
+| `CastCost` (the original's spell UI shows it, the AI weighs it) | `× 2` for any object of the dwarf race (no PC/NPC test), then `/ 2` toward zero when spell / 5 is the mastered college (any spell number) | 0x4B1660, oracle F3 |
+| `ToldCost` (every window of ours) | `RunCost`, what the cast takes; under the Original rules `CastCost` | ARC-UI-6936 |
 | `MaintainCost` (UI and AI) | maintenance cost `× 2` for a dwarf (any object); period `× 2` when spell / 5 is the mastered college; the cost is never halved | 0x4B16C0 |
 | `RankPointCost` | the character points a rank costs or refunds: 1 | 0x4B1650 |
 
-Worked example: `Cost: 7`, mastered college, dwarf: run time `7 / 2 = 3`, odd → 4, `× 2` = 8; UI `7 × 2 = 14 / 2 = 7`;
+Worked example: `Cost: 7`, mastered college, dwarf: run time `7 / 2 = 3`, odd → 4, `× 2` = 8; original UI `7 × 2 = 14 / 2 = 7`;
 check 14.
 
 A BEGIN pays (`BeginPays`, the stage's BEGIN branch 0x452F20) when the run is not free, its parent is a critter, the
@@ -99,11 +100,12 @@ compare `RunCost`, `CheckCost` and `CastCost` on every input and catch the plant
 ## Differences from the original
 
 Owner decision 2026-10-20: every difference and every fix is documented. MG1, MG2 and MG20 follow the original in both
-rule modes; this slice adds no rule-mode switch.
+rule modes in what is paid. What is told before the cast has a switch since ARC-UI-6936.
 
 | Original 1.0.7.4 | Steamwoven | Mode |
 | --- | --- | --- |
 | The run-time cost reads the spell table before testing the spell number, and the payment reads the record of a number outside the table on its critter path (out of bounds). | The rules take the record's values; a spell number outside 0..222 and not 10000 is refused at once (`SpellOutOfRange`), also where the original would succeed without reading it (a cost of 0 or less, no payer, an item or another object), and then no last cost is kept. No caller passes such a number. | both |
+| The windows tell `CastCost`, a point less than the cast takes for an odd cost in the mastered college: 2 told and 3 taken of 5, for a dwarf 5 and 6. | They tell what the cast takes. The AI goes on weighing `CastCost`. | `InterfaceRuleProfile.MasteredSpellCostToldShort` (Original) |
 | The fatigue setter's failure (a new damage of 0 or less, written as 0) ends the payment. | The same (`FatigueNotSet`, the plan brings the damage to 0); reachable only with a negative stored damage. | both |
 | A network client sends the payment to the host. | Single player only. | — |
 | The plan is carried out inside the payment (fields written, recharge scheduled, AI notified, UI refreshed). | The plan says what to write; the host and the run apply it. | — |

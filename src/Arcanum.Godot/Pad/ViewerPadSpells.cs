@@ -80,7 +80,6 @@ internal sealed class ViewerPadSpells(ViewerScene scene, IViewerPadSpellsHost cl
 
     public string? Description(int spell) => spell is >= 0 and < SpellRecord.CollegeSpells ? client.SpellData?.Texts.Description(spell) : null;
     public SpellAmountForecast? Amounts(int spell, bool held) => !held ? client.SpellCaster?.ForecastAmounts(spell) : client.HeldSpells is { } pane ? client.SpellCaster?.ForecastAmounts(spell, pane.Item) : null;
-    public int? Cost(int spell) => client.SpellCaster?.ForecastCost(spell);
     public string? Creature(int prototype) => client.CreatureName(prototype);
     // The pane shows no spell that is technological, and only a spell of magic takes a place among the kept-up ones.
     public string Picture(int spell) => Icon + MagickWeaponPaneRules.SpellIcon(spell, technological: false).ToString(CultureInfo.InvariantCulture);

@@ -27,13 +27,14 @@ public sealed class PadSpellsPageTests
         public string? Refuses { get; set; }
         public bool Mastered { get; set; }
         public SpellData? Data { get; set; }
+        public int? Fatigue { get; set; }
 
         public AreaSpellsPageView? Book
         {
             get
             {
-                var view = AreaSpellsPage.BuildFor(Data, College, Ranks, Mastered ? College : -1, CharacterRace.Human, AutoLevelRules.DefaultSpellWillpower, null, 0);
-                return Data is not null ? view : view with { Spells = [.. view.Spells.Select(row => row with { Cost = 5 * row.Rank, MaintainCost = row.Rank == 2 ? 1 : null, MaintainPeriod = row.Rank == 2 ? 10 : null, Description = $"What spell {row.Spell} does." })] };
+                var view = AreaSpellsPage.BuildFor(Data, College, Ranks, Mastered ? College : -1, CharacterRace.Human, AutoLevelRules.DefaultSpellWillpower, null, 0, costToldShort: false);
+                return Data is not null ? view : view with { Spells = [.. view.Spells.Select(row => row with { Cost = Fatigue ?? 5 * row.Rank, MaintainCost = row.Rank == 2 ? 1 : null, MaintainPeriod = row.Rank == 2 ? 10 : null, Description = $"What spell {row.Spell} does." })] };
             }
         }
         public void Choose(int college) { Asked.Add($"choose {college}"); College = college; }
@@ -44,8 +45,6 @@ public sealed class PadSpellsPageTests
         public string Picture(int spell) => $"icon {spell}";
         public Func<int, bool, SpellAmountForecast?> Tells { get; set; } = (_, _) => null;
         public SpellAmountForecast? Amounts(int spell, bool held) => Tells(spell, held);
-        public int? Fatigue { get; set; }
-        public int? Cost(int spell) => Fatigue;
         public string? Creature(int prototype) => Names(prototype);
         public Func<int, string?> Names { get; set; } = prototype => $"Creature {prototype}";
         public int CastPoints => 4;

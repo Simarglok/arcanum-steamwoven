@@ -37,8 +37,6 @@ public interface IPadSpellsPort
     string Picture(int spell);
     /// <summary>What a spell does and takes when it is cast now, of the hero's own or of the held thing; null under rules that tell nothing.</summary>
     SpellAmountForecast? Amounts(int spell, bool held);
-    /// <summary>The fatigue the hero's own cast takes now; null where the book's own cost stands.</summary>
-    int? Cost(int spell);
     /// <summary>The name of a creature a spell brings, by the number of its prototype file; null without one.</summary>
     string? Creature(int prototype);
     /// <summary>What a cast costs in a round.</summary>
@@ -125,7 +123,7 @@ public sealed class PadSpellsPage(IPadSpellsPort spells, PadPageFrame frame, Fun
         elements.AddRange(_book.Elements([.. book.Spells.Select(row => new PadListRow(Spell + row.Spell, row.Name)
         {
             Picture = spells.Picture(row.Spell), Grey = row.State != AreaSpellState.Known,
-            Detail = row.State != AreaSpellState.Known ? "not learned" : string.Join(" · ", new[] { kept.Any(run => run.Spell == row.Spell) ? "kept up" : null, (spells.Cost(row.Spell) ?? row.Cost) is { } cost ? $"{cost} fatigue" : null }.OfType<string>()),
+            Detail = row.State != AreaSpellState.Known ? "not learned" : string.Join(" · ", new[] { kept.Any(run => run.Spell == row.Spell) ? "kept up" : null, row.Cost is { } cost ? $"{cost} fatigue" : null }.OfType<string>()),
         })]).Select(element => element with { Left = college, Marked = false, Up = element.Id == first ? first : null }));
         elements.Add(Heading("kept head", LowerTop, $"Kept up now: {kept.Count} of {spells.Places}", string.Empty));
         elements.AddRange(_kept.Elements([.. kept.Select(run => new PadListRow(Kept + run.Run, run.Name) { Picture = run.Picture, Grey = run.Ending, Detail = run.Ending ? "ending" : string.Empty })])

@@ -5,8 +5,8 @@ using Arcanum.Simulation.Magic;
 
 namespace Arcanum.World;
 
-/// <summary>One spell the hero can cast from the spell pane: its number, name, college and the cost the original's UI shows
-/// (<see cref="SpellCostRules.CastCost"/>).</summary>
+/// <summary>One spell the hero can cast from the spell pane: its number, name, college and the cost the windows tell
+/// (<see cref="SpellCostRules.ToldCost"/>).</summary>
 public sealed record AreaSpellChoice(int Spell, string Name, string College, int? Cost);
 
 /// <summary>ARC-UI-016: one button of the weapon's spell pane: the item's slot, its spell and name, and whether a press activates it
@@ -43,7 +43,7 @@ public static class AreaSpellCasting
             {
                 var spell = college * SpellBookRules.Ranks + rank;
                 known.Add(new(spell, AreaSpellsPage.SpellName(data, spell), AreaSpellsPage.CollegeName(data, college),
-                    data is null ? null : SpellCostRules.CastCost(data.Records[spell].Cost, spell, caster)));
+                    data is null ? null : SpellCostRules.ToldCost(data.Records[spell].Cost, spell, caster, session.Rules.Interface.MasteredSpellCostToldShort)));
             }
         return known;
     }

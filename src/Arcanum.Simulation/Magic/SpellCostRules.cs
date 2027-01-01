@@ -71,6 +71,12 @@ public static class SpellCostRules
         return caster.MasteredCollege == spell / Ranks ? cost / 2 : cost;
     }
 
+    /// <summary>The cost every window tells the player before a cast: what the cast takes (<see cref="RunCost"/>), or with
+    /// <paramref name="short"/> the original's number (<see cref="CastCost"/>), a point less for
+    /// an odd cost in the mastered college.</summary>
+    public static int ToldCost(int cost, int spell, SpellCaster caster, bool @short) =>
+        @short ? CastCost(cost, spell, caster) : RunCost(cost, spell, caster, cheat: false);
+
     /// <summary>The maintenance the spell UI and the AI show: the maintenance cost doubled for a dwarf (any object), and the
     /// period doubled when the spell's college (spell / 5) is the mastered one; no halving of the cost.</summary>
     [OriginalFunction(0x4B16C0, OriginalFunctionScope.Full)]
