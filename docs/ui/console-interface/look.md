@@ -206,7 +206,7 @@ The page Gamepad of the options has the line **Theme** (`pad theme` in `arcanum.
 - **So Auto is built like this:** the callback only notes that something changed. In the next frame the game asks `is_dark_mode` and changes the theme when the answer differs. It asks again when the window gets the focus,
   so a missed call heals itself. `PadThemeMode` holds this rule without Godot, `SystemTheme` is the system behind it, and `ViewerEngineTeardown` takes the callback back before the quit.
 - **A change of the theme** waits for the parts of the other one, so the next frame is whole: parts and inks change together.
-- **Where the system tells nothing** (`is_dark_mode_supported` is false), Auto is the main theme, and the options say so: the line has "Auto (not told)", and the box below it the whole sentence.
+- **Where the system tells nothing** (`is_dark_mode_supported` is false), Auto is the main theme, and the options say so: the line has "Auto (not told)", and the notice at the top of the window the whole sentence.
 - Auto follows the device alone, not the hour of the game or of the clock.
 
 ### What comes from the mouse kit, and what does not
