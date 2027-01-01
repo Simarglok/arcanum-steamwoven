@@ -132,6 +132,59 @@ public sealed class PadHudTests
         foreach (var part in new[] { "Virgil", "! 5/60", "30/60", "poison", "down" }) StringAssert.Contains(text, part);
     }
 
+    // How many lamps are whole and how far the next one is; -1 without a strip.
+    private static (int Lit, double Next) Way(int? progress)
+    {
+        var lamps = Elements(Calm with { Progress = progress }).Where(element => element.Id.StartsWith("experience", StringComparison.Ordinal)).Select(element => element.Part).ToArray();
+        if (lamps.Length == 0) return (-1, 0);
+        Assert.HasCount(10, lamps);
+        var lit = lamps.TakeWhile(part => part == 1).Count();
+        Assert.IsTrue(lamps.Skip(lit + 1).All(part => part == 0), "from the left, one after another");
+        return (lit, lit < 10 ? lamps[lit] : 0);
+    }
+
+    [TestMethod]
+    [DataRow(0, 0, 0)]
+    [DataRow(40, 0, .44)]
+    [DataRow(90, 0, .99)]
+    [DataRow(91, 1, 0)]
+    [DataRow(500, 5, .5)]
+    [DataRow(909, 9, .99)]
+    [DataRow(950, 10, 0)]
+    [DataRow(1000, 10, 0)]
+    public void The_way_to_the_next_level_counts_as_the_original_strip(int progress, int lit, double next) => Assert.AreEqual((lit, next), Way(progress));
+
+    [TestMethod]
+    public void Without_the_data_of_the_levels_no_strip_stands() => Assert.AreEqual((-1, 0d), Way(null));
+
+    [TestMethod]
+    public void The_strip_follows_a_gain_starts_afresh_after_a_level_and_does_so_at_the_highest_too()
+    {
+        // Level n from 1000 × (n − 1)² on, invented.
+        var rules = SessionExperienceRules.Create(ExperienceTable.Create([.. Enumerable.Range(0, ExperienceRules.MaxLevel).Select(level => 1000 * level * level)]), new Dictionary<int, int> { [1] = 100 }, new Dictionary<int, int> { [1000] = 5 });
+        var hero = new SessionHeroDefinition(16089, CharacterRace.HalfElf, CharacterGender.Male, [8, 8, 8, 8, 8, 8, 8, 8, 0, 0], 1, 0, 0, null, null, 385, []);
+        using var session = AreaTransitionCoordinator.CreateSession(Arcanum.World.Tests.ConversationSessionFixture.Clock, Guid.NewGuid(), Guid.NewGuid(), AreaGridSession.Cell(AreaGridSession.Spawn), 1,
+            new(AreaHeroStatus.Ready, AreaStartingHero.Find("half-elf-male")!, hero, 2352, 0, null, "synthetic", rules)).Owner!;
+        (int, double) Gains(int amount)
+        {
+            if (amount > 0) Assert.AreEqual(GameSessionDisposition.Changed, session.AwardHeroExperience(session.Version, amount).Disposition);
+            return Way(PadHudFacts.Read(session, new(0, null), new(), [], _ => "", _ => "")!.Progress);
+        }
+        Assert.AreEqual((0, 0d), Gains(0));
+        Assert.AreEqual((5, .5), Gains(500));
+        Assert.AreEqual((10, 0d), Gains(450));
+        Assert.AreEqual((0, 0d), Gains(50), "level 2 begins");
+        Assert.AreEqual(2, session.QueryHeroExperience()!.Level);
+        Assert.AreEqual((5, .5), Gains(1500));
+        const int highest = ExperienceRules.MaxLevel - 1;
+        for (var i = 0; i < highest && session.QueryHeroExperience()!.Level < highest; i++) Gains(session.QueryHeroExperience()!.ToNextLevel!.Value);
+        // No hero passes level 50: the strip fills as in the original, and at its end the experience goes back to the begin of the level.
+        Assert.AreEqual((0, 0d), Gains(0));
+        Assert.AreEqual((5, .5), Gains(session.QueryHeroExperience()!.ToNextLevel!.Value / 2));
+        Assert.AreEqual((0, 0d), Gains(session.QueryHeroExperience()!.ToNextLevel!.Value), "dark again");
+        Assert.AreEqual(highest, session.QueryHeroExperience()!.Level);
+    }
+
     [TestMethod]
     public void The_plates_keep_the_rules_of_text_and_edge_and_leave_the_middle_free()
     {

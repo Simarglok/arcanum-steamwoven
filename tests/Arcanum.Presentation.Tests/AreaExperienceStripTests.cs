@@ -51,6 +51,18 @@ public sealed class AreaExperienceStripTests
     }
 
     [TestMethod]
+    [DataRow(null, 0, 0)]
+    [DataRow(-200, 0, 0)]
+    [DataRow(0, 0, 0)]
+    [DataRow(90, 0, 99)]
+    [DataRow(91, 1, 0)]
+    [DataRow(500, 5, 50)]
+    [DataRow(909, 9, 99)]
+    [DataRow(910, 10, 1)]
+    [DataRow(1000, 11, 0)]
+    public void A_whole_piece_stands_for_an_eleventh_of_the_way(int? progress, int whole, int rest) => Assert.AreEqual((whole, rest), AreaExperienceStripLayout.Split(progress));
+
+    [TestMethod]
     public void The_cut_row_is_always_the_tables_last_row_never_the_next_piece()
     {
         foreach (var progress in new[] { 1, 99, 100, 250, 505, 700, 905, 999 })

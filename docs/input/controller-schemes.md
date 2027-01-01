@@ -782,7 +782,7 @@ messages for their seconds (`src/Arcanum.Presentation/Pad`); `ViewerPadHud` (`sr
 | (told nowhere on the strips) | The sign "Prowling" |
 | Ten hotkeys | Right below: the [slots](#the-ten-slots-and-the-two-last-actions-arc-gpad-6611) |
 | Buttons of windows, spells, skills, sleep | No values; the pages and slots of the pad take their work |
-| Experience strip | Only on the sheet ([plan](../ui/console-interface/game-plan.md)) |
+| Experience strip | Along the lower edge, under everything: [the way to the next level](#the-way-to-the-next-level-arc-gpad-7018) |
 | Lamp of the hotkeys (Shift is held) | Nothing: it belongs to the keyboard |
 
 - **When it stands:** on every screen whose layer has `ShowsHud`: the world and the choice of a target. A page for one of them sets it. It goes with a window of the original, a typed order or an open menu of a follower, which need the strips; the strips do not
@@ -795,6 +795,19 @@ messages for their seconds (`src/Arcanum.Presentation/Pad`); `ViewerPadHud` (`sr
 - **What is hidden with the strips:** the vials, the lamp panel with the list of turns, the frames of the followers and, when the player hid the bar with F10, its small windows. F10 itself is not touched: `InterfaceBarVisibility` keeps its state for mouse and keyboard.
 - **Its canvas** is a second `PadCanvas` on layer 0, under the texts over the heads, the numbers of damage and the bars of life (layer 1), so no plate covers them. The pad's own layers stay on layer 10. What they mark on the ground (`PadPicture.OnGround`: the reach, the way, the area of a spell or a throw, the ring of a target) is drawn by the canvas of the HUD, under its plates (ARC-GPAD-6714); without the HUD their own canvas draws it, under all else.
 - **Size:** in calm play the plates cover about 2 % of the world, with room for the four near slots under the 11 % of the prototype; the test measures it. The middle stays free.
+
+#### The way to the next level (ARC-GPAD-7018)
+
+Owner, 2027-01-01, after playing on the Ally X: the strip of experience was missed, and its place is the lower edge.
+
+- **What it counts** is what the original's strip counts ([experience strip](../rendering/terrain-viewer.md#experience-strip-arc-ui-1365), ledger GB13, GB14), by the same code (`AreaExperienceStripLayout.Split`): the thousandths of the way × 11 / 10; each full hundred is a
+  lamp, and the next lamp fills from the left as far as the line of the original's strip goes (owner's choice, 2027-01-01, against lamps alone and lamps over such a line). So a lamp stands for an eleventh of the way, not a tenth: the tenth lights at 91 %, and the last eleventh has no lamp of its own.
+- **Its place** (`PadHud.Strip`) is 20 units high, as wide as the HUD, and ends at the margin the player chose; its ten lamps are 12 high and leave 12 units at the sides and 4 above and below for a holder (ARC-GPAD-6629). With Screen it lies in the free room under the prompts. With Television there is none, so the prompts, the values, the slots, the lamps of a round and what a choice
+  asks stand 22 units higher while the HUD stands (`PadLook.Raise`, `PadStack.LineRaise`); the pages without the HUD stay as they were.
+- **It follows** a gain in the next frame and starts afresh with a level. Level 50 is the highest: there it fills once more and is dark again, since the game puts the experience back to the begin of that level (XP5). Without the data of the levels no strip stands.
+- **Plain elements** of the pad's interface, no art of the original, the same with HD on and off.
+- **Check:** `PadHudTests` and `PadTextSizeTests` (three sizes, two margins, both screens); the stage `pad` holds it to the game before and after a gain.
+
 #### Touch (ARC-GPAD-6625)
 
 An addition to the pad's interface: while the pad's interface plays a finger does what the pad would. With the mouse or a key in hand a finger is the mouse, as before.
