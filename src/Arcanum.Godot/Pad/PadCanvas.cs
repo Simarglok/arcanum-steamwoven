@@ -28,6 +28,7 @@ internal sealed partial class PadCanvas : CanvasLayer
     private (double Scale, double X, double Y) _place;
     private (double, double, double) _laidAt;
     private PadCanvas? _below;
+    private int _kitMade;
     private Vector2 _size;
 
     // The canvas of the HUD lies under the windows and covers no hint.
@@ -44,6 +45,9 @@ internal sealed partial class PadCanvas : CanvasLayer
 
     /// <summary>What things are drawn with, on every page.</summary>
     internal PadThingPictures Things { get; } = new();
+
+    /// <summary>The parts of the kit at the size of the window; null: everything is drawn plainly.</summary>
+    public PadKitPictures? Parts { get; set; }
 
     /// <summary>The game that is played; the pictures of the one before go.</summary>
     internal void InGame(Arcanum.World.ObjectMark? game) => Things.InGame(game, _view);
@@ -80,7 +84,7 @@ internal sealed partial class PadCanvas : CanvasLayer
     public void Show(PadStack layers, GlyphFamily family, PadHoldMode holds, float opacity)
     {
         var resized = Fit();
-        var marks = PadPicture.Draw(layers, family, holds, Measure);
+        var marks = PadPicture.Draw(layers, family, holds, Measure, Parts?.Kit);
         var pictures = PicturesOf(marks);
         if (resized || !marks.SequenceEqual(Marks) || !pictures.SequenceEqual(_pictures)) { (Marks, _pictures) = (marks, pictures); _view.QueueRedraw(); }
         PadMark[] lies = [.. marks.Where(PadPicture.OnGround)];
@@ -106,7 +110,10 @@ internal sealed partial class PadCanvas : CanvasLayer
     private bool Fit()
     {
         var size = GetViewport().GetVisibleRect().Size;
-        if (size == _size) return false;
+        // Another theme, or its parts for the new size of the window, which come some frames later.
+        var (made, before) = (Parts?.Fit(PadPicture.Place(size.X, size.Y).Scale) ?? 0, _kitMade);
+        _kitMade = made;
+        if (size == _size) return made != before;
         (_size, _place) = (size, PadPicture.Place(size.X, size.Y));
         _widths.Clear();
         return true;
@@ -116,13 +123,14 @@ internal sealed partial class PadCanvas : CanvasLayer
     public void ShowHud(Func<PadMeasure, IReadOnlyList<PadElement>> layOut, GlyphFamily family, PadLook look)
     {
         var resized = Fit();
-        var marks = PadPicture.DrawHud(layOut(look.Widths(Measure)), Measure, family, look);
+        var marks = PadPicture.DrawHud(layOut(look.Widths(Measure)), Measure, family, look, Parts?.Kit);
         if (resized || !marks.SequenceEqual(Marks)) { Marks = marks; _view.QueueRedraw(); }
     }
 
     /// <summary>What <see cref="ShowHud"/> laid out last stands there, each frame with the pictures as they are now.</summary>
     public void Stand(float opacity)
     {
+        if (Fit()) _view.QueueRedraw();
         var pictures = PicturesOf(Marks);
         if (!pictures.SequenceEqual(_pictures)) { _pictures = pictures; _view.QueueRedraw(); }
         _view.Modulate = _ground.Modulate = new(1, 1, 1, opacity);
@@ -211,7 +219,11 @@ internal sealed partial class PadCanvas : CanvasLayer
                 case PadMarkKind.Fill: Box(On(mark.Box), colour, null, 0, mark.Radius); break;
                 case PadMarkKind.Frame: Box(On(mark.Box), null, colour, Line(mark.Size), mark.Radius); break;
                 case PadMarkKind.Dashes: Dashes(On(mark.Box), colour, Line(mark.Size)); break;
-                case PadMarkKind.Text: Text(mark.Text, On(mark.Box).Position, mark.Size, mark.Heavy, colour); break;
+                case PadMarkKind.Part: Parts?.Draw(_view, mark, mark.Box == default ? new(Vector2.Zero, _size) : On(mark.Box), mark.Seen is { } seen ? On(seen) : null, _place.Scale); break;
+                case PadMarkKind.Text:
+                    if (mark.Edge is { } edge) Text(mark.Text, On(mark.Box).Position + new Vector2(0, Line(1)), mark.Size, mark.Heavy, Of(edge));
+                    Text(mark.Text, On(mark.Box).Position, mark.Size, mark.Heavy, colour);
+                    break;
                 case PadMarkKind.Sign: Sign(mark, colour); break;
                 case PadMarkKind.Picture: if (_pictures[picture++] is { } thing) Things.Draw(_view, thing, Within(On(mark.Box), thing.GetSize()), colour); break;
                 case PadMarkKind.Tail: var tail = On(mark.Box); _view.DrawColoredPolygon([tail.Position, new(tail.End.X, tail.Position.Y), new(tail.GetCenter().X, tail.End.Y)], colour); break;
@@ -307,16 +319,18 @@ internal sealed partial class PadCanvas : CanvasLayer
         Vector2 P(double x, double y) => centre + new Vector2((float)x, (float)y) * unit;
         void Lines(bool closed, params Vector2[] points) => _view.DrawPolyline(closed ? [.. points, points[0]] : points, colour, line, true);
         var sign = PadSigns.Of(mark.Text);
-        if (sign is PadSign.DpadUp or PadSign.DpadDown or PadSign.DpadLeft or PadSign.DpadRight)
+        if (PadSigns.Cross(sign) is not null)
         {
-            // The cross stands without a circle; the arm that is meant is filled.
-            var turn = sign switch { PadSign.DpadUp => 0, PadSign.DpadRight => 1, PadSign.DpadDown => 2, _ => 3 };
+            // The part shows the arm that is meant by itself. Drawn plainly, the cross stands without a circle and the arm that is meant is filled.
+            if (mark.Bare) return;
+            var turn = sign switch { PadSign.DpadRight => 1, PadSign.DpadDown => 2, PadSign.DpadLeft => 3, _ => 0 };
             Vector2 Turned(double x, double y) => turn switch { 0 => P(x, y), 1 => P(-y, x), 2 => P(-x, -y), _ => P(y, -x) };
-            _view.DrawColoredPolygon([Turned(-6, -18), Turned(6, -18), Turned(6, -6), Turned(-6, -6)], colour);
-            Lines(true, P(-6, -18), P(6, -18), P(6, -6), P(18, -6), P(18, 6), P(6, 6), P(6, 18), P(-6, 18), P(-6, 6), P(-18, 6), P(-18, -6), P(-6, -6));
+            Vector2[] cross = [P(-6, -18), P(6, -18), P(6, -6), P(18, -6), P(18, 6), P(6, 6), P(6, 18), P(-6, 18), P(-6, 6), P(-18, 6), P(-18, -6), P(-6, -6)];
+            _view.DrawColoredPolygon(sign == PadSign.Dpad ? cross : [Turned(-6, -18), Turned(6, -18), Turned(6, -6), Turned(-6, -6)], colour);
+            Lines(true, cross);
             return;
         }
-        Box(box, null, colour, Line(3), mark.Radius);
+        if (!mark.Bare) Box(box, null, colour, Line(3), mark.Radius);
         switch (sign)
         {
             case PadSign.View: Lines(true, P(-10, -8), P(4, -8), P(4, 3), P(-10, 3)); Lines(false, P(-4, 3), P(-4, 8), P(10, 8), P(10, -3), P(4, -3)); break;
@@ -325,6 +339,9 @@ internal sealed partial class PadCanvas : CanvasLayer
             case PadSign.Circle: _view.DrawArc(centre, 9 * unit, 0, Mathf.Tau, 32, colour, line, true); break;
             case PadSign.Square: Lines(true, P(-8, -8), P(8, -8), P(8, 8), P(-8, 8)); break;
             case PadSign.Triangle: Lines(true, P(0, -10), P(9, 6), P(-9, 6)); break;
+            case PadSign.Create: Lines(false, P(0, -9), P(0, -1)); Lines(false, P(-9, -5), P(-5, 2)); Lines(false, P(9, -5), P(5, 2)); Lines(false, P(-6, 8), P(6, 8)); break;
+            case PadSign.Minus: Lines(false, P(-8, 0), P(8, 0)); break;
+            case PadSign.Plus: Lines(false, P(-8, 0), P(8, 0)); Lines(false, P(0, -8), P(0, 8)); break;
             default:
                 // A lone capital stands in the middle of its circle by its own height, which is the part above the base line.
                 var pixels = FontSize(mark.Size);

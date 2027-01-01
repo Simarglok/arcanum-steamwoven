@@ -26,7 +26,7 @@ python compose.py OUT
 ```
 
 It needs Python with Pillow, NumPy and SciPy and takes about a minute and a half. [`town.py`](town.py) draws the name and the town with the scripts of the
-[launcher's look](../../docs/ui/console-interface/look), so a change to the letters or the town there changes them here. [`compose.py`](compose.py) cuts the
+[launcher's look](../../tools/pad_kit), so a change to the letters or the town there changes them here. [`compose.py`](compose.py) cuts the
 pictures, darkens the ground under the name and lays the name over them.
 
 ## Where they come from

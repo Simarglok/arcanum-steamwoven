@@ -1,11 +1,11 @@
-"""The name and the inlaid town of the Steam pictures, drawn from the letters and the town of the launcher (docs/ui/console-interface/look).
+"""The name and the inlaid town of the Steam pictures, drawn from the letters and the town of the launcher (tools/pad_kit).
 
 Everything is made by rule; no font and no picture is read. Needs Python with Pillow, NumPy and SciPy.
 """
 import pathlib
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "docs/ui/console-interface/look"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools/pad_kit"))
 import numpy as np
 from PIL import Image
 from scipy import ndimage

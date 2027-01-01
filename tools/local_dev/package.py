@@ -53,7 +53,7 @@ from xml.parsers.expat import ExpatError
 import zipfile
 
 try:  # imported by the launcher modules, or run as a script (python3 package.py)
-    from . import ffmpeg_build, focus_guard, licences, linux_package, mac_image, sdk as sdk_folder, temp_folders, text_fonts
+    from . import ffmpeg_build, focus_guard, licences, linux_package, mac_image, pad_kit, sdk as sdk_folder, temp_folders, text_fonts
 except ImportError:
     import ffmpeg_build  # type: ignore[no-redef]
     import focus_guard  # type: ignore[no-redef]
@@ -62,6 +62,7 @@ except ImportError:
     import mac_image  # type: ignore[no-redef]
     import sdk as sdk_folder  # type: ignore[no-redef]
     import temp_folders  # type: ignore[no-redef]
+    import pad_kit  # type: ignore[no-redef]
     import text_fonts  # type: ignore[no-redef]
 try:
     from tools.hd_pack import pack_fonts
@@ -354,6 +355,14 @@ def place_text_font(source: Path) -> None:
     try:
         text_fonts.place(source, PROJECT)
     except text_fonts.TextFontError as error:
+        raise PackageError(str(error)) from error
+
+
+def place_pad_kit(source: Path) -> None:
+    """The commit's kit of the gamepad interface, copied into the extracted viewer project (pad_kit.place)."""
+    try:
+        pad_kit.place(source, PROJECT)
+    except pad_kit.PadKitError as error:
         raise PackageError(str(error)) from error
 
 
@@ -748,6 +757,7 @@ def package(platform: Platform, *, root: Path, output: Path, ref: str, fetch: bo
         place_app_icon(source)
         mac_icon = platform.key == "mac" and find_actool(source, environment, logs, runner)
         place_text_font(source)
+        place_pad_kit(source)
         refuse_restricted_fonts(source)  # what the export packs into the .pck comes from here
         programs = movie_programs(platform.key)  # before the build too
         product = work / "out" / platform.product
