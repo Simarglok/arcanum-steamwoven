@@ -142,8 +142,8 @@ public partial class TerrainViewerApp
         _maintainBar.Sync();
         SyncSpellBar();
         SyncWeaponBar();
-        SyncBarCounters();
-        SyncFateCounter();
+        _barCounters.SyncStrip();
+        _barCounters.SyncFate();
         SyncSkillBar();
         SyncQuantityPane(_gameBarPanel._strips[AreaBarStrip.Bottom]);
         SyncOrderLine();

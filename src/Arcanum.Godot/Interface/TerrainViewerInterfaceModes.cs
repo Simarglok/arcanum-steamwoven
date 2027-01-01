@@ -38,6 +38,8 @@ public partial class TerrainViewerApp : IFateWindowPort
     private protected readonly ViewerObjectShadows _shadows;
     /// <summary>The wisps' glow in the relit look; its old names are in TerrainViewerWispGlowPort.cs.</summary>
     private readonly ViewerWispGlow _wispGlow;
+    /// <summary>The bar's counters; their old names are in TerrainViewerBarCountersPort.cs.</summary>
+    private readonly ViewerBarCounters _barCounters;
     private readonly ViewerHeroItems _heroItems;
     /// <summary>The bar of the maintained spells; its old names are in TerrainViewerMaintainBarPort.cs.</summary>
     private readonly ViewerMaintainBar _maintainBar;
@@ -66,6 +68,7 @@ public partial class TerrainViewerApp : IFateWindowPort
         _hoverRing = new(_scene, this);
         _shadows = new(_scene, this, this);
         _wispGlow = new(_scene, this, _bodies);
+        _barCounters = new(_scene, this);
         _heroItems = new(_scene, this);
         _maintainBar = new(_scene, this);
         _followerSkills = new(_scene, this);

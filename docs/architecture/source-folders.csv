@@ -713,7 +713,6 @@ Godot,TerrainViewerEdgeScroll.cs,Input
 Godot,TerrainViewerEvidence.cs,Diagnostics
 Godot,TerrainViewerEyeCandyPort.cs,Animation
 Godot,TerrainViewerFallenBodiesPort.cs,Animation
-Godot,TerrainViewerFateCounter.cs,Hud
 Godot,TerrainViewerFire.cs,Combat
 Godot,TerrainViewerFollower*.cs,Party
 Godot,TerrainViewerFollowerSkills.cs,Skills
@@ -791,6 +790,7 @@ Godot,TerrainViewerWorldStickScript.cs,Input
 Godot,TownMapHd.cs,Hd
 Godot,ViewerAudioBackend.cs,Sound
 Godot,ViewerAutomatedStorage.cs,Diagnostics
+Godot,ViewerBarCounters.cs,Hud
 Godot,ViewerBodies.cs,Animation
 Godot,ViewerBodiesOutside.cs,Animation
 Godot,ViewerBodiesStyles.cs,Animation

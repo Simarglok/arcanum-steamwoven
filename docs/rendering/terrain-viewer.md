@@ -3322,7 +3322,7 @@ text is `%02d`: 0 is "00", 1 "01", 9 "09", 10 "10", 99 "99". The stat is held at
 The writer has no zero test and fills the slot black first (height + 1), so the original shows "00" without fate points; without a hero it is not called.
 Verdict: in the original, no reconstruction slip. Open (F2): the width of "100" in the bar font (art 171) against the 24 px slot and what 0x51E190 draws for a
 wrapped zero-height box, which would need the function oracle. Steamwoven draws it the same way in the classic and the Steamwoven interface:
-`BarCounterRules.FateCounterText`, `AreaFateCounterView` (an `AreaBarNumber`), `TerrainViewerFateCounter.cs` (follows the session revision, nothing per frame
+`BarCounterRules.FateCounterText`, `AreaFateCounterView` (an `AreaBarNumber`), `ViewerBarCounters` (follows the session revision, nothing per frame
 while it is unchanged); the smoke step of the `bar` stage checks the "00" at zero.
 
 ### Fate Point window (ARC-UI-1112)
