@@ -15,7 +15,7 @@ internal readonly record struct LauncherRowText(string Name, string Value = "", 
 
 /// <summary>
 /// One row of the launcher: the engine's button with a name at the left and a value at the right that wrap instead of being cut, so the row is as high as they need. With the focus it is light with dark text, inside a
-/// frame that stands off. (ARC-UI-6744)
+/// frame that stands off. With the kit its ground, frame and mark are parts, and the focus is told by heavy letters beside them. (ARC-UI-6744, ARC-UI-6420)
 /// </summary>
 public partial class LauncherRow : PanelContainer
 {
@@ -86,7 +86,7 @@ public partial class LauncherRow : PanelContainer
 
     private void Dress()
     {
-        if (_look is not { } look) return;
+        if (_look is not { } look || DressInParts(look)) return;
         var (focus, marked, off) = (Focused, _text.Marked, _text.Off);
         var radius = _kind is LauncherRowKind.Choice or LauncherRowKind.Answer or LauncherRowKind.Leave ? 6 : 0;
         StyleBox plain = _kind == LauncherRowKind.Step ? Nothing : look.Box(marked ? LauncherLook.Marked : off ? Colors.Transparent : LauncherLook.Plate, marked ? LauncherLook.Dim : LauncherLook.Border, radius: radius);
@@ -97,9 +97,40 @@ public partial class LauncherRow : PanelContainer
         _frame.Visible = focus;
         var ink = focus ? LauncherLook.Dark : off ? LauncherLook.Off : LauncherLook.Light;
         var size = _kind == LauncherRowKind.Play ? LauncherLook.Heading : LauncherLook.Label;
-        look.Dress(_name, size, ink, _kind == LauncherRowKind.Play || marked && _kind != LauncherRowKind.Line);
-        look.Dress(_value, size, focus ? LauncherLook.Dark : _text.Problem ? LauncherLook.Red : off ? LauncherLook.Off : LauncherLook.Dim, focus && (_text.Before || _text.After) || !_text.ValueWraps);
-        look.Dress(_after, size, focus ? LauncherLook.Dark : LauncherLook.Dim, true);
+        look.Dress(_name, size, ink, _kind == LauncherRowKind.Play || marked && _kind != LauncherRowKind.Line, plain: true);
+        look.Dress(_value, size, focus ? LauncherLook.Dark : _text.Problem ? LauncherLook.Red : off ? LauncherLook.Off : LauncherLook.Dim, focus && (_text.Before || _text.After) || !_text.ValueWraps, plain: true);
+        look.Dress(_after, size, focus ? LauncherLook.Dark : LauncherLook.Dim, true, plain: true);
         _dot.AddThemeStyleboxOverride("panel", look.Box(marked ? ink : Colors.Transparent, ink, 3, 12));
+    }
+
+    /// <summary>The row with the parts of the kit; false when one it needs now is not there, and the row is drawn plainly.</summary>
+    private bool DressInParts(LauncherLook look)
+    {
+        if (look.Parts is not { } parts) return false;
+        var (focus, marked, off) = (Focused, _text.Marked, _text.Off);
+        var (kind, state) = _kind switch
+        {
+            LauncherRowKind.Tab => focus ? ("row", ".focus") : marked ? ("tab", ".marked") : ("", ""),
+            LauncherRowKind.Step => ("", ""),
+            LauncherRowKind.Play or LauncherRowKind.Leave => (_kind == LauncherRowKind.Play ? "play" : "leave", focus ? ".focus" : ""),
+            _ => (_kind == LauncherRowKind.Choice ? "choice" : "row", focus ? off ? ".focus.grey" : ".focus" : off ? ".grey" : marked && _kind != LauncherRowKind.Choice ? ".marked" : ""),
+        };
+        var box = kind.Length == 0 ? Nothing : look.Part(kind, state);
+        // Under the mouse: a brighter frame, and the ground of what is held where there is such a frame already. A press looks as the focus, which it takes.
+        var hover = focus || off || _kind == LauncherRowKind.Step ? box : kind.Length == 0 ? look.Part("hover") : parts.Kit.Names(kind + ".hover") ? look.Part(kind, ".hover") : look.Part(kind, state, "hover");
+        if (box is null || hover is null) return false;
+        foreach (var of in new[] { "normal", "disabled" }) _button.AddThemeStyleboxOverride(of, box);
+        foreach (var of in new[] { "hover", "pressed", "hover_pressed" }) _button.AddThemeStyleboxOverride(of, hover);
+        // The states above show the focus themselves: the engine leaves out its own box after a press of the mouse.
+        _button.AddThemeStyleboxOverride("focus", Nothing);
+        _frame.Visible = false;
+        var ink = focus ? off ? "focus.off" : "focus" : off ? "off" : _kind == LauncherRowKind.Play ? "title" : marked && _kind is (LauncherRowKind.Tab or LauncherRowKind.Choice or LauncherRowKind.Step) ? "marked" : "text";
+        var size = _kind == LauncherRowKind.Play ? LauncherLook.Heading : LauncherLook.Label;
+        look.Dress(_name, size, default, focus || _kind == LauncherRowKind.Play || marked && _kind != LauncherRowKind.Line, ink);
+        look.Dress(_value, size, LauncherLook.Red, focus || !_text.ValueWraps, focus ? ink : _text.Problem ? null : off ? "off" : "dim");
+        look.Dress(_after, size, default, true, focus ? ink : "dim");
+        var plain = focus ? LauncherLook.Dark : off ? LauncherLook.Off : LauncherLook.Light;
+        _dot.AddThemeStyleboxOverride("panel", look.Part("mark", marked ? ".on" : "") ?? look.Box(marked ? plain : Colors.Transparent, plain, 3, 12));
+        return true;
     }
 }

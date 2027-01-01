@@ -633,6 +633,7 @@ Godot,Launcher*.cs,Launcher
 Godot,MenuMessageWindow.cs,Menus
 Godot,MetalHudSwitch.cs,Diagnostics
 Godot,PadCanvas.cs,Pad
+Godot,PadFont.cs,Pad
 Godot,PadKitFiles.cs,Pad
 Godot,PadKitPictures.cs,Pad
 Godot,PadThingPictures.cs,Pad

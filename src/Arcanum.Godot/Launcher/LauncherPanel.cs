@@ -208,6 +208,7 @@ public partial class LauncherPanel : CanvasLayer
         _question.Close();
         Hide();
         _launcherScreen = null;
+        Kit.Drop();
         if (_stretched is { } window && IsInstanceValid(window)) window.ContentScaleAspect = _aspect;
         _stretched = null;
         Closed?.Invoke();

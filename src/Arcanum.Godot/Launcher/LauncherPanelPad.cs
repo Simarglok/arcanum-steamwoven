@@ -21,7 +21,7 @@ public partial class LauncherPanel
     private ControllerButtons _cross;
     private Vector2 _stick;
     private (LauncherPage, LauncherFolderList?, string?, LauncherWorkKind?, bool) _heldOn;
-    private (LauncherHand Hand, GlyphFamily? Pad, Vector2 Size, bool Asked, bool OnDo) _drawnFor;
+    private (LauncherHand Hand, GlyphFamily? Pad, LauncherLook? Look, bool Asked, bool OnDo) _drawnFor;
 
     /// <summary>The signs of the pad in hand; null while the mouse or the keyboard is.</summary>
     internal Func<GlyphFamily?> Pad { get; set; } = () => null;
@@ -159,7 +159,8 @@ public partial class LauncherPanel
         // A row that went away with the focus on it leaves none, and the engine would then take no direction.
         if (owner is null || !_view.IsAncestorOf(owner)) TakeFocus();
         GoOn(delta);
-        var now = (Hand, Pad(), GetViewport().GetVisibleRect().Size, _question.Asked is not null, _question.OnDo);
+        if (!_pointerDown) Measure();
+        var now = (Hand, Pad(), _look, _question.Asked is not null, _question.OnDo);
         // Under a finger or a mouse button that is down nothing moves.
         if ((_stale || now != _drawnFor) && !_pointerDown)
         {
@@ -168,15 +169,33 @@ public partial class LauncherPanel
         }
         Place();
         _view.KeepInSight();
+        if (_pictured) return;
+        _pictured = true;
+        RenderingServer.Singleton.Connect(RenderingServer.SignalName.FramePostDraw, Callable.From(() => GD.Print($"ARC-UI-6420 launcher first picture (ms since start {Time.GetTicksMsec()}, since the launcher was asked for {Time.GetTicksMsec() - Kit.Begun})")), (uint)ConnectFlags.OneShot);
     }
+
+    private bool _pictured;
 
     private void Place()
     {
         var size = GetViewport().GetVisibleRect().Size;
         (_backdrop.Position, _backdrop.Size) = (Vector2.Zero, size);
-        if (_look is null || _laidOut != (size, Look)) { (_look, _laidOut) = (LauncherLook.For(size, Look), (size, Look)); _question.Dress(_look); }
-        _view.Place(_look, size);
+        _view.Place(Measure(), size);
     }
+
+    /// <summary>The sizes, colours and parts for the window as it is. The parts for a window that was just changed come some frames later.</summary>
+    private LauncherLook Measure()
+    {
+        var (size, device) = (GetViewport().GetVisibleRect().Size, GetViewport().GetStretchTransform().Scale.X);
+        var kit = IsOpen ? Kit : null;
+        if (_look is { } had && _laidOut == (size, Look) && had.Device == device && had.PartsOf(kit) == had.Parts) return had;
+        (_look, _laidOut) = (LauncherLook.For(size, Look, kit, device), (size, Look));
+        _question.Dress(_look);
+        return _look;
+    }
+
+    /// <summary>The parts the launcher is drawn with; a test gives it others.</summary>
+    internal LauncherKit Kit { get; init; } = new();
 
     private LauncherLook? _look;
     private (Vector2 Size, PadLook Look) _laidOut;

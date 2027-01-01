@@ -32,6 +32,7 @@ public partial class LauncherQuestionBox : Control
     public LauncherQuestionBox(TimeProvider clock)
     {
         (Name, Visible, MouseFilter, _quiet) = ("Question", false, MouseFilterEnum.Stop, new(clock, LauncherQuestion.Quiet));
+        TextureFilter = TextureFilterEnum.Linear;
         SetAnchorsPreset(LayoutPreset.FullRect);
         // The prompts stay in sight under it.
         _dim = new ColorRect { Color = new Color(0, 0, 0, .73f), MouseFilter = MouseFilterEnum.Ignore };
@@ -53,12 +54,13 @@ public partial class LauncherQuestionBox : Control
     {
         _look = look;
         _dim.OffsetBottom = _centre.OffsetBottom = -look.Px(look.Foot);
-        _panel.AddThemeStyleboxOverride("panel", look.Box(LauncherLook.Plate, LauncherLook.Dim));
+        var line = look.Box(LauncherLook.Plate, LauncherLook.Dim);
+        _panel.AddThemeStyleboxOverride("panel", look.Part("question box", margin: line.BorderWidthTop) ?? line);
         _panel.CustomMinimumSize = new Vector2(look.Px(960), 0);
         LauncherLook.Margins(_margins, look.Px(36), look.Px(32));
         _lines.AddThemeConstantOverride("separation", (int)look.Px(24));
         _answers.AddThemeConstantOverride("separation", (int)look.Px(28));
-        look.Dress(_title, LauncherLook.Title, LauncherLook.Light, true);
+        look.Dress(_title, LauncherLook.Title, LauncherLook.Light, true, "heading");
         look.Dress(_text, LauncherLook.Label, LauncherLook.Light);
         if (Asked is { } asked) { _keepRow.Set(look, new(asked.Keep)); _doRow.Set(look, new(asked.Do)); }
     }

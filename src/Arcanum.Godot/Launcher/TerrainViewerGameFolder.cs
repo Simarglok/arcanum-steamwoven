@@ -1,5 +1,6 @@
 using Arcanum.Data.Content;
 using Arcanum.Presentation;
+using Arcanum.Presentation.Pad;
 using Arcanum.Session;
 using Arcanum.Session.Launcher;
 using Arcanum.World;
@@ -137,7 +138,9 @@ public partial class TerrainViewerApp
         screen.SetWindowMode(_launcherSettings.Display.WindowMode, _launcherSettings.Display.Kind); // F11 works before the screen opens too
         if (_launcherPanel is null)
         {
-            _launcherPanel = new LauncherPanel { OnLinux = GameMachine().Kind == GameFolderPlatformKind.Linux, Pad = () => _pad.Controllers is { Device: Arcanum.Input.ActiveDevice.Pad } pad ? pad.PadFamily : null }; AddChild(_launcherPanel);
+            // The parts it is drawn with are made while the rest of it is built.
+            var kit = LauncherLook.Ahead(GetWindow().Size, PadLook.Of(_gameSettings.PadPreferences));
+            _launcherPanel = new LauncherPanel { Kit = kit, OnLinux = GameMachine().Kind == GameFolderPlatformKind.Linux, Pad = () => _pad.Controllers is { Device: Arcanum.Input.ActiveDevice.Pad } pad ? pad.PadFamily : null }; AddChild(_launcherPanel);
             _launcherPanel.CandidateRequested += index => LauncherChange(launcher => launcher.UseCandidate(index));
             _launcherPanel.FolderChosen += path => LauncherChange(launcher =>
             {

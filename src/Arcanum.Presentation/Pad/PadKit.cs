@@ -36,7 +36,7 @@ public readonly record struct PadLaid(PadPart Part, double Inset);
 public sealed class PadKit
 {
     /// <summary>The files of the style: what many screens share, and one for each group of screens.</summary>
-    public static IReadOnlyList<string> Groups { get; } = ["base", "hud", "round", "pages", "talk", "things", "sheets", "rest"];
+    public static IReadOnlyList<string> Groups { get; } = ["base", "hud", "round", "pages", "talk", "things", "sheets", "rest", "launcher"];
     private const int MostParts = 256, LongestSide = 2048;
     /// <summary>The largest file of a kit that is read.</summary>
     public const int MostBytes = 16 * 1024 * 1024;
