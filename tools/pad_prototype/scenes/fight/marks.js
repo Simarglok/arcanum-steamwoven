@@ -8,7 +8,7 @@
    Motion   enter: the line opens. change: another cell, foe or part while it is open. exit: it closes and nothing opens in its place.
             Geometry, price, chance and warning are whole on the first frame; only the accent named in `accent` takes the time. */
 window.FIGHT_MARKS = {
-  round: 3,                        // of the prototype; the line of a choice means the same in every round
+  round: 4,                        // of the prototype; the line of a choice means the same in every round, but a bare 37 is 37b since round 4
 
   cell: { width: 80, height: 40 },
 
@@ -50,7 +50,7 @@ window.FIGHT_MARKS = {
       name: 'Border and two belts', finishes: true,
       motion: { enter: 110, change: 60, exit: 70, easing: 'out', accent: 'the border gains contrast; on a change only the new edges' },
       allFill: 0.035, nearFill: 0.09, nearFillWorn: 0.36, nearBlendWorn: 'soft-light', fill: 'belt',
-      border: 'gold', borderShadow: 'shade', borderShadowExtra: 3, brokenWidth: 0.8, brokenDash: [11, 11.36], brokenDashStart: -5.6,
+      border: 'gold', borderShadow: 'shade', borderShadowExtra: 3, leastWidth: 1.6, brokenWidth: 0.8, brokenDash: [11, 11.36], brokenDashStart: -5.6,
       inner: 'gold', innerWidth: 1.6, innerDash: [5, 6], innerOpacity: 0.7, innerDashBroken: [3, 5], changeExtra: 1
     },
     2: {
@@ -65,7 +65,7 @@ window.FIGHT_MARKS = {
       motion: { enter: 120, change: 60, exit: 70, easing: 'out', accent: 'the light opens from the hero; on a change only new cells' },
       near: { light: 'tint', blend: 'screen', warmth: 'gold', warmthOpacity: 0.10, warmthX: 32, warmthY: 14 },
       far: { dark: '#080904', darkOpacity: 0.40, line: 'tint', lineWidth: 1.22, lineOpacity: 0.58, lineStep: 4 },
-      openFrom: 0.5, openRadius: 700, farFrom: 0.7, changeLight: 0.22, quietEdge: { colour: 'tint', width: 1.3, opacity: 0.6 }
+      openFrom: 0.5, openRadius: 700, farFrom: 0.7, changeLight: 0.22, quietEdge: { colour: 'tint', width: 1.0, opacity: 0.22 }
     },
     22: {
       name: 'Cut brass',
@@ -128,8 +128,8 @@ window.FIGHT_MARKS = {
     25: {
       name: 'Foil print',
       motion: { enter: 150, change: 80, exit: 50, easing: 'linear', accent: 'a gleam crosses the figure inside its own outline' },
-      wash: 'tint', washOpacity: 0.16, hatch: { step: 4.5, width: 1.15, colour: 'lit', opacity: 0.47 },
-      sheen: { colour: 'lit', stops: [[0, 0], [0.32, 0.07], [0.48, 0.44], [0.52, 0.32], [0.64, 0.13], [1, 0]] }, gleam: { colour: '#ffffff', opacity: 0.85, width: 0.30 }
+      wash: 'tint', washOpacity: 0.16, hatch: { step: 4.5, width: 1.15, colour: 'lit', opacity: 0.40 },
+      sheen: { colour: 'lit', beast: 0.35, stops: [[0, 0], [0.32, 0.07], [0.48, 0.28], [0.52, 0.22], [0.64, 0.13], [1, 0]] }, gleam: { colour: '#ffffff', opacity: 0.85, width: 0.30 }
     },
     26: {
       name: 'Burnt shadow',
@@ -238,27 +238,28 @@ window.FIGHT_MARKS = {
   },
 
   order: {
-    36: { name: 'Turn line', variants: { a: 'all pictured', b: 'first only' }, motion: { enter: 100, change: 120, exit: 70, easing: 'out', accent: 'the lamp lights; names and pictures at once, the plates behind them slide' },
+    36: { name: 'Turn line', variants: { a: 'all pictured', b: 'first only' }, usual: 'a', motion: { enter: 100, change: 120, exit: 70, easing: 'out', accent: 'the lamp lights; names and pictures at once, the plates behind them slide' },
       slide: 6, y: 20, height: 39, firstHeight: 56, gap: 5, text: 17.2, lampWidth: 18, lampHeight: 27, lampAt: 9, line: 2.2, lineAt: 47, textAt: 19, firstTextAt: 24, lampFrom: 0.35, pad: 11,
       picture: { size: 46, at: 5, gap: 9 }, small: { size: 28, at: 5.5, gap: 8, number: 12 } },
-    37: { name: 'Dispatch board', variants: { a: 'all pictured', b: 'first only' }, motion: { enter: 100, change: 100, exit: 60, easing: 'out', accent: 'the upper row lights; text and pictures at once, its ground rises' },
-      rise: 4, x: 40, y: 20, width: 216, height: 150, text: 17, firstText: 19, rows: [30, 77, 103, 129], rule: 60, light: 'gold', lightOpacity: 0.16, lightFrom: 0.5,
+    37: { name: 'Dispatch board', variants: { a: 'all pictured', b: 'first only' }, usual: 'b', motion: { enter: 100, change: 100, exit: 60, easing: 'out', accent: 'the upper row lights; text and pictures at once, its ground rises' },
+      rise: 4, x: 40, y: 20, width: 216, height: 150, text: 17, firstText: 19, rows: [30, 77, 103, 129], nameUp: 10, nowDown: 12, rule: 60, light: 'gold', lightOpacity: 0.16, lightFrom: 0.5,
       picture: { size: 46, at: 7, gap: 10 }, small: { size: 22, gap: 8 } }
   },
 
   // The picture of a fighter. A portrait of the game where there is one; else made from the fighter's own sprite, as 27 does: a light, a pale body, the sprite on it.
-  faces: { ground: '#120b07', groundGlass: '#0a1418', light: 'tint', lightOpacity: 0.75, back: 'lit', backOpacity: 1.0, sprite: 0.72, frame: 'brass', frameWidth: 1.2, litFrom: 0.5,
-    cut: { man: [7, -2, 52], beast: [0, 3, 34], hero: [60, -2, 60] } },     // the square of the sprite that is shown: x, y, side, in units of the source
+  faces: { ground: '#120b07', groundGlass: '#0a1418', light: 'tint', lightOpacity: 0.62, back: 'lit', backOpacity: 1.0, sprite: 0.84, brighter: 0.55, frame: 'brass', frameWidth: 1.2, litFrom: 1,
+    cut: { man: [17, 3, 36], beast: [0, 3, 34], hero: [60, -2, 60] } },     // the square of the sprite that is shown: x, y, side, in units of the source
 
   // Ten lamps and a line under them. The way to the next level has eleven parts: a lamp for each full part, the line for the part that is filling; after the tenth lamp the line runs once more, to the new level.
   experience: {
     parts: 11, lamps: 10, x: 48, y: 696, step: 119, width: 113, height: 14,
     line: { x: 50, y: 714.5, width: 1180, groove: '#070504', grooveWidth: 5, edge: 'brass', edgeWidth: 1, edgeOpacity: 0.55, colour: 'gold', lineWidth: 2.6, shine: 'lit', head: 26, headOpacity: 0.9 },
-    shortRun: 250, longRun: 1100,                // the time of the line over no length and over all of it, as in the game's strip
-    strike: { every: 80, spread: 400, steps: [[0, 0], [40, 1], [110, 0.15], [200, 1], [290, 0.45], [600, 1]] },   // a new lamp blinks before it burns; the next one to its right a little later
-    spark: { time: 700, radius: 34, opacity: 0.95 },      // at the right end, when the line is full
-    levelNote: { time: 2600, fade: 250, x: 310, y: 658, height: 32, word: 'New level' },
-    gain: { press: 40, blow: 25 }, begin: { level: 12, progress: 480 }          // progress in thousandths of the way to the next level
+    shortRun: 250, longRun: 1100,                // the time of the line over no length and over all of it, as in the game's strip; for an award that wins one lamp or none
+    extraRun: 180, batchLimit: 1200,             // several lamps by one award: a run for each, every one after the first takes extraRun, all together at most batchLimit; what does not fit is shown as one number and the run of the last lamp
+    strike: { steps: [[0, 0], [40, 1], [110, 0.50], [200, 1], [290, 0.50], [600, 1]] },   // a new lamp blinks before it burns, from the moment its own line is full
+    spark: { time: 320, radius: 16, opacity: 0.55 },      // at the right end, when the line is full
+    levelNote: { time: 2600, fade: 250, x: 310, y: 658, height: 32, word: 'New level', award: 'Experience', between: '    \u00b7    ' },
+    gain: { press: 40, big: 280, blow: 25, worth: 10 }, begin: { level: 12, progress: 480 }          // progress in thousandths of the way to the next level; worth: points of experience for one of them, made up
   },
 
   clock: { day: 'Day 1', time: '15:00', date: '1/1/1885', between: '    \u00b7    ', right: 1240, y: 20, height: 34, text: 18, pad: 16 },   // the date as the clock's tip and the saves write it: no zeros, the order of day and month is the system's
@@ -268,7 +269,7 @@ window.FIGHT_MARKS = {
     38: { name: 'Reserve lamps', motion: { enter: 90, change: 60, exit: 50, easing: 'out', accent: 'the lamps light; on a change those that will be taken go down to their thread' },
       width: 256, height: 72, margin: 16, step: 22.8, lampWidth: 20, lampHeight: 30, textAt: 19, text: 18, rest: 18.5, lampsAt: 32,
       planned: { body: 0.14, thread: 'M10 8L13.4 11L6.6 14L13.4 17L6.6 20L10 23', glow: 'tint', glowWidth: 5, glowOpacity: 0.38, colour: 'gold', width: 1.5, opacity: 0.85 },   // what the step or blow will take: a dim lamp, its thread still glows
-      spent: 0.5,                  // opacity of a lamp that is out; no thread, no light
+      spent: { wood: 0.68, glass: 0.50 },   // opacity of a lamp that is out; no thread, no light
       glowFrom: 0.35 },
     39: { name: 'Adding machine', motion: { enter: 80, change: 70, exit: 50, easing: 'out', accent: 'the window lights; on a change a gleam rolls through it' },
       width: 254, height: 60, window: [156, 6, 90, 48], windowDark: '#080805', windowOpacity: 0.62, number: 27, rest: 26, gleam: 'lit', gleamOpacity: 0.5, lightFrom: 0.5 }
@@ -287,7 +288,8 @@ window.FIGHT_MARKS = {
 
   plate: {
     shotSteps: 8, shotBox: [16, 14], shotWeight: 3, shadowWeight: 4, gapShadow: 26,   // what a plate leaves free: the line past a block, the second shadow of 26
-    target: [162, 61], spell: [186, 62], shot: [211, 64], area: [214, 62], price: 32, name: 16.2, line: 18, chance: 20, gap: 14, corner: 24, cornerDrawn: 9, out: 6,
+    // priceGap: between the two plates of a way; keepSide: a plate of a way stays on its side while it covers less than this (units x units x weight)
+    target: [162, 61], spell: [186, 62], shot: [211, 64], area: [214, 62], price: 32, priceGap: 6, keepSide: 60, name: 16.2, line: 18, chance: 20, gap: 14, corner: 24, cornerDrawn: 9, out: 6,
     pad: 13, nameAt: 17, ruleAt: 31, actAt: 46, keyAt: 27, wordAt: 50, rule: 'brass', ruleOpacity: 0.8 },
 
   sets: {

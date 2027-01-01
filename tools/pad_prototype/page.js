@@ -6,6 +6,8 @@ const named = line => (line.match(/#?([a-z][a-z-]*):/) || [])[1] || FIRST;      
 const scene = PP.scenes.find(s => s.id === named(location.hash)) || PP.scenes[0], T = scene.numbers, VIEW = scene.view, L = T.loop.length, rows = scene.elements;
 const names = { wood: 'Brass and wood', glass: 'Dark glass', full: 'Full', calm: 'Calm', off: 'Off' };
 const styles = Object.fromEntries(rows.map(([l]) => [l, Object.keys(T[l]).filter(k => /^\d+$/.test(k))]));
+const other = (D, f) => D.variants && f && f !== D.usual ? f : '';      // the letter of a variant is written only when it is not the usual one
+const letter = s => (s.match(/[abc]$/) || [''])[0];
 const strip = ({ name, ...rest }) => rest;
 let st = strip(Object.values(T.sets)[0]), kept = null, showKept = false, view = null, free = null;
 const finishes = {}; for (const [l] of rows) for (const n of styles[l]) if (T[l][n].finishes) finishes[l + n] = 'a';
@@ -18,7 +20,7 @@ const shape = new RegExp(`(wood|glass)\\.(full|calm|off)((\\.\\d+[abc]?){${rows.
 function read(line) {
   const p = named(line) === scene.id && (line.match(shape) || [])[0]; if (!p) return null;
   const [theme, motion, ...v] = p.split('.'), s = { theme, motion };
-  for (let i = 0; i < rows.length; i++) { const [l] = rows[i], n = parseInt(v[i], 10), D = T[l][n]; if (!D || !styles[l].includes(n + '')) return null; s[l] = D.finishes ? n + (v[i].match(/[abc]$/) || ['a'])[0] : n + (D.variants && /b$/.test(v[i]) ? 'b' : ''); }
+  for (let i = 0; i < rows.length; i++) { const [l] = rows[i], n = parseInt(v[i], 10), D = T[l][n]; if (!D || !styles[l].includes(n + '')) return null; s[l] = D.finishes ? n + (letter(v[i]) || 'a') : n + other(D, letter(v[i])); }
   return s;
 }
 function choose(s, quiet) { st = { ...st, ...s }; for (const [l] of rows) { const m = st[l].match(/^(\d+)([abc])$/); if (m && T[l][m[1]].finishes) finishes[l + m[1]] = m[2]; } show(); if (!quiet) try { history.replaceState(null, '', write(st)); } catch { location.hash = write(st); } }
@@ -50,9 +52,9 @@ function pick(l, v) {
 for (const [l, title] of rows) {
   const row = document.createElement('div'), head = document.createElement('header'), box = document.createElement('div'), abc = document.createElement('div'), name = document.createElement('button');
   row.className = 'row'; box.className = 'run'; abc.className = 'abc'; name.className = 'name'; name.textContent = title; name.title = 'Play only the part of the example that shows it'; name.onclick = e => { setMode('loop'); setFocus(focus === l ? null : l); if (e.detail) name.blur(); };
-  for (const n of styles[l]) add(box, chip(`<b>${n}</b>${T[l][n].name}`, () => pick(l, T[l][n].finishes ? n + finishes[l + n] : n + (T[l][n].variants && /b$/.test(st[l]) ? 'b' : '')), T[l][n].motion && T[l][n].motion.accent), () => parseInt(st[l], 10) === +n);
+  for (const n of styles[l]) add(box, chip(`<b>${n}</b>${T[l][n].name}`, () => pick(l, T[l][n].finishes ? n + finishes[l + n] : n + other(T[l][n], letter(st[l]))), T[l][n].motion && T[l][n].motion.accent), () => parseInt(st[l], 10) === +n);
   const varied = styles[l].find(n => T[l][n].variants), part = f => T[l][parseInt(st[l], 10)][f];
-  if (varied) for (const f of 'ab') add(abc, chip(`<b>${f}</b>${T[l][varied].variants[f]}`, () => choose({ [l]: parseInt(st[l], 10) + (f === 'b' ? 'b' : '') })), () => /b$/.test(st[l]) === (f === 'b'));
+  if (varied) for (const f of 'ab') add(abc, chip(`<b>${f}</b>${T[l][varied].variants[f]}`, () => choose({ [l]: parseInt(st[l], 10) + other(T[l][parseInt(st[l], 10)], f) })), () => (letter(st[l]) || part('usual')) === f);
   for (const f of 'abc') if (styles[l].some(n => T[l][n].finishes)) add(abc, chip(`<b>${f}</b>${T.finishes[f].name}`, () => pick(l, parseInt(st[l], 10) + f)), () => st[l].endsWith(f));
   head.append(name, abc); row.append(head, box); $('rows').append(row); marks.push([row, () => focus === l && mode === 'loop', 'focus']); marks.push([abc, () => !part('finishes') && !part('variants'), 'hidden']);
 }

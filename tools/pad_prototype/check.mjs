@@ -1,5 +1,5 @@
 // The checks of the prototype of the gamepad's interface, in headless Chrome without a package and without the game's art:
-//   node tools/pad_prototype/check.mjs [--only kit,styles,first,choice,hands]
+//   node tools/pad_prototype/check.mjs [--only kit,styles,first,plates,choice,hands]
 //   node tools/pad_prototype/check.mjs --pictures FOLDER [--at MS,MS] [--art] [LINE ...]     pictures of choices at moments of the example; never into git
 //   node tools/pad_prototype/check.mjs --pace [--art] [LINE ...]                             frames a second over one whole example
 import { spawn } from 'node:child_process';
@@ -14,13 +14,13 @@ const value = name => { const i = given.indexOf(name); return i < 0 ? null : giv
 const art = flag('--art'), pace = flag('--pace'), folder = value('--pictures'), at = value('--at'), only = value('--only')?.split(',');
 // All of it: three browsers side by side, each with its own part.
 if (!folder && !pace && !only) {
-  const parts = ['kit,styles', 'first,choice', 'hands'].map(part => new Promise(done => { let said = ''; const run = spawn(process.execPath, [fileURLToPath(import.meta.url), '--only', part, ...(art ? ['--art'] : [])]); for (const s of [run.stdout, run.stderr]) s.on('data', d => said += d); run.on('close', code => done([code, said])); }));
+  const parts = ['kit,styles', 'first,plates,choice', 'hands'].map(part => new Promise(done => { let said = ''; const run = spawn(process.execPath, [fileURLToPath(import.meta.url), '--only', part, ...(art ? ['--art'] : [])]); for (const s of [run.stdout, run.stderr]) s.on('data', d => said += d); run.on('close', code => done([code, said])); }));
   const all = await Promise.all(parts), bad = all.filter(([code]) => code !== 0).length;
   for (const [, said] of all) process.stdout.write(said.replace(/^PAD PROTOTYPE PASS\n/m, ''));
   console.log(bad ? `PAD PROTOTYPE FAIL in ${bad} of ${all.length} parts` : 'PAD PROTOTYPE PASS'); process.exit(bad ? 1 : 0);
 }
 const LEAST_SEEN = 0.7;          // of the pixels of a mark at rest, on the first frame after a move
-const MOST_OLD = 20;             // of a thousand pixels of a mark: how many more lie outside of it after a move than when it opens (the accent alone), so what is left of the old place
+const MOST_OLD = 50;             // of a thousand pixels of a mark: how many more lie outside of it after a move than when it opens (the accent alone), so what is left of the old place; 19 on a Mac, 29 on GitHub's Linux
 
 const url = (line = '') => pathToFileURL(join(here, 'index.html')).href + (art ? '' : '?plain') + line;
 // Reading pixels needs the flag: without it a page opened as a file may draw its pictures but not read them back.
@@ -50,7 +50,7 @@ async function styles() {
       const sum = () => { const d = x.getImageData(0, 0, 640, 360).data; let h = 0; for (let i = 0; i < d.length; i += 4) h = (h * 31 + d[i] * 65536 + d[i + 1] * 256 + d[i + 2]) | 0; return h; };
       let n = 0; const base = P.st;
       for (const [l] of P.scene.elements) {
-        const all = P.styles[l].flatMap(k => T[l][k].finishes ? ['a', 'b', 'c'].map(f => k + f) : T[l][k].variants ? [k, k + 'b'] : [k]);
+        const all = P.styles[l].flatMap(k => T[l][k].finishes ? ['a', 'b', 'c'].map(f => k + f) : T[l][k].variants ? [k + 'a', k + 'b'] : [k]);
         for (const theme of ['wood', 'glass']) {
           const seen = new Map(), [from, to] = T.loop.focus[l][0], moment = Math.min(to - 1, from + 900);
           for (const s of all) for (const motion of ['full', 'calm', 'off']) try {
@@ -103,10 +103,21 @@ async function first() {
   return `at least ${(least * 100).toFixed(0)} % of a mark there at once, at most ${most.toFixed(0)} per thousand old; words right in ${r.n} moves`;
 }
 
+// ---- the fight: the plates of a way keep apart and stand the same whether the example ran there or was set there
+async function plates() {
+  await open();
+  const r = await page.run(`(() => { const S = FightScene, D = proto.draw, c = document.createElement('canvas'), gaps = [], f = D.plate.bind(D), still = { ...proto.st, motion: 'off' }; c.width = 640; c.height = 360; let q; D.plate = (...a) => { q.push(a.slice(1, 5).map(Math.round)); f(...a); };
+    const at = t => { const L = new S.Loop(); L.seek(t); L.tracks.id = 'plates' + t; D.side = D.wayAt = null; q = []; D.frame(c, t, L.tracks, L.state, still); return q; }, L = new S.Loop(); L.tracks.id = 'run'; let differ = 0, n = 0; D.wayAt = null;
+    for (const t of [4100, 4300, 5100]) { const [a, b] = at(t).slice(-2); gaps.push(Math.max(Math.max(a[0], b[0]) - Math.min(a[0] + a[2], b[0] + b[2]), Math.max(a[1], b[1]) - Math.min(a[1] + a[3], b[1] + b[3]))); }
+    for (let t = 1000; t < 9000; t += 40) { L.seek(t); q = []; D.frame(c, t, L.tracks, L.state, still); const run = JSON.stringify(q), k = D.wayAt; n++; if (run !== JSON.stringify(at(t))) differ++; D.wayAt = k; } D.plate = f; return { gaps, differ, n }; })()`);
+  if (r.gaps.some(g => g < 0)) fault('the plates of a way beyond the points overlap: ' + r.gaps.join()); if (r.differ) fault(`${r.differ} of ${r.n} moments place the plates otherwise than the running example`);
+  return `${r.n} moments placed the same, gaps ${r.gaps.join(', ')}`;
+}
+
 // ---- the line of choice: every set and some old lines are read and written the same, it stays in the address, and it leads to its scene
 async function choice() {
   const keep = async line => { await open(line); const back = await page.run('[location.hash, proto.write(proto.st), document.querySelector("#line").value]'); if (back.some(s => s !== line)) fault(`${line} comes back as ${back.join(' and ')}`); };
-  const lines = ['#wood.full.21.6c.25.1a.33.35.36.38', '#glass.calm.22.6c.28.1a.33.34.37.39', '#wood.calm.2a.3b.27.30.32.35.36.39', '#wood.off.1c.5b.26.30.33.34.37b.38', '#menu:glass.calm.2.4', '#menu:wood.full.1.3'];
+  const lines = ['#wood.full.21.6c.25.1a.33.35.36.38', '#glass.calm.22.6c.28.1a.33.34.37.39', '#wood.calm.2a.3b.27.30.32.35.36.39', '#wood.off.1c.5b.26.30.33.34.37a.38', '#menu:glass.calm.2.4', '#menu:wood.full.1.3'];
   for (const l of lines) await keep(l);
   await open(); let sets = 0;
   for (const id of await page.run('PadPrototype.scenes.map(s => s.id)')) {
@@ -117,6 +128,7 @@ async function choice() {
   for (const wrong of ['#wood.full.21', '#wood.full.99.6c.25.1a.33.35.36.38', '#tin.full.21.6c.25.1a.33.35.36.38', '#menu:wood.full.1.3.5']) if (await page.run(`proto.read(${JSON.stringify(wrong)})`)) fault(`${wrong} is taken for a choice`);
   await page.run(`(() => { const i = document.querySelector('#line'); i.value = '#menu:glass.calm.2.4'; i.dispatchEvent(new Event('input')); })()`); await page.until('window.ready && proto.scene.id === "menu"');
   if ((await page.run('proto.write(proto.st)')) !== '#menu:glass.calm.2.4') fault('a line of another scene does not open it');
+  await open(); const usual = await page.run(`['36', '36a', '36b', '37', '37a', '37b'].map(o => proto.read('#wood.full.21.6c.25.1a.33.35.' + o + '.38').order).join()`); if (usual !== '36,36,36b,37,37a,37') fault('the letters of the order are read as ' + usual);
   return `${lines.length} lines and ${sets} sets`;
 }
 
@@ -130,7 +142,7 @@ async function hands() {
   await open(); const cursor = 'proto.hand.state.cursor.join()';
   await key('ArrowDown'); await is('an arrow gives the lead', 'document.body.classList.contains("hand")', true); await is('one arrow is one step', cursor, v => v !== '0,0'); await key('Escape'); await is('Esc brings the cursor back', cursor, '0,0');
   await page.run('{ const h = proto.hand, f = h.point.bind(h); window.stepped = []; h.point = (c, t) => { const r = f(c, t); if (r) stepped.push(t); return r; }; }');
-  const steady = v => v.length >= 4 && v.slice(1).every((t, i) => Math.abs(t - v[i] - (i ? 110 : 250)) <= 60);          // 250 ms to the second step, then 110 ms, at the frames of a busy machine
+  const steady = v => v.length >= 4 && v.slice(1).every((t, i) => { const late = t - v[0] - 250 - 110 * i; return late > -1 && late <= 110; });          // the second step is due 250 ms after the first, then one every 110 ms; each comes with the next frame, at most 100 ms later
   await down('ArrowLeft'); await rest(900); await up('ArrowLeft'); await is('a held arrow repeats', 'stepped', steady); await key('Escape');
   await press(5); await is('RB, a foe', 'proto.hand.tracks.snap.target?.who ?? ""', v => !!v); const part = await page.run('proto.hand.state.part'); await press(7); await is('RT, a part of the body', 'proto.hand.state.part', v => v !== part);
   await press(2); await is('X, the next command', 'proto.hand.state.command', 'shoot'); await press(1); await is('B, back', `proto.hand.state.command + ' ' + ${cursor}`, 'move 0,0');
@@ -138,11 +150,18 @@ async function hands() {
   await is('a place to walk to', 'proto.hand.tracks.snap.can', true); const points = await page.run('proto.hand.state.points'); await press(0); await rest(1600); await is('A walks there', '({ at: proto.hand.state.cells.hero.join(), points: proto.hand.state.points, turn: proto.hand.state.turn })', v => v.at !== '0,0' && (v.points < points || v.turn !== 'hero'));
   await press(3); await page.until('proto.hand.state.turn !== "hero"'); await page.until('proto.hand.state.turn === "hero"'); await is('the turn comes back with all points', 'proto.hand.state.points', 7);
   const spot = await page.run('(() => { const r = document.querySelector("#stage").getBoundingClientRect(), [x, y] = FightScene.pos(...proto.hand.state.cells.bandit); return [r.x + x / 1280 * r.width, r.y + (y - 20 - FightView.top) / 720 * r.height]; })()'); await page.mouse(...spot); await rest(60); await is('the mouse on the man', 'proto.hand.tracks.snap.target?.who', 'bandit');
-  await is('eleven parts of the experience', `(() => { const H = new FightScene.Hand(); let bad = 0; H.start(0); for (let v = 0; v < 1000; v++) { H.state.xp = { t: -1e9, level: 1, progress: v, passes: false, from: { lamps: 0, line: 0, level: 1 } }; const q = FightScene.strip(H.state.xp, 1e4, true), s = Math.floor(v * 11 / 10); if (q.lamps !== Math.min(10, Math.floor(s / 100)) || q.line !== s % 100) bad++; } return bad; })()`, 0);
+  const wrong = await page.run(`(() => {      // ten lamps and a line over every progress, then awards of every size: each lamp after a full line, none skipped, nothing runs back, all in time
+    const S = FightScene, X = proto.T.experience, rest = (level, progress) => { const s = Math.floor(progress * 11 / 10), lamps = Math.min(10, Math.floor(s / 100)); return { t: -1e9, level, progress, sum: 0, from: { level, lamps, line: s - lamps * 100 } }; }, bad = { rest: 0, end: 0, skipped: 0, back: 0, early: 0, late: 0 };
+    for (let v = 0; v < 1000; v++) { const a = rest(3, v), q = S.strip(a, 0, true); if (q.lamps !== a.from.lamps || Math.abs(q.line - a.from.line) > .01 || q.level !== 3) bad.rest++; }
+    for (let v = 0; v < 1000; v += 74) for (const by of [1, 40, 140, 280, 420, 700, 2300]) {
+      const H = new S.Hand(); H.start(0); H.state.xp = rest(3, v); H.gain(by, 1000); const xp = H.state.xp, to = (v + by) % 1000, goal = rest(3 + Math.floor((v + by) / 1000), to).from, full = goal.level * 11 + goal.lamps - 33 - rest(3, v).from.lamps; let last = S.strip(xp, 1000, true), end = 0;
+      for (let t = 1; t < 3000; t += 2) { const q = S.strip(xp, 1000 + t, true), n = q.level * 11 + q.lamps - last.level * 11 - last.lamps; if (n > 1) bad.skipped++; if (n < 0 || (!n && q.line < last.line - .01)) bad.back++; if (n === 1 && last.line < 90) bad.early++; if (q.grows) end = t; last = q; }
+      if (last.level !== goal.level || last.lamps !== goal.lamps || Math.abs(last.line - goal.line) > .01) bad.end++; if (full > 1 && end > X.batchLimit) bad.late++;
+    } return Object.entries(bad).filter(([, n]) => n).map(String).join(' '); })()`); if (wrong) fault('the strip of experience: ' + wrong);
   const level = await page.run('proto.hand.state.xp.level'); await press(9); await is('Menu, a new level', 'proto.hand.state.xp.level', level + 1);
   const frames = await page.run(`(() => { const H = proto.hand, r = (() => { let s = 7; return n => (s = (s * 48271) % 2147483647) % n; })(), all = {}, c = document.createElement('canvas'); c.width = 640; c.height = 360;
-    for (const [l] of proto.scene.elements) all[l] = proto.styles[l].flatMap(k => proto.T[l][k].finishes ? ['a', 'b', 'c'].map(f => k + f) : [k]); let t = proto.now;
-    for (let i = 0; i < 3000; i++) { t += 16; H.update(t); const a = r(12); if (a < 5) H.step([[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, -1]][r(6)], t); else if (a === 5) H.confirm(t); else if (a === 6) H.cancel(t); else if (a === 7) H.command(['move', 'shoot', 'throw', 'spell'][r(4)], t); else if (a === 8) H.foe(1, t); else if (a === 9) H.part(1, t); else if (a === 10 && r(40) === 0 && H.free) H.end(t); else if (a === 11 && r(20) === 0) r(4) ? H.gain(40, t) : H.level(t);
+    for (const [l] of proto.scene.elements) all[l] = proto.styles[l].flatMap(k => proto.T[l][k].finishes ? ['a', 'b', 'c'].map(f => k + f) : proto.T[l][k].variants ? [k + 'a', k + 'b'] : [k]); let t = proto.now;
+    for (let i = 0; i < 3000; i++) { t += 16; H.update(t); const a = r(12); if (a < 5) H.step([[1, 0], [0, 1], [-1, 0], [0, -1], [1, 1], [-1, -1]][r(6)], t); else if (a === 5) H.confirm(t); else if (a === 6) H.cancel(t); else if (a === 7) H.command(['move', 'shoot', 'throw', 'spell'][r(4)], t); else if (a === 8) H.foe(1, t); else if (a === 9) H.part(1, t); else if (a === 10 && r(40) === 0 && H.free) H.end(t); else if (a === 11 && r(20) === 0) r(4) ? H.gain(r(2) ? 40 : 900, t) : H.level(t);
       if (H.state.points < 0 || new Set(Object.values(H.state.cells).map(String)).size !== 5) return 'a broken state at step ' + i; const st = { theme: ['wood', 'glass'][r(2)], motion: ['full', 'calm', 'off'][r(3)] }; for (const l in all) st[l] = all[l][r(all[l].length)]; proto.draw.frame(c, t, H.tracks, H.state, st); } return 3000; })()`); if (frames !== 3000) fault(frames);
   await open('#menu:'); await key('ArrowDown'); await press(13); await is('the menu goes two rows down', 'proto.hand.row', 2); await press(0); await is('A chooses', 'proto.hand.pressed', 'Chosen: Pick the pocket'); await press(1); await is('B goes to the first', 'proto.hand.row', 0);
   return `keys, pad, mouse, ${frames} frames by chance`;
@@ -158,7 +177,7 @@ try {
     }
   } else {
     await open(); if (!art && (await page.run('document.querySelector("#plain").hidden'))) fault('the page does not say that the game\'s pictures are left out');
-    for (const [name, check] of Object.entries({ kit, styles, first, choice, hands })) if (want(name)) { const t = Date.now(), before = faults.length, said = await check(); console.log(`${faults.length > before ? 'FAIL' : 'ok  '} ${name}: ${said} (${((Date.now() - t) / 1000).toFixed(1)} s)`); }
+    for (const [name, check] of Object.entries({ kit, styles, first, plates, choice, hands })) if (want(name)) { const t = Date.now(), before = faults.length, said = await check(); console.log(`${faults.length > before ? 'FAIL' : 'ok  '} ${name}: ${said} (${((Date.now() - t) / 1000).toFixed(1)} s)`); }
   }
   for (const e of page.errors) fault('error in the page: ' + e);
   for (const u of page.requests) if (/^https?:/.test(u)) fault('the page asks the network for ' + u);

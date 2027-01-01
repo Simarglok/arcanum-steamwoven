@@ -38,7 +38,7 @@ PadPrototype.add({
         press: (x, y, now) => { const c = at(x, y); if (S.same(c, hand.state.cursor)) hand.confirm(now); else hand.point(c, now); },
         wheel: (by, now) => hand.part(by, now),
         picked: (element, now) => { const c = needs[element]; if (c && hand.free && hand.state.command !== c) command(c, now); },
-        help: 'Mouse, arrows or left stick: cursor. <b>Enter / A</b> confirm, <b>Esc / B</b> cancel, <b>Q E / LB RB</b> next foe, <b>W S / LT RT</b> part of the body, <b>1\u20134 / X</b> what you do, <b>T / Y</b> end the turn, <b>G</b> experience, <b>L</b> new level, <b>F</b> full screen.',
+        help: 'Mouse, arrows or left stick: cursor. <b>Enter / A</b> confirm, <b>Esc / B</b> cancel, <b>Q E / LB RB</b> next foe, <b>W S / LT RT</b> part of the body, <b>1\u20134 / X</b> what you do, <b>T / Y</b> end the turn, <b>G H</b> experience, <b>L</b> new level, <b>F</b> full screen.',
         actions: [
           ...commands.map(([c, button], i) => ({ button, keys: [i + 1 + ''], on: () => !!hand.state && hand.state.command === c, run: now => command(c, now) })),
           { keys: ['enter', ' '], pad: 0, run: now => hand.confirm(now) },
@@ -48,6 +48,7 @@ PadPrototype.add({
           { keys: ['q'], pad: 4, run: now => hand.foe(-1, now) }, { keys: ['e'], pad: 5, run: now => hand.foe(1, now) },
           { keys: ['w'], pad: 6, run: now => hand.part(-1, now) }, { keys: ['s'], pad: 7, run: now => hand.part(1, now) },
           { button: '+ Experience', title: 'A little experience: the line fills, then a lamp lights (G)', keys: ['g'], pad: 8, run: now => hand.gain(X.gain.press, now) },
+          { button: '+ 3 lamps', title: 'An award for three lamps at once (H)', keys: ['h'], run: now => hand.gain(X.gain.big, now) },
           { button: 'New level', title: 'Enough for a new level (L)', keys: ['l'], pad: 9, run: now => hand.level(now) }
         ]
       }

@@ -20,7 +20,7 @@ Open the printed `tools/pad_prototype/index.html` by a double click, in Safari o
 - **Plates, lamps and signs** are the files of the [kit](look.md) in `assets/pad-kit`, the font is that of `assets/fonts`. One thing is laid over them: the lamps of dark glass get the blue light the owner chose, until the kit has it
   ([#7084](https://github.com/Simarglok/arcanum-steamwoven/issues/7084)). Thin lines are drawn from the numbers of a scene, as in the game.
 - **A choice is one line**, for example `#wood.full.21.6c.25.1a.33.35.36.38`: theme, motion, then a style for each element in the order of the list. It stands in the address and at the foot of the list. A line of another scene begins with its name:
-  `#menu:glass.calm.2.4`. Lines of the rounds before this page mean the same as then, so a style keeps its number for good.
+  `#menu:glass.calm.2.4`. Lines of the rounds before this page mean the same as then, so a style keeps its number for good (one exception: since round 4 a bare 37 is 37b).
 
 ## The files
 
@@ -51,7 +51,7 @@ focus: {
 }
 ```
 
-and in `paint`: `if (here && choice.focus === '5') { ... }`. `finishes: true` gives a style the finishes a, b and c of the scene's table `finishes`; `variants: { a, b }` gives it two forms.
+and in `paint`: `if (here && choice.focus === '5') { ... }`. `finishes: true` gives a style the finishes a, b and c of the scene's table `finishes`; `variants: { a, b }` with `usual: 'a'` gives it two forms; the line names only the one that is not usual.
 
 ## Adding an element
 
@@ -87,7 +87,7 @@ PadPrototype.add({
 
 ```sh
 node tools/pad_prototype/check.mjs                                                   # all, about ten seconds
-node tools/pad_prototype/check.mjs --only styles                                     # kit, styles, first, choice or hands
+node tools/pad_prototype/check.mjs --only styles                                     # kit, styles, first, plates, choice or hands
 node tools/pad_prototype/check.mjs --art --pictures FOLDER --at 7400 '#menu:wood.full.1.3'    # pictures of choices at moments; never into git
 node tools/pad_prototype/check.mjs --pace                                            # frames a second, by hand on a quiet machine
 ```
@@ -99,6 +99,7 @@ They need Node 22 or later and Chrome or Edge, no package, and draw with the sim
 | `kit` | The cuts the page repeats are those of `parts.json`; `sources.json` names the pictures the scenes ask for |
 | `styles` | Every style with its finishes, in both themes and the three motions, over the example of every scene: no error, and no two styles of an element look the same |
 | `first` | The fight: on the first frame after a move at least 70 % of a mark's pixels are there, nearly nothing of the old place is left, and price, chance and rest are right in 600 moves |
+| `plates` | The fight: the plates of a way keep apart, and stand the same whether the example ran to a moment or was set there |
 | `choice` | Every set and lines of older rounds come back the same from the address; a wrong line is refused; a line of another scene opens it |
 | `hands` | Keys, a simulated pad, the mouse, 3,000 frames by chance |
 | all | No error in the console and no call to the network |

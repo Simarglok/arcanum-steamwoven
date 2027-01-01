@@ -75,24 +75,35 @@ const crowded = c => { const [x, y] = pos(...c); return trunks.some(t => { const
 // Experience: how many lamps burn and how far the line is, at a progress in thousandths.
 const X = T.experience;
 function parts(progress) { const q = Math.floor(progress * X.parts / 10), lamps = Math.min(X.lamps, Math.floor(q / 100)); return { lamps, line: Math.min(100, q - lamps * 100) }; }
-// What the strip shows at a moment. Inside a part the line grows to its place; when a lamp or a level is won it runs to the right end, the lamps change there, and it grows once from the left.
-function strip(xp, t, moves) {
-  const to = parts(xp.progress), none = Infinity, run = (a, b) => X.shortRun + (X.longRun - X.shortRun) * Math.abs(b - a) / 100, soft = q => { q = Math.max(0, Math.min(1, q)); return q * q * (3 - 2 * q); };
-  let age = t - xp.t; const r = { lamps: to.lamps, line: to.line, level: xp.level, sinceEnd: none, struck: [], waits: false, grows: false };
-  if (!moves) { if (xp.passes && xp.level > xp.from.level) r.sinceEnd = age; return r; }
-  let a = xp.from.line;
-  if (xp.passes) {
-    const first = run(a, 100); if (age < first) return { ...r, lamps: xp.from.lamps, level: xp.from.level, line: a + (100 - a) * soft(age / first), waits: true, grows: true };
-    age -= first; r.sinceEnd = age; a = 0; const old = xp.level > xp.from.level ? 0 : xp.from.lamps; for (let i = old, n = 0; i < to.lamps; i++, n++) r.struck[i] = age - Math.min(n * X.strike.every, X.strike.spread);
+// The runs of the line for an award. Every full line lights one lamp; the eleventh of a level brings the new level. `all` counts the parts from level 0.
+function runs(xp) {
+  const to = parts(xp.progress), run = (a, b) => X.shortRun + (X.longRun - X.shortRun) * Math.abs(b - a) / 100, r = { all: xp.from.level * X.parts + xp.from.lamps, line: xp.from.line, to: to.line, first: 0, each: X.extraRun, many: false }, end = xp.level * X.parts + to.lamps;
+  r.full = end - r.all; r.last = run(r.full ? 0 : r.line, r.to); if (r.full) r.first = run(r.line, 100);
+  if (r.full > 1) {
+    r.last = Math.min(r.last, X.shortRun); const room = X.batchLimit - (r.full - 1) * r.each - r.last;
+    if (room >= r.each) r.first = Math.min(r.first, room);
+    else { r.many = true; r.won = r.full - 1; r.all = end - 1; r.line = 0; r.full = 1; r.first = X.batchLimit - r.last; }
   }
-  const q = age / run(a, to.line); r.line = a + (to.line - a) * soft(q); r.grows = q < 1; return r;
+  return r;
+}
+// What the strip shows at a moment. The award itself counts at once; only the drawing takes time.
+function strip(xp, t, moves) {
+  const age = t - xp.t, none = Infinity, to = parts(xp.progress), up = xp.level > xp.from.level, R = runs(xp), soft = q => { q = Math.max(0, Math.min(1, q)); return q * q * (3 - 2 * q); };
+  const r = { lamps: to.lamps, line: to.line, level: xp.level, sinceEnd: none, sinceLevel: up ? age : none, struck: [], grows: false, sum: R.many ? xp.sum : 0, sinceSum: age };
+  if (!moves) return r;
+  const at = n => R.first + (n - 1) * R.each, done = R.full && age >= R.first ? Math.min(R.full, 1 + Math.floor((age - R.first) / R.each)) : 0, all = R.all + done;
+  r.lamps = all % X.parts; r.level = Math.floor(all / X.parts); r.sinceLevel = none; if (done) r.sinceEnd = age - at(done);
+  for (let n = 1; n <= done; n++) { const i = (R.all + n) % X.parts; if (!i) { r.sinceLevel = age - at(n); r.struck = []; } else r.struck[i - 1] = age - at(n); }
+  if (R.many) { for (let n = 0; n < R.won; n++) { const i = (R.all - n) % X.parts; if (!i) break; r.struck[i - 1] = age; } if (up && r.sinceLevel === none) r.sinceLevel = age; }
+  const from = done ? 0 : R.line, goal = done < R.full ? 100 : R.to, time = done < R.full ? (done ? R.each : R.first) : R.last, q = (age - (done ? at(done) : 0)) / time;
+  r.line = from + (goal - from) * soft(q); r.grows = q < 1; return r;
 }
 function gain(xp, by, t) {
   const from = strip(xp, t, true); let level = xp.level, progress = xp.progress + by; while (progress >= 1000) { progress -= 1000; level++; }
-  return { t, level, progress, from, passes: from.waits || level > from.level || parts(progress).lamps !== from.lamps };
+  return { t, level, progress, from, sum: (from.grows ? xp.sum : 0) + by };
 }
 
-const begin = () => ({ turn: 'hero', points: most, command: 'none', cursor: [0, 0], part: 'Torso', cells: { ...T.loop.start }, walk: null, home: null, xp: { t: -1e9, ...X.begin, passes: false, from: { ...parts(X.begin.progress), level: X.begin.level } } });
+const begin = () => ({ turn: 'hero', points: most, command: 'none', cursor: [0, 0], part: 'Torso', cells: { ...T.loop.start }, walk: null, home: null, xp: { t: -1e9, ...X.begin, sum: 0, from: { ...parts(X.begin.progress), level: X.begin.level } } });
 function patch(s, p, t) {
   const n = { ...s, ...p };
   if (p.walk) { n.cells = { ...s.cells, [p.walk.who]: p.walk.path[p.walk.path.length - 1] }; n.walk = { ...p.walk, t }; }
@@ -194,6 +205,7 @@ class Tracks {
         k.tLast = t;
       }
       if (l === 'area') k.moves = !now ? [] : k.now ? (now.key === k.now.key ? k.moves : [...k.moves, now.middle]) : [now.middle];
+      if (l === 'way') k.moves = !now ? [] : k.now ? (now.key === k.now.key ? k.moves : [...k.moves, now]) : [now];
       k.now = now;
     }
   }
@@ -264,7 +276,7 @@ class Hand {
     return true;
   }
   gain(by, t) { this.set({ gain: by }, t); }
-  level(t) { this.gain(1000 - this.state.xp.progress + 120, t); }
+  level(t) { this.gain(1000 - this.state.xp.progress + 20, t); }
   end(t) {
     if (this.state.turn !== 'hero') return;
     this.later(t, { turn: 'wolf', command: 'none' });
