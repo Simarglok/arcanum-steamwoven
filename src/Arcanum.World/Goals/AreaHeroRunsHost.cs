@@ -494,6 +494,12 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         return started.Started ? HeroWalkRunResult.Started : HeroWalkRunResult.Refused;
     }
 
+    /// <summary>The step onto <paramref name="tile"/> that the hero's walk waits for ends in <paramref name="ms"/> real milliseconds: the walk looks again then. Nothing happens when it waits for something else.</summary>
+    public void StepEndsIn(CellCoord tile, int ms)
+    {
+        if (WalkRun is { Top: { Goal: GoalType.AttemptMove, PathIndex: > 0 } top } run && top.PathIndex <= top.Path.Length && top.Path[top.PathIndex - 1] == tile) _session.PaceGoalStep(run.Handle, ms);
+    }
+
     // The tile of the walk the route follower may hold now: the frame handed to it (a far goal), else the top walk goal, else the bottom's.
     private static CellCoord? RouteLeg(GoalRun run) =>
         (run.Frames.FirstOrDefault(f => (f.Flags & GoalFrameFlags.RouteFollow) != 0) ?? run.Frames.LastOrDefault(f => f.Goal is GoalType.MoveToTile or GoalType.RunToTile) ?? run.Bottom).Tile;

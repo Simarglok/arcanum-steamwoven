@@ -330,6 +330,10 @@ public sealed partial class GameSessionOwner
     /// <summary>Makes a run to a tile that goes on a walk (<see cref="GoalRun.Slowed"/>): the gait of a gamepad's stick. Refused as <see cref="TurnOnRunFlags"/> is.</summary>
     public SessionGoalFailure SlowRun(GoalHandle handle) => ChangeRun(handle, run => run.Slowed());
 
+    /// <summary>The pending step of a run comes due <paramref name="delayMs"/> real milliseconds from now: the body's step it waits for took another pace (a gamepad's stick). False: no pending step.</summary>
+    public bool PaceGoalStep(GoalHandle handle, int delayMs) =>
+        delayMs is >= 1 and <= (int)MaxGoalStepDelayMs && !GoalsBusy() && QueryGoalStep(handle) is not null && _goals.TryGet(handle, out var run) && ScheduleGoalStep(handle, run.Owner, delayMs * GoalStepClockRate) is not null;
+
     private SessionGoalFailure ChangeRun(GoalHandle handle, Func<GoalRun, GoalRun> change)
     {
         ThrowIfDisposed();

@@ -150,6 +150,8 @@ public interface IHeroActions
     HeroInputOptions Options();
     /// <summary>Sets the hero's walk goal to <paramref name="tile"/>, running when <paramref name="run"/>, replacing a walk already under way (retarget in place); false when the same goal was kept. <paramref name="held"/>: a repeat of a held input (see <see cref="WalkRequest.Held"/>). <paramref name="slows"/>: a run under way becomes a walk (<see cref="WalkRequest.Runs"/>).</summary>
     bool SetWalkTarget(CellCoord tile, bool run, bool held, bool slows);
+    /// <summary>The stick chose the gait of the walk: the step under way takes it too.</summary>
+    void PaceStep() { }
     /// <summary>An order is about to be given: by a repeat of the held mouse button (<paramref name="repeat"/>), or by a new decision of the player.</summary>
     void Ordered(bool repeat) { }
     /// <summary>An order of the player that sends the hero, or stops him, is about to be given: a stick that steers him ends its walk and is silent (<see cref="StickSilence"/>).</summary>
@@ -240,7 +242,9 @@ public sealed class HeroRequestHost
         _hero.Ordered(request.Repeat);
         // The stick's own walk is Held, a repeat of the mouse button Held or Repeat.
         if (request is { Held: false, Repeat: false }) _hero.EndSteering();
-        return new(_hero.SetWalkTarget(request.Tile, run, request.Held, slows: request.Runs == false) ? HeroRequestOutcome.Done : HeroRequestOutcome.Unchanged, run);
+        var outcome = _hero.SetWalkTarget(request.Tile, run, request.Held, slows: request.Runs == false) ? HeroRequestOutcome.Done : HeroRequestOutcome.Unchanged;
+        if (request.Runs is not null) _hero.PaceStep();
+        return new(outcome, run);
     }
 
     private HeroRequestResult Stop(StopRequest request)
