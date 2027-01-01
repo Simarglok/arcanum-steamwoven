@@ -242,6 +242,7 @@ public sealed class PadHudTests
             var elements = PadHud.Elements(told, [], look.Widths(Measure), look);
             var gain = elements.Single(element => element.Id == "gain");
             Assert.StartsWith("New level: 14", gain.Text);
+            Assert.EndsWith("+6400", gain.Text);
             Assert.IsTrue(gain.Box.Right < PadSlots.X && elements.Where(element => element.Id != "gain").All(element => !Meet(element.Box, gain.Box)), $"{look}: {gain.Box}");
             Assert.IsFalse(PadHud.Elements(Full, [], look.Widths(Measure), look).Any(element => element.Id == "gain"));
         }
@@ -251,7 +252,7 @@ public sealed class PadHudTests
     public void In_calm_play_the_plates_cover_less_than_the_prototype()
     {
         // 11 % of the world in the prototype, with its four near slots; PadSlotsPageTests counts them as they are. The strip with its holder is a fortieth by itself.
-        var (covered, strip) = (PadLayerCheck.Covered(Plates(Calm)), PadLayerCheck.Covered([PadHud.Strip(PadLook.Usual)]));
+        var (covered, strip) = (PadLayerCheck.Covered(Plates(Calm with { Date = "12/30/1885" })), PadLayerCheck.Covered([PadHud.Strip(PadLook.Usual)]));
         Assert.IsTrue(covered is > .01 and < .03 && strip < .0251, $"{covered:P1} and {strip:P2}");
     }
 

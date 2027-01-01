@@ -3,8 +3,8 @@ using Arcanum.Presentation.Hud;
 namespace Arcanum.Presentation.Pad;
 
 /// <summary>
-/// The way of the pad's experience strip to a new value, as the accepted prototype moves it: each lamp that a gain wins has a run of the line of its own, the first as long as the way is, every further one short, and all of them stay within
-/// <see cref="Longest"/>. Of a gain that wins more only the run of the last lamp is shown, and the strip tells its sum. After the tenth lamp one more run brings the level. The value itself changes at once; this is only what is drawn.
+/// The way of the pad's experience strip to a new value, as the accepted prototype moves it: each lamp that a gain wins has a run of the line of its own. With one lamp or none a run takes the time of its way (<see cref="StripLineRun"/>); with several every
+/// run after the first is short, and all of them stay within <see cref="Longest"/>. Of a gain that wins more than fits there only the run of the last lamp is shown, and the strip tells its sum. After the tenth lamp one more run brings the level. The value itself changes at once; this is only what is drawn.
 /// </summary>
 public sealed class PadStripRun : IStripRun
 {
@@ -19,7 +19,7 @@ public sealed class PadStripRun : IStripRun
     private readonly double[] _struck = [.. Enumerable.Repeat(double.PositiveInfinity, Lamped)];
     private (int Level, int Experience, int? Progress)? _value;
     // The parts of the way from level 0 that are drawn, how many runs to the right end come yet, and how long the last one takes.
-    private int _all, _runs, _rest, _sum;
+    private int _all, _runs, _rest, _sum, _told;
     private double _from, _to, _age, _takes, _last, _sinceLevel = double.PositiveInfinity, _sinceSum = double.PositiveInfinity;
 
     public double Line { get; private set; }
@@ -35,7 +35,7 @@ public sealed class PadStripRun : IStripRun
     public IReadOnlyList<string> Tells =>
     [
         .. _sinceLevel < TellSeconds ? [$"New level: {_all / InALevel}"] : Array.Empty<string>(),
-        .. _sinceSum < TellSeconds ? [$"Experience +{_sum}"] : Array.Empty<string>(),
+        .. _sinceSum < TellSeconds ? [$"Experience +{_told}"] : Array.Empty<string>(),
     ];
 
     /// <summary>Takes the hero's values. With <paramref name="afresh"/>, another game, a first value and one that is less than before stand at once and nothing is told.</summary>
@@ -76,7 +76,7 @@ public sealed class PadStripRun : IStripRun
             else
             {
                 if ((all - 1) / InALevel > _all / InALevel) _sinceLevel = 0;
-                (_all, _runs, Line, first, _sinceSum) = (all - 1, 1, 0, Longest - _last, 0);
+                (_all, _runs, Line, first, _told, _sinceSum) = (all - 1, 1, 0, Longest - _last, _sum, 0);
                 for (var lamp = 0; lamp < _struck.Length; lamp++) _struck[lamp] = lamp >= Lamps ? double.PositiveInfinity : lamp >= Lamps - (won - 1) ? 0 : _struck[lamp];
             }
         }

@@ -289,7 +289,7 @@ def _():
 
 
 # The rows of a bar from above, as how much of the element's colour there is: .8 is the colour itself, over it the colour goes to white. They are those of the original's bars, the empty part is as dark as its.
-BAR, BAR_OFF = (.82, .846, .83, .80, .71, .58, .48), (.21, .31, .10)
+BAR, BAR_OFF = (.856, .862, .842, .80, .71, .58, .48), (.21, .31, .10)
 
 
 def bar(rows, grain):

@@ -244,10 +244,11 @@ public static class PadHud
         if (life.Poisoned) elements.Add(Label("poison", $"Poison {life.Poison}", counter.Box.Right + Gap, counter.Box.Y));
         if (facts.Tells.Count > 0)
         {
-            // In the line over the bars; what has no room beside the slots goes, the level last.
+            // In the line over the bars; where that has no room beside the slots, the sum stands without its word.
             var beside = elements[^1].Box.Right + Gap;
-            var tell = Enumerable.Range(0, facts.Tells.Count).Select(less => string.Join("  \u00b7  ", facts.Tells.Take(facts.Tells.Count - less))).FirstOrDefault(text => beside + Wide(text, Text) <= PadSlots.X - Gap);
-            if (tell is not null) elements.Add(Label("gain", tell, beside, counter.Box.Y));
+            var tell = string.Join("  \u00b7  ", facts.Tells);
+            if (beside + Wide(tell, Text) > PadSlots.X - Gap) tell = string.Join("  \u00b7  ", facts.Tells.Select(told => told[(told.IndexOf('+', StringComparison.Ordinal) is > 0 and var at ? at : 0)..]));
+            elements.Add(Label("gain", tell, beside, counter.Box.Y));
         }
         if (ShowsCompanions(facts)) Companions(counter.Box.Y - Gap);
 

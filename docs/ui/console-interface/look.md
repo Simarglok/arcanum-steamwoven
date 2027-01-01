@@ -94,7 +94,7 @@ That is 43 parts a theme. The plate of the talk's line loses its tail, because t
 | `speech` | nine pieces, corner 48 | 144 × 144 | 32 | 48 | 96 |
 | `band` | nine pieces, upper edge 72, lower 36 | 288 × 252 | 48, 24 | 72, 36 | 144, 72 |
 | `prompt`, `prompt.held`, `sign`, `sign.off` | three pieces, ends 24 and 21 | 48 and 42 high | 32, 28 | 48, 42 | 96, 84 |
-| `holder`, `holder`, `long`, `long.off`, `line`, `line.off`, `trough` | three pieces, ends 18, 18, 12, 12, 6, 6, 6 | 24, 30, 12, 12, 6, 6, 9 high | 16, 20, 8, 8, 4, 4, 6 | as the units | twice the units |
+| `holder`, `long`, `long.off`, `line`, `line.off`, `trough` | three pieces, ends 18, 12, 12, 6, 6, 6 | 30, 12, 12, 6, 6, 9 high | 20, 8, 8, 4, 4, 6 | as the units | twice the units |
 | `answer.focus`, `answer.off`, `answer.focus.off` | nine pieces, left 12, right 240, above and below 12 | 300 × 48 | 8, 160 | 12, 240 | 24, 480 |
 | `lamp`, `lamp.off`, the 10 of `sign.pad` | fixed | 18 × 30, 40 × 40 | 12 × 20, 27 × 27 | as the units | twice the units |
 

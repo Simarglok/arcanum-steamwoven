@@ -37,7 +37,7 @@ public sealed class PadStripRunTests
         var (seconds, way) = Runs(run);
         var (lamps, rest) = AreaExperienceStripLayout.Split(to);
         Assert.AreEqual((won, lamps, (double)rest, won), (Starts(way), run.Lamps, run.Line, run.Lamps - before));
-        Assert.IsTrue(won < 2 || seconds <= PadStripRun.Longest + .02, $"{seconds} seconds");
+        Assert.IsTrue(seconds <= (won < 2 ? 2 * StripLineRun.LongSeconds : PadStripRun.Longest) + .02, $"{seconds} seconds");
         for (var lamp = before; lamp < lamps; lamp++) Assert.IsTrue(double.IsFinite(run.Struck(lamp)) && (lamp == before || run.Struck(lamp) < run.Struck(lamp - 1)), "they light one after another");
         Assert.IsTrue(before == 0 || double.IsPositiveInfinity(run.Struck(before - 1)), "one that burned does not blink");
         Assert.IsEmpty(run.Tells);
@@ -67,6 +67,18 @@ public sealed class PadStripRunTests
         CollectionAssert.AreEqual(new[] { "New level: 4", "Experience +1200" }, run.Tells.ToArray());
         var (seconds, way) = Runs(run);
         Assert.IsTrue(Starts(way) == 1 && seconds <= PadStripRun.Longest + .02 && run.Lamps == 3, $"{seconds} seconds, {run.Lamps} lamps");
+    }
+
+    [TestMethod]
+    public void The_sum_that_is_told_stays_when_a_small_gain_follows()
+    {
+        var run = At(3, 100);
+        Gain(run, 4, 300);
+        run.Step(1.3);
+        Gain(run, 4, 301);
+        CollectionAssert.Contains(run.Tells.ToArray(), "Experience +1200");
+        run.Step(PadStripRun.TellSeconds - 1.3);
+        Assert.IsFalse(run.Tells.Any(told => told.StartsWith("Experience", StringComparison.Ordinal)));
     }
 
     [TestMethod]
