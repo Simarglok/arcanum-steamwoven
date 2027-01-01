@@ -633,6 +633,8 @@ public partial class ViewerToolsApp
                 stage.Panel.Open(LauncherPage.Screen); await stage.Press(JoyButton.A); await Shot("screen-values");
                 stage.Panel.Open(LauncherPage.Hd); stage.Panel.Open(LauncherPage.HdEffects); await Shot("hd-effects");
                 stage.Panel.Open(LauncherPage.HdFonts); await Shot("hd-fonts");
+                foreach (var scroll in new[] { stage.Panel._view._list, stage.Panel._view._details }) scroll.ScrollVertical = 100_000;
+                await Shot("hd-fonts-end");
                 stage.Screen.SetSteamTarget(@"C:\Users\Player\Games\Arcanum"); stage.Panel.Open(LauncherPage.Game); await stage.Frames(); stage.Panel.Open(LauncherPage.Steam); await Shot("steam");
                 stage.Panel.Open(LauncherPage.Game); stage.Panel.PickFromList(new("Choose the folder of the installed game"), stage.Folders, _ => { }); await Shot("folders");
                 stage.Panel.Open(LauncherPage.Advanced); await stage.Frames(); stage.Panel.PressForSelfTest(new(LauncherSpot.Line, Line: new(LauncherLineId.Reset))); await Shot("reset"); await stage.Press(JoyButton.B);

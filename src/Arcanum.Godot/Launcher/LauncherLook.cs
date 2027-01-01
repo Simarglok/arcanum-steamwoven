@@ -125,6 +125,9 @@ internal sealed record LauncherLook(float Scale, float Text, bool Television = f
     private Color InkOf(Color plain) => Parts is not { } parts ? plain
         : plain == Light ? Of(parts.Kit.Ink("text")) : plain == Dim ? Of(parts.Kit.Ink("dim")) : plain == Off ? Of(parts.Kit.Ink("off")) : plain == Dark ? Of(parts.Kit.Ink("focus")) : plain == Red ? Of(parts.Kit.Of(PadPicture.Red)) : plain;
 
+    /// <summary>An ink of the kit by its name, for a plain sign on an element that has its parts.</summary>
+    public Color Ink(string name, Color plain) => Parts is { } parts ? Of(parts.Kit.Ink(name)) : plain;
+
     /// <param name="outside">How far the box reaches over the edge of its control.</param>
     public StyleBoxFlat Box(Color fill, Color border, float line = 2, float radius = 0, float outside = 0)
     {

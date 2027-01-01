@@ -55,12 +55,12 @@ public partial class ViewerToolsApp
                 require(image.SavePng(System.IO.Path.Combine(folder, "stretched.png")) == Error.Ok, "the stretched picture is saved");
             }
         });
-        // One part is missing: its element is plain, the others are not, and the log has one line.
+        // One part is missing, its picture or its row of the manifest: its element is plain, the others are not, and the log has one line.
         string[] parts = ["page", "ground", "panel", "plate", "row", "grey", "held", "focus", "focus.off", "edge", "scroll", "thumb", "divider", "sign", "prompt", "mark", "mark.on", "rule"];
-        foreach (var part in parts)
+        foreach (var (theme, part) in PadThemes.All.SelectMany(theme => parts.Select(part => (theme, part))))
         {
             said.Clear();
-            await WithLauncherStage(new LauncherKit(name => name.EndsWith($"/{part}.png", StringComparison.Ordinal) ? [1, 2, 3] : PadKitFiles.Read(name), said.Add), async stage =>
+            await WithLauncherStage(new LauncherKit(name => theme == PadThemes.Wood ? name.EndsWith($"/{part}.png", StringComparison.Ordinal) ? [1, 2, 3] : PadKitFiles.Read(name) : name == "parts.json" ? WithoutRow(part) : PadKitFiles.Read(name), said.Add) { Theme = theme }, async stage =>
             {
                 var drawn = stage.Panel.Kit.Parts!;
                 require(said.Count == 1 && said[0].Contains($"'{part}'", StringComparison.Ordinal), $"without {part} the log has one line: {string.Join("; ", said)}");
@@ -70,10 +70,14 @@ public partial class ViewerToolsApp
                 var boxes = LauncherBoxes(stage.Panel._view).ToArray();
                 require(boxes.OfType<LauncherPartBox>().All(box => !box.Names.Contains(part)) && boxes.OfType<LauncherPartBox>().Any(), $"without {part} the rest has its parts");
                 require(drawn == stage.Panel.Kit.Parts, "and the kit is read once");
+                await stage.Press(JoyButton.A);
+                foreach (var row in stage.Panel._view.Descendants<LauncherRow>().Where(row => part is "mark" or "mark.on" && row.FindChild("Dot", true, false) is Panel { Visible: true }))
+                    if (((Panel)row.FindChild("Dot", true, false)).GetThemeStylebox("panel") is StyleBoxFlat dot) require(dot.BorderColor == ((Label)row.FindChild("Name", true, false)).GetThemeColor("font_color"), $"{theme}: without {part} the plain mark has the colour of its text");
+                await stage.Press(JoyButton.B);
                 stage.Panel.Open(LauncherPage.Play); await LauncherPlays(stage, "without " + part, require);
             });
         }
-        GD.Print($"ARC-UI-6420 self-test launcher kit PASS both themes, every state has its parts, {(DisplayServer.GetName() == "headless" ? "contrast not measured without a picture" : "contrast measured on the picture")}, plain without the kit and without each of {parts.Length} parts");
+        GD.Print($"ARC-UI-6420 self-test launcher kit PASS both themes, every state has its parts, {(DisplayServer.GetName() == "headless" ? "contrast not measured without a picture" : "contrast measured on the picture")}, plain without the kit and without the picture or the row of each of {parts.Length} parts");
     }
 
     /// <summary>The time from asking for the launcher to its first picture, in a process that drew none before: with ARC_PAD_KIT on an empty folder that of the plain one. (ARC_LAUNCHER_PROBE=start)</summary>
@@ -199,7 +203,33 @@ public partial class ViewerToolsApp
         panel.Look = PadLook.Usual; panel.Open(LauncherPage.Play); await stage.Frames(4);
     }
 
-    /// <summary>Under 99 of 100 pixels of every text the picture leaves 4.5 : 1 to its ink, and 3 : 1 to that of what is off. The lowest of each text is printed.</summary>
+    private static byte[] WithoutRow(string part)
+    {
+        var rows = System.Text.Json.Nodes.JsonNode.Parse(PadKitFiles.Read("parts.json")!)!.AsObject();
+        rows.Remove(part);
+        return System.Text.Encoding.UTF8.GetBytes(rows.ToJsonString());
+    }
+
+    /// <summary>The frame of the focus on the picture: the light of its strongest line around the element, against that of what lies just outside it. Each line is taken in the middle of its pixels.</summary>
+    private static double LauncherFrameStandsOut(LauncherRow row, Rect2 seen, byte[] bytes, int width, LauncherParts parts)
+    {
+        var (part, place) = (parts.Kit.For("row", ".focus")![^1].Part, row._button.GetGlobalRect());
+        var reach = (int)Math.Ceiling(part.Out * parts.Texture(part.Name, LauncherPartSize.Usual)!.GetWidth() / part.Width);
+        for (var up = row.GetParent(); up is not null; up = up.GetParent()) if (up is ScrollContainer scroll) seen = seen.Intersection(scroll.GetGlobalRect());
+        double Ring(int away)
+        {
+            var (left, top, right, bottom) = ((int)Math.Round(place.Position.X) - away, (int)Math.Round(place.Position.Y) - away, (int)Math.Round(place.End.X) + away - 1, (int)Math.Round(place.End.Y) + away - 1);
+            var light = new List<double>();
+            void Take(int x, int y) { if (seen.HasPoint(new(x + .5f, y + .5f))) { var at = 4 * (y * width + x); light.Add(LauncherContrast(Color.Color8(bytes[at], bytes[at + 1], bytes[at + 2]), Colors.Black)); } }
+            for (var x = left; x <= right; x++) { Take(x, top); Take(x, bottom); }
+            for (var y = top; y <= bottom; y++) { Take(left, y); Take(right, y); }
+            light.Sort();
+            return light.Count == 0 ? 1 : light[light.Count / 2];
+        }
+        return Enumerable.Range(1, reach).Max(Ring) / Ring(reach + 2);
+    }
+
+    /// <summary>Under 99 of 100 pixels of every text the picture leaves 4.5 : 1 to its ink, and 3 : 1 to that of what is off; the frame of the focus has 3 : 1. The lowest of each text is printed.</summary>
     private async Task LauncherTextsStandOut(LauncherStage stage, string theme, Action<bool, string> require)
     {
         if (DisplayServer.GetName() == "headless") return;
@@ -223,6 +253,10 @@ public partial class ViewerToolsApp
                     foreach (var label in labels) label.SelfModulate = Colors.White;
                     image.Convert(Image.Format.Rgba8);
                     var (bytes, width) = (image.GetData(), image.GetWidth());
+                    var held = (panel._question.Asked is null ? (Control)panel._view : panel._question).Descendants<LauncherRow>().Single(row => row.Focused);
+                    var frame = LauncherFrameStandsOut(held, new(Vector2.Zero, size), bytes, width, panel.Kit.Parts!);
+                    require(frame >= 3, $"{theme}: the frame of the focus has {frame:0.00} : 1 ({page}, {size.X}x{size.Y}, text {text * 100:0} %)");
+                    lowest["focus frame"] = Math.Min(frame, lowest.GetValueOrDefault("focus frame", 99));
                     foreach (var label in labels)
                     {
                         var (ink, seen, contrasts) = (label.GetThemeColor("font_color"), new Rect2(Vector2.Zero, size), new List<double>());

@@ -129,7 +129,7 @@ public partial class LauncherRow : PanelContainer
         look.Dress(_name, size, default, focus || _kind == LauncherRowKind.Play || marked && _kind != LauncherRowKind.Line, ink);
         look.Dress(_value, size, LauncherLook.Red, focus || !_text.ValueWraps, focus ? ink : _text.Problem ? null : off ? "off" : "dim");
         look.Dress(_after, size, default, true, focus ? ink : "dim");
-        var plain = focus ? LauncherLook.Dark : off ? LauncherLook.Off : LauncherLook.Light;
+        var plain = look.Ink(ink, LauncherLook.Light); // a mark that is missing stands out as the text beside it
         _dot.AddThemeStyleboxOverride("panel", look.Part("mark", marked ? ".on" : "") ?? look.Box(marked ? plain : Colors.Transparent, plain, 3, 12));
         return true;
     }

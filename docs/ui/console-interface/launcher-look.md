@@ -197,4 +197,4 @@ The composites lie in the local image archive under ARC-UI-7047; the sample of a
 
 - **A state the kit cannot draw** is drawn flat, with its own colours, for that element alone; the log names the part once.
 - **The names of the pages, rows and prompts** keep the sizes of today. A letter on a sign is as large as its disc has room for, so it grows less than the text: 22 units and more at every size.
-- **The self-test** (`TerrainViewerLauncherKitTest.cs`) holds the table above in both themes, the contrast on the drawn picture, and the launcher without the kit and without each single part. `ARC_LAUNCHER_PROBE=kit` runs it alone, `ARC_LAUNCHER_PROBE=shots` with `ARC_LAUNCHER_SCREEN_SHOTS=DIR` only saves the pictures of the pages.
+- **The self-test** (`TerrainViewerLauncherKitTest.cs`) holds the table above in both themes, the contrast of the texts and of the frame of the focus on the drawn picture, and the launcher without the kit and without the picture or the row in `parts.json` of each single part. `ARC_LAUNCHER_PROBE=kit` runs it alone, `ARC_LAUNCHER_PROBE=shots` with `ARC_LAUNCHER_SCREEN_SHOTS=DIR` only saves the pictures of the pages.
