@@ -11,6 +11,8 @@ namespace Arcanum.Scripting.Scr;
 internal sealed class ScrInterpreter
 {
     private readonly ScrProgram _program;
+    // The repair of this installed script under the run's rules (ScrRepairs); null: it runs as stored.
+    private readonly ScrRepaired? _repair;
     private readonly int _number;
     private readonly ScrSlot _slot;
     private readonly uint _ownFileFlags;
@@ -119,7 +121,8 @@ internal sealed class ScrInterpreter
     private ScrInterpreter(ScrProgram program, int number, ScrSlot slot, uint ownFileFlags, ScrDispatcher.ScrRoles roles, IScrHost host, ScrRunOptions options,
         Shared shared, int depth, int point)
     {
-        _program = program; _number = number; _slot = slot; _ownFileFlags = ownFileFlags; _roles = roles; _host = host; _options = options;
+        _repair = ScrRepairs.Of(number, program, options.Rules);
+        _program = _repair?.Program ?? program; _number = number; _slot = slot; _ownFileFlags = ownFileFlags; _roles = roles; _host = host; _options = options;
         _localFlags = slot.LocalFlags; _counters = slot.Counters; _shared = shared; _depth = depth; _point = point;
     }
 
@@ -1033,6 +1036,7 @@ internal sealed class ScrInterpreter
                 if (point is < 0 or >= ScrPoint.Count) throw new CallRefusedStop(ScrStop.CallExPoint);
                 if (_roles.Attachee == obj && point == _point) { _changedNumber = number; return (Step.Next, 0); }
                 var held = HeldSlot(obj, point) ?? new ScrSlot(0, 0, 0);
+                if (_repair?.Keeps(point, held.Script) == true) return (Step.Next, 0);
                 var stored = held with { Script = number };
                 if (SlotAppliedAtAction(new(ScrSource.Object, obj, point, stored))) return (Step.Next, 0);
                 _shared.Slots[(obj, point)] = stored;
