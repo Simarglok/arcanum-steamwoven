@@ -263,6 +263,7 @@ difference gets the next free number, whatever its area.
 | 182 | After a load the dice fall differently | They fall the same, so loading again does not help | Keep split | The owner's choice, a matter of taste | `LoadKeepsRunningRandom` |
 | 183 | After death the main menu comes at once | The hero's latest save is offered | Keep split | A convenience of ours | `DeathResetsToMainMenu` |
 | 184 | For a race with only one gender, pressing the other clears the chosen background | Nothing changes | Fix in both | A refusal should change nothing | `RefusedGenderClearsBackground` |
+| 217 | Going into most houses and dungeons marks an unused place, "A Place Unimportant", in the corner of the world map | It does not | Fix in both | The tiles of the house are taken for tiles of the world | `SectorOfAnyMapDiscoversArea` |
 
 ## Sound and picture
 

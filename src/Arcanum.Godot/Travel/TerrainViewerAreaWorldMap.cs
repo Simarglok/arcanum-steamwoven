@@ -318,6 +318,16 @@ public partial class TerrainViewerApp
         else if (result.Disposition == GameSessionDisposition.Rejected) GD.Print($"ARC-WORLD-122 town map {number} cell {cell} refused: {result.Failure}");
     }
 
+    // The hero who walks into a town's sector, or is loaded into one, gets to know its area. The bar lights see the new area by themselves.
+    private readonly TownSectorDiscovery _townDiscovery = new();
+
+    private void DiscoverWalkedTown()
+    {
+        if (!WorldMapActive || _areaSession is not { } session || _readyArea is not { } area || _worldActor.Session is not AreaGridSession) return;
+        var (x, y) = PcCell();
+        if (_townDiscovery.Stand(session, CurrentAreaMap, area.Snapshot.Sectors, new(x, y), _worldMapData?.Data) is > 0 and var found) GD.Print($"town walked into: area {found} discovered at ({x},{y})");
+    }
+
     /// <summary>WM65: the town-map number of the sector the PC stands in, read from the sectors the shown map loaded (0 = none).</summary>
     private protected (long X, long Y) PcCell()
     {
@@ -551,6 +561,7 @@ public partial class TerrainViewerApp
         TakeDialogWorldMap();
         TakeWorldMapPress();
         RevealWalkedTownMapCell();
+        DiscoverWalkedTown();
         if (!WorldMapOpen) { AdoptWorldMapData(); return; }
         if (!WorldMapActive || _worldMap is null || !ReferenceEquals(_worldMap.Session, _areaSession)) { EndWorldMap(); return; }
         if (_worldMap.Travelling)

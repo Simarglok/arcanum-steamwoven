@@ -51,12 +51,17 @@ public sealed record TravelRuleProfile
     /// so from another place it runs beside its line and jumps onto the waypoint at the segment's end. Steamwoven plans it anew from the hero's place.</summary>
     public bool ReopenedRouteKeepsSteps { get; init; }
 
+    /// <summary>Ledger R6991-2 (doubtful behaviour): the discovery at a sector's entry asks for no map, so a building or a dungeon whose sector has a town map lays its own tiles
+    /// on the start map's areas and makes the unused area of its corner known. Steamwoven: only the start map's sectors make an area known.</summary>
+    public bool SectorOfAnyMapDiscoversArea { get; init; }
+
     public static readonly TravelRuleProfile Steamwoven = new() { Name = "steamwoven" };
 
     public static readonly TravelRuleProfile Original = new()
     {
         Name = "original", DiscoveryUsesBestRadius = true, DetourKeepsStaleStep = true, SegmentEndAddsNoTime = true, CancelSkipsAreaSnap = true,
         DeletedWaypointKeepsSteps = true, MapWithoutAreaOpensWorldMap = true, EncounterSearchStartsAtHero = true, ReopenedRouteKeepsSteps = true,
+        SectorOfAnyMapDiscoversArea = true,
     };
 
     public static IReadOnlyList<TravelRuleProfile> All { get; } = new[] { Steamwoven, Original };
