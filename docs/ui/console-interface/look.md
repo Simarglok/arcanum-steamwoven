@@ -38,39 +38,52 @@ things get a **role**, which the layer names and the style knows: `heading`, `sp
 | --- | --- | --- | --- | --- |
 | Page (the ground of a whole screen) | every page with `Covers` | one | `page` | 1920 × 1080 and more |
 | `Panel` | description, menu of the target, questions | usual | `panel` on `ground` | from 240 each way |
-| `Panel`, a side under 240 | bars of the HUD, slots, lamps of the turn | usual, off | `plate` | 276 × 100, 280 × 44 |
-| `Label` alone over the world | fate, time, gold, order of the turn | usual, off, marked | `plate`, marked also `held` | 100 to 420 × 40 to 48 |
+| `Panel`, a side under 240 (`panel_from`) | bars of the HUD, slots, lamps of the turn | usual, off | `plate`; off also `grey` inside it | 276 × 100, 280 × 44 |
+| `Label` alone over the world | fate, time, gold, order of the turn | usual, off, marked | `plate`; off also `grey`, marked also `held` | 100 to 420 × 40 to 48 |
 | `Label` in a panel or on a page | texts | usual, second, off | none | by the text |
 | `Label` with role `heading` | character sheet | usual | none: heavy, accent ink | 36 high |
-| `Entry` | lists, menus, tabs | usual, focus, held (focus of a layer below), marked, off, off in focus | `row`, `focus`, `held`, `grey` | 270 to 1400 × 48 to 60 |
+| `Entry` | lists, menus, tabs | usual, focus, held (focus of a layer below), marked, off, off in focus | `row`, `focus`, `held`, `grey`, `focus.off`; alone over the world `plate` instead of `row` | 270 to 1400 × 48 to 60 |
 | `divider` | between two tabs, in both rows | one | `divider` | 9 × 32, the line about 1 wide |
 | `Entry` filling while a button is held | sort, sell | `Part` 0 to 1 | `held` as wide as the part | as the entry |
 | `Reading` | books, descriptions | usual | none | by the text |
 | `Title` | panels | usual | none: 34 high, heavy, title ink | 44 high |
-| `Thing` | bag, body, trade, slots | usual, focus, marked, off, empty place | `thing`, `focus.thing`, `held`; the count on `thing` | 59 to 536 × 59 to 168 |
+| `Thing` | bag, body, trade, slots | usual, focus, marked, off, in hand over cells that are taken (off and in focus) | `thing`, `focus.thing`, `held`, `thing` with `grey`, `focus.taken`; the count on `thing` | 59 to 536 × 59 to 168 |
 | `Grid` | bag, trade | usual | `cell`, around all `edge` | 61 × 61 each |
 | `Scroll` | lists, books | one | `scroll`, `thumb` | 8 × 200 to 730 |
 | `Gauge`, lying | health, fatigue, companions | `Part` 0 to 1, colour of the value | `trough`, `fill` | 256 × 7 |
 | `Gauge`, standing | points of the turn | lit, spent, will be spent | `lamp`, `lamp.off` | 19 × 28 |
 | `Gauge` of the experience | ten in a holder (role `strip`) | `Part` 0 to 1, from the left | `holder`, `long`, `long.off` | 167 × 12, holder 1752 × 24 |
 | Sign of a button | prompts, tabs, slots | usual, off | `sign`, `sign.pad`, `sign.off`, `sign.pad.off`; View and Menu as drawn lines | 40 to 56 × 40 |
-| Prompt | lower edge | usual | `prompt` and a sign | 110 to 340 × 48 |
+| Prompt | lower edge | usual, its button held (0 to 1, from the left) | `prompt`, `prompt.held`, and a sign | 110 to 340 × 48 |
+| Notice | beside the prompts, 1 to 4 lines | one | `plate` | to 800 × 48 to 144 |
 | `speech ground` | talk | usual | `speech` | 920 × 210 |
-| `band`, `answer` | talk | usual, focus, off | `band`, `answer.focus` | whole width; 1360 × 52 |
+| `band`, `answer` | talk | usual, focus, off, off in focus | `band`, `answer.focus`, `answer.off`, `answer.focus.off` | whole width; 1360 × 52 and higher |
 | `Ring`, `Ground`, `Reach`, `Line`, `Spot`, `Cursor` | target, way and reach of a turn, maps | as today | none: drawn by code in the `ground` and `ring` colours of the theme | by the world |
 | `Land` | maps | one | none: the game's own map | by the page |
 
-That is 30 parts a theme. The tail of a plate (`Tail`) goes: only the talk has it, and its line has no plate any more. A state is never told by colour alone: the focus has its frame with a gap, a row that is off is broken or dotted, a chosen answer has its mark.
+That is 35 parts a theme. The plate of the talk's line loses its tail, because the line has no plate any more. `PadElement.Tail` stays for the hero's mark on a map, which code draws.
+
+**No state is told by colour alone**, as today:
+
+| State | What tells it beside the colour |
+| --- | --- |
+| Focus | A frame of its own with a dark gap, heavy text |
+| Off | Broken lines round a row, a plate, a slot or a thing; the sign of its button is dull |
+| Off and in focus | The frame of the focus is broken |
+| A thing in hand that does not fit | The frame is broken and red, the ground dark |
+| Chosen tab, marked row | A frame, heavy text |
+| Answer in focus | A thin whole mark at the left, heavy text |
+| Answer that is off | The mark is in pieces, in focus too |
 
 ### How they stretch, and their sizes
 
 | Parts | Stretch | Size in units | 1280 × 800 | 1920 × 1080 | 3840 × 2160 |
 | --- | --- | --- | --- | --- | --- |
 | `page`, `ground` | tile | 960 × 540, 960 × 576 | 640 × 360, 640 × 384 | 960 × 540, 960 × 576 | 1920 × 1080, 1920 × 1152 |
-| `cell` | tile | 60 × 60 | 40 × 40 | 60 × 60 | 120 × 120 |
+| `cell` | once for each cell | 60 × 60 | 40 × 40 | 60 × 60 | 120 × 120 |
 | `fill` | tile | 48 × 6 | 32 × 4 | 48 × 6 | 96 × 12 |
 | `panel` | nine pieces, corner 48 | 264 × 264 | corner 32 | corner 48 | corner 96 |
-| `focus`, `focus.thing` | nine pieces, corner 18 | 198 × 198 | 12 | 18 | 36 |
+| `focus`, `focus.thing`, `focus.off`, `focus.taken` | nine pieces, corner 18 | 198 × 198 | 12 | 18 | 36 |
 | `plate`, `held` | nine pieces, corner 12 | 132 × 132, 174 × 174 | 8 | 12 | 24 |
 | `row`, `grey` | nine pieces, corner 9 | 162 × 162 | 6 | 9 | 18 |
 | `thing`, `edge` | nine pieces, corner 6 and 12 | 60 × 60, 72 × 72 | 4, 8 | 6, 12 | 12, 24 |
@@ -78,14 +91,16 @@ That is 30 parts a theme. The tail of a plate (`Tail`) goes: only the talk has i
 | `divider` | nine pieces, ends 9 above and below | 9 × 24 | 6 wide | 9 wide | 18 wide |
 | `speech` | nine pieces, corner 48 | 144 × 144 | 32 | 48 | 96 |
 | `band` | nine pieces, upper edge 72, lower 36 | 288 × 252 | 48, 24 | 72, 36 | 144, 72 |
-| `prompt`, `sign`, `sign.off` | three pieces, ends 24 and 21 | 48 and 42 high | 32, 28 | 48, 42 | 96, 84 |
+| `prompt`, `prompt.held`, `sign`, `sign.off` | three pieces, ends 24 and 21 | 48 and 42 high | 32, 28 | 48, 42 | 96, 84 |
 | `holder`, `long`, `long.off`, `trough` | three pieces, ends 18, 12, 12, 6 | 24, 12, 12, 9 high | 16, 8, 8, 6 | 24, 12, 12, 9 | 48, 24, 24, 18 |
-| `answer.focus` | three pieces, ends 12 and 240 | 48 high | 32 | 48 | 96 |
+| `answer.focus`, `answer.off`, `answer.focus.off` | nine pieces, left 12, right 240, above and below 12 | 300 × 48 | 8, 160 | 12, 240 | 24, 480 |
 | `lamp`, `lamp.off`, `sign.pad`, `sign.pad.off` | fixed | 18 × 30, 40 × 40 | 12 × 20, 27 × 27 | as the units | twice the units |
 
 - **Size in units** is that of the whole file, its shadow included; for three-piece and fixed parts that of the part without it. `parts.json` has the exact numbers.
 - **A nine-piece part** keeps its corners. Its edges and its middle are repeated a whole number of times and drawn out or in by less than half a piece, so no seam shows
   (`AxisStretch.TileFit` in Godot). Nothing is pulled long. A piece lower than its middle takes only a part of it, so a part that lies in rows has no slow clouds.
+- **A cell** of the bag is 61 units and its part 60, so a cell is drawn by itself and brought to the size of its place (at most a unit more). Laid side by side they would leave the things. A grid that is scrolled
+  (`WholeGrid`) keeps the places of its cells, and only what lies in the box shows.
 - **Masters** have 2 pixels a unit, the size of 3840 × 2160. Lengths are multiples of 3, so they are whole at all three sizes; only the D-pad's sign is not.
 - **Shadow and frame** may lie outside the element. `out` in `parts.json` says how far, so the numbers of the layout stay those of the element.
 
@@ -116,11 +131,22 @@ The files of `style/` give a kind and state its parts from the lowest to the upp
 "plate.marked": ["plate", { "part": "held" }]
 ```
 
-Each group of screens has a file of its own, so groups are built beside each other and never in one file: `hud`, `round`, `pages`, `talk`, `things`, `sheets`. It names the
+Each group of screens has a file of its own, so groups are built beside each other and never in one file: `hud`, `round`, `pages`, `talk`, `things`, `sheets`, and `rest` once the last screens come. It names the
 **layers** it dresses and the kinds it alone uses; a kind stands in one file only. A layer no group names is drawn plainly, as today. So a screen gets its look whole and at once, by the
 line in the style that names it.
 
+The names in the style:
+
+| In the style | Means |
+| --- | --- |
+| `plate`, `row`, `tab`, `thing`, `panel`, `sign` | The element: alone over the world, `Entry`, `Entry` in a strip of tabs, `Thing`, `Panel`, button sign. A role has its own name |
+| `.focus`, `.held`, `.marked`, `.grey` | The state. `.focus.grey` is off and in focus |
+| `row.free` | An `Entry` that stands over the world without a panel |
+| `panel.slot` | A `Panel` with a side under `panel_from`, or a slot |
+| `inset` | How far the part is laid inside the element |
+
 `theme.json` names the ink of each kind of text (`ink`) and says what becomes of a colour that a page chose itself, such as the blue of an open quest (`colours`).
+`cut` is the light lower edge of letters that are cut into metal; a theme without it has none.
 
 **The rule for themes:** every theme has every part of the manifest at the manifest's size and names every ink. `parts.py` already refuses to write a kit
 that breaks it, and `measure.py` refuses a theme with other inks; in the game a test holds it.
@@ -175,7 +201,7 @@ The mouse kit is `tools/steamwoven_ui` with its [rules](../steamwoven-interface-
 | Resampling in linear light, premultiplied (SWI-RUN-1) | Taken | No dark seams and no halos |
 | Fall back where a part is missing (SWI-RUN-3) | Taken, to our plain drawing | The original has nothing to fall back to here |
 | Gauges as housing and light in layers (SWI-KIT-6) | Taken | A value is drawn, not chosen from frames |
-| Bake into four step sets, the HD pack, its installer | Not taken | These few parts (2.0 MB for wood, 4.6 MB for glass) are brought to size when the window opens. A pack would make the look depend on HD |
+| Bake into four step sets, the HD pack, its installer | Not taken | These few parts (2.5 MB for wood, 3.8 MB for glass) are brought to size when the window opens. A pack would make the look depend on HD |
 | Masters of 3.6 pixels a unit for 800 × 600 | Not taken | Places here are units of 1920 × 1080; 2 pixels are 4K |
 | Parts for one window (backgrounds, strips, plates with a label) | Not taken | They are why a mouse window cannot be rearranged without a new picture |
 | Measures and likeness of the original | Not taken | This look is our own |
@@ -183,7 +209,7 @@ The mouse kit is `tools/steamwoven_ui` with its [rules](../steamwoven-interface-
 
 ## The two themes
 
-Thirty parts each, on the same places. All seven screens (calm play, a round with the target's menu, inventory, character sheet, logbook, talk, slots) were put together in both.
+Thirty-five parts each, on the same places. All seven screens (calm play, a round with the target's menu, inventory, character sheet, logbook, talk, slots) were put together in both.
 
 | Theme | What it is | How the focus looks |
 | --- | --- | --- |
@@ -191,7 +217,7 @@ Thirty parts each, on the same places. All seven screens (calm play, a round wit
 | **Thin brass on dark glass** | Old drawn glass with low waves, thin brass wire, small volutes in the corners. Everything that shines is turned low | Amber glass with a lamp turned low behind it and light letters, in a brighter frame. Under a thing the glass stays dark and only its rim glows, so a dark dagger is not lost |
 
 **In both:** light from the upper left. The line of a talk lies over the heads on a soft dark ground, with the name of the speaker in the accent colour; the answers lie on one
-half-transparent band, and the chosen one has the accent colour and a thin mark at the left. What is off has dull signs and broken frames.
+half-transparent band, and the chosen one has the accent colour and a thin mark at the left. What is off has dull signs and broken lines.
 
 ### Contrast
 
@@ -210,7 +236,7 @@ The demands are those of the [rules](rules.md#contrast): 4.5, for talk and books
 | Second text in a row | 4.5 | 8.7 | 6.9 |
 | Row that is off | 3 | 5.1 | 4.9 |
 | Row in focus | 4.5 | 6.8 | 5.2 |
-| Off and in focus | 3 | 4.2 | 3.5 |
+| Off and in focus | 3 | 3.5 | 4.6 |
 | Chosen tab | 4.5 | 9.0 | 7.6 |
 | Blue quest | 7 | 9.8 | 8.0 |
 | Green quest | 4.5 | 9.4 | 7.2 |
@@ -226,10 +252,15 @@ The demands are those of the [rules](rules.md#contrast): 4.5, for talk and books
 | Line of a talk | 7 | 9.2 | 7.8 |
 | Name of the speaker | 4.5 | 8.3 | 5.9 |
 | Answer | 7 | 10.1 | 9.2 |
+| Answer that is off | 3 | 4.2 | 4.2 |
+| Off and in focus, answer | 3 | 5.1 | 5.1 |
+| Count of a thing that does not fit | 3 | 5.0 | 4.1 |
+| Name over a thing | 4.5 | 8.1 | 6.5 |
+| Count on a thing | 4.5 | 11.8 | 7.3 |
 | Chosen answer | 7 | 7.4 | 7.5 |
 
-The smallest text is 22 units high, which is 14.7 pixels at 1280 × 800; talk, books and rows have 26, titles 34. Texts, signs and prompts stay inside the safe area of a television;
-the experience strip holds no text and lies 34 from the lower edge, 6 nearer than that area allows, so with the television margin it has to move up ([#7018](https://github.com/Simarglok/arcanum-steamwoven/issues/7018)).
+The smallest text is 22 units high, which is 14.7 pixels at 1280 × 800. Rows have 24, the talk 26, the pages of books 28, titles 34. Texts, signs and prompts stay inside the safe area of a television.
+The experience strip holds no text and ends 34 from the lower edge; the television margin of the game is 54 (`PadLook.Edge`), so there it has to move up ([#7018](https://github.com/Simarglok/arcanum-steamwoven/issues/7018)).
 
 ### Brightness
 
@@ -245,7 +276,7 @@ What makes the second theme one for a dark room. Relative luminance in hundredth
 | Lit lamp of the experience | 46.0 | 26.7 |
 | Lit lamp of a point | 40.5 | 25.1 |
 | Sign of a button | 35.2 | 2.0 |
-| Mark of the chosen answer | 25.9 | 23.8 |
+| Mark of the chosen answer | 25.9 | 23.2 |
 | Text, its ink | 80.6 | 58.5 |
 | Title, its ink | 75.4 | 42.1 |
 | Heading, its ink | 65.8 | 38.6 |

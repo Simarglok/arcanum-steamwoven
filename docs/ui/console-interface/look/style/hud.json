@@ -7,7 +7,7 @@
   "strip.lamp": ["long"],
   "strip.lamp.off": ["long.off"],
   "panel.slot": ["plate"],
-  "panel.slot.grey": ["plate"],
+  "panel.slot.grey": ["plate", {"part": "grey", "inset": 3}],
   "slot.picture": ["thing"]
  }
 }

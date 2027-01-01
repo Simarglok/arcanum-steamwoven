@@ -1,4 +1,4 @@
-"""Measures how well the texts of a theme stand out: python contrast.py PARTS [wood glass]
+"""Measures how well the texts of a theme stand out: python measure.py PARTS [wood glass]
 
 Each kind of text is laid on the parts that carry it, over a white and over a black world, because the parts of the HUD let a little of the
 world through. The ground is read pixel by pixel, and the number is the contrast that 99 of 100 pixels reach in the worse of the two
@@ -25,7 +25,7 @@ CASES = [
     ("page", "book text in a panel", [("panel", BOX)], ROW, "text", 7), ("page", "second text in a panel", [("panel", BOX)], ROW, "dim", 4.5),
     ("page", "row", [("row", ROW)], ROW, "text", 4.5), ("page", "second text in a row", [("row", ROW)], ROW, "dim", 4.5),
     ("page", "row that is off", [("row.grey", ROW)], ROW, "off", 3), ("page", "row in focus", [("row.focus", ROW)], ROW, "focus", 4.5),
-    ("page", "off and in focus", [("row.focus", ROW)], ROW, "focus.off", 3), ("page", "chosen tab", [("tab.marked", ROW)], ROW, "marked", 4.5),
+    ("page", "off and in focus", [("row.focus.grey", ROW)], ROW, "focus.off", 3), ("page", "chosen tab", [("tab.marked", ROW)], ROW, "marked", 4.5),
     ("page", "blue quest", [("panel", BOX)], ROW, "#9cc4ff", 7), ("page", "green quest", [("row", ROW)], ROW, "#8cd99a", 4.5),
     ("page", "red quest", [("row", ROW)], ROW, "#ffa59c", 4.5),
     ("world", "HUD plate", [("plate", ROW)], ROW, "text", 4.5), ("world", "second text on a plate", [("plate", ROW)], ROW, "dim", 4.5),
@@ -35,6 +35,9 @@ CASES = [
     ("world", "line of a talk", [("speech ground", (280, 300, 920, 216))], (340, 374, 800, 112), "speech", 7),
     ("world", "name of the speaker", [("speech ground", (280, 300, 920, 216))], (440, 332, 600, 44), "speaker", 4.5),
     ("world", "answer", [("band", (-60, 600, 2040, 540))], (280, 678, 1360, 280), "answer", 7),
+    ("world", "answer that is off", [("band", (-60, 600, 2040, 540)), ("answer.grey", (280, 736, 1360, 52))], (298, 740, 1100, 44), "answer.grey", 3),
+    ("world", "off and in focus, answer", [("band", (-60, 600, 2040, 540)), ("answer.focus.grey", (280, 736, 1360, 52))], (298, 740, 1100, 44), "answer.focus.grey", 3), ("page", "count of a thing that does not fit", [("count", (320, 340, 60, 40))], (320, 340, 60, 40), "off", 3),
+    ("page", "name over a thing", [("thing", (320, 340, 150, 120))], (320, 340, 150, 120), "dim", 4.5), ("page", "count on a thing", [("count", (320, 340, 60, 40))], (320, 340, 60, 40), "count", 4.5),
     ("world", "chosen answer", [("band", (-60, 600, 2040, 540)), ("answer.focus", (280, 736, 1360, 52))], (298, 740, 1100, 44), "answer.focus", 7),
 ]
 

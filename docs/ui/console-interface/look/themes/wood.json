@@ -7,7 +7,7 @@
   "title": "#f7dfa8",
   "marked": "#f9e6b8",
   "focus": "#1c0f04",
-  "focus.off": "#4d3510",
+  "focus.off": "#33210a",
   "count": "#f9e6b8",
   "sign": "#1f1105",
   "sign.arm": "#1f1105",
@@ -17,7 +17,8 @@
   "answer": "#f3e7cd",
   "answer.focus": "#ffe0a0",
   "answer.grey": "#a8957a",
-  "heading": "#f6cf80"
+  "heading": "#f6cf80",
+  "answer.focus.grey": "#cdb27c"
  },
  "colours": {
   "#d86255": "#d4553f",

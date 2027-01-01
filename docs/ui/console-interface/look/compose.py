@@ -288,7 +288,8 @@ class Canvas:
             return
         role = element.get("Role")
         if role:
-            self.dress(role + (".focus" if on else ""), box)
+            state = (".focus" if on else "") + (".grey" if element["Grey"] else "")
+            self.dress(role + state, box) or self.dress(role + (".focus" if on else ""), box)
             if kind == "Panel":
                 return
         elif kind == "Panel":
@@ -298,12 +299,10 @@ class Canvas:
         elif plated:
             strip = element.get("Strip")
             base = "tab" if strip else "row" if kind == "Entry" else "plate"
-            state = ".focus" if on else ".held" if focus else ".marked" if element["Marked"] else ".grey" if element["Grey"] else ""
+            state = ".focus.grey" if on and element["Grey"] else ".focus" if on else ".held" if focus else ".marked" if element["Marked"] else ".grey" if element["Grey"] else ""
             if free and self.look(base + ".free" + state):
                 base += ".free"
             self.dress(base + state, box) or self.dress(base, box)
-            if on and element["Grey"]:
-                self.dress("focus.grey", box)
             if element["Part"] > 0:
                 self.dress("held", (x, y, w * element["Part"], h))
         if element.get("SignOnPicture"):
@@ -315,7 +314,7 @@ class Canvas:
             return
         name = ("focus.off" if element["Grey"] else "focus") if on else "off" if element["Grey"] else "title" if kind == "Title" else "marked" if element["Marked"] else None
         own = element["Ink"] and "#%02x%02x%02x" % tuple(element["Ink"][c] for c in "RGB")
-        ink = self.ink(role + (".focus" if on else ".grey" if element["Grey"] else "")) if role else self.ink(name) if name and not (own and kind == "Title") else rgb(self.theme["colours"].get(own, own)) if own else self.ink("text")
+        ink = self.ink(role + (".focus" if on else "") + (".grey" if element["Grey"] else "")) if role else self.ink(name) if name and not (own and kind == "Title") else rgb(self.theme["colours"].get(own, own)) if own else self.ink("text")
         second = ink if on else self.ink("off") if element["Grey"] else ink if own else self.ink("dim")
         if role:
             second = ink
@@ -383,7 +382,7 @@ class Canvas:
         if right > left and self.look("fill"):
             self.part(self.look("fill")[0], None, colour, (left, top, right, bottom))
 
-    def partly(self, name, box, part):
+    def partly(self, name, box, part, ends=None):
         """The lit part over the dark one, from the left as far as the value goes."""
         x, y, w, h = box
         before = self.image.copy()
@@ -391,26 +390,30 @@ class Canvas:
         if part < 1:
             left, top, right, bottom = self.on((x - 12, y - 12, w + 24, h + 24))
             # Between its two ends, which the smallest gain is not to vanish under.
-            ends = min(h / 2, 6)
+            ends = min(h / 2, 6) if ends is None else ends
             edge = self.on((x + ends + (w - 2 * ends) * part, y, 0, 0))[0]
             self.image.paste(before.crop((edge, top, right, bottom)), (edge, top))
 
     def grid(self, element, box):
-        x, y, w, h = box
+        # A grid that is scrolled is a part of a whole one: its cells keep their places and only what lies in the box shows.
+        x, y, w, h = place(element, "WholeGrid") if element.get("WholeGrid") else box
+        shown = self.on(box)
         columns, rows = element["Cells"]["Item1"], element["Cells"]["Item2"]
         for row in range(rows):
             for column in range(columns):
                 cell = self.on((x + column * w / columns, y + row * h / rows, w / columns, h / rows))
                 picture = self.kit.picture(self.look("cell")[0])
                 size = (cell[2] - cell[0], cell[3] - cell[1])
-                # A cell is 61 units and the part 60: the line of its right and lower neighbour closes it.
+                if cell[3] <= shown[1] or cell[1] >= shown[3]:
+                    continue
+                # A cell is 61 units and the part 60, so it is brought to the size of its cell; side by side as they are they would leave the things.
                 fitted = picture if picture.size == size else picture.resize(size, Image.Resampling.LANCZOS)
-                self.paste(fitted, cell[:2])
+                self.paste(fitted, cell[:2], shown)
         self.dress("cells", box)
 
     def thing(self, element, box, focus, on):
         x, y, w, h = box
-        state = ".focus" if on else ".grey" if element["Grey"] else ".marked" if focus or element["Marked"] else ""
+        state = ".focus.grey" if on and element["Grey"] else ".focus" if on else ".grey" if element["Grey"] else ".marked" if focus or element["Marked"] else ""
         if element["Id"].startswith("worn") and not element["Picture"] and not on and self.look("thing.empty"):
             state = ".empty"
         elif element["Id"] == "picture" and self.look("thing.shown"):
@@ -421,7 +424,7 @@ class Canvas:
         x, y, w, h = x + MARGIN, y + MARGIN, w - 2 * MARGIN, h - 2 * MARGIN
         if element["Detail"]:
             name = self.short(element["Detail"], w, 22, on)
-            self.text(name, x + w / 2 - self.measure(name, 22, on) / 2, y, 22, on, self.ink("focus.thing" if on else "off" if element["Grey"] else "dim"))
+            self.text(name, x + w / 2 - self.measure(name, 22, on) / 2, y, 22, on, self.ink("off" if element["Grey"] else "focus" if on else "dim"))
             y, h = y + 26, h - 26
         if element["Picture"]:
             self.picture(element["Picture"], (x, y, w, h), .3 if element["Grey"] and not on else 1)
@@ -429,8 +432,8 @@ class Canvas:
             size = element["TextSize"]
             wide = self.measure(element["Text"], size, True)
             count = (x + w - wide - 8, y + h - size - 5, wide + 8, size + 5)
-            self.dress("count" + (".focus" if on else ""), count)
-            self.text(element["Text"], count[0] + 4, count[1] + 2, size, True, self.ink("focus.thing" if on else "count"))
+            self.dress("count" + (".focus" if on and not element["Grey"] else ""), count)
+            self.text(element["Text"], count[0] + 4, count[1] + 2, size, True, self.ink("off" if element["Grey"] else "focus" if on else "count"))
 
     def picture(self, name, box, strength=1.0):
         file = pathlib.Path(self.things or ".") / ("".join(c if c.isalnum() else "_" for c in name) + ".png")
@@ -451,6 +454,8 @@ class Canvas:
         x = 1824 - sum(widths) - 12 * (len(widths) - 1)
         for p, word, width in zip(prompts, words, widths):
             self.dress("prompt", (x, 978, width, 48))
+            if p.get("Held"):
+                self.partly("prompt.held", (x, 978, width, 48), p["Held"], 0)
             sign = self.sign(p["Sign"], x + 4, 1002)
             self.text(word, x + 4 + sign + 8, 1002 - 11, 22, False, self.ink("text"))
             x += width + 12
