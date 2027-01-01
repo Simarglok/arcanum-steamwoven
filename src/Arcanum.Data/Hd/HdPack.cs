@@ -91,12 +91,13 @@ public sealed class HdPack
     {
         if (Review == HdReviewStatus.Rejected) return new(null, "PackRejected", null, 0, 0);
         byte[]? bytes = null;
-        foreach (var name in PictureNames(file))
+        var names = PictureNames(file);
+        foreach (var name in names)
         {
             bytes = ReadFile(Directory, file = name, 40 * 1024 * 1024, out var status);
             if (status != HdPackOpenStatus.NotFound) break;
         }
-        if (bytes is null) return new(null, "NoFile", null, 0, 0);
+        if (bytes is null) return new(null, "NoFile", null, 0, 0, names[0]);
         var sha12 = HdPackPath.Sha256(bytes)[..12];
         HdWidePlateRead Say(string status, int width, int height, HdPngImage? picture = null) => new(picture, status, sha12, width, height, file);
         if (ReadHeader(file, bytes, out _) is not { } header) return Say("BadHeader", 0, 0);

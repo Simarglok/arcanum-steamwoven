@@ -220,6 +220,7 @@ public sealed class HdWebpTests
         Assert.AreEqual(HdPackOpenStatus.DuplicateFile, With("sha256", new string('0', 64)));
         Assert.AreEqual(HdPackOpenStatus.DuplicateFile, With("bytes", webp.Length + 1));
         Assert.AreEqual(HdPackOpenStatus.DuplicateFile, With("legacy", new JsonObject { ["width"] = 4, ["height"] = 6, ["rgbaSha256"] = frame.RgbaSha256 }));
+        Assert.AreEqual(HdInterfaceWriteStatus.InvalidPack, HdInterfacePackWriter.Write(pack.Write(), "synthetic-pack", 2, [], DateTimeOffset.UnixEpoch).Status, "the writer changes PNG packs only");
         Assert.AreEqual(HdPackOpenStatus.InvalidPath, With("review", "unreviewed", schema: 1), "version 1 has no WebP");
         File.Delete(Path.Combine(pack.Directory, "frames", "same.webp"));
         Assert.AreEqual(2, Opened(pack).VerifyIntegrity().ProblemCounts[HdInvalidReason.FileMissing], "both entries are without their file");
