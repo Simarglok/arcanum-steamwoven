@@ -3,7 +3,7 @@
 
     scenario.py build COMMIT WORK/base      the measuring code on COMMIT as a local commit, and its export (queued)
     scenario.py settings                    a user folder of its own, cloned from the player's
-    ./arcanum run --kind solo --take-focus --timeout 60 --estimate 1800 --start-within 0 -- \\
+    ./arcanum run --kind solo --take-focus --fullscreen --timeout 60 --estimate 1800 --start-within 0 -- \\
         python3 -B tools/load_scenario/scenario.py run WORK base control new --rounds 6
     scenario.py table WORK base control new
     scenario.py settings --delete
@@ -211,6 +211,8 @@ def turns(sides, rounds):
 
 
 def run(work, sides, rounds, phases, slot, minutes=60):
+    if os.environ.get("ARCANUM_WINDOWED_RUN"):  # a build from before the mark would ignore it, and the two would be measured in windows of different size
+        raise SystemExit("the queue keeps this run's game in a window: start it with ./arcanum run --kind solo --take-focus --fullscreen")
     if old := sorted(p.name for side in sides for p in work.glob(f"{side}-*.log")):
         raise SystemExit(f"{work} holds the logs of an earlier block ({', '.join(old[:3])} ...): take another folder or move them away")
     begun = time.monotonic()

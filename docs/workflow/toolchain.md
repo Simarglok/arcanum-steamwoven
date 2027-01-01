@@ -847,7 +847,7 @@ not as an `export` and not with the lanes variable:
   `--take-focus` run's, and do not show the headroom** above 120-180 fps (the cause, the present path or the scheduling, was
   not isolated). The rule: a measurement of fps,
   frame time or headroom (the 180 fps load scenario of #3380 included) runs as `./arcanum run --kind solo --take-focus
-  ...`; the run is alone and does not start while [the owner is playing](#owner-is-playing-mode-arc-dev-2272), so it
+  ...`, with `--fullscreen` when the game is to be measured in full screen (else it keeps its window of 1280 x 800, ARC-DEV-7082); the run is alone and does not start while [the owner is playing](#owner-is-playing-mode-arc-dev-2272), so it
   never takes the focus from a game of the owner, but it does take it from whatever the owner is doing at that moment
   (typing, reading): start it when the owner is away or has said it may start. A guarded solo run stays right for what the focus does not touch (memory,
   GC counts, allocation, a correctness or a start check), and the queue says so in its start lines
