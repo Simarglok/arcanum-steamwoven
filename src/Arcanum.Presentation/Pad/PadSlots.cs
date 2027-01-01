@@ -11,7 +11,8 @@ public sealed record PadSlotWhy(string Short, string Told);
 /// <param name="Name">The name of the spell, the thing or the skill; empty when nothing lies there.</param>
 /// <param name="Note">How many are left or what it costs.</param>
 /// <param name="Why">Null when it can act now.</param>
-public sealed record PadSlot(string Name, string Note = "", PadSlotWhy? Why = null)
+/// <param name="Picture">The name of its picture, by which the canvas finds it.</param>
+public sealed record PadSlot(string Name, string Note = "", PadSlotWhy? Why = null, string Picture = "")
 {
     public static PadSlot Nothing { get; } = new(string.Empty);
     public bool Empty => Name.Length == 0;
@@ -35,6 +36,8 @@ public interface IPadSlotGame
     /// <summary>The points a throw takes.</summary>
     int ThrowCost { get; }
     string SkillName(SkillBarButton skill);
+    /// <summary>The name of the picture of a filled entry, by which the canvas finds it.</summary>
+    string PictureOf(HotkeyEntry entry);
     bool Prowls { get; }
 }
 
@@ -72,28 +75,26 @@ public static class PadSlots
     public const string NothingYet = "Nothing was chosen from the lists of spells and skills yet.";
 
     internal const double X = 984;
-    private const double Y = 758, Low = 934, Column = 282, Wide = 276, High = 72, LastX = 96, LastY = 616, Step = 78, Text = 22, Head = 48;
+    private const double Low = 934, Column = 282, Wide = 276, LastX = 96, LastLow = 766, Text = 22, Head = 48, Gap = 12;
 
-    /// <summary>The buttons in the order of the slots; the first four are also those of the slots 1 to 4.</summary>
+    /// <summary>The buttons in the order of the slots, with their places under the thumb; the first four are also those of the slots 1 to 4.</summary>
     private static readonly (ControllerButtons Button, PromptTrigger Trigger, double X, double Y)[] Thumb =
     [
-        (ControllerButtons.X, PromptTrigger.None, X, Y + 104), (ControllerButtons.Y, PromptTrigger.None, X + Column, Y + 28), (ControllerButtons.RB, PromptTrigger.None, X, Y), (ControllerButtons.None, PromptTrigger.Right, X + 2 * Column, Y),
-        (ControllerButtons.A, PromptTrigger.None, X + Column, Y + 180), (ControllerButtons.B, PromptTrigger.None, X + 2 * Column, Y + 104),
-        (ControllerButtons.DpadLeft, PromptTrigger.None, LastX, LastY), (ControllerButtons.DpadRight, PromptTrigger.None, LastX + 2 * Column, LastY),
+        (ControllerButtons.X, PromptTrigger.None, X, 104), (ControllerButtons.Y, PromptTrigger.None, X + Column, 28), (ControllerButtons.RB, PromptTrigger.None, X, 0), (ControllerButtons.None, PromptTrigger.Right, X + 2 * Column, 0),
+        (ControllerButtons.A, PromptTrigger.None, X + Column, 180), (ControllerButtons.B, PromptTrigger.None, X + 2 * Column, 104),
+        (ControllerButtons.DpadLeft, PromptTrigger.None, LastX, 0), (ControllerButtons.DpadRight, PromptTrigger.None, LastX + Column, 0),
     ];
 
-    // Larger, a plate has room for two lines of the name, and the rows stand as far apart; the lowest plates keep their lower edge.
-    private static double Higher(PadLook look) => look.Text == 1 ? High : Math.Ceiling(24 + PadPicture.HeightOf(2, Text * look.Text) + Text * look.Text);
-    private static double Highest(PadLook look) => (look.Text == 1 ? Y : Low - 2 * Higher(look) - 12) - look.Raise;
+    // A plate has room for two lines of the name; the lowest plates keep their lower edge in every size of the text.
+    private static double Higher(PadLook look) => Math.Ceiling(24 + PadPicture.HeightOf(2, Text * look.Text) + Text * look.Text);
+    private static double Highest(PadLook look) => Low - 2 * Higher(look) - Gap - look.Raise;
     private static (double X, double Y) At(int place, PadLook look)
     {
-        var at = Thumb[place < Near ? place : place - Near];
-        if (look.Text == 1) return (at.X, at.Y - look.Raise);
-        var (high, last) = (Higher(look), at.Y == LastY);
-        return (at.X, last ? Last(look) : Highest(look) + (at.Y - Y) switch { 0 => 0, 28 => 28, 104 => high + 12, _ => high + 40 });
+        var (at, high) = (Thumb[place < Near ? place : place - Near], Higher(look));
+        return (at.X, place >= All ? Last(look) : Highest(look) + (at.Y < 104 ? at.Y : high + (at.Y == 104 ? Gap : 28 + Gap)));
     }
-    // The last actions stand over the values and the companions, which grow too.
-    private static double Last(PadLook look) => (look.Text == 1 ? LastY : LastY + High + Step - 6 * Text * (look.Text - 1) - 2 * Higher(look) - 6) - look.Raise;
+    // The last actions stand side by side, so that the right one keeps away from the hero, over the values and the companions, which grow too.
+    private static double Last(PadLook look) => LastLow - 6 * Text * (look.Text - 1) - 2 * Higher(look) - 6 - look.Raise;
 
     /// <summary>The action of a row for a slot, or for a last action.</summary>
     public static string IdOf(int place) => place < All ? $"slot {place + 1}" : $"last {place - All + 1}";
@@ -103,7 +104,7 @@ public static class PadSlots
         ? PadLayer.Row(IdOf(place), "Slot", at.Trigger) with { Quiet = true } : PadLayer.Row(IdOf(place), "Slot", at.Button) with { Quiet = true });
 
     /// <summary>The button of a slot, as its sign and with its place from the corner of its group: the four near ones, and the same ones with LT and two more.</summary>
-    internal static (ControllerButtons Button, PromptTrigger Trigger, double X, double Y) ThumbOf(int place) => Thumb[place < Near ? place : place - Near] is var at ? at with { X = at.X - X, Y = at.Y - Y } : default;
+    internal static (ControllerButtons Button, PromptTrigger Trigger, double X, double Y) ThumbOf(int place) => Thumb[place < Near ? place : place - Near] is var at ? at with { X = at.X - X } : default;
 
     /// <summary>The button of a slot in words: "X", "LT and RB".</summary>
     public static string NameOf(int place, GlyphFamily family)
@@ -140,8 +141,8 @@ public static class PadSlots
     {
         if (port.Slots.Count == 0) return [];
         var elements = Enumerable.Range(Near, WithLast - Near).SelectMany(place => Element(port, place)).Concat(HeadElements(port, head)).ToList();
-        if (port.HasNames) elements.AddRange(Plate(port, "names", LastX + Column, Last(port.Look) - Higher(port.Look) - 6, ControllerButtons.DpadUp, PromptTrigger.None, "Nearby", "names", false));
-        if (port.HasCompanions) elements.AddRange(Plate(port, PadSlotsPage.Companions, LastX + Column, Last(port.Look) + Higher(port.Look) + 6, ControllerButtons.DpadDown, PromptTrigger.None, "Companions", "orders", false));
+        if (port.HasNames) elements.AddRange(Plate(port, "names", LastX + Column / 2, Last(port.Look) - Higher(port.Look) - 6, ControllerButtons.DpadUp, PromptTrigger.None, "Nearby", "names", false));
+        if (port.HasCompanions) elements.AddRange(Plate(port, PadSlotsPage.Companions, LastX + Column / 2, Last(port.Look) + Higher(port.Look) + 6, ControllerButtons.DpadDown, PromptTrigger.None, "Companions", "orders", false));
         return elements;
     }
 
@@ -157,22 +158,24 @@ public static class PadSlots
         var (slot, at) = (port.Slots[place], Thumb[place < Near ? place : place - Near]);
         var (x, y) = At(place, port.Look);
         var note = slot.Why?.Short ?? (slot.Empty ? place < All ? $"slot {place + 1}" : string.Empty : slot.Note);
-        return Plate(port, IdOf(place), x, y, at.Button, at.Trigger, slot.Empty ? place < All ? "Empty" : "Nothing yet" : slot.Name, note, slot.Empty || slot.Why is not null);
+        return Plate(port, IdOf(place), x, y, at.Button, at.Trigger, slot.Empty ? place < All ? "Empty" : "Nothing yet" : slot.Name, note, slot.Empty || slot.Why is not null, slot.Picture);
     }
 
-    // The sign at the left, the name over the note.
-    private static IEnumerable<PadElement> Plate(IPadSlotsPort port, string id, double x, double y, ControllerButtons button, PromptTrigger trigger, string name, string note, bool grey)
+    // The picture at the left with the sign on it, or the sign alone (null: nothing lies there that has a picture), the name over the note.
+    private static IEnumerable<PadElement> Plate(IPadSlotsPort port, string id, double x, double y, ControllerButtons button, PromptTrigger trigger, string name, string note, bool grey, string? picture = null)
     {
-        var (high, line) = (Higher(port.Look), port.Look.Text == 1 ? 28 : Text * port.Look.Text + 6);
-        var names = port.Look.Text == 1 ? 28 : PadPicture.HeightOf(2, Text * port.Look.Text) + 2 * PadPicture.Margin + .5;
-        var from = 6 + PadPicture.SignWidth(button, trigger, port.Family, port.Measure) + 8;
+        var (high, size) = (Higher(port.Look), Text * port.Look.Text);
+        var from = picture is null ? 6 + PadPicture.SignWidth(button, trigger, port.Family, port.Measure) + 8 : PadPicture.SlotText;
         // The whole plate is the button for a finger.
         var tap = new PadTap(Button: button, Trigger: trigger);
         yield return new(id, PadElementKind.Panel, new(x, y, Wide, high)) { Grey = grey, Tap = tap };
-        yield return new(id + " sign", PadElementKind.Label, new(x + 6, y, from - 14, high)) { Button = button, Trigger = trigger, Grey = grey, Tap = tap };
-        var alone = note.Length == 0;
-        yield return new(id + " name", PadElementKind.Label, new(x + from, alone ? y + (high - names) / 2 : y + 7, Wide - from - 6, names), name, Text) { Grey = grey, Tap = tap };
-        if (!alone) yield return new(id + " note", PadElementKind.Label, new(x + from, port.Look.Text == 1 ? y + 37 : y + high - line - 6, Wide - from - 6, line), note, Text) { Ink = PadPicture.Dim, Grey = grey, Tap = tap };
+        yield return new(id + " sign", PadElementKind.Label, picture is null ? new(x + 6, y, from - 14, high) : new(x, y, from, high)) { Button = button, Trigger = trigger, Grey = grey, Tap = tap, Picture = picture, SignOnPicture = picture is not null };
+        // The name in one line or two and the note under it stand in the middle as one text.
+        var wide = Wide - from - 6;
+        var (lines, alone) = (PadPicture.Lines(name, wide, Text, false, 2, port.Measure).Count, note.Length == 0);
+        var top = y + (high - PadPicture.HeightOf(alone ? lines : lines + 1, size)) / 2;
+        yield return new(id + " name", PadElementKind.Label, new(x + from, top - PadPicture.Margin - .25, wide, PadPicture.HeightOf(lines, size) + 2 * PadPicture.Margin + .5), name, Text) { Grey = grey, Tap = tap };
+        if (!alone) yield return new(id + " note", PadElementKind.Label, new(x + from, top + lines * size * PadPicture.LinePitch - 3, wide, size + 6), note, Text) { Ink = PadPicture.Dim, Grey = grey, Tap = tap };
     }
 
     private static readonly PadSlotWhy Dead = new("dead", "The hero is dead."), Unconscious = new("unconscious", "The hero is unconscious."), NotYourTurn = new("not your turn", "Another one has the turn."),
@@ -187,19 +190,20 @@ public static class PadSlots
         ArgumentNullException.ThrowIfNull(game);
         if (entry.IsEmpty) return PadSlot.Nothing;
         var why = game.HeroDown switch { (true, _) => Dead, (_, true) => Unconscious, _ => asksTurn && game.AnotherHasTheTurn ? NotYourTurn : null };
+        var picture = game.PictureOf(entry);
         switch (entry.Kind)
         {
             case HotkeyKind.Spell:
                 why ??= !game.HasPoints(TurnBasedRules.CastSpellCost) ? FewPoints : game.TooDear(entry.Index) ? Tired : null;
-                return new(game.SpellName(entry.Index), game.SpellCost(entry.Index) is { } cost ? $"{cost} fatigue" : "spell", why);
+                return new(game.SpellName(entry.Index), game.SpellCost(entry.Index) is { } cost ? $"{cost} fatigue" : "spell", why, picture);
             case HotkeyKind.ItemSpell:
-                return new(game.SpellName(entry.Index), game.ItemName(entry.Item!), why ?? (game.HasPoints(TurnBasedRules.CastSpellCost) ? null : FewPoints));
+                return new(game.SpellName(entry.Index), game.ItemName(entry.Item!), why ?? (game.HasPoints(TurnBasedRules.CastSpellCost) ? null : FewPoints), picture);
             case HotkeyKind.Skill:
-                return new(game.SkillName((SkillBarButton)entry.Index), entry.Index == (int)SkillBarButton.Prowling && game.Prowls ? "on" : "skill", why);
+                return new(game.SkillName((SkillBarButton)entry.Index), entry.Index == (int)SkillBarButton.Prowling && game.Prowls ? "on" : "skill", why, picture);
             default:
                 var action = game.ItemAction(entry.Item!);
                 why ??= action is null or HotkeyItemAction.Nothing ? NoUse : action switch { HotkeyItemAction.Use => !game.HasPoints(TurnBasedRules.UseItemCost), HotkeyItemAction.Hold => !game.HasPoints(game.ThrowCost), _ => false } ? FewPoints : null;
-                return new(game.ItemName(entry.Item!), action == HotkeyItemAction.Wear && count is null or 1 ? "to wear" : $"{count ?? 1} left", why);
+                return new(game.ItemName(entry.Item!), action == HotkeyItemAction.Wear && count is null or 1 ? "to wear" : $"{count ?? 1} left", why, picture);
         }
     }
 }
