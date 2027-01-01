@@ -1,0 +1,31 @@
+{
+ "name": "wood",
+ "ink": {
+  "text": "#f3e7cd",
+  "dim": "#d2bd96",
+  "off": "#a8957a",
+  "title": "#f7dfa8",
+  "marked": "#f9e6b8",
+  "focus": "#1c0f04",
+  "focus.off": "#33210a",
+  "count": "#f9e6b8",
+  "sign": "#1f1105",
+  "sign.grey": "#d3c097",
+  "speaker": "#f6cf80",
+  "speech": "#f3e7cd",
+  "answer": "#f3e7cd",
+  "answer.focus": "#ffe0a0",
+  "answer.grey": "#a8957a",
+  "heading": "#f6cf80",
+  "answer.focus.grey": "#cdb27c"
+ },
+ "colours": {
+  "#d86255": "#d4553f",
+  "#6da0e6": "#5f97df",
+  "ground": "#9cc4ff",
+  "ring": "#f6dfa0",
+  "#9cc4ff": "#a9ccff",
+  "#c4c4c4": "#d2bd96"
+ },
+ "cut": "#fff2c4"
+}

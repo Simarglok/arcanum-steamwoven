@@ -1,0 +1,12 @@
+{
+ "layers": [],
+ "parts": {
+  "speech": [],
+  "speech ground": ["speech"],
+  "band": ["band"],
+  "answer": [],
+  "answer.focus": ["answer.focus"],
+  "answer.grey": ["answer.off"],
+  "answer.focus.grey": ["answer.focus.off"]
+ }
+}

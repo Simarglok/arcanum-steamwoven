@@ -41,7 +41,12 @@ public partial class LauncherPanel : CanvasLayer
     /// <summary>The unpacking, the copy or the game data is under way.</summary>
     internal bool _busy => _launcherScreen is { Busy: true };
 
+    /// <summary>The words and ways of SteamOS and other Linux systems.</summary>
+    internal bool OnLinux { get; init; }
+
     public event Action<int>? CandidateRequested;
+    /// <summary>The usual places are to be looked at again. (ARC-DEV-7040)</summary>
+    internal event Action? LookAgainRequested;
     /// <summary>The screen was shown with its present state; the screen was closed.</summary>
     internal event Action? Rendered, Closed;
     public event Action<string>? FolderChosen;

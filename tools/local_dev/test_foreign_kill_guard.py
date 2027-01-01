@@ -32,6 +32,8 @@ THIS = Path(__file__).resolve()
 # that child's `$!`. Exactly these commands, with nothing between them and their `2>/dev/null` and the end of the command,
 # are taken out of a line before the scan; any other kill, or another argument of one of these, is still found.
 OWN_CHILD_SHELL = {"tools/local_dev/daily.py": ('kill -TERM "$child"', "kill -TERM $child", "kill -0 $child"),
+                   # Signal 0 ends nothing: the update's helper asks whether the launcher that started it still runs. (ARC-DEV-7040)
+                   "src/Arcanum.Session/Launcher/LauncherUpdateScripts.cs": ('kill -0 "$parent"',),
                    "tools/local_dev/linux_start.py": ('kill -TERM "$child"',)}  # ARC-DEV-7039: the game it started itself, in its own container
 
 

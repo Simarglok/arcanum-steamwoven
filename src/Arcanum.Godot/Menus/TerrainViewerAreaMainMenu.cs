@@ -41,7 +41,7 @@ public partial class TerrainViewerApp
     private protected AreaMainMenuPanel? _mainMenuPanel;
     private protected AreaMainMenu? _mainMenu;
     private NewGameRecipe? _newGameRecipe;
-    private bool _mainMenuShown;
+    private protected bool _mainMenuShown;
     private protected string? _mainMenuStatus;
     private readonly Dictionary<int, AreaHeroLoad> _mainMenuHeroes = [];
     private AreaHeroLoad? _mainMenuNewCharacter;
@@ -96,7 +96,8 @@ public partial class TerrainViewerApp
         // A menu waiting under the save list (or for its window to open) is not replaced.
         // ARC-UI-026: the death screen still covering the game is the one modal state the menu opens under (it fades in over it).
         // ARC-DEV-381: the early menu opens before the start scene has a session (see TerrainViewerAreaEarlyMenu.cs).
-        if ((!QuickKeysActive && !early) || MainMenuOpen || (PanelOutsideStackOpen && !HeroDeathCovering) || _mainMenu is not null) return;
+        // The start-up movies and the loading picture cover the first menu, which is made and drawn under them. (ARC-UI-7038)
+        if ((!QuickKeysActive && !early) || MainMenuOpen || (PanelOutsideStackOpen && !HeroDeathCovering && !_startup.Active) || _mainMenu is not null) return;
         // ARC-DEV-367: the call, then the first frame drawn with the menu (the start to the menu of the first opening).
         using var span = PerfProbe.Enabled ? PerfProbe.Span("menu.open." + root) : default;
         PerfProbe.Mark("menu.open");
@@ -126,6 +127,7 @@ public partial class TerrainViewerApp
         AttachMenuArt(_mainMenuPanel);
         AttachMenuDialogArt(_mainMenuPanel);
         AttachPremadeBrowserArt(_mainMenuPanel);
+        _startup.Times.Step("menu art", StartupScreen());
         // A key held across the menu must not act on its release afterwards (its press predates the menu).
         QuarantineWorld(); _quickKeys.Reset();
         StopWorldRoute("MAIN_MENU");
@@ -141,6 +143,7 @@ public partial class TerrainViewerApp
         if (root == AreaMenuWindow.Main) StartMenuMusic();
         RenderMainMenu();
         RefreshReadyStatus();
+        _startup.Times.Step("menu made", StartupScreen());
         // ARC-RENDER-1242 (0x4020F0, 0x401000): the start-up movies play before the first menu is used; the menu stands under them (the game build only).
         if (root == AreaMenuWindow.Main && !reopened) PlayStartupMovies();
     }
@@ -712,6 +715,7 @@ public partial class TerrainViewerApp
         {
             if (key.PhysicalKeycode == Key.O) return;
             // The keyboard moves the focus over the controls and buttons as a controller does (the original has no such keys).
+            if (routed is Key.Up or Key.Down or Key.Left or Key.Right) _mainMenuPanel!.KeysInHand = true;
             if (routed is Key.Up or Key.Down) { MainMenuCommand(() => { _mainMenu.Move(routed == Key.Up ? -1 : 1); return AreaMenuCommand.Nothing; }); return; }
             if (routed is Key.Left or Key.Right)
             {
@@ -719,6 +723,20 @@ public partial class TerrainViewerApp
                 MainMenuCommand(() => _mainMenu.Change(_mainMenu.OptionsFocus, direction));
                 return;
             }
+        }
+        // PROJECT: the same in the window of a new character, and Enter as the pad's A; while the name is typed the arrows do nothing.
+        if (_mainMenu is { Window: AreaMenuWindow.NewCharacter, QuitPending: false, Creation.TypingName: false } && routed is Key.Up or Key.Down or Key.Left or Key.Right or Key.Enter or Key.KpEnter)
+        {
+            // The first key after the mouse only shows where the focus is, so no Enter acts on a row that nothing marks.
+            var marked = _mainMenuPanel!._newCharacterArt.Marked is not null;
+            _mainMenuPanel.KeysInHand = true;
+            if (marked || !_mainMenuPanel.NewCharacterArtMode) MainMenuCommand(() =>
+            {
+                if (routed is Key.Enter or Key.KpEnter) return _mainMenu.Confirm();
+                if (routed is Key.Up or Key.Down) _mainMenu.Move(routed == Key.Up ? -1 : 1); else _mainMenu.TurnCreationRow(routed == Key.Left ? -1 : 1);
+                return AreaMenuCommand.Nothing;
+            });
+            return;
         }
         if (key.Unicode is > 0 and < 0x10000 && !char.IsControl((char)key.Unicode) && _mainMenu.Window != AreaMenuWindow.PickCharacter)
             MainMenuCommand(() => _mainMenu.Type((char)key.Unicode, () => PlayBarSound(AreaGameBarLayout.MenuPressSound, "menu letter")));

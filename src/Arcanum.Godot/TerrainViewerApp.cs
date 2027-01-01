@@ -120,6 +120,8 @@ public partial class TerrainViewerApp : Node
             // ARC-RENDER-3420: the mark of the process restarted for the separate rendering thread.
             _renderThreadRestarted = RenderThreadRestart.Take(args);
             if (_renderThreadRestarted) GD.Print("ARC-RENDER-3420 started again with the separate rendering thread");
+            // Black, not the engine's grey, until the movie screen opens. (ARC-UI-7038)
+            if (MoviesEnabled) _startup.ShowBlack(this);
             // ARC-DEV-046: without command-line inputs the game folder comes from the launcher settings.
             if (args.Count == 0)
             {
@@ -150,9 +152,11 @@ public partial class TerrainViewerApp : Node
         // ARC-DEV-372: the viewer's readers share one index of the game folder per run (a self-test has no game folder and reads none).
         Arcanum.Data.Content.ContentStack.EnableSharing(!SelfTestBootstrap);
         // ARC-DEV-350: the game settings come first, the HD pack source is one of them.
+        if (ShowsStartupMovies(arguments)) _startup.Times.Begin(); else _startup.ShowBlack(null);
         ConfigureGameSettings();
         ConfigureAudio();
         if (ShowsStartupMovies(arguments)) BeginHdPackResolve();
+        _startup.Times.Step("settings and audio", StartupScreen());
         // ARC-UI-3507 (SL1, SL6): the logos play before the heavy start-up loading, the loading runs under the loading picture, then movie 8 and the
         // menu. Only what the logos need (the settings, the audio and, in the movie code, the content stack) runs before them. Where no movies play
         // (a source run, a smoke, a self-test, a start without the menu) the loading runs at once.
@@ -184,6 +188,7 @@ public partial class TerrainViewerApp : Node
         if (_hdPackProblem is not null) Callable.From(ShowStartupHdPackProblem).CallDeferred();
         _hud?.SetMode(arguments.Mode);
         InitializeWorld();
+        _startup.Times.Step("world", StartupScreen());
         // ARC-DEV-387: a player's start with the menu in map mode does not load the start map yet: the menu opens at once and the map
         // loads when a new game's way begins (New Game), or the map of the save the player chooses loads instead.
         if (DefersStartLoad(arguments))
@@ -430,7 +435,7 @@ public partial class TerrainViewerApp : Node
             // for the black screen runs now.
             TickMovies(delta * 1000);
             // ARC-UI-3507: until the start-up loading has begun there is no world to update (the logos play before it).
-            if (_startupLoadAwaited) return;
+            if (_startup.LoadAwaited) return;
             TickTransitionScreen(delta * 1000);
             try { TickAreaClock(); TickLightAnimation(); TickCarriedLight(); DrainTraitEquipment(); SyncHeroBody(); ProcessWorld(delta); SyncAreaSheet(); SyncAreaLogbook(); SyncAreaSchematics(); SyncAreaBarter(); SyncAreaItemService(); SyncReplyRelease(); SyncItemScriptHandUps(); SyncAreaReading(); SyncAreaSleep(); _fate.Sync(); SyncScriptFades(); SyncAreaWorldMap(); SyncLandingSave(); SyncAreaSaveList(); SyncMainMenu(); SyncAreaAwards(); SyncInterfaceHd(); SyncRelitLook(); TickWindowArtWarm(); TickDirectFrameWarm(); SyncGameBar(); SyncMessagePopup(); RefreshHeroGauges(); RefreshCombatHud(); TickFloaters(); }
             catch (Exception exception) when (exception is InvalidOperationException or GridReplayCapacityException or OverflowException)

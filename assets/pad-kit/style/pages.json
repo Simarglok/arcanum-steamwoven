@@ -1,0 +1,11 @@
+{
+ "layers": [],
+ "parts": {
+  "page": ["page"],
+  "tab": ["held"],
+  "tab.marked": ["held"],
+  "divider": ["divider"],
+  "scroll": ["scroll"],
+  "scroll.thumb": ["thumb"]
+ }
+}
