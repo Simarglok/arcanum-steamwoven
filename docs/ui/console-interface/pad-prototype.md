@@ -66,7 +66,7 @@ The first set of each scene is the game of today, the second the other way. Ever
 | `trade` | The two sides | 1: his list, your cells | 2: two lists, prices on both |
 | | Price | 3: in words | 4: both purses before and after |
 | | Comparison | 5, 6 as in the bag | |
-| `search` | Where it stands | 1: a page of its own | 2: a window over the world, one side at a time |
+| `search` | Where it stands | 1: a page of its own | 2: a window over the world, one side at a time; the camera makes room for the two beside it |
 | | The chance | 3: in words | 4: two scales |
 | | Comparison | 5, 6 as in the bag | |
 

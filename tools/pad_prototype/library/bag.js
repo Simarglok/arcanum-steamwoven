@@ -63,6 +63,8 @@ U.slot = function (id, x, y, button, slot, { w = 276, h = this.slotHeight(), sma
   const pitch = 22 * this.size * 1.32, name = this.wrap(say, room, 22).slice(0, 2), note = slot ? slot.note : '', n = name.length + (note ? 1 : 0), ink = focus ? 'onFocus' : off ? 'off' : 'text'; name.forEach((l, i) => this.text(l, a, mid + (i - (n - 1) / 2) * pitch, { size: 22, role: ink, w: room })); if (note) this.text(note, a, mid + (n - 1) / 2 * pitch, { size: 22, role: focus ? 'onFocus' : off ? 'off' : 'quiet', w: room }); this.size = z; return focus;
 };
 // What lies on the ten buttons at the beginning, in the order of the keys 1 to 0, and the two last actions.
+// A thing of the bag as it lies on a button.
+PP.onSlot = (thing, count) => ({ thing, name: things[thing].name, note: things[thing].slots ? 'to wear' : count + ' left', count });
 PP.slots = () => [{ thing: 'salve', name: 'Healing Salve', note: '6 left', count: 6 }, { thing: 'scroll', name: 'Scroll of Unlocking', note: '2 left', count: 2 }, { thing: 'sword', name: 'Broadsword', note: 'to wear' }, null, { thing: 'fine-dagger', name: 'Dagger of the Quiet Hand', note: 'to wear' }, { thing: 'blue-potion', name: 'Fatigue Restorer', note: '1 left', count: 1 }, { thing: 'grenade', name: 'Explosive Grenade', note: '3 left', count: 3 }, { thing: 'lockpicks', name: 'Lockpicks', note: '1 left', count: 1 }, null, { thing: 'bow', name: 'Short Bow', note: 'no arrows', off: true }];
 
 /* ---- the boxes over a page. A scene draws them with ui.boxes(s) after its page and asks PP.boxes(run, button, s) first in its press. What they show lies in the state: s.more, s.ask, s.amount.

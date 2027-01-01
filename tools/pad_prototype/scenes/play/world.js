@@ -14,16 +14,18 @@ const T = {
   strip: { x: 72, y: 1043, step: 178.5, width: 169.5, height: 24, room: 18, lineX: 75, lineY: 1072, lineWidth: 1770 },
   loop: { length: 15000, parts: [[0, 'Walking'], [2600, 'The nearest one is named'], [4200, 'The next one'], [6000, 'A slot'], [7600, 'LT: six more'], [9800, 'All that can be done'], [12500, 'A goes there and does it']], focus: { slots: [[500, 7600]], target: [[2600, 6000]] } }
 };
-const people = {
+const PEOPLE = {
   chest: { name: 'Iron-bound Chest', x: 640, y: 800, w: 120, h: 84, act: 'Open', lines: [['Unlocked', '']], to: ['search', { kind: 'chest' }] },
   trader: { name: 'Mr. Pettibone', x: 1120, y: 560, w: 60, h: 148, act: 'Talk', lines: [['Level', '12'], ['Reaction', 'courteous']], to: ['trade'], living: true },
   body: { name: 'Dead Highwayman', x: 1400, y: 470, w: 150, h: 56, act: 'Search', lines: [['Dead', '']], to: ['search', { kind: 'body' }] }
 };
 // A place of the picture on the screen.
-const place = (s, x, y) => { const k = T.base * s.zoom; return [960 + (x - 960) * k - s.view[0], 540 + (y - 600) * k - s.view[1], k]; };
+const place = (s, x, y) => { const k = T.base * s.zoom, [a, b] = view(s); return [960 + (x - 960) * k - a, 540 + (y - 600) * k - b, k]; };
+// The view goes no farther than the picture of the ground reaches, also above and below on the small screen.
+const view = s => { const k = T.base * s.zoom, room = [960 * k - 960, 600 * k - 600]; return s.view.map((v, i) => Math.max(-Math.min(T.view[i], room[i]), Math.min(T.view[i], room[i], v))); };
 
-function draw(ui, s) {
-  const art = ui.art, figure = (c, name, x, y, k, w, h, foot) => c.drawImage(art['world/' + name], x - foot[0] * w * k, y - foot[1] * h * k, w * k, h * k);
+function draw(ui, s) {      // s.people: others than those of the play screen
+  const people = s.people || PEOPLE, art = ui.art, figure = (c, name, x, y, k, w, h, foot) => c.drawImage(art['world/' + name], x - foot[0] * w * k, y - foot[1] * h * k, w * k, h * k);
   ui.paint(c => {
     const [x0, y0, k] = place(s, 0, 0); c.drawImage(art['world/ground'], x0, y0, 1920 * k, 1200 * k);
     const shade = (x, y, w, h) => { c.fillStyle = 'rgba(0,0,0,.34)'; c.beginPath(); c.ellipse(x, y, w, h, 0, 0, 7); c.fill(); }, all = [['hero', s.x, s.y], ...Object.entries(people).map(([id, p]) => [id, p.x, p.y])].sort((a, b) => a[2] - b[2]);
@@ -41,5 +43,5 @@ function chest(c, x, y, k) {      // our own drawing
   poly('#4a2f1c', [-52, -40], [14, -14], [14, 14], [-52, -12]); poly('#372213', [14, -14], [52, -34], [52, -6], [14, 14]); poly('#6a4528', [-52, -40], [-40, -62], [26, -36], [14, -14]); poly('#573820', [-40, -62], [2, -80], [62, -52], [26, -36]); poly('#452b18', [26, -36], [62, -52], [52, -34], [14, -14]);
   for (const q of [0, .42, .84]) { const a = -52 + 66 * q, b = -40 + 26 * q; poly('#8a7448', [a, b], [a + 9, b + 3.5], [a + 9, b + 31], [a, b + 28]); poly('#a58c58', [a, b], [a + 12, b - 22], [a + 21, b - 18.5], [a + 9, b + 3.5]); } poly('#c9ae72', [-24, -28], [-12, -23], [-12, -10], [-24, -15]); c.fillStyle = '#1c130b'; c.fillRect(-20, -22, 4, 7); c.restore();
 }
-window.PlayWorld = { T, people, place, draw };
+window.PlayWorld = { T, people: PEOPLE, place, view, draw };
 })();

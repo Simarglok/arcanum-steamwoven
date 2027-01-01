@@ -7,9 +7,11 @@ const message = (s, text) => { s.messages = [...s.messages.filter(m => m !== tex
 function reach(run, s, id) { const p = people[id]; if (s.fights && p.living) { run.tell('The fight has a scene of its own: Marks of a fight'); return; } if (!run.go(...p.to)) run.tell(`${p.act}: ${p.name}`); }
 // A walks up first when the target is not near; the stick or B stops him.
 const goTo = (run, s, id) => { if (far(s, id) <= T.near) reach(run, s, id); else s.goal = id; };
+const ASKS = { grenade: 'where do you throw it?', scroll: 'on what?', lockpicks: 'what do you want to open?' };
 function use(run, s, i) {
   const b = s.slots[i]; if (!b) { run.tell('Empty. Fill it in the bag or on the page of spells with Y.'); return; } if (b.off) { run.tell(`${b.name}: ${b.note}`); return; }
   if (b.note === 'to wear') { run.tell(`You now wear ${b.name}`); return; } if (!b.count) { run.tell(`${b.name}: on whom?`); return; }
+  const t = PP.things[b.thing]; if (ASKS[b.thing]) { run.tell(`${t.name}: ${ASKS[b.thing]}`); return; }      // spent only when the target is chosen
   b.count--; b.note = b.count + ' left'; if (!b.count) s.slots[i] = null; if (b.thing === 'salve') s.health = Math.min(30, s.health + 4); if (b.thing === 'blue-potion') s.fatigue = 36; run.changed('slot'); run.tell(`You used ${b.name}`);
 }
 function menu(run, s, id) {
@@ -19,6 +21,7 @@ function menu(run, s, id) {
 PP.page({
   id: 'play', title: 'Play screen', tells: true, numbers: T, pictures: { shared: ['things', 'world'] },
   elements: [['slots', 'Slots'], ['target', 'The target']],
+  leans: 'left',
   steps: [[200, { left: [.9, -.45] }, 800], [4200, 'right'], [5000, 'right'], [6000, 'X'], [7600, 'LT', 1900], [9800, 'A', 700], [10800, 'down'], [11300, 'down'], [12000, 'B'], [12500, 'A']],
   note: 'New against the game: slots as pictures alone (2), the target\u2019s plate in one place (4).',
   help: 'Left stick or <b>I J K L</b>: walk. Arrows: <b>left right</b> the next target. <b>Enter A</b>, held: all that can be done; <b>Esc B</b> drops the target, <b>V View</b> the bag, <b>X T E S</b> slots, <b>W LT</b> six more, <b>Q LB</b> combat, <b>Z</b> prowl, <b>R</b> zoom, <b>F</b> full screen.',
@@ -55,7 +58,7 @@ PP.page({
     if (run.layers.length > 1) return false; const lean = Math.hypot(...left), q = ms / 1000; let moved = false; const step = (dx, dy, speed) => { s.x = Math.max(330, Math.min(1500, s.x + dx * speed * q)); s.y = Math.max(380, Math.min(960, s.y + dy * speed * q * .62)); if (Math.abs(dx) > .1) s.left = dx < 0; moved = true; };
     if (lean > .2) { s.goal = null; step(left[0] / lean, left[1] / lean, s.prowls ? T.walk * .6 : lean > .95 ? T.run : T.walk); }
     else if (s.goal) { const p = people[s.goal], dx = p.x - s.x, dy = (p.y + 24 - s.y) / .62, d = Math.hypot(dx, dy); if (far(s, s.goal) <= T.near || d < 8) { const id = s.goal; s.goal = null; reach(run, s, id); run.look(); } else step(dx / d, dy / d, T.run); }
-    if (Math.hypot(...right) > .2) { s.view = s.view.map((v, i) => Math.max(-T.view[i], Math.min(T.view[i], v + right[i] * 700 * q))); moved = true; } else if (moved) s.view = s.view.map(v => v * Math.pow(.02, q));
+    if (Math.hypot(...right) > .2) { s.view = window.PlayWorld.view({ ...s, view: s.view.map((v, i) => v + right[i] * 700 * q) }); moved = true; } else if (moved) s.view = s.view.map(v => v * Math.pow(.02, q));
     if (moved && lean > .2) { const id = nearest(s); if (id !== s.dropped) s.dropped = null; const to = id && id !== s.dropped ? id : null; if (to && run.focused !== to) run.focus(to); else if (!to && people[run.focused] && far(s, run.focused) > T.reach * 1.25) run.focus('ground'); } if (moved) run.look(); return lean > .2;
   }
 });

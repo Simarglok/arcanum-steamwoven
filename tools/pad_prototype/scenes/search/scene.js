@@ -11,7 +11,7 @@ const T = {
   place: { 1: { name: 'A page of its own', layout: 'bag', motion: { accent: 'a thing flies to its cells in 160 ms; the page is done at once' } }, 2: { name: 'A window over the world', layout: 'window', motion: { accent: 'the window stays, its list slides to the other side' } } },
   chance: { 3: { name: 'In words' }, 4: { name: 'Two scales' } },
   compare: { 5: { name: 'Two columns', as: 'columns' }, 6: { name: 'What changes', as: 'change' } },
-  world: 0.42,      // how dark the world is behind the window
+  world: .28,      // how dark the world is behind the window
   loop: { length: 15000, parts: [[0, 'A chest'], [3000, 'Coins: how many'], [5000, 'Your side'], [6400, 'Take all'], [7600, 'A dead man'], [10000, 'The pocket of a living man'], [12000, 'The question before each attempt']], focus: { place: [[0, 5000]], chance: [[10300, 12000]], compare: [[1200, 3000]] } }
 };
 const PLACES = {
@@ -19,12 +19,15 @@ const PLACES = {
   body: { partner: 'Dead Highwayman', title: 'Search', theirs: 'What lies on him', list: [['gold', 23], ['bullets', 12], ['key'], ['shield'], ['hammer'], ['leather', 1, 'worn'], ['gloves', 1, 'worn']] },
   pocket: { partner: 'Mr. Pettibone', title: 'Pick a pocket', theirs: 'What can be taken', list: [['gold', 140, 0, 46, 31], ['bullets', 30, 0, 41, 35], ['watch', 1, 0, 28, 44], ['salve', 1, 0, 52, 24], ['gem-ring', 1, 'worn', 4, 88]] }
 }, ORDER = Object.keys(PLACES);
+// Beside the window the camera makes room for the hero and whom he searches. The picture of the ground is too small to move that far, so here the two stand elsewhere on it.
+const WORLD = { x: 1405, y: 660, left: false, zoom: 1, view: [0, 0] }, BESIDE = { chest: ['chest', 1560, 640], body: ['body', 1560, 630], pocket: ['trader', 1530, 620] };
+const beside = s => { const [id, x, y] = BESIDE[s.kind]; return { ...WORLD, people: { [id]: { ...window.PlayWorld.people[id], x, y } } }; };
 const turnTo = (run, s, kind) => { const P = PLACES[kind]; Object.assign(s, { kind, side: 'theirs', theirs: P.list.map(([thing, count = 1, worn, chance, noticed], i) => ({ id: kind + i, thing, count, worn: !!worn, chance, noticed })) }); delete run.lists.theirs; run.focus('theirs ' + kind + '0', true); run.changed('side'); };
 // The chance to plant a thing: the larger the harder.
 const odds = (s, i, mine) => mine ? { chance: Math.max(3, 60 - 9 * things[i.thing].w * things[i.thing].h), noticed: Math.min(95, 20 + 8 * things[i.thing].w * things[i.thing].h) } : i, pocket = s => s.kind === 'pocket';
 
 const X = PP.exchange({
-  layout: c => T.place[c.place].layout, compare: c => T.compare[c.compare].as, behind: ui => ui.paint(c => { c.drawImage(ui.art['world/ground'], -96, -120, 2112, 1320); c.globalAlpha *= T.world; c.fillStyle = '#000'; c.fillRect(0, -60, 1920, 1200); }),
+  layout: c => T.place[c.place].layout, compare: c => T.compare[c.compare].as, behind: (ui, s) => { window.PlayWorld.draw(ui, beside(s)); ui.paint(c => { c.globalAlpha *= T.world; c.fillStyle = '#000'; c.fillRect(0, -60, 1920, 1200); }); },
   names: s => ({ ...PLACES[s.kind], mine: pocket(s) ? 'What you can plant' : 'What you carry', nothing: pocket(s) ? 'Nothing to take' : 'Nothing in it', noAll: pocket(s) }),
   list: s => s.theirs, word: (s, mine) => pocket(s) ? mine ? 'Try to plant' : 'Try to take' : mine ? 'Put in' : 'Take',
   right: (s, i, mine) => pocket(s) ? [(i.worn ? 'worn, ' : '') + odds(s, i, mine).chance + ' %', null] : i.worn ? ['worn', 'quiet'] : things[i.thing].broken ? ['broken', 'danger'] : ['', null],
@@ -56,7 +59,7 @@ PP.page({
   id: 'search', title: 'Searching and pockets', numbers: T, pictures: { shared: ['things', 'world'] }, next: X.next,
   elements: [['place', 'Where it stands'], ['chance', 'The chance'], ['compare', 'Comparison']],
   first: 'theirs chest0',
-  note: 'New against the game: the window over the world (2), the two scales (4), the comparison by what changes (6).',
+  note: 'New against the game: the window over the world, with the camera making room for the two beside it (2), the two scales (4), the comparison by what changes (6).',
   steps: [[700, 'down'], [1200, 'down'], [1700, 'A'], [2600, 'up'], [3000, 'down'], [3400, 'A'], [3900, 'down'], [4300, 'left'], [4700, 'A'], [5300, 'RT'], [5900, 'right'], [6200, 'LT'], [6600, 'Y'], [7600, 'B'], [8200, 'down'], [8600, 'down'], [9000, 'down'], [10000, 'B'], [10600, 'down'], [10900, 'down'], [12000, 'A'], [13800, 'left'], [14300, 'A']],
   begin: () => ({ kind: 'chest', made: 0, side: 'theirs', mine: null, worn: { weapon: 'dagger', armour: 'suit', head: 'hat', feet: 'boots' }, theirs: PLACES.chest.list.map(([thing, count = 1], i) => ({ id: 'chest' + i, thing, count, worn: false })),
     bag: new PP.Bag([['rifle'], ['sword'], ['book'], ['newspaper'], ['gold', 360], ['bullets', 24], ['arrows', 30], ['salve'], ['salve'], ['salve'], ['scroll'], ['lockpicks'], ['necklace'], ['gears'], ['bow'], ['pouch'], ['camera'], ['lantern'], ['ring']]) }),
