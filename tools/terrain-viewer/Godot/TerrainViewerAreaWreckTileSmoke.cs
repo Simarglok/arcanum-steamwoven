@@ -103,8 +103,7 @@ public partial class ViewerToolsApp
                 var options = _conversationPanel.Conversation!.Options.ToList();
                 var reply = options.FindIndex(o => o.Transition == Arcanum.Scripting.Dialog.DialogOptionTransition.WorldMap);
                 Require(reply >= 0 && options[reply].Block is null && !_conversationPanel.ButtonsForSelfTest()[reply].Disabled, $"the world map reply is offered at node {node} ({options.Count} replies)");
-                var (talkHost, talker) = (_conversationHost!, _conversationHost!.Speakers.ToList().FindIndex(speaker => speaker.Row.Key == template.Speaker.Row.Key));
-                await PadGivesAnswerAsync(options[reply], Require, () => TalkWindowsAsync(talkHost, talker, Require));
+                await PadGivesAnswerAsync(options[reply], Require, () => TalkMapAsync(Require));
                 Require(_conversationNotice is null || !_conversationNotice.Contains("script", StringComparison.OrdinalIgnoreCase), "no script continues after it: " + _conversationNotice);
                 (worldMapOpened, worldMapStatus) = (true, _worldMapStatus);
             }
