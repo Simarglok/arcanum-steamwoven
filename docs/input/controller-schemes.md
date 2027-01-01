@@ -814,12 +814,12 @@ messages for their seconds (`src/Arcanum.Presentation/Pad`); `ViewerPadHud` (`sr
 
 Owner, 2027-01-01, after playing on the Ally X: the strip of experience was missed, and its place is the lower edge.
 
-- **What it counts** is what the original's strip counts ([experience strip](../rendering/terrain-viewer.md#experience-strip-arc-ui-1365), ledger GB13, GB14), by the same code (`AreaExperienceStripLayout.Split`): the thousandths of the way × 11 / 10; each full hundred is a
-  lamp, and the next lamp fills from the left as far as the line of the original's strip goes (owner's choice, 2027-01-01, against lamps alone and lamps over such a line). So a lamp stands for an eleventh of the way, not a tenth: the tenth lights at 91 %, and the last eleventh has no lamp of its own.
-- **Its place** (`PadHud.Strip`) is 20 units high, as wide as the HUD, and ends at the margin the player chose; its ten lamps are 12 high and leave 12 units at the sides and 4 above and below for a holder (ARC-GPAD-6629). With Screen it lies in the free room under the prompts. With Television there is none, so the prompts, the values, the slots, the lamps of a round and what a choice
-  asks stand 22 units higher while the HUD stands (`PadLook.Raise`, `PadStack.LineRaise`); the pages without the HUD stay as they were.
+- **What it counts:** the thousandths of the way to the next level. Each of the ten lamps is a tenth of it, and the next one fills from the left, so the tenth is full exactly when the level is reached (coordinator, 2027-01-01, ARC-GPAD-7028).
+  ARC-GPAD-7018 had counted in elevenths as the original's strip does ([experience strip](../rendering/terrain-viewer.md#experience-strip-arc-ui-1365), ledger GB13, GB14), where a thin line tells the last part; without that line the strip looked full from 91 % on. The strip with the mouse keeps the original's count.
+- **Its place** (`PadHud.Strip`) is 24 units high, as wide as the HUD, and ends at the margin the player chose; its ten lamps are 12 high and lie in a holder, 12 units from its sides and 6 from its edges. The prompts, the values, the slots, the lamps of a round and what a choice
+  asks stand higher while the HUD stands, by 8 units with Screen and by 30 with Television (`PadLook.Raise`, `PadStack.LineRaise`), so that 6 units lie between them and the strip; the pages without the HUD stay as they were.
 - **It follows** a gain in the next frame and starts afresh with a level. Level 50 is the highest: there it fills once more and is dark again, since the game puts the experience back to the begin of that level (XP5). Without the data of the levels no strip stands.
-- **Plain elements** of the pad's interface, no art of the original, the same with HD on and off.
+- **Drawn** with the parts `holder`, `long` and `long.off` of the [kit](../ui/console-interface/look.md#parts-for-every-element), no art of the original, the same with HD on and off. Without the kit the lamps are plain and have no holder.
 - **Check:** `PadHudTests` and `PadTextSizeTests` (three sizes, two margins, both screens); the stage `pad` holds it to the game before and after a gain.
 
 #### Touch (ARC-GPAD-6625)

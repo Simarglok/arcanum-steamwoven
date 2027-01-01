@@ -4,8 +4,8 @@ ARC-GPAD-6629, [#6629](https://github.com/Simarglok/arcanum-steamwoven/issues/66
 Today every screen of the gamepad is drawn plainly: light lines and texts on dark plates. This page says which parts give it a look of its own, how those
 parts work in the game, and which two themes the owner chose.
 
-**Scope:** the design, and the kit as it is in the game since [#7027](https://github.com/Simarglok/arcanum-steamwoven/issues/7027): the play screen and its slots are drawn with it, in the theme of wood.
-**Not ready:** every other layer is drawn plainly, and the strip of the experience too, until [its issue](#the-issues) names it in the style; no option chooses the theme yet.
+**Scope:** the design, and the kit as it is in the game since [#7027](https://github.com/Simarglok/arcanum-steamwoven/issues/7027): the play screen, its values, its slots and the strip of the experience are drawn with it ([#7028](https://github.com/Simarglok/arcanum-steamwoven/issues/7028)), in the theme of wood.
+**Not ready:** every other layer is drawn plainly until [its issue](#the-issues) names it in the style; no option chooses the theme yet.
 The launcher takes the same themes and the same kit, on [a page of its own](launcher-look.md) (owner, 2027-01-01); it is not drawn with them yet. The main menu keeps its look.
 
 ## The choice
@@ -39,7 +39,7 @@ things get a **role**, which the layer names and the style knows: `heading`, `sp
 | --- | --- | --- | --- | --- |
 | Page (the ground of a whole screen) | every page with `Covers` | one | `page` | 1920 × 1080 and more |
 | `Panel` | description, menu of the target, questions | usual | `panel` on `ground` | from 240 each way |
-| `Panel`, a side under 240 (`panel_from`) | bars of the HUD, slots, lamps of the turn | usual, off | `plate`; off also `grey` inside it | 276 × 100, 280 × 44 |
+| `Panel`, a side under 240 (`panel_from`) | bars of the HUD, slots, lamps of the turn | usual, off | `plate`; off also `grey` inside it | 276 × 100, 280 × 48 |
 | `Label` alone over the world | fate, time, gold, order of the turn | usual, off, marked | `plate`; off also `grey`, marked also `held` | 100 to 420 × 40 to 48 |
 | `Label` in a panel or on a page | texts | usual, second, off | none | by the text |
 | `Label` with role `heading` | character sheet | usual | none: heavy, accent ink | 36 high |
@@ -53,7 +53,7 @@ things get a **role**, which the layer names and the style knows: `heading`, `sp
 | `Scroll` | lists, books | one | `scroll`, `thumb` | 8 × 200 to 730 |
 | `Gauge`, lying | health, fatigue, companions | `Part` 0 to 1, colour of the value | `trough`, `fill` | 256 × 7 |
 | `Gauge`, standing | points of the turn | lit, spent, will be spent | `lamp`, `lamp.off` | 19 × 28 |
-| `Gauge` of the experience | ten in a holder (role `strip`) | `Part` 0 to 1, from the left | `holder`, `long`, `long.off` | 167 × 12, holder 1752 × 24 |
+| `Gauge` of the experience (role `strip.lamp`) | ten in a holder, a `Panel` with the role `strip` | `Part` 0 to 1, from the left; each a tenth of the way | `holder`, `long`, `long.off` | 165 × 12, holder 1728 × 24 |
 | Sign of a button | prompts, tabs, slots | usual, off | `sign`, `sign.off`; the D-pad `sign.pad.up`, `.right`, `.down`, `.left` (the arm that is meant is light, the others are dark with a thin edge), `sign.pad` (all arms are light), each with `.off`; View and Menu as drawn lines | 40 to 56 × 40 |
 | Prompt | lower edge | usual, its button held (0 to 1, from the left) | `prompt`, `prompt.held`, and a sign | 110 to 340 × 48 |
 | Notice | beside the prompts, 1 or 2 lines, with larger text to 4 | one | `plate` | to 800 × 48 to 80; at 125 % to 1000 × 168, at 150 % to 1200 × 192 |
@@ -323,7 +323,10 @@ The composite is `ARC-GPAD-6629-proof-places.png` in the image archive.
 These are places, not pictures, and belong to the issues that build the screens:
 
 - The focus frame reaches 8 units over its row. Columns stand 20 apart, a second heading has 16 of air over it, rows in a panel stand 24 from its edge and a scroll bar 12 from its rows.
-- The plates of health and fatigue are 44 high, not 40, so the texts keep 3 from the frame and from the bar. What lies above moves up by 8 to 10.
+- The plates of health and fatigue are 48 high, so the texts keep at least 3 from the frame and from the bed of the bar, and the bed 3 from the frame below. With 44, as laid out first, the bed ran into the frame at 1280 × 800.
+- The strip with its holder is 24 high. Over the world the prompts, the values and the slots stand 8 higher than on the pages (`PadLook.Raise`), so that the strip has the same 6 under them that lie between the plates.
+- The broken line of a slot that is off lies 4.5 inside it, which parts it from the frame at 1280 × 800 too.
+- The fills of the bars have neither ribs nor a white line: at one pixel a unit the first were a comb, and the second was read before the colour.
 - In the inventory the body is drawn together by 8 units, so the lines under it have 18 above and below.
 - In the talk the line stands over the higher of the two heads, not over the speaker's alone, or it covers the other one. The world stays lifted as it is today.
 
