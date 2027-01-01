@@ -23,8 +23,8 @@ In the hero's turn the gamepad shows what the points reach, the way, the target 
 
 ## The table
 
-The prototype of the epic is the working tool for the look. Its `fight-marks.js` is turned into the table by `node tools/pad_kit/fight_marks.js SOURCE src/Arcanum.Presentation/Pad/fight-marks.json`;
-nothing is written into the JSON by hand. A test holds the styles and sets of the table and those of the setting together. A unit is a pixel of the world at its usual zoom, a cell is 80 by 40, a time is in milliseconds.
+The prototype of the epic is the working tool for the look. Its `fight-marks.js`, since then `tools/pad_prototype/scenes/fight/marks.js`, is turned into the table by `node tools/pad_kit/fight_marks.js SOURCE src/Arcanum.Presentation/Pad/fight-marks.json`;
+nothing is written into the JSON by hand. The script does not read the file in its new place yet ([#7083](https://github.com/Simarglok/arcanum-steamwoven/issues/7083)). A test holds the styles and sets of the table and those of the setting together. A unit is a pixel of the world at its usual zoom, a cell is 80 by 40, a time is in milliseconds.
 
 So a number the prototype changes is one line here. In the code stand only the shapes' own geometry and the smoothness of an edge.
 

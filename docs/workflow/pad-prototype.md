@@ -26,6 +26,6 @@ developed. It is brought to the wanted look first and carried into the game afte
 2. `./arcanum pad-prototype --check` passes. Pictures for the review come from `check.mjs --art --pictures` and go into the [image archive](tasks.md#review-publication-and-merge), never into git.
 3. The designer's model reviews; the findings that hold are built. Each round adds one to `round` in the table of its scene.
 4. The owner gets the path that the command prints and the lines to compare. The line of the answer goes into the issue, and the first set of the scene becomes that choice.
-5. The PR of the prototype merges by itself. The task for the game follows and takes the numbers over.
+5. The prototype merges before the game's task and apart from it (a [train](tasks.md#trains) may carry it). The task for the game follows and takes the numbers over.
 
 A change of `tools/pad_prototype` alone is no change of what the player sees: it needs no composite and no answer of the owner before its merge.
