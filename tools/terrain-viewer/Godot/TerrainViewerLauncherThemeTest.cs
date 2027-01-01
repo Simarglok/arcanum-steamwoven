@@ -20,6 +20,8 @@ public partial class ViewerToolsApp
         var main = GetTree().CurrentScene;
         var ran = main?.IsProcessing() == true;
         main?.SetProcess(false);
+        // A window has one focus for all its viewports: the launcher that is open beside that of the test would take it in every frame, and a press of the mouse ends when its button loses it.
+        _launcherPanel?.SetProcess(false);
         GetTree().ProcessFrame += SyncControllerPrompts;
         try
         {
@@ -109,6 +111,7 @@ public partial class ViewerToolsApp
             SyncControllerPrompts();
             GetTree().ProcessFrame -= SyncControllerPrompts;
             main?.SetProcess(ran);
+            _launcherPanel?.SetProcess(true);
         }
         GD.Print("ARC-UI-7054 self-test launcher theme PASS pad, keys, mouse and finger, one setting both ways, at once with page, focus and scrolled lists in place, Auto, without the kit");
     }
