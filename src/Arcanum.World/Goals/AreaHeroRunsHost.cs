@@ -256,7 +256,7 @@ public sealed class AreaHeroRunsHost : IGoalStepHost
         return started;
     }
 
-    /// <summary>The hero slipped (0x4305D0): his runs are interrupted at level 5 and the knock-down goal starts (0x435A90), unless it runs already. True when it started.</summary>
+    /// <summary>The hero slipped (ledger R6971-2): his runs are interrupted at level 5 and the knock-down goal starts, unless he falls, gets up or dies already. True when it started.</summary>
     public bool FallFromSlip()
     {
         if (DownRun is not null) return false;
