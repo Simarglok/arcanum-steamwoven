@@ -30,7 +30,8 @@ A visible change also needs its [composite](../../../docs/workflow/tasks.md#revi
 
 - Every `dotnet` and Godot command goes through `./arcanum run --kind dotnet|window|headless|quick|solo -- COMMAND`.
   `./arcanum smoke ...` queues itself: never put it inside `./arcanum run`. Python tests need no queue.
-- One batched run at a time: build and tests in one ticket. Start nothing that a later head repeats anyway.
+- One batched run at a time: build and tests in one ticket. Start nothing that a later head repeats anyway,
+  except the full set before the merge turn ("The final head").
 - From 03:00 to about 04:45 the night build has the queue
   ([schedule](../../../docs/workflow/packaging.md#daily-package-build-arc-dev-062)): queue nothing then.
 - Wait with one blocking command, never a sleep loop. In Claude Code start it with `run_in_background` and

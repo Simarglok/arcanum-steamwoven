@@ -624,7 +624,7 @@ committed files. Do not copy the game or the full vault into each worktree.
   (`./arcanum smoke verify-pr` says so). Such a PR can run in a cloud checkout
   without .NET or Godot.
 - A code change merges in its [merge turn](#merge-turn): take it after the review
-  passed and before the last merge of `origin/main`, give it back after the merge
+  passed and the full set is green, before the last merge of `origin/main`, give it back after the merge
   or when a check fails.
 - Before the merge of a code change, after updating the branch from a fresh
   `origin/main`, run `./arcanum smoke verify-pr`: it must print `SMOKE verify-pr
@@ -847,7 +847,8 @@ merged alone with a full set of its own, about 28 steps and 12 to 30 minutes of 
 
 - **Who rides.** Tasks whose own review has passed and that wait for the merge turn, tooling and HD tasks included; 4 to 6 to
   begin with (two or three when no more are ready). The coordinator names the train and changes its size by what the first ones show.
-- **Always alone**: the hero's walk, clicks on the world, the save schema.
+- **Always alone**: the hero's walk, clicks on the world, the save schema; of the HD tasks also drawing code shared by all windows, as in
+  [their groups](../ui/steamwoven-hd-playbook.md#groups-one-full-check-run-for-several-tasks).
 - **Who joins.** The first task in the line, which merges the other branches into its own, or a joining worker on a branch
   `arc-type-n-slug-train` with the code of the lowest issue. The others start no full set, leave the line
   (`./arcanum merge-turn return`) and end like a [group's task](#groups-and-stacks-of-game-tasks): branch pushed and reviewed,
