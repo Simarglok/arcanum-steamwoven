@@ -32,14 +32,17 @@ public sealed class AreaAiRouteOverlayTests
     internal static AreaObjectKey Invented(int index) =>
         new(new string('b', 64), 1, AreaSourceKind.Mobile, 1, 1000 + index, (1000L + index) * 100, index.ToString("x64"), 100);
 
+    /// <summary>A plan that fails at the request's whole budget, once and past the critters: a script's walk in Steamwoven (ledger R7005-1).</summary>
+    internal static AiPathRequest WholeBudget => To(Unreachable) with { Scripted = true };
+
     internal static AiPathRequest To(CellCoord tile) => new(AiPathKind.ToTile, null, tile, 0, false, false);
 
-    private static AreaAiRouteTests.Scene Corridor(int companions, int removed)
+    private static AreaAiRouteTests.Scene Corridor(int companions, int removed, RuleMode rules = RuleMode.Original)
     {
         // The companions stand on the walls below the rows: they hold cells and move records without closing the corridor.
         var others = Enumerable.Range(0, companions).Select(i => ("oid:other" + i, Invented(i), new CellCoord(2 + i % 40, 50 + i / 40))).ToList();
         var gone = Enumerable.Range(companions, removed).Select(Invented).ToHashSet();
-        return AreaAiRouteTests.Open(AreaAiRouteTests.Npc(0, [], 0, (10, 20), (10, 20)), rules: RuleMode.Original, size: 64,
+        return AreaAiRouteTests.Open(AreaAiRouteTests.Npc(0, [], 0, (10, 20), (10, 20)), rules: rules, size: 64,
             wall: cell => !Winding(cell), removed: () => gone, others: () => others);
     }
 
@@ -160,12 +163,12 @@ public sealed class AreaAiRouteOverlayTests
 
     private static long FailedPlanAllocation(int companions, int removed)
     {
-        var scene = Corridor(companions, removed);
+        var scene = Corridor(companions, removed, RuleMode.Steamwoven);
         using var session = scene.Session;
         // The first plan warms the host's lazy state; the second is measured.
-        Assert.IsNull(scene.Host.PlanPath(scene.Npc, To(Unreachable)));
+        Assert.IsNull(scene.Host.PlanPath(scene.Npc, WholeBudget));
         var start = GC.GetAllocatedBytesForCurrentThread();
-        Assert.IsNull(scene.Host.PlanPath(scene.Npc, To(Unreachable)));
+        Assert.IsNull(scene.Host.PlanPath(scene.Npc, WholeBudget));
         return GC.GetAllocatedBytesForCurrentThread() - start;
     }
 }

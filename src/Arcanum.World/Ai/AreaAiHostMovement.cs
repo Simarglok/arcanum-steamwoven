@@ -201,19 +201,27 @@ public sealed partial class AreaAiHost
             case AiPathKind.Attack: plan = AttackRoute(id, request.Target, source, from, to); break;
             case AiPathKind.Near when request.Range <= 0:
                 // ARC-AI-1309: a walk onto the object's own tile (the pickup goal's approach, range 0): the route to the tile itself, where the approach below ends one step short of it (0x4280D0).
-                plan = RoutePlanner.Plan(source, ToChart(from), ToChart(to));
+                plan = RoutePlanner.Plan(source, ToChart(from), ToChart(to), WalkLimits(id, request, from, to));
                 break;
             case AiPathKind.Near:
                 return NearRoute.Plan(source, ToChart(from), ToChart(to), new(request.Range, StepsAside(request.Target), request.NearOccupied, windows.OntoTarget), _session.Rules.Navigation.FollowRunEndsBesideLeader) is { } near
                     ? new([.. near.Select(ToWorld)]) : null;
             case AiPathKind.Escape when request.Straight: return source.Light is not null && _session.Rules.Navigation.HiddenWalkerHasNoStraightLine ? null : Straight(from, to);
             case AiPathKind.ToTile when request.StopsShort: plan = RoutePlanner.PlanApproach(source, ToChart(from), ToChart(to)); break;
-            default: plan = RoutePlanner.Plan(source, ToChart(from), ToChart(to)); break;
+            default: plan = RoutePlanner.Plan(source, ToChart(from), ToChart(to), WalkLimits(id, request, from, to)); break;
         }
         // ARC-SCRIPT-4165 (Steamwoven): a script's walk, or a walk to the NPC's own standpoint, beyond the request's reach goes along a corridor; Original plans nothing (ledger DOC4). Wanders and waypoints keep the original's reach.
         if (plan.Outcome != RouteOutcome.Found && request is { Kind: AiPathKind.ToTile, StopsShort: false } && id != Pc && !_session.Rules.Navigation.FarNpcWalkDoesNotStart
             && (request.Scripted || ToOwnStandpoint(id, to)) && FarWalk(source, id, from, to, passes, windows) is { } far) plan = far;
         return plan.Outcome == RouteOutcome.Found ? new([.. plan.Cells.Select(ToWorld)]) : null;
+    }
+
+    // The budget of a walk to a tile, a walk onto an object and an escape (ledger R7005-1): it counts from the walker's own tile, and the planners that put a step before the way of a walker off its tile's centre take one from it.
+    private RouteLimits? WalkLimits(string id, AiPathRequest request, CellCoord from, CellCoord to)
+    {
+        if (!_session.Rules.Navigation.NpcLongWayRoundIsNoWay) return null;
+        var budget = RouteLimits.WalkBudget(Tile(id) ?? from, to);
+        return new RouteLimits().WithBudget((request.FacingFirst || request.Kind == AiPathKind.Escape) && OffCentreFacing(id) is not null ? budget - 1 : budget);
     }
 
     // What is no critter has its facts; an item lying on the ground has none and stays.

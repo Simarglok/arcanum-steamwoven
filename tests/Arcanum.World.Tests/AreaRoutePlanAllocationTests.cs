@@ -36,8 +36,8 @@ public sealed class AreaRoutePlanAllocationTests
         return objects;
     }
 
-    private static AreaAiRouteTests.Scene Corridor(bool things) =>
-        AreaAiRouteTests.Open(AreaAiRouteTests.Npc(0, [], 0, (10, 20), (10, 20)), rules: RuleMode.Original, size: 64,
+    private static AreaAiRouteTests.Scene Corridor(bool things, RuleMode rules = RuleMode.Original) =>
+        AreaAiRouteTests.Open(AreaAiRouteTests.Npc(0, [], 0, (10, 20), (10, 20)), rules: rules, size: 64,
             wall: cell => !AreaAiRouteOverlayTests.Winding(cell), objects: things ? Things() : null);
 
     // AC2: one budget-exhausted plan of the host over the winding corridor, with and without object evidence on its steps. Measured
@@ -58,13 +58,13 @@ public sealed class AreaRoutePlanAllocationTests
 
     private static long HostPlan(bool things, out int assessed)
     {
-        var scene = Corridor(things);
+        var scene = Corridor(things, RuleMode.Steamwoven);
         using var session = scene.Session;
         var source = new AreaRouteSource(scene.Steps!, new AreaChart(0, 0, new(0, 0), "TEST"));
         var plan = RoutePlanner.Plan(source, AreaAiRouteTests.NpcCell, AreaAiRouteOverlayTests.Unreachable);
         Assert.AreEqual("ROUTE_BUDGET_EXHAUSTED", plan.ReasonCode);
         assessed = plan.Assessments;
-        return AllocationProbe.BytesAllocatedBy(() => Assert.IsNull(scene.Host.PlanPath(scene.Npc, AreaAiRouteOverlayTests.To(AreaAiRouteOverlayTests.Unreachable))));
+        return AllocationProbe.BytesAllocatedBy(() => Assert.IsNull(scene.Host.PlanPath(scene.Npc, AreaAiRouteOverlayTests.WholeBudget)));
     }
 
     // A route source that lives on (the viewer's hover keeps one per session) answers every step, in any order and by any of its questions, as a
