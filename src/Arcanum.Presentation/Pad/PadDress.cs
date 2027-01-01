@@ -8,7 +8,7 @@ internal static class PadDress
     private static readonly PadColour White = PadPicture.White;
 
     /// <summary>The roles whose element only adorns: without a part nothing stands there.</summary>
-    private static bool Adorns(string? role) => role is "divider" or "strip";
+    private static bool Adorns(string? role) => role is "divider" or "strip" or "lamp.rod" or "lamp.light" or "lamp.short.light";
 
     /// <summary>Lays the parts of a kind and state over a box.</summary>
     /// <param name="seen">Only what lies in here shows.</param>
@@ -35,6 +35,8 @@ internal static class PadDress
         var lamp = element.Role ?? (box.Height > box.Width ? "lamp" : null);
         if (lamp is not null)
         {
+            // One that has no dark state is the whole picture of its own state.
+            if (kit.Names(lamp) && !kit.Names(lamp + ".off")) return Lay(marks, kit, lamp, "", box);
             if (!kit.Names(lamp) || !kit.Names(lamp + ".off") || kit.For(lamp) is null || !Lay(marks, kit, lamp, ".off", box)) return false;
             if (part <= 0) return true;
             // A standing one burns from below, a lying one from the left, between its two ends, which the smallest gain is not to vanish under.

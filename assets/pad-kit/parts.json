@@ -313,19 +313,64 @@
  "lamp": {
   "stretch": "fixed",
   "cut": 0,
-  "out": 3,
+  "out": 0,
   "size": [
-   24,
-   36
+   18,
+   18
   ]
  },
  "lamp.off": {
   "stretch": "fixed",
   "cut": 0,
-  "out": 3,
+  "out": 0,
   "size": [
-   24,
+   18,
+   18
+  ]
+ },
+ "lamp.cost": {
+  "stretch": "fixed",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   18,
+   18
+  ]
+ },
+ "lamp.short": {
+  "stretch": "fixed",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   18,
+   18
+  ]
+ },
+ "lamp.light": {
+  "stretch": "fixed",
+  "cut": 0,
+  "out": 9,
+  "size": [
+   36,
    36
+  ]
+ },
+ "lamp.short.light": {
+  "stretch": "fixed",
+  "cut": 0,
+  "out": 9,
+  "size": [
+   36,
+   36
+  ]
+ },
+ "lamp.rod": {
+  "stretch": "three",
+  "cut": 15,
+  "out": 0,
+  "size": [
+   129,
+   18
   ]
  },
  "holder": {

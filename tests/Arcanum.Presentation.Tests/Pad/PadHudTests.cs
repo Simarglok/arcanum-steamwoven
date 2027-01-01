@@ -123,9 +123,11 @@ public sealed class PadHudTests
     public void What_holds_now_stands_as_a_sign()
     {
         var text = Texts(Full);
-        foreach (var part in new[] { "Combat", "Prowling", "New: level up, logbook, bag, map", "Kept up: Invisibility", "Fate 100, 2 armed", "Your turn: 14 points" }) StringAssert.Contains(text, part);
+        foreach (var part in new[] { "Combat", "Prowling", "New: level up, logbook, bag, map", "Kept up: Invisibility", "Fate 100, 2 armed", "Your turn", "14 points" }) StringAssert.Contains(text, part);
         StringAssert.Contains(Texts(Calm with { Acting = "Virgil" }), "Virgil acts");
-        StringAssert.Contains(Texts(Calm with { Points = 1 }), "Your turn: 1 point");
+        StringAssert.Contains(Texts(Calm with { Points = 1 }), "1 point");
+        StringAssert.Contains(Texts(Calm with { Points = 8, Takes = 5 }), "3 points left");
+        StringAssert.Contains(Texts(Calm with { Points = 3, Takes = 4 }), "1 point short");
         Assert.IsFalse(Texts(Calm).Contains("Combat", StringComparison.Ordinal));
     }
 

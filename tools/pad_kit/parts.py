@@ -30,7 +30,8 @@ PARTS = {
     "scroll": ("nine", 3, 0, 18, 18), "thumb": ("nine", 3, 0, 18, 18), "divider": ("nine", [3, 9, 3, 9], 0, 9, 24),
     "sign": ("three", 21, 3, 72, 48), "sign.off": ("three", 21, 3, 72, 48),
     **{"sign.pad" + arm + off: ("fixed", 0, 0, 40, 40) for arm in ("", ".up", ".right", ".down", ".left") for off in ("", ".off")},
-    "prompt": ("three", 24, 6, 108, 60), "prompt.held": ("three", 24, 6, 108, 60), "trough": ("three", 6, 0, 60, 9), "lamp": ("fixed", 0, 3, 24, 36), "lamp.off": ("fixed", 0, 3, 24, 36),
+    "prompt": ("three", 24, 6, 108, 60), "prompt.held": ("three", 24, 6, 108, 60), "trough": ("three", 6, 0, 60, 9),
+    **{"lamp" + state: ("fixed", 0, 0, 18, 18) for state in ("", ".off", ".cost", ".short")}, "lamp.light": ("fixed", 0, 9, 36, 36), "lamp.short.light": ("fixed", 0, 9, 36, 36), "lamp.rod": ("three", 15, 0, 129, 18),
     "holder": ("three", 18, 6, 96, 42), "long": ("three", 12, 6, 84, 24), "long.off": ("three", 12, 6, 84, 24),
     "line": ("three", 6, 3, 66, 12), "line.off": ("three", 6, 3, 66, 12),
     "speech": ("nine", 48, 0, 144, 144), "band": ("nine", [0, 72, 0, 36], 0, 288, 252), "answer.focus": ("nine", [12, 12, 240, 12], 0, 300, 48), "answer.off": ("nine", [12, 12, 240, 12], 0, 300, 48),
@@ -249,35 +250,94 @@ def _():
     return metal(empty(size, size), .8 * np.sqrt(np.clip(1 - (np.abs(edge + 1) / 1) ** 2, 0, 1)), inside(edge) * (1 - inside(edge + 2)), seed=73, tone=-.04, period=48)
 
 
-@draws("wood", "lamp")
-def _():
-    return lamp(True)
+# The points of a turn: round glass in brass sockets on a brass rod, as the original has them. The light has the colours of its lamps (arts 295, 296, 315) in both themes:
+# the deep colour at the rim, the body, the light inside, and how strong the shine at the upper left is.
+BEAD, RADIUS = 18, 23
+GLASS_OF = {"off": ("#061008", "#123420", "#2f6b42", .50), "left": ("#008a00", "#00de00", "#2ff51e", .55), "cost": ("#4a1d06", "#a24712", "#b85a20", .24), "short": ("#8e0505", "#f01414", "#ff4030", .50)}
+# Turned brass, deep, middle and light; the share of the socket that is glass, unlit and lit, for a lit lamp fills it; half the rod, and how large what is turned on it is.
+TURNED = {"wood": (("#2a1607", "#a06f34", "#f0cb86"), .70, .90, 3.2, 1), "glass": (("#15100a", "#8a6a3a", "#dcc08a"), .80, .92, 2.2, .8)}
+# A lamp of 18 is drawn in 48 steps, each of them finer than the kit's pixels: the scratches of the lathe are.
+STEP, FINER = 48 / BEAD, 4
 
 
-@draws("wood", "lamp.off")
-def _():
-    return lamp(False)
+def fine(width, height):
+    """Coordinates of a piece in the steps of a lamp, finer than those of the other parts; `reduce` brings its picture to them."""
+    x = (np.arange(width * FINE * FINER) + .5) / (FINE * FINER) * STEP
+    y = (np.arange(height * FINE * FINER) + .5) / (FINE * FINER) * STEP
+    return np.meshgrid(x, y - height * STEP / 2)
 
 
-def lamp(lit):
-    """A glass tube between two brass caps: a point of the turn, a section of the experience. 18 x 30 units."""
-    x, y = grid(24, 36)
-    x, y = x - 3, y - 3
-    tube = box(x, y, 3.5, 3, 14.5, 27, 4)
-    across = (x - 9) / 5.5
-    if lit:
-        glow = np.exp(-(np.maximum(disc(x, y, 9, 15, 6), 0) / 3.2) ** 2) * .5
-        picture = over(empty(24, 36), colour("#ff9a2e"), glow * (1 - inside(tube)))
-        core = np.exp(-(across / .42) ** 2) * (.9 + .1 * np.sin(y * 1.9))
-        glassy = ramp(np.clip(.34 + .62 * core + .10 * np.clip(-across - .3, 0, 1), 0, 1), [(0, "#5a1c04"), (.35, "#c65a10"), (.65, "#ffb347"), (1, "#fff3c8")])
-    else:
-        picture = empty(24, 36)
-        wire = np.exp(-((x - 9 - 1.3 * np.sin(y * 1.5)) / .45) ** 2) * inside(box(x, y, 4, 6, 14, 24))
-        glassy = ramp(np.clip(.25 + .5 * np.clip(-across - .2, 0, 1) ** 2 + .35 * wire, 0, 1), [(0, "#070504"), (.3, "#17110c"), (.7, "#54463a"), (1, "#b5a48c")])
-    picture = over(picture, glassy, inside(tube))
-    picture = over(picture, colour("#ffffff"), np.exp(-((across + .58) / .13) ** 2) * inside(box(x, y, 4, 6.5, 14, 19, 2)) * (.55 if lit else .30))
-    caps = np.minimum(box(x, y, 1.5, 0, 16.5, 5.2, 1.3), box(x, y, 1.5, 24.8, 16.5, 30, 1.3))
-    return metal(picture, bevel(caps, 1.4, 1.0) + groove(y - 3.2, .4, .5) + groove(y - 26.8, .4, .5), inside(caps), seed=81, tone=.06, period=48)
+def lathe(theme, light, grain):
+    deep, middle, bright = TURNED[theme][0]
+    return ramp(np.clip(light + grain, 0, 1), [(0, deep), (.52, middle), (1, bright)])
+
+
+def with_alpha(colours, alpha):
+    return reduce(np.concatenate([colours, np.clip(alpha, 0, 1)[..., None]], -1), FINER)
+
+
+def bead(theme, state):
+    """A round lamp in its socket, a bar bent to a ring and lit from the upper left."""
+    x, y = fine(BEAD, BEAD)
+    x = x - 24
+    far, turn = np.hypot(x, y), np.arctan2(y, x)
+    deep, body, within, shine_of = GLASS_OF[state]
+    lens = RADIUS * TURNED[theme][1 if state == "off" else 2]
+    across = np.clip((far - lens) / (RADIUS - lens), 0, 1) * 2 - 1
+    facing = -(np.cos(turn) + np.sin(turn)) / np.sqrt(2)
+    ring = lathe(theme, .44 + .46 * across * facing + .20 * np.sqrt(1 - across ** 2), .05 * np.sin(far * 5.5) + .035 * np.sin(turn * 47 + far))
+    ring = ring * (1 - .75 * np.clip(1 - (far - lens) / 1.3, 0, 1))[..., None]  # the dark seam where the glass is set in
+    # A shallow lens: its rim is thick and deep in colour, and the light gathers at the side away from the lamp of the room.
+    near = np.clip(far / lens, 0, 1)
+    pool = np.exp(-((x / lens - .26) ** 2 + (y / lens - .30) ** 2) / .20) * (.85 if state == "off" else .75)
+    face = ramp(near, [(0, body), (.62, body), (.86, deep), (1, deep)])
+    face = face + (colour(within) - face) * pool[..., None]
+    # The shine is a short bent stroke along the upper left, and a fine one opposite.
+    bow = np.exp(-((near - .66) / .085) ** 2) * np.exp(-((turn + 2.36 + np.pi) % (2 * np.pi) - np.pi) ** 2 / .22)
+    low = np.exp(-((near - .84) / .05) ** 2) * np.exp(-((turn - .80) / .42) ** 2)
+    face = face + (colour("#f4fff0") - face) * np.clip(shine_of * bow + .30 * shine_of * low, 0, 1)[..., None]
+    share = np.clip((lens - far) * 1.6 + .5, 0, 1)[..., None]
+    return with_alpha(ring * (1 - share) + face * share, (far <= RADIUS) * 1.0)
+
+
+def bead_light(text, strength):
+    """The light around a lamp that is on: it lies under the lamps, so each keeps its own colours."""
+    x, y = grid(2 * BEAD, 2 * BEAD)
+    far = np.hypot(x - BEAD, y - BEAD) * STEP
+    return over(empty(2 * BEAD, 2 * BEAD), colour(text), .85 * strength * np.exp(-(np.maximum(far - RADIUS * .7, 0) / 9.5) ** 1.3) * np.clip((48 - far) / 8, 0, 1))
+
+
+def bead_rod(theme):
+    """What the lamps sit on: its two ends, and between them, for each five lamps, the four joints that hold them and the cross to the next five."""
+    x, y = fine(129, BEAD)
+    _, _, _, thin, k = TURNED[theme]
+    end = [(0, 1.5), (3, 3.5 * k), (10, 3.5 * k), (13, 8 * k), (17, 10 * k), (34, 10 * k), (38, 8 * k), (40, thin)]
+    places = list(end)
+    for lamp in range(1, 5):
+        at = (15 + 18 * lamp) * STEP
+        places += [(at - 4, thin), (at - 3, 6.5 * k), (at + 3, 6.5 * k), (at + 4, thin)]
+    at = (15 + 90 + 4.5) * STEP
+    places += [(at - 9, thin), (at - 8, 7 * k), (at - 4, 7 * k), (at - 3.4, 18 * k), (at + 3.4, 18 * k), (at + 4, 7 * k), (at + 8, 7 * k), (at + 9, thin)]
+    places += [(129 * STEP - place, half) for place, half in reversed(end)]
+    half = np.interp(x, *zip(*places))
+    slope = np.clip(np.gradient(half[0], x[0]), -1.2, 1.2)
+    at = np.clip(y / half, -1, 1)
+    picture, alpha = lathe(theme, .46 - .34 * at + .34 * np.exp(-((at + .38) / .24) ** 2) + .16 * slope, .05 * np.sin(x * 4.1)), np.abs(y) <= half
+    for middle in (25.5, 129 * STEP - 25.5):
+        for side in (-1, 1):  # a stud above and below each end
+            u, v = (x - middle) / (4.4 * k), (y - side * 18.5 * k) / (4.4 * k)
+            stud = u ** 2 + v ** 2 <= 1
+            picture = np.where(stud[..., None], lathe(theme, .42 - .36 * (u + v) / np.sqrt(2) + .55 * np.exp(-((u + .35) ** 2 + (v + .35) ** 2) / .08), 0), picture)
+            alpha = alpha | stud
+    return with_alpha(picture, alpha * 1.0)
+
+
+for look in TURNED:
+    for name, state in {"lamp": "left", "lamp.off": "off", "lamp.cost": "cost", "lamp.short": "short"}.items():
+        draws(look, name)(lambda look=look, state=state: bead(look, state))
+    draws(look, "lamp.light")(lambda: bead_light("#18e010", .42))
+    draws(look, "lamp.short.light")(lambda: bead_light("#ff1408", .55))
+    draws(look, "lamp.rod")(lambda look=look: bead_rod(look))
 
 
 @draws("wood", "trough")
@@ -583,25 +643,6 @@ def _():
     return wire(over(empty(60, 9), colour("#020405"), inside(hole) * .95), hole, 1.2, 347, tone=-.10)
 
 
-def prism(lit):
-    """A cut piece of glass in a brass edge, 18 x 30 units: dark, or with a light behind it."""
-    x, y = grid(24, 36)
-    x, y = x - 3, y - 3
-    edge = chamfer(x, y, 1, 0, 17, 30, 3)
-    picture = empty(24, 36)
-    if lit:
-        picture = over(picture, colour("#ffae3c"), np.exp(-(np.maximum(edge, 0) / 2.0) ** 2) * .24)
-    rib = np.cos((y % 3) / 3 * 2 * np.pi)
-    if lit:
-        colours = ramp(np.clip(.70 + .07 * rib + .16 * np.exp(-((x - 9) / 4) ** 2) + .03 * noise(349, 1, 1, 24, 36), 0, 1), [(0, "#1c0d02"), (.4, "#6a3d0e"), (.7, "#a8691f"), (1, "#dca049")])
-    else:
-        colours = ramp(np.clip(.36 + .08 * rib + .05 * noise(349, 1, 1, 24, 36), 0, 1), [(0, "#030506"), (.5, "#141c1d"), (1, "#3c4a48")])
-    picture = over(picture, colours, inside(edge))
-    return wire(shine(picture, edge + 1.6, x * 1.6, y, 40, .9, .2), edge, 1.5, 351, tone=-.02 if lit else -.12)
-
-
-draws("glass", "lamp")(lambda: prism(True))
-draws("glass", "lamp.off")(lambda: prism(False))
 
 
 @draws("glass", "scroll")
