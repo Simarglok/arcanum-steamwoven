@@ -724,8 +724,10 @@ public partial class TerrainViewerApp
         // PROJECT: the same in the window of a new character, and Enter as the pad's A; while the name is typed the arrows do nothing.
         if (_mainMenu is { Window: AreaMenuWindow.NewCharacter, QuitPending: false, Creation.TypingName: false } && routed is Key.Up or Key.Down or Key.Left or Key.Right or Key.Enter or Key.KpEnter)
         {
-            _mainMenuPanel!.KeysInHand = true;
-            MainMenuCommand(() =>
+            // The first key after the mouse only shows where the focus is, so no Enter acts on a row that nothing marks.
+            var marked = _mainMenuPanel!._newCharacterArt.Marked is not null;
+            _mainMenuPanel.KeysInHand = true;
+            if (marked || !_mainMenuPanel.NewCharacterArtMode) MainMenuCommand(() =>
             {
                 if (routed is Key.Enter or Key.KpEnter) return _mainMenu.Confirm();
                 if (routed is Key.Up or Key.Down) _mainMenu.Move(routed == Key.Up ? -1 : 1); else _mainMenu.TurnCreationRow(routed == Key.Left ? -1 : 1);

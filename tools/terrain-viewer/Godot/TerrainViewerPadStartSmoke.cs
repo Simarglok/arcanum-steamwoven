@@ -57,7 +57,10 @@ public partial class ViewerToolsApp
         await frames(2);
         require(!_pad.Plays && art.Marked is null, $"the mouse beside the picture: the mark is on {art.Marked}, pad {_pad.Plays}");
         // The arrow keys go the same way with the same mark.
+        var (row0, portrait) = (_mainMenu!.CreationRow, _mainMenu.Creation!.Portrait);
         async Task Key(Key key) { foreach (var down in new[] { true, false }) GetViewport().PushInput(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = down }); await frames(2); }
+        await Key(Godot.Key.Enter);
+        require(!_pad.Plays && art.Marked == row0 && _mainMenu!.Creation!.Portrait == portrait, $"the first key only shows the mark: {art.Marked}");
         foreach (var expected in AreaNewCharacterArtLayout.Rows.Skip(1).Append(AreaNewCharacterArtLayout.Rows[0]))
         {
             await Key(Godot.Key.Down);
