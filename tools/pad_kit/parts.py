@@ -22,12 +22,12 @@ from surface import *
 
 # name: (stretch, cut, out, width, height)
 PARTS = {
-    "page": ("tile", 0, 0, 960, 540), "ground": ("tile", 0, 0, 960, 576), "cell": ("fit", 0, 0, 60, 60), "fill": ("tile", 0, 0, 48, 6),
+    "page": ("tile", 0, 0, 1920, 675), "ground": ("tile", 0, 0, 960, 576), "cell": ("fit", 0, 0, 60, 60), "fill": ("tile", 0, 0, 48, 6),
     "panel": ("nine", 48, 12, 264, 264), "plate": ("nine", 12, 6, 132, 132), "row": ("nine", 9, 0, 162, 162), "grey": ("nine", 9, 0, 162, 162),
     "held": ("nine", 12, 3, 174, 174), "focus": ("nine", 18, 9, 198, 198), "focus.thing": ("nine", 18, 9, 198, 198),
     "focus.off": ("nine", 18, 9, 198, 198), "focus.taken": ("nine", 18, 9, 198, 198),
     "thing": ("nine", 6, 0, 60, 60), "edge": ("nine", 12, 0, 72, 72),
-    "scroll": ("nine", 3, 0, 18, 18), "thumb": ("nine", 3, 0, 18, 18), "divider": ("nine", [3, 9, 3, 9], 0, 9, 24),
+    "scroll": ("nine", 3, 0, 18, 18), "thumb": ("nine", 3, 0, 18, 18), "divider": ("upright", [0, 9, 0, 9], 0, 9, 24),
     "sign": ("three", 21, 3, 72, 48), "sign.off": ("three", 21, 3, 72, 48),
     **{"sign.pad" + arm + off: ("fixed", 0, 0, 40, 40) for arm in ("", ".up", ".right", ".down", ".left") for off in ("", ".off")},
     "prompt": ("three", 24, 6, 108, 60), "prompt.held": ("three", 24, 6, 108, 60), "trough": ("three", 6, 0, 60, 9), "lamp": ("fixed", 0, 3, 24, 36), "lamp.off": ("fixed", 0, 3, 24, 36),
@@ -71,7 +71,7 @@ def screw(x, y, cx, cy, radius, angle):
 
 @draws("wood", "page")
 def _():
-    return opaque(wood(11, 960, 540, plank=135, dark=.15))
+    return opaque(wood(11, 1920, 675, plank=135, dark=.15))
 
 
 @draws("wood", "ground")
@@ -387,13 +387,13 @@ def shine(picture, shape, x, y, size, width=1.1, force=.22):
 
 @draws("glass", "page")
 def _():
-    picture = opaque(glass(301, 960, 540))
+    picture = opaque(glass(301, 1920, 675, moved=True))
     return picture
 
 
 @draws("glass", "ground")
 def _():
-    picture = opaque(np.clip(glass(311, 960, 576) * 1.12, 0, 1))
+    picture = opaque(np.clip(glass(311, 960, 576, moved=True) * 1.12, 0, 1))
     picture[..., 3] = .90
     return picture
 

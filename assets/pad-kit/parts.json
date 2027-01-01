@@ -4,8 +4,8 @@
   "cut": 0,
   "out": 0,
   "size": [
-   960,
-   540
+   1920,
+   675
   ]
  },
  "ground": {
@@ -153,11 +153,11 @@
   ]
  },
  "divider": {
-  "stretch": "nine",
+  "stretch": "upright",
   "cut": [
-   3,
+   0,
    9,
-   3,
+   0,
    9
   ],
   "out": 0,

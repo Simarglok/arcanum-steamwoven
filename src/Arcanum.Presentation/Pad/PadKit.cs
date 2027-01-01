@@ -13,8 +13,8 @@ public static class PadThemes
     public const string Usual = Wood;
 }
 
-/// <summary>How a part fills its place: drawn as it is, brought to the size of the place (one cell of a bag), laid side by side, in three pieces whose middle repeats, or in nine.</summary>
-public enum PadStretch { Fixed, Fit, Tile, Three, Nine }
+/// <summary>How a part fills its place: drawn as it is, brought to the size of the place (one cell of a bag), laid side by side, in three pieces whose middle repeats, beside each other or one over the other (a thin line keeps its width to the pixel), or in nine.</summary>
+public enum PadStretch { Fixed, Fit, Tile, Three, Upright, Nine }
 
 /// <summary>A part of the kit, a row of <c>parts.json</c>. All lengths are units of 1920 × 1080.</summary>
 /// <param name="Cut">The corners: how far they reach from the left, above, the right and below, inside the place of the element.</param>
@@ -169,7 +169,7 @@ public sealed class PadKit
         if (part.Width is < 1 or > LongestSide || part.Height is < 1 or > LongestSide) return "has no possible size";
         var (left, top, right, bottom) = part.Cut;
         if (!(part.Out >= 0 && left >= 0 && top >= 0 && right >= 0 && bottom >= 0)) return "has a length under nothing";
-        if (part.Stretch is PadStretch.Three or PadStretch.Nine && left + right + 2 * part.Out >= part.Width || part.Stretch == PadStretch.Nine && top + bottom + 2 * part.Out >= part.Height) return "is smaller than its corners";
+        if (part.Stretch is PadStretch.Three or PadStretch.Nine && left + right + 2 * part.Out >= part.Width || part.Stretch is PadStretch.Upright or PadStretch.Nine && top + bottom + 2 * part.Out >= part.Height) return "is smaller than its corners";
         return null;
     }
 

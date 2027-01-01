@@ -16,15 +16,28 @@ def rng(seed):
     return np.random.default_rng(seed)
 
 
-def noise(seed, sx, sy, width=PERIOD, height=PERIOD):
-    """Soft noise that repeats, mean 0 and deviation 1; sx and sy are how far it is drawn out along each side, in units."""
+# How far each row of a tile is moved along, as a part of its width, so that what stands in one does not stand under itself (PadPartPieces.Shift in the game).
+SHIFT = .375
+
+
+def bricks(field, more):
+    """A field with so many rows more above and below, as its neighbours lie there when each row of tiles is moved along."""
+    by = round(field.shape[1] * SHIFT)
+    return np.concatenate([np.roll(field[-more:], by, 1), field, np.roll(field[:more], -by, 1)])
+
+
+def noise(seed, sx, sy, width=PERIOD, height=PERIOD, moved=False):
+    """Soft noise that repeats, mean 0 and deviation 1; sx and sy are how far it is drawn out along each side, in units. Moved: it goes on over the rows of a tile that lies like bricks."""
     rows, columns = round(height * FINE), round(width * FINE)
     # Slow noise is made small and drawn out, which looks the same and takes a part of the time.
     down, along = (next((by for by in (16, 8, 4, 2) if far * FINE >= 6 * by and not size % by), 1) for far, size in ((sy, rows), (sx, columns)))
     field = rng(seed).standard_normal((rows // down, columns // along))
+    more = min(field.shape[0], int(4 * sy * FINE / down) + 3) if moved else 0
+    field = bricks(field, more) if moved else field
     field = ndimage.gaussian_filter(field, (sy * FINE / down, sx * FINE / along), mode="wrap")
     if down * along > 1:
         field = ndimage.zoom(field, (down, along), order=1, mode="grid-wrap", grid_mode=True)
+    field = field[more * down:-more * down] if moved else field
     # What is too slow for so short a repeat would stand there as stripes, so it fades out.
     room = min(1, width / (5 * sx), height / (5 * sy))
     return (field - field.mean()) / (field.std() + 1e-9) * room
@@ -185,15 +198,18 @@ def wood(seed, width, height, plank=0.0, dark=0.0, figure=1.0):
     return colours
 
 
-def glass(seed, width, height):
+def glass(seed, width, height, moved=False):
     """Smoked glass: nearly black, a little green, with the small seeds of old panes. Drawn by hand, so its face runs in long low waves,
     and the light from the upper left lies on the side of each wave that looks to it."""
-    wave = noise(seed + 5, 62, 11, width, height) + .45 * noise(seed + 6, 30, 5, width, height)
+    wave = noise(seed + 5, 62, 11, width, height, moved) + .45 * noise(seed + 6, 30, 5, width, height, moved)
     down, along = (np.roll(wave, 2, side) - np.roll(wave, -2, side) for side in (0, 1))
+    if moved:
+        beyond = bricks(wave, 2)
+        down = beyond[:-4] - beyond[4:]
     light = np.clip((-down - along) / (np.abs(down).std() * 2.2 + 1e-9), -1.6, 2.4) * (wave.std() > .2)
-    thick = noise(seed, 34, 26, width, height)
-    fine = noise(seed + 1, .3, .3, width, height)
-    bubble = np.clip(noise(seed + 3, .8, .4, width, height) - 3.1, 0, .8)
+    thick = noise(seed, 34, 26, width, height, moved)
+    fine = noise(seed + 1, .3, .3, width, height, moved)
+    bubble = np.clip(noise(seed + 3, .8, .4, width, height, moved) - 3.1, 0, .8)
     value = .33 + .022 * thick + .032 * light + .020 * fine + .45 * bubble
     return ramp(np.clip(value, 0, 1), [(0, "#05080a"), (.3, "#0e1416"), (.6, "#1b2526"), (1, "#4a5a58")])
 
