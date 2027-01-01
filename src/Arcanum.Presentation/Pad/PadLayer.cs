@@ -153,7 +153,7 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public PadBox Thumb { get; init; }
     /// <summary>The part of the map a <see cref="PadElementKind.Land"/> shows, in pixels of the original's picture.</summary>
     public PadBox Source { get; init; }
-    /// <summary>The plate points down here, at the one who speaks: the place on the x axis.</summary>
+    /// <summary>The spot is the hero's mark, a wedge that points down here: the place on the x axis.</summary>
     public double? Tail { get; init; }
 
     /// <summary>How full a gauge is, 0 to 1, and in which colour; of an entry how far its held button is.</summary>
@@ -168,7 +168,7 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public string? Strip { get; init; }
     /// <summary>What it is where elements that are drawn alike mean different things, by the names of the style of the kit (docs/ui/console-interface/look.md, parts for every element).</summary>
     public string? Role { get; init; }
-    internal bool Heavy => Kind == PadElementKind.Title || Marked || Role == "heading";
+    internal bool Heavy => Kind == PadElementKind.Title || Marked || Role is "heading" or "speaker";
 
     /// <summary>What a finger does here; null: the focus and A on what takes the focus, else the button whose sign stands here.</summary>
     public PadTap? Tap { get; init; }
