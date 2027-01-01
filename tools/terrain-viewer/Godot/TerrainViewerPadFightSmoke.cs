@@ -28,9 +28,9 @@ public partial class ViewerToolsApp
         session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
         if (HeroInCombatMode) session.SetCombatMode(session.Version, SessionCombatant.Hero, false, SessionCombatModeContext.RealTime);
         await go(10);
-        PadTurnRequire(_pad.Layers.Top is PadWorldPage && !HeroInCombatMode && Prompts().Contains("LB Weapon ready", StringComparison.Ordinal), $"{look}: LB readies the weapon: {Prompts()}, {state()}");
+        PadTurnRequire(_pad.Layers.Top is PadWorldPage && !HeroInCombatMode && Prompts().Contains("LB Combat", StringComparison.Ordinal), $"{look}: LB readies the weapon: {Prompts()}, {state()}");
         await press(JoyButton.LeftShoulder);
-        PadTurnRequire(HeroInCombatMode && session.QueryCombatRound() is null && _pad.Layers.Top is PadWorldPage && Prompts().Contains("LB Weapon away", StringComparison.Ordinal), $"{look}: the weapon is ready and no round runs: {Prompts()}, {state()}");
+        PadTurnRequire(HeroInCombatMode && session.QueryCombatRound() is null && _pad.Layers.Top is PadWorldPage && Prompts().Contains("LB End combat", StringComparison.Ordinal), $"{look}: the weapon is ready and no round runs: {Prompts()}, {state()}");
 
         // The foe comes to life again; under the Steamwoven rules he may attack by himself.
         session.Heal(session.Version, foe.Life, new LifeHeal { Full = true, Fatigue = 1000, Resurrect = true });
@@ -96,7 +96,7 @@ public partial class ViewerToolsApp
         CancelAreaAttack(null);
         PadTurnRequire(await until(() => ((IViewerPadTurnPort)this).MayLeaveCombat, 400), $"{look}: nobody fights any more: {state()}");
         await press(JoyButton.LeftShoulder);
-        PadTurnRequire(!HeroInCombatMode && Prompts().Contains("LB Weapon ready", StringComparison.Ordinal), $"{look}: LB puts the weapon away: {Prompts()}, {state()}");
+        PadTurnRequire(!HeroInCombatMode && Prompts().Contains("LB Combat", StringComparison.Ordinal), $"{look}: LB puts the weapon away: {Prompts()}, {state()}");
 
         // The options switch the rounds on, on their own line.
         await press(JoyButton.Start);
@@ -116,7 +116,7 @@ public partial class ViewerToolsApp
         PadTurnRequire(session.QueryCombatRound() is not null && await until(() => _pad.Layers.Top is PadTurnPage && _pad.Turn.View is { MayLeave: true }, 1500), $"{look}: with rounds LB begins one: {state()}");
         await go(8);
         if (_pad.Turn.View is { AtHero: false }) { await press(JoyButton.B); await go(8); }
-        PadTurnRequire(Prompts().Contains("B Weapon away", StringComparison.Ordinal), $"{look}: nobody fights, so B puts the weapon away: {Prompts()}, {state()}");
+        PadTurnRequire(Prompts().Contains("B End combat", StringComparison.Ordinal), $"{look}: nobody fights, so B puts the weapon away: {Prompts()}, {state()}");
         await picture("real-5-leave");
         await press(JoyButton.B);
         PadTurnRequire(!HeroInCombatMode && session.QueryCombatRound() is null && await until(() => _pad.Layers.Top is PadWorldPage, 20), $"{look}: the round is over: {state()}");

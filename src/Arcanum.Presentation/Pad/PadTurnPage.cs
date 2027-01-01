@@ -105,8 +105,8 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
             elements.AddRange(_plate.Elements(view.Target, view.Word, view.Word.Acts ? ControllerButtons.A : ControllerButtons.None, world.KeepInView, world.Free, world.Family, world.Measure, world.Look));
         var lamps = Math.Min(MostLamps, view.Points);
         var wide = (LampsWide - 2 * 12 + LampGap) / MostLamps;
-        if (lamps > 0) elements.Add(new("lamps", PadElementKind.Panel, new(LampsX, LampsY, 2 * 12 + lamps * wide - LampGap, LampsHigh)));
-        for (var i = 0; i < lamps; i++) elements.Add(new("lamp " + (i + 1), PadElementKind.Gauge, new(LampsX + 12 + i * wide, LampsY + 10, wide - LampGap, LampsHigh - 20)) { Part = i < view.Points - view.Takes ? 1 : .35, Colour = Lamp });
+        if (lamps > 0) elements.Add(new("lamps", PadElementKind.Panel, new(LampsX, LampsY - world.Look.Raise, 2 * 12 + lamps * wide - LampGap, LampsHigh)));
+        for (var i = 0; i < lamps; i++) elements.Add(new("lamp " + (i + 1), PadElementKind.Gauge, new(LampsX + 12 + i * wide, LampsY - world.Look.Raise + 10, wide - LampGap, LampsHigh - 20)) { Part = i < view.Points - view.Takes ? 1 : .35, Colour = Lamp });
         return elements;
     }
 

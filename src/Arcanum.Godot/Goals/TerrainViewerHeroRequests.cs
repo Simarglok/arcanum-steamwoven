@@ -99,10 +99,10 @@ public partial class TerrainViewerApp : IObjectPressPort
         public SimulationTime Now => app.WorldTime;
         public MovementGait StepGait => app.StepGait();
         public void NoteGait(bool run, bool held) => app.SetWorldGait(run ? MovementGait.Run : MovementGait.Walk, held ? "stick" : "ground click");
+        public bool Repace(MovementGait gait) => app._worldActor.Repace(gait, Now);
         public void NoteWalkGait(bool running)
         {
-            var gait = running ? MovementGait.Run : MovementGait.Walk;
-            if (app._worldGait != gait) app.SetWorldGait(gait, "the walk's run flag");
+            if ((app._worldGait == MovementGait.Run) != running) app.SetWorldGait(running ? MovementGait.Run : MovementGait.Walk, "the walk's run flag");
         }
 
         public RouteFollower? RouteOf(AreaGridSession grid) => app.WorldRoute(grid);

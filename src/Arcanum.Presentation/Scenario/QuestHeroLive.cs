@@ -24,7 +24,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     private readonly GridInputQueue _input = new();
     private readonly Action<GridAdvance> _advanced;
     private RouteFollower? _route;
-    private int _frame;
+    private int _frame, _framesPerSecond = 20;
     private readonly Func<AreaItemAimHost?>? _itemAim;
     private readonly IReadOnlyDictionary<string, CellCoord>? _targetCells;
     private readonly Action<string, string>? _lockpickAsked;
@@ -71,7 +71,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
     public List<string> UseAsked { get; } = [];
 
     private AreaGridSession Grid => (AreaGridSession)_actor.Session!;
-    private SimulationTime NowTime => SimulationTime.At(_frame, 20);
+    private SimulationTime NowTime => SimulationTime.At(_frame, _framesPerSecond);
 
     private static CellCoord Chart(AreaGridSession grid, CellCoord world) => grid.Chart.ToChart(new AreaStepCell(world.X, world.Y));
 
@@ -89,10 +89,14 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
             refusedStepEndsWalk: () => _session.Rules.Navigation.RefusedStepEndsWalk == true && Runs.Approaching != true) { NoStraightWhenHidden = () => !StickHeld && _session.Rules.Navigation.HiddenWalkerHasNoStraightLine, Held = () => StepsHeld, WaitsBefore = (cell, way) => Adapter.WaitsAtDoor(cell, way), EndsWalk = (cell, _) => Adapter.RouteEnds(cell), NewPieceOn = (from, direction) => AreaOccupancyRules.PieceHolds(grid.Occupancy?.Invoke()?.Pieces, from, direction) };
     }
 
+    /// <summary>The time of a frame before it is spent, for the table's steps and the requests in it, as the viewer's clock tells them.</summary>
+    internal void At(int frame, int perSecond) => (_frame, _framesPerSecond) = (frame, perSecond);
+
     /// <summary>One frame of the hero's body, as the viewer's world frame spends it: the route drives the grid actor to the frame's time, and the committed cell is written as the hero's location.</summary>
-    public void Frame(int frame)
+    /// <param name="perSecond">How many of these frames a second has; one scenario keeps to one number.</param>
+    public void Frame(int frame, int perSecond = 20)
     {
-        _frame = frame;
+        At(frame, perSecond);
         Knockdown?.Tick(); // as the viewer's ProcessHeroKnockdown, before the hero's input
         var grid = Grid;
         Adapter.ProcessTurn();
@@ -174,6 +178,7 @@ public sealed class QuestHeroLive : IHeroLive, IHeroPorts
         _actor.AreaGait = Grid.Gait = () => StepGait;
     }
     public void NoteGait(bool run, bool held) => NoteWalkGait(run);
+    public bool Repace(MovementGait gait) => _actor.Repace(gait, NowTime);
     public void NoteWalkGait(bool running) { if (GaitFollowsWalk) StepGait = running ? MovementGait.Run : MovementGait.Walk; }
     /// <summary>The body steps at the gait of each walk, as the client's does without prowling, a load or fatigue; else at the gait the scenario chose.</summary>
     public bool GaitFollowsWalk { get; set; }

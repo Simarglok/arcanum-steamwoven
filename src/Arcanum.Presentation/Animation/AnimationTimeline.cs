@@ -214,6 +214,16 @@ public sealed class AnimationTimeline
         ResetInterval();
     }
 
+    /// <summary>Takes the place in its cycle <paramref name="other"/> has in its own, a part of a frame included: a walk that becomes a run keeps its stride.</summary>
+    public void GoOnFrom(AnimationTimeline other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        var shown = other.EffectiveFramesPerSecond is { } rate ? Math.Min(other._intervalElapsedSeconds * rate, 1) : 0;
+        var place = Math.Min((other.CurrentFrame + shown) / other.FrameCount * FrameCount, FrameCount - BoundaryToleranceFrames);
+        CurrentFrame = (int)Math.Min(WholeFrames(place), FrameCount - 1L);
+        _intervalElapsedSeconds = EffectiveFramesPerSecond is { } own ? FractionalFrames(place, CurrentFrame) / own : 0d;
+    }
+
     /// <summary>
     /// Applies a finite, non-negative elapsed-time delta. Invalid deltas do not mutate state.
     /// Long loop stalls are reduced modulo one cycle; play-once stalls directly target the bounded final frame.

@@ -203,6 +203,37 @@ public sealed class PadTextSizeTests
         Assert.AreEqual("", string.Join("\n", wrong.Distinct().Take(40)) + (wrong.Count > 0 ? "\n faults" : ""));
     }
 
+    // The prompts, the notice beside them, the values, the messages, the slots, a round and a choice with the six more slots.
+    [TestMethod]
+    public void The_way_to_the_next_level_lies_under_everything_and_in_the_margin()
+    {
+        foreach (var look in Looks) TestLook.With(look, () =>
+        {
+            var (measure, port) = (look.Widths(Measure), new PadSlotsPageTests.Port());
+            var facts = PadHudTests.Full with { Points = 14, Progress = 950, Companions = [.. PadHudTests.Full.Companions.Take(5)] };
+            PadElement[] hud = [.. PadHud.Elements(facts, ["You cannot carry that much more.", "The door is locked."], measure, look), .. PadSlots.NearElements(port)];
+            bool Of(PadElement element) => element.Id.StartsWith("experience", StringComparison.Ordinal);
+            var (way, others, place) = (hud.Where(Of).ToArray(), hud.Where(element => !Of(element)).Select(element => element.Box).ToList(), PadHud.Strip(look));
+            var name = look.ToString();
+            Assert.HasCount(10, way);
+            Assert.IsTrue(way.All(element => element.Box.X >= place.X + 12 && element.Box.Y == place.Y + 4 && element.Box.Right <= place.Right - 12 + .01 && element.Box.Bottom == place.Bottom - 4), name + ": room for a holder");
+            Assert.IsTrue(way.All(one => way.All(other => one == other || !Cross(one.Box, other.Box))), name + ": over one another");
+            Assert.IsTrue(place.X >= look.Side && place.Right <= PadPicture.Width - look.Side && place.Bottom <= PadPicture.Height - look.Edge, name + ": in the margin");
+            Assert.AreEqual(PadPicture.Height - look.Edge, place.Bottom, name + ": along the lower edge");
+            // What the layers over the HUD have there: the prompts with a long notice, and all the slots.
+            var stack = new PadStack(new PadPages(screen => new PadOriginalPage(screen), new TestPage(new PadLayer(PadLayer.World, [PadLayer.Row("act", "Use", ControllerButtons.A), PadLayer.Row("back", "Back", ControllerButtons.B)]))));
+            others.AddRange(PadSlots.FarElements(port, "Six more").Select(element => element.Box));
+            others.AddRange(PadPicture.Pills(stack.Prompts(GlyphFamily.Xbox), Measure, look, 0, look.Raise).Select(pill => pill.Box));
+            others.Add(new(PadPicture.PromptLine.X, PadPicture.NoticeTop(look, look.Raise), 800, PadPicture.PromptLine.Bottom - look.Raise - PadPicture.NoticeTop(look, look.Raise)));
+            foreach (var other in others) Assert.IsTrue(other.Bottom <= place.Y, $"{name}: {other} reaches {place}");
+            foreach (var (width, height) in new[] { (1920d, 1080d), (1280d, 800d) })
+            {
+                var (scale, _, y) = PadPicture.Place(width, height);
+                Assert.IsTrue(y + place.Bottom * scale <= height - look.Edge * scale && way.All(element => element.Box.Height * scale >= 8), $"{name} at {width} x {height}");
+            }
+        });
+    }
+
     // What a choice asks and the line of the names stand over the HUD of a round, with a long name whose turn it is and the lamps of the points.
     [TestMethod]
     public void The_layers_over_the_world_leave_the_plates_of_the_hud_free()
