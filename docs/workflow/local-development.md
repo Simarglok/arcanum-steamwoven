@@ -30,7 +30,7 @@ every identity, artifact-authority and ordinary-launch check stays there.
     ./arcanum smoke data-checks         # the generated quest and dialog checks, the headless quest scenarios and the tests of the ARC_AREA_* inputs on the installed game (ARC-DEV-5365, completability-checks.md#the-regular-run-arc-dev-5365)
     ./arcanum package mac|win|linux [--ref COMMIT] [--no-smoke] # the packaged alpha for a player from a fresh origin/main into artifacts/packages/macos|windows|linux (ARC-DEV-047/048, docs/workflow/packaging.md)
     ./arcanum release [--dry-run]                         # publish both installed packages as a GitHub prerelease (ARC-DEV-6398, docs/workflow/packaging.md#publishing-on-github-arc-dev-6398)
-    ./arcanum hd-archive --publish | --status | --out FILE  # the installed HD as one archive for other devices (ARC-DEV-6660, docs/workflow/hd-pack.md#the-hd-archive-in-the-cloud-folders-arc-dev-6660)
+    ./arcanum hd-archive --publish | --status | --build | --out FILE  # the installed HD as one archive for other devices (ARC-DEV-6660, docs/workflow/hd-pack.md#the-hd-archive-in-the-cloud-folders-arc-dev-6660)
     ./arcanum package mac --profiling                     # the local profiling package for Instruments and the Godot remote debugger (ARC-DEV-3379, never distributed)
 
 `area`, `world` and `map` select the build named by that task's `current.json` pointer

@@ -5,7 +5,7 @@
     {"pattern": "data-report", "class": "keep", "why": "the weekly numbers of ./arcanum local-audit --weekly (ARC-DEV-6953)"},
     {"pattern": "ffmpeg", "class": "in use", "why": "tools/local_dev/ffmpeg_build.py; rebuilt from its pins (toolchain.md)"},
     {"pattern": "font-pilot", "class": "in use", "why": "tool environments of the font pilot (hd-text-fonts-pilot.md)"},
-    {"pattern": "hd-archive", "class": "in use", "why": "targets and state of ./arcanum hd-archive (hd-pack.md)"},
+    {"pattern": "hd-archive", "class": "in use", "why": "targets, state and the small form (small/, pruned by the command itself) of ./arcanum hd-archive (hd-pack.md)"},
     {"pattern": "hd-font", "class": "in use", "why": "tools/hd_font (hd-font.md)"},
     {"pattern": "hd-maps", "class": "in use", "why": "maps-plan (hd-pack.md)"},
     {"pattern": "hd-packs", "class": "in use", "why": "link to the iCloud copy of the installed pack; never moved"},

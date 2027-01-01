@@ -52,6 +52,7 @@ reopens it, and the build/import tooling ARC-DEV-003 stays deferred ([decision](
 | Backups of every change | `~/Library/Application Support/Arcanum Steamwoven Game/hd-pack-backups/<TASK>-<old manifest sha12>/` | no | the old manifest, the replaced files, `RECEIPT.json` |
 | iCloud copy (ARC-DEV-349) | `~/Library/Mobile Documents/iCloud~md~obsidian/Documents/Arcanum Steamwoven/hd_pack/` (reached as the one symlink `local/hd-packs`; the folder keeps its own name `hd_pack`, the pack is `hd_pack/interface-redraw-4x`) | no | cross-device store inside the owner's Obsidian vault; a **mirror of the installed pack**, never a build target ([below](#icloud-copy-arc-dev-349)). It replaced the Google Drive copy (`~/Library/CloudStorage/GoogleDrive-<account>/My Drive/Steamwoven/hd_pack/`), which stays untouched, is no longer updated and is deleted only with the owner's say-so |
 | HD archive for other devices (ARC-DEV-6660) | `steamwoven-hd.zip` and its description `steamwoven-hd.json` in the target folders of `local/hd-archive/targets.json` (today a folder `Steamwoven` in Google Drive and one in iCloud Drive) | no | pack, fonts and baked kit in one file, written only by `./arcanum hd-archive --publish` ([below](#the-hd-archive-in-the-cloud-folders-arc-dev-6660)) |
+| Small form of the HD (ARC-DEV-7069) | `local/hd-archive/small/` of the main checkout | no | the WebP pictures of the archive for other devices, about 1.6 GB, made and pruned only by `./arcanum hd-archive` ([below](#the-small-form-arc-dev-7069)) |
 | Cold sources: the player's own installation | `/Applications/Arcanum/modules/Arcanum.dat` | no | the importer reads it, nothing writes it |
 
 `local/hd-packs` is **not a local folder**: it is a symlink into the Obsidian vault in iCloud. A path under it reaches the
@@ -405,7 +406,11 @@ One file, `steamwoven-hd.zip`, carries the whole HD to another device: the insta
 ./arcanum hd-archive --publish              # make the archive once, put it into every target, its description beside it
 ./arcanum hd-archive --status               # date, "the installed HD" or not, upload
 ./arcanum hd-archive --out FILE.zip         # only the archive, as a new file
+./arcanum hd-archive --build                # only make the small form and say what is in it
 ```
+
+`--form small|png` says which form goes in: the [small form](#the-small-form-arc-dev-7069) or the PNG files as they are. Without it the key `"form"` of the settings file decides, and
+without that key it is `png`.
 
 **The rule.** A task that changed the installed pack or the kit runs `--publish` once at its end: after its last install, after the `mirror` of the loose
 files, and (kit) after the run of `kit_install.py` on the merged main. It reports the last line and `--status`. One task with several installs
@@ -451,6 +456,31 @@ next `--publish` serves it. The `mirror` stays: the game on the Mac reads the lo
   target that holds the same files is still left alone.
 - **`--status`** hashes the installed files only when their times differ from the last run. The upload is what macOS says of the file; for a folder it does not know as a cloud folder, `upload unknown`.
 - **Time** (2026-12-29, 69,099 files, 3.41 GB, two test folders on the internal disk): 28 s to make and hash the archive, 5 s for each copy with its comparison, 4 s when nothing changed.
+
+### The small form (ARC-DEV-7069)
+
+The installed PNG pack and the baked kit as WebP, [version 2](../formats/hd-pack.md#version-2-the-form-for-other-devices), for the devices that install the archive (owner decision
+2027-01-01, [decisions](../architecture/decisions.md)). The PNG pack, the masters and the PNG kit stay the sources: the build only reads them, under the locks of their installs, and losses
+never add up. The code is [`small_form.py`](../../tools/hd_pack/small_form.py) and its encoder [`small_encode.py`](../../tools/hd_pack/small_encode.py) in the locked numpy and Pillow
+venv; the tests are `tools.hd_pack.test_small_form`, on the Mac only, because they need `cwebp` (`brew install webp`; without it the command says so and stops).
+
+- **Lossy** (`-q 95 -m 4 -sharp_yuv -alpha_q 100 -exact`) is a picture of at least 600 x 600 pixels in area from the folders `panels`, `schematics` and `maps` of a screen, and the main-menu and
+  start-up pictures, when its alpha is exactly the source's, no 8 x 8 block at the game's scale (2560 x 1440) differs by more than 5 of 255 on average, and the file is smaller than the
+  lossless one. The block may lie anywhere, and the larger of the differences in straight and in premultiplied alpha counts.
+- **Lossless** (`-lossless -exact -q 75 -m 4`) is everything else: town-map tiles (they also open faster so), buttons, gauges, icons, items, portraits, fonts, cursors, every kit part. Each
+  file is decoded and compared with its PNG, the colour under clear pixels included; one that differs stops the build.
+- Entries of the pack with the same file and the same Legacy size share it. `INDEX.md`, `index.tsv` and `layout-map.tsv` stay out.
+- **Where it lies:** one copy in the ignored `local/hd-archive/small/` of the main checkout: `pictures/` (each WebP under its own SHA-256), `pictures.json` (which source under which
+  settings and version of `cwebp` gave it) and `build.json` (the last report: settings, sizes for each screen, every lossy picture with its worst block, the large ones kept lossless). A
+  picture whose source and settings did not change is not encoded again; a damaged or missing one is. A build removes the pictures nothing uses any more, so the folder needs no cleaning; when it is
+  lost, the next build makes it again.
+- **`--status`** compares with the installed PNG pack: the small form of a pack is a function of it. When the times differ it computes what the form would hold from `pictures.json`, without
+  encoding; when a picture was never encoded it says that it is not known. An archive of the other form of the same HD is named so.
+- **Publishing it waits** for the owner's look at the comparison and for a released build that reads version 2 on the owner's second device. Then the coordinator adds `"form": "small"` to
+  `local/hd-archive/targets.json`; until then every `--publish` puts the PNG archive there as before.
+
+Measured 2027-01-02 on the owner's Mac, busy with other work: 1.56 GB and 58,275 files instead of 2.81 GB and 69,252; 211 pictures lossy, 6 large ones over the limit and lossless; 323 s the
+first time, 7 s when nothing changed, 21 s with the writing of the archive.
 
 ### Installing the archive on another device (ARC-DEV-6658)
 

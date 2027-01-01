@@ -227,6 +227,7 @@ Writer = who creates it; readers = tracked code or doc that reads it (git grep o
 | `codex-inbox` | 0.02 | 0.02 | 2026-11-22 | Codex gap batch of 2026-11-19 | none (docs name the `codex-inbox` *sub-command* of the kit scripts, not this folder) | legacy |
 | `graphics-handoff-2026-11-10.md` | 0 | 0 | 2026-11 | a handoff note | none | legacy |
 | `hd-font` | 3.42 | 2.02 | 2026-11-28 | `tools/hd_font` (`out/`), Codex deliveries | [hd-font](hd-font.md), [hd-pack](hd-pack.md) | `in use` (`out/`, `venv`); deliveries and `generative-comparison-*` (about 2.5 GB) are `keep`, [owner question](#owner-questions) |
+| `hd-archive` | 1.6 | 1.6 | 2027-01-02 | `./arcanum hd-archive` (targets, state, `small/`: the one copy of the [small form](hd-pack.md#the-small-form-arc-dev-7069)) | the same command | `in use`; it prunes `small/` itself, never by hand |
 | `hd-layout` | 0 | 0 | 2026-11-11 | a layout table | none | legacy |
 | `hd-maps` | 0.46 | 0.46 | 2026-11-24 | HD town/world map picture work (ARC-RENDER-3065) | [hd-pack](hd-pack.md) (`maps-plan`) | `in use` |
 | `hd-packs` | 2.87 | 2.05 | 2026-11-28 | symlink to the iCloud copy of the installed pack | 33 docs, the viewer's `--hd-pack` | `in use`; never moved or deleted |
