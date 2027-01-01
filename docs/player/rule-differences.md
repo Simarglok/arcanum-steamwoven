@@ -206,6 +206,7 @@ difference gets the next free number, whatever its area.
 | 212 | After Loghaire is raised from the dead, the ending of the Wheel Clan still speaks of a dead king | It speaks of a living one | Fix in both, borderline | A mistake in the data: the script sets 1 in place of 0 | `RaisedLoghaireCountsAsDead` |
 | 213 | Vollinger cannot be raised; Jyheirad, Sogg Mead Mug and Gilbert Bates do not say their words after it | He can, and the words are said | Keep split | Unused ideas of the original come to life only in Steamwoven | `RaiseScriptsMisplaced` |
 | 214 | The spirit of Elder Joachim says its last words and then greets the hero like a living man | It falls silent | Fix in both | A mistake in the data: the script lacks its end | `SpokenOutJoachimGreetsAsAlive` |
+| 221 | In Tulla a second master can give his medallion before the test of the first is passed; the mastery may then go to the wrong college | While a test is pending no other master offers one | Fix in both, borderline | A mistake in the data: three replies lack the question their twins ask. But a hero who lost the first medallion can go on that way | `SecondMasteryTestWhilePending` |
 
 ## Walking and doors
 

@@ -18,7 +18,7 @@ public sealed class DataFixRealDataTests
         var plan = ContentMountPlan.Discover(root).Plan!;
         using var content = ScriptContent.Open(plan).Content!;
         using var stack = ContentStack.Open(plan).Stack!;
-        foreach (var path in DlgDataFixCatalogue.Installed.Fixes.Where(fix => !DataFixProfile.BothModesRows.Contains(fix.LedgerId)).Select(fix => fix.Path).Distinct())
+        foreach (var path in DlgDataFixCatalogue.Installed.Fixes.Where(fix => fix.LedgerId != MasteryTestFix.PendingRow && !DataFixProfile.BothModesRows.Contains(fix.LedgerId)).Select(fix => fix.Path).Distinct())
         {
             var number = content.Names.Names.Single(name => name.DialogPath == path).Number;
             var original = content.Dialog(number, DataFixProfile.Original);
@@ -147,7 +147,7 @@ public sealed class DataFixRealDataTests
             foreach (var profile in DataFixProfile.All)
             {
                 var read = content.Dialog(1970 + college, profile);
-                Assert.IsTrue(read.Fixes.Count > 0 && read.Fixes.All(a => a is { Fix.LedgerId: "DF12", Outcome: DlgFixOutcome.Applied }), $"college {college} {profile.Name}");
+                Assert.IsTrue(read.Fixes.Count > 0 && read.Fixes.All(a => a is { Fix.LedgerId: "DF12" or "DF13", Outcome: DlgFixOutcome.Applied }), $"college {college} {profile.Name}");
                 Assert.IsFalse(Trap(read.Document!), $"college {college} {profile.Name}");
                 // The dumb replies (a negative intelligence) lead to no offer.
                 Assert.IsTrue(read.Document!.Records.Where(r => r.Role == DlgRecordRole.Player && read.Fixes.Any(f => f.Fix.RecordId == r.ResponseValue)).All(r => Text(r.Iq) == "5"), $"college {college}");
@@ -157,6 +157,60 @@ public sealed class DataFixRealDataTests
                         if (field != (int)DlgFieldKind.Condition)
                             CollectionAssert.AreEqual(before.Fields[field].Bytes.ToArray(), after.Fields[field].Bytes.ToArray(), $"{before.Id} field {field}");
             }
+        }
+    }
+
+    // A second master while a test is pending (DF13)
+    [TestMethod, TestCategory("RealData")]
+    public void While_a_test_is_pending_no_master_offers_another_in_Steamwoven()
+    {
+        var root = Environment.GetEnvironmentVariable("DAT_ROOT");
+        if (string.IsNullOrWhiteSpace(root)) Assert.Fail("DAT_ROOT is required for the opt-in data fix check; this is not a synthetic pass.");
+        using var content = ScriptContent.Open(ContentMountPlan.Discover(root).Plan!).Content!;
+        static string Text(DlgField field) => System.Text.Encoding.Latin1.GetString(field.Bytes.ToArray());
+        static bool AsksNone(DlgRecord reply) => System.Text.RegularExpressions.Regex.IsMatch(Text(reply.Condition), @"\bgf\s*2411 0\b");
+        for (var college = 0; college < 16; college++)
+        {
+            // The replies of each line are the player records that follow it.
+            static Dictionary<int, List<DlgRecord>> Lines(DlgDocument document)
+            {
+                var lines = new Dictionary<int, List<DlgRecord>>(); List<DlgRecord>? replies = null;
+                foreach (var record in document.Records)
+                    if (record.Role == DlgRecordRole.Npc) lines[record.Id] = replies = []; else replies?.Add(record);
+                return lines;
+            }
+            // With the flag set: whether a line that sets it, the one that gives the medallion, is reached from an opening line.
+            bool Second(DlgDocument document)
+            {
+                var gives = document.Records.Where(r => System.Text.RegularExpressions.Regex.IsMatch(Text(r.Action), @"\bgf\s*2411 1\b")).Select(r => r.Id).ToHashSet();
+                Assert.AreEqual(1, gives.Count, $"college {college}");
+                var lines = Lines(document);
+                var named = document.Records.Where(r => r.ResponseValue is > 0).Select(r => r.ResponseValue!.Value).ToHashSet();
+                var open = new Queue<int>(lines.Keys.Where(line => !named.Contains(line)));
+                var seen = open.ToHashSet();
+                while (open.TryDequeue(out var line))
+                {
+                    if (gives.Contains(line)) return true;
+                    foreach (var reply in lines[line].Where(r => !AsksNone(r)))
+                        if (reply.ResponseValue is > 0 and var next && lines.ContainsKey(next) && seen.Add(next)) open.Enqueue(next);
+                }
+                return false;
+            }
+            var original = content.Dialog(1970 + college, DataFixProfile.Original).Document!;
+            var steamwoven = content.Dialog(1970 + college, DataFixProfile.Steamwoven).Document!;
+            Assert.AreEqual(college != 5, Second(original), $"college {college}: as installed, only the water master asks at each reply");
+            Assert.IsFalse(Second(steamwoven), $"college {college}");
+            var (before, after) = (Lines(original), Lines(steamwoven));
+            var changed = 0;
+            foreach (var (line, replies) in after)
+                for (var i = 0; i < replies.Count; i++)
+                {
+                    if (Text(replies[i].Condition) == Text(before[line][i].Condition)) continue;
+                    changed++;
+                    Assert.AreEqual(Text(before[line][i].Condition) + ", gf2411 0", Text(replies[i].Condition), $"college {college} reply {replies[i].Id}");
+                    Assert.IsTrue(replies.Any(r => r.Condition.Length == 0 && Text(r.Iq) == "1"), $"college {college} line {line} keeps a reply for everybody");
+                }
+            Assert.AreEqual(college == 5 ? 0 : 3, changed, $"college {college}");
         }
     }
 }

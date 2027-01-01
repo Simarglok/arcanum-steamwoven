@@ -46,6 +46,10 @@ public sealed record DataFixProfile
     /// with the first thanks. Steamwoven has the replies set flag 30, as those of the other companions do.</summary>
     public bool RaisedCompanionRefusalForgotten { get; init; }
 
+    /// <summary>DF13 (ARC-SCRIPT-6961, ledger R6942-4): while a test for a mastery in Tulla is pending, a master whose offer was left unanswered offers a second one and gives its medallion; the end of the test then counts both and the mastery
+    /// goes to the lower college. In Steamwoven no master offers a test while one is pending (<see cref="MasteryTestFix"/>).</summary>
+    public bool SecondMasteryTestWhilePending { get; init; }
+
     /// <summary>Recorded fixes; the default setting.</summary>
     public static readonly DataFixProfile Steamwoven = new() { Name = "steamwoven" };
 
@@ -53,14 +57,14 @@ public sealed record DataFixProfile
     public static readonly DataFixProfile Original = new()
     {
         Name = "original", StoneExamineTextLost = true, NpcLineEffectsInResponseLost = true, ReplyFinalLineInResponseLost = true,
-        MapPatchScriptZeroIgnored = true, RepeatedDamageFlagsLost = true, ItemWieldOffEffectsStay = true, RaisedCompanionRefusalForgotten = true,
+        MapPatchScriptZeroIgnored = true, RepeatedDamageFlagsLost = true, ItemWieldOffEffectsStay = true, RaisedCompanionRefusalForgotten = true, SecondMasteryTestWhilePending = true,
     };
 
     /// <summary>Both settings, default first.</summary>
     public static IReadOnlyList<DataFixProfile> All { get; } = new[] { Steamwoven, Original };
 
     /// <summary>The ledger rows this profile has a switch for.</summary>
-    public static IReadOnlySet<string> Rows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF1", "DF2", "DF3", "DF4", "DF5", "DF11", "MP7" };
+    public static IReadOnlySet<string> Rows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF1", "DF2", "DF3", "DF4", "DF5", "DF11", MasteryTestFix.PendingRow, "MP7" };
 
     /// <summary>The rows fixed in both rule modes without a switch: a technical bug (owner rule 2026-10-28) or an owner decision for that row. DF6 (ARC-SCRIPT-5426): the response of
     /// reply 66 of dialog 1718 names a Player record, one past the NPC line its twin names, so the talk after the refused expert teacher has no NPC line.
@@ -71,7 +75,7 @@ public sealed record DataFixProfile
     public static IReadOnlySet<string> BothModesRows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF6", "DF7", MasteryTestFix.Row, SchematicProductFix.MedicalArachnidRow, SchematicProductFix.IlluminatedDecoyRow, InventoryStockFix.IlluminatedDecoyPaperRow };
 
     /// <summary>The rows whose fixes are DLG catalogue entries (MP7 is applied by the map patch, not by a catalogue entry).</summary>
-    public static IReadOnlySet<string> DialogRows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF1", "DF2", "DF3", "DF6", "DF7", "DF11", MasteryTestFix.Row };
+    public static IReadOnlySet<string> DialogRows { get; } = new HashSet<string>(StringComparer.Ordinal) { "DF1", "DF2", "DF3", "DF6", "DF7", "DF11", MasteryTestFix.Row, MasteryTestFix.PendingRow };
 
     /// <summary>Whether the fixes of a ledger row apply under this profile (a row of <see cref="BothModesRows"/> under every one); an unknown row never does.</summary>
     public bool Applies(string ledgerId) => ledgerId switch
@@ -83,6 +87,7 @@ public sealed record DataFixProfile
         "DF4" => !RepeatedDamageFlagsLost,
         "DF5" => !ItemWieldOffEffectsStay,
         "DF11" => !RaisedCompanionRefusalForgotten,
+        MasteryTestFix.PendingRow => !SecondMasteryTestWhilePending,
         _ => BothModesRows.Contains(ledgerId),
     };
 }
@@ -118,6 +123,8 @@ public enum DlgFixOperation
     SetAskedFlag,
     /// <summary>The player replies that lead to the NPC record named ask for the five spells of the fix's college (<see cref="MasteryTestFix"/>).</summary>
     AskFiveSpells,
+    /// <summary>The player replies that lead to the NPC record named ask that no test for a mastery is pending (<see cref="MasteryTestFix"/>).</summary>
+    AskNoPendingTest,
 }
 
 /// <summary>One fix: the file it was written for (content-stack key and SHA-256 of that exact copy), the operation, the
@@ -211,6 +218,8 @@ public sealed class DlgDataFixCatalogue
                 DlgFixOperation.MoveResponseToActions => MoveResponseToActions(current, fix.RecordId),
                 DlgFixOperation.LowerResponseToNpcRecord => LowerResponseToNpcRecord(current, fix.RecordId),
                 DlgFixOperation.AskFiveSpells => TryRead(current) is { } document && MasteryTestFix.AskFiveSpells(current, document, fix.RecordId, fix.College) is { } asked
+                    && TryRead(asked) is { } after && after.Records.Count == document.Records.Count && after.StopReason == document.StopReason ? asked : null,
+                DlgFixOperation.AskNoPendingTest => TryRead(current) is { } document && MasteryTestFix.AskNoPendingTest(current, document, fix.RecordId) is { } asked
                     && TryRead(asked) is { } after && after.Records.Count == document.Records.Count && after.StopReason == document.StopReason ? asked : null,
                 DlgFixOperation.NameJoinNode => NameJoinNode(current, fix.RecordId),
                 _ => SetAskedFlag(current, fix.RecordId),

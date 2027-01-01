@@ -21,7 +21,7 @@ public sealed class DataFixTests
     [TestMethod]
     public void Profiles_enable_every_fix_in_Steamwoven_and_none_in_Original()
     {
-        foreach (var id in new[] { "DF1", "DF2", "DF3", "DF4", "DF5", "DF11", "MP7" })
+        foreach (var id in new[] { "DF1", "DF2", "DF3", "DF4", "DF5", "DF11", "DF13", "MP7" })
         {
             Assert.IsTrue(DataFixProfile.Steamwoven.Applies(id), id);
             Assert.IsFalse(DataFixProfile.Original.Applies(id), id);
@@ -29,7 +29,7 @@ public sealed class DataFixTests
         Assert.IsFalse(DataFixProfile.Steamwoven.Applies("DF99"));
         foreach (var id in new[] { "DF6", "DF7", "DF8", "DF9", "DF10", "DF12" }) Assert.IsTrue(DataFixProfile.All.All(profile => profile.Applies(id)), $"{id} has no switch");
         CollectionAssert.AreEquivalent(new[] { "DF6", "DF7", "DF8", "DF9", "DF10", "DF12" }, DataFixProfile.BothModesRows.ToArray());
-        CollectionAssert.AreEquivalent(new[] { "DF1", "DF2", "DF3", "DF4", "DF5", "DF11", "MP7" }, DataFixProfile.Rows.ToArray(), "every switch row, and only those");
+        CollectionAssert.AreEquivalent(new[] { "DF1", "DF2", "DF3", "DF4", "DF5", "DF11", "DF13", "MP7" }, DataFixProfile.Rows.ToArray(), "every switch row, and only those");
         Assert.IsFalse((DataFixProfile.Steamwoven with { Name = "mix", NpcLineEffectsInResponseLost = true }).Applies("DF2"));
         Assert.IsFalse((DataFixProfile.Steamwoven with { Name = "mix", MapPatchScriptZeroIgnored = true }).Applies("MP7"));
         Assert.IsFalse((DataFixProfile.Steamwoven with { Name = "mix", RepeatedDamageFlagsLost = true }).Applies("DF4"));
@@ -171,6 +171,22 @@ public sealed class DataFixTests
             Assert.AreEqual(DlgFixOutcome.Refused, new DlgDataFixCatalogue([Fix(record)]).Apply("dlg/00001a.dlg", bytes, DataFixProfile.Steamwoven).Attempts.Single().Outcome, $"{record}");
     }
 
+    // A second master while a test is pending (DF13)
+    [TestMethod]
+    public void Every_reply_to_the_unanswered_offer_asks_that_no_test_is_pending_in_Steamwoven()
+    {
+        var bytes = Encoding.Latin1.GetBytes("{9}{Npc.}{}{}{}{}{}\r\n{10}{A.}{}{5}{gf2411 0, ma 30}{20}{}\r\n{11}{B.}{}{5}{lf5 1, lf7 0}{20}{}\r\n{12}{C.}{}{5}{}{20}{re 1}\r\n"
+            + "{13}{D.}{}{5}{gf2411 1}{9}{}\r\n{14}{E.}{}{1}{}{0}{}\r\n{20}{Offer.}{}{}{}{}{}\r\n{21}{F.}{}{1}{}{0}{}\r\n");
+        DlgFixResult Apply(int record, DataFixProfile profile) =>
+            new DlgDataFixCatalogue([new("DF13", "dlg/00001a.dlg", Sha(bytes), DlgFixOperation.AskNoPendingTest, record)]).Apply("dlg/00001a.dlg", bytes, profile);
+        var result = Apply(20, DataFixProfile.Steamwoven);
+        Assert.AreEqual(DlgFixOutcome.Applied, result.Attempts.Single().Outcome);
+        Assert.AreEqual(Encoding.Latin1.GetString(bytes).Replace("{lf5 1, lf7 0}", "{lf5 1, lf7 0, gf2411 0}").Replace("{C.}{}{5}{}", "{C.}{}{5}{gf2411 0}"), Encoding.Latin1.GetString(result.Bytes));
+        Assert.AreSame(bytes, Apply(20, DataFixProfile.Original).Bytes);
+        // No reply leads there, a player's record, no such record.
+        foreach (var record in new[] { 21, 14, 77 }) Assert.AreEqual(DlgFixOutcome.Refused, Apply(record, DataFixProfile.Steamwoven).Attempts.Single().Outcome, $"{record}");
+    }
+
     [TestMethod]
     public void Completing_a_record_refuses_a_file_without_that_defect()
     {
@@ -204,6 +220,8 @@ public sealed class DataFixTests
             new("DF12", "dlg/00001a.dlg", sha, DlgFixOperation.AskFiveSpells, 1) { College = 16 },
             new("DF12", "dlg/00001a.dlg", sha, DlgFixOperation.AskFiveSpells, 1) { College = -1 },
             new("DF7", "dlg/00001a.dlg", sha, DlgFixOperation.NameJoinNode, 1) { College = 3 },
+            new("DF13", "dlg/00001a.dlg", sha, DlgFixOperation.AskNoPendingTest),
+            new("DF13", "dlg/00001a.dlg", sha, DlgFixOperation.AskNoPendingTest, 1) { College = 3 },
             new("", "dlg/00001a.dlg", sha, DlgFixOperation.CompleteLastRecord),
             new("DF4", "dlg/00001a.dlg", sha, DlgFixOperation.CompleteLastRecord), // the spell reader's fix, not a DLG entry
             new("DF9", "dlg/00001a.dlg", sha, DlgFixOperation.CompleteLastRecord),
@@ -213,7 +231,7 @@ public sealed class DataFixTests
             Assert.ThrowsExactly<ArgumentException>(() => new DlgDataFixCatalogue([bad]), bad.ToString());
         var fix = new DlgDataFix("DF1", "dlg/00001a.dlg", sha, DlgFixOperation.CompleteLastRecord);
         Assert.ThrowsExactly<ArgumentException>(() => new DlgDataFixCatalogue([fix, fix]));
-        Assert.AreEqual(33, DlgDataFixCatalogue.Installed.Fixes.Count);
+        Assert.AreEqual(48, DlgDataFixCatalogue.Installed.Fixes.Count);
     }
 
     [TestMethod]
