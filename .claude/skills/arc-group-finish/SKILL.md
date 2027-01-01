@@ -22,7 +22,7 @@ A task that merges alone: `arc-finish`.
    coordinator now; the task is not ready before the answer.
 4. **Commit** named files, the task code first in the subject, and push (`git push -u origin HEAD`): GitHub tests while the review reads.
 5. **Review.** Start one [review worker](../../../docs/workflow/orca.md#review-worker) on the exact base and head; the base of a
-   stack slice is the branch below; another task's branch you merged in is named in the brief of the review and in your report. Agent and effort: [review model](../../../docs/workflow/tasks.md#review-model). End the turn
+   stack slice is the branch below; another task's branch you merged in is named in the brief of the review and in your report. Agent and effort: [review model](../../../docs/workflow/tasks.md#review-model) (Claude Opus; a task about the look of the interface: Codex `gpt-6.3-astra`, with the pictures). End the turn
    and wait for its report.
 6. **Findings.** Repair them, run the tests they touch and the guard tests again, commit, push, and send the new head to the same
    review worker, also for an optional suggestion you took. A real defect or missing check you do not repair becomes an

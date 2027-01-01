@@ -216,12 +216,15 @@ The agent and model follow the [review model](tasks.md#review-model):
 
 | Case | `worker-start` options |
 | --- | --- |
-| Diff over about 800 changed lines, or original-game mechanics, save schema or threading | `--agent claude --model opus --effort medium` |
+| Original-game mechanics, save schema or threading, a look task's too | `--agent claude --model opus --effort medium` |
+| A task about the look of the interface, while Codex is `ok` and at most 80 % of its week is used (`orca account list --json`) | `--agent codex --model gpt-6.3-astra --effort medium`; `--effort high` for a diff over about 800 changed lines |
+| Any other diff over about 800 changed lines | `--agent claude --model opus --effort medium` |
 | Any other diff | `--agent claude --model opus --effort low` |
 
-No review runs on Codex until the owner says so ([the way back](tasks.md#review-model)).
-Before every re-review find the row for the current diff again. When the row now names
-another effort (fixes that made the diff big or risky),
+The first row that fits counts. Codex reviews looks only, in place of the Claude review and not beside it
+(owner decision 2027-01-01).
+Before every review and re-review check the Codex limit and find the row for the current diff again. When the row now names
+another agent or effort (fixes that made the diff big or risky),
 release the old worker (`orca orchestration worker-release --dispatch ID`) and
 start a new one with that row's options for the re-review.
 
@@ -255,6 +258,8 @@ and may have no network without an approval, so the spec holds all it needs):
 - the full base and head SHAs: take the diff with `git diff BASE...HEAD` and read
   files locally;
 - the issue's acceptance criteria, copied into the spec;
+- for a look: the absolute paths of the pictures (the composite, stills at 1920x1080 and 1280x800, both themes), of the
+  prototype and of the table of colour roles, and that it looks at the pictures as well as at the diff;
 - report `PASS` or `FINDINGS` with the findings in the `worker_done` body.
 
 The shared Codex configuration is not edited for a review.

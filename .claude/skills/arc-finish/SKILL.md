@@ -14,7 +14,7 @@ the one that joins the train stays here and merges the other branches, with a re
    write" and "Before the review". Docs-only: `python3 -B tools/docs_check.py` is all.
 2. **Commit** named files, the task code first in the subject, on a branch named `ARC-TYPE-N-slug` (GitHub tests only names
    that begin with `ARC-` or `arc-`), and push: GitHub tests while the review reads.
-3. **Review** of the exact base and head, by the [review model](../../../docs/workflow/tasks.md#review-model): in Orca one
+3. **Review** of the exact base and head, by the [review model](../../../docs/workflow/tasks.md#review-model) (Claude Opus; a task about the look of the interface: Codex `gpt-6.3-astra`, with the pictures): in Orca one
    [review worker](../../../docs/workflow/orca.md#review-worker), else the `arc-reviewer` subagent. Repair the findings and send
    the new head to the same reviewer, also for an optional suggestion you took. A real defect or missing check you do not repair
    becomes an [issue](../../../docs/workflow/tasks.md#backlog-in-github-issues) with its parent epic.

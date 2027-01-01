@@ -254,17 +254,20 @@ the cost.
 
 ### Review model
 
-Every independent review and re-review runs on Claude Opus until the owner says otherwise
-([owner decision 2026-12-26](../architecture/decisions.md)):
+Every independent review and re-review runs on Claude Opus, except that of a task about the look of the interface, which runs
+on Codex (owner decisions 2026-12-26 and 2027-01-01, [decisions](../architecture/decisions.md)):
 
 - Effort `low`; effort `medium` for a diff over about 800 changed lines, or one that changes original-game
   mechanics, the save schema or threading.
 - In Orca it is a [review worker](orca.md#review-worker). A session without Orca uses the `arc-reviewer` subagent, whose
   definition sets Opus effort `low`; for the big or risky cases the call passes `effort: medium`, which overrides the
   definition.
-- **The way back**, when the owner says that Codex reviews start again: `gpt-6.3-astra` effort `medium` for a diff that is
-  neither big nor risky, while the Codex `status` is `ok` and at most 80 % of its weekly limit is used
-  ([usage check](orca.md#starting-workers)); every other review stays as above.
+- **The look of the interface**: one Codex [review worker](orca.md#review-worker) on `gpt-6.3-astra` instead of the Claude one, not
+  beside it; effort `medium`, `high` for a diff over about 800 changed lines. It reads the exact diff and looks at the pictures
+  (the composite, stills at 1920x1080 and 1280x800, both themes) against the prototype and the table of colour roles. Claude Opus
+  takes it as above when the diff changes original-game mechanics, the save schema or threading (effort `medium`), when the Codex
+  `status` is not `ok` or over 80 % of its weekly limit is used ([usage check](orca.md#starting-workers)), and in a session
+  without Orca. Code is still written by Claude only.
 - Readings of the original executable stay on Opus, effort `medium`.
   `arc-exe-reader` sets no effort and takes the caller's, so a session at `low`
   passes `effort: medium` in the call.
