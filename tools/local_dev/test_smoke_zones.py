@@ -138,6 +138,9 @@ class SelectionTests(unittest.TestCase):
     def test_the_steam_pictures_select_nothing(self) -> None:  # ARC-UI-7042
         self.assertEqual(self.select("assets/steam-library/compose.py", "assets/steam-library/woven-city/hero.jpg").zones, ())
 
+    def test_the_pictures_of_the_readme_select_nothing(self) -> None:  # ARC-DEV-7056
+        self.assertEqual(self.select("assets/readme/banner.webp", "README.md").zones, ())
+
     def test_ordinary_game_code_selects_the_core(self) -> None:
         selection = self.select("src/Arcanum.Session/Skills/GameSessionHeal.cs", "src/Arcanum.Godot/Items/AreaInventoryPanel.cs",
                                 "src/Arcanum.Presentation/AreaMainMenu.cs", "docs/x.md")
