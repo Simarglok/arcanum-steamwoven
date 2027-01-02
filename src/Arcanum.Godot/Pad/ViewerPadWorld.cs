@@ -196,6 +196,9 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     /// <summary>The ring around the middle of a cell.</summary>
     internal PadBox RingOn((long X, long Y) cell) => Ring(Middle(cell));
 
+    /// <summary>A box of the world's canvas as it is seen now, in units of 1920 × 1080.</summary>
+    internal PadBox SeenBox(Rect2 place) => Units(_transform * place);
+
     /// <summary>The square of cells around one, as the box of its rhomb.</summary>
     internal PadBox GroundBox((long X, long Y) cell, int radius = 0) => GroundBoxOf(ChartCell(cell), 2 * radius + 1);
 
@@ -436,6 +439,10 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
 
     public void Step(int by) { if (client.ActorCell() is { } hero) _target.Step(Others, by, hero); }
     public void Drop() { if (client.ActorCell() is { } hero) _target.Drop(hero); }
+
+    /// <summary>The same after the target of this frame was read: what was read of it goes too.</summary>
+    internal void LetGo() { Drop(); (Target, Word, _thing, _wordFor, _told) = (null, default, null, null, null); }
+
     public void StopHero() => client.StopHero();
 
     // The near things, and the one a finger chose farther away.

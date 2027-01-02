@@ -89,7 +89,8 @@ public sealed class PadPlate
 
     internal static PadBox Around(PadBox box, double space) => new(box.X - space, box.Y - space, box.Width + 2 * space, box.Height + 2 * space);
 
-    internal static bool Meet(PadBox a, PadBox b) => a.X < b.Right && b.X < a.Right && a.Y < b.Bottom && b.Y < a.Bottom;
+    /// <summary>The two boxes have a place in common.</summary>
+    public static bool Meet(PadBox a, PadBox b) => a.X < b.Right && b.X < a.Right && a.Y < b.Bottom && b.Y < a.Bottom;
 
     private static PadBox Into(PadBox box, PadBox free) => box with { X = Clamp(box.X, free.X, free.Right - box.Width), Y = Clamp(box.Y, free.Y, free.Bottom - box.Height) };
 

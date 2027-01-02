@@ -141,6 +141,18 @@ public static class PadFightTargets
         return (lean.Lean * length * (mirrored ? -1 : 1), lean.Flat * length);
     }
 
+    /// <summary>What the second shadow covers when it lies there whole, in units from the foot. A plate leaves it free, from the first frame on, so it does not move while the shadow runs out.</summary>
+    public static PadBox ShadowBox(PadFightTable table, PadFightFigure figure, bool mirrored)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        ArgumentNullException.ThrowIfNull(figure);
+        var (x, y) = Lean(table, figure, 1, mirrored);
+        var (left, right) = (figure.Left + Math.Min(figure.Top * x, figure.Bottom * x), figure.Right + Math.Max(figure.Top * x, figure.Bottom * x));
+        var (top, bottom) = (Math.Min(figure.Top * y, figure.Bottom * y), Math.Max(figure.Top * y, figure.Bottom * y));
+        var edge = table.Burnt.EdgeWidth;
+        return new(left - edge, top - edge, right - left + 2 * edge, bottom - top + 2 * edge);
+    }
+
     /// <summary>The blade at one side of a creature, in units from its foot: where its point and its hilt are, and its turn.</summary>
     /// <param name="figure">Null: nothing is known of it but its place.</param>
     public static (double X, double Y, double HiltX, double HiltY, double Turn) BladeAt(PadFightTable table, PadFightFigure? figure, bool right)

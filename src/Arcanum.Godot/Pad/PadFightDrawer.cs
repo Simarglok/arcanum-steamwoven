@@ -153,9 +153,13 @@ internal sealed partial class PadFightDrawer : Node2D
     internal void DropTarget()
     {
         _tracks.DropTarget();
-        _target = null;
+        // The ground under the darkness of 28 is lit again by the next picture, also where that has nothing else new.
+        (_target, _moved) = (null, true);
         Follow(ViewerPadWorld.Middle);
     }
+
+    /// <summary>The part of its light the reach is drawn with.</summary>
+    internal double LitForSelfTest => _reach.Lit;
 
     /// <summary>The second shadow, which lies on the ground and not among the bodies.</summary>
     internal PadFightPaint Shadow => _shadow;
@@ -266,6 +270,9 @@ internal sealed partial class PadFightDrawer : Node2D
         private ImageTexture? _cells;
         private Rect2 _box;
 
+        /// <summary>The part of its light it was drawn with last.</summary>
+        public double Lit { get; private set; } = 1;
+
         public ReachLayer(PadFightTable table)
         {
             (Name, _table) = ("Reach", table);
@@ -283,7 +290,7 @@ internal sealed partial class PadFightDrawer : Node2D
 
         public void Show((PadFightReach What, PadFightPhase Phase)? shown, PadFightReach? before, IReadOnlyList<CellCoord> way, IReadOnlyList<CellCoord> area, string theme, Func<CellCoord, Vector2> middle, double lit)
         {
-            Visible = shown is not null;
+            (Visible, Lit) = (shown is not null, lit);
             if (shown is not { } now) return;
             var ((reach, phase), look) = (now, _table.Lantern);
             Position = middle(reach.Hero);

@@ -49,6 +49,8 @@ public partial class ViewerToolsApp
                 _ => bodies.AtBodies.Count == 0 && !bodies.Behind.Visible && (_pad.Layers.Top.Elements().Any(element => element.Picture == PadTargetPlate.BladePicture)
                     || bodies.Over.Visible && bodies.Over.Position.IsEqualApprox(turn.Marks.Body(turn.Marks.NameOf(key))!.Foot)),
             } && marks.Shadow.Visible == (style == PadFightTargets.Burnt), $"{look}: {when} the marks of {style} lie right at the body: {string.Join(", ", bodies.AtBodies.Select(mark => $"{mark.Node.Name} {mark.Node.GetIndex()} at {mark.Over.Item?.GetIndex()}"))}, body {item!.GetIndex()}, behind {bodies.Behind.GetIndex()}");
+            PadTurnRequire(style != PadFightTargets.Burnt || turn.View!.Target.Shadow is { } lies && _pad.Layers.Top.Elements() is { Count: > 0 } plate && !plate.Any(element => PadPlate.Meet(element.Box, lies)),
+                $"{look}: {when} the plate leaves the second shadow free: {turn.View!.Target.Shadow}, {string.Join(", ", _pad.Layers.Top.Elements().Select(element => element.Box))}");
             PadTurnRequire(canvas.AreaRing is null && !_pad.Layers.Top.Elements().Any(element => element.Kind == PadElementKind.Ring), $"{look}: {when} no ring is drawn beside the style");
         }
         try
@@ -116,6 +118,17 @@ public partial class ViewerToolsApp
                 PadTurnRequire(!marks.Shadow.Holds && marks.Bodies.Paints.All(node => !node.Holds), $"{look}: what is not shown holds no picture");
                 marks.DropTarget();
                 PadTurnRequire(marks.DrawnTarget == (string.Empty, string.Empty) && !marks.Bodies.Over.Visible, $"{look}: nothing of a dropped target is drawn");
+                // At rest, with the same reach and no way: the ground is lit again in the next picture.
+                var (reach, dark) = (new PadFightReach(cell, new Dictionary<CellCoord, PadFightCell> { [cell] = new(0, false) }), FightMarksChoice.Workshop.With(FightMark.Target, PadFightTargets.Darkroom) with { Motion = FightMarksMotion.Off });
+                void Lit(PadFightTarget? target, double wanted)
+                {
+                    marks.Show(new() { Reach = reach, Target = target }, dark, PadThemes.Wood, ViewerPadWorld.Middle, 0, scene);
+                    PadTurnRequire(marks.LitForSelfTest == wanted, $"{look}: the reach has {wanted} of its light: {marks.LitForSelfTest}");
+                }
+                marks.Clear();
+                for (var i = 0; i < 3; i++) Lit(new("nobody", cell, Foe: true), PadFightTable.Standard.LightUnderDarkroom);
+                marks.DropTarget();
+                Lit(null, 1);
                 marks.Clear();
                 scene.HeldForSelfTest = false;
                 await go(2);
@@ -130,6 +143,8 @@ public partial class ViewerToolsApp
                 session.ApplyDamage(session.Version, _combatHost!.Build(session, CurrentAreaMap, entity).Combat!.Target, new Arcanum.Simulation.Combat.LifeDamage { HitPoints = 1000 });
                 // frames: each round is one frame, until the pad has let him go
                 for (var i = 0; i < 20 && world.Meant?.Thing.Key == key; i++) await go(1);
+                PadTurnRequire(world.Target is null && _pad.MarkedTarget is null && canvas.AreaRing is null && turn.View is { OnGround: true, Attacks: false, Target.Name.Length: 0 } && _pad.Layers.Top.Elements().All(element => element.Kind != PadElementKind.Ring && element.Id is not ("name" or "picture")),
+                    $"{look}: in the frame he is let go he has no ring and no plate: {world.Target}, {turn.View?.Target}, {string.Join(", ", _pad.Layers.Top.Elements().Select(element => element.Id))}");
                 PadTurnRequire(world.Meant?.Thing.Key != key && turn.MarksForSelfTest!.Bodies.AtBodies.Count == 0 && turn.MarksForSelfTest.DrawnTarget.Style.Length == 0, $"{look}: nothing is drawn at one that fell: {turn.MarksForSelfTest!.DrawnTarget}");
             }
 

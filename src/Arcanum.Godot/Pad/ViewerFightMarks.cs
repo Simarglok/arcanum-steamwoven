@@ -81,6 +81,11 @@ internal sealed class ViewerFightMarks(IViewerPadWorldPort game, Func<FightMarks
         var (foot, figure) = (body?.Foot ?? ViewerPadWorld.Middle(at), body?.Figure);
         var (style, _) = PadFightTargets.Drawn(choice()[FightMark.Target], figure);
         target = target with { Marked = true };
+        if (style == PadFightTargets.Burnt && foe && body is { Figure: { } shape })
+        {
+            var lies = PadFightTargets.ShadowBox(PadFightTable.Standard, shape, shape.Low && Crowded(body));
+            return target with { Shadow = world.SeenBox(new(foot + new Vector2((float)lies.X, (float)lies.Y), new((float)lies.Width, (float)lies.Height))) };
+        }
         if (style == PadFightTargets.Tintype && key != TerrainCanvas.ActorSentinel) { _shown = key; return target with { Portrait = Portrait }; }
         if (style != PadFightTargets.Blade || aside || !foe) return target;
         PadHilt Hilt(bool right)

@@ -132,14 +132,8 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
         {
             var fell = meant.Thing.Dead && _living == meant.Thing.Key;
             _living = meant.Thing.Dead ? null : meant.Thing.Key;
-            if (fell)
-            {
-                world.Drop();
-                Marks.DropTarget();
-                // What is drawn in this frame is the last view without him; the next one is asked anew.
-                if (View is { } last) View = last with { Target = last.Target with { Marked = false, Portrait = null, Hilts = [] }, Marks = last.Marks with { Target = null } };
-                return;
-            }
+            // Nothing is meant from here on: this frame has neither his ring and plate nor his mark.
+            if (fell) { world.LetGo(); Marks.DropTarget(); }
         }
         if (Choice.Marker is not null && (world.Target is not null || Choice.Marker == hero)) Choice.Marker = null;
         if (now < _goesUntil && world.Target is { Body: var body } && AwayFrom(Roomy, body) is var way && way != default) client.MoveView(world.Ground(way) * (float)Math.Min(1, passed * 12));

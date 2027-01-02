@@ -16,6 +16,8 @@ public sealed record PadWorldTarget(AreaObjectKey Key, string Name, IReadOnlyLis
     public bool Ringed { get; init; }
     /// <summary>The marks of the fight show it at its own picture, so no ring is drawn for it, neither the game's nor the pad's.</summary>
     public bool Marked { get; init; }
+    /// <summary>Where its second shadow lies, which its plate leaves free; null: it has none.</summary>
+    public PadBox? Shadow { get; init; }
     /// <summary>A small picture at the left of its plate; null: none.</summary>
     public string? Portrait { get; init; }
     /// <summary>Where the blade between it and its plate ends, the better side first; the plate stands there if it can, else the blade lies in it. Empty: no blade.</summary>

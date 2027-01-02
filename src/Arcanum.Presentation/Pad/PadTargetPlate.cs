@@ -36,7 +36,7 @@ public sealed class PadTargetPlate
         ArgumentNullException.ThrowIfNull(measure);
         var chosen = (look ?? PadLook.Usual).Text;
         if (_placed != (target.Key, chosen)) { Forget(); _placed = (target.Key, chosen); }
-        PadBox[] kept = [.. keep, .. HudPlaces];
+        PadBox[] kept = target.Shadow is { } shadow ? [.. keep, .. HudPlaces, shadow] : [.. keep, .. HudPlaces];
         // Larger, it gets smaller as far as it must to stand free, at most to the usual size; the text goes with its box.
         for (_larger = Math.Min(_larger, chosen); ; _larger = Math.Max(1, _larger - .125))
         {

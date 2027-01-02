@@ -217,6 +217,25 @@ public sealed class PadFightTargetsTests
     }
 
     [TestMethod]
+    public void The_plate_leaves_the_second_shadow_free()
+    {
+        // Each place of the figure, laid down as the shadow is, lies in the box.
+        foreach (var figure in Figures)
+            foreach (var mirrored in new[] { false, true })
+            {
+                var (box, lean) = (PadFightTargets.ShadowBox(Table, figure, mirrored), PadFightTargets.Lean(Table, figure, 1, mirrored));
+                foreach (var x in new[] { figure.Left, figure.Right })
+                    foreach (var y in new[] { figure.Top, 0, figure.Bottom })
+                        Assert.IsTrue(x + y * lean.X is var across && y * lean.Y is var down && box.X < across && across < box.Right && box.Y < down && down < box.Bottom, $"{figure}, {mirrored}: {x}, {y}");
+            }
+        // Only the left and the ground below are free around him, and the shadow lies at his left foot.
+        PadBox[] around = [new(Body.X - 400, 0, 1200, Body.Y - 100), new(Body.Right, 0, 600, 1080)];
+        var shadow = new PadBox(Body.X - 90, Body.Bottom - 60, 110, 90);
+        Assert.IsTrue(Plate(new(), Target, around).Any(element => PadPlate.Meet(element.Box, shadow)), "without it the plate would stand there");
+        Assert.IsTrue(Plate(new(), Target with { Shadow = shadow }, around).All(element => !PadPlate.Meet(element.Box, shadow) && !PadPlate.Meet(element.Box, Body)));
+    }
+
+    [TestMethod]
     public void Part_and_chance_stand_once_in_the_plate()
     {
         foreach (var target in new[] { Target, Target with { Portrait = "one" }, Target with { Hilts = [new(960, 480, true)] } })
