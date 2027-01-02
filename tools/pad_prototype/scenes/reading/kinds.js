@@ -1,8 +1,8 @@
-/* The scene `reading`, part 1: what can be read, kind by kind, as the original keeps them (WrittenSubtype in src/Arcanum.Data/Written/WrittenTexts.cs; the places are those of AreaReadingArtLayout). A schematic is not among them: it goes to the schematics. All texts are made up. */
+/* The scene `reading`, part 1: what can be read, kind by kind, as the original keeps them (WrittenSubtype in src/Arcanum.Data/Written/WrittenTexts.cs; the places are those of AreaReadingArtLayout). A schematic that is read from the bag lies on the sheet of a note, with its name; its drawing belongs to the schematics. All texts are made up. */
 (() => {
 'use strict';
 const PP = window.PadPrototype, M = PP.measures, K = window.PadReading = {};
-K.names = { book: 'A book', note: 'A note', newspaper: 'A newspaper', old: 'An old newspaper', telegram: 'A telegram', picture: 'A picture', plaque: 'A plaque' };
+K.names = { book: 'A book', note: 'A note', newspaper: 'A newspaper', old: 'An old newspaper', telegram: 'A telegram', picture: 'A picture', plaque: 'A plaque', schematic: 'A schematic that is read' };
 // Where each kind lies. The name stands only where the original has one: on a book ours, on a newspaper and a telegram their own.
 const T = K.numbers = {
   note: { x: 630, y: 42, w: 660, h: 846, side: 62, top: 62, foot: 62, size: 28 },
@@ -10,7 +10,7 @@ const T = K.numbers = {
   telegram: { x: 590, y: 42, w: 740, h: 846, side: 64, frame: [24, 20, 136, 128], mark: [50, 33], title: 32, words: 18, rule: 204, top: 226, foot: 54, size: 26 },
   plaque: { x: 330, y: 42, w: 1260, h: 846, side: 150, top: 92, foot: 92, size: 30 }, picture: { x: 180, y: 42, w: 1560, h: 846 }
 };
-T.old = T.newspaper;
+T.old = T.newspaper; T.schematic = T.note;
 // The name of a thing is the same wherever it is met; what is only here has one of its own.
 const named = thing => PP.things[thing].name;
 K.texts = {
@@ -19,6 +19,7 @@ K.texts = {
   newspaper: [named('newspaper'), 'TOLL ON THE QUAY! TOWN KNOWS NOTHING!\n\nA toll is taken on the quay since the spring. It is NOT a toll of the town. The council has been told of it three times and is thinking.\n\nThree men stand by the third lamp from dusk on. They ask two coins of each boat and give no paper for it. \u201CIt is for the lamp,\u201D said the tallest of them to this office. The lamp has not been lit since the winter.\n\nThe harbour master was not to be found, neither in his office nor in the tavern below it. His clerk, who was in both, had seen nothing in either.\n\nLOST AND FOUND\n\nLost, one glove, left. Found, one glove, right. The owner may come to this office and bring the other hand.\n\nLost, a crate with a blue cross. The finder is asked not to open it. If he has opened it, he is asked to say nothing and to sit down.\n\nA MAN OF IRON\n\nMr. Tolley of Rope Street has built a man of iron who can carry two sacks of coal. He cannot put them down. Mr. Tolley hopes to show that too before the year is out, and asks his neighbours for patience and for a longer street.\n\nTHE GREY SHIP\n\nFour readers have seen it, and each has seen another ship. We print no name until two of them agree.\n\nFROM OUR LETTERS\n\n\u201CSir, your paper of Tuesday was wet.\u201D It was Tuesday that was wet, Madam.\n\nTHE WEATHER\n\nFog in the morning, and smoke from the works towards noon. Ships are asked to ring. Towards evening it clears, and one sees that it rains.'],
   old: ['The Brinmouth Gazette', 'THE LOCKS ARE OPEN! FIRST BOAT IN NINE MINUTES!\n\nYesterday at noon the nine locks were opened by the mayor, who had learned his speech by heart and lost it in the wind.\n\nThe first boat went up in nine minutes and came down in four. Nobody was hurt but a hat. The engineers say that it was meant to be so, and have gone to bed.\n\nTHE KEEPER\n\nThe keeper of the ninth lock is a young man with a young dog. He was asked how long he means to stay. \u201CUntil the water has passed,\u201D he said.\n\nBREAD\n\nThe price of bread is as it was. The bread is smaller. The bakers of the town have signed a letter in which they say that it was always so, and that it is the hand of the buyer that has grown.\n\nA QUARREL\n\nTwo engineers fought on the third lock about the hat. Both have been fished out. The hat has not.\n\nNEW LAMPS\n\nFrom the spring on, eleven lamps will stand along the water. The council asks for a man who is not afraid of ladders, and for eleven ladders.\n\nTHE COUNCIL\n\nThe council met on Monday and will meet again on Monday.\n\nTO BE SOLD\n\nA rowing boat, used once. A widow on the fish market tells the rest to whoever buys it.\n\nTHE WEATHER\n\nWind.'],
   telegram: ['Brinmouth Union\nTelegraph', 'To the keeper of Lock Nine\nBrinmouth\n\nGrey ship left at dawn STOP No lamp no name STOP Count the crates again STOP There should be forty STOP If there are forty one do not open the last one STOP\n\nI come by the evening train STOP Tell nobody and keep the dog inside STOP\n\nYour brother ET'],
+  schematic: [named('schematic'), 'FOR THE WORKSHOP\n\nParts: fuel and a rag. Discipline: explosives.\n\nThe drawing that belongs here was cut out with care, and somebody has written beside the hole: \u201CAsk me first.\u201D\n\nA WARNING\n\nNot to be made near curtains, or near anybody you hope to see again.'],
   picture: ['A Chart without a Name', ''],
   plaque: ['A Plaque', 'HERE THE FIRST LAMP WAS LIT\n\nin the year 1702, by the people of Brinmouth, who had lost eleven boats in one winter and did not mean to lose the twelfth.\n\nThey took turns with the oil and asked nobody for a coin.\n\nWho reads this by its light owes them a thought.']
 };
@@ -38,10 +39,11 @@ const frame = (ui, x, y, w, h, notch = 0) => ui.paint(c => { const n = notch; c.
 const mark = (ui, x, y, r) => ui.paint(c => { c.translate(x, y); c.globalAlpha *= .8; c.strokeStyle = c.fillStyle = ui.role('ink'); c.lineWidth = 1.5; const ring = q => { c.beginPath(); c.arc(0, 0, r * q, 0, 7); c.stroke(); }; for (const q of [1, .93, .62, .56, .16]) ring(q); for (let i = 0; i < 12; i++) { c.save(); c.rotate(i * Math.PI / 6); c.fillRect(-r * .055, -r * .93, r * .11, r * .14); c.beginPath(); c.moveTo(0, -r * .56); c.quadraticCurveTo(r * .22, -r * .34, 0, -r * .16); c.quadraticCurveTo(-r * .22, -r * .34, 0, -r * .56); c.stroke(); c.beginPath(); c.arc(0, -r * .705, r * .045, 0, 7); c.fill(); c.restore(); } });
 
 /* Each gives { pages, role, draw(box): the sheet with what is printed on it, face(page, box): the words } for the size of the letters. small: the size when the original's picture is shown. */
-K.note = (ui, [, text], small) => {
-  const G = T.note, size = small || G.size, w = G.w - 2 * G.side, n = Math.floor((G.h - G.top - G.foot) / ui.line(size)), L = K.paged(K.broken(ui, text, w, size), n), pages = Math.ceil(L.length / n);
+K.note = (ui, [name, text], small, kind = 'note') => {
+  const G = T.note, size = small || G.size, w = G.w - 2 * G.side, n = Math.floor((G.h - G.top - G.foot) / ui.line(size)), title = kind === 'note' ? [] : [...ui.wrap(name, w, size, true).map(text => ({ text, head: true })), { text: '', head: false }], L = K.paged([...title, ...K.broken(ui, text, w, size)], n), pages = Math.ceil(L.length / n);      // a note has no name on it, as in the original
   return { pages, draw: b => ui.sheet('note', b.x, b.y, b.w, b.h), face: (p, b) => { K.written(ui, L.slice(p * n, p * n + n), b.x + G.side, b.y + G.top, w, size, 'ink'); foot(ui, p, pages, b, 'ink'); } };
 };
+K.schematic = (ui, what, small) => K.note(ui, what, small, 'schematic');
 const foot = (ui, p, pages, b, role) => { if (pages > 1) printed(ui, () => ui.text(`${p + 1} of ${pages}`, b.x + b.w / 2, b.y + b.h - 32, { size: 22, align: 'center', role })); };
 // Columns as the original has them: a headline over the first two, and all the news one under the other down the four. With larger letters there are fewer, or a line would hold two words.
 K.newspaper = (ui, [whole, text], small, kind = 'newspaper') => {
