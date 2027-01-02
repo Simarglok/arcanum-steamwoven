@@ -721,6 +721,7 @@ public partial class TerrainViewerApp
         RetryActorDenial(routeDrove ? route : null, frontier);
         if (route is not null) _worldRouteDiagnostic = DescribeWorldRoute(route);
         DriveAreaCompanions(session, frontier);
+        GlideHero();
         PublishWorldSelection();
         if (ReferenceEquals(_worldLifecycleSession, session) && session.State.Phase == MovementPhase.Settled)
         {

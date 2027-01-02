@@ -17,9 +17,9 @@ namespace Arcanum.Presentation.Tests;
 [TestClass]
 public sealed class StickPaceTests
 {
-    private sealed record Shot(double Ms, double Way, MovementPhase Phase, string? Gait, ActorDiagnosticAction Action, int Frame, int Frames, CellCoord Cell);
+    internal sealed record Shot(double Ms, double Way, MovementPhase Phase, string? Gait, ActorDiagnosticAction Action, int Frame, int Frames, CellCoord Cell);
 
-    private sealed class Hand : IDisposable
+    internal sealed class Hand : IDisposable
     {
         private const double Deadzone = .2;
         public GameSessionOwner Session { get; } = ConversationSessionFixture.CreateWithHero();
@@ -31,23 +31,23 @@ public sealed class StickPaceTests
         private readonly PadGait _gait = new();
         private readonly HeldStickWalk _walk;
         private readonly FrameStep _step;
-        private readonly NeighborDirection _way;
+        public NeighborDirection Way { get; set; }
         private readonly int _rate;
         private int _frame;
 
-        public Hand(int rate, NeighborDirection way = NeighborDirection.XPlus, RuleMode rules = RuleMode.Steamwoven)
+        public Hand(int rate, NeighborDirection way = NeighborDirection.XPlus, RuleMode rules = RuleMode.Steamwoven, CellCoord? start = null, IReadOnlySet<CellCoord>? walls = null)
         {
-            (_rate, _way) = (rate, way);
+            (_rate, Way) = (rate, way);
             Session.SelectRules(rules);
             var ground = new Dictionary<AreaStepCell, AreaStepTerrainEvidence>();
             for (var x = 0; x < 64; x++) for (var y = 0; y < 64; y++)
-                ground[new(x, y)] = new(new(x, y), 0, CardinalTraversalCoverage.Supported, CardinalTraversalDisposition.Open, AreaStepTerrainSource.TileName, "TEST");
+                ground[new(x, y)] = new(new(x, y), 0, CardinalTraversalCoverage.Supported, walls?.Contains(new(x, y)) == true ? CardinalTraversalDisposition.Blocked : CardinalTraversalDisposition.Open, AreaStepTerrainSource.TileName, "TEST");
             Actor.AreaGaitTiming = GaitTiming.HumanFixed;
             Actor.AreaGait = () => Live!.StepGait;
             Actor.AreaStepCharge = (key, gait) => { Charged.Add((key.To, gait)); return null; };
             Actor.Configure(new AreaStepSnapshot(new(AreaStepInputKind.Structural, "arc-data-019-whole-map-original-rules-v1", [], "d"), 1, [(0, 0)], ground,
                 new Dictionary<AreaStepCell, AreaStepObjectEvaluation[]>(), new Dictionary<AreaStepCell, AreaStepWallEdge[]>()),
-                SimulationTime.At(0), chart: new AreaChart(0, 0, new(10, 10), "TEST"), start: new CellCoord(10, 10), facing: way);
+                SimulationTime.At(0), chart: new AreaChart(0, 0, new(10, 10), "TEST"), start: start ?? new CellCoord(10, 10), facing: way);
             Live = new QuestHeroLive(Session, Actor, _ => null, _ => false,
                 advance => Entered.AddRange(advance.Movement.Events.Where(e => e.Kind == MovementEventKind.CellCommitted).Select(e => e.Key.To))) { GaitFollowsWalk = true };
             _step = new FrameStep(Session, AreaAiTestSteps.NoAi) { GoalSteps = new AreaGoalStepRouter(() => null, new AreaAiGoalSteps(() => null), null, null, null, null, null, () => Live.Runs) };
@@ -60,6 +60,13 @@ public sealed class StickPaceTests
         /// <summary>Where the stick points on the screen, in degrees clockwise from the right, when he keeps the line (the option "Any angle"); null: one of the eight directions.</summary>
         public double? Degrees { get; set; }
         public List<int> Faced { get; } = [];
+        /// <summary>The option of the body that glides; he fights; the body's place in points of the screen and the time, frame by frame.</summary>
+        public bool Glides { get; set; }
+        public bool Fights { get; set; }
+        /// <summary>The keyboard walks him, not the stick; and the cells whose entry runs something when the step begins.</summary>
+        public bool Keyboard { get; set; }
+        public Func<CellCoord, bool>? Acts { get; set; }
+        public List<(Vec2 At, double Ms)> Bodies { get; } = [];
         public static double Tilt(double push) => Vec2.CircularDeadzone(new(push, 0), Deadzone).Length;
 
         /// <summary>One frame in the viewer's order: the table, the stick, the body.</summary>
@@ -72,11 +79,16 @@ public sealed class StickPaceTests
             var tilt = Tilt(push);
             var runs = _gait.Chosen(tilt, new ControlSchemeSettings(), 1d / _rate);
             var line = tilt > 0 ? Degrees * Math.PI / 180 : null;
-            NeighborDirection? way = tilt <= 0 ? null : line is { } aim ? _walk.Course.Aim(Math.Cos(aim), Math.Sin(aim)) : _way;
+            _walk.Course.Body = Glides && !Fights ? Actor.BodyFrom(StickDoorPush.StepCell(Grid)) : null;
+            NeighborDirection? way = tilt <= 0 ? null : line is { } aim ? _walk.Course.Aim(Math.Cos(aim), Math.Sin(aim)) : Way;
             Actor.KeepFacing(line is null ? null : _walk.Course.Facing);
             var answer = _walk.Frame(new(way, Live.StickHeld, runs, StickDoorPush.StepCell(Grid), Live.Runs.WalkRun is not null, false, OnCourse: line is not null), Ms);
             Live.StickHeld = tilt > 0;
-            if (answer.Action == HeroInputRules.HeldStickAction.Release) Live.Requests.Apply(new ReleaseWalkRequest());
+            if (answer.Action == HeroInputRules.HeldStickAction.Release)
+            {
+                Live.Requests.Apply(new ReleaseWalkRequest());
+                if (Glides && !Fights) Actor.StopHere((from, to) => Acts?.Invoke(to) == true);
+            }
             else if (answer.Target is { } target) Live.Requests.Apply(new WalkRequest(target, Ctrl: false, Held: true, Runs: runs));
             return Spend();
         }
@@ -84,6 +96,8 @@ public sealed class StickPaceTests
         public Shot Spend()
         {
             Live.Frame(_frame, _rate);
+            if (Actor.GlideFrame(Actor.Glide.LedBy(Glides, Fights, false, Live.StickHeld && !Keyboard, Live.Runs.WalkRun is not null), _walk.Course, SimulationTime.At(_frame, _rate))) Live.Adapter.StepPaced(true);
+            Bodies.Add((Actor.FootAnchor, Ms));
             var state = Grid.State;
             var at = DiagnosticGridActor.RenderState(state);
             Faced.Add(Actor.State.Facing);
