@@ -84,9 +84,17 @@ public partial class ViewerToolsApp
 
         Task Layout(string state) => LauncherFitsForSelfTest(_launcherPanel!, state, Require);
 
-        if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_PROBE") is "kit" or "shots" or "start")
+        if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_PROBE") is "kit" or "shots" or "start" or "theme")
         {
-            if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_PROBE") == "start") await LauncherFirstPictureForSelfTest();
+            if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_PROBE") == "theme")
+            {
+                var file = System.IO.Path.Combine(directory, "theme.cfg");
+                OS.SetEnvironment(GameSettingsStore.TestVariable, file);
+                System.IO.File.WriteAllText(file, "hd=1\n");
+                try { ReloadGameSettings(); await LauncherThemeForSelfTest(file, Require); }
+                finally { OS.UnsetEnvironment(GameSettingsStore.TestVariable); (_gameSettingsStore, _gameSettings) = (null, AreaGameSettings.Defaults); }
+            }
+            else if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_PROBE") == "start") await LauncherFirstPictureForSelfTest();
             else if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_PROBE") == "kit") await LauncherKitForSelfTest(Require); else await LauncherScreenForSelfTest(directory, Require);
             return "one part of it";
         }
@@ -427,6 +435,7 @@ public partial class ViewerToolsApp
             Require(Lines()[20] == "Screen: Full width" && new GameSettingsStore(false).Load() is { HdScreen: HdScreen.Full }, "Full width again: " + Lines()[20]);
             await LauncherEffectsForSelfTest(gameSettingsPath, Require);
             await LauncherFontsForSelfTest(Require);
+            await LauncherThemeForSelfTest(gameSettingsPath, Require);
             // The next launcher shows what was saved, and the start's own reading finds the same values.
             _gameSettings = AreaGameSettings.Defaults;
             Require(_launcherPanel.Look == Arcanum.Presentation.Pad.PadLook.Usual, "the text has its usual size at first");

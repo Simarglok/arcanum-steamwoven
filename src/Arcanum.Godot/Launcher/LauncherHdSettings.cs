@@ -1,4 +1,5 @@
 using Arcanum.Data.Hd;
+using Arcanum.Input;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Launcher;
@@ -49,6 +50,7 @@ public sealed class LauncherHdSettings
         panel.HdRequested += ChooseHd;
         panel.HdWorldZoomRequested += ChooseWorldZoom;
         panel.HdScreenRequested += ChooseScreen;
+        panel.ThemeRequested += ChooseTheme;
         panel.EffectsRequested += ChooseEffects;
         panel._fonts.Asked += _ => SaveFonts(); // the screen has taken the choice: it listens first
         panel.PageTurned += Apply;
@@ -120,7 +122,7 @@ public sealed class LauncherHdSettings
         var note = settings.HdInterface ? _packNote : OffNote;
         _panel.Look = PadLook.Of(settings.PadPreferences);
         _panel.Hd = new LauncherHdLines(settings.HdInterface, settings.HdPackSource,
-            settings.WorldZoomStep, SteamwovenWorldZoom.Cap(_port.WorldScale()), settings.HdEffects, settings.HdScreen, note, _problem);
+            settings.WorldZoomStep, SteamwovenWorldZoom.Cap(_port.WorldScale()), settings.HdEffects, settings.HdScreen, note, _problem, settings.PadPreferences.Theme);
         Apply();
     }
 
@@ -155,6 +157,16 @@ public sealed class LauncherHdSettings
         _port.Save(_port.Settings() with { HdScreen = screen });
         GD.Print($"ARC-UI-6535 launcher screen={screen}");
         Saved();
+    }
+
+    /// <summary>The theme of the game's options, for the launcher as well; the next frame follows it. (ARC-UI-7054)</summary>
+    private void ChooseTheme(PadTheme theme)
+    {
+        if (!Enum.IsDefined(theme)) return;
+        var settings = _port.Settings();
+        _port.Save(settings with { PadPreferences = settings.PadPreferences with { Theme = theme } });
+        GD.Print($"ARC-UI-7054 launcher theme={theme}");
+        Problem(_port.NotSaved() ? "the theme could not be saved" : "");
     }
 
     private void ChooseEffects(HdEffects effects)

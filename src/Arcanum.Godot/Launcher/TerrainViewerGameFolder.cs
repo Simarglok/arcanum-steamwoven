@@ -138,6 +138,7 @@ public partial class TerrainViewerApp
     {
         if (_launcherKit is { } begun) return begun;
         ReloadGameSettings();
+        PadKitFiles.Follow(_gameSettings.PadPreferences.Theme); // before the first frame does
         return _launcherKit = LauncherLook.Ahead(GetWindow().Size, PadLook.Of(_gameSettings.PadPreferences));
     }
 

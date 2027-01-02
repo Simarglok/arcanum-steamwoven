@@ -22,6 +22,32 @@ public sealed class LauncherModelTests
     private static LauncherFocus Choice(LauncherLineId id, int at) => new(LauncherSpot.Choice, at, new(id));
 
     [TestMethod]
+    public void The_line_Theme_ends_the_page_Screen_and_says_what_its_values_are()
+    {
+        foreach (var state in new[] { State(), State(hd: false) }) Assert.AreEqual(LauncherLineId.Theme, LauncherModel.Page(LauncherPage.Screen, state).Lines[^1].Key.Id);
+        var line = Line(LauncherPage.Screen, State(hd: false), LauncherLineId.Theme);
+        CollectionAssert.AreEqual(new[] { "Brass and Wood", "Dark Glass", "Auto" }, line.Choices.Select(choice => choice.Name).ToArray());
+        Assert.AreEqual(("Theme", "Brass and Wood", ""), (line.Name, line.Value, line.Refused), "wood is the default, and it is no matter of HD");
+        const string help = "The look of this launcher and of the game's gamepad pages. Auto is dark while this device is in dark mode.";
+        foreach (var at in new[] { 0, 1, 2 }) Assert.AreEqual(help, line.HelpAt(at));
+        var untold = Line(LauncherPage.Screen, State() with { DeviceTells = false }, LauncherLineId.Theme);
+        Assert.AreEqual((help, "This device does not tell, so it is Brass and Wood. " + help), (untold.HelpAt(1), untold.HelpAt(2)));
+        Assert.AreEqual("This build has only the plain look. " + help, Line(LauncherPage.Screen, State() with { Plain = true }, LauncherLineId.Theme).HelpAt());
+    }
+
+    [TestMethod]
+    public void The_line_Theme_shows_the_choice_of_the_games_options()
+    {
+        foreach (var theme in Enum.GetValues<PadTheme>())
+        {
+            var chosen = AreaOptionChange.Plan(AreaGameSettings.Defaults, AreaOption.PadTheme, (int)theme).Settings!;
+            var line = Line(LauncherPage.Screen, State() with { Game = chosen }, LauncherLineId.Theme);
+            Assert.AreEqual((int)theme, line.Chosen);
+            Assert.AreEqual(theme, (PadTheme)line.Chosen, "the host gets the place in the line as the theme");
+        }
+    }
+
+    [TestMethod]
     public void The_focus_begins_on_Play_or_on_what_is_missing()
     {
         Assert.AreEqual(new LauncherFocus(LauncherSpot.Play), LauncherModel.Page(LauncherPage.Play, State()).First);

@@ -11,7 +11,7 @@ public enum LauncherHand { Keys, Mouse, Pad, Touch }
 /// <summary>What a line is about. <see cref="AlsoFound"/>, <see cref="Font"/> and <see cref="FolderRow"/> stand once for each thing, told apart by a number.</summary>
 public enum LauncherLineId
 {
-    Window, Monitor, WorldZoom, PictureShape,
+    Window, Monitor, WorldZoom, PictureShape, Theme,
     Hd, InstalledHd, HdArchives, HdSource, HdEffects, HdFonts,
     GameFolder, AlsoFound, GogInstaller, SteamCopy, Rules, StartupMovies,
     ShowScreen, LookForBuilds, ThisBuild, HoldToQuit, DrawingThread, DebugMode, Reset,

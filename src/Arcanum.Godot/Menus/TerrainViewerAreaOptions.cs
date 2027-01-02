@@ -147,7 +147,7 @@ public partial class TerrainViewerApp
     }
 
     /// <summary>What the launcher's HD lines ask of the client. (ARC-UI-6534)</summary>
-    private LauncherHdPort LauncherHdPort() => new(() => _gameSettings, SaveGameSettings, on =>
+    private protected LauncherHdPort LauncherHdPort() => new(() => _gameSettings, SaveGameSettings, on =>
         {
             if (_gameSettingsStore is { } store) store.ChosenHd = on;
             SaveGameSettings(_gameSettings with { HdInterface = on });
@@ -157,7 +157,7 @@ public partial class TerrainViewerApp
         : AutomatedVisualRun ? null : ResolveHdPack(_gameSettings.HdPackSource, _gameSettings.HdPackPath).Chosen?.Result.Pack;
 
     /// <summary>The saved settings again, for the launcher screen; a run with no file keeps what it has.</summary>
-    private void ReloadGameSettings()
+    private protected void ReloadGameSettings()
     {
         _gameSettingsStore ??= new GameSettingsStore(AutomatedVisualRun);
         if (_gameSettingsStore.Persistent) _gameSettings = _gameSettingsStore.Load();
