@@ -338,7 +338,7 @@ async function ways() {
 async function choice() {
   const keep = async line => { await open(line); const back = await page.run('[location.hash, proto.write(proto.st), document.querySelector("#line").value]'); if (back.some(s => s !== line)) fault(`${line} comes back as ${back.join(' and ')}`); };
   // The owner's choice of 2027-01-02, the same in both themes. An address from before the answers of a talk became an option of the game still opens.
-  const CHOSEN = { play: '2.3', bag: '1.4.6', trade: '1.3.6', search: '2.4.6', logbook: '1.4', reading: '2.4', rest: '2.4', fate: '1.4', map: '1.4', talk: '1', system: '2.4.5.8', nearby: '1.4.6' };
+  const CHOSEN = { play: '2.3', bag: '1.4.6', trade: '1.3.6', search: '2.4.6', logbook: '1.4', reading: '2.4', rest: '2.4', fate: '1.4', map: '1.4', talk: '1', system: '2.4.5.8', nearby: '1.4.6', character: '4.5.8' };
   for (const [old, now] of [['#talk:wood.full.1.3.5', '#talk:wood.full.1'], ['#talk:glass.calm.2.4.6/125', '#talk:glass.calm.2/125@snow']]) { await open(old); const has = await page.run('proto.write(proto.st)'); if (has !== now) fault(`the old address ${old} opens ${has}`); }
   const lines = ['#wood.full.21.6c.25.1a.33.35.36.38', '#glass.calm.22.6c.28.1a.33.34.37.39', '#wood.calm.2a.3b.27.30.32.35.36.39', '#wood.off.1c.5b.26.30.33.34.37a.38', '#menu:glass.calm.2.4', '#menu:wood.full.1.3', '#menu:wood.off.2.3/125', '#menu:glass.full.1.4/150/800'];
   for (const l of lines) await keep(l);

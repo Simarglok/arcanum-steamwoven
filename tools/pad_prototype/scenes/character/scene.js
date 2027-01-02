@@ -3,10 +3,7 @@
 'use strict';
 const PP = window.PadPrototype, H = window.HeroSheet, M = PP.measures, P = H.place;
 const T = {
-  sets: {
-    tabs: { name: 'Spells and schematics inside', theme: 'wood', motion: 'full', spend: '4', value: '5', sheet: '8' },
-    words: { name: 'In words, with bars', theme: 'glass', motion: 'full', spend: '3', value: '6', sheet: '7' }
-  },
+  sets: { chosen: { name: 'Chosen', spend: '4', value: '5', sheet: '8' } },      // the owner's choice, 2027-01-02, in both themes
   spend: { 3: { name: 'In words' }, 4: { name: 'Before and after' } },
   value: { 5: { name: 'A glass tube', motion: { accent: 'a bought step fills in 160 ms' } }, 6: { name: 'Bars', motion: { accent: 'the same' } } },
   sheet: { 7: { name: 'In words' }, 8: { name: 'As a drawing', motion: { accent: 'after building the two parts go into the thing in 260 ms' } } },

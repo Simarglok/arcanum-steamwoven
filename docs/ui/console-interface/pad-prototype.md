@@ -61,7 +61,7 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 
 ## What can be compared
 
-Every scene opens with what the owner chose on 2027-01-02 ([#7071](https://github.com/Simarglok/arcanum-steamwoven/issues/7071)), the set **Chosen**, in both themes alike; the other variants stay to be picked and mixed, and the line names them. `menu` has no such choice yet and keeps its two sets, the fight its four; `character` begins with 4.5.8. Chosen are `play` 2.3, `bag` 1.4.6, `trade` 1.3.6, `search` 2.4.6, `logbook` 1.4, `reading` 2.4, `rest` 2.4, `fate` 1.4, `map` 1.4, `talk` 1, `system` 2.4.5.8, `nearby` 1.4.6.
+Every scene opens with what the owner chose on 2027-01-02 ([#7071](https://github.com/Simarglok/arcanum-steamwoven/issues/7071)), the set **Chosen**, in both themes alike; the other variants stay to be picked and mixed, and the line names them. `menu` has no such choice yet and keeps its two sets, the fight its four. Chosen are `character` 4.5.8, `play` 2.3, `bag` 1.4.6, `trade` 1.3.6, `search` 2.4.6, `logbook` 1.4, `reading` 2.4, `rest` 2.4, `fate` 1.4, `map` 1.4, `talk` 1, `system` 2.4.5.8, `nearby` 1.4.6.
 
 | Scene | Choice | As in the game | The other way |
 | --- | --- | --- | --- |
