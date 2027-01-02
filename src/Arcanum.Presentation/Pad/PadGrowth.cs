@@ -333,9 +333,10 @@ internal sealed class PadGrowth
     private PadElement Grown(PadElement element, out double height)
     {
         height = element.Box.Height;
+        if (element.FitsPlace) return Sized([element], true, _type).First();
         if (element.TextSize == 0 || element.Strip is not null || element.Kind is not (PadElementKind.Label or PadElementKind.Entry or PadElementKind.Reading or PadElementKind.Title or PadElementKind.Panel))
             return element with { TextSize = element.Strip is not null ? element.TextSize : element.TextSize * _type.Look.Text, Larger = _type.Look.Text };
-        var (size, heavy, plated) = (element.TextSize * _type.Look.Text, element.Heavy || element.Kind == PadElementKind.Entry, element.Kind is PadElementKind.Entry or PadElementKind.Panel);
+        var (size, heavy, plated) = (element.TextSize * _type.Look.Text, element.Heavy || element.Kind == PadElementKind.Entry || element.Role == PadThingPanel.Figure, element.Kind is PadElementKind.Entry or PadElementKind.Panel);
         var larger = element with { Larger = _type.Look.Text };
         var (left, right) = PadPicture.Room(larger, plated, _type.Family, _type.Measure);
         var width = right - left;

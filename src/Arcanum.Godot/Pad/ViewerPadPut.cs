@@ -12,6 +12,7 @@ internal sealed class ViewerPadPut(ViewerScene scene, IViewerPadSlotsPort client
     public PadLook Look => pad.Look;
     public IReadOnlyList<PadSlot> Slots => bar.Slots;
     public GlyphFamily Family => bar.Family;
+    public object? State => scene.Session?.Version;
     public void Tell(string text) => pad.Tell(text);
 
     public string NameOf(HotkeyEntry entry) => entry.Kind switch

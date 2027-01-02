@@ -35,7 +35,7 @@ public sealed class PadTextSizeTests
         for (var i = 0; i < drawn.Length; i++)
             for (var j = i + 1; j < drawn.Length; j++)
                 if (Cross(drawn[i].Box, drawn[j].Box) && covers) yield return $"'{drawn[i].Text}' lies over '{drawn[j].Text}'";
-        var sizes = usual.Where(element => element.TextSize > 0).GroupBy(element => element.Id).ToDictionary(group => group.Key, group => group.First().TextSize);
+        var sizes = usual.Where(element => element.TextSize > 0 && !element.FitsPlace).GroupBy(element => element.Id).ToDictionary(group => group.Key, group => group.First().TextSize);
         foreach (var element in shown.Where(element => element.Text.Length > 0 && element.Strip is null && element.Kind != PadElementKind.Spot))
             if (sizes.TryGetValue(element.Id, out var size) && element.TextSize < size * look.Text - .01) yield return $"'{element.Id}' has {element.TextSize:0.#} of {size * look.Text:0.#}: '{element.Text}'";
         foreach (var element in shown.Where(element => element.TakesFocus && (element.Box.Width < 48 || element.Box.Height < 48))) yield return $"'{element.Id}' is too small for a finger";
@@ -322,7 +322,7 @@ public sealed class PadTextSizeTests
                 {
                     var what = $"{scene.Name} at {look.Text}, step {i}";
                     var now = stack.Elements(stack.Top);
-                    var grid = now.SingleOrDefault(element => element.Kind == PadElementKind.Grid);
+                    var grid = now.SingleOrDefault(element => element.Kind == PadElementKind.Grid && element.Role is null);
                     Assert.IsNotNull(grid, what + ": no cells");
                     var whole = grid.WholeGrid ?? grid.Box;
                     Assert.AreEqual((usual.Box.Width, usual.Box.Height), (whole.Width, whole.Height), what + ": the cells keep their size");

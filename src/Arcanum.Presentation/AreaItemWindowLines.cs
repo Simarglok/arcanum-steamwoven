@@ -84,7 +84,7 @@ public static class AreaItemWindowLines
 
         var second = SecondLine(input, fields, item, type, complexity, identified, showMagic, label);
         var (third, thirdRight) = ThirdLines(input, fields, item, type, complexity, identified, aptitude, label, ammoName);
-        var weight = WeightLine(input, fields, item, type, complexity, aptitude, label);
+        var weight = WeightLine(input, fields, item, type, aptitude, label);
         var hitPoints = HitPointsLine(input, fields, type);
         return new(speed, second, third, thirdRight, weight, hitPoints);
     }
@@ -197,15 +197,20 @@ public static class AreaItemWindowLines
     }
 
     // "%s: %d %s" (0x5C7864): the weight as the PC holds it (0x461370), the label and the unit.
-    private static string WeightLine(AreaItemWindowInput input, CombatFields fields, CombatItemFields item, int type, int complexity, int aptitude, Func<int, string> label)
+    private static string WeightLine(AreaItemWindowInput input, CombatFields fields, CombatItemFields item, int type, int aptitude, Func<int, string> label)
+    {
+        return HeldWeight(input, fields, item, type, aptitude) is { } weight ? Format("{0}: {1} {2}", label(WeightMessage), weight, label(StoneMessage)) : "";
+    }
+
+    /// <summary>The weight as the PC holds it (0x461370); null when a stored value is outside the rules' bounds.</summary>
+    internal static int? HeldWeight(AreaItemWindowInput input, CombatFields fields, CombatItemFields item, int type, int aptitude)
     {
         try
         {
             var units = type == CombatFieldReader.AmmoType ? input.Units ?? fields.Ammo?.Quantity ?? 0 : 0;
-            var weight = CarryRules.ItemWeight(new(type, item.Weight, item.MagicWeight, complexity, units), CarryHolder.Critter, aptitude);
-            return Format("{0}: {1} {2}", label(WeightMessage), weight, label(StoneMessage));
+            return CarryRules.ItemWeight(new(type, item.Weight, item.MagicWeight, item.MagickTechComplexity, units), CarryHolder.Critter, aptitude);
         }
-        catch (ArgumentException) { return ""; }
+        catch (ArgumentException) { return null; }
     }
 
     // "%d/%d" (0x5C7848): a weapon's, an armour's or a generic item's (flag 0x20) hit points, not those of a destroyed item (0x5045A0).
@@ -231,13 +236,13 @@ public static class AreaItemWindowLines
         text.Append("  ");
     }
 
-    private static (int Minimum, int Maximum) Range(CombatWeaponFields weapon, CombatDamageIndex index) =>
+    internal static (int Minimum, int Maximum) Range(CombatWeaponFields weapon, CombatDamageIndex index) =>
         (int)index < weapon.Damage.Count ? (weapon.Damage[(int)index].Minimum, weapon.Damage[(int)index].Maximum) : (0, 0);
 
-    private static int Magic(CombatWeaponFields weapon, CombatDamageIndex index, bool showMagic) =>
+    internal static int Magic(CombatWeaponFields weapon, CombatDamageIndex index, bool showMagic) =>
         showMagic && (int)index < weapon.MagicDamageAdjustment.Count ? weapon.MagicDamageAdjustment[(int)index] : 0;
 
-    private static int At(IReadOnlyList<int> list, int index) => index < list.Count ? list[index] : 0;
+    internal static int At(IReadOnlyList<int> list, int index) => index < list.Count ? list[index] : 0;
 
     private static string Signed(int value) => value >= 0 ? "+" + value.ToString(CultureInfo.InvariantCulture) : value.ToString(CultureInfo.InvariantCulture);
 

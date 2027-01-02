@@ -113,8 +113,15 @@ internal sealed class PadKitPictures
         static Rect2 Rect(PadBox box) => new((float)box.X, (float)box.Y, (float)box.Width, (float)box.Height);
         var (box, shown) = (Box(place), seen is { } only ? Box(only) : (PadBox?)null);
         // A tinted part is a picture of its own.
-        var hair = mark.Colour == PadPicture.White && Kit?.Hair(part.Name) is { } line && PadHairlines.Fits(line, box, scale) ? line : null;
-        if (hair is null or { Own: > 0, Fade: 0 })
+        var hair = mark.Colour == PadPicture.White && Kit?.Hair(part.Name) is { } thin && PadHairlines.Fits(thin, box, scale) ? thin : null;
+        if (hair is not null && mark.Ground is { } ground)
+        {
+            var line = hair.Pixels(scale);
+            var (x, y, right, bottom) = (box.X + line, box.Y + line, box.Right - line, box.Bottom - line);
+            if (shown is { } seenBox) (x, y, right, bottom) = (Math.Max(x, seenBox.X), Math.Max(y, seenBox.Y), Math.Min(right, seenBox.Right), Math.Min(bottom, seenBox.Bottom));
+            if (right > x && bottom > y) canvas.DrawRect(Rect(new(x, y, right - x, bottom - y)), Color.Color8(ground.R, ground.G, ground.B));
+        }
+        else if (hair is null or { Own: > 0, Fade: 0 })
             foreach (var (from, to) in PadPartPieces.Lay(part, box, scale, texture.GetWidth(), texture.GetHeight(), shown, hair))
                 canvas.DrawTextureRectRegion(texture, Rect(to), Rect(from), new Color(1, 1, 1, strength), clipUV: true);
         if (hair is null) return;

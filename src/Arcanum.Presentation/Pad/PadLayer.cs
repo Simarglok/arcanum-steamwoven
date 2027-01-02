@@ -95,6 +95,8 @@ public enum PadElementKind
     Face,
     /// <summary>A box in one colour (<see cref="PadElement.Colour"/>).</summary>
     Block,
+    /// <summary>A picture alone, as large as its box allows, without a ground or a frame; grey: dim.</summary>
+    Picture,
 }
 
 /// <summary>What stands at the left end of an entry instead of a picture: the mark of a group of rows that is open or folded, or a box that is ticked or not.</summary>
@@ -156,6 +158,14 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public string? Picture { get; init; }
     /// <summary>The picture is a square, as that of a spell or a skill: it stands at the head of the row as far from its upper, lower and left edge, wholly inside the line of the focus, and has a very soft edge (<see cref="PadPicture.Seat"/>).</summary>
     public bool Square { get; init; }
+    /// <summary>The picture of a thing stands at the head of the row in a place so many units wide, as far from the upper, lower and left edge as a square one; 0: in the usual place.</summary>
+    public double Seat { get; init; }
+    /// <summary>The picture is drawn at its own size, so many units for one of its pixels, where its box has the room; 0: as large as the box allows.</summary>
+    public double Natural { get; init; }
+    /// <summary>The picture is only the shape of what could lie there.</summary>
+    public bool Faint { get; init; }
+    /// <summary>The text grows no further than its place allows, and the place does not grow: a number in its field.</summary>
+    public bool FitsPlace { get; init; }
     /// <summary>What stands before the text in place of a picture.</summary>
     public PadHead Head { get; init; }
     /// <summary>The picture fills the left end of the box and the sign of the button stands on a corner of it, as on a slot. The room of the picture is kept without one.</summary>

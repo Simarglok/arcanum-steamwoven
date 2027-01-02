@@ -403,7 +403,7 @@ public partial class ViewerToolsApp
                     await Press(JoyButton.X);
                     PadTurnRequire(_pad.Layers.Top.Elements().Single(element => element.Id == "do " + PadBagPage.ThrowWord) is { Grey: true, Detail: PadTurnWords.FewPoints }, $"{look}: the menu says why there is no throw: {State()}");
                     await Picture($"{by}-{(fast ? "fast" : "normal")}-7-no-throw".ToLowerInvariant());
-                    await Press(JoyButton.B); await Press(JoyButton.A);
+                    await Press(JoyButton.B); await PadHeldAsync(JoyButton.A, .5, Go);
                     PadTurnRequire(InventoryOpen && _gameCursorItem is null && Texts().Contains(PadTurnWords.FewPoints, StringComparison.Ordinal), $"{look}: A says it too: {State()}");
                     EndInventory(); await Go(4);
                     // From a slot the choice opens, and there A throws nothing.

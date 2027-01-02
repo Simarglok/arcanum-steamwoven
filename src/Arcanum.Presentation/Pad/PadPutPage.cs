@@ -24,6 +24,8 @@ public interface IPadPutPort : IPadLookPort
     /// <summary>Empties the slot; its thing goes back into the bag.</summary>
     bool Clear(int place);
     void Tell(string text);
+    /// <summary>What is equal as long as the answers above are the same; null: they may change at any time.</summary>
+    object? State => null;
 }
 
 /// <summary>
@@ -81,6 +83,34 @@ public sealed class PadPutPage(IPadPutPort port, Func<IPadLayers> layers, Func<P
         var empty = Enumerable.Range(0, PadSlots.All).Where(place => port.Slots[place].Empty).Select(place => (int?)place).FirstOrDefault();
         _begin = PadSlots.IdOf(port.PlaceOf(entry) ?? KindAt() ?? empty ?? 0);
         layers().Open(this);
+    }
+
+    private readonly Dictionary<string, int?> _kinds = new(StringComparer.Ordinal);
+    private object? _kindsOf;
+
+    /// <summary>The slot a thing of the same kind as this one of the bag lies on; null when none.</summary>
+    public int? KindOn(string item)
+    {
+        if (port.Slots.Count == 0) return null;
+        if (port.State is not { } state) return Find();
+        if (!state.Equals(_kindsOf)) { _kindsOf = state; _kinds.Clear(); }
+        if (!_kinds.TryGetValue(item, out var place)) _kinds[item] = place = Find();
+        return place;
+
+        int? Find()
+        {
+            var entry = HotkeyEntry.ForItem(item);
+            // Every slot but that one refuses it.
+            return port.Refusal(0, entry) != HotkeyRefusal.KindOnAnotherSlot && port.Refusal(1, entry) != HotkeyRefusal.KindOnAnotherSlot ? null
+                : Enumerable.Range(0, PadSlots.All).Where(slot => port.Refusal(slot, entry) == HotkeyRefusal.None).Select(slot => (int?)slot).FirstOrDefault();
+        }
+    }
+
+    /// <summary>Takes what lies on a slot off it, and tells it.</summary>
+    public void Free(int place)
+    {
+        var name = port.Slots[place].Name;
+        port.Tell(!port.Locked(null) && port.Clear(place) ? $"{name} is off {PadSlots.NameOf(place, port.Family)}." : "Not possible now.");
     }
 
     // The slot with another thing of the same kind: the only one the game would take this one on.
@@ -144,10 +174,7 @@ public sealed class PadPutPage(IPadPutPort port, Func<IPadLayers> layers, Func<P
         switch (action)
         {
             case Six: (_far, _down, _held) = (!_far, !_far, 0); break;
-            case Empty when Filled(focus) is { } place:
-                var name = port.Slots[place].Name;
-                port.Tell(port.Clear(place) ? $"{name} is off {PadSlots.NameOf(place, port.Family)}." : "Not possible now.");
-                break;
+            case Empty when Filled(focus) is { } place: Free(place); break;
             case Put when focus is not null && PadSlots.PlaceOf(focus) is { } place: Lay(place); break;
             default:
                 if (PadSlots.PlaceOf(action) is not { } pressed) break;

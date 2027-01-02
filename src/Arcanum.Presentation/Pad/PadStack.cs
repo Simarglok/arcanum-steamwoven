@@ -337,14 +337,14 @@ public sealed class PadStack : IPadLayers
     {
         var page = Top;
         var focus = Shown(page).Current;
-        return Acting(page, focus, holds).Where(entry => !entry.Row.Quiet && !page.Layer.Unnamed.Contains(entry.Row.Id)).OrderBy(entry => Order(entry.Row)).Take(MostPrompts)
+        return Acting(page, focus, holds).Where(entry => !entry.Row.Quiet && !page.Layer.Unnamed.Contains(entry.Row.Id)).OrderBy(entry => Order(entry.Row)).Where((entry, at) => entry.Row.Leads || at < MostPrompts + page.Layer.Rows.Entries.Count(row => row.Leads))
             .Select(entry => entry.Row.HeldToggles && holds == PadHoldMode.Toggle ? new PadPrompt(entry.Row.Id, PromptStrip.PadInputLabel(family, entry.Row), entry.Row.HeldText!, Held: _actions.HeldProgress(entry.Row.Id))
                 : new PadPrompt(entry.Row.Id, PromptStrip.PadInputLabel(family, entry.Row), entry.Taps ? page.Word(entry.Row, focus) : string.Empty,
                 entry.Row.HeldId is null ? null : entry.Row.HeldText, _actions.HeldProgress(entry.Row.Id), entry.Row.Hold && holds == PadHoldMode.Hold)).ToArray();
     }
 
     // Always the same order: A, X, Y, B, then the others as the layer names them.
-    private static int Order(PromptEntry row) => row.Button switch
+    private static int Order(PromptEntry row) => row.Leads ? -1 : row.Button switch
     {
         ControllerButtons.A => 0, ControllerButtons.X => 1, ControllerButtons.Y => 2, ControllerButtons.B => 3, _ => 4
     };

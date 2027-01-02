@@ -284,7 +284,7 @@ public partial class ViewerToolsApp
                     PadChoiceRequire(_pad.Layers.Top is PadBagPage, $"{what}: the bag on the pad: " + State());
                     _pad.Layers.SetFocus("bag " + bomb);
                     await Frames(2);
-                    PadChoiceRequire(_pad.Layers.Focus == "bag " + bomb && _pad.Layers.Top.Word(PadLayer.Row(PadBagPage.Main, "Use", ControllerButtons.A), _pad.Layers.Focus) == PadBagPage.ThrowWord, $"{what}: A throws {bomb}: " + State());
+                    PadChoiceRequire(_pad.Layers.Focus == "bag " + bomb && _pad.Layers.Top.Can(PadBagPage.Throws, _pad.Layers.Focus), $"{what}: A throws {bomb}: " + State());
                 }
                 await FromBag("menu");
                 await Press(JoyButton.X);
@@ -301,7 +301,7 @@ public partial class ViewerToolsApp
                 PadChoiceRequire(_gameCursorItem is null && _pad.Layers.Top is PadWorldPage && session.Version.Revision == revision && session.QueryHeroGrid().Items.Single(item => item.Entity == bomb).Slot == lay,
                     $"B puts it back into cell {lay} and nothing is spent: " + State());
                 await FromBag("throw");
-                await Press(JoyButton.A);
+                await PadHeldAsync(JoyButton.A, .5, Frames);
                 await Opened("bag throw", PadChoiceFor.Throw, "Throw");
                 PadChoiceRequire(await Choose(victim.Key), "the same one: " + State());
                 _lastHeldThrowForSelfTest = null;

@@ -60,8 +60,10 @@ internal interface IViewerPadPagesHost : IViewerPadLandMapHost, IViewerPadSchema
     ViewerPocket Pocket { get; }
     /// <summary>What an attempt on this person would meet now; null while the map's AI host does not know them.</summary>
     SessionPickPocketVictim? PocketVictim(string npc);
-    /// <summary>The picture a thing has in the bag, in HD or as the original drew it.</summary>
-    Texture2D? ItemPicture(string item);
+    /// <summary>The picture a thing has in the bag or on the body, in HD or as the original drew it.</summary>
+    Texture2D? ItemPicture(string item, bool worn);
+    /// <summary>The pictures of things by their art; null while they do not read.</summary>
+    AreaItemIcons? ItemIcons { get; }
 }
 
 /// <summary>The frame of the pages, the logbook, the rest, the fate points and the quantity box for the pad. Every order goes the way of a key or a click.</summary>
@@ -78,17 +80,18 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
     private readonly ViewerPadPocket _pocket;
     private readonly PadFatePage _fate;
     private readonly ViewerPadSchematics _schematics;
+    private readonly ViewerPadSums _sums = new();
 
     public ViewerPadPages(IViewerPadPagesHost client)
     {
         _client = client;
         (Frame, _amount, LandMap) = (new(this), new(this), new(client, () => client.MessageLog));
         TownMap = new(client, LandMap);
-        _bag = new(client, Frame) { Seconds = () => Seconds, ThrowNow = () => _pad.Turn.Throw, GivingNow = item => _pad._choice.Giving(item) };
-        (_search, _belongings) = (new(client, Frame, companions: false) { Seconds = () => Seconds }, new(client, Frame, companions: true) { Seconds = () => Seconds });
-        (_trade, _shop) = (new(client, Frame, shop: false) { Seconds = () => Seconds }, new(client, Frame, shop: true) { Seconds = () => Seconds });
-        _service = new(client, Frame) { Seconds = () => Seconds };
-        _pocket = new(client, Frame) { Seconds = () => Seconds };
+        _bag = new(client, Frame) { Seconds = () => Seconds, Letters = Measure, ThrowNow = () => _pad.Turn.Throw, GivingNow = item => _pad._choice.Giving(item) };
+        (_search, _belongings) = (new(client, Frame, companions: false) { Seconds = () => Seconds, Letters = Measure }, new(client, Frame, companions: true) { Seconds = () => Seconds, Letters = Measure });
+        (_trade, _shop) = (new(client, Frame, shop: false) { Seconds = () => Seconds, Letters = Measure }, new(client, Frame, shop: true) { Seconds = () => Seconds, Letters = Measure });
+        _service = new(client, Frame) { Seconds = () => Seconds, Letters = Measure };
+        _pocket = new(client, Frame) { Seconds = () => Seconds, Letters = Measure };
         _fate = new(this, Frame, () => _pad.Layers.Held(PadPageFrame.ScreenOf(PadTab.Fate)));
         _schematics = new(client, Measure);
     }
@@ -104,6 +107,9 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
     /// <inheritdoc cref="ViewerPadBag.Repairs"/>
     internal bool TellsRepair => _bag.Repairs;
 
+    /// <summary>The window of things is not seen behind the pad's own window of a search, which leaves the world in view. Closed it already stands back, so it is never seen first.</summary>
+    internal void StandBack(bool plays, IPadPage shown) { if (_client.Bag is { } bag) bag.StandsBack = plays && (!bag.IsOpen || shown is PadExchangePage); }
+
     /// <inheritdoc cref="IViewerPadPagesHost.Reading"/>
     internal AreaReadingPanel? Reading => _client.Reading;
 
@@ -118,7 +124,8 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
 
     /// <summary>The picture of a thing or the icon of a spell for the canvas.</summary>
     public Texture2D? Picture(string item) => ViewerPadSpells.IconOf(item) is { } icon ? _client.InterfacePicture(icon)
-        : PadSchematicsPage.PrototypeOf(item) is { } prototype ? _client.PrototypePicture(prototype) : _client.ItemPicture(item);
+        : PadSchematicsPage.PrototypeOf(item) is { } prototype ? _client.PrototypePicture(prototype)
+        : PadThingNames.WornOf(item) is { } worn ? _client.ItemPicture(worn, worn: true) : PadThingNames.PlaceOf(item) is { } place ? _client.InterfacePicture(place) : PadThingNames.SumOf(item) is { } sum ? _sums.Of(_client.ItemIcons, sum) : _client.ItemPicture(item, worn: false);
 
     public IReadOnlyList<IPadPage> Pages
     {
@@ -129,7 +136,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
             return
             [
                 new PadLogbookPage(this, Frame, () => _pad.Layers),
-                new PadBagPage(_bag, Frame, choice: false, () => _pad.Layers, _pad.Put, () => _pad.Controllers.Settings.Preferences.Holds),
+                new PadBagPage(_bag, Frame, choice: false, () => _pad.Layers, _pad.Put),
                 new PadBagPage(_bag, Frame, choice: true, () => _pad.Layers),
                 new PadCharacterPage(new ViewerPadCharacter(_client, Measure, creation: false), Frame, () => _pad.Layers, put: _pad.Put),
                 new PadCharacterPage(editor, Frame, () => _pad.Layers, editor.Finish),
