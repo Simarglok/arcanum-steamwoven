@@ -37,7 +37,7 @@ function picture(ui, s) {
   const clip = f2 => { if (!ui.dry) { c.save(); c.beginPath(); c.rect(B.x, B.y, B.w, B.h); c.clip(); } f2(); if (!ui.dry) c.restore(); };
   clip(() => {
     ui.paint(() => { c.fillStyle = '#000'; c.fillRect(B.x, B.y, B.w, B.h); const [x, y] = on(0, 0); c.imageSmoothingQuality = 'high'; c.drawImage(ui.art[m.art], x, y, m.w * V.k, m.h * V.k); if (m.dark) { const a = on(m.dark - 110, 0)[0], b = on(m.dark, 0)[0], g = c.createLinearGradient(a, 0, b, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); c.fillStyle = g; c.fillRect(a, B.y, B.x + B.w - a, B.h); } });
-    const line = (L, done) => ui.paint(() => { c.lineJoin = c.lineCap = 'round'; for (const [col, w] of [['ground', 8], [done ? 'quiet' : 'accent', 4]]) { c.strokeStyle = ui.role(col); c.globalAlpha = done && col === 'ground' ? .5 : .95; c.lineWidth = w; c.beginPath(); L.forEach(p => c.lineTo(...on(p.x, p.y))); c.stroke(); } });
+    const line = (L, done) => ui.paint(() => { c.lineJoin = c.lineCap = 'round'; for (const [col, w] of [['ground', 10], [done ? 'quiet' : 'accent', 5]]) { c.strokeStyle = ui.role(col); c.globalAlpha = done && col === 'ground' ? .5 : .95; c.lineWidth = w; c.beginPath(); L.forEach(p => c.lineTo(...on(p.x, p.y))); c.stroke(); } });
     if (s.go) { line([...s.go.past, s.go], true); line([s.go, ...q.points]); } else if (q.points.length) line([q.hero, ...q.points]);
   });
   const R = rows(s).filter(r => !(big && r.point === undefined && q.points.some(p => p.x === r.x && p.y === r.y))), at = id => f && f.id === id, marks = [], over = [], names = []; const mark = (r, x, y, d) => { const hit = Math.max(44, d), a = { over: true, list: big ? 'marks' : undefined, aside: !big || !!s.go }, seen = fits(x, y, d / 2); if (big || seen) ui.place((big ? 'mark ' : 'on the map ') + r.id, x - hit / 2, y - hit / 2, hit, hit, { ...a, hidden: !seen, press: big ? undefined : () => { s.cursor = null; run.focus('mark ' + r.id); act(run, s, 'A'); } }); return seen; };
@@ -60,8 +60,9 @@ function picture(ui, s) {
     if (f && !s.go && (big || s.cursor)) { const [x, y] = on(f.x, f.y), free = f.id === 'cursor', d = (free ? CURSOR : f.point !== undefined ? 58 : 48) / 2 * (1 + .35 * (1 - ui.arrival())); ui.paint(() => { c.lineCap = 'round'; for (const [col, w] of [['ground', 7], ['bright', 3]]) { c.strokeStyle = ui.role(col); c.lineWidth = w; c.beginPath(); if (free) { c.arc(x, y, d * .62, 0, 7); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { c.moveTo(x + a * d * .4, y + b * d * .4); c.lineTo(x + a * d, y + b * d); } } else for (const [a, b] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { c.moveTo(x + a * d, y + b * d * .45); c.lineTo(x + a * d, y + b * d); c.lineTo(x + a * d * .45, y + b * d); } c.stroke(); } }); }
   });
   if (s.cursor) { const [x, y] = on(s.cursor.x, s.cursor.y); ui.place('cursor', clamp(x - 26, B.x, B.x + B.w - 52), clamp(y - 26, B.y, B.y + B.h - 52), 52, 52, { over: true, list: big ? 'marks' : undefined }); } if (s.go) ui.place('way', hx - 26, clamp(hy - 40, B.y, B.y + B.h - 52), 52, 52, { over: true });
-  ui.dress('hover', B.x, B.y, B.w, B.h); if (run.is('page') && !s.go && walks(s)) s.touch = (a, b) => a >= B.x && a < B.x + B.w && b >= B.y && b < B.y + B.h ? { x: V.x + (a - B.x) / V.k, y: V.y + (b - B.y) / V.k } : null; else s.touch = null;
+  ui.dress('hover', B.x, B.y, B.w, B.h); if (run.is('page') && !s.go && walks(s)) s.touch = (a, b) => a >= B.x && a < B.x + B.w && b >= B.y && b < B.y + B.h ? onMap(m, { x: V.x + (a - B.x) / V.k, y: V.y + (b - B.y) / V.k }) : null; else s.touch = null;
 }
+const onMap = (m, p) => p.x >= 0 && p.x < m.w && p.y >= 0 && p.y < m.h ? p : null;      // beside a map that is seen whole lies nothing
 function way(s) {      // how much of the way is planned, and what it takes
   const q = here(s), n = q.points.length; if (s.go) return ['On the way', say(hours(s.go, q.points)) + ' to go']; if (!walks(s)) return ['No journey starts from here', 'You can only look at the map'];
   return [`${n} of ${map(s).most} points`, !n ? 'No way chosen yet' : s.part ? 'You walk it yourself' : say(hours(q.hero, q.points))];
@@ -71,7 +72,7 @@ const from = s => here(s).points[here(s).points.length - 1] || here(s).hero;
 PP.page({
   id: 'map', title: 'Map', tab: true, numbers: T, pictures: { game: ['land', 'town'] }, plain, elements: [['page', 'The page'], ['names', 'Names'], ['where', 'Where you are']],
   note: 'New against the game: the map over the whole page, the cross from mark to mark, all of it at once on LS, the hours to a place before it is chosen (2), names on the map without a plate (4).',
-  steps: [[700, 'down'], [1300, 'down'], [1900, 'down'], [2500, 'A'], [3100, 'down'], [3700, 'down'], [4300, 'A'], [4800, 'X'], [5300, { left: [.8, -.7] }, 700], [6300, 'A'], [7400, 'RS'], [8000, 'A'], [8400, 'B'], [8700, 'B'], [9000, 'Y'], [12600, 'RT'], [13500, 'down'], [14300, 'down']],
+  steps: [[700, 'down'], [1300, 'down'], [1900, 'down'], [2500, 'A'], [3100, 'down'], [3700, 'down'], [4300, 'A'], [4800, 'X'], [5300, { left: [.8, -.7] }, 700], [6300, 'A'], [7400, 'RS'], [8000, 'A'], [8400, 'B'], [9000, 'Y'], [12600, 'RT'], [13500, 'down'], [14300, 'down']],
   begin: () => ({ part: 0, where: null, cursor: null, back: null, go: null, whole: false, on: maps.map(m => ({ hero: { x: m.hero[0], y: m.hero[1] }, points: [], notes: m.notes.map(n => ({ ...n })), to: null, from: null })) }),
   draw(ui, s) {
     if (s.where !== ui.style.where) { const first = s.where === null; s.where = ui.style.where; if (!s.go) { s.part = s.where === '6' ? 1 : 0; s.cursor = null; } if (!first) s.on.forEach(q => q.to = null); }
@@ -86,6 +87,7 @@ PP.page({
           const [a, b] = way(s), y = M.top + 738 - W.h; ui.plate(W.x, y, W.w, W.h); ui.whole(a, W.x + 18, y + W.h * .32, W.w - 36, { size: 26 }); ui.whole(b, W.x + 18, y + W.h * .7, W.w - 36, { role: 'quiet' }); }
         else card(ui, s, focused(run, s));
       });
+      if (s.go) for (const p of ui.places) p.press = undefined;      // on the way only B does something, for a finger too
       if (!run.is('page')) return; const f = focused(run, s), pts = q.points.length, go = s.part ? 'Walk there' : 'Travel', over = s.cursor && under(s, s.cursor); if (s.go) { ui.prompts([['B', 'Stop here']]); return; } if (none) { ui.prompts([['B', 'Back']]); return; }
       const note = big || f && (f.note || over) ? 'Note' : 'Write a note', set = f && f.point !== undefined ? 'Take back' : 'Set a point', can = walks(s) || f && f.point !== undefined;
       ui.prompts(big ? [['A', set, { off: !can }], ...(f && f.point !== undefined ? [] : [['X', 'Take back', { off: !pts }]]), ['Y', go, { off: !pts }], ['LS', s.whole ? 'Nearer' : 'Whole map'], ['RS', note], ['B', 'Back']]
@@ -114,7 +116,8 @@ PP.page({
   }
 });
 const shift = (run, s, x, y) => { const m = map(s), k = here(s).to.k; s.cursor = { x: clamp(s.cursor.x + x / k, 1, m.w - 1), y: clamp(s.cursor.y + y / k, 0, m.h - 1) }; }, at2 = (s, p, r = 24) => { const k = here(s).to.k; return rows(s).filter(q => q.id !== 'here' && Math.hypot(q.x - p.x, q.y - p.y) * k < r).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0] || null; }, under = (s, p) => { const r = at2(s, p, 20); return r && r.note || null; };
-const chosen = s => { const r = s.cursor && at2(s, s.cursor, POINT / 2); return r && r.point !== undefined ? r.point : here(s).points.length - 1; };
+// A point under the cursor, the last of them first, else the last one: also where a place lies under the point.
+const chosen = s => { const L = here(s).points, r = POINT / 2 / here(s).to.k, i = s.cursor ? L.findLastIndex(p => Math.abs(p.x - s.cursor.x) <= r && Math.abs(p.y - s.cursor.y) <= r) : -1; return i < 0 ? L.length - 1 : i; };
 function turn(run, s, to) { s.by = to > s.part ? 1 : -1; s.part = to; s.cursor = null; s.whole = false; run.top.focus = null; run.top.from = null; run.changed('part'); }
 function add(run, s, p) { const q = here(s), m = map(s); if (!walks(s)) { run.tell('No journey starts from here'); return; } if (q.points.length >= m.most) { run.tell(`No more than ${m.most} points`); return; } if (p.place && p.place.far) { run.tell('No way leads there'); return; } const last = from(s); if (Math.hypot(last.x - p.x, last.y - p.y) < 2) { run.tell(q.points.length ? 'A point stands here already' : 'You stand here'); return; } q.points.push({ x: Math.round(p.x), y: Math.round(p.y), place: p.place ? p.place.name : null }); run.changed('point'); }
 function act(run, s, b) {

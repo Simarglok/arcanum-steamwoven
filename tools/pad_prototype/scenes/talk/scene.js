@@ -23,6 +23,10 @@ const LINES = {
   who: ['Pettibone. I buy what people no longer want and sell it to those who do not know yet that they want it.', [['And what do I want?', 'wreck'], ['I have another question.', 'first'], ['Nothing, today.', 'end', 'bye']]]
 };
 const NAME = 'Mr. Pettibone', LEADS = { bye: 'ends the talk', trade: 'his goods', off: 'not now' };
+// No answer for a moment after a new line, after the talk opens and after what lay over it closes: that press is often one of two.
+const waits = (run, s) => run.now - Math.max(s.since, run.layers[0].opened) < T.wait;
+// B leads to the last answer that can be given and ends the talk, else to the last that can be given.
+const lastOf = L => { const open = L.filter(a => a.does !== 'off'); return open.findLast(a => a.does === 'bye') || open.at(-1); };
 const answers = s => LINES[s.at][1].map(([words, to, does], i) => ({ id: `answer ${s.n}.${i}`, words, to, does, key: s.at + i }));
 
 // How high the answers are, and where they begin. In focus they are written heavy, which is wider.
@@ -56,11 +60,11 @@ PP.page({
   begin: () => ({ at: 'first', n: 1, asked: [], said: 0, most: 0, since: -1e9 }),
   enter(run, word, s) { if (word && word.talk) Object.assign(s, word.talk, { since: run.now }); },
   draw(ui, s) {
-    ui.layer('page', () => { talk(ui, s); if (!ui.run.is('page')) return; const a = answers(s).find(q => q.id === ui.level.focus), wait = ui.now - s.since < T.wait; ui.prompts([...(s.most ? [['RS', 'Read on']] : []), ['A', 'Answer', { off: wait || !a || a.does === 'off' }], ['B', 'To the last answer', { off: a && a === answers(s).at(-1) }], ['Menu', 'Menu']]); });
+    ui.layer('page', () => { talk(ui, s); if (!ui.run.is('page')) return; const a = answers(s).find(q => q.id === ui.level.focus), wait = waits(ui.run, s), last = lastOf(answers(s)); ui.prompts([...(s.most ? [['RS', 'Read on']] : []), ['A', 'Answer', { off: wait || !a || a.does === 'off' }], ['B', 'To the last answer', { off: a && a.id === last.id }], ['Menu', 'Menu']]); });
   },
   press(run, b, s) {
-    if (/^(up|down|left|right)$/.test(b)) return false; const L = answers(s), a = L.find(q => q.id === run.focused), last = L[L.length - 1];
-    if (b === 'B') { run.focus(last.id); return true; } if (b === 'Menu') { const talk = { at: s.at, n: s.n, asked: s.asked }; if (!run.go('system', { from: 'talk', talk })) run.tell('To the menu'); return true; } if (b !== 'A' || !a || run.now - s.since < T.wait) return true;
+    if (/^(up|down|left|right)$/.test(b)) return false; const L = answers(s), a = L.find(q => q.id === run.focused), last = lastOf(L);
+    if (b === 'B') { run.focus(last.id); return true; } if (b === 'Menu') { const talk = { at: s.at, n: s.n, asked: s.asked }; if (!run.go('system', { from: 'talk', talk })) run.tell('To the menu'); return true; } if (b !== 'A' || !a || waits(run, s)) return true;
     if (a.does === 'off') { run.tell('This cannot be said now'); return true; } if (!s.asked.includes(a.key)) s.asked = [...s.asked, a.key];
     if (a.does === 'trade' && run.go('trade')) return true; if (a.does === 'trade') run.tell('He shows what he has'); if (a.does === 'bye') { if (run.live) { run.leave({ say: 'Mr. Pettibone nods and turns away' }); return true; } run.tell('The talk is over'); a.to = 'first'; }
     Object.assign(s, { at: a.to, n: s.n + 1, said: 0, since: run.now }); run.top.focus = `answer ${s.n}.0`; run.top.from = null; run.changed('line'); return true;

@@ -96,12 +96,12 @@ The first set of each scene is the game of today, the second the other way. Ever
 | `talk` | The line | 1: over the head of who speaks | 2: on one band with the answers |
 | | Answers | 3: the words alone | 4: with what they lead to, and quieter when asked already |
 | | The light | 5: by day, 6: in snow. No look, but a test of the ground under the words | |
-| `nearby` | What is near | 1: names at the things, the list when there are many | 2: always the list, with marks in the world |
+| `nearby` | What is near | 1: names at the things, the list when there are many | 2: always the list, with marks in the world; it opens at the side where it hides nobody |
 | | The list | 3: filters on LB and RB | 4: groups, LB and RB go from one to the next |
 | | The menu of a target | 5: all lines, with the reason where one cannot be chosen | 6: only what can be done, the rest in few words |
 | `system` | The menu | 1: its lines | 2: with what a line leads to |
 | | Options | 3: one value with arrows | 4: all values, and what the option does |
-| | Saves | 5: a list and the open one | 6: pictures, three in a row |
+| | Saves | 5: a list and the open one | 6: pictures, three in a row, the whole name of the chosen one above them |
 | | Typing a name | 7: letters | 8: with names that are ready |
 
 On the pages of words the original's rules hold for what can be bought (attribute and level a step asks for, what holds a step back, one point each), for what follows from an attribute, and for the lengths of a rest and its healing; names, texts, damage and prices are made up. X in `reading` shows where the original's picture would stand, with a sheet of our own.

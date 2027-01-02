@@ -7,8 +7,14 @@ const far = (s, p) => Math.hypot(p.x - s.x, (p.y - s.y) * 1.6), steps = (s, p) =
 const near = s => ALL.filter(p => far(s, p) < T.reach && !s.gone.includes(p.id)).sort((a, b) => far(s, a) - far(s, b)), about = (s, p) => (p.dead ? 'dead, ' : p.friend ? 'companion, ' : '') + count(steps(s, p), 'step');
 const grouped = ui => ui.style.list === '4', shown = (ui, s) => { const L = near(s); return grouped(ui) ? [...L].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)) : s.kind ? L.filter(p => p.kind === KINDS[s.kind][1]) : L; }, of = run => ALL.find(p => run.focused === 'near ' + p.id || run.focused === 'name ' + p.id);
 
+// The list always with its marks (2): it opens at the side where it hides nobody, and the world goes so far aside that all who are near stand beside it. Both stay while it is open.
+function room(ui, s) {
+  const w = broad(ui), L = [...near(s), s], a = Math.min(...L.map(p => p.x)), b = Math.max(...L.map(p => p.x)), edge = 960 / T.zoom, mid = (a + b) / 2 + (960 - (1824 - w) / 2) / T.zoom, left = 960 + (b + 45 - Math.min(mid, 1920 - edge)) * T.zoom > 1804 - w;
+  return { left, mid: left ? (a + b) / 2 - (960 - (1824 - w) / 2) / T.zoom : mid };
+}
+const show = (run, s, open) => { s.q0 = s.q || 0; s.open = open; if (open) s.room = null; run.changed('open'); };      // from where the world stands now, also in the middle of a move
 function draw(ui, s) {      // the world; gives back where each stands on the screen
-  const room = ui.style.names === '2', w = broad(ui), q = room ? (s.open ? ui.since('open', 220) : 1 - ui.since('open', 220)) : 0, mid = s.x + q * (960 - (1824 - w) / 2) / T.zoom, at = ui.ground([mid, s.y - 40, T.zoom]), k = T.zoom, boxes = {}, now = (ui.run.top.name !== 'page' && s.target) || (s.open && of(ui.run)) || null; s.at = at;
+  const two = ui.style.names === '2'; if (two && s.open && !s.room) s.room = room(ui, s); const q = s.q = two ? (s.q0 || 0) + ((s.open ? 1 : 0) - (s.q0 || 0)) * ui.since('open', 220) : 0, mid = s.x + (s.room ? q * (s.room.mid - s.x) : 0), at = ui.ground([mid, s.y - 40, T.zoom]), k = T.zoom, boxes = {}, now = (ui.run.top.name !== 'page' && s.target) || (s.open && of(ui.run)) || null; s.at = at;
   for (const p of [...ALL.filter(q => !s.gone.includes(q.id)), { id: 'hero', x: s.x, y: s.y, looks: 'hero', left: s.left }].sort((a, b) => a.y - b.y)) boxes[p.id] = ui.figure(p.looks, at[0] + p.x * k, at[1] + p.y * k, k * (p.looks === 'hero' || p.looks === 'man' ? .86 : .8), { left: p.left, tint: p.tint, ring: now === p });
   return boxes;
 }
@@ -26,12 +32,12 @@ function names(ui, s, boxes) {
       ui.whole(L[i].name, a, P.y + 30, b - a - r, { heavy: true }); ui.text(say, b, P.y + 30, { align: 'right', role: 'quiet' }); return;
     } s.listed = true;
   }
-  const w = broad(ui), x = 1824 - w, y = 96, g = grouped(ui), all = shown(ui, s), now = of(ui.run), gutter = g ? 148 * ui.size : 0; 
-  if (ui.style.names === '2') for (const p of L) if (p !== now) { const b = boxes[p.id], a = b.x + b.w / 2, t = b.y - 16; if (a > 40 && a < x - 20) ui.paint(c => { c.shadowColor = '#000'; c.shadowBlur = 4; c.fillStyle = ui.role('text'); c.strokeStyle = ui.role('ground'); c.lineWidth = 3; c.beginPath(); c.moveTo(a, t - 9); c.lineTo(a + 9, t); c.lineTo(a, t + 9); c.lineTo(a - 9, t); c.closePath(); c.stroke(); c.fill(); }); }
+  const w = broad(ui), side = ui.style.names === '2' && s.room && s.room.left, x = side ? 96 : 1824 - w, y = 96, [from, till] = side ? [x + w + 20, 1880] : [40, x - 20], g = grouped(ui), all = shown(ui, s), now = of(ui.run), gutter = g ? 148 * ui.size : 0;
+  if (ui.style.names === '2') for (const p of L) if (p !== now) { const b = boxes[p.id], a = b.x + b.w / 2, t = b.y - 16; if (a > from && a < till) ui.paint(c => { c.shadowColor = '#000'; c.shadowBlur = 4; c.fillStyle = ui.role('text'); c.strokeStyle = ui.role('ground'); c.lineWidth = 3; c.beginPath(); c.moveTo(a, t - 9); c.lineTo(a + 9, t); c.lineTo(a, t + 9); c.lineTo(a - 9, t); c.closePath(); c.stroke(); c.fill(); }); }
   ui.panel(x, y, w, 850); ui.text('Nearby', x + 26, y + 44, { size: M.title, heavy: true, role: 'title' }); ui.text(count(L.length, 'thing'), x + w - 26, y + 44, { align: 'right', role: 'quiet' }); let top = y + 84;
   if (!g) { ui.strip(KINDS.map(k => k[0]), s.kind, top, 'LB', 'RB', i => { s.kind = i; }, x + 14, w - 28); top += 72; } const h = y + 850 - 16 - top, at = top; ui.list('near', x + 16 + gutter, top, w - 48 - gutter, h, all.map(p => ({ id: p.id, label: p.name, draw: b => { const say = about(s, p), r = ui.wide(say, 22); full(ui, p.name, b, b.w - r - 54); ui.text(say, b.x + b.w - 18, b.y + b.h / 2, { size: 22, align: 'right', role: b.role === 'onFocus' ? b.role : 'quiet' }); } })), { empty: 'Nothing of this kind is near' });
   if (g && all.length) { const first = ui.run.lists.near ? ui.run.lists.near.top : 0, n = Math.floor((h + 8) / 68); all.forEach((p, i) => { if (i < first || i >= first + n || i > first && all[i - 1].kind === p.kind) return; const yy = at + (i - first) * 68; ui.lines(WORD[p.kind], x + 22, yy + 30 - ui.line(22) / 2, gutter - 14, { size: 22, role: 'quiet', most: 2 }); if (i > first) ui.rule(x + 22, yy - 4, gutter - 20); }); }
-  if (now && ui.style.names === '2') { const b = boxes[now.id], W = Math.ceil(ui.wide(now.name, 24, true)) + 36, X = clamp(b.x + b.w / 2 - W / 2, 40, x - 20 - W); if (X >= 40) { ui.plate(X, Math.max(40, b.y - 60 * ui.size), W, 44 * ui.size, { marked: true }); ui.text(now.name, X + W / 2, Math.max(40, b.y - 60 * ui.size) + 22 * ui.size, { heavy: true, align: 'center', role: 'bright' }); } }
+  if (now && ui.style.names === '2') { const b = boxes[now.id], W = Math.ceil(ui.wide(now.name, 24, true)) + 36, X = clamp(b.x + b.w / 2 - W / 2, from, till - W); if (X >= from) { ui.plate(X, Math.max(40, b.y - 60 * ui.size), W, 44 * ui.size, { marked: true }); ui.text(now.name, X + W / 2, Math.max(40, b.y - 60 * ui.size) + 22 * ui.size, { heavy: true, align: 'center', role: 'bright' }); } }
 }
 // A name in a row: smaller before it is cut, and in two lines where the focus is.
 function full(ui, name, b, w) {
@@ -51,7 +57,7 @@ PP.page({
   steps: [[200, 'up'], [900, 'RB'], [1600, 'RB'], [2300, 'LB'], [3200, 'X'], [4000, 'down'], [5600, 'A'], [6800, 'B'], [7050, 'B'], [7300, 'B'], [7500, { left: [1, -.3] }, 1900], [9700, 'up'], [10400, 'down'], [11000, 'down'], [11600, 'down'], [12600, 'RB'], [13400, 'RB'], [14200, 'RB'], [15000, 'X'], [16000, 'down'], [16600, 'down'], [17800, 'B'], [18300, 'B']],
   help: '<b>Up</b>: what is near; then arrows, <b>Q E LB RB</b> the next, <b>Enter A</b> does it, <b>X</b> all that can be done, <b>Esc B</b> back. Without the names: <b>I J K L</b> or the left stick walk.',
   begin: () => ({ x: 800, y: 760, left: false, open: false, listed: false, kind: 0, target: null, look: false, gone: [], boxes: {}, at: null }),
-  enter(run, word, s) { s.open = true; s.listed = false; const n = near(s)[0]; if (n) run.top.focus = null; },
+  enter(run, word, s) { s.listed = false; show(run, s, true); const n = near(s)[0]; if (n) run.top.focus = null; },
   draw(ui, s) {
     ui.layer('page', () => {
       const run = ui.run, boxes = s.boxes = draw(ui, s), b = boxes.hero; if (!s.open) ui.place('world', b.x, b.y, Math.max(48, b.w), b.h, { over: true }); else names(ui, s, boxes); if (!run.is('page')) return; const p = of(run);
@@ -62,8 +68,8 @@ PP.page({
   },
   press(run, b, s, again) {
     if (PP.boxes(run, b, s)) return true; if (run.is('target')) { if (b === 'B') { if (s.look) { s.look = false; run.top.focus = 'entry look'; } else run.close(); return true; } if (b === 'A') { choose(run, s); return true; } return !/^(up|down|left|right)$/.test(b); } if (run.layers.length > 1) return false;
-    if (!s.open) { if (b === 'up' && !again) { Object.assign(s, { open: true, listed: false, kind: 0 }); run.changed('open'); run.top.focus = null; run.top.from = null; } else if (b === 'B' || b === 'View') return false; return true; }
-    if (b === 'B') { s.open = false; run.changed('open'); return true; } const L = near(s), i = L.findIndex(q => q === of(run)), p = L[i];
+    if (!s.open) { if (b === 'up' && !again) { Object.assign(s, { listed: false, kind: 0 }); show(run, s, true); run.top.focus = null; run.top.from = null; } else if (b === 'B' || b === 'View') return false; return true; }
+    if (b === 'B') { show(run, s, false); return true; } const L = near(s), i = L.findIndex(q => q === of(run)), p = L[i];
     if (b === 'LB' || b === 'RB') { const by = b === 'RB' ? 1 : -1; if (!s.listed) { if (L.length) run.focus('name ' + L[(i + by + L.length) % L.length].id); } else if (run.choice.list === '4') { const have = ORDER.filter(k => L.some(q => q.kind === k)), at = have.indexOf(p && p.kind), to = have[(at + by + have.length) % have.length]; run.focus('near ' + L.find(q => q.kind === to).id); } else { s.kind = (s.kind + by + KINDS.length) % KINDS.length; run.changed('kind'); } return true; }
     if (b === 'A') { if (p) does(run, s, p, 'act'); return true; } if (b === 'X') { if (p) { Object.assign(s, { target: p, look: false }); run.open('target', 'entry act'); } return true; } return !/^(up|down|left|right)$/.test(b);
   },
@@ -74,7 +80,7 @@ PP.page({
 function choose(run, s) { if (s.look) return; const id = run.focused.slice(6), e = entries(s.target, steps(s, s.target)).find(q => q.id === id); if (!e) return; if (e.off) { run.tell(`${e.label}: ${e.right}`); return; } if (id === 'look') { s.look = true; return; } if (id === 'attack' && s.target.kind === 'person') { PP.ask(run, s, { title: `Attack ${s.target.name}?`, text: 'This one is no foe of yours. Whoever sees it will remember.', yes: 'Attack', no: 'Go on', act: () => { run.close(); does(run, s, s.target, 'attack'); } }); return; } run.close(); does(run, s, s.target, id); }
 // What A does goes the way of the play screen: to a page where one stands, else a word says it.
 function does(run, s, p, what) {
-  const go = what === 'act' ? p.to && [p.to, p.word] : what === 'pocket' ? ['search', { kind: 'pocket' }] : null; if (go && run.go(...go)) return; s.open = false;
+  const go = what === 'act' ? p.to && [p.to, p.word] : what === 'pocket' ? ['search', { kind: 'pocket' }] : null; if (go && run.go(...go)) return; show(run, s, false);
   if (what === 'act' && p.kind === 'thing' && !p.lever || what === 'pull') { if (what === 'act') s.gone = [...s.gone, p.id]; run.tell(what === 'act' ? `${p.name} is in your bag` : `${p.name} lies at your feet`); return; }
   run.tell(what === 'act' && p.lock !== undefined ? 'It is locked' : { act: `${act(p)}: ${p.name}`, orders: `An order for ${p.name}`, lock: 'Virgil works on the lock', lockself: 'You work on the lock', trap: 'You work on the trap', attack: p.kind === 'person' ? 'The fight has a scene of its own: Marks of a fight' : 'You strike at it', fromhere: `${act(p)}: ${p.name}`, pocket: `Your hand is in the pocket of ${p.name}` }[what]);
 }

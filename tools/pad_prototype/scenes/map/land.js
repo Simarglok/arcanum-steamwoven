@@ -26,7 +26,7 @@ const LAND = {
 const TOWN = {
   title: 'The town', art: 'town', w: 2304, h: 960, scale: 2, most: 6, edge: 'ground', ink: 'text',
   hero: [1330, 600], party: [[1302, 612]], places: [], dark: 1830,      // how far he has walked: beyond it the map is black
-  notes: [{ id: 11, x: 1550, y: 420, text: 'General Store' }, { id: 12, x: 1436, y: 772, text: 'Inn' }, { id: 13, x: 1262, y: 712, text: 'Smithy' }, { id: 14, x: 950, y: 862, text: 'Doctor' }, { id: 15, x: 1110, y: 545, text: 'The smith owes me forty coins, ask him in the evening', mine: true }]
+  notes: [{ id: 11, x: 1550, y: 420, text: 'General Store' }, { id: 12, x: 1436, y: 772, text: 'Inn' }, { id: 13, x: 1262, y: 712, text: 'Smithy' }, { id: 14, x: 950, y: 862, text: 'Doctor' }, { id: 15, x: 1110, y: 545, text: 'The smith owes me forty coins, ask in the evening', mine: true }]
 };
 
 // ---- our own pictures: a sheet with a coast, hills and a river; a village on a meadow
