@@ -6,7 +6,7 @@ const scenes = [], KIT = '../../assets/pad-kit/themes/', PROPOSED = 'library/pro
 
 // Parts that the prototype tries before the kit has them, drawn by library/lamps.py and library/instruments.py: one that the kit takes over goes from here and from `proposed/`. They come before a part of the kit with the same name.
 const proposed = ['lamp', 'bead.off', 'bead.left', 'bead.left.halo', 'bead.plan', 'bead.short', 'bead.short.halo', 'rod', 'rod.joint', 'rod.cross', 'rod.end', 'tube', 'tube.off', 'tube.halo',
-  'dial', 'dial.needle', 'scale', 'scale.pointer', 'mark.heart', 'mark.cross', 'glass', 'glass.red', 'glass.plan', 'group.fight', 'group.thief', 'group.social', 'group.tech', 'sign.plain'];
+  'mark.heart', 'mark.cross', 'glass', 'glass.red', 'glass.plan'];
 
 // What a colour is for. The names on the right are those of `themes` in colours.js; a scene asks for the role and never writes a colour of its own for these.
 const roles = {
