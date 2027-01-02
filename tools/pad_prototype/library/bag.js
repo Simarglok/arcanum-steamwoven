@@ -30,8 +30,8 @@ const rows = (t, o) => {
 // Up: the number grows. Its colour says whether that is good.
 U.arrow = function (x, y, up, role) { this.paint(c => { const k = up ? -1 : 1; c.fillStyle = this.role(role); c.beginPath(); c.moveTo(x - 7, y - 5 * k); c.lineTo(x + 7, y - 5 * k); c.lineTo(x, y + 6 * k); c.fill(); }); };
 /* box: where its plate stands. worn: the name of what is worn where it would go, or null; compare: 'columns', as the game has it, or 'change'. foot(x, y, w): what stands at the lower edge, gives back its height.
-   The picture gives way first when there is no room, then the text gets smaller. bare: without the plate of its own. */
-U.details = function (box, item, { worn = null, compare = 'columns', foot = null, bare = false, note = '' } = {}) {
+   The picture gives way first when there is no room, then the text gets smaller. bare: without the plate of its own; empty: [a name, a line] when there is no thing. */
+U.details = function (box, item, { worn = null, compare = 'columns', foot = null, bare = false, note = '', empty = null } = {}) {
   if (!bare) this.panel(box.x, box.y, box.w, box.h); const x = box.x + 24, w = box.w - 48, y0 = box.y + 14, high = box.h - 30, t = item && things[item.thing], o = worn && things[worn], size = M.row.text, count = (s, at) => { const log = PP.log, dry = this.dry; PP.log = null; this.dry = true; const h = s(x, at, w) || 0; PP.log = log; this.dry = dry; return h; };
   const draw = picture => {
     let y = y0; if (t) {
@@ -44,12 +44,23 @@ U.details = function (box, item, { worn = null, compare = 'columns', foot = null
         if (o) y = this.lines('Against ' + o.name + ', which you wear', x, y + 4, w, { size: 22, role: 'quiet' });
       } else y = say(lines(t), x, y, w);
     }
-    if (foot) { const h = count(foot, 0); foot(x, box.y + box.h - 16 - h, w); y += h + 10; } return y - y0;
+    else if (empty) { y = this.lines(empty[0], x, y, w, { size: M.title, heavy: true, role: 'title', most: 2 }) + 2; y = this.lines(empty[1], x, y, w, { role: 'quiet' }); }
+    if (foot) { const h = count(foot, 0); foot(x, box.y + box.h - 28 - h, w); y += h + 22; } return y - y0;
   };
   const fits = p => { const log = PP.log, dry = this.dry; PP.log = null; this.dry = true; const h = draw(p); PP.log = log; this.dry = dry; return h <= high; }, picture = [150, 96, 60].find(fits) || 0; this.fitted(high, () => draw(picture), .9);
 };
-// Gold, ammunition and the load, as the game's window has them.
-U.carried = function (s, x, y, w, { most = 9, role = 'quiet' } = {}) { const all = [`Gold ${s.bag.count('gold')}, arrows ${s.bag.count('arrows')}, bullets ${s.bag.count('bullets')}`, `Charges ${s.bag.count('charges')}, fuel 0`, `Total weight: ${s.bag.weight} stone`, `Encumbrance: ${s.bag.weight > 900 ? 'light' : 'none'} (900)`, 'Speed: 8', 'Damage 8, armour 10'].slice(0, most); for (const l of all) { this.text(l, x, y + 12 * this.size, { size: 22, role, w }); y += 24 * this.size; } return all.length * 24 * this.size; };
+/* The sums as the original has them: a sign and its number in a small field, in its order; a kind of which there is none is dim. Gold has room for seven digits, the others for four. Where a line is too narrow for that, charges and fuel stand in a second one. Gives back the height. */
+const SUMS = [['gold', 7], ['arrows', 4], ['bullets', 4], ['charges', 4], ['fuel', 4]], SUM = { size: 22, icon: 38, gap: 8, beside: 4, edge: 14 }, TIGHT = { size: 22, icon: 30, gap: 5, beside: 3, edge: 8 };
+U.sums = function (s, x, y, w) {
+  const z = this.size, high = Math.round(28 * z) + 8, digits = (n, S) => this.wide('0'.repeat(n), S.size, true) + S.edge, room = (L, S) => L.reduce((a, [, n]) => a + S.icon + S.beside + digits(n, S), (L.length - 1) * S.gap), S = room(SUMS, SUM) <= w ? SUM : room(SUMS, TIGHT) <= w ? TIGHT : SUM, icon = S.icon, lines = room(SUMS, S) <= w ? [SUMS] : [SUMS.slice(0, 3), SUMS.slice(3)]; let at = y;
+  for (const L of lines) { const more = Math.max(0, Math.min(40, (w - room(L, S)) / L.length)), step = lines.length > 1 && L.length < 3 ? 0 : more; let a = x; for (const [id, n] of L) { const have = s.bag.count(id), i = this.art && this.art['sums/' + id], b = a + icon + S.beside, q = digits(n, S) + step; if (i) this.paint(c => { const k = Math.min(icon / i.width, high / i.height); c.globalAlpha *= have ? 1 : .45; c.drawImage(i, a + (icon - i.width * k) / 2, at + (high - i.height * k) / 2, i.width * k, i.height * k); }); this.dress('thing', b, at, q, high); this.text(have, b + q - S.edge / 2, at + high / 2, { size: S.size, heavy: true, align: 'right', role: have ? 'text' : 'off', w: q - S.edge + 1 }); a = b + q + S.gap; } at += high + 6; }
+  return at - y - 6;
+};
+// The sums, and under them the load and the speed in one line. most: 1 for the sums alone.
+U.carried = function (s, x, y, w, { most = 2 } = {}) {
+  let h = this.sums(s, x, y, w); if (most < 2) return h; const load = `Weight ${s.bag.weight} of 900 stone, ${s.bag.weight > 900 ? 'lightly' : 'not'} encumbered`, speed = 'Speed 8', z = this.size; while (this.size > 1 && this.wide(load, 22) + this.wide(speed, 22) + 20 > w) this.size = Math.max(1, this.size - .02);
+  const m = y + h + 10 + 14 * this.size, r = this.wide(speed, 22); this.text(load, x, m, { size: 22, role: 'quiet', w: w - r - 12 }); this.text(speed, x + w, m, { size: 22, role: 'quiet', align: 'right' }); h += 10 + 28 * this.size; this.size = z; return h;
+};
 
 /* ---- a slot: the picture with the sign of its button, the name over a note. A finger on it is the button. slot: { thing, name, note, off } or null for an empty one; small: the picture alone.
    id: null where it is only to be seen or pressed by its button; else a place the focus can stand on. */

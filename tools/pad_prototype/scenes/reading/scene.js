@@ -1,4 +1,4 @@
-/* The scene `reading`: a long text, from the bag or the world. The sheet, its buttons and its steps are the game's of today (PadReadingPage): up and down three lines, one while held, left and right a page; new here: two pages side by side, and paper. Under X stands the picture the original has; here it is drawn by ourselves. The texts are made up. */
+/* The scene `reading`: a long text, from the bag, a chest, the ground or the world; closing it leads back to where the paper was. The sheet, its buttons and its steps are the game's of today (PadReadingPage): up and down three lines, one while held, left and right a page; new here: two pages side by side, and paper. Under X stands the picture the original has; here it is drawn by ourselves. The texts are made up. */
 (() => {
 'use strict';
 const PP = window.PadPrototype, M = PP.measures;
@@ -27,8 +27,8 @@ PP.page({
   id: 'reading', title: 'Reading', numbers: T, elements: [['sheet', 'The sheet'], ['ground', 'The ground']], first: 'close',
   note: 'New against the game: two pages side by side (2), and paper (4). Under X the game shows the original\u2019s picture; here a sheet of our own stands for it.',
   steps: [[2000, 'down'], [2600, 'down'], [3200, 'down'], [3800, 'up'], [4400, 'RT'], [5400, 'RT'], [6400, 'LT'], [7300, 'X'], [8600, 'X'], [9800, 'B']],
-  begin: () => ({ what: 'book', top: 0, by: 1, picture: false, lines: 1, shown: 1, bag: false }),
-  enter(run, w, s) { Object.assign(s, { what: w && TEXTS[w.thing] ? w.thing : 'book', bag: !!(w && w.bag), top: 0, width: '', picture: false, other: null }); },
+  begin: () => ({ what: 'book', top: 0, by: 1, picture: false, lines: 1, shown: 1, back: null }),
+  enter(run, w, s) { Object.assign(s, { what: w && TEXTS[w.thing] ? w.thing : 'book', back: w && w.back || null, top: 0, width: '', picture: false, other: null }); if (w && w.say) run.tell(w.say); },
   draw(ui, s) {
     const [name, text] = TEXTS[s.what], spread = s.picture || ui.style.sheet === '2', paper = s.picture || ui.style.ground === '4', G = spread ? T.two : T.one; ui.world(.55);
     ui.layer('page', () => {
@@ -47,7 +47,7 @@ PP.page({
   press(run, b, s, again) {
     const turn = by => { const to = Math.max(0, Math.min(s.last, s.top + by * s.shown)); if (to === s.top) return; s.top = to; s.by = by; run.changed('page'); }, line = { up: -1, down: 1 }[b], page = { left: -1, right: 1, LT: -1, RT: 1 }[b];
     if (line) { if (s.picture) return true; if (s.spread) { if (!again) turn(line); } else s.top = Math.max(0, Math.min(s.last, s.top + line * (again ? 1 : 3))); return true; } if (page) { if (!again) turn(page); return true; } if (b === 'X') { const { top, width, lines } = s; Object.assign(s, s.other || { top: 0, width: '', lines: 1 }, { picture: !s.picture, other: { top, width, lines } }); return true; }      // the text and the picture keep their own places
-    if (b === 'A' || b === 'B') { if (!s.bag || !run.go('bag')) run.leave(); return true; } return false;
+    if (b === 'A' || b === 'B') { if (!s.back || !run.go(s.back.page.id, { resume: s.back })) run.leave(); return true; } return false;
   }
 });
 })();

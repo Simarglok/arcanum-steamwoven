@@ -55,7 +55,7 @@ const X = PP.exchange({
 });
 
 PP.page({
-  id: 'trade', title: 'Trade', numbers: T, pictures: { shared: ['things'] }, next: X.next,
+  id: 'trade', title: 'Trade', numbers: T, pictures: { shared: ['things', 'sums'] }, next: X.next,
   elements: [['sides', 'The two sides'], ['price', 'Price'], ['compare', 'Comparison']],
   first: 'theirs w0',
   note: 'New against the game: two lists (2), both purses before and after (4), the comparison by what changes (6).',

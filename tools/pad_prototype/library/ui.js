@@ -11,7 +11,7 @@ const M = PP.measures = {
   prompt: { y: 978, height: 48, text: 22, gap: 12 }, row: { height: 60, gap: 8, text: 24, pad: 18 }, scroll: { gap: 12, width: 8 }, sign: 40, title: 34, pitch: 1.45, cell: 61, inside: 7      // inside: as far from the edge of a cell begins what is free of its frame
 };
 // Milliseconds. Calm: one change of brightness, nothing moves. Off: nothing at all. What a button does never waits for any of it.
-PP.motion = { focus: 90, open: 140, close: 90, tab: 120, calm: 60, slide: 18, hold: 450 };
+PP.motion = { focus: 90, open: 140, close: 90, tab: 120, calm: 60, slide: 18, hold: 450, nudge: 420 };
 PP.veil = 0.62;       // how dark a layer makes what lies under it, as the plates of dark glass let it through
 
 const styles = () => PP.kit.style;
@@ -142,11 +142,11 @@ class Ui {
     if (b === 'View' || b === 'Menu') this.paint(c => { const a = x + w / 2; c.strokeStyle = this.role(off ? 'off' : 'signText'); c.lineWidth = 3; c.beginPath(); if (b === 'Menu') for (const q of [-7, 0, 7]) { c.moveTo(a - 9, middle + q); c.lineTo(a + 9, middle + q); } else { c.rect(a - 10, middle - 8, 14, 11); c.moveTo(a - 4, middle + 8); c.lineTo(a + 10, middle + 8); c.lineTo(a + 10, middle - 3); } c.stroke(); });
     else { const z = this.size; this.size = 1; this.text(b, x + w / 2, middle, { size: M.prompt.text, heavy: true, role: off ? 'off' : 'signText', align: 'center' }); this.size = z; } return w;
   }
-  /* The line of prompts at the lower right: [['A', 'Use'], ['X', 'Sort', { held: 0.4 }], ['B', 'Back', { off: true }]]. A finger on one is its button. Words too long for the line get smaller, down to the size at 100 %. room: how wide the line may be. */
+  /* The line of prompts at the lower right: [['A', 'Use'], ['X', 'Sort', { held: 0.4 }], ['B', 'Back', { off: true }]]. hold: the words are what the button does when it is held; lit: 0 to 1, how bright it is for a moment, when it was pressed short where it has to be held (ui.nudged()). A finger on one is its button. Words too long for the line get smaller, down to the size at 100 %. room: how wide the line may be. */
   prompts(list, room = M.inner) {
     const P = M.prompt, z = this.size, sum = () => list.map(([b, s]) => 4 + this.signWidth(b) + 8 + this.wide(s, P.text) + 16); let w = sum(); while (this.size > 1 && w.reduce((a, b) => a + b + P.gap, -P.gap) > room) { this.size = Math.max(1, this.size - .02); w = sum(); }
     let x = M.left + M.inner - w.reduce((a, b) => a + b + P.gap, -P.gap); const from = x;
-    list.forEach(([b, s, { off = false, held = 0 } = {}], i) => { this.place('prompt ' + b, x, P.y, w[i], P.height, { aside: true, button: b }); this.dress('prompt', x, P.y, w[i], P.height); if (held > 0) this.part('prompt.held', x, P.y, Math.max(48, w[i] * clamp(held)), P.height); const q = this.sign(b, x + 4, P.y + P.height / 2, { off }); this.text(s, x + 4 + q + 8, P.y + P.height / 2, { size: P.text, role: off ? 'off' : 'text' }); x += w[i] + P.gap; });
+    list.forEach(([b, s, { off = false, held = 0, hold = false, lit = 0 } = {}], i) => { this.place('prompt ' + b + (hold ? ' held' : ''), x, P.y, w[i], P.height, { aside: true, button: b, hold }); this.dress('prompt', x, P.y, w[i], P.height); if (lit > 0) this.paint(c => { c.globalAlpha *= lit; this.part('prompt.held', x, P.y, w[i], P.height); }); if (held > 0) this.part('prompt.held', x, P.y, Math.max(48, w[i] * clamp(held)), P.height); const q = this.sign(b, x + 4, P.y + P.height / 2, { off }); this.text(s, x + 4 + q + 8, P.y + P.height / 2, { size: P.text, role: off ? 'off' : 'text' }); x += w[i] + P.gap; });
     this.size = z; return from;
   }
   // What a page tells beside the prompts for a while: run.tell(text) or ui.run.tell. Called by the library after the drawing of a scene.
@@ -160,10 +160,10 @@ class Ui {
   lamp(x, y, on = true, w = 20, h = 30) { this.paint(c => c.drawImage(this.art[this.theme + (on ? '.lamp' : '.lamp.off')], x, y, w, h)); }
   // A point of a turn, round glass of the width d. state: left, plan (what will be taken), short (what it lacks), off (spent or not there).
   bead(x, y, state = 'left', d = 24) { this.paint(c => { const A = n => this.art[this.theme + '.bead.' + n], halo = A(state + '.halo'); c.drawImage(A(state), x, y, d, d); if (halo) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= .5; c.drawImage(halo, x - d / 2, y - d / 2, 2 * d, 2 * d); c.restore(); } }); }
-  /* A thing in its cells. name stands in for its picture; picture: one of the scene's pictures. taken: in hand over cells that are taken; head: what stays free above the picture; faint: the picture of what only could lie there. */
-  thing(id, x, y, w, h, name, { count = 0, off = false, marked = false, taken = false, picture = null, head = 0, faint = false, ...more } = {}) {
+  /* A thing in its cells. name stands in for its picture; picture: one of the scene's pictures. taken: in hand over cells that are taken; head: what stays free above the picture; faint: the picture of what only could lie there; natural: the units of one pixel of the picture at its own size, which it does not exceed. */
+  thing(id, x, y, w, h, name, { count = 0, off = false, marked = false, taken = false, picture = null, head = 0, faint = false, natural = Infinity, ...more } = {}) {
     const { on, top } = this.place(id, x, y, w, h, { off, ...more }), focus = on && top, grey = off ? '.grey' : ''; this.dress('thing' + grey, x, y, w, h); if (taken) this.framed({ x, y, w, h }, 1, () => this.part('focus.taken', x, y, w, h)); else if (focus) this.focusAt(x, y, w, h, 'thing.focus' + grey); else if (on || marked) this.framed({ x, y, w, h }, 0, () => this.dress('thing.marked', x, y, w, h));
-    const i = picture && this.art[picture]; if (i) this.paint(c => { const k = Math.min((w - 8) / i.width, (h - 8 - head) / i.height); c.globalAlpha *= faint ? .3 : off ? .38 : 1; c.drawImage(i, x + (w - i.width * k) / 2, y + head + (h - head - i.height * k) / 2, i.width * k, i.height * k); }); else if (name) { const L = this.wrap(name, w - 12, 18).slice(0, Math.max(1, Math.floor(h / 24))); L.forEach((s, n) => this.text(s, x + w / 2, y + h / 2 + (n - (L.length - 1) / 2) * 22 * this.size, { size: 18, align: 'center', w: w - 8, heavy: focus, role: off ? 'off' : focus ? 'onFocus' : 'text' })); }
+    const i = picture && this.art[picture]; if (i) this.paint(c => { const k = Math.min(natural, (w - 8) / i.width, (h - 8 - head) / i.height); c.globalAlpha *= faint ? focus ? .9 : .6 : off ? .38 : 1; c.drawImage(i, x + (w - i.width * k) / 2, y + head + (h - head - i.height * k) / 2, i.width * k, i.height * k); }); else if (name) { const L = this.wrap(name, w - 12, 18).slice(0, Math.max(1, Math.floor(h / 24))); L.forEach((s, n) => this.text(s, x + w / 2, y + h / 2 + (n - (L.length - 1) / 2) * 22 * this.size, { size: 18, align: 'center', w: w - 8, heavy: focus, role: off ? 'off' : focus ? 'onFocus' : 'text' })); }
     if (count > 1) this.count(count, x, y, w, h, { off }); return focus;
   }
   // How many there are, at the lower right of a cell or a slot: inside the inner edge of the frame, also of that of the focus. It gets smaller where the cell is too narrow for it.
@@ -191,6 +191,8 @@ class Ui {
   }
   // Draws in the largest size of the text, from the chosen one down to `least`, in which it is no higher than `h`. draw gives back its height; so does this.
   fitted(h, draw, least = 1) { const z = this.size, dry = this.dry, log = PP.log, places = this.places; this.dry = true; PP.log = null; this.places = []; while (draw() > h && this.size > least) this.size = Math.max(least, this.size - .05); this.dry = dry; PP.log = log; this.places = places; const used = draw(); this.size = z; return used; }
+  // For a moment after run.changed('nudge'): a button that wants to be held was only pressed. Calm and Off light up evenly.
+  nudged() { const t = this.run.changes.nudge, q = t === undefined ? 1 : (this.now - t) / PP.motion.nudge; return q >= 1 ? 0 : this.choice.motion === 'full' ? 1 - q * q : .8; }
   // 0 to 1 while the button is held down.
   held(button) { const t = this.run.down[button]; return t === undefined || this.run.home[button] !== this.run.top ? 0 : clamp((this.now - t) / PP.motion.hold); }
 }

@@ -28,13 +28,21 @@ function slots(ui, s) {
 function drawLast(ui, x, y, h, b, slot) { const keep = ui.places; ui.places = []; ui.slot(null, x, y, b, slot, { h }); ui.places = keep; }
 
 // The name, what A does, and the lines the game tells of it. Over the target, or in its one place below.
-function target(ui, s, id) {
+function target(ui, s, id) {      // gives back where it stands
   const p = people[id], word = s.fights && p.living ? 'Attack' : p.act, size = 24, [px, py, k] = place(s, p.x, p.y), z = ui.size, row = Math.max(48, 24 * z + 16), pitch = 34 * z;
-  const act = ui.signWidth('A') + 24 + ui.wide(word, 22), name = ui.wide(p.name, size, true) + 32, inner = Math.max(...p.lines.map(([a, b]) => ui.wide(a, 22) + (b ? ui.wide(b, 22) + 24 : 0))) + 28; let W = Math.max(name + act + 8, inner), H = row + 8 + p.lines.length * pitch + 12, x, y;
-  if (ui.style.target === '4') { const left = LEFT + 280 * z + 20, room = T.right - 2 * T.column - 276 - 20 - left; W = Math.min(room, Math.max(W, 420)); x = ui.style.slots === '2' ? 960 - W / 2 : left + (room - W) / 2; if (x < left) x = left; H = row + p.lines.length * pitch + 22; y = T.low - H; ui.plate(x, y, W, H); ui.text(p.name, x + 16, y + 8 + row / 2, { size, heavy: true, w: W - act - 32 }); ui.sign('A', x + W - act, y + 8 + row / 2); ui.text(word, x + W - 14, y + 8 + row / 2, { size: 22, align: 'right' }); ui.rule(x + 14, y + row + 8, W - 28); y += row + 10; }
-  else { x = clamp(px - W / 2, LEFT, T.right - W); y = py - p.h * k - 22 - H; y = Math.max(60, y); if (y < 60 + 4 * (22 * z + 20)) x = Math.max(LEFT + Math.min(470 * z, 700) + 8, Math.min(x, T.right - 400 * z - W - 8));      // beside the clock and the messages, not over them
-     const head = x + (W - name - act - 8) / 2; ui.plate(head, y, name, row); ui.text(p.name, head + name / 2, y + row / 2, { size, heavy: true, align: 'center' }); ui.plate(head + name + 8, y, act, row); ui.sign('A', head + name + 14, y + row / 2); ui.text(word, head + name + act - 4, y + row / 2, { size: 22, align: 'right' }); x += (W - inner) / 2; W = inner; y += row + 8; ui.plate(x, y, W, p.lines.length * pitch + 12); y += 6; }
+  const reads = p.paper ? 'Hold: take and read' : '', more = reads ? 48 : 0, act = ui.signWidth('A') + 24 + ui.wide(word, 22), name = ui.wide(p.name, size, true) + 32, inner = Math.max(...p.lines.map(([a, b]) => ui.wide(a, 22) + (b ? ui.wide(b, 22) + 24 : 0)), reads ? ui.signWidth('A') + 10 + ui.wide(reads, 22) : 0) + 28; let W = Math.max(name + act + 8, inner), H = row + 8 + p.lines.length * pitch + 12 + more, x, y, top;
+  if (ui.style.target === '4') { const left = LEFT + 280 * z + 20, room = T.right - 2 * T.column - 276 - 20 - left; W = Math.min(room, Math.max(W, 420)); x = ui.style.slots === '2' ? 960 - W / 2 : left + (room - W) / 2; if (x < left) x = left; H = row + p.lines.length * pitch + 22 + more; top = y = T.low - H; ui.plate(x, y, W, H); ui.text(p.name, x + 16, y + 8 + row / 2, { size, heavy: true, w: W - act - 32 }); ui.sign('A', x + W - act, y + 8 + row / 2); ui.text(word, x + W - 14, y + 8 + row / 2, { size: 22, align: 'right' }); ui.rule(x + 14, y + row + 8, W - 28); y += row + 10; }
+  else { x = clamp(px - W / 2, LEFT, T.right - W); y = py - p.h * k - 22 - H; y = Math.max(60, y); if (y < 60 + 4 * (22 * z + 20)) x = Math.max(LEFT + Math.min(470 * z, 700) + 8, Math.min(x, T.right - 400 * z - W - 8)); top = y;      // beside the clock and the messages, not over them
+     const head = x + (W - name - act - 8) / 2; ui.plate(head, y, name, row); ui.text(p.name, head + name / 2, y + row / 2, { size, heavy: true, align: 'center' }); ui.plate(head + name + 8, y, act, row); ui.sign('A', head + name + 14, y + row / 2); ui.text(word, head + name + act - 4, y + row / 2, { size: 22, align: 'right' }); x += (W - inner) / 2; W = inner; y += row + 8; ui.plate(x, y, W, p.lines.length * pitch + 12 + more); y += 6; }
   p.lines.forEach(([a, b], i) => { ui.text(a, x + 14, y + pitch * (i + .5), { size: 22, role: 'quiet' }); if (b) ui.text(b, x + W - 14, y + pitch * (i + .5), { size: 22, align: 'right' }); });
+  if (reads) { const m = y + pitch * p.lines.length + more / 2 - 2; if (ui.held('A') > 0) ui.part('held', x + 6, m - 23, Math.max(30, (W - 12) * ui.held('A')), 46); ui.sign('A', x + 10, m); ui.text(reads, x + 10 + ui.signWidth('A') + 10, m, { size: 22 }); }
+}
+/* A paper that came in a talk or from a script: its name and the button that reads it, for a while. It looks for a free place beside everything in `taken`, [x, y, w, h] each, the nearest to its own; it stays where it is as long as that is free, and is not shown while there is none. */
+function given(ui, s, taken) {
+  const G = T.given, now = ui.run.now, z = ui.size; if (!s.given || now >= s.given.until) return; const name = PP.things[s.given.thing].name, say = 'Hold: read', W = Math.ceil(Math.max(ui.wide(name, 24, true), ui.wide('You received a paper', 22), ui.signWidth('Menu') + 10 + ui.wide(say, 22))) + 32, H = Math.round(70 * z) + 58, clear = (x, y, space) => x >= M.left && x + W <= T.right && y >= G.from && y + H <= G.to && taken.every(([a, b, w, h]) => x + W + space <= a || a + w + space <= x || y + H + space <= b || b + h + space <= y);
+  let at = s.given.at; if (!at || !clear(...at, 2)) { at = null; let low = Infinity; for (let y = G.from; y + H <= G.to; y += G.step) for (let x = G.x - W / 2 - 40 * G.step; x + W <= T.right; x += G.step) { const d = Math.hypot(x + W / 2 - G.x, (y - G.y) * 1.5); if (d < low && clear(x, y, G.space)) { low = d; at = [x, y]; } } s.given.at = at; } if (!at) return;
+  const [x, y] = at, left = s.given.until - now, old = G.ms - left, q = ui.choice.motion === 'off' ? 1 : Math.min(1, old / PP.motion.open + .5, left / PP.motion.close); ui.place('given', x, y, W, H, { aside: true, button: 'Menu', hold: true });
+  const c = ui.c; if (!ui.dry) { c.save(); c.globalAlpha *= q; } ui.plate(x, y, W, H); if (ui.held('Menu') > 0) ui.part('held', x, y, Math.max(30, W * ui.held('Menu')), H); ui.text('You received a paper', x + 16, y + 8 + 16 * z, { size: 22, role: 'quiet' }); ui.text(name, x + 16, y + 10 + 48 * z, { size: 24, heavy: true }); ui.sign('Menu', x + 14, y + H - 28); ui.text(say, x + 14 + ui.signWidth('Menu') + 10, y + H - 28, { size: 22 }); if (!ui.dry) c.restore();
 }
 // Ten lamps and the thin line below them, as the marks of a fight have them; here they only stand.
 function strip(ui, s) {
@@ -43,5 +51,5 @@ function strip(ui, s) {
     c.fillStyle = ui.role('ground'); c.fillRect(S.lineX, S.lineY - 4, S.lineWidth, 7); c.fillStyle = ui.role('line'); c.fillRect(S.lineX, S.lineY - 2, S.lineWidth * line, 3.4);
   });
 }
-window.PlayHud = { values, signs, slots, target, strip, BUTTONS };
+window.PlayHud = { values, signs, slots, target, given, strip, BUTTONS };
 })();

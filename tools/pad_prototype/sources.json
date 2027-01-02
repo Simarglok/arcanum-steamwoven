@@ -26,5 +26,17 @@
   "map": {
     "from": "ARC-GPAD-7086/prototype/maps",
     "names": ["land", "town"]
+  },
+  "worn": {
+    "from": "ARC-GPAD-7114/prototype/worn",
+    "names": ["hammer", "sword", "dagger", "fine-dagger", "staff", "pistol", "rifle", "bow", "suit", "leather"]
+  },
+  "places": {
+    "from": "ARC-GPAD-7114/prototype/places",
+    "names": ["head", "neck", "hands", "ring", "ring2", "weapon", "armour", "shield", "feet"]
+  },
+  "sums": {
+    "from": "ARC-GPAD-7114/prototype/sums",
+    "names": ["gold", "arrows", "bullets", "charges", "fuel"]
   }
 }

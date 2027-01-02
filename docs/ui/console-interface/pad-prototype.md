@@ -48,12 +48,12 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 | `ui.js` | The elements in the measures of the game: `page`, `world`, `panel`, `plate`, `row`, `list`, `tabs`, `parts`, `prompts`, `sign`, `bar`, `lamp`, `bead`, `thing`, `grid`, `scroll`, `divider`, `text`, `lines`, `layer`, `full` (a name in a row, in two lines where the focus is) |
 | `pages.js` | The focus and its way from place to place, layers, held buttons, the finger, the sticks, the example, the eight pages on LB and RB |
 | `things.js` | Some forty things with their cells, prices and numbers (made up), `PP.Bag` (10 x 12 cells), `PP.walk` (the way of the focus from thing to thing, the game's `PadWalk`), and the pictures `things/...` and `world/...` that several scenes show |
-| `bag.js` | `cells`, `details` (the panel of a thing with the comparison), `thingRow`, `slot`, `carried`, and the boxes over a page: `PP.more`, `PP.ask`, `PP.amount`, drawn by `ui.boxes(s)`, handled by `PP.boxes` |
+| `bag.js` | `cells`, `details` (the panel of a thing with the comparison), `thingRow`, `slot`, `sums` (gold, ammunition, charges and fuel as signs with numbers), `carried` (the sums with the load and the speed), and the boxes over a page: `PP.more`, `PP.ask`, `PP.amount`, drawn by `ui.boxes(s)`, handled by `PP.boxes` |
 | `exchange.js` | `PP.exchange`: the screen on which things change hands. Trade and search are it with other words |
 | `sheet.js` | For pages of words and numbers: `facts` (a name and its value in a row), `becomes` (now and then), `steps` (a skill, craft or college as bars), `story` (the panel of what is open, with words that fit), `heading`, `paper`, `image`; the sixteen colleges, the eight crafts and their signs; `PP.put` with `ui.putBox(s)` and `PP.putting` (a spell or a skill on one of the ten buttons, as the bag has it for things); the pictures `signs/...`, `drawings/...`, `faces/...` |
 | `world.js` | The world behind a page (`ui.ground`, the picture alone; the play screen's piece of it with its people is `PP.ground`), the people and things that stand in it (`figure`, drawn by us) and words with an edge, for a map (`inked`) on a soft shade of its ground (`shade`) |
 | `typing.js` | The keyboard of the pad: `PP.type` opens it, `ui.typing(s)` draws it, `PP.typed` and `PP.typedHeld` are its hands |
-| `ground.js` | `PP.ground`: the piece of the world with the hero, the chest, the trader and the body, drawn for the play screen and behind the window of search |
+| `ground.js` | `PP.ground`: the piece of the world with the hero, the chest, the trader, the body and papers, drawn for the play screen and behind the window of search |
 | `page.js` | The list at the left, the line of choice, the time line, keys and pad |
 | `kit.data.js` | How the parts of the kit stretch and which a kind has: made from `assets/pad-kit` by the command, never by hand. When the kit changes, run the command and commit it |
 
@@ -108,6 +108,17 @@ The first set of each scene is the game of today, the second the other way. Ever
 On the pages of words the original's rules hold for what can be bought (attribute and level a step asks for, what holds a step back, one point each), for what follows from an attribute, and for the lengths of a rest and its healing; names, texts, damage and prices are made up. X in `reading` shows where the original's picture would stand, with a sheet of our own.
 
 Not in the game today and only tried here: dividing a pile inside the bag, and everything under "the other way"; each scene says so above its list. Each scene begins anew, so what was bought is not in the bag of the next one; the fight has its own scene, and a throw or a spell from a slot only says that it would ask for a target.
+
+### Round 8: a paper, what is used up, the body ([#7114](https://github.com/Simarglok/arcanum-steamwoven/issues/7114))
+
+The owner's remarks of 2027-01-02. In both sets of every scene, not in the game yet.
+
+- **A held on a paper reads it**, wherever it lies: on the ground (`play`), among the names (`nearby`), in a chest, on a body or in a pocket (`search`). A let go takes it. It is taken by the rules of the game first; when that is refused nothing opens and the reason is told. B closes the sheet and leads back to where the paper was, with the state and the focus of that page (`run.read(thing, say)` and `run.resume`). In the bag A reads at the press, as today. In trade nothing is read.
+- **More is on View held**, on everything in the focus and in all these scenes. On the play screen X, Y, RB and RT are slots, LT, LB and both pressed sticks have their work, and a held B would drop the target first; View held is the only hold that is free in all of them. So View opens the bag, or closes it, when it is let go, as long as something is in the focus. X stays More in the lists, and A held stays More on the play screen for what is no paper.
+- **A paper just received** has a plate for 9 s that names it; Menu held reads it, and Menu let go opens the menu. The plate looks for the free place nearest to the middle at the top, clear of the hero, of everybody who can be chosen, of the target's plate and of the HUD. Mr. Pettibone's menu hands one over.
+- **What is used up is used by A held** in the bag (potion, food, salve, bandages, scroll, grenade): `PP.spent`. Pressed short it uses nothing, and the prompt lights up once. In More the line acts at once, and the slots of the play screen stay on the press. In the game the option Pad Holds (Toggle) holds for all of these, as for every held row.
+- **The body** has the places of the original's window in cells as large as those of the bag. What is worn stands at its own size; arms and armour have the original's worn picture (the set `paper` of [item-pictures.tsv](../item-pictures.tsv)), the rest has none of its own. Where nothing is worn lies a dim shape, and the panel tells the name of the place. Those shapes are of the HD interface and come from the archive only: the kit gets its own, as the parts `place.head`, `place.neck`, `place.hands`, `place.ring`, `place.ring2`, `place.weapon`, `place.armour`, `place.shield` and `place.feet`.
+- **The sums** are the original's signs with their number, in its order; a kind of which there is none is dim. Gold has room for seven digits. They are the same in the bag, in trade and in searching.
 
 ### Where the game has each number
 
@@ -174,6 +185,7 @@ PadPrototype.page({
 - **Held buttons.** `hold` comes only in the layer in which the button was pressed, `release` only after a `press`. When the page loses the hand (another window, the example, a pad that goes, another scene) what is held is forgotten without either; only LT, which shifts the buttons while it is held, is let go as after a hold.
 - **Layers.** `run.open('sure', 'no')` opens a layer with the focus on `no`, `run.close()` leaves it; each keeps its focus. Opening and leaving move by themselves; no button waits for it.
 - **Words.** Give `text`, `row` and `lines` the width they have. `ui.size` is the chosen size of the text and `ui.line()` the height of a line: what stands under several lines asks `lines` where they end.
+- **Drawing over the neighbours.** The frame of the focus reaches 9 units beyond its element. `ui.focusAt` and `ui.framed` draw that part when the rest of the layer is done; what has to lie over it as well (the sign on a slot) goes through `ui.over(rank, draw)`. Pictures of the kit are laid by `PP.lay` on whole pixels of the canvas, as the game does it; Safari shows a seam otherwise.
 - `run.tell('...')` says something beside the prompts, `run.changed('name')` with `ui.since('name')` starts a short movement of the scene's own, `PadPrototype.visit('bag')` goes to another scene and is false when there is none yet.
 - **Another way of the focus** is `next(places, from, dir, again, run)` of the scene: it gives back a place or null. `press` hears as its last word whether a direction is held.
 - **From scene to scene.** `run.go('search', { kind: 'body' })` opens one with a word for its `enter(run, word, state)`; `run.leave({ say })` goes back to the play screen and tells it something. The page that was left fades over the new one, which has the hand at once. `tells: true`: the scene shows `run.said` itself.
@@ -206,7 +218,7 @@ A longer line makes the shorter ones of this scene unreadable: name the line of 
 
 ```sh
 node tools/pad_prototype/check.mjs                                                   # all, about ten seconds
-node tools/pad_prototype/check.mjs --only styles                                     # kit, library, styles, first, plates, pages, things, sheets, ways, choice or hands
+node tools/pad_prototype/check.mjs --only styles                                     # kit, library, styles, first, plates, pages, things, sheets, ways, choice, hands, frames or papers
 node tools/pad_prototype/check.mjs --only styles,pages --scene rest,fate            # the same of some scenes alone
 node tools/pad_prototype/check.mjs --art --pictures FOLDER --at 7400 '#menu:wood.full.1.3'    # pictures of choices at moments; never into git
 node tools/pad_prototype/check.mjs --pace                                            # frames a second, by hand on a quiet machine
@@ -227,5 +239,7 @@ They need Node 22 or later and Chrome or Edge, no package, and draw with the sim
 | `choice` | Every set and lines of older rounds come back the same from the address; a wrong line is refused; a line of another scene opens it |
 | `hands` | Keys, a simulated pad, the mouse, 3,000 frames by chance |
 | all | No error in the console and no call to the network |
+| `frames` | A part of one even colour at broken sizes shows no other colour where its pieces meet, and every piece lies on whole pixels; the frame of the focus lies whole over its neighbours; a count stays inside the frame of its cell at every size of the text; words on the light ground of the focus are dark |
+| `papers` | A held takes and reads in `play`, `nearby` and `search`, B leads back with the focus and the choice kept, a refusal opens nothing, View held is More in all of them; the plate of a paper just received covers nothing in 800 pictures and goes by itself; what is used up wants A held; every place of the page is reached from every other |
 
 Not held by them: how the motion feels, and a real pad. That is what the page is for.

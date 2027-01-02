@@ -38,6 +38,10 @@ class Run {
   changed(name) { this.changes[name] = this.now; }
   tell(text) { this.said = { text, until: this.now + 5000 }; }
   leave(word) { if (!this.live || !this.go('play', word)) this.tell(word && word.say || 'Back to the world'); }
+  // Opens the sheet of a paper. Who reads on comes back to this going of the page as it stands: its state, its layer and its focus. say: what the sheet tells first. In the example nothing opens; it is told.
+  read(thing, say = '') { const name = PP.things[thing].name; this.look(); if (!this.go('reading', { thing, say, back: this })) this.tell(say ? `${say}, and you read it` : `You read ${name}`); }
+  // Takes up where the other going of the same page was left.
+  resume(old, now) { Object.assign(this, { now, state: old.state, lists: old.lists, changes: {}, down: {}, done: {}, home: {}, left: null, said: null, places: old.places, layers: [{ ...old.layers[0], since: -1e9, from: null }] }); }
   // To another scene, with a word for its enter(run, word, state). false: there is none yet, or this is the example.
   go(scene, word) { return this.live && PP.visit(scene, undefined, word); }
   turn(i) { const p = PP.pages[i]; if (p.scene === this.page.id) return; if (!this.live) this.tell('To ' + p.title); else if (!PP.visit(p.scene)) this.tell(p.title + ' has no scene yet'); }
@@ -70,7 +74,7 @@ class Run {
   // A finger or the mouse. Gives back whether something lies there.
   under(x, y) { return [...this.places].reverse().find(p => p.layer === this.top.name && !p.hidden && x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h) || null; }
   point(x, y, now) { this.now = now; this.look(); const p = this.under(x, y); if (p && !p.aside && p.id !== this.focused) { this.focus(p.id); this.look(); } return p; }
-  touch(x, y, now) { const p = this.point(x, y, now); if (!p) { if (this.page.touch) { this.page.touch(this, x, y, this.state); this.look(); } return; } if (p.button) { this.press(p.button, now); this.release(p.button, now); } else if (p.aside) { if (p.press) p.press(); this.look(); } else { this.press('A', now); this.release('A', now); } }
+  touch(x, y, now) { const p = this.point(x, y, now); if (!p) { if (this.page.touch) { this.page.touch(this, x, y, this.state); this.look(); } return; } if (p.button) { this.press(p.button, now); if (p.hold && this.home[p.button] === this.top && this.page.hold) { this.done[p.button] = true; this.page.hold(this, p.button, this.state); this.look(); } this.release(p.button, now); } else if (p.aside) { if (p.press) p.press(); this.look(); } else { this.press('A', now); this.release('A', now); } }
 
   paint(stage, now, choice) {
     this.now = now; if (this.choice !== choice) { const other = JSON.stringify(this.choice) !== JSON.stringify(choice); this.choice = choice; if (other) this.look(); }
@@ -106,7 +110,7 @@ PP.page = page => PP.add({
       example: (stage, t, choice) => example.frame(stage, t, choice),
       free: {
         repeat: PP.repeat, help: page.help || 'Mouse, arrows or left stick: the focus; I J K L or right stick. <b>Enter A</b>, <b>Esc B</b>, <b>X</b>, <b>T Y</b>, <b>Q E LB RB</b>, <b>W S LT RT</b>, <b>V View</b>, <b>M Menu</b>, <b>Z R</b> the sticks pressed, <b>F</b> full screen.',
-        start: (now, choice, word) => { if (!run.state) run.begin(now, choice); else if (run.layers.length === 1) run.top.opened = now; if (page.enter && word !== undefined) { run.now = now; page.enter(run, word, run.state); run.look(); } },      // a page that is opened again opens anew; word: what the scene before said to it
+        start: (now, choice, word) => { if (!run.state) run.begin(now, choice); else if (run.layers.length === 1) run.top.opened = now; if (word && word.resume) { run.resume(word.resume, now); run.choice = choice; run.look(); } else if (page.enter && word !== undefined) { run.now = now; page.enter(run, word, run.state); run.look(); } },      // a page that is opened again opens anew; word: what the scene before said to it
         update: (now, sticks, ms) => run.update(now, sticks, ms),
         frame: (stage, now, choice) => run.paint(stage, now, choice),
         step: ([dx, dy], now, again) => run.press(dy ? (dy > 0 ? 'down' : 'up') : dx > 0 ? 'right' : 'left', now, again), drop: () => run.drop(),
