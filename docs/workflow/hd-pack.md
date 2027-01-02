@@ -476,8 +476,8 @@ venv; the tests are `tools.hd_pack.test_small_form`, on the Mac only, because th
   lost, the next build makes it again.
 - **`--status`** compares with the installed PNG pack: the small form of a pack is a function of it. When the times differ it computes what the form would hold from `pictures.json`, without
   encoding; when a picture was never encoded it says that it is not known. An archive of the other form of the same HD is named so.
-- **Publishing it waits** for the owner's look at the comparison and for a released build that reads version 2 on the owner's second device. Then the coordinator adds `"form": "small"` to
-  `local/hd-archive/targets.json`; until then every `--publish` puts the PNG archive there as before.
+- **Published since 2027-01-02.** The owner looked at all four sheets of the comparison (schematics, world map, window backdrops, menu and start-up pictures) and answered «1» to each: keep the
+  compression and publish. The key `"form": "small"` stands in `local/hd-archive/targets.json`, so `--publish` puts the small form there; `--form png` gives the PNG archive.
 
 Measured 2027-01-02 on the owner's Mac, busy with other work: 1.56 GB and 58,275 files instead of 2.81 GB and 69,252; 211 pictures lossy, 6 large ones over the limit and lossless; 323 s the
 first time, 7 s when nothing changed, 21 s with the writing of the archive.
