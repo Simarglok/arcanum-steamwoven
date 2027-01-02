@@ -80,7 +80,7 @@ public sealed record StickTuning(int Deadzone = StickTuning.Middle, int Sensitiv
 
 /// <summary>The player's switches for playing with a pad (concept §0.6, §0.7). They belong to the player's settings, not to a save, and act only with
 /// the gamepad interface.</summary>
-/// <param name="PauseRealTime">An open radial, target pick or window stops real time (<see cref="PadPauseRules"/>).</param>
+/// <param name="PauseRealTime">An open radial, target pick or window, but no talk, stops real time (<see cref="PadPauseRules"/>).</param>
 public sealed record PadPreferences(bool PauseRealTime = true, PadHoldMode Holds = PadHoldMode.Hold)
 {
     public static PadPreferences Default { get; } = new();

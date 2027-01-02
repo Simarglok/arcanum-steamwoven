@@ -201,7 +201,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     void IPadWorldHost.Prowl() => UseSkillPane(SkillBarButton.Prowling);
     void IPadWorldHost.CentreView() { if (OrderInputOpen && _areaSession?.QueryHero() is not null) CentreGameViewOnHolder(); }
     void IPadWorldHost.NextZoom() { if (_camera is { } camera && ViewerPadWorld.NextZoom(camera, WorldViewport, SteamwovenWorldZoomActive ? SteamwovenWorldScale() : null) is { } zoom) SetPreferredWorldZoom(zoom); }
-    PadPauseSurface IViewerPadPort.PauseSurfaces => AreaPadPause.Surfaces(_interfaceWindows.Stack.Current, AnyWindowOpen || MainMenuOpen || FateOpen,
+    PadPauseSurface IViewerPadPort.PauseSurfaces => AreaPadPause.Surfaces(_interfaceWindows.Stack.Current, AnyWindowOpen, MainMenuOpen || FateOpen,
         worldGoesOn: _restFlow?.Run is { Pending: true } || WorldMapTravelling || HeroDeathCovering || _spellTargeting is not null && CastPlays,
         thingInHand: _pad._choice.Throws);
     bool IViewerPadPort.InTurnBasedRound => InTurnBasedRound;

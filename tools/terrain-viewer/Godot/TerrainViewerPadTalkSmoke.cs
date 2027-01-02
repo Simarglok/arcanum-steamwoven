@@ -41,6 +41,7 @@ public partial class ViewerToolsApp
                 var conversation = _conversationPanel!.Conversation;
                 require(ConversationOpen && conversation is { Phase: DialogConversationPhase.AwaitingSelection }, $"{look}: the talk opened: {_conversationNotice}");
                 RequirePadTalk(look, require);
+                require(!PadPauseHeld && !WorldPause, $"{look}: the world goes on while the talk is open: {StackText()}");
                 await mouse();
                 require(!drawn() && _conversationPanel._band.Visible && PadBubble(bubbles), $"{look}: with the mouse the original's band and bubble stand there");
                 var unanswered = conversation!.Turn;
@@ -52,6 +53,7 @@ public partial class ViewerToolsApp
                 await RequireLineStillAsync(look, require, frames, mouse, press);
                 OpenMainMenu(MainMenuTexts(_arguments ?? _launchArguments!), AreaMenuWindow.InPlayLimited); await frames(2);
                 require(MainMenuOpen && _pad.Layers.Top is PadMenuPage && _conversationPanel._band.Visible && PadBubble(bubbles), $"{look}: behind the game menu the talk stands in the original's picture");
+                require(PadPauseHeld && WorldPause, $"{look}: the menu over the talk stops the world");
                 await press(JoyButton.B);
                 require(!MainMenuOpen, $"{look}: B closed the menu: {StackText()}");
                 RequirePadTalk(look + ", after the menu", require);

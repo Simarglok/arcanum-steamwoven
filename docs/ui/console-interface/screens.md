@@ -14,7 +14,7 @@ to move a row. All reasons are our conclusions [O]; where one rests on another g
 
 - **One frame.** LB and RB change the screen, B goes one step back, the prompts stand in one place, the focus is remembered.
 - **One window at a time** is a rule of the [mode stack](../../architecture/interface-modes.md): only a target choice, the quantity box and an order to a follower lie over another. The frame changes the window; it does not open two.
-- **Time.** By the original's rule only the game menu with its save and load lists stops time ([clocks §3.4](../../architecture/clocks-frame.md)); every other window lets the world run. With the pad's interface the option Pad Pause stops it under windows, wheels and target choices
+- **Time.** By the original's rule only the game menu with its save and load lists stops time ([clocks §3.4](../../architecture/clocks-frame.md)); every other window lets the world run. With the pad's interface the option Pad Pause stops it under windows, wheels and target choices, but not under a talk
   ([#1375](https://github.com/Simarglok/arcanum-steamwoven/issues/1375)). A round of turn-based combat stops the game's time by itself.
 - **Text.** At 1920 × 1080 the usual font of the kept windows has a nominal 21.6 px; the exceptions are named in the row ([rules](rules.md#text)).
 - **Both rule modes, HD on and off.** The pad's screens show the state and send the same commands. Where a rule differs by mode the rule answers, not the screen ([rule modes](../../world/rule-modes.md)).
