@@ -547,7 +547,10 @@ public static class PadPicture
         var (line, size) = (PromptLine, PromptText * look.Text);
         var width = Math.Min(NoticeWidth * look.Text, free - from);
         if (width < 4 * Padding) return;
-        var lines = Lines(text, width - 2 * Padding, size, false, NoticeLines(look), measure);
+        IReadOnlyList<string> Cut() => Lines(text, width - 2 * Padding, size, false, NoticeLines(look), measure);
+        var lines = Cut();
+        // Beside many prompts a long message has its whole text before the full size.
+        while (size > PromptText && lines[^1].EndsWith('…') && !text.EndsWith('…')) { size = Math.Max(PromptText, size - 1); lines = Cut(); }
         var pitch = size * LinePitch;
         var height = line.Height + (lines.Count - 1) * pitch;
         var box = new PadBox(from, line.Bottom - raise - height, lines.Max(part => measure(part, size, false)) + 2 * Padding, height);
