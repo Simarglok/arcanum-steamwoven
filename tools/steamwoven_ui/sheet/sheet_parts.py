@@ -89,7 +89,7 @@ PARTS: tuple[SolidPart, ...] = (
               "the name and info box: the figured brass frame with its curls and the black field, cut from the old HD frame (ARC-UI-3321)"),
     SolidPart("fixture.sheet_derived_box", 10, 270, 488, 128, (200, 330), (),
               "the derived-stats and resistance box: the figured brass frame with its curls, the black field and the divider, cut from the old HD frame (ARC-UI-3321)"),
-    SolidPart("fixture.stat_oval", 167, 105, 80, 44, (207, 127), (),
+    SolidPart("fixture.stat_oval", 167, 105, 80, 45, (207, 127), (),
               "the brass oval round a stat number with its two sockets and the dark green pit, drawn eight times; made by sheet_sockets.py (ARC-UI-5989)", OVAL_SOCKETS),
     SolidPart("fixture.align_dial", 3, 128, 109, 111, (56, 190), ((28, 146, 90, 170),),
               "the alignment dial: brass bezel, paper face with its ticks and the two end glyphs, the hub with its screw, the brass lower plate, the number pit; no needle, no E&G (ARC-UI-3321)"),
@@ -97,7 +97,7 @@ PARTS: tuple[SolidPart, ...] = (
               "the health disc: brass ring with two sockets, dark green pit, the red heart; made by sheet_sockets.py (ARC-UI-5989)", HEALTH_SOCKETS),
     SolidPart("fixture.fatigue_disc", 405, 192, 87, 67, (448, 225), (),
               "the fatigue disc: brass ring with two sockets, dark green pit, the blue cross; made by sheet_sockets.py (ARC-UI-5989)", FATIGUE_SOCKETS),
-    SolidPart("fixture.mt_ruler", 740, 60, 60, 332, (770, 223), (),
+    SolidPart("fixture.mt_ruler", 740, 60, 60, 335, (770, 223), (),
               "the magic-technology ruler: parchment strip with its ticks and the divisions 75 50 25 0 25 50 75, the magic sign, the technology gear, the two number caps (ARC-UI-3321)"),
 )
 BY_ID = {part.ident: part for part in PARTS}
@@ -112,7 +112,7 @@ PART_SHADOWS: dict[str, tuple[float, float, float, float]] = {
     "fixture.health_disc": (2.8, 2.3, 0.9, 0.70), "fixture.fatigue_disc": (2.8, 2.3, 0.9, 0.70), "fixture.stat_oval": (1.5, 2.5, 1.25, 0.93), "fixture.mt_ruler": (1.9, 1.7, 0.4, 0.9),
     "fixture.sheet_name_box": (0.8, 3.8, 1.3, 0.24), "fixture.sheet_derived_box": (2.5, 2.95, 1.9, 0.72),
 }
-STUDS = ((28.5, 56.0), (185.0, 57.0), (28.5, 1133.0), (184.5, 1133.0))  # the ruler's studs in its master, px
+STUDS = ((28.5, 56.0), (185.0, 57.0), (28.5, 1134.0), (184.5, 1134.0))  # the ruler's studs in its master, px
 STUD_RADIUS = 11.5
 # The health disc's ring held a dark brown piece on its upper right edge, too warm for the rule above: above y (px) the part ends at the ring's own circle (centre and radius fitted to its brass edge, px).
 UPPER_ARC: dict[str, tuple[float, tuple[float, float, float]]] = {"fixture.health_disc": (40.0, (153.4, 114.87, 99.8))}

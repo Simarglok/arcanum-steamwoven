@@ -231,10 +231,12 @@ public sealed class SteamwovenLayoutTests
     [TestMethod]
     public void IsExactDrawComparesBakedAndDevicePixels()
     {
-        Assert.IsTrue(SteamwovenGrid.IsExactDraw(120, 120, 1f));
-        Assert.IsTrue(SteamwovenGrid.IsExactDraw(120, 60, 2f));
-        Assert.IsTrue(SteamwovenGrid.IsExactDraw(120, 120.005f, 1f));
-        Assert.IsFalse(SteamwovenGrid.IsExactDraw(120, 120, 1.0667f));
-        Assert.IsFalse(SteamwovenGrid.IsExactDraw(120, 100, 1f));
+        Assert.IsTrue(SteamwovenGrid.IsExactDraw((120, 60), (120, 60), 1f));
+        Assert.IsTrue(SteamwovenGrid.IsExactDraw((120, 60), (60, 30), 2f));
+        Assert.IsTrue(SteamwovenGrid.IsExactDraw((120, 60), (120.005f, 60), 1f));
+        Assert.IsFalse(SteamwovenGrid.IsExactDraw((120, 60), (120, 60), 1.0667f));
+        Assert.IsFalse(SteamwovenGrid.IsExactDraw((120, 60), (100, 60), 1f));
+        // The old stat oval at 2560x1440, exact across and 1.6 px too low: nearest would repeat a row (ARC-UI-7121).
+        Assert.IsFalse(SteamwovenGrid.IsExactDraw((192, 104), (80 * 2.4f, 44 * 2.4f), 1f));
     }
 }
