@@ -156,7 +156,7 @@ public sealed class PadTouch(PadStack layers, PadMeasure measure, Func<IReadOnly
         var elements = layers.Elements(page);
         // The focus settles by what is shown, so the prompts are those of the picture.
         foreach (var element in elements) if (!element.Hidden && Of(element, element.TakesFocus) is { } spot) yield return spot;
-        foreach (var (prompt, box, words) in PadPicture.Pills(layers.Prompts(family, holds), measure, layers.Type?.Invoke().Look, layers.LineFrom, layers.LineRaise))
+        foreach (var (prompt, box, words) in PadPicture.Pills(layers.Prompts(family, holds), measure, layers.Type?.Invoke().Look, layers.LineFrom, layers.LineRaise, layers.LineRoom))
             if (page.Layer.Rows.Entries.FirstOrDefault(row => row.Id == prompt.Id) is { } row) yield return new(new(Button: row.Button, Trigger: row.Trigger), box, "prompt " + prompt.Id, words);
     }
 

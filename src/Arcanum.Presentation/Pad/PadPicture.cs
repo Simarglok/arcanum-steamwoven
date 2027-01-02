@@ -98,7 +98,7 @@ public static class PadPicture
             bool Free(PadElement element) => dress is not null && !page.Layer.CoversWorld && OnOwnPlate(elements, element);
         }
         var top = Of(kit, stack.Top.Layer.Id);
-        var free = Prompts(marks, stack.Prompts(family, holds), measure, look, stack.LineFrom, stack.LineRaise, top);
+        var free = Prompts(marks, stack.Prompts(family, holds), measure, look, stack.LineFrom, stack.LineRaise, stack.LineRoom, top);
         if (stack.Notice?.Invoke() is { Length: > 0 } notice) Notice(marks, notice, Math.Max(PromptLine.X, stack.LineFrom), free, measure, look, stack.LineRaise, top);
         return marks;
     }
@@ -353,10 +353,10 @@ public static class PadPicture
     }
 
     // The left end of the prompts comes back: what is before it is free.
-    private static double Prompts(List<PadMark> marks, IReadOnlyList<PadPrompt> prompts, PadMeasure measure, PadLook look, double from, double raise, PadKit? kit)
+    private static double Prompts(List<PadMark> marks, IReadOnlyList<PadPrompt> prompts, PadMeasure measure, PadLook look, double from, double raise, PadBox? room, PadKit? kit)
     {
-        var pills = Pills(prompts, measure, look, from, raise);
-        var size = PromptSize(prompts, measure, look, from);
+        var pills = Pills(prompts, measure, look, from, raise, room);
+        var size = PromptSize(prompts, measure, look, from, room);
         for (var i = 0; i < prompts.Count; i++)
         {
             var (prompt, pill, words) = pills[i];
@@ -379,15 +379,16 @@ public static class PadPicture
     /// <summary>Where the prompts stand in their line, each with its words.</summary>
     /// <param name="from">Where the line is free from.</param>
     /// <param name="raise">How much higher than usual it stands.</param>
-    public static IReadOnlyList<(PadPrompt Prompt, PadBox Box, string Words)> Pills(IReadOnlyList<PadPrompt> prompts, PadMeasure measure, PadLook? look = null, double from = 0, double raise = 0)
+    /// <param name="room">They stand in the middle of this box instead (<see cref="PadStack.LineRoom"/>).</param>
+    public static IReadOnlyList<(PadPrompt Prompt, PadBox Box, string Words)> Pills(IReadOnlyList<PadPrompt> prompts, PadMeasure measure, PadLook? look = null, double from = 0, double raise = 0, PadBox? room = null)
     {
         ArgumentNullException.ThrowIfNull(prompts);
         ArgumentNullException.ThrowIfNull(measure);
-        var widths = Widths(prompts, measure, PromptSize(prompts, measure, look ?? PadLook.Usual, from));
-        var line = PromptLine;
-        var x = Math.Max(line.X, line.Right - Long(widths));
+        var widths = Widths(prompts, measure, PromptSize(prompts, measure, look ?? PadLook.Usual, from, room));
+        var line = room ?? PromptLine with { Y = PromptLine.Y - raise };
+        var x = Math.Max(line.X, room is null ? line.Right - Long(widths) : line.CentreX - Long(widths) / 2);
         var pills = new List<(PadPrompt, PadBox, string)>();
-        for (var i = 0; i < prompts.Count; x += widths[i] + PromptGap, i++) pills.Add((prompts[i], new(x, line.Y - raise, widths[i], line.Height), Words(prompts[i])));
+        for (var i = 0; i < prompts.Count; x += widths[i] + PromptGap, i++) pills.Add((prompts[i], new(x, line.Y, widths[i], line.Height), Words(prompts[i])));
         return pills;
     }
 
@@ -400,10 +401,11 @@ public static class PadPicture
     private static double Long(double[] widths) => widths.Sum() + PromptGap * Math.Max(0, widths.Length - 1);
 
     // They stay in one line: their text grows as far as all of them fit there.
-    private static double PromptSize(IReadOnlyList<PadPrompt> prompts, PadMeasure measure, PadLook look, double from)
+    private static double PromptSize(IReadOnlyList<PadPrompt> prompts, PadMeasure measure, PadLook look, double from, PadBox? room)
     {
+        var free = room?.Width ?? PromptLine.Right - Math.Max(PromptLine.X, from);
         var size = PromptText * look.Text;
-        while (size > PromptText && Long(Widths(prompts, measure, size)) > PromptLine.Right - Math.Max(PromptLine.X, from)) size = Math.Max(PromptText, size - .5);
+        while (size > PromptText && Long(Widths(prompts, measure, size)) > free) size = Math.Max(PromptText, size - .5);
         return size;
     }
 

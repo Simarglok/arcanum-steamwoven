@@ -228,6 +228,9 @@ public interface IPadPage
     /// <summary>Which of its windows a page shows that stands for several, so that a double tap ends with the window it began in; null for one.</summary>
     object? Window => null;
 
+    /// <summary>Where the prompts stand, in the middle of this box, when their usual line lies over something of the window the page stands for; null: in that line.</summary>
+    PadBox? LineRoom(PadBox line) => null;
+
     /// <summary>The page makes room for larger text itself, as what stands at a place in the world does; every other one is laid out anew by the layers (<see cref="PadGrowth"/>).</summary>
     bool FitsText => false;
 

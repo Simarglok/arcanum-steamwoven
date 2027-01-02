@@ -16,6 +16,8 @@ public interface IPadMenuPort
     void Run(Func<AreaSaveCommand> step);
     /// <summary>Closes the list of saves; what opened it is there again.</summary>
     void LeaveSaves();
+    /// <summary>Where the original's window with the two strips stands that shows now; null for any other window.</summary>
+    PadStripScreen? Strips => null;
 }
 
 /// <summary>
@@ -40,6 +42,8 @@ public sealed class PadMenuPage(IPadMenuPort game) : IPadPage
     public IReadOnlyList<PadElement> Elements() => [];
 
     public object? Window => game.Menu?.Window;
+
+    public PadBox? LineRoom(PadBox line) => Open?.Window is AreaMenuWindow.PickCharacter or AreaMenuWindow.NewCharacter ? game.Strips?.Room(line) : null;
 
     public bool Can(string action, string? focus) => Open is { } menu && (action == Choose || (action == PadLayer.Back ? Leaves(menu) : Options(menu)));
 
@@ -88,6 +92,8 @@ public sealed class PadSavesPage(IPadMenuPort game, PadSaveName name) : IPadPage
     private AreaSaveList? Open => game.Saves is { Prompt: AreaSavePrompt.None } saves ? saves : null;
 
     public IReadOnlyList<PadElement> Elements() => [];
+
+    public PadBox? LineRoom(PadBox line) => game.Strips?.Room(line);
 
     public bool Can(string action, string? focus) => Open is { } saves && action switch { Choose => saves.Selected >= 0, Delete => saves.SelectedEntry is not null, Name => name.CanBegin, _ => true };
 
