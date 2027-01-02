@@ -1,5 +1,5 @@
 {
- "layers": ["turn", "target menu"],
+ "layers": ["turn", "target menu", "choice"],
  "parts": {
   "lamp": ["lamp"],
   "lamp.off": ["lamp.off"],

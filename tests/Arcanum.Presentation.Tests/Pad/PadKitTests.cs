@@ -252,6 +252,15 @@ public sealed class PadKitTests
         Assert.HasCount(1, without);
     }
 
+    /// <summary>A plate at a creature looks the same whether a blow is aimed or a spell, so every layer of a fight is dressed.</summary>
+    [TestMethod]
+    public void Every_layer_of_a_fight_is_dressed()
+    {
+        foreach (var theme in PadThemes.All)
+            foreach (var layer in new[] { PadLayer.World, PadPages.Turn, "target menu", PadPages.Choice })
+                Assert.IsTrue(Kit(theme).Dresses(layer), $"{theme}: {layer}");
+    }
+
     [TestMethod]
     public void No_name_of_a_part_leads_out_of_the_kit()
     {
