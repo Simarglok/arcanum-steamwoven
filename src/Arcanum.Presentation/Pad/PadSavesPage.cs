@@ -9,6 +9,7 @@ public sealed class PadSavesPage : IPadPage
 {
     public const string Choose = "choose", Delete = "delete", Name = "name";
     private const string New = "new save", Save = "save ";
+    private const int OneLine = 40;
     private const double Left = 96, Top = 140, Wide = 800, High = 800, Beside = 936, Side = 30;
 
     private readonly IPadMenuPort _game;
@@ -53,9 +54,13 @@ public sealed class PadSavesPage : IPadPage
         List<PadElement> panel = [];
         if (saves.SelectedEntry is { } entry)
         {
-            panel.Add(PadSaveWords.Picture(entry, x, Top + Side, 400));
-            panel.Add(new("name", PadElementKind.Title, new(x, Top + 444, width, 92), AreaSaveList.Title(entry), 34));
-            panel.AddRange(PadSaveWords.Facts(entry, x, Top + 548, width));
+            var picture = PadSaveWords.Picture(entry, x, Top + Side, 400);
+            panel.Add(picture with { Box = picture.Box with { X = x + Math.Round((width - picture.Box.Width) / 2) } });
+            // A short name takes one line, and the facts follow it at once.
+            var (title, high) = (AreaSaveList.Title(entry), 52d);
+            if (title.Length > OneLine) high = 92;
+            panel.Add(new("name", PadElementKind.Title, new(x, Top + 444, width, high), title, 34));
+            panel.AddRange(PadSaveWords.Facts(entry, x, Top + 444 + high + 12, width));
         }
         else if (saves.Selected == 0 && saving)
         {
