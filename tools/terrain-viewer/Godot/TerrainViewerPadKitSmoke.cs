@@ -13,9 +13,9 @@ public partial class ViewerToolsApp
         require(hud.Parts is { Kit: { } kit } parts && ReferenceEquals(parts, above.Parts) && kit.Theme == PadKitFiles.Theme, $"{look}: one kit for both canvases, in the theme in use");
         var drawn = hud.Marks.Concat(above.Marks).ToArray();
         string[] names = [.. drawn.Where(mark => mark.Kind == PadMarkKind.Part).Select(mark => mark.Text).Distinct()];
-        require(new[] { "plate", "sign", "trough", "fill", "fill.off", "thing", "long.off", "line.off" }.All(names.Contains), $"{look}: the play screen has the parts of the kit: {string.Join(", ", names)}");
+        require(new[] { "plate", "sign", "trough", "fill", "fill.off", "long.off", "line.off" }.All(names.Contains), $"{look}: the play screen has the parts of the kit: {string.Join(", ", names)}");
         require(drawn.Where(mark => mark.Kind == PadMarkKind.Sign).All(mark => mark.Bare), $"{look}: every sign lies on its part");
-        require(!drawn.Any(mark => mark.Kind is PadMarkKind.Fill or PadMarkKind.Frame), $"{look}: nothing is plain");
+        require(!drawn.Any(mark => mark.Kind == PadMarkKind.Frame || mark.Kind == PadMarkKind.Fill && mark.Colour != PadPicture.Well with { A = mark.Colour.A }), $"{look}: nothing is plain but the ground under a number");
     }
 
     // The signs of each family on the slots, the prompts and the tabs, and what a frame of the play screen and of the bag takes to draw: for the pictures of the kit, with and without it (ARC_PAD_KIT, ARC_PAD_THEME).

@@ -119,7 +119,7 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
         ? new(PadPages.BagChoice, PadLayer.Row(Main, "Choose", ControllerButtons.A), PadLayer.Row(PadLayer.Back, "Cancel", ControllerButtons.B)) { CoversWorld = true, StopsWorld = true }
         : PadPageFrame.Layer(PadTab.Inventory, parts: true, PadLayer.Row(SortRow, SortWord, ControllerButtons.L3, Sort, SortWord) with { HeldAfter = PadLayer.LongHold, HeldToggles = true, FingerHolds = true, Leads = true },
             Held("spend row", ControllerButtons.A, Spend, "use"), Held("throw row", ControllerButtons.A, Throws, "throw"), PadLayer.Row(Main, "Use", ControllerButtons.A), PadLayer.Row(More, "More", ControllerButtons.X),
-            PadLayer.Row(ToButton, "To a button", ControllerButtons.Y, Free, "free it"), PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B), PadLayer.Row(Take, "Move", ControllerButtons.R3), Held("more row", ControllerButtons.View, More, "more"));
+            PadLayer.Row(ToButton, "To a button", ControllerButtons.Y, Free, "free it") with { HeldAfter = PadLayer.LongHold }, PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B), PadLayer.Row(Take, "Move", ControllerButtons.R3), Held("more row", ControllerButtons.View, More, "more"));
 
     // A row that has only its held action.
     private static PromptEntry Held(string id, ControllerButtons button, string action, string word) => PadLayer.Row(id, word, button, action, word) with { HeldToggles = button == ControllerButtons.A, FingerHolds = true };

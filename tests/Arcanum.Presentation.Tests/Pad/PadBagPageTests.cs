@@ -555,11 +555,11 @@ public sealed class PadBagPageTests
         Go(stack, pad, "bag potion");
         var thumb = PadSlots.ThumbOf(1);
         Assert.AreEqual((thumb.Button, ControllerButtons.None), (The(page, "bag potion").Button, The(page, "bag stone").Button));
-        pad.Hold(Y, .8);
+        pad.Hold(Y, 1.1);
         Assert.AreEqual((1, page.Layer.Id), (buttons.Done.Count(done => done == "clear 2"), pad.Top));
         Assert.AreEqual(ControllerButtons.None, The(page, "bag potion").Button, "the sign goes with it");
         Go(stack, pad, "bag stone");
-        pad.Hold(Y, .8);
+        pad.Hold(Y, 1.1);
         Assert.AreEqual((1, PadPutPage.Id), (buttons.Done.Count(done => done == "clear 2"), pad.Top), "where nothing is to be freed it is the press");
         Assert.IsEmpty(bag.Orders);
     }

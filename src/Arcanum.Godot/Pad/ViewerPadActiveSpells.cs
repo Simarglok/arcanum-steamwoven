@@ -18,7 +18,7 @@ internal sealed class ViewerPadActiveSpells(ViewerScene scene, IViewerPadChoiceP
 
     private readonly PadEmptySlotsClock _hollows = new();
     private ((object Session, MaintainBar Bar, int Fatigue, GameRules Rules, long Asked) For, PadActiveSpells? Active)? _read;
-    private ((object Session, SpellBook? Book, SessionSpellCaster? Caster) For, bool Knows)? _knows;
+    private ((object Session, SpellBook? Book, ObjectMark? Caster) For, bool Knows)? _knows;
 
     public PadActiveSpells? Active { get; private set; }
 
@@ -57,7 +57,7 @@ internal sealed class ViewerPadActiveSpells(ViewerScene scene, IViewerPadChoiceP
     private bool Knows(GameSessionOwner session)
     {
         var (book, caster) = (session.QueryHeroSpellBook(), game.Caster);
-        var stamp = (ObjectMark.Of(session), book, caster);
+        var stamp = (ObjectMark.Of(session), book, ObjectMark.Of(caster));
         if (_knows is { } known && known.For.Equals(stamp)) return known.Knows;
         var knows = book is not null && caster is not null && !book.Ranks.IsDefault
             && Enumerable.Range(0, book.Ranks.Length).Any(college => Enumerable.Range(0, Math.Min(book.Ranks[college], SpellCostRules.Ranks)).Any(rank => caster.Record(college * SpellCostRules.Ranks + rank).MaintainPeriod > 0));
