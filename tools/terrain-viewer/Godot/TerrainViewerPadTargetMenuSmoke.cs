@@ -133,7 +133,7 @@ public partial class ViewerToolsApp
         EndRuns(); await kit.Frames(4);
         done.Add("pocket");
 
-        // From afar "without walking up" is grey and A on it does nothing; beside him it talks and he takes no step.
+        // From afar "without walking up" stands under the rows with its reason; beside him it talks and he takes no step.
         var (far, tried) = (false, new List<string>());
         foreach (var (dx, dy) in from steps in new[] { 6, 8, 5, 4 } from way in new[] { (1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1) } select (way.Item1 * steps, way.Item2 * steps))
         {
@@ -145,12 +145,10 @@ public partial class ViewerToolsApp
         }
         require(far, "somewhere the pad names him and he is out of reach: " + string.Join("; ", tried));
         await kit.Picture("menu-far");
-        var stood = ActorCell();
-        await Order(PadTargetOrder.FromHere);
-        require(Open() && ShownHeroRunsHost?.TalkRun is null, "the grey entry does nothing");
+        require(_pad.Layers.Top.Elements().All(element => element.Id != PadTargetMenuPage.IdOf(PadTargetOrder.FromHere)), "what cannot be done is no row");
         await kit.Press(JoyButton.B);
         talker = await kit.Near("talker", row => row.Key == talker.Key);
-        stood = ActorCell();
+        var stood = ActorCell();
         await Menu("beside", person);
         require(At(PadTargetOrder.FromHere) is { Grey: false }, "beside him he is in reach: " + All());
         await Order(PadTargetOrder.FromHere);

@@ -88,7 +88,7 @@ public partial class ViewerToolsApp
             ResetControllersForSelfTest();
             (_controllerClockForSelfTest, _worldFocusSimulationForSelfTest, _worldFocused, _gameBarForSelfTest) = (() => clock, true, true, true);
             SelectSimulatedPadForSelfTest();
-            _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = PadPreferences.Default }; ConfigureControllers();
+            _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = PadLookForCaptures(PadPreferences.Default) }; ConfigureControllers();
             await Press(JoyButton.Misc1); // does nothing in the world, where the left stick prowls
             await Pass();
 
