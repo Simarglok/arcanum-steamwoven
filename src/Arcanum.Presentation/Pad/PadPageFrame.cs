@@ -191,7 +191,7 @@ public sealed class PadPageFrame(IPadPagesPort game)
         return [.. Tabs(tab), .. parts.Count == 0 ? [] : Parts(parts, part)];
     }
 
-    // Until they are parts of the character's page (#7034), the spells and the schematics are pages of their own under its tab, which then has their name.
+    // Until they are parts of the character's page (#7147), the spells and the schematics are pages of their own under its tab, which then has their name.
     private static PadTab HeadOf(PadTab tab) => tab is PadTab.Spells or PadTab.Schematics ? PadTab.Character : tab;
 
     /// <summary>The names of the six tabs while this page is open, and which of them is the open one.</summary>
