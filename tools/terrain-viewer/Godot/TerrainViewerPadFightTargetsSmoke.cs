@@ -142,7 +142,7 @@ public partial class ViewerToolsApp
                 await Aim(key); await go(2);
                 Over(key, PadFightTargets.Foil, "before it falls");
                 session.ApplyDamage(session.Version, _combatHost!.Build(session, CurrentAreaMap, entity).Combat!.Target, new Arcanum.Simulation.Combat.LifeDamage { HitPoints = 1000 });
-                // Each frame as it is drawn, until his mark is gone or he is meant no more, whichever is first: in that one all of it is gone.
+                // frames: each round is one frame as it is drawn, until his mark is gone or he is meant no more, whichever is first: in that one all of it is gone.
                 for (var i = 0; i < 20 && world.Meant?.Thing.Key == key && turn.MarksForSelfTest!.DrawnTarget.Style.Length > 0; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
                 PadTurnRequire(world.Target is null && _pad.MarkedTarget is null && canvas.AreaRing is null && turn.View is { OnGround: true, Attacks: false, Target.Name.Length: 0 } && _pad.Layers.Top.Elements().All(element => element.Kind != PadElementKind.Ring && element.Id is not ("name" or "picture")),
                     $"{look}: in the frame he is let go he has no ring and no plate: {world.Target}, {turn.View?.Target}, {string.Join(", ", _pad.Layers.Top.Elements().Select(element => element.Id))}");

@@ -236,6 +236,10 @@ public sealed class PadFightTargetsTests
         // Where only the ground below is free it stands under the shadow.
         PadBox[] sides = [new(0, 0, 1920, Body.Y), new(0, Body.Y, Body.X, Body.Height), new(Body.Right, Body.Y, 1000, Body.Height)];
         Assert.IsTrue(Plate(new(), Target with { Shadow = shadow }, sides).All(element => element.Box.Y >= shadow.Bottom && sides.All(other => !PadPlate.Meet(element.Box, other))));
+        // And where that is taken too, past its end.
+        PadBox[] tight = [new(0, 0, 1920, Body.Y), new(Body.Right, Body.Y, 1000, 700), new(0, shadow.Bottom + 60, 1920, 400)];
+        var past = Plate(new(), Target with { Shadow = shadow }, tight);
+        Assert.IsTrue(past.Count > 0 && past.All(element => element.Box.Right <= shadow.X && tight.All(other => !PadPlate.Meet(element.Box, other))));
     }
 
     [TestMethod]

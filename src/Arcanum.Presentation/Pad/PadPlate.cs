@@ -35,8 +35,11 @@ public sealed class PadPlate
         // Nothing is free: a large plate, or the hero in the way on every side. Then it slides along the target to where it covers nothing, else to where what it covers comes last in the list; the target it covers only where that is as large as the view.
         _side = null;
         PadPlateSide[] sides = [PadPlateSide.Right, PadPlateSide.Left, PadPlateSide.Above, PadPlateSide.Below];
-        return sides.SelectMany(Slid).Concat(sides.Select(At)).Select(box => Into(box, free)).Where(box => !Meet(box, target)).DefaultIfEmpty(Into(At(PadPlateSide.Above), free))
+        return sides.SelectMany(Slid).Concat(Beyond()).Concat(sides.Select(At)).Select(box => Into(box, free)).Where(box => !Meet(box, target)).DefaultIfEmpty(Into(At(PadPlateSide.Above), free))
             .MaxBy(box => keep.TakeWhile(other => !Meet(box, other)).Count());
+
+        // Beside the target, past the end of its shadow.
+        IEnumerable<PadBox> Beyond() => shadow is not { } lies ? [] : [At(PadPlateSide.Right) with { X = Math.Max(target.Right, lies.Right) + Gap }, At(PadPlateSide.Left) with { X = Math.Min(target.X, lies.X) - Gap - width }];
 
         // The places on this side with an edge at one of the things to keep in view, the nearest to the target's middle first.
         IEnumerable<PadBox> Slid(PadPlateSide side)
