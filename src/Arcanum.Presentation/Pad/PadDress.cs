@@ -79,7 +79,7 @@ internal static class PadDress
         if (element.Role is { } role)
         {
             // A heading has no parts at all, only an ink.
-            if (kit.Names(role)) { if (!Lay(marks, kit, role, (on ? ".focus" : focus ? ".held" : "") + grey, box)) { bare = Adorns(role); return false; } }
+            if (kit.Names(role)) { if (!Lay(marks, kit, role, (on ? ".focus" : focus && kit.Names(role + ".held") ? ".held" : "") + grey, box)) { bare = Adorns(role); return false; } }
             else if (element.Kind == PadElementKind.Panel || plated) { bare = Adorns(role); return false; }
             bare = element.Kind == PadElementKind.Panel;
             return true;

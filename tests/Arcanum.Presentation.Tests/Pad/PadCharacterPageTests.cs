@@ -383,6 +383,23 @@ public sealed class PadCharacterPageTests
     }
 
     [TestMethod]
+    public void The_level_a_skill_can_reach_goes_in_the_steps_points_buy_and_keeps_to_the_attribute()
+    {
+        string[] Of(int stats) => [.. Open(new() { Session = Hero(stats: stats) }).Go("stat 4").Facts.Split(" | ")];
+        Assert.Contains("They go to level 0", Of(5));
+        Assert.Contains("They go to level 8", Of(9));
+        Assert.Contains("They go to level 20", Of(18));
+
+        // An effect lifts the level to the cap of the attribute: the step that is bought brings only what is left under it.
+        var sheet = new Sheet { Session = Hero(stats: 9) };
+        sheet.Session.AddHeroEffect(sheet.Session.Version, new(120, [new(EffectAttributeKind.BasicSkill, 1, EffectChangeOperator.Add, 5)]), EffectCause.Spell);
+        var play = Open(sheet).Go("skill 1").Press(A);
+        var promised = play.Stack.Top.Elements().Single(element => element.Then is not null).Then;
+        play.Press(A);
+        Assert.AreEqual((3, promised), (play.Points, play.The("skill 1").Detail));
+    }
+
+    [TestMethod]
     public void X_held_on_a_skill_that_lies_on_a_button_frees_it_and_its_sign_goes()
     {
         var bar = new PadPutPageTests.Bar();

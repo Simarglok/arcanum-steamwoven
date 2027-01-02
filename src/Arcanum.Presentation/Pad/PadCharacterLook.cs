@@ -271,7 +271,7 @@ internal sealed class PadCharacterLook(IPadCharacterPort game, PadCharacterSheet
             yield return new("text", PadElementKind.Reading, new(x, y, width, high), line.Text, Reading);
             y += high + 10;
         }
-        var moves = PadAttributeWords.Of(sheet, line, game.College);
+        var moves = PadAttributeWords.Of(sheet, line);
         IReadOnlyList<PadSheetNote> notes = [.. moves, .. line.Facts];
         for (var i = 0; i < notes.Count; i++)
         {

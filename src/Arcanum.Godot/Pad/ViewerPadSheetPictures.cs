@@ -11,9 +11,13 @@ internal sealed class ViewerPadSheetPictures(ViewerScene scene, Func<int, Textur
 {
     // The signs are drawn no larger than this at 1920 × 1080.
     private const int SignUnits = 60;
+    // The page asks for its portrait every frame; after so many seconds without that it was away.
+    private const double Away = .5;
 
     private readonly Dictionary<string, (object Of, int Pixels, Texture2D Made)> _signs = new(StringComparer.Ordinal);
     private object? _game;
+    private string? _face;
+    private double _shown;
 
     /// <summary>Null for the name of another picture, and while there is none.</summary>
     public Texture2D? Picture(string name, double now, double scale)
@@ -21,7 +25,9 @@ internal sealed class ViewerPadSheetPictures(ViewerScene scene, Func<int, Textur
         if (PadFaces.Read(name) is not null)
         {
             object? game = scene.Session is { } session ? ObjectMark.Of(session) : null;
-            if (!Equals(game, _game)) { faces.Clear(); _game = game; }
+            // A picture painted from a body shows what it wears: another sheet, or the same one opened again, paints it anew.
+            if (!Equals(game, _game) || name != _face || Math.Abs(now - _shown) > Away) { faces.Clear(); (_game, _face) = (game, name); }
+            _shown = now;
             faces.Step(now, scale);
             return faces.Picture(name);
         }

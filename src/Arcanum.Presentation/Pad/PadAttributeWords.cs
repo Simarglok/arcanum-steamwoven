@@ -14,7 +14,7 @@ public static class PadAttributeWords
 {
     /// <summary>What a point given to health or fatigue adds to the most of it (0x43D5A0, 0x45D670).</summary>
     public const int PoolPoint = 4;
-    private const int MostOpened = 4, Colleges = 16;
+    private const int MostOpened = 4;
 
     /// <summary>The attribute each of the eight values of the sheet follows from, in their order there.</summary>
     public static IReadOnlyList<CharacterStat> Sources { get; } =
@@ -62,12 +62,10 @@ public static class PadAttributeWords
     }
 
     /// <summary>What the panel says of an attribute beside its text.</summary>
-    /// <param name="college">The page of a college; null when it has none.</param>
-    public static IReadOnlyList<PadSheetNote> Of(PadCharacterSheet sheet, PadSheetLine line, Func<int, AreaSpellsPageView?> college)
+    public static IReadOnlyList<PadSheetNote> Of(PadCharacterSheet sheet, PadSheetLine line)
     {
         ArgumentNullException.ThrowIfNull(sheet);
         ArgumentNullException.ThrowIfNull(line);
-        ArgumentNullException.ThrowIfNull(college);
         if (line.Points is not { Page: AreaSheetPage.Stat, Row: var index } || sheet.Stats.Rows[index] is not { Stat: { } stat, Effective: var now }) return [];
         var (notes, opens, free) = (new List<PadSheetNote>(), new List<(int Need, string Name)>(), line.More is { Changed: true });
         AreaSkillRow[] mine = [.. sheet.Skills.Rows.Where(row => row.KeyStat == stat)];
@@ -75,7 +73,8 @@ public static class PadAttributeWords
         {
             notes.Add(new("Skills that lean on it", Strong: true));
             notes.Add(new(string.Join(", ", mine.Select(row => row.Name)), Ink: PadPicture.Dim));
-            Gate("They go to level", SkillRules.KeyStatCap);
+            // A point brings four levels, so the cap is reached in whole steps.
+            Gate("They go to level", value => SkillRules.KeyStatCap(value) / SkillRules.LevelPerPoint * SkillRules.LevelPerPoint);
             opens.AddRange(mine.Where(row => row.NextPointKeyStat > now).Select(row => (row.NextPointKeyStat, $"{row.Name} {SkillRules.LevelPerPoint * (row.Points + 1)}")));
         }
         if (stat == CharacterStat.Intelligence)
@@ -84,7 +83,7 @@ public static class PadAttributeWords
             Gate("Active spells at most", MaintainBarRules.OpenSlots);
         }
         if (stat == CharacterStat.Willpower)
-            opens.AddRange(Enumerable.Range(0, Colleges).Select(college).Where(page => page is not null && page.Rank < page.Spells.Count).Select(page => page!.Spells[page.Rank])
+            opens.AddRange(sheet.Colleges.Where(page => page.Rank < page.Spells.Count).Select(page => page.Spells[page.Rank])
                 .Where(spell => spell.MinimumLevel <= sheet.View.Level && spell.MinimumWillpower > now).Select(spell => (spell.MinimumWillpower, spell.Name)));
         if (opens.Count > 0)
         {

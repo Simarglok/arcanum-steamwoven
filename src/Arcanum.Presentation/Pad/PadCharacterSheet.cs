@@ -79,6 +79,7 @@ public sealed class PadCharacterSheet
     private readonly IPadCharacterPort _game;
     private readonly int? _floorPoints;
     private readonly AreaCharacterSheetTexts _texts;
+    private readonly List<AreaSpellsPageView> _colleges = [];
 
     private PadCharacterSheet(IPadCharacterPort game, AreaCharacterSheetView view, AreaStatsPageView stats, AreaSkillsPageView skills, AreaTechPageView crafts, AreaSchemesPageView? schemes, int? floorPoints)
     {
@@ -100,6 +101,8 @@ public sealed class PadCharacterSheet
 
     public AreaCharacterSheetView View { get; }
     public AreaStatsPageView Stats { get; }
+    /// <summary>The pages of the colleges, read once with the sheet.</summary>
+    public IReadOnlyList<AreaSpellsPageView> Colleges => _colleges;
     public AreaSkillsPageView Skills { get; }
     public AreaSchemesPageView? Schemes { get; }
     /// <inheritdoc cref="PadHeroPages.Progress"/>
@@ -156,11 +159,14 @@ public sealed class PadCharacterSheet
     private PadSheetLine Skill(AreaSkillRow row)
     {
         var need = AreaSkillsHover.Hint(row, _texts).Value;
+        // A point that can be given now is worth no more than the attribute allows; before that the line says what comes once the attribute is raised.
+        var key = Stats.Rows.First(one => one.Stat == row.KeyStat).Effective;
+        var then = Math.Min(key >= row.NextPointKeyStat ? SkillRules.KeyStatCap(key) : SkillRules.MaxLevel, row.Level + SkillRules.LevelPerPoint);
         return Points(new($"skill {row.Index}", row.Name, $"{row.Level}", row.Name, row.Description ?? string.Empty)
         {
             Under = $"{SkillGroups[row.Index / AreaSkillsPage.RowsPerGroup]}, by {Called(row.KeyStat)}", Filled = (row.Points, SkillRules.MaxPoints),
             Button = Enum.GetValues<SkillBarButton>().Where(button => HotkeyBarRules.ButtonSkill((int)button) == row.Index).Select(button => (SkillBarButton?)button).FirstOrDefault(),
-        }, AreaSheetPage.Skill, row.Index, row.Points - row.FloorPoints, row.NextPointKeyStat == 0 ? 0 : 1, new("Level", $"{row.Level}", $"{Math.Min(20, row.Level + SkillRules.LevelPerPoint)}"), new PadSheetNote($"Level {row.Level} of 20{(row.TrainingName is { } training ? ", " + training : "")}"), new PadSheetNote(need));
+        }, AreaSheetPage.Skill, row.Index, row.Points - row.FloorPoints, row.NextPointKeyStat == 0 ? 0 : 1, new("Level", $"{row.Level}", $"{then}"), new PadSheetNote($"Level {row.Level} of 20{(row.TrainingName is { } training ? ", " + training : "")}"), new PadSheetNote(need));
     }
 
     private PadSheetLine Craft(AreaTechRow row)
@@ -178,6 +184,7 @@ public sealed class PadCharacterSheet
     private PadSheetLine? College(int college)
     {
         if (_game.College(college) is not { } page) return null;
+        _colleges.Add(page);
         var (tab, willpower) = (page.Colleges[college], _texts.Interface(AreaGameBarTexts.WillpowerLabel, "Minimum WP"));
         return Points(new($"college {college}", tab.Name, $"{page.Rank} of {AreaSpellsPage.Ranks}", tab.Name, Join(tab.Description, page.NextSpell is { } next ? $"{next.Name}: {next.Description}" : null))
         {
