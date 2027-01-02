@@ -32,4 +32,4 @@ PadPrototype.folders = {
 };
 // What the foot of the page names as new since the owner last looked.
 PadPrototype.fresh = 'The active spells in sight in Play and in the fight, no dashed frames, Character with Spells and Schematics as its tabs, the signs of buttons at spells and things';
-for (const [folder, files] of Object.entries(PadPrototype.folders)) for (const file of files.split(' ')) if (file) document.write(`<script src="scenes/${folder}/${file}.js"><\/script>`);
+for (const [folder, files] of Object.entries(PadPrototype.folders)) for (const file of files.split(' ')) if (file) document.write(`<script src="${versioned(`scenes/${folder}/${file}.js`)}"><\/script>`);

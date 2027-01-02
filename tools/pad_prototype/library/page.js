@@ -14,9 +14,10 @@ let scene = null, T, VIEW, L, rows, former, styles, finishes, shape, st, view = 
 const write = s => '#' + (scene.id === FIRST ? '' : scene.id + ':') + [s.theme, s.motion, ...rows.map(([l]) => s[l])].join('.') + (scene.sizes ? (s.text > 1 ? '/' + Math.round(s.text * 100) : '') + (s.screen === '800' ? '/800' : '') : '') + (scene.situations && s.situation !== usual() ? '@' + s.situation : '');
 const usual = () => scene.situations && Object.keys(scene.situations)[0];      // what the game brings about and nobody chooses: few points or many, the road or a town
 function read(line) {
-  const found = named(line) === scene.id && line.match(shape), p = found && found[0]; if (!p) return null; const was = (found.groups || {}).was, old = was && scene.formerly[was.slice(1)]; if (was && !old) return null;      // formerly: the numbers by which an old line named the situation, behind its styles
+  const found = named(line) === scene.id && line.match(shape), p = found && found[0]; if (!p) return null; let was = ((found.groups || {}).was || '').slice(1);      // formerly: the numbers by which an old line named the situation, behind its styles
   const [theme, motion, ...v] = p.split('/')[0].split('.'), s = { theme, motion }; if (scene.sizes) { s.text = /\/125/.test(p) ? 1.25 : /\/150/.test(p) ? 1.5 : 1; s.screen = /\/800/.test(p) ? '800' : '1080'; }
-  if (was) v.pop(); if (v.length !== rows.length) v.splice(0, v.length, ...rows.map(([l]) => former.includes(l) ? v[former.indexOf(l)] : Object.values(T.sets)[0][l]));      // an address from the time when more or less could be chosen here: what it does not name is as in the first set
+  if (!was && scene.formerly && v.length > rows.length && scene.formerly[v[v.length - 1]]) was = v[v.length - 1];      // in a line without the field that came before it, it stands where that field was
+  const old = was && scene.formerly[was]; if (was && !old) return null; if (was) v.pop(); if (v.length !== rows.length) { const then = former.find(f => f.length === v.length); v.splice(0, v.length, ...rows.map(([l]) => then.includes(l) ? v[then.indexOf(l)] : Object.values(T.sets)[0][l])); }      // an address from the time when more or less could be chosen here: what it does not name is as in the first set
   for (let i = 0; i < rows.length; i++) { const [l] = rows[i], n = parseInt(v[i], 10), D = T[l][n]; if (!D || !styles[l].includes(n + '') || letter(v[i]) && !(D.finishes ? T.finishes : D.variants || {})[letter(v[i])]) return null; s[l] = D.finishes ? n + (letter(v[i]) || 'a') : n + other(D, letter(v[i])); }
   const at = (line.match(/@(.*)$/) || [])[1] ?? (old || undefined); if (at !== undefined && !(scene.situations && at in scene.situations)) return null; if (scene.situations) s.situation = at || usual(); return s;
 }
@@ -43,7 +44,7 @@ function pick(l, v) {
 }
 function list() {
   marks = []; for (const id of ['scenes', 'sets', 'themes', 'motions', 'texts', 'screens', 'situations', 'rows', 'commands']) $(id).replaceChildren(); $('title').textContent = scene.title; $('round').textContent = [T.round && 'round ' + T.round, PP.fresh && 'new: ' + PP.fresh].filter(Boolean).join(', '); $('sizes').hidden = !scene.sizes; $('situation').hidden = !scene.situations;
-  for (const s of PP.scenes) add($('scenes'), chip(s.title, () => PP.visit(s.id, true)), () => s === scene);
+  for (const s of PP.scenes) if (!s.sample) add($('scenes'), chip(s.title, () => PP.visit(s.id, true)), () => s === scene);
   for (const s of Object.values(T.sets)) add($('sets'), chip(s.name, () => choose(strip(s))), () => write(st) === write({ ...st, ...strip(s) }));
   for (const k of ['wood', 'glass']) add($('themes'), chip(names[k], () => choose({ theme: k })), () => st.theme === k);
   for (const k of ['full', 'calm', 'off']) add($('motions'), chip(names[k], () => choose({ motion: k })), () => st.motion === k);
@@ -170,10 +171,10 @@ const stood = {};
 async function enter(id, line = '', example = true, word) {
   const mine = ++turn, next = sceneOf(id), got = await PP.pictures(next, PLAIN); if (mine !== turn) return;
   if (st && scene.situations) stood[scene.id] = st.situation;      // who comes back from another scene finds the situation as it was left
-  const keep = st && { theme: st.theme, motion: st.motion, text: st.text, screen: st.screen }; scene = next; T = scene.numbers; VIEW = scene.view; L = T.loop.length; rows = scene.elements; former = scene.former || []; missing = got.missing; kept = null; showKept = false; own = false; $('bad').hidden = true; $('keep').textContent = 'Keep to compare';
+  const keep = st && { theme: st.theme, motion: st.motion, text: st.text, screen: st.screen }; scene = next; T = scene.numbers; VIEW = scene.view; L = T.loop.length; rows = scene.elements; former = (f => f.length && !Array.isArray(f[0]) ? [f] : f)(scene.former || []); missing = got.missing; kept = null; showKept = false; own = false; $('bad').hidden = true; $('keep').textContent = 'Keep to compare';
   if (mode === 'hand' && !example && stage.width) { const picture = PP.canvas(stage.width, stage.height); picture.getContext('2d').drawImage(stage, 0, 0); parting = { picture, at: now }; } else parting = null;
   styles = Object.fromEntries(rows.map(([l]) => [l, Object.keys(T[l]).filter(k => /^\d+$/.test(k))])); finishes = {}; for (const [l] of rows) for (const n of styles[l]) if (T[l][n].finishes) finishes[l + n] = 'a';
-  const old = former.length ? `(?:\\.\\d+[abc]?){${former.length}}|` : '';      // the longer line of an earlier time first
+  const old = former.map(f => `(?:\\.\\d+[abc]?){${f.length}}|`).join('');      // the longer line of an earlier time first
   shape = new RegExp(`(wood|glass)\\.(full|calm|off)(?:${old}(?:\\.\\d+[abc]?){${rows.length}})${scene.formerly ? '(?<was>\\.\\d+)?' : ''}${scene.sizes ? '(/125|/150)?(/800)?' : ''}(?![./\\w])`);
   $('note').hidden = !next.note; $('note').textContent = next.note || '';
   $('plain').hidden = !missing; if (missing) $('plain').textContent = 'A simple scene of our own: the pictures of the game are ' + (missing === 'asked for' ? 'left out on purpose.' : 'not here. ./arcanum pad-prototype brings them.');

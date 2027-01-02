@@ -8,7 +8,7 @@ const ease = q => { q = clamp(q); return 1 - (1 - q) ** 3; };
 const M = PP.measures = {
   width: 1920, height: 1080, left: 96, inner: 1728, top: 208, bottom: 946,
   tabs: { y: 54, height: 56, text: 24, sign: 68, gap: 6, divider: 9, dividerShort: 12 }, parts: { y: 130 },
-  prompt: { y: 978, height: 48, text: 22, gap: 12 }, row: { height: 60, gap: 8, text: 24, pad: 18 }, scroll: { gap: 12, width: 8 }, sign: 40, title: 34, pitch: 1.45, cell: 61, inside: 7      // inside: as far from the edge of a cell begins what is free of its frame
+  prompt: { y: 978, height: 48, text: 22, gap: 12 }, row: { height: 60, gap: 8, text: 24, pad: 18, seat: 10 }, scroll: { gap: 12, width: 8 }, sign: 40, title: 34, pitch: 1.45, cell: 61, inside: 7      // inside: as far from the edge of a cell begins what is free of its frame
 };
 // Milliseconds. Calm: one change of brightness, nothing moves. Off: nothing at all. What a button does never waits for any of it.
 PP.motion = { focus: 90, open: 140, close: 90, tab: 120, calm: 60, slide: 18, hold: 450, long: 1000, nudge: 420 };
@@ -135,6 +135,12 @@ class Ui {
     const ink = role || (focus ? off ? 'onDull' : 'onFocus' : off ? 'off' : 'text'), heavy = focus || marked, a = button ? x + 10 + this.sign(button, x + 10, y + h / 2, { off }) + 12 : x + p, r = right ? this.wide(right, size, heavy) + 24 : 0;
     if (draw) draw({ x, y, w, h, role: ink, heavy }); else this.text(label, center ? x + w / 2 : a, y + h / 2, { size, role: ink, heavy, strike, align: center ? 'center' : 'left', w: x + w - a - p - r });
     if (right) this.text(right, x + w - p, y + h / 2, { size, role: ink === 'off' ? 'quiet' : ink, heavy, align: 'right' }); return focus;
+  }
+  /* Where the picture or the sign at the head of a row stands: the same gap at the top, at the bottom and at the left, in whole pixels, and wholly inside of the inner line of the focus, which ends 6 units within the row; so it stays where it is when the focus comes and goes.
+     b: the row; most: how high it may be at the most. Gives its box and `name`, where the words behind it begin; w: a picture that is wider than high. */
+  seat({ x, y, h }, { most = 64, w = 0 } = {}) {
+    const W = whole(this.c), gap = Math.max(M.row.seat, (h - most) / 2); if (!W) return { x: x + gap, y: y + gap, d: h - 2 * gap, name: x + gap + (w || h - 2 * gap) + 12 };
+    const k = W.m.a, t = W.y(y), g = Math.round(gap * k), d = (W.y(y + h) - t - 2 * g) / k, X = (W.x(x) + g - W.m.e) / k; return { x: X, y: (t + g - W.m.f) / W.m.d, d, name: x + gap + (w || h - 2 * gap) + 12 };
   }
   /* Rows under each other in a box, as many as fit whole; the focus takes the list along. items: [{ id, label, ... }], the rest as for a row, and where it is not as the others: h its height, dx how far it is moved in. An empty list says `empty` in one row that takes the focus. */
   list(name, x, y, w, h, items, { empty = 'Nothing here', pitch = M.row.height + M.row.gap, ...rest } = {}) {
