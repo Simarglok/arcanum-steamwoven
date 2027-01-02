@@ -11,7 +11,7 @@ The design, the names and the rules are in [the look of the gamepad interface](.
 | `themes/<theme>/` | `theme.json` with the inks and colours, and a picture of 2 pixels a unit for each part |
 
 **Source and licence.** Every picture is drawn by the scripts in [`tools/pad_kit`](../../tools/pad_kit) from numbers: seeded noise, shapes and one light. No picture of the original game or of anybody else was a source.
-The parts of the table below also take a surface or a shape from three pictures in [`tools/pad_kit/painted`](../../tools/pad_kit/painted/README.md), made for this kit by an image generator from words alone; no other part does.
+The parts of the table below, but for those of `jewels.py`, also take a surface or a shape from three pictures in [`tools/pad_kit/painted`](../../tools/pad_kit/painted/README.md), made for this kit by an image generator from words alone; no other part does.
 The signs of the buttons are letters of the interface's own font and plain shapes drawn by code; no maker's logo and no drawing of a maker is among them.
 Scripts and pictures are the project's own work under its [MIT licence](../../LICENSE).
 
@@ -38,6 +38,8 @@ Scripts and pictures are the project's own work under its [MIT licence](../../LI
 | `dial.needle` | Its needle, which turns around the middle of its lower edge | By rule |
 | `scale` | The aptitude: a ruler of card in a frame, with strokes and numbers | By rule, the numbers in Alegreya; the surface from `brass.png` and `face.png` |
 | `scale.pointer` | Its pointer | By rule; the tarnish from `brass.png` |
+| `mark.heart`, `mark.cross` | Health and fatigue: a heart and a cross of coloured glass in a rim of brass | By rule (`jewels.py`) |
+| `glass`, `glass.red`, `glass.plan` | The value of a skill: an empty glass tube, a full one, and one with the points that are not kept | By rule (`jewels.py`) |
 
 The two signs at the ends of the scale are the game's own and are not here.
 

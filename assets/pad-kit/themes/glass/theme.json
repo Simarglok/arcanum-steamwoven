@@ -19,7 +19,12 @@
   "answer.focus": "#d9eefa",
   "answer.grey": "#7f897f",
   "heading": "#f8ebcf",
-  "answer.focus.grey": "#7f9fb2"
+  "answer.focus.grey": "#7f9fb2",
+  "heading.quiet": "#beb8a7",
+  "line": "#beb8a7",
+  "line.lit": "#f8ebcf",
+  "line.focus": "#d9eefa",
+  "letters": "#cfd2d2"
  },
  "colours": {
   "ground": "#8ecbf0",

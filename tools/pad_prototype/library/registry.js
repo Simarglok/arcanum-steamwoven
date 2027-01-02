@@ -4,9 +4,8 @@
 'use strict';
 const scenes = [], KIT = '../../assets/pad-kit/themes/', PROPOSED = 'library/proposed/', GAME = '../../local/pad-prototype/art/';   // GAME: ignored by git, filled by ./arcanum pad-prototype
 
-// Parts that the prototype tries before the kit has them, drawn by library/lamps.py and library/instruments.py: one that the kit takes over goes from here and from `proposed/`. They come before a part of the kit with the same name.
-const proposed = ['lamp', 'bead.off', 'bead.left', 'bead.left.halo', 'bead.plan', 'bead.short', 'bead.short.halo', 'rod', 'rod.joint', 'rod.cross', 'rod.end', 'tube', 'tube.off', 'tube.halo',
-  'mark.heart', 'mark.cross', 'glass', 'glass.red', 'glass.plan'];
+// Parts that the prototype tries before the kit has them, drawn by library/lamps.py: one that the kit takes over goes from here and from `proposed/`. They come before a part of the kit with the same name.
+const proposed = ['lamp', 'bead.off', 'bead.left', 'bead.left.halo', 'bead.plan', 'bead.short', 'bead.short.halo', 'rod', 'rod.joint', 'rod.cross', 'rod.end', 'tube', 'tube.off', 'tube.halo'];
 
 // What a colour is for. The names on the right are those of `themes` in colours.js; a scene asks for the role and never writes a colour of its own for these.
 const roles = {
