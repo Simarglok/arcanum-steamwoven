@@ -437,11 +437,19 @@ public partial class ViewerToolsApp
     }
 
     /// <summary>ARC-UI-4919: H twice over a screen of a stage that runs without the HD toggle smoke (which the known Crash Site failure #4913 keeps from
-    /// running): the first toggles, the second comes back, each leaving the screen open with the same state and the Session snapshot equal.</summary>
+    /// running): the first toggles, the second comes back, each leaving the screen open with the same state and the Session snapshot equal. A run with
+    /// <c>ARC_HD_PACK</c> begins with the HD look and the run's HD value Off (<c>HdStart</c>), where the first H has no look to change: the value
+    /// follows the look for the two presses, as in a start from the launcher, and is put back after. (ARC-DEV-7070)</summary>
     internal async Task AssertHBothWaysOverAsync(string name, Func<bool> isOpen, Func<string> state)
     {
-        await AssertHOverWindowAsync(name, isOpen, state);
-        await AssertHOverWindowAsync(name + " (back)", isOpen, state);
+        var startHd = _gameSettings.HdInterface;
+        _gameSettings = _gameSettings with { HdInterface = (_canvas!.PendingVisualProfile ?? _canvas.VisualProfile) == VisualProfile.Hd }; SyncInterfaceHd();
+        try
+        {
+            await AssertHOverWindowAsync(name, isOpen, state);
+            await AssertHOverWindowAsync(name + " (back)", isOpen, state);
+        }
+        finally { _gameSettings = _gameSettings with { HdInterface = startHd }; SyncInterfaceHd(); }
     }
 
     /// <summary>ARC-UI-4869: the menu's own letters (a window is reached by them), through the world's key route.</summary>
