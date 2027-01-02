@@ -47,6 +47,18 @@ const sheet = () => { if (paper) return paper; paper = canvas(900, 700); const c
   for (let i = 0; i < 26; i++) { const k = 26 - i; c.strokeStyle = `rgba(70,42,14,${.0045 * k})`; c.lineWidth = 2 * i + 2; c.strokeRect(0, 0, 900, 700); } return paper; };
 U.paper = function (x, y, w, h) { this.paint(c => { c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 14; c.shadowOffsetY = 4; c.drawImage(sheet(), x, y, w, h); }); };
 
+/* The ruling of a schematic, a layer of its own between the paper and the drawing. Measured in the original's bare sheet: a line of one pixel each 32, its ink leaves .93, .70 and .05 of the paper's red, green and blue,
+   and is nearly gone at some places and full at others. pitch: in units; the squares begin so that what is left over is the same on both sides. Lines lie on whole pixels; their strength is a fixed pattern. */
+const RULING = { ink: 'rgb(237,178,13)', wave: 44, least: .1, most: .8 }, rulings = new Map();
+const ruling = (w, h, step, line) => {
+  const id = [w, h, step, line].join(), had = rulings.get(id); if (had) return had; const k = canvas(w, h), c = k.getContext('2d'); let seed = 7; const r = () => (seed = seed * 48271 % 2147483647) / 2147483647; c.fillStyle = RULING.ink;
+  for (const [long, wide, put] of [[h, w, (a, t, n) => c.fillRect(a, t, line, n)], [w, h, (a, t, n) => c.fillRect(t, a, n, line)]]) {
+    let n = Math.floor(wide / step); if (wide - n * step < 12) n--; const from = Math.floor((wide - n * step) / 2), slow = RULING.wave * line; for (let i = 0; i <= n; i++) { let a = r(), b = r(); for (let t = 0, q = 0; t < long; t += 2, q += 2) { if (q >= slow) { q = 0; a = b; b = r(); } const v = (a + (b - a) * q / slow) * .7 + r() * .3; c.globalAlpha = RULING.least + (RULING.most - RULING.least) * v; put(from + i * step, t, 2); } }
+  }
+  if (rulings.size > 40) rulings.clear(); rulings.set(id, k); return k;
+};
+U.ruling = function (x, y, w, h, pitch) { this.paint(c => { const m = c.getTransform(), X = Math.round(x * m.a + m.e), Y = Math.round(y * m.d + m.f), W = Math.round((x + w) * m.a + m.e) - X, H = Math.round((y + h) * m.d + m.f) - Y, step = Math.round(pitch * m.a); if (W < 8 || H < 8 || step < 4) return; const k = ruling(W, H, step, Math.max(1, Math.round(1.1 * m.a))); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'multiply'; c.drawImage(k, X, Y); }); };
+
 // ---- the sixteen colleges of five spells, how many of each the hero knows, and the eight crafts by their signs. All names are made up
 PP.colleges = [['travel', 'Travel', 1, 'Leap|Long Door|Open Way|Far Step|Gate', 'Ways through space: doors, distances and things that should be somewhere else.'], ['insight', 'Insight', 0, 'Sense Magick|Read the Past|Clear Eye|True Sight|Foretell', 'Seeing what is hidden, and what was.'], ['air', 'Air', 0, 'Gust|Choking Fog|Lift|Whirl|Storm Form', 'Wind, breath and height.'], ['earth', 'Earth', 2, 'Mudhold|Stone Skin|Wall of Sand|Quake|Rock Form', 'Stone and soil, slow and hard to move.'],
   ['fire', 'Fire', 3, 'Light Touch|Burn|Wall of Fire|Ring of Fire|Ember Form', 'Light and heat. It asks for a strong will and leaves a mark on the ground.'], ['water', 'Water', 0, 'Cleanse|Rust|Hold of Ice|Drown|Tide Form', 'What flows, and what it takes along.'], ['force', 'Force', 3, 'Spark Lash|Ward|Shield Wall|Fan of Bolts|Unmake', 'Raw power, without a shape of its own.'], ['mind', 'Mind', 0, 'Calm|Daze|Command|Terror|Puppet', 'The thoughts of others, and how they bend.'],
