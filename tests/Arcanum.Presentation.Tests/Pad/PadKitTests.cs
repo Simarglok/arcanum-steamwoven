@@ -507,7 +507,7 @@ public sealed class PadKitTests
         {
             var kit = Kit(theme);
             var (blue, green, red) = (kit.Of(PadPicture.Blue), kit.Of(PadPicture.Green), kit.Of(PadPicture.Red));
-            foreach (var (kind, state, ink, asked) in new[] { ("page", "", kit.Ink("text"), 4.5), ("tab", ".marked", kit.Ink("marked"), 4.5), ("row", "", kit.Ink("text"), 4.5), ("row", "", kit.Ink("dim"), 4.5), ("row", "", blue, 4.5), ("row", "", green, 4.5), ("row", "", red, 4.5),
+            foreach (var (kind, state, ink, asked) in new[] { ("page", "", kit.Ink("text"), 4.5), ("page", "", kit.Ink("tab"), 4.5), ("tab", ".marked", kit.Ink("marked"), 4.5), ("tab", ".marked", kit.Ink("tab.marked"), 4.5), ("row", "", kit.Ink("text"), 4.5), ("row", "", kit.Ink("dim"), 4.5), ("row", "", blue, 4.5), ("row", "", green, 4.5), ("row", "", red, 4.5),
                 ("row", ".grey", kit.Ink("off"), 3), ("row", ".focus", kit.Ink("focus"), 4.5), ("row", ".focus.grey", kit.Ink("focus.off"), 3) })
                 Assert.IsGreaterThanOrEqualTo(asked, Contrast(kit, kind, state, ink, "page"), $"{theme}: {ink} on {kind}{state}");
             // What is read in a panel: a book and an entry of the logbook.

@@ -96,7 +96,6 @@ public sealed class PadSpellsPageTests
         public string[] List(string name) => [.. Page.Elements().Where(element => element.List == name).Select(row => $"{row.Text}/{row.Detail}{(row.Grey ? " grey" : "")}")];
     }
 
-    /// <summary>The page as it opens, for the rule of two quick presses.</summary>
     // The bar of the colleges stands nearly at the spells; the two still scroll apart.
     [TestMethod]
     public void With_larger_text_the_colleges_scroll_and_the_spells_beside_them_stay()
@@ -115,6 +114,7 @@ public sealed class PadSpellsPageTests
         });
     }
 
+    /// <summary>The page as it opens, for the rule of two quick presses.</summary>
     internal static IEnumerable<Func<PadScene>> Scenes()
     {
         static PadScene Scene(string name, string? refuses)
