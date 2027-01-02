@@ -99,8 +99,8 @@ internal sealed class ViewerPadMenu(IViewerPadMenuHost client, ViewerPad pad) : 
         if (PadSaveWords.SaveOf(name) is not { } save) return null;
         var saved = (Saves?.SelectedEntry ?? LastSave)?.SavedAtUtc ?? default;
         if (_picture is { } kept && kept.Name == save && kept.Saved == saved) return kept.Picture;
-        using var image = new Image();
-        var read = client.SavesAre.Library.ReadThumbnail(save) is { } png && image.LoadPngFromBuffer(png) == Error.Ok && !image.IsEmpty() ? ImageTexture.CreateFromImage(image) : null;
+        using HeldImage image = new Image();
+        var read = client.SavesAre.Library.ReadThumbnail(save) is { } png && image.Value.LoadPngFromBuffer(png) == Error.Ok && !image.Value.IsEmpty() ? ImageTexture.CreateFromImage(image) : null;
         _picture = (save, saved, read);
         return read;
     }

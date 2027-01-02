@@ -107,6 +107,7 @@ public partial class ViewerToolsApp
         PadNearKind[] kinds = [.. new[] { PadNearKind.Person, PadNearKind.DoorOrChest, PadNearKind.Thing, PadNearKind.Other }.Where(kind => world.Near!.Any(thing => thing.Kind == kind))];
         PadNearKind Held() => world.Near!.First(thing => thing.Key == _pad.Names!.Marked).Kind;
         require(_pad.Names!.Elements().Any(element => element.Id == $"group {Held()}"), $"the group of the one in focus has its word: {Held()}");
+        // frames: one press of RB for each group of the list
         for (var i = 0; i < kinds.Length && kinds.Length > 1; i++)
         {
             var from = Array.IndexOf(kinds, Held());

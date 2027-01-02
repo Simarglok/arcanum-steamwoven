@@ -235,7 +235,7 @@ public partial class AreaMainMenuPanel : CanvasLayer
         {
             if (field == value) return;
             field = value;
-            foreach (var part in GetChildren().OfType<CanvasItem>()) part.Modulate = value ? Colors.Transparent : Colors.White;
+            foreach (var part in this.ChildList().OfType<CanvasItem>()) part.Modulate = value ? Colors.Transparent : Colors.White;
         }
     }
 
