@@ -1,6 +1,7 @@
 using Arcanum.Data.Traversal;
 using Arcanum.Presentation.Scenario;
 using Arcanum.Session;
+using Arcanum.Simulation.Ai;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.Simulation.Party;
@@ -12,7 +13,9 @@ namespace Arcanum.Presentation.Tests;
 /// <summary>
 /// Opt-in ARC-AI-5879 scenario (<c>DAT_ROOT</c>, the game folder): how far behind the hero his companions fall on a long way by their own follow walk, in tiles and game time (frames of 50 ms). The hero goes the first
 /// 96 cells of the window walk's route from the Crash Site and back, twice, clicking on ahead as a player does, so he turns back three times; the companions are Virgil and, in one case, a second one on the same path.
-/// The NPCs' AI is held: at the Crash Site Virgil also fights on the way, which is not the follow walk.
+/// The follow walk is measured in peace: the beasts of the Crash Site are dead before the hero goes, and the talk Virgil opens as he joins stays open, for the next one he opens would stop his walk on the way (ARC-WORLD-045). A beast's blow on the
+/// hero ends that talk (GT140), and a companion then fights instead of following, until the foe is more than 20 tiles from the hero or from him (S11). That is its own case here, with the NPCs' AI going on as in the game: the companions come
+/// back to the hero, by their own walk or, more than 30 tiles behind, by the follow's jump.
 /// </summary>
 [TestClass]
 public sealed class QuestScenarioCompanionWalkRealDataTests
@@ -28,7 +31,12 @@ public sealed class QuestScenarioCompanionWalkRealDataTests
     [DataRow(MovementGait.Run, false, false, 8), DataRow(MovementGait.Walk, false, false, 7), DataRow(MovementGait.Run, true, false, 12), DataRow(MovementGait.Run, false, true, 7)]
     public void Companions_are_not_left_behind_on_a_long_way_in_Steamwoven(MovementGait gait, bool spreadOut, bool two, int largest) => Walk(RuleMode.Steamwoven, gait, spreadOut, two, largest);
 
-    private static void Walk(RuleMode mode, MovementGait gait, bool spreadOut, bool two, int allowed)
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(RuleMode.Original), DataRow(RuleMode.Steamwoven)]
+    public void Companions_that_fight_on_the_way_come_back_to_the_hero(RuleMode mode) => Walk(mode, MovementGait.Run, false, true, null);
+
+    // allowed null: the beasts live and the NPCs act, so the companions fight on the way; no distance is asked for then.
+    private static void Walk(RuleMode mode, MovementGait gait, bool spreadOut, bool two, int? allowed)
     {
         if (Environment.GetEnvironmentVariable("DAT_ROOT") is not { Length: > 0 } root) { Assert.Inconclusive("DAT_ROOT is required for the opt-in scenario; this is not a synthetic pass."); return; }
         var from = QuestScenarioWindowWalkRealDataTests.Start;
@@ -37,9 +45,13 @@ public sealed class QuestScenarioCompanionWalkRealDataTests
         var virgil = world.JoinSpeaker(Virgil);
         if (two) Assert.IsNotNull(world.JoinLedNpc(virgil), "a second companion");
         world.StartAi();
-        world.NpcsAct = false;
         world.Actions.UseGait(gait);
-        world.Group()!.HeldByAi = _ => false;
+        if (allowed is not null)
+        {
+            world.NpcsAct = false;
+            world.Group()!.HeldByAi = _ => false;
+            KillTheBeasts(world);
+        }
         if (spreadOut) Assert.AreEqual(GameSessionDisposition.Changed, world.Session.SetSpreadOut(world.Session.Version, virgil, true).Disposition);
         for (var wait = 0; wait < StallFrames && Farthest(world) > FollowDistanceRules.SpreadOutStartDistance; wait++) world.Frames(1);
 
@@ -50,6 +62,15 @@ public sealed class QuestScenarioCompanionWalkRealDataTests
         Measure(world, [.. there.Skip(1), .. back, .. there.Skip(1), .. back], $"{mode} {gait}{(spreadOut ? " spread out" : "")}{(two ? " two" : "")}", allowed);
     }
 
+    // Every free NPC of the map that is no dialog speaker: none is left to strike the hero.
+    private static void KillTheBeasts(QuestWorld world)
+    {
+        var speakers = AreaConversationHost.FindSpeakers(world.Area.Snapshot).Select(s => AreaConversationState.EntityId(s.Row)).ToHashSet(StringComparer.Ordinal);
+        foreach (var beast in world.Session.QueryMapInventory(new(world.MapNumber))!.Holders
+            .Where(h => h.Kind == SessionHolderKind.Npc && !h.Dead && !speakers.Contains(h.Entity) && world.Session.QueryCompanion(h.Entity).Standing == CompanionStanding.Free).Select(h => h.Entity).ToArray())
+            if (world.Combat.Build(world.Session, world.MapNumber, beast).Combat?.Target is { } life) world.Session.Kill(world.Session.Version, life);
+    }
+
     private static CellCoord At(QuestWorld world, AreaCompanion companion)
     {
         var cell = world.Chart.ToWorld(companion.Grid.State.CommittedCell);
@@ -58,9 +79,9 @@ public sealed class QuestScenarioCompanionWalkRealDataTests
 
     private static long Farthest(QuestWorld world) => world.Group()!.Companions.Max(c => FollowDistanceRules.Distance(At(world, c), world.HeroCell));
 
-    private static void Measure(QuestWorld world, IReadOnlyList<CellCoord> way, string label, int allowed)
+    private static void Measure(QuestWorld world, IReadOnlyList<CellCoord> way, string label, int? allowed)
     {
-        var sum = 0L; var each = world.Group()!.Companions.ToDictionary(c => c.Entity, _ => 0L); int frames = 0, stands = 0, gaitChanges = 0;
+        var sum = 0L; var each = world.Group()!.Companions.ToDictionary(c => c.Entity, _ => 0L); int frames = 0, stands = 0, gaitChanges = 0, fought = 0;
         var last = world.Group()!.Companions.ToDictionary(c => c.Entity, _ => (Moving: false, Gait: FollowAction.Hold));
         void Frame()
         {
@@ -69,6 +90,7 @@ public sealed class QuestScenarioCompanionWalkRealDataTests
             foreach (var companion in world.Group()!.Companions)
                 world.Session.Heal(world.Session.Version, world.Combat.Build(world.Session, world.MapNumber, companion.Entity).Combat!.Target, new LifeHeal { Full = true });
             sum += Farthest(world);
+            if (world.Group()!.Companions.Any(c => world.Session.QueryDanger(c.Entity).State != DangerState.None)) fought++;
             foreach (var companion in world.Group()!.Companions)
             {
                 each[companion.Entity] = Math.Max(each[companion.Entity], FollowDistanceRules.Distance(At(world, companion), world.HeroCell));
@@ -101,8 +123,10 @@ public sealed class QuestScenarioCompanionWalkRealDataTests
         var hero = frames;
         while (frames < hero + StallFrames && (last.Values.Any(l => l.Moving) || Farthest(world) > FollowDistanceRules.SpreadOutStartDistance)) Frame();
         var virgil = world.Group()!.Companions.Single(c => world.ScriptOf(c.Entity) == Virgil.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        Console.WriteLine(FormattableString.Invariant($"ARC-AI-5879 {label}: hero {hero * 0.05:F1} s, companions there {(frames - hero) * 0.05:F2} s later, largest distance {string.Join(" and ", each.Values)}, mean {(double)sum / frames:F2}, stops {stands}, gait changes {gaitChanges}"));
+        Console.WriteLine(FormattableString.Invariant($"ARC-AI-5879 {label}: hero {hero * 0.05:F1} s, companions there {(frames - hero) * 0.05:F2} s later, largest distance {string.Join(" and ", each.Values)}, mean {(double)sum / frames:F2}, stops {stands}, gait changes {gaitChanges}, {fought * 0.05:F1} s in a fight"));
         Assert.IsTrue(frames < hero + StallFrames, $"left behind, {Farthest(world)} tiles away");
+        if (allowed is null) { Assert.IsTrue(fought > 0, "nobody fought on the way: the case shows nothing"); return; }
+        Assert.AreEqual(0, fought, "frames with a fighting companion: not the follow walk alone");
         Assert.IsTrue(each[virgil.Entity] <= allowed, $"{each[virgil.Entity]} tiles behind, more than {allowed}");
         Assert.AreEqual(0, virgil.Jumps, "Virgil was never so far that he had to be stood beside the hero");
     }
