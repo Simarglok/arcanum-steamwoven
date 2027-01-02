@@ -5,7 +5,7 @@ using Arcanum.World;
 
 namespace Arcanum.Presentation.Tests.Pad;
 
-/// <summary>The names of what is near, played by a simulated pad: at the things, as a list, its filters, A and B.</summary>
+/// <summary>The names of what is near, played by a simulated pad: at the things, as a list in groups, A and B.</summary>
 [TestClass]
 public sealed class PadNamesPageTests
 {
@@ -139,28 +139,21 @@ public sealed class PadNamesPageTests
     }
 
     [TestMethod]
-    public void The_filters_go_by_kind_and_an_empty_one_says_so()
+    public void The_list_stands_in_groups_and_RB_and_LB_go_from_one_to_the_next()
     {
-        PadNamed[] near = [.. Row(6), Thing(7, 900, 700, PadNearKind.Person, "Virgil"), Thing(8, 900, 700, PadNearKind.Other, "Fountain")];
+        PadNamed[] near = [.. Row(6), Thing(7, 900, 700, PadNearKind.Person, "Virgil"), Thing(8, 900, 700, PadNearKind.Other, "Fountain"), Thing(9, 900, 700, PadNearKind.DoorOrChest, "Chest")];
         var game = new Game(near);
         game.World.Target = null;
         game.Press(ControllerButtons.DpadUp);
         Assert.AreEqual("Thing 1", game.Focus, "without a target the nearest");
-        game.Press(ControllerButtons.RB);
-        CollectionAssert.AreEqual(new[] { "Virgil" }, game.Shown);
-        Assert.AreEqual("Virgil", game.Focus);
-        game.Press(ControllerButtons.RB);
-        Assert.AreEqual(6, game.Shown.Length);
-        game.Press(ControllerButtons.RB);
-        CollectionAssert.AreEqual(new[] { "Nothing of this kind is near" }, game.Shown);
-        Assert.IsTrue(game.World.Target is null && game.Pad.Prompts == "B Back", "nothing is marked and A does nothing: " + game.Pad.Prompts);
+        CollectionAssert.AreEqual(new[] { "Virgil", "Chest", "Thing 1", "Thing 2", "Thing 3", "Thing 4", "Thing 5", "Thing 6", "Fountain" }, game.Shown);
+        PadElement[] Words() => [.. game.Page.Elements().Where(element => element.Id.StartsWith("group ", StringComparison.Ordinal) && element.Kind == PadElementKind.Label)];
+        CollectionAssert.AreEqual(new[] { "People", "Doors, chests", "Things", "Other" }, Words().Select(word => word.Text).ToArray());
+        CollectionAssert.AreEqual(new[] { "Virgil", "Chest", "Thing 1", "Fountain" }.Select(name => game.Box(name).Y).ToArray(), Words().Select(word => word.Box.Y).ToArray(), "each beside its first row");
+        Assert.AreEqual("A Talk, X More, B Back, RB Next group", game.Pad.Prompts);
+        foreach (var name in new[] { "Fountain", "Virgil", "Chest", "Thing 1" }) Assert.AreEqual(name, game.Press(ControllerButtons.RB).Focus);
+        foreach (var name in new[] { "Chest", "Virgil", "Fountain" }) Assert.AreEqual(name, game.Press(ControllerButtons.LB).Focus);
         Assert.AreEqual(string.Empty, string.Join("; ", PadLayerCheck.Faults(game.Page)));
-        game.Press(ControllerButtons.A);
-        Assert.IsTrue(game.Open && game.World.Done.Count == 0);
-        game.Press(ControllerButtons.RB);
-        Assert.AreEqual(8, game.Shown.Length, "after the last the first");
-        game.Press(ControllerButtons.LB);
-        Assert.AreEqual("Nothing of this kind is near", game.Shown[0]);
     }
 
     [TestMethod]
@@ -207,13 +200,13 @@ public sealed class PadNamesPageTests
             game.Press(ControllerButtons.B);
             Assert.AreEqual((PadLayer.World, 0), (game.Pad.Top, game.World.Done.Count));
         }
-        // What A cannot do is in the menu all the same, and at a filter with nothing in it there is no menu.
+        // What A cannot do is in the menu all the same.
         var other = new Game(Row(7));
         other.World.Word = new("dead", false);
         other.Press(ControllerButtons.DpadUp);
         Assert.AreEqual("X More, B Back", other.Pad.Prompts);
-        other.Press(ControllerButtons.RB, ControllerButtons.X);
-        Assert.IsTrue(other.Open);
+        other.Press(ControllerButtons.X);
+        Assert.IsFalse(other.Open);
     }
 
     internal static IEnumerable<Func<PadScene>> Scenes()

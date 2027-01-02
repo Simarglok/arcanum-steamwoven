@@ -84,14 +84,14 @@ public sealed class PadRoundLookTests
             {
                 var marks = Drawn(Scene(name), kit);
                 Assert.IsFalse(marks.Any(mark => mark.Kind is PadMarkKind.Fill or PadMarkKind.Frame), $"{theme} {name}");
-                string[] wanted = name.StartsWith("menu", StringComparison.Ordinal) ? ["ground", "panel", "focus", "row", "grey", "prompt", "sign"] : ["plate", "prompt", "sign"];
+                string[] wanted = name.StartsWith("menu", StringComparison.Ordinal) ? ["ground", "panel", "focus", "row", "rule", "prompt", "sign"] : ["plate", "prompt", "sign"];
                 CollectionAssert.IsSubsetOf(wanted, marks.Where(mark => mark.Kind == PadMarkKind.Part).Select(mark => mark.Text).Distinct().ToArray(), $"{theme} {name}");
             }
         }
     }
 
     [TestMethod]
-    public void The_rows_of_the_menu_leave_the_frame_of_the_panel_free_and_one_that_is_off_has_a_broken_frame_in_focus_too()
+    public void The_rows_of_the_menu_leave_the_frame_of_the_panel_free_and_what_cannot_be_done_stands_under_them()
     {
         var kit = PadKitTests.Kit(PadThemes.Wood);
         foreach (var look in Looks) TestLook.With(look, () =>
@@ -100,15 +100,15 @@ public sealed class PadRoundLookTests
             scene.Pad.Stack.Type = () => new(look, Measure, GlyphFamily.Xbox);
             scene.Pad.Wait(.1);
             var elements = scene.Pad.Stack.Elements(scene.Pad.Stack.Top);
-            var (panel, rows) = (elements.Single(element => element.Kind == PadElementKind.Panel).Box, elements.Where(element => element.Kind == PadElementKind.Entry).ToArray());
+            var (panel, rows) = (elements.Single(element => element.Id == "box").Box, elements.Where(element => element.Kind == PadElementKind.Entry).ToArray());
             Assert.IsTrue(rows.All(row => Math.Abs(row.Box.X - panel.X - 24) < .01 && Math.Abs(panel.Right - row.Box.Right - 24) < .01), look.ToString());
             // The corners of wood reach 27 into the panel.
             Assert.IsGreaterThanOrEqualTo(27 + 8, panel.Bottom - rows[^1].Box.Bottom, look.ToString());
-            var off = rows.Single(row => row.Grey);
-            string[] Of(PadElement row) => [.. Drawn(scene, kit).Where(mark => mark.Kind == PadMarkKind.Part && mark.Box == row.Box).Select(mark => mark.Text)];
-            CollectionAssert.AreEqual(new[] { "grey" }, Of(off));
-            scene.Pad.Stack.SetFocus(off.Id);
-            CollectionAssert.AreEqual(new[] { "focus.off" }, Of(off));
+            Assert.IsTrue(rows.All(row => !row.Grey), "only what can be done has a row");
+            var few = elements.Single(element => element.Id == "cannot");
+            StringAssert.Contains(few.Text, ": ");
+            Assert.AreEqual(22 * look.Text, few.TextSize, look.ToString());
+            Assert.IsTrue(few.Box.Y > rows[^1].Box.Bottom && few.Box.Bottom < panel.Bottom - 16, look.ToString());
         });
     }
 

@@ -17,13 +17,14 @@ internal sealed record PadMapName(string Id, double X, double Y, string Text, st
 /// </summary>
 /// <param name="look">The look now; null: the usual one.</param>
 /// <param name="scale">Units of the page for one pixel of the original's picture.</param>
-internal sealed class PadMapView(double scale, PadMeasure measure, Func<PadLook>? look = null)
+/// <param name="dark">The picture is a dark one, as that of a town: the names on it are light.</param>
+internal sealed class PadMapView(double scale, PadMeasure measure, Func<PadLook>? look = null, bool dark = false)
 {
     /// <summary>Where the map stands on the page.</summary>
     public static readonly PadBox Box = new(700, PadPageFrame.Top, 1124, PadPageFrame.Bottom - PadPageFrame.Top);
     /// <summary>How wide the mark of a point with its number is.</summary>
     public const double Point = 38;
-    private const double Margin = 140, NameSize = 22, NameHeight = 34, Spot = 18, SignSpot = 28, MostNameWidth = 420;
+    private const double Margin = 140, NameSize = 22, NameHeight = 34, Spot = 18, SignSpot = 28, MostNameWidth = 420, Nearer = 22, WayStep = 24;
 
     private double _left, _top, _width, _height;
 
@@ -86,42 +87,72 @@ internal sealed class PadMapView(double scale, PadMeasure measure, Func<PadLook>
     public IEnumerable<PadElement> Points(IReadOnlyList<(double X, double Y)> points, int chosen)
     {
         for (var i = 0; i < points.Count; i++)
-            if (On(points[i].X, points[i].Y) is var (x, y) && Fits(x, y, Point / 2)) yield return new($"number {i + 1}", PadElementKind.Spot, Round(x, y, Point), $"{i + 1}", NameSize) { Marked = i == chosen, Tap = new(PadLandMapPage.PointId(i)) };
+            if (On(points[i].X, points[i].Y) is var (x, y) && Fits(x, y, Point / 2)) yield return new($"number {i + 1}", PadElementKind.Spot, Round(x, y, Point), $"{i + 1}", NameSize) { Role = PadMapLook.Point, Marked = i == chosen, Tap = new(PadLandMapPage.PointId(i)) };
     }
 
     /// <summary>The hero, or somebody of his: a wedge that points down at the place.</summary>
     public IEnumerable<PadElement> Stands(string id, double x, double y, double size = 1)
     {
-        if (On(x, y) is var (at, level) && Fits(at, level, 0)) yield return new(id, PadElementKind.Spot, new(at - 15 * size, level - 32 * size, 30 * size, 32 * size)) { Tail = at };
+        if (On(x, y) is var (at, level) && Fits(at, level, 0)) yield return new(id, PadElementKind.Spot, new(at - 15 * size, level - 32 * size, 30 * size, 32 * size)) { Tail = at, Role = size < 1 ? PadMapLook.Follower : null };
     }
 
-    /// <summary>The marks with their names, those that come first having the first choice of room. A name that finds none is left out; its place has it when the focus comes there.</summary>
+    /// <summary>The marks with their names, those that come first having the first choice of room. A name that finds none is left out, also where it would stand nearer to another mark than to its own; its place has it
+    /// when the focus comes there.</summary>
     /// <param name="over">The marks that will lie over the names: a name goes out of their way, and only the chosen one, where it cannot, lies under them.</param>
-    public (IReadOnlyList<PadElement> Marks, IReadOnlyList<PadElement> Names) Names(IEnumerable<PadMapName> names, IReadOnlyList<PadElement> over)
+    /// <param name="way">The places the way goes through, from the hero on; a name stands beside it where that is free.</param>
+    public (IReadOnlyList<PadElement> Marks, IReadOnlyList<PadElement> Names) Names(IEnumerable<PadMapName> names, IReadOnlyList<PadElement> over, IReadOnlyList<(double X, double Y)>? way = null)
     {
         var (marks, plates, taken) = (new List<PadElement>(), new List<PadElement>(), new List<PadBox>());
-        var larger = look?.Invoke().Text ?? 1;
-        foreach (var name in names.OrderByDescending(name => name.Chosen))
+        PadMapName[] all = [.. names.OrderByDescending(name => name.Chosen)];
+        foreach (var name in all)
         {
             var ((x, y), size) = (On(name.X, name.Y), name.Sign.Length > 0 ? SignSpot : Spot);
-            if (!Fits(x, y, size / 2)) continue;
-            marks.Add(new($"spot {name.Id}", PadElementKind.Spot, Round(x, y, size), name.Sign, name.Sign.Length > 0 ? NameSize : 0) { Marked = name.Chosen, Tap = new(name.Row) });
-            var width = Math.Min(MostNameWidth * larger, Math.Ceiling(measure(name.Text, NameSize, name.Chosen)) + 2 * PadPicture.Padding);
+            if (Fits(x, y, size / 2)) marks.Add(new($"spot {name.Id}", PadElementKind.Spot, Round(x, y, size), name.Sign, name.Sign.Length > 0 ? NameSize : 0) { Role = name.Sign.Length > 0 ? PadMapLook.Note : null, Marked = name.Chosen, Tap = new(name.Row) });
+        }
+        PadElement[] signs = [.. marks, .. over.Where(mark => mark.Role == PadMapLook.Point)];
+        PadBox[] passes = [.. Passes(way ?? [])];
+        var larger = look?.Invoke().Text ?? 1;
+        foreach (var name in all)
+        {
+            if (marks.Find(mark => mark.Id == $"spot {name.Id}") is not { } own) continue;
+            var (x, y, size) = (own.Box.CentreX, own.Box.CentreY, own.Box.Width);
+            // On a light map every name is heavy, dark letters being thinner for the eye.
+            var heavy = name.Chosen || !dark;
+            var width = Math.Min(MostNameWidth * larger, Math.Ceiling(measure(name.Text, NameSize, heavy)) + 2 * PadMapLook.NameSide + 1);
             // Only the chosen one takes the room for more than a line.
-            var height = name.Chosen ? NameHeight - NameSize + Math.Ceiling(PadPicture.TextHeight(name.Text, width - 2 * PadPicture.Padding, NameSize, true, measure) * larger) : NameHeight + NameSize * (larger - 1);
+            var height = name.Chosen ? NameHeight - NameSize + Math.Ceiling(PadPicture.TextHeight(name.Text, width - 2 * PadMapLook.NameSide, NameSize, true, measure) * larger) : NameHeight + NameSize * (larger - 1);
             // Above and below it is far enough for a point at the same height beside the mark.
-            var (by, off) = (Math.Max(Spot, size / 2 + 4), Point / 2 + 2);
+            var (by, off) = (Math.Max(Spot, size / 2 + 6), Point / 2 + 2);
             // Beside the mark, else over or under it: in its middle, or toward one side as far as the map goes.
             double[] along = [x - width / 2, Math.Clamp(x - by, Box.X, Box.Right - width), Math.Clamp(x + by - width, Box.X, Box.Right - width)];
             PadBox[] sides = [new(x + by, y - height / 2, width, height), new(x - by - width, y - height / 2, width, height), .. from left in along from top in new[] { y + off, y - off - height } select new PadBox(left, top, width, height)];
             PadBox[] free = [.. sides.Where(box => box.X >= Box.X && box.Right <= Box.Right && box.Y >= Box.Y && box.Bottom <= Box.Bottom && !taken.Any(other => Cross(other, box)))];
-            var clear = Array.FindIndex(free, box => !over.Any(mark => Cross(mark.Box, box)));
-            if (clear < 0 && (!name.Chosen || free.Length == 0)) continue;
-            var place = free[Math.Max(0, clear)];
+            var others = signs.Where(mark => mark.Id != own.Id && Apart(own.Box, mark.Box.CentreX, mark.Box.CentreY) > 4).ToArray();
+            PadBox[] bare = [.. free.Where(box => !over.Any(mark => Cross(mark.Box, box)))];
+            PadBox[] clear = [.. bare.Where(box => others.All(mark => !Cross(mark.Box, box) && Apart(box, mark.Box.CentreX, mark.Box.CentreY) >= Apart(box, x, y) + Nearer))];
+            if (clear.Length == 0 && (!name.Chosen || free.Length == 0)) continue;
+            var place = clear.Length == 0 ? bare.Append(free[0]).First() : clear.Where(box => !passes.Any(pass => Cross(pass, box))).Append(clear[0]).First();
             taken.Add(place);
-            plates.Add(new($"name {name.Id}", PadElementKind.Panel, place, name.Text, NameSize) { Marked = name.Chosen, Tap = new(name.Row) });
+            plates.Add(new($"name {name.Id}", PadElementKind.Label, place, name.Text, NameSize) { Role = dark ? PadMapLook.NameOnDark : PadMapLook.Name, Strong = heavy, OnPlate = true, Centred = true, Marked = name.Chosen, Tap = new(name.Row) });
         }
         return (marks, plates);
+    }
+
+    private static double Apart(PadBox box, double x, double y)
+    {
+        var (a, b) = (Math.Max(0, Math.Max(box.X - x, x - box.Right)), Math.Max(0, Math.Max(box.Y - y, y - box.Bottom)));
+        return Math.Sqrt(a * a + b * b);
+    }
+
+    // Small places along the way, so that a name can be told to cross it.
+    private IEnumerable<PadBox> Passes(IReadOnlyList<(double X, double Y)> way)
+    {
+        for (var i = 1; i < way.Count; i++)
+        {
+            if (PadPicture.Clip(On(way[i - 1].X, way[i - 1].Y), On(way[i].X, way[i].Y), Box) is not { } line) continue;
+            var steps = (int)Math.Ceiling(Math.Max(Math.Abs(line.Width), Math.Abs(line.Height)) / WayStep);
+            for (var step = 0; step <= steps; step++) yield return Round(line.X + line.Width * step / Math.Max(1, steps), line.Y + line.Height * step / Math.Max(1, steps), 8);
+        }
     }
 }
 

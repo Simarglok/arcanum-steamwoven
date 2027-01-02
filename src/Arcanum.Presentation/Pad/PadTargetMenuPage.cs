@@ -27,7 +27,7 @@ public interface IPadTargetMenuPort : IPadLookPort
 }
 
 /// <summary>
-/// The menu of a target, beside it in the world: what A does, what else can be done with it, and in grey with the reason what cannot. "Look closely" shows the text of the game's hover window in the same place; B leads back to the entries and then into the
+/// The menu of a target, beside it in the world: what A does, what else can be done with it, and under a line in few words what cannot and why. "Look closely" shows the text of the game's hover window in the same place; B leads back to the entries and then into the
 /// world. An order closes the menu, and an attack on somebody who is no foe is asked first.
 /// </summary>
 public sealed class PadTargetMenuPage(IPadTargetMenuPort port) : IPadPage
@@ -35,7 +35,7 @@ public sealed class PadTargetMenuPage(IPadTargetMenuPort port) : IPadPage
     public const string Choose = "choose";
 
     // The rows stand so far from the edge that the frame of the focus, 8 around a row, is clear of the panel's own, and the last one (Below) also of its corners.
-    private const double LeastWidth = 460, MostWidth = 760, Side = 24, Below = 36, TitleSize = 34, TitleTop = 20, TitleHeight = 48, RowsTop = 82, Between = 40, LineGap = 10;
+    private const double LeastWidth = 460, MostWidth = 760, Side = 24, Below = 36, TitleSize = 34, TitleTop = 20, TitleHeight = 48, RowsTop = 82, Between = 40, LineGap = 10, Few = 22, RuleGap = 14;
 
     private readonly PadPlate _plate = new();
     private bool _looks;
@@ -62,12 +62,20 @@ public sealed class PadTargetMenuPage(IPadTargetMenuPort port) : IPadPage
     private List<PadElement> Entries(PadWorldTarget target)
     {
         const double pitch = PadList.RowHeight + PadList.Gap;
-        var entries = port.Entries;
-        var width = entries.Select(entry => port.Measure(entry.Text, PadList.TextSize, true) + (entry.Detail.Length > 0 ? Between + port.Measure(entry.Detail, PadList.TextSize, true) : 0)).DefaultIfEmpty(0).Max();
-        var box = Box(target, width + 2 * PadPicture.Padding, RowsTop + Lower + entries.Count * pitch - PadList.Gap + Below, entries.Count);
+        PadTargetEntry[] entries = [.. port.Entries.Where(entry => !entry.Grey)], others = [.. port.Entries.Where(entry => entry.Grey)];
+        var inner = Inner(port.Entries.Select(entry => port.Measure(entry.Text, PadList.TextSize, true) + (entry.Detail.Length > 0 && !entry.Grey ? Between + port.Measure(entry.Detail, PadList.TextSize, true) : 0)).DefaultIfEmpty(0).Max() + 2 * PadPicture.Padding);
+        var few = string.Join(" ", others.Select(entry => $"{entry.Text}: {entry.Detail}."));
+        // As high as its lines in the player's size, which the layer draws them in.
+        var (rows, size) = (entries.Length * pitch, Few * port.Look.Text);
+        var text = few.Length == 0 ? 0 : PadPicture.HeightOf(PadPicture.Lines(few, inner, size, false, int.MaxValue, port.Measure).Count, size) + 2 * PadPicture.Margin + 1;
+        var box = Box(target, inner, RowsTop + Lower + rows - PadList.Gap + (few.Length == 0 ? Below : 2 * RuleGap + text + Side), port.Entries.Count);
         var elements = Frame(target, box);
-        for (var i = 0; i < entries.Count; i++)
-            elements.Add(new(IdOf(entries[i].Order), PadElementKind.Entry, new(box.X + Side, box.Y + RowsTop + Lower + i * pitch, box.Width - 2 * Side, PadList.RowHeight), entries[i].Text, PadList.TextSize, "entries") { Detail = entries[i].Detail, Grey = entries[i].Grey });
+        for (var i = 0; i < entries.Length; i++)
+            elements.Add(new(IdOf(entries[i].Order), PadElementKind.Entry, new(box.X + Side, box.Y + RowsTop + Lower + i * pitch, box.Width - 2 * Side, PadList.RowHeight), entries[i].Text, PadList.TextSize, "entries") { Detail = entries[i].Detail });
+        if (few.Length == 0) return elements;
+        var y = box.Y + RowsTop + Lower + rows - PadList.Gap + RuleGap;
+        elements.Add(new("rule", PadElementKind.Panel, new(box.X + Side, y, box.Width - 2 * Side, 6)) { Role = "rule" });
+        elements.Add(new("cannot", PadElementKind.Label, new(box.X + Side, y + RuleGap, box.Width - 2 * Side, text), few, Few) { Ink = PadPicture.Dim });
         return elements;
     }
 

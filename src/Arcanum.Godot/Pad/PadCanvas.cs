@@ -212,11 +212,12 @@ internal sealed partial class PadCanvas : CanvasLayer
             switch (mark.Kind)
             {
                 case PadMarkKind.Cover: _view.DrawRect(new(Vector2.Zero, _size), colour); break;
-                case PadMarkKind.Fill: Box(On(mark.Box), colour, null, 0, mark.Radius); break;
+                case PadMarkKind.Fill: Box(On(mark.Box), colour, null, 0, mark.Radius, mark.Soft); break;
                 case PadMarkKind.Frame: Box(On(mark.Box), null, colour, Line(mark.Size), mark.Radius); break;
                 case PadMarkKind.Part: Parts?.Draw(_view, mark, mark.Box == default ? new(Vector2.Zero, _size) : On(mark.Box), mark.Seen is { } seen ? On(seen) : null, _place.Scale, strength); break;
                 case PadMarkKind.Text:
                     if (mark.Edge is { } edge) Text(mark.Text, On(mark.Box).Position + new Vector2(0, Line(1)), mark.Size, Face(mark), Of(edge) with { A = edge.A / 255f * strength });
+                    if (mark.Glow is { } glow) Text(mark.Text, On(mark.Box).Position, mark.Size, Face(mark), Of(glow.Colour) with { A = glow.Colour.A / 255f * strength }, Line(glow.Wide));
                     Text(mark.Text, On(mark.Box).Position, mark.Size, Face(mark), colour);
                     break;
                 case PadMarkKind.Sign: Sign(mark, colour); break;
@@ -268,12 +269,13 @@ internal sealed partial class PadCanvas : CanvasLayer
         return new((box.Position + (box.Size - fitted) / 2).Round(), fitted);
     }
 
-    private void Box(Rect2 box, Color? fill, Color? line, int width, double radius)
+    private void Box(Rect2 box, Color? fill, Color? line, int width, double radius, double soft = 0)
     {
         if (radius == 0 && fill is { } plain) { _view.DrawRect(box, plain); return; }
         var style = new StyleBoxFlat { DrawCenter = fill is not null, BgColor = fill ?? default, BorderColor = line ?? default };
         style.SetBorderWidthAll(width);
         style.SetCornerRadiusAll((int)Math.Round(Length(radius)));
+        if (soft > 0 && fill is { } around) (style.ShadowColor, style.ShadowSize) = (around, Line(soft));
         _view.DrawStyleBox(style, box);
     }
 
@@ -300,10 +302,12 @@ internal sealed partial class PadCanvas : CanvasLayer
 
     private Font Face(PadMark mark) => mark.Firm ? _firm : mark.Heavy ? _heavy : _plain;
 
-    private void Text(string text, Vector2 at, double size, Font face, Color colour)
+    private void Text(string text, Vector2 at, double size, Font face, Color colour, int outline = 0)
     {
         var pixels = FontSize(size);
-        _view.DrawString(face, new(at.X, (float)Math.Round(at.Y + _tall * pixels)), text, HorizontalAlignment.Left, -1, pixels, colour);
+        var from = new Vector2(at.X, (float)Math.Round(at.Y + _tall * pixels));
+        if (outline > 0) _view.DrawStringOutline(face, from, text, HorizontalAlignment.Left, -1, pixels, outline, colour);
+        else _view.DrawString(face, from, text, HorizontalAlignment.Left, -1, pixels, colour);
     }
 
     private void Sign(PadMark mark, Color colour)

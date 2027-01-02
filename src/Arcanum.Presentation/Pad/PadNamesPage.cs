@@ -66,7 +66,7 @@ public static class PadNamePlaces
 }
 
 /// <summary>
-/// The names of everything near the hero. Up to six stand at their things; more, or names that moving up does not part, are a list with filters, and it stays one until it is closed. The thing in focus
+/// The names of everything near the hero. Up to six stand at their things; more, or names that moving up does not part, are a list in groups, and it stays one until it is closed. The thing in focus
 /// is the marked target of the world below, so A does here what it does there, and X opens the menu of it, which the world has under A held.
 /// </summary>
 /// <param name="world">The page below, whose A acts and whose menu of the target X opens.</param>
@@ -75,15 +75,15 @@ public static class PadNamePlaces
 /// <param name="close">Takes this layer away.</param>
 public sealed class PadNamesPage(IPadNamesPort port, PadWorldPage world, Func<string?> held, Action<string> focus, Action close) : IPadPage
 {
-    public const string Id = "names", Act = "act", More = "more", Before = "name before", After = "name after", KindBefore = "kind before", KindAfter = "kind after";
+    public const string Id = "names", Act = "act", More = "more", Before = "name before", After = "name after", GroupBefore = "group before", GroupAfter = "group after";
 
     /// <summary>The most names that stand at their things.</summary>
     public const int Most = 6;
 
-    private const double NameSize = 24, MostWide = 620, ListRight = 1824, ListWidth = 704, WidestList = 1000, ListTop = 166, Side = 12, TitleHeight = 46, TabHeight = 56;
+    private const double NameSize = 24, MostWide = 620, ListRight = 1824, ListWidth = 800, WidestList = 1000, ListTop = 166, Side = 16, TitleHeight = 50, Gutter = 164, GroupSize = 22;
 
-    /// <summary>The filters with their words, in the order of LB and RB.</summary>
-    private static readonly (string Word, PadNearKind? Kind)[] Kinds = [("All", null), ("People", PadNearKind.Person), ("Things", PadNearKind.Thing), ("Doors, chests", PadNearKind.DoorOrChest)];
+    /// <summary>The groups of the list with their words, in their order.</summary>
+    private static readonly (PadNearKind Kind, string Word)[] Groups = [(PadNearKind.Person, "People"), (PadNearKind.DoorOrChest, "Doors, chests"), (PadNearKind.Thing, "Things"), (PadNearKind.Other, "Other")];
 
     // An element is named by the number its thing got when it was first shown, so the focus stays with the thing.
     private readonly Dictionary<AreaObjectKey, string> _ids = [];
@@ -91,15 +91,14 @@ public sealed class PadNamesPage(IPadNamesPort port, PadWorldPage world, Func<st
     private PadList? _list;
     private PadBox _rows, _panel;
     private bool _listed;
-    private int _kind;
 
     public PadLayer Layer { get; } = new(Id, PadLayer.Row(Act, "Act", ControllerButtons.A), PadLayer.Row(More, "More", ControllerButtons.X),
         PadLayer.Row(Before, "Previous", ControllerButtons.LB), PadLayer.Row(After, "Next", ControllerButtons.RB),
-        PadLayer.Row(KindBefore, "Previous filter", ControllerButtons.LB), PadLayer.Row(KindAfter, "Next filter", ControllerButtons.RB))
-    { Unnamed = [Before, After, KindBefore, KindAfter] };
+        PadLayer.Row(GroupBefore, "Previous group", ControllerButtons.LB), PadLayer.Row(GroupAfter, "Next group", ControllerButtons.RB))
+    { Unnamed = [Before, After, GroupBefore] };
 
-    /// <summary>The names at their things; the list is a page like others.</summary>
-    public bool FitsText => !_listed;
+    /// <summary>The names stand at their things, and the words of the groups beside their rows.</summary>
+    public bool FitsText => true;
 
     /// <summary>The thing in focus; null while none is.</summary>
     public AreaObjectKey? Marked => KeyOf(held());
@@ -111,7 +110,7 @@ public sealed class PadNamesPage(IPadNamesPort port, PadWorldPage world, Func<st
     public void Begin(AreaObjectKey? target)
     {
         _ids.Clear(); _keys.Clear();
-        (_list, _listed, _kind) = (null, false, 0);
+        (_list, _listed) = (null, false);
         if (port.Near is not { Count: > 0 } near) return;
         focus(IdOf((near.FirstOrDefault(thing => thing.Key == target) ?? near[0]).Key));
     }
@@ -153,22 +152,43 @@ public sealed class PadNamesPage(IPadNamesPort port, PadWorldPage world, Func<st
     private List<PadElement> List(IReadOnlyList<PadNamed> near)
     {
         // Under what the HUD has in the upper right corner, which grows with the signs and the spells kept up.
-        var width = Math.Min(WidestList, ListWidth * port.Look.Text);
+        var (larger, width) = (port.Look.Text, Math.Min(WidestList, ListWidth * port.Look.Text));
         var top = port.Hud.Where(box => box.Right > ListRight - width && box.Y < PadPicture.Height / 2).Select(box => box.Bottom + Side).Append(ListTop).Max();
         _panel = new(ListRight - width, top, width, port.Free.Bottom - top);
-        var (x, wide) = (_panel.X + Side, _panel.Width - 2 * Side);
-        var from = top + Side + TitleHeight + Side + TabHeight + Side;
+        var (gutter, title) = (Gutter * larger, TitleHeight * larger);
         // The bar that tells how far the list is scrolled stands at its right.
-        var rows = new PadBox(x, from, wide - PadList.ScrollGap - PadList.ScrollWidth, _panel.Bottom - Side - from);
-        if (_list is null || _rows != rows) (_list, _rows) = (new("near", rows, "Nothing of this kind is near", held), rows);
-        var shown = Kinds[_kind].Kind is { } kind ? near.Where(thing => thing.Kind == kind) : near;
-        return
-        [
+        var from = top + Side + title + Side;
+        var rows = new PadBox(_panel.X + Side + gutter, from, width - 2 * Side - gutter - PadList.ScrollGap - PadList.ScrollWidth, _panel.Bottom - Side - from);
+        if (_list is null || _rows != rows) (_list, _rows) = (new("near", rows, "Nothing is near", held), rows);
+        var things = Grouped(near);
+        var elements = new List<PadElement>
+        {
             new("panel", PadElementKind.Panel, _panel),
-            new("title", PadElementKind.Title, new(x + 6, top + Side, wide - 12, TitleHeight), "Nearby", 34) { Detail = Count(near.Count, "thing") },
-            .. PadPageFrame.Strip("kind", new(x, top + Side + TitleHeight + Side, wide, TabHeight), [.. Kinds.Select(entry => entry.Word)], _kind, ControllerButtons.LB, ControllerButtons.RB, PromptTrigger.None, PromptTrigger.None, port.Measure),
-            .. _list.Elements([.. shown.Select(thing => new PadListRow(IdOf(thing.Key), thing.Name) { Detail = About(thing) })]),
-        ];
+            new("title", PadElementKind.Title, new(_panel.X + 26, top + Side, width - 52, title), "Nearby", 34),
+            new("count", PadElementKind.Label, new(_panel.X + 26, top + Side, width - 52, title), TextSize: NameSize) { Detail = Count(near.Count, "thing") },
+        };
+        var list = _list.Elements([.. things.Select(thing => new PadListRow(IdOf(thing.Key), thing.Name) { Detail = About(thing), Height = RowHeight(thing, rows.Width) })]);
+        PadNearKind? group = null;
+        for (var i = 0; i < things.Length; i++)
+        {
+            if (list[i].Hidden || things[i].Kind == group) continue;
+            // A thin line parts a group from the one above it.
+            if (group is not null) elements.Add(new($"group {things[i].Kind} rule", PadElementKind.Panel, new(_panel.X + 22, list[i].Box.Y - 7, gutter - 20, 6)) { Role = "rule" });
+            group = things[i].Kind;
+            elements.Add(new($"group {group}", PadElementKind.Label, new(_panel.X + 22, list[i].Box.Y, gutter - 14, list[i].Box.Height), Groups.First(one => one.Kind == group).Word, GroupSize) { Ink = PadPicture.Dim });
+        }
+        return [.. elements, .. list];
+    }
+
+    // Each group by the distance, as the things come.
+    private static PadNamed[] Grouped(IReadOnlyList<PadNamed> near) => [.. Groups.SelectMany(group => near.Where(thing => thing.Kind == group.Kind))];
+
+    // A name that has no room in one line beside its distance takes more.
+    private double RowHeight(PadNamed thing, double width)
+    {
+        var size = PadList.TextSize * port.Look.Text;
+        var room = width - 2 * PadPicture.Padding - port.Measure(About(thing), size, true) - PadPicture.DetailGap;
+        return Math.Max(PadList.RowHeight, PadPicture.HeightOf(PadPicture.Lines(thing.Name, room, size, true, int.MaxValue, port.Measure).Count, size) + 20);
     }
 
     private static string About(PadNamed thing) => (thing.Dead ? "dead, " : thing.Follower ? "companion, " : "") + Count(thing.Steps, "step");
@@ -180,7 +200,7 @@ public sealed class PadNamesPage(IPadNamesPort port, PadWorldPage world, Func<st
         // The mark follows the focus with the next frame; a press before that would act on the thing marked before.
         Act or More => KeyOf(focus) is { } key && port.Target?.Key == key && (port.OnlyChooses && action == Act || world.Can(Below(action), null)),
         Before or After => !_listed && port.Near is { Count: > 1 },
-        KindBefore or KindAfter => _listed,
+        GroupBefore or GroupAfter => _listed && port.Near is { } near && near.Any(thing => thing.Kind != near[0].Kind),
         _ => true,
     };
 
@@ -205,7 +225,7 @@ public sealed class PadNamesPage(IPadNamesPort port, PadWorldPage world, Func<st
                 break;
             case Before: Turn(-1, focus); break;
             case After: Turn(1, focus); break;
-            case KindBefore or KindAfter: _kind = (_kind + (action == KindAfter ? 1 : Kinds.Length - 1)) % Kinds.Length; break;
+            case GroupBefore or GroupAfter: TurnGroup(action == GroupAfter ? 1 : -1, focus); break;
         }
     }
 
@@ -216,6 +236,15 @@ public sealed class PadNamesPage(IPadNamesPort port, PadWorldPage world, Func<st
     {
         if (port.Near is not { Count: > 0 } near) return;
         focus(IdOf(near[(Math.Max(0, At(near, KeyOf(from))) + by + near.Count) % near.Count].Key));
+    }
+
+    // The focus goes to the first of the group before or after, round at the ends.
+    private void TurnGroup(int by, string? from)
+    {
+        if (port.Near is not { Count: > 0 } near) return;
+        PadNearKind[] have = [.. Grouped(near).Select(thing => thing.Kind).Distinct()];
+        var at = At(near, KeyOf(from)) is >= 0 and var held ? Array.IndexOf(have, near[held].Kind) : 0;
+        focus(IdOf(Grouped(near).First(thing => thing.Kind == have[(at + by + have.Length) % have.Length]).Key));
     }
 
     private static int At(IReadOnlyList<PadNamed> near, AreaObjectKey? key)

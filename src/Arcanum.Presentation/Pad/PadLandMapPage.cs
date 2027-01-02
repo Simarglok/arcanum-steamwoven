@@ -176,7 +176,7 @@ public sealed class PadLandMapPage : IPadPage, IPadCursorMap
         var listed = Cursor.At is null;
         PadElement[] over = [.. _view.Points(points, listed ? PointOf(focus) : -1), .. map.HasPosition ? _view.Stands("hero", map.Position.X, map.Position.Y) : []];
         var (marks, names) = _view.Names([.. from area in places let pixel = PixelOf(map, area) select new PadMapName($"{area}", pixel.X, pixel.Y, NameOf(map, area), string.Empty, listed && area == PlaceOf(focus)) { Row = PlaceId(area) },
-            .. _port.Teleports ? [] : _notes.Names(listed ? _notes.Of(focus)?.Id : Cursor.Note?.Id)], over);
+            .. _port.Teleports ? [] : _notes.Names(listed ? _notes.Of(focus)?.Id : Cursor.Note?.Id)], over, map.HasPosition ? [(map.Position.X, map.Position.Y), .. points] : points);
         return [.. map.HasPosition ? _view.Way(map.Position.X, map.Position.Y, points) : [], .. marks, .. names, .. over];
     }
 

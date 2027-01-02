@@ -257,16 +257,13 @@ public sealed class PadWorldPageTests
         port.Target = Shown("Virgil", ("Reaction: 60 (Amiable)", "Level: 1"), (string.Join(" ", Enumerable.Repeat("A long tale of a thing that nobody has seen since the crash.", 4)), ""));
         Held(pad);
         var menu = port.Page!.Menu;
-        CollectionAssert.AreEqual(new[] { "Virgil", "Talk", "Look closely", "Pick the pocket", "Attack" }, menu.Elements().Where(element => element.Text.Length > 0).Select(element => element.Text).ToArray());
+        CollectionAssert.AreEqual(new[] { "Virgil", "Talk", "Look closely", "Attack", "Pick the pocket: you do not see this one." }, menu.Elements().Where(element => element.Text.Length > 0).Select(element => element.Text).ToArray());
         Assert.AreEqual(string.Empty, string.Join("; ", PadLayerCheck.Faults(menu)));
         var (body, box) = (port.Target.Body, menu.Elements()[0].Box);
         Assert.IsTrue(box.X >= body.Right || box.Right <= body.X || box.Y >= body.Bottom || box.Bottom <= body.Y, "the target stays in view");
-        // The grey entry takes the focus, says why and does nothing.
+        // What cannot be done is only told: the focus goes past it.
         pad.Press(ControllerButtons.DpadDown, ControllerButtons.DpadDown);
-        Assert.AreEqual((nameof(PadTargetOrder.PickPocket), "B Back"), (port.Stack!.Focus!, pad.Prompts));
-        Assert.AreEqual("you do not see this one", menu.Elements().First(element => element.Id == port.Stack.Focus).Detail);
-        pad.Press(ControllerButtons.A);
-        Assert.AreEqual((0, menu.Layer.Id), (port.Done.Count, pad.Top));
+        Assert.AreEqual((nameof(PadTargetOrder.Attack), 0), (port.Stack!.Focus!, port.Done.Count));
         // Looking shows the text of the game in the same place, whole, and B leads to the entries again.
         pad.Press(ControllerButtons.DpadUp, ControllerButtons.A);
         CollectionAssert.AreEqual(port.Target.Lines.Select(line => line.Text).ToArray(), menu.Elements().Where(element => element.Kind == PadElementKind.Label).Select(element => element.Text).ToArray());

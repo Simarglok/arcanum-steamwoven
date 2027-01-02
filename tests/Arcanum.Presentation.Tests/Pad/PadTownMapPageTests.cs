@@ -280,7 +280,7 @@ public sealed class PadTownMapPageTests
         var game = new Game((800, 600, text, true));
         game.Stack.SetFocus("note 200"); game.Pad.Wait(.05);
         var plate = game.Page.Elements().Single(element => element.Id == "name note 200");
-        Assert.IsGreaterThanOrEqualTo(PadPicture.TextHeight(text, plate.Box.Width - 2 * PadPicture.Padding, plate.TextSize, true, game.Windows.Measure), plate.Box.Height);
+        Assert.IsGreaterThanOrEqualTo(PadPicture.TextHeight(text, plate.Box.Width - 2 * PadMapLook.NameSide, plate.TextSize, true, game.Windows.Measure), plate.Box.Height);
         game.Sound();
     }
 

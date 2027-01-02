@@ -46,7 +46,7 @@ public sealed class PadTownMapPage : IPadPage, IPadCursorMap
 
     public PadTownMapPage(IPadTownMapPort port, PadPageFrame frame, Func<IPadLayers> layers, PadMeasure measure, Func<PadLook>? look = null)
     {
-        (_port, _frame, _layers, _view) = (port, frame, layers, new(Scale, measure, look));
+        (_port, _frame, _layers, _view) = (port, frame, layers, new(Scale, measure, look, dark: true));
         _list = new("town", PadLandMapPage.ListBox, string.Empty, Held);
         _notes = new("town", port, frame, layers, () => _port.Town is not null);
         Cursor = new("town cursor", "Walk there", this);
@@ -93,7 +93,7 @@ public sealed class PadTownMapPage : IPadPage, IPadCursorMap
         if (Cursor.At is { } at) _view.Show(at.X, at.Y);
         else if (TargetOf(town, focus) is { } target && target != _seen) { _seen = target; _view.Show(target.X, target.Y); }
         PadElement[] over = [.. _view.Points(points, Cursor.At is null ? PadLandMapPage.PointOf(focus) : -1), .. town.Followers.SelectMany((follower, i) => _view.Stands($"follower {i + 1}", follower.X, follower.Y, .7)), .. _view.Stands("hero", town.Hero.X, town.Hero.Y)];
-        var (marks, names) = _view.Names(_notes.Names(Cursor.At is null ? _notes.Of(focus)?.Id : Cursor.Note?.Id), over);
+        var (marks, names) = _view.Names(_notes.Names(Cursor.At is null ? _notes.Of(focus)?.Id : Cursor.Note?.Id), over, [(town.Hero.X, town.Hero.Y), .. points]);
         return [.. _frame.Elements(PadTab.Map, Parts, 1), .. rows, .. PadLandMapPage.WayPanel($"{points.Length} of {AreaTownWaypoints.TownCap} points", points.Length == 0 ? "No way chosen yet" : "You walk it yourself"), _view.Land("town"),
             .. _view.Way(town.Hero.X, town.Hero.Y, points), .. marks, .. names, .. over];
     }

@@ -104,17 +104,15 @@ public partial class ViewerToolsApp
         Check("list"); await picture("names-list");
         var all = Entries().Length;
         require(all == world.Near!.Count, $"the list has all {world.Near.Count} things: {all}");
-        var kinds = new[] { PadNearKind.Person, PadNearKind.Thing, PadNearKind.DoorOrChest };
-        foreach (var kind in kinds)
+        PadNearKind[] kinds = [.. new[] { PadNearKind.Person, PadNearKind.DoorOrChest, PadNearKind.Thing, PadNearKind.Other }.Where(kind => world.Near!.Any(thing => thing.Kind == kind))];
+        PadNearKind Held() => world.Near!.First(thing => thing.Key == _pad.Names!.Marked).Kind;
+        require(_pad.Names!.Elements().Any(element => element.Id == $"group {Held()}"), $"the group of the one in focus has its word: {Held()}");
+        for (var i = 0; i < kinds.Length && kinds.Length > 1; i++)
         {
+            var from = Array.IndexOf(kinds, Held());
             await press(JoyButton.RightShoulder);
-            var wanted = world.Near!.Count(thing => thing.Kind == kind);
-            var shown = Entries();
-            require(wanted > 0 ? shown.Length == wanted && !shown[0].Grey : shown is [{ Grey: true }] && world.Target is null, $"the filter {kind} has {wanted}: {string.Join(", ", shown.Select(element => element.Text))}");
-            if (wanted == 0) await picture("names-none");
+            require(Held() == kinds[(from + 1) % kinds.Length], $"RB goes to the next group: {Held()} after {kinds[from]}");
         }
-        await press(JoyButton.RightShoulder);
-        require(Entries().Length == world.Near!.Count, "after the last filter all are there again");
         // What is gone from the game is gone from the names.
         var crowd = world.Near!.Count;
         foreach (var item in made) session.DestroyItem(session.Version, item, new(1, 0, 0, false));

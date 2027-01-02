@@ -37,7 +37,7 @@ public partial class ViewerToolsApp
             require(Open(), $"{what}: A held opens the menu: {_pad.Layers.Top.GetType().Name}, target {world.Target?.Name}, {world.Word}");
             require(world.Entries.Select(entry => entry.Order).SequenceEqual(wanted), $"{what}: the entries are {string.Join(", ", wanted)}: {All()}");
             var (elements, body) = (_pad.Layers.Top.Elements(), world.Target!.Body);
-            require(wanted.All(order => elements.Any(element => element.Id == PadTargetMenuPage.IdOf(order))), $"{what}: every entry is drawn");
+            require(world.Entries.All(entry => entry.Grey ? elements.Any(element => element.Id == "cannot" && element.Text.Contains($"{entry.Text}: {entry.Detail}", StringComparison.Ordinal)) : elements.Any(element => element.Id == PadTargetMenuPage.IdOf(entry.Order))), $"{what}: every entry is drawn");
             var box = elements.First(element => element.Kind == PadElementKind.Panel).Box;
             require(box.X >= body.Right || box.Right <= body.X || box.Y >= body.Bottom || box.Bottom <= body.Y, $"{what}: the menu {box} does not cover its target {body}");
         }

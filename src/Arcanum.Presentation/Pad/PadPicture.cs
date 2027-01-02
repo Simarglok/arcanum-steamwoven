@@ -43,6 +43,10 @@ public sealed record PadMark(PadMarkKind Kind, PadBox Box, PadColour Colour, dou
     public double Sweep { get; init; }
     /// <summary>The light lower edge of letters cut into metal.</summary>
     public PadColour? Edge { get; init; }
+    /// <summary>The light or dark around the letters of a text that stands on a picture, and how wide it is.</summary>
+    public (PadColour Colour, double Wide)? Glow { get; init; }
+    /// <summary>How far the colour of a filled box goes on softly outside of it.</summary>
+    public double Soft { get; init; }
 }
 
 /// <summary>How wide a text is in units of 1920 × 1080, by the font that draws it.</summary>
@@ -194,37 +198,11 @@ public static class PadPicture
             Edged(PadMarkKind.Ring, box, RingLine, 0);
             return;
         }
-        if (element.Kind == PadElementKind.Land)
-        {
-            marks.Add(new(PadMarkKind.Fill, box, Dark));
-            marks.Add(new(PadMarkKind.Land, box, Light) { Source = element.Source });
-            marks.Add(new(PadMarkKind.Frame, box, Border, 2));
-            return;
-        }
-        if (element.Kind == PadElementKind.Line) { Edged(PadMarkKind.Line, box, 4, 0); return; }
-        if (element.Kind == PadElementKind.Cursor)
-        {
-            var (middle, level, half) = (box.CentreX, box.CentreY, box.Width / 2);
-            Edged(PadMarkKind.Frame, box, 4, half);
-            foreach (var arm in new PadBox[] { new(middle - half, level, half - 8, 0), new(middle + 8, level, half - 8, 0), new(middle, level - half, 0, half - 8), new(middle, level + 8, 0, half - 8) }) Edged(PadMarkKind.Line, arm, 4, 0);
-            return;
-        }
-        if (element.Kind == PadElementKind.Spot)
-        {
-            // The hero is a wedge that points down at the place; everything else is round.
-            if (element.Tail is not null)
-            {
-                marks.Add(new(PadMarkKind.Tail, new(box.X - 5, box.Y - 4, box.Width + 10, box.Height + 7), Dark));
-                marks.Add(new(PadMarkKind.Tail, box, Light));
-                return;
-            }
-            marks.Add(new(PadMarkKind.Fill, box, element.Marked ? Light : Dark, Radius: box.Width / 2));
-            marks.Add(new(PadMarkKind.Frame, box, element.Marked ? Dark : Light, 3, Radius: box.Width / 2));
-            if (element.Text.Length == 0) return;
-            var wide = measure(element.Text, element.TextSize, true);
-            marks.Add(new(PadMarkKind.Text, new(box.CentreX - wide / 2, box.CentreY - element.TextSize / 2, wide, element.TextSize), element.Marked ? Dark : Light, element.TextSize, element.Text, true));
-            return;
-        }
+        if (element.Kind == PadElementKind.Land) { PadMapLook.Land(marks, element, kit); return; }
+        if (element.Kind == PadElementKind.Line) { PadMapLook.Way(marks, element, kit); return; }
+        if (element.Kind == PadElementKind.Cursor) { PadMapLook.Cursor(marks, element, kit); return; }
+        if (element.Kind == PadElementKind.Spot) { PadMapLook.Spot(marks, element, measure, kit); return; }
+        if (PadMapLook.IsName(element)) { PadMapLook.Written(marks, element, measure, kit); return; }
         if (element.Kind == PadElementKind.Grid)
         {
             if (PadDress.Grid(marks, kit, element)) return;

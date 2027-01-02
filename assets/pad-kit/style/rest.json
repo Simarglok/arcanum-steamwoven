@@ -1,4 +1,4 @@
 {
- "layers": ["game menu", "saves"],
+ "layers": ["game menu", "saves", "mode WorldMap", "town map", "land cursor", "town cursor", "land note", "town note", "names"],
  "parts": {}
 }
