@@ -3,11 +3,12 @@
 'use strict';
 const PP = window.PadPrototype, H = window.HeroSheet, M = PP.measures, P = H.place;
 const T = {
-  sets: { chosen: { name: 'Chosen', spend: '4', value: '5', sheet: '8' } },      // the owner's choice, 2027-01-02, in both themes
+  sets: { chosen: { name: 'Chosen', spend: '4', value: '5', sheet: '8', spell: '9' } },      // the owner's choice, 2027-01-02, in both themes
   spend: { 3: { name: 'In words' }, 4: { name: 'Before and after' } },
   value: { 5: { name: 'A glass tube', motion: { accent: 'a bought step fills in 160 ms' } }, 6: { name: 'Bars', motion: { accent: 'the same' } } },
   sheet: { 7: { name: 'In words' }, 8: { name: 'As a drawing', motion: { accent: 'after building the two parts go into the thing in 260 ms' } } },
-  loop: { length: 30000, parts: [[0, 'Two points on an attribute'], [2600, 'The skills'], [5000, 'The colleges of magick'], [7600, 'A spell is learned'], [9600, 'And taken back'], [10800, 'An active one is ended'], [14200, 'The crafts'], [17000, 'Building'], [19000, 'A degree is learned'], [22600, 'What follows from the attributes'], [24600, 'Leaving asks once']], focus: { spend: [[300, 2500]], value: [[2700, 4900]], sheet: [[17000, 22500]] } }
+  spell: { 9: { name: 'The game\u2019s square picture' }, 10: { name: 'Round sign with its rank' } },
+  loop: { length: 30000, parts: [[0, 'Two points on an attribute'], [2600, 'The skills'], [5000, 'The colleges of magick'], [7600, 'A spell is learned'], [9600, 'And taken back'], [10800, 'An active one is ended'], [14200, 'The crafts'], [17000, 'Building'], [19000, 'A degree is learned'], [22600, 'What follows from the attributes'], [24600, 'Leaving asks once']], focus: { spend: [[300, 2500]], value: [[2700, 4900]], sheet: [[17000, 22500]], spell: [[6900, 10500]] } }
 };
 const TABS = ['Attributes', 'Skills', 'Spells', 'Schematics'], A = H.attributes;
 const parse = id => { const [kind, i] = (id || '').split(' ').slice(-2); return [kind, +i]; }, own = s => s.part === 2 ? H.spells : s.part === 3 ? H.sheets : null;
@@ -25,7 +26,7 @@ function line(s, kind, i) {
 const onKey = (s, i) => s.slots.findIndex(b => b && b.key === 'skill ' + i), button = i => H.skills[i][3];
 
 PP.page({
-  id: 'character', title: 'Character', tab: true, numbers: T, pictures: { shared: ['things', 'signs', 'faces', 'skills', 'aptitude', 'drawings'] }, situations: Object.fromEntries(Object.entries(H.situations).map(([k, [name]]) => [k, name])), elements: [['spend', 'A point'], ['value', 'A skill'], ['sheet', 'A schematic']],
+  id: 'character', title: 'Character', tab: true, numbers: T, pictures: { shared: ['things', 'signs', 'faces', 'skills', 'aptitude', 'spells', 'drawings'] }, situations: Object.fromEntries(Object.entries(H.situations).map(([k, [name]]) => [k, name])), elements: [['spend', 'A point'], ['value', 'A skill'], ['sheet', 'A schematic'], ['spell', 'A spell']], former: ['spend', 'value', 'sheet'],
   note: 'New against the game: Spells and Schematics are tabs of this page, learned and used in one place; the portrait and the instruments of the sheet; what a point changes, before and after (4).',
   steps: [[400, 'down'], [800, 'down'], [1700, 'A'], [2700, 'RT'], [3300, 'down'], [3700, 'down'], [4100, 'right'], [5000, 'RT'], [5500, 'down'], [5800, 'down'], [6100, 'down'], [6400, 'down'], [6700, 'down'], [7300, 'right'], [7700, 'down'], [7900, 'down'], [8600, 'A'], [9800, 'X'], [10800, 'down'], [11050, 'down'], [11300, 'down'], [12000, 'A', 1200], [14200, 'RT'], [14900, 'down'], [15200, 'down'], [15500, 'down'], [16200, 'up'], [16400, 'up'], [16600, 'up'], [16800, 'right'], [17600, 'A'], [19000, 'left'], [19300, 'down'], [19600, 'down'], [19900, 'right'], [21000, 'A'], [22600, 'RT'], [23000, 'down'], [23400, 'down'], [23800, 'down'], [24700, 'B'], [26200, 'down'], [27000, 'down'], [28000, 'up'], [28600, 'A']],
   begin: run => { const at = run && run.choice && run.choice.situation, v = H.begin(at); return { situation: at, part: run && run.live ? last : 0, by: 1, v, kept: H.copy(v), scheme: 0, back: null, college: 4, craft: 'ready', active: [{ run: 1, n: 20 }, { run: 2, n: 16 }], slots: PP.slots(), bag: H.sheets.bag(), built: null }; },
@@ -33,6 +34,7 @@ PP.page({
   enter(run, w, s) { const to = w && (w.college !== undefined ? 2 : TABS.indexOf(w.tab)); if (!(to >= 0)) return; go(run, s, to, 1); run.look(); if (w.college !== undefined) run.focus('college ' + w.college, true); },
 
   draw(ui, s) {
+    PP.options.spell = ui.style.spell;
     if (s.situation !== ui.style.situation) { s.situation = ui.style.situation; s.v = H.begin(s.situation); s.kept = H.copy(s.v); }
     ui.layer('page', () => {
       const run = ui.run; ui.page(); ui.strip(PP.pages.map(p => p.title), 1, M.tabs.y, 'LB', 'RB', i => H.keep(run, s, () => run.turn(i))); ui.parts(TABS, s.part, i => { if (i !== s.part) go(run, s, i, i > s.part ? 1 : -1); });

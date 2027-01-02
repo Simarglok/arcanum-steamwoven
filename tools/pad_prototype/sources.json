@@ -23,6 +23,19 @@
     "from": "ARC-GPAD-7117/prototype/aptitude",
     "names": ["magick", "technology"]
   },
+  "spells": {
+    "from": "ARC-GPAD-7117/prototype/spells",
+    "names": [
+      "s_conveyance1", "s_conveyance2", "s_conveyance3", "s_conveyance4", "s_conveyance5", "s_divination1", "s_divination2", "s_divination3", "s_divination4", "s_divination5",
+      "s_air1", "s_air2", "s_air3", "s_air4", "s_air5", "s_earth1", "s_earth2", "s_earth3", "s_earth4", "s_earth5",
+      "s_fire1", "s_fire2", "s_fire3", "s_fire4", "s_fire5", "s_water1", "s_water2", "s_water3", "s_water4", "s_water5",
+      "s_force1", "s_force2", "s_force3", "s_force4", "s_force5", "s_mental1", "s_mental2", "s_mental3", "s_mental4", "s_mental5",
+      "s_meta1", "s_meta2", "s_meta3", "s_meta4", "s_meta5", "s_morph1", "s_morph2", "s_morph3", "s_morph4", "s_morph5",
+      "s_nature1", "s_nature2", "s_nature3", "s_nature4", "s_nature5", "s_evilnecro1", "s_evilnecro2", "s_evilnecro3", "s_evilnecro4", "s_evilnecro5",
+      "s_goodnecro1", "s_goodnecro2", "s_goodnecro3", "s_goodnecro4", "s_goodnecro5", "s_phantasm1", "s_phantasm2", "s_phantasm3", "s_phantasm4", "s_phantasm5",
+      "s_summoning1", "s_summoning2", "s_summoning3", "s_summoning4", "s_summoning5", "s_temporal1", "s_temporal2", "s_temporal3", "s_temporal4", "s_temporal5"
+    ]
+  },
   "drawings": {
     "from": "ARC-GPAD-7117/prototype/drawings",
     "names": [

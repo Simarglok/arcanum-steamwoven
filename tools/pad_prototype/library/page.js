@@ -16,7 +16,7 @@ const usual = () => scene.situations && Object.keys(scene.situations)[0];      /
 function read(line) {
   const found = named(line) === scene.id && line.match(shape), p = found && found[0]; if (!p) return null; const was = (found.groups || {}).was, old = was && scene.formerly[was.slice(1)]; if (was && !old) return null;      // formerly: the numbers by which an old line named the situation, behind its styles
   const [theme, motion, ...v] = p.split('/')[0].split('.'), s = { theme, motion }; if (scene.sizes) { s.text = /\/125/.test(p) ? 1.25 : /\/150/.test(p) ? 1.5 : 1; s.screen = /\/800/.test(p) ? '800' : '1080'; }
-  if (v.length !== rows.length) for (let i = former.length; i--;) if (!rows.some(([l]) => l === former[i])) v.splice(i, 1);      // an address from the time when more could be chosen here
+  if (was) v.pop(); if (v.length !== rows.length) v.splice(0, v.length, ...rows.map(([l]) => former.includes(l) ? v[former.indexOf(l)] : Object.values(T.sets)[0][l]));      // an address from the time when more or less could be chosen here: what it does not name is as in the first set
   for (let i = 0; i < rows.length; i++) { const [l] = rows[i], n = parseInt(v[i], 10), D = T[l][n]; if (!D || !styles[l].includes(n + '') || letter(v[i]) && !(D.finishes ? T.finishes : D.variants || {})[letter(v[i])]) return null; s[l] = D.finishes ? n + (letter(v[i]) || 'a') : n + other(D, letter(v[i])); }
   const at = (line.match(/@(.*)$/) || [])[1] ?? (old || undefined); if (at !== undefined && !(scene.situations && at in scene.situations)) return null; if (scene.situations) s.situation = at || usual(); return s;
 }

@@ -61,7 +61,7 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 
 ## What can be compared
 
-Every scene opens with what the owner chose on 2027-01-02 ([#7071](https://github.com/Simarglok/arcanum-steamwoven/issues/7071)), the set **Chosen**, in both themes alike; the other variants stay to be picked and mixed, and the line names them. `menu` has no such choice yet and keeps its two sets, the fight its four. Chosen are `character` 4.5.8, `play` 2.3, `bag` 1.4.6, `trade` 1.3.6, `search` 2.4.6, `logbook` 1.4, `reading` 2.4, `rest` 2.4, `fate` 1.4, `map` 1.4, `talk` 1, `system` 2.4.5.8, `nearby` 1.4.6.
+Every scene opens with what the owner chose on 2027-01-02 ([#7071](https://github.com/Simarglok/arcanum-steamwoven/issues/7071)), the set **Chosen**, in both themes alike; the other variants stay to be picked and mixed, and the line names them. `menu` has no such choice yet and keeps its two sets, the fight its four. Chosen are `character` 4.5.8 with 9 at first for a spell, `play` 2.3, `bag` 1.4.6, `trade` 1.3.6, `search` 2.4.6, `logbook` 1.4, `reading` 2.4, `rest` 2.4, `fate` 1.4, `map` 1.4, `talk` 1, `system` 2.4.5.8, `nearby` 1.4.6.
 
 | Scene | Choice | As in the game | The other way |
 | --- | --- | --- | --- |
@@ -79,6 +79,7 @@ Every scene opens with what the owner chose on 2027-01-02 ([#7071](https://githu
 | `character` | A point | 3: its cost in words | 4: before and after, and what follows |
 | | A skill | 6: five bars | 5: a glass tube filled with red, as in the original's window |
 | | A schematic | 7: in words | 8: the drawing, and two parts that become one thing |
+| | A spell | 9: the game's square picture, its strokes tell the rank | 10: the round sign of its college with the rank drawn beside it |
 | `rest` | The choice | 1: eight lines | 2: a clock of the day and eight plates with their hour |
 | | While it passes | 3: in the dark | 4: the clock runs, health and fatigue are seen |
 | `fate` | The kinds | 1: twelve lines | 2: twelve plates with a round lamp, green when it waits |
@@ -141,6 +142,7 @@ The owner's remarks of 2027-01-02: the sheet lacked the portrait and the origina
 - **Health and fatigue** stand once, under the attributes, where points are spent on them: heart or cross, name, numbers and the bar. Strength and Willpower light up health, Constitution and Willpower fatigue, with now and then; the numbers follow the original (`LifeRules.MaxHitPoints`, `MaxFatigue`): 4 for a point spent on them, 2 for one of Strength or Constitution, 1 for one of Willpower. The hero's panel, on Attributes and on Skills, tells who he is: portrait, name, level, race, age, experience, alignment, aptitude.
 - **They work together.** While the focus is on an attribute, the lines that follow from it light up and tell now and then, in the orange of a plan, when a point is free. The panel does not repeat them: it tells which skills lean on the attribute, to what level, degree or number of spells it lets them go, and what the next step of it opens. The small lines, the resistances and the hero's experience, alignment and aptitude can be reached too; the panel tells where each comes from, and no button claims anything there. All of it fits at 1280 x 800 with the text at 150 %, so nothing scrolls.
 - **Spells.** At the left all known spells, the thing in hand, the sixteen colleges; the focus there chooses. In the middle the spells of the chosen row, those not learned too. A casts a known one and learns the next one of a college; what cannot be learned says why in its row. X takes the point back.
+- **The picture of a spell** is the game's own square one in the list, the panel, the active spells and on a button; the colleges stay round, so round is a college and square a spell. The other variant is the round sign. They are read from the archive (`spells` in `sources.json`) and never in git. One function gives it to every scene: `ui.spell(n, x, y, side, { off })`, or `PP.spellPicture(n)` for a scene that draws by itself; `n` is five for each college in the order of `PP.colleges`. Both follow `PP.options.spell`, which this page sets. In the game it is `HotkeyBar.SpellIcon`.
 - **Schematics.** At the left what can be built now, the eight crafts and the found sheets. In the middle what each of the seven degrees teaches; the panel shows the next one with its parts before it is bought. A builds, or learns the next degree.
 - **The drawing of a sheet** is the game's own, as ink on the paper: the HD drawing where the pack has one, else the original's, cut to what is drawn, with an even margin and never larger than it is. Each of the 62 made up sheets has the one that fits it best, in the order of `PP.shared.drawings`; the thing itself stands only in the row of the parts. They are read from the archive (`drawings` in `sources.json`) and never in git. The game need not choose: each schematic names its picture (`SchematicRecord.Art`), `SteamwovenKitTable.SchematicRecords` gives its HD part, and without one `SchematicRecordInk` takes the ink out of the original's picture, as the window of today does.
 - **Points.** Their lamps stand in the same place on every tab. One that is not kept yet is orange everywhere, from the right. There are as many seats as fit in one row, never more, and the words above tell the true number. When more points are free than there are seats, the last green lamp blinks slowly; with the motion Calm or Off it carries a small plus instead. While a point is free, at least one seat stays green. Going from tab to tab asks nothing, leaving the page asks once about all. Casting, building and putting on a button ask first when the spell or the degree itself is not kept; the focus stands on Back.
@@ -271,7 +273,7 @@ and in `draw`: `if (ui.style.focus === '5' && here) ui.rule(...)`. `finishes: tr
 ## Adding an element
 
 Four places of the same scene: a table with its styles in `numbers`; its name in `elements`, **at the end**; a style in every set; its span in `loop.focus`, where the example shows it. Then draw it.
-A longer line makes the shorter ones of this scene unreadable (one that gets shorter names its old elements in `former`): name the line of the owner's choice anew in the sets, in the checks and in the issue.
+When the line of a scene gets longer or shorter, the scene names the elements it had before in `former`, and old lines are still read: what they do not name is as in the first set. Name the line of the owner's choice anew in the sets, in the checks and in the issue.
 
 ## Checks
 
