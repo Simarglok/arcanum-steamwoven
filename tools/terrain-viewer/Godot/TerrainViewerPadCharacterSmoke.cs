@@ -25,15 +25,23 @@ public partial class ViewerToolsApp
         require(points >= 6 && session.HeroEditorOpen, $"{look}: the hero has points to spend: {points}");
         int Points() => session.QueryHeroExperience()!.UnspentPoints;
         PadElement The(string id) => layers.Top.Elements().Single(element => element.Id == id);
-        async Task Go(string id) { layers.SetFocus(id); await frames(2); require(layers.Focus == id, $"{look}: the focus is on {id}: {layers.Focus}"); }
+        async Task Go(string id)
+        {
+            // The line may stand on another part of the page.
+            for (var i = 0; i < 2 && layers.Top.Elements().All(element => element.Id != id); i++) await PadTriggerAsync(JoyAxis.TriggerRight, frames);
+            layers.SetFocus(id); await frames(2);
+            require(layers.Focus == id, $"{look}: the focus is on {id}: {layers.Focus}");
+        }
         string State() => session.QueryHero()! is var hero && hero.Advancement is var bought
             ? string.Join("|", new IEnumerable<int>[] { hero.Stats, bought.BasicSkills, bought.TechSkills, bought.Colleges, bought.TechDegrees, [bought.HitPointPoints, bought.FatiguePoints] }.Select(values => string.Join(",", values))) : "";
         void Uncut() => require(!canvas.Marks.Any(mark => mark.Kind == PadMarkKind.Text && mark.Text.EndsWith('…')), $"{look}: no text is cut on {layers.Focus}: " + string.Join(" / ", canvas.Marks.Where(mark => mark.Text.EndsWith('…')).Select(mark => mark.Text)));
 
         var view = _sheetPanel!._view!;
-        for (var i = 0; i < view.Secondary.Count; i++) require(The($"derived {i}").Detail == $"{view.Secondary[i].Value}", $"{look}: {view.Secondary[i].Label} is the window's");
+        // The page keeps the part it was left on.
+        await Go("stat 2");
+        for (var i = 0; i < view.Secondary.Count; i++) require(The($"derived {i}").Detail == PadAttributeWords.Shown(i, view.Secondary[i].Value), $"{look}: {view.Secondary[i].Label} is the window's");
         for (var i = 0; i < view.Resistances.Count; i++) require(The($"resistance {i}").Detail == $"{view.Resistances[i].Value} %", $"{look}: {view.Resistances[i].Label} is the window's");
-        for (var part = 0; part < 2; part++)
+        for (var part = 0; part < 3; part++)
         {
             foreach (var id in layers.Top.Elements().Where(element => element.List is not null).Select(element => element.Id).ToArray()) { await Go(id); Uncut(); }
             await PadTriggerAsync(JoyAxis.TriggerRight, frames);
@@ -45,7 +53,8 @@ public partial class ViewerToolsApp
         var skill = $"skill {row}";
         await Go(skill); await press(JoyButton.A);
         var (byPad, left) = (State(), Points());
-        require(byPad != before && left == points - 1 && The(skill).Text.EndsWith("+1", StringComparison.Ordinal), $"{look}: A spends a point: {points} {left} {The(skill).Text}");
+        require(byPad != before && left == points - 1 && The(skill).Marked, $"{look}: A spends a point: {points} {left} {The(skill).Detail}");
+        require(layers.Top.Elements().Any(element => element.Id == $"{skill} tube" && element.Part > 0), $"{look}: the tube shows the step that is not kept");
         Uncut();
         await press(JoyButton.X);
         require(State() == before && Points() == points, $"{look}: X takes it back");
@@ -54,7 +63,7 @@ public partial class ViewerToolsApp
         _sheetPanel.SkillPlusForSelfTest(row).EmitSignal(BaseButton.SignalName.Pressed); await frames(1);
         require(State() == byPad, $"{look}: the button of the window does the same");
         await press(JoyButton.LeftStick);
-        require(drawn() && The(skill).Text.EndsWith("+1", StringComparison.Ordinal), $"{look}: the pad's page knows of it");
+        require(drawn() && The(skill).Marked, $"{look}: the pad's page knows of it");
 
         // Leaving asks; the answers.
         await press(JoyButton.RightShoulder);
@@ -135,12 +144,12 @@ public partial class ViewerToolsApp
             require(_mainMenu?.Window == AreaMenuWindow.CharacterEditor && layers.Top.Layer.Id == PadPages.NewCharacter, $"the editor of a new character is the same page: {_mainMenu?.Window} {_mainMenu?.Notice} {layers.Top.Layer.Id}");
             var creation = _mainMenu!.Creation!;
             layers.SetFocus("stat 2"); await frames(2); await press(JoyButton.A);
-            require(creation.Presses.Count == 1 && _mainMenu.Editor!.Draft.QueryHeroExperience()!.UnspentPoints == 4 && _editorPanel!._statsView is { UnspentPoints: 4 } && The("stat 2").Text.EndsWith("+1", StringComparison.Ordinal), $"A spends on the draft: {creation.Presses.Count}");
+            require(creation.Presses.Count == 1 && _mainMenu.Editor!.Draft.QueryHeroExperience()!.UnspentPoints == 4 && _editorPanel!._statsView is { UnspentPoints: 4 } && The("stat 2").Marked, $"A spends on the draft: {creation.Presses.Count}");
             if (save is not null) await save("character-new");
             layers.SetFocus(PadCharacterPage.Accept); await frames(2); await press(JoyButton.A);
             require(_mainMenu.Window == AreaMenuWindow.Shop, $"Go on opens the shop: {_mainMenu.Window} {_mainMenu.Notice}");
             MainMenuCommand(() => { _mainMenu!.Back(); return AreaMenuCommand.Nothing; }); await frames(2);
-            require(layers.Top.Layer.Id == PadPages.NewCharacter && The("stat 2").Text.EndsWith("+1", StringComparison.Ordinal), "and back from there the points are still there");
+            require(layers.Top.Layer.Id == PadPages.NewCharacter && The("stat 2").Marked, "and back from there the points are still there");
             await press(JoyButton.B);
             require(layers.Top is PadAnswersPage, "B asks before the character is lost");
             await press(JoyButton.DpadRight); await press(JoyButton.A);
@@ -190,7 +199,11 @@ public partial class ViewerToolsApp
         await PadGoToAsync(PadTab.Character, require, press);
         async Task Go(string id) { _pad.Layers.SetFocus(id); await frames(2); }
         await mouse(); await frames(2); await save("character-mouse"); await press(JoyButton.LeftStick);
+        for (var i = 0; i < 2 && _pad.Layers.Top.Elements().All(element => element.Id != "stat 4"); i++) await PadTriggerAsync(JoyAxis.TriggerRight, frames);
         await Go("stat 4"); await press(JoyButton.A); await save("character");
+        await Go("stat 2"); await save("character-strength");
+        await PadTriggerAsync(JoyAxis.TriggerRight, frames);
+        await Go("skill 2"); await press(JoyButton.A); await frames(12); await save("character-skills");
         await PadTriggerAsync(JoyAxis.TriggerRight, frames);
         await Go("college 4"); await save("character-crafts");
         await press(JoyButton.B); await save("character-question");

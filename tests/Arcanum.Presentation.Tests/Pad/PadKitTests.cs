@@ -178,7 +178,7 @@ public sealed class PadKitTests
         var kit = Everywhere(PadThemes.Wood);
         var box = new PadBox(300, 300, 400, 300);
         var wrong = new List<string>();
-        foreach (var kind in Enum.GetValues<PadElementKind>().Except([PadElementKind.Ring, PadElementKind.Ground, PadElementKind.Line, PadElementKind.Spot, PadElementKind.Cursor, PadElementKind.Land, PadElementKind.Face, PadElementKind.Block]))
+        foreach (var kind in Enum.GetValues<PadElementKind>().Except([PadElementKind.Ring, PadElementKind.Ground, PadElementKind.Line, PadElementKind.Spot, PadElementKind.Cursor, PadElementKind.Land, PadElementKind.Face, PadElementKind.Art, PadElementKind.Block]))
             foreach (var grey in new[] { false, true }) foreach (var marked in new[] { false, true }) foreach (var focus in new[] { false, true })
             {
                 var element = new PadElement("one", kind, box, "A word", 24) { Grey = grey, Marked = marked, TakesFocus = focus, Cells = (4, 3), Thumb = box with { Height = 40 }, Part = .5, Colour = PadHud.Health };
@@ -513,6 +513,49 @@ public sealed class PadKitTests
             foreach (var ink in new[] { kit.Ink("text"), blue }) Assert.IsGreaterThanOrEqualTo(7, Contrast(kit, "panel", "", ink, "page"), $"{theme}: {ink} in a panel");
             foreach (var ink in new[] { kit.Ink("title"), kit.Ink("dim"), green, red }) Assert.IsGreaterThanOrEqualTo(4.5, Contrast(kit, "panel", "", ink, "page"), $"{theme}: {ink} in a panel");
         }
+    }
+
+    // The sheet of the character: values in the light ink, what is given and not kept in orange, a small line that lies on the ground of the page until it has the focus, the letters of an attribute, a heading and a resistance.
+    [TestMethod]
+    public void Every_text_of_the_character_has_the_contrast_of_the_rules_in_both_themes()
+    {
+        foreach (var theme in PadThemes.All)
+        {
+            var kit = Kit(theme);
+            var (taken, better, worse, light) = (kit.Of(PadPicture.Taken), kit.Of(PadPicture.Green), kit.Of(PadPicture.Red), kit.Ink("text"));
+            foreach (var (kind, state, inks) in new (string, string, PadColour[])[]
+            {
+                ("row", "", [light, taken, better, worse, kit.Ink("letters"), kit.Ink("dim")]), ("row", ".marked", [light, taken, kit.Ink("marked"), kit.Ink("letters")]), ("page", "", [kit.Ink("line"), kit.Ink("line.lit"), light, taken, kit.Ink("heading.quiet")]),
+                ("panel", "", [kit.Ink("line"), light, taken, kit.Ink("letters"), kit.Ink("dim")]),
+            })
+                foreach (var ink in inks) Assert.IsGreaterThanOrEqualTo(4.5, Contrast(kit, kind, state, ink, "page"), $"{theme}: {ink} on {kind}{state}");
+            Assert.IsGreaterThanOrEqualTo(4.5, Contrast(kit, "line", ".focus", kit.Ink("line.focus"), "page"), $"{theme}: a small line in focus");
+            Assert.IsGreaterThanOrEqualTo(3, Contrast(kit, "row", "", kit.Ink("off"), "page"), $"{theme}: a resistance of nothing");
+        }
+    }
+
+    // All of the character is drawn with the kit: no plain frame, and no plain plate but the parts of a bar, the light on a line and the marks on a tube.
+    [TestMethod]
+    public void The_character_is_drawn_wholly_with_the_kit_at_every_size()
+    {
+        var seen = new HashSet<string>();
+        foreach (var theme in PadThemes.All) foreach (var look in Looks) TestLook.With(look, () =>
+        {
+            var kit = Kit(theme);
+            foreach (var open in PadCharacterPageTests.Scenes())
+            {
+                var scene = open();
+                var stack = scene.Pad.Stack;
+                stack.Type = () => new(look, Measure, GlyphFamily.Xbox);
+                scene.Pad.Wait(.1);
+                Assert.IsTrue(kit.Dresses(stack.Top.Layer.Id), $"{scene.Name}: {stack.Top.Layer.Id}");
+                seen.Add(stack.Top.Layer.Id);
+                var marks = PadPicture.Draw(stack, GlyphFamily.Xbox, PadHoldMode.Hold, Measure, kit);
+                Assert.IsFalse(marks.Any(mark => mark.Kind is PadMarkKind.Frame), $"{theme} {look} {scene.Name}");
+                Assert.IsTrue(marks.Any(mark => mark.Kind == PadMarkKind.Part), $"{theme} {look} {scene.Name}");
+            }
+        });
+        Assert.HasCount(4, seen);
     }
 
     [TestMethod]

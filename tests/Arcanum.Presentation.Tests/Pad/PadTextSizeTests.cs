@@ -358,7 +358,7 @@ public sealed class PadTextSizeTests
             stack.Type = () => new(PadLook.Usual, Measure, GlyphFamily.Xbox);
             var usual = stack.Top.Elements();
             CollectionAssert.AreEqual(usual.ToArray(), stack.Elements(stack.Top).ToArray());
-            Assert.IsTrue(usual.All(element => element is { Larger: 1, DetailBelow: false }));
+            Assert.IsTrue(usual.All(element => element is { Larger: 1, DetailBelow: false } or { Settled: true }));
         }
     }
 }

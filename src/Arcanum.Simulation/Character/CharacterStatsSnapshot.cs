@@ -27,6 +27,10 @@ public sealed class CharacterStatsSnapshot
     }
 
     public static string RulesId => CharacterStatRules.RulesId;
+
+    /// <summary>A derived stat before effects when the attribute it follows from has this value; for a page that tells what one point more brings.</summary>
+    public static int DerivedFrom(CharacterStat derived, int value) => CharacterStatRules.DerivedBase(derived, _ => Math.Max(1, value), default);
+
     public long Revision { get; }
     public CharacterRace Race { get; }
     public CharacterGender Gender { get; }
