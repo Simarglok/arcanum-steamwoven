@@ -474,7 +474,7 @@ class Draw {
   // ======================================================== plates
   plate(c, x, y, w, h) {
     const i = this.art[this.theme + '.plate'], Q = T.plate, cut = Q.corner, z = Q.out, d = Q.cornerDrawn, l = [0, cut, i.width - cut, i.width], m = [0, cut, i.height - cut, i.height], a = [x - z, x - z + d, x + w + z - d, x + w + z], b = [y - z, y - z + d, y + h + z - d, y + h + z];
-    for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) c.drawImage(i, l[j], m[k], l[j + 1] - l[j], m[k + 1] - m[k], a[j], b[k], a[j + 1] - a[j], b[k + 1] - b[k]);
+    window.PadPrototype.lay(c, i, l, m, a, b);
   }
   // the picture of a fighter in a square
   face(c, x, y, n, who, light = 1) {
@@ -609,7 +609,7 @@ class Draw {
   running(all) { const O = T.points.others, i = this.motion === 'full' ? Math.floor(this.t / O.step) % all : 0, apart = Math.max(1, Math.round(O.apart * all / O.lamps)); return [i, (i + apart) % all, (i - apart + all) % all]; }
   // The numbers of the points in their variant, and where the lower left corner stands in a size of the text: health over fatigue, the points at their right and as high as both; the foot stays, larger text makes all three higher.
   pointsNow() { const P = T.points, n = num(this.st.points); if (n !== 38) return P[n]; const one = P[38][finish(this.st.points) || P[38].usual]; return { ...P[38], ...one, ...(this.st.text > 1 ? one.large : {}) }; }
-  corner() { const V = T.vitals, z = this.st.text || 1, grow = (z - 1) * V.text, high = V.height + grow, all = 2 * high + V.gap, y = V.y + 2 * V.height + V.gap - all; return { z, grow, high, all, y, x: V.x + V.width + V.beside }; }
+  corner(st = this.st) { const V = T.vitals, z = st.text || 1, grow = (z - 1) * V.text, high = V.height + grow, all = 2 * high + V.gap, y = V.y + 2 * V.height + V.gap - all; return { z, grow, high, all, y, x: V.x + V.width + V.beside }; }
   points(c, dry) {
     const n = num(this.st.points), P = T.points, D = this.pointsNow(), V = T.vitals, K0 = this.corner(), { x, y: top, z: size } = K0; this.edgeBoxes.push([V.x - 6, top - 6, V.width + 12, K0.all + 12]); const o = this.open('points', D); this.edgeBoxes.push([x - 6, top - 6, D.width + 12, K0.all + 12]); if (dry || !o) return;
     const y = n === 38 ? top : top + (K0.all - D.inner) / 2;      // the window of 39 stands in the middle of its plate
@@ -644,18 +644,22 @@ class Draw {
       }
     });
   }
+  // Where the row of the active spells begins: the top of all that stands in the lower left corner. spells: its going, set by scene.js.
+  rowTop() { const top = this.corner().y, s = this.spells && this.spells.state; return s ? top - Math.max(0, this.rowHigh(s)) : top; }
+  rowHigh(s) { const ui = new PadPrototype.Ui(null, this.art, this.st, this.spells, this.spells.now); ui.level = { name: 'page' }; const h = ui.activeHigh(s, T.vitals.width * 1.5) / 1.5; return h ? h : 0; }
   // Health and fatigue: a plate for each, the name, a small number, the bar.
   vitals(c) {
-    const V = T.vitals, B = V.bar, { z, grow, high, y: top } = this.corner(); [V.health, V.fatigue].forEach((q, i) => {
+    const V = T.vitals, B = V.bar, { z, grow, high, y: top } = this.corner(), s = this.spells && this.spells.state; this.edgeBoxes.push([V.x - 6, this.rowTop() - 4, V.width + 12, top - this.rowTop() + 4]); [V.health, s ? { ...V.fatigue, now: s.fatigue } : V.fatigue].forEach((q, i) => {
       const y = top + i * (high + V.gap), X = V.x + B.side, w = V.width - 2 * B.side, Y = y + B.at + grow, mid = y + V.textAt + grow / 2, fill = (l, n) => { const g = c.createLinearGradient(0, Y, 0, Y + B.height); l.forEach((s, j) => g.addColorStop(j / (l.length - 1), s)); c.fillStyle = g; c.fillRect(X, Y, n, B.height); };
       this.plate(c, V.x, y, V.width, high); this.text(c, q.name, V.x + V.pad, mid, V.text * z, 'cream', 600); this.text(c, `${q.now} of ${q.full}`, V.x + V.width - V.pad, mid, V.number * z, 'cream', 560, 'right');
+      if (i && s && s.spells.list.length) { const A = PadPrototype.active, a = V.x + V.pad + this.wide(c, q.name, V.text * z, 600), b = V.x + V.width - V.pad - this.wide(c, `${q.now} of ${q.full}`, V.number * z, 560), low = A.low(s), say = A.cost(s), size = Math.min(V.number * z, V.number * z * (b - a - 12) / this.wide(c, say, V.number * z, 620)); this.group(c, low ? A.pulse(this.motion, this.t) : 1, () => this.text(c, say, (a + b) / 2, mid, size, low ? PadPrototype.colour(this.theme, 'line') : 'dim', 620, 'center')); }      // what the active spells cost
       c.save(); fill(q.trough, w); fill(q.rows, w * clamp(q.now / q.full)); c.globalAlpha *= B.edgeOpacity; c.strokeStyle = this.col(B.edge); c.lineWidth = B.edgeWidth; c.strokeRect(X - .5, Y - .5, w + 1, B.height + 1); c.restore();
     });
   }
   edge(c) {
     const s = this.snap; this.vitals(c);
     const K = T.clock, when = [K.day, K.time, K.date].join(K.between), n = Math.ceil(this.wide(c, when, K.text, 600)) + 2 * K.pad; this.plate(c, K.right - n, K.y, n, K.height); this.text(c, when, K.right - n / 2, K.y + K.height / 2 + .5, K.text, 'cream', 600, 'center'); this.edgeBoxes.push([K.right - n - 6, K.y - 6, n + 12, K.height + 12]);
-    const row = s.order.who[0] !== 'hero' ? [] : [...(s.word ? [['A', s.word, s.can]] : []), ['B', 'Cancel', s.command !== 'none'], ['RB', 'Next foe', true], ['Y', 'End turn', true]]; const size = 17 * (this.st.text || 1); let w = row.map(q => Math.ceil(this.wide(c, q[1], size)) + 56), a = 1240 - w.reduce((p, q) => p + q + 5, -5);
+    const row = s.order.who[0] !== 'hero' || this.spells && this.spells.layers.length > 1 ? [] : [...(s.word ? [['A', s.word, s.can]] : []), ['B', 'Cancel', s.command !== 'none'], ['RB', 'Next foe', true], ['Y', 'End turn', true]]; const size = 17 * (this.st.text || 1); let w = row.map(q => Math.ceil(this.wide(c, q[1], size)) + 56), a = 1240 - w.reduce((p, q) => p + q + 5, -5);
     this.edgeBoxes.push([a - 4, 652, 1244 - a, 46]); row.forEach(([k, q, can], i) => { this.plate(c, a, 655, w[i], 36); this.group(c, can ? 1 : .45, () => { this.key(c, a + 24, 673, k); this.text(c, q, a + 46, 673.5, size, 'cream', 600); }); a += w[i] + 5; });
     this.strip(c);
   }
@@ -687,7 +691,7 @@ class Draw {
     // The note of a new level stands over the two bars, and over the cell that is pointed at when that one lies there.
     const M = D.levelNote, say = [], left = ms => this.motion === 'off' ? 1 : clamp((M.time - ms) / M.fade); let a = 0;
     if (q.sinceLevel < M.time) { say.push(`${M.word}:  ${q.level}`); a = left(q.sinceLevel); } if (q.sum && q.sinceSum < M.time) { say.push(`${M.award}  +${q.sum * D.gain.worth}`); a = Math.max(a, left(q.sinceSum)); }
-    if (a) { const text = say.join(M.between), w = Math.ceil(this.wide(c, text, 18, 740)) + 28; const [px, py] = pos(...this.snap.cursor), rw = T.cell.width / 2, top = py - VIEW.top - T.cell.height / 2, low = this.corner().y - M.over - M.height, y = px - rw < M.x + w + 6 && px + rw > M.x - 6 && top < low + M.height + 6 && top + T.cell.height > low - 6 ? top - M.over - M.height : low; this.group(c, a, () => { this.plate(c, M.x, y, w, M.height); this.text(c, text, M.x + w / 2, y + M.height / 2 + .5, 18, 'cream', 740, 'center'); }); this.edgeBoxes.push([M.x - 6, y - 6, w + 12, M.height + 12]); }
+    if (a) { const text = say.join(M.between), w = Math.ceil(this.wide(c, text, 18, 740)) + 28; const [px, py] = pos(...this.snap.cursor), rw = T.cell.width / 2, top = py - VIEW.top - T.cell.height / 2, low = this.rowTop() - M.over - M.height, y = px - rw < M.x + w + 6 && px + rw > M.x - 6 && top < low + M.height + 6 && top + T.cell.height > low - 6 ? top - M.over - M.height : low; this.group(c, a, () => { this.plate(c, M.x, y, w, M.height); this.text(c, text, M.x + w / 2, y + M.height / 2 + .5, 18, 'cream', 740, 'center'); }); this.edgeBoxes.push([M.x - 6, y - 6, w + 12, M.height + 12]); }
   }
 
   // ======================================================== a frame

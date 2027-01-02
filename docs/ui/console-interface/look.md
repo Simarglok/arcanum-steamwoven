@@ -40,16 +40,16 @@ things get a **role**, which the layer names and the style knows: `heading`, `sp
 | --- | --- | --- | --- | --- |
 | Page (the ground of a whole screen) | every page with `Covers` | one | `page` | 1920 × 1080 and more |
 | `Panel` | description, menu of the target, questions | usual | `panel` on `ground` | from 240 each way |
-| `Panel`, a side under 240 (`panel_from`) | bars of the HUD, slots, the panel of the turn | usual, off | `plate`; off also `grey` inside it | 276 × 100, 384 × 48 |
-| `Label` alone over the world | fate, time, gold | usual, off, marked | `plate`; off also `grey`, marked also `held` | 100 to 420 × 40 to 48 |
+| `Panel`, a side under 240 (`panel_from`) | bars of the HUD, slots, the panel of the turn | usual, off | `plate`; off and empty `hollow` | 276 × 100, 384 × 48 |
+| `Label` alone over the world | fate, time, gold | usual, off, marked | `plate`; off `hollow`, marked also `held` | 100 to 420 × 40 to 48 |
 | `Label` in a panel or on a page | texts | usual, second, off | none | by the text |
 | `Label` with role `heading` | character sheet | usual | none: heavy, accent ink | 36 high |
-| `Entry` | lists, menus, tabs | usual, focus, held (focus of a layer below), marked, off, off in focus | `row`, `focus`, `held`, `grey`, `focus.off`; alone over the world `plate` instead of `row` | 270 to 1400 × 48 to 60 |
+| `Entry` | lists, menus, tabs | usual, focus, held (focus of a layer below), marked, off, off in focus | `row`, `focus`, `held`, `grey`, `focus.off`; alone over the world `plate` instead of `row` and `hollow` instead of `grey` | 270 to 1400 × 48 to 60 |
 | `divider` | between two tabs, in both rows | one | `divider` | 9 × 32, the line about 1 wide |
 | `Entry` filling while a button is held | sort, sell | `Part` 0 to 1 | `held` as wide as the part | as the entry |
 | `Reading` | books, descriptions | usual | none | by the text |
 | `Title` | panels | usual | none: 34 high, heavy, title ink | 44 high |
-| `Thing` | bag, body, trade, slots | usual, focus, marked, off, in hand over cells that are taken (off and in focus) | `thing`, `focus.thing`, `held`, `thing` with `grey`, `focus.taken`; the count on `thing` | 59 to 536 × 59 to 168 |
+| `Thing` | bag, body, trade, slots | usual, focus, marked, off, in hand over cells that are taken (off and in focus) | `thing`, `focus.thing`, `held`, `hollow`, `focus.taken`; the count on `thing` | 59 to 536 × 59 to 168 |
 | `Grid` | bag, trade | usual | `cell`, around all `edge` | 61 × 61 each |
 | `Scroll` | lists, books | one | `scroll`, `thumb` | 8 × 200 to 730 |
 | `Gauge`, lying | health, fatigue, companions | `Part` 0 to 1, colour of the value | `trough`, `fill.off` (a dark shade of the colour), `fill` | 360 × 7 |
@@ -67,19 +67,21 @@ things get a **role**, which the layer names and the style knows: `heading`, `sp
 | `Ring`, `Ground`, `Reach`, `Line`, `Spot`, `Cursor` | target, way and reach of a turn, maps | as today | none: drawn by code in the `ground` and `ring` colours of the theme | by the world |
 | `Land` | maps | one | none: the game's own map | by the page |
 
-That is 54 parts a theme. The plate of the talk's line loses its tail, because the line has no plate any more. `PadElement.Tail` stays for the hero's mark on a map, which code draws.
+That is 55 parts a theme. The plate of the talk's line loses its tail, because the line has no plate any more. `PadElement.Tail` stays for the hero's mark on a map, which code draws.
 
 **No state is told by colour alone**, as today:
 
 | State | What tells it beside the colour |
 | --- | --- |
 | Focus | A frame of its own with a dark gap, heavy text |
-| Off | Broken lines round a row, a plate, a slot or a thing; the sign of its button is dull |
-| Off and in focus | The frame of the focus is broken |
-| A thing in hand that does not fit | The frame is broken and red, the ground dark |
+| Off | A row: its frame at half the strength, the ground a step darker, the name grey, the reason in words; its picture half as strong and with little colour. A plate, a slot or a thing: a hollow, almost black with a shade at the top and the left; the sign of its button is dull |
+| Off and in focus | The same whole frame of the focus; the plate inside is dull and dark (wood: old brass without shine, glass: grey blue), its text light |
+| Empty place or slot | A hollow with a whole thin edge |
+| Closed place | The same hollow with a small lock |
+| A thing in hand that does not fit | The frame is red, the ground dark |
 | Chosen tab, marked row | A frame, heavy text |
 | Answer in focus | A thin whole mark at the left, heavy text |
-| Answer that is off | The mark is in pieces, in focus too |
+| Answer that is off | The mark is dull, the words grey; in focus the mark is lit, the light beside it weak, the words grey |
 | Point of the turn | Left: it burns and throws light around it. Will be spent: glass that fills its socket, without light around it. Missing: red, with light around it. Spent or never there: small dark glass in a broad ring of brass |
 
 ### How they stretch, and their sizes
@@ -91,7 +93,7 @@ That is 54 parts a theme. The plate of the talk's line loses its tail, because t
 | `fill` | tile | 48 × 6 | 32 × 4 | 48 × 6 | 96 × 12 |
 | `panel` | nine pieces, corner 48 | 264 × 264 | corner 32 | corner 48 | corner 96 |
 | `focus`, `focus.thing`, `focus.off`, `focus.taken` | nine pieces, corner 18 | 198 × 198 | 12 | 18 | 36 |
-| `plate`, `held` | nine pieces, corner 12 | 132 × 132, 174 × 174 | 8 | 12 | 24 |
+| `plate`, `held`, `hollow` | nine pieces, corner 12 | 132 × 132, 174 × 174, 120 × 120 | 8 | 12 | 24 |
 | `row`, `grey` | nine pieces, corner 9 | 162 × 162 | 6 | 9 | 18 |
 | `thing`, `edge` | nine pieces, corner 6 and 12 | 60 × 60, 72 × 72 | 4, 8 | 6, 12 | 12, 24 |
 | `scroll`, `thumb` | nine pieces, corner 3 | 18 × 18 | 2 | 3 | 6 |
@@ -249,7 +251,7 @@ the signs of the buttons, the one who acts, and the rings and the plan on the gr
 The lamps have the colours of the game in both themes. The roles come from round 5 of the fight's prototype ([#7030](https://github.com/Simarglok/arcanum-steamwoven/issues/7030)).
 
 **In both:** light from the upper left. The line of a talk lies over the heads on a soft dark ground, with the name of the speaker in cream; the answers lie on one
-half-transparent band, and the chosen one has the accent colour and a thin mark at the left. What is off has dull signs and broken lines.
+half-transparent band, and the chosen one has the accent colour and a thin mark at the left. What is off has dull signs and weak frames.
 
 **Colours with a meaning are the same in both themes** (owner, 2027-01-01): health is red, fatigue blue; the lamps of the experience burn red with a light core and the line under them is orange with a light middle, as in the original's strip (arts 772 to 782).
 The lamps and the line move as the strip of the bar does in HD (`PadStripLight`).
@@ -342,7 +344,7 @@ These are places, not pictures, and belong to the issues that build the screens:
 - The focus frame reaches 8 units over its row. Columns stand 20 apart, a second heading has 16 of air over it, rows in a panel stand 24 from its edge, the last one 36 because of the corners, and a scroll bar 12 from its rows.
 - The plates of health and fatigue are 48 high, so the texts keep at least 3 from the frame and from the bed of the bar, and the bed 3 from the frame below. With 44, as laid out first, the bed ran into the frame at 1280 × 800.
 - The strip with its holder is 30 high. Over the world the prompts, the values and the slots stand 14 higher than on the pages (`PadLook.Raise`), so that the strip has the same 6 under them that lie between the plates.
-- The broken line of a slot that is off lies 4.5 inside it, which parts it from the frame at 1280 × 800 too.
+- No frame of a line, a place or a slot is dashed (the owner, 2027-01-02): the pieces of a part are drawn out with the plate, so dashes came out of a different length across and down. Only the marks of the fight on the ground have broken lines; code draws those, always of one length, and they mean "too far".
 - The words of health, fatigue and the turn have weight 600, as in round 7 of the prototype, between the usual 500 and the heavy 750 (role `value`): they are read at a glance on a small screen.
 - The fills of the bars have neither ribs nor a white line: at one pixel a unit the first were a comb, and the second was read before the colour.
 - In the inventory the body is drawn together by 8 units, so the lines under it have 18 above and below.

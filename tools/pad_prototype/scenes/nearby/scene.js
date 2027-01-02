@@ -5,7 +5,7 @@
 const PP = window.PadPrototype, M = PP.measures, { T, ALL, KINDS, act, entries } = window.NearbyPlace, clamp = (x, a, b) => Math.max(a, Math.min(b, x)), ORDER = ['person', 'chest', 'thing'], WORD = { person: 'People', chest: 'Doors, chests', thing: 'Things' };
 const far = (s, p) => Math.hypot(p.x - s.x, (p.y - s.y) * 1.6), steps = (s, p) => Math.max(1, Math.round(far(s, p) / T.step)), count = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const near = s => ALL.filter(p => far(s, p) < T.reach && !s.gone.includes(p.id)).sort((a, b) => far(s, a) - far(s, b)), about = (s, p) => (p.dead ? 'dead, ' : p.friend ? 'companion, ' : '') + count(steps(s, p), 'step');
-const grouped = ui => ui.style.list === '4', shown = (ui, s) => { const L = near(s); return grouped(ui) ? [...L].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)) : s.kind ? L.filter(p => p.kind === KINDS[s.kind][1]) : L; }, of = run => ALL.find(p => run.focused === 'near ' + p.id || run.focused === 'name ' + p.id);
+const grouped = ui => ui.style.list === '4', shown = (ui, s) => { const L = near(s); return grouped(ui) ? [...L].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)) : s.kind ? L.filter(p => p.kind === KINDS[s.kind][1]) : L; }, of = run => ALL.find(p => !run.state.gone.includes(p.id) && (run.focused === 'near ' + p.id || run.focused === 'name ' + p.id));
 
 // The list always with its marks (2): it opens at the side where it hides nobody, and the world goes so far aside that all who are near stand beside it. Both stay while it is open.
 function room(ui, s) {
@@ -41,23 +41,23 @@ function names(ui, s, boxes) {
 }
 // The menu beside its target, or what the game tells of it when one looks closely.
 function menu(ui, s) {
-  const p = s.target, b = s.boxes[p.id], z = ui.size, all = entries(p, steps(s, p)), less = ui.style.menu === '6', E = less ? all.filter(e => !e.off) : all, no = less ? all.filter(e => e.off) : [], W = Math.min(840, Math.max(500 * z, ...all.map(e => ui.wide(e.label, 24, true) + ui.wide(e.right, 24, true) + 76)) + 40), low = no.map(e => `${e.label}: ${e.right}.`).join(' ');
+  const p = s.target, b = s.boxes[p.id]; if (!b) return; const z = ui.size, all = entries(p, steps(s, p)), less = ui.style.menu === '6', E = less ? all.filter(e => !e.off) : all, no = less ? all.filter(e => e.off) : [], W = Math.min(840, Math.max(500 * z, ...all.map(e => ui.wide(e.label, 24, true) + ui.wide(e.right, 24, true) + 76)) + 40), low = no.map(e => `${e.label}: ${e.right}.`).join(' ');
   const text = no.length ? ui.wrap(low, W - 52, 22).length * ui.line(22) + 20 : 0, h = 84 + 34 * (z - 1) + (s.look ? p.lines.length * (ui.line() + 10) + 20 + (p.say ? 60 : 0) : E.length * 68 - 8 + text + 20), right = b.x + b.w + 40 + W < 1840, x = right ? b.x + b.w + 40 : Math.max(80, b.x - 40 - W), y = clamp(b.y + b.h / 2 - h / 2, 40, 950 - h);
   ui.figure(p.looks, s.at[0] + p.x * T.zoom, s.at[1] + p.y * T.zoom, T.zoom * (p.looks === 'man' ? .86 : .8), { tint: p.tint, ring: true }); ui.panel(x, y, W, h); ui.whole(p.name, x + 24, y + 40 + 17 * (z - 1), W - 48, { size: M.title, heavy: true, role: 'title' }); let at = y + 78 + 34 * (z - 1);
   if (s.look) { ui.facts(x + 24, at, W - 48, p.lines.map(([a, v]) => [a, v || ' '])); ui.place('told', x + 10, y + 10, W - 20, 50, { over: true }); return; } E.forEach((e, i) => ui.row('entry ' + e.id, x + 20, at + i * 68, W - 40, e.label, { right: e.right, off: e.off, list: 'entries' })); at += E.length * 68; if (no.length) { ui.rule(x + 24, at + 6, W - 48); ui.lines(low, x + 26, at + 14, W - 52, { size: 22, role: 'quiet' }); }
 }
 
 PP.page({
-  id: 'nearby', title: 'Nearby, and the menu of a target', numbers: T, pictures: { shared: ['world'] }, elements: [['names', 'What is near'], ['list', 'The list'], ['menu', 'The menu of a target']], leans: 'left',
-  note: 'New against the game: always the list, with marks in the world (2), groups in place of filters (4), a menu of only what can be done (6).',
+  id: 'nearby', near, title: 'Nearby, and the menu of a target', numbers: T, pictures: { shared: ['world'] }, elements: [['names', 'What is near'], ['list', 'The list'], ['menu', 'The menu of a target']], leans: 'left',
+  note: 'New against the game: always the list, with marks in the world (2), groups in place of filters (4), a menu of only what can be done (6). A held on a paper takes and reads it; View held is More, as it is everywhere.',
   steps: [[200, 'up'], [900, 'RB'], [1600, 'RB'], [2300, 'LB'], [3200, 'X'], [4000, 'down'], [5600, 'A'], [6800, 'B'], [7050, 'B'], [7300, 'B'], [7500, { left: [1, -.3] }, 1900], [9700, 'up'], [10400, 'down'], [11000, 'down'], [11600, 'down'], [12600, 'RB'], [13400, 'RB'], [14200, 'RB'], [15000, 'X'], [16000, 'down'], [16600, 'down'], [17800, 'B'], [18300, 'B']],
   help: '<b>Up</b>: what is near; then arrows, <b>Q E LB RB</b> the next, <b>Enter A</b> does it, <b>X</b> all that can be done, <b>Esc B</b> back. Without the names: <b>I J K L</b> or the left stick walk.',
-  begin: () => ({ x: 800, y: 760, left: false, open: false, listed: false, kind: 0, target: null, look: false, gone: [], boxes: {}, at: null }),
+  begin: () => ({ x: 800, y: 760, left: false, open: false, listed: false, kind: 0, target: null, look: false, gone: [], armed: null, boxes: {}, at: null }),
   enter(run, word, s) { s.listed = false; show(run, s, true); const n = near(s)[0]; if (n) run.top.focus = null; },
   draw(ui, s) {
     ui.layer('page', () => {
       const run = ui.run, boxes = s.boxes = draw(ui, s), b = boxes.hero; if (!s.open) ui.place('world', b.x, b.y, Math.max(48, b.w), b.h, { over: true }); else names(ui, s, boxes); if (!run.is('page')) return; const p = of(run);
-      ui.prompts(!s.open ? [['Dup', 'Nearby'], ['B', 'Back']] : [['A', p ? act(p) : 'Act', { off: !p }], ['X', 'More', { off: !p }], ...(s.listed && grouped(ui) ? [['RB', 'Next group']] : []), ['B', 'Back']]);
+      ui.prompts(!s.open ? [['Dup', 'Nearby'], ['B', 'Back']] : [['A', p ? act(p) : 'Act', { off: !p }], ...(p && p.paper ? [['A', `Hold: ${act(p).toLowerCase()} and read`, { hold: true, held: ui.held('A') }], ['View', 'Hold: more', { hold: true, held: ui.held('View') }]] : [['X', 'More', { off: !p }]]), ...(s.listed && grouped(ui) ? [['RB', 'Next group']] : []), ['B', 'Back']]);
     });
     ui.layer('target', () => { if (!s.target) return; menu(ui, s); if (!ui.run.is('target')) return; const id = (ui.level.focus || '').slice(6), e = entries(s.target, steps(s, s.target)).find(q => q.id === id); ui.prompts(s.look ? [['B', 'Back']] : [['A', 'Choose', { off: !e || e.off }], ['B', 'Back']]); });
     ui.boxes(s);
@@ -67,15 +67,21 @@ PP.page({
     if (!s.open) { if (b === 'up' && !again) { Object.assign(s, { listed: false, kind: 0 }); show(run, s, true); run.top.focus = null; run.top.from = null; } else if (b === 'B' || b === 'View') return false; return true; }
     if (b === 'B') { show(run, s, false); return true; } const L = near(s), i = L.findIndex(q => q === of(run)), p = L[i];
     if (b === 'LB' || b === 'RB') { const by = b === 'RB' ? 1 : -1; if (!s.listed) { if (L.length) run.focus('name ' + L[(i + by + L.length) % L.length].id); } else if (run.choice.list === '4') { const have = ORDER.filter(k => L.some(q => q.kind === k)), at = have.indexOf(p && p.kind), to = have[(at + by + have.length) % have.length]; run.focus('near ' + L.find(q => q.kind === to).id); } else { s.kind = (s.kind + by + KINDS.length) % KINDS.length; run.changed('kind'); } return true; }
-    if (b === 'A') { if (p) does(run, s, p, 'act'); return true; } if (b === 'X') { if (p) { Object.assign(s, { target: p, look: false }); run.open('target', 'entry act'); } return true; } return !/^(up|down|left|right)$/.test(b);
+    s.armed = null; if (b === 'A') { if (p && p.paper) s.armed = 'A'; else if (p) does(run, s, p, 'act'); return true; } if (b === 'View') { s.armed = p ? 'View' : null; return true; } if (b === 'X') { if (p) more(run, s, p); return true; } return !/^(up|down|left|right)$/.test(b);
   },
+  // A on a paper acts when it is let go, since held it reads. View held opens all that can be done, as X does here, and as it does everywhere.
+  hold(run, b, s) { const p = of(run); if (s.armed !== b || !run.is('page') || !p) return; s.armed = null; if (b === 'A') does(run, s, p, 'read'); else more(run, s, p); },
+  release(run, b, s, { here }) { const p = of(run); if (s.armed !== b) return; s.armed = null; if (b === 'A' && here && p && run.is('page')) does(run, s, p, 'act'); },
   // Down and up go through the list; among the names every direction leads to the nearest one that way, and round at the end.
   next(places2, from, dir, again, run) { return PP.next(places2, from, dir, again) || (/^name/.test(from.id) && !again ? (L => { const i = L.findIndex(p => p.id === from.id), by = dir === 'right' || dir === 'down' ? 1 : -1; return L.length > 1 ? L[(i + by + L.length) % L.length] : null; })([...places2].sort((a, b) => a.x - b.x || a.y - b.y)) : null); },
   sticks(run, { left }, ms, s) { const lean = Math.hypot(...left); if (s.open || !run.is('page') || lean < .2) return false; const q = ms / 1000 * T.walk / lean; s.x = clamp(s.x + left[0] * q, 560, 1400); s.y = clamp(s.y + left[1] * q * .62, 560, 900); if (Math.abs(left[0]) > .1) s.left = left[0] < 0; run.look(); return true; }
 });
+const more = (run, s, p) => { Object.assign(s, { target: p, look: false }); run.open('target', 'entry act'); };
 function choose(run, s) { if (s.look) return; const id = run.focused.slice(6), e = entries(s.target, steps(s, s.target)).find(q => q.id === id); if (!e) return; if (e.off) { run.tell(`${e.label}: ${e.right}`); return; } if (id === 'look') { s.look = true; return; } if (id === 'attack' && s.target.kind === 'person') { PP.ask(run, s, { title: `Attack ${s.target.name}?`, text: 'This one is no foe of yours. Whoever sees it will remember.', yes: 'Attack', no: 'Go on', act: () => { run.close(); does(run, s, s.target, 'attack'); } }); return; } run.close(); does(run, s, s.target, id); }
 // What A does goes the way of the play screen: to a page where one stands, else a word says it.
 function does(run, s, p, what) {
+  // A paper that cannot be taken is not opened either, and the reason is told. One that is read leaves the names as they are, so closing it leads back to them.
+  if (p.full && (what === 'act' || what === 'read')) { run.tell(p.full); return; } if (what === 'read') { s.gone = [...s.gone, p.id]; run.read(p.paper, `${p.name} is in your bag`); return; }
   const go = what === 'act' ? p.to && [p.to, p.word] : what === 'pocket' ? ['search', { kind: 'pocket' }] : null; if (go && run.go(...go)) return; show(run, s, false);
   if (what === 'act' && p.kind === 'thing' && !p.lever || what === 'pull') { if (what === 'act') s.gone = [...s.gone, p.id]; run.tell(what === 'act' ? `${p.name} is in your bag` : `${p.name} lies at your feet`); return; }
   run.tell(what === 'act' && p.lock !== undefined ? 'It is locked' : { act: `${act(p)}: ${p.name}`, orders: `An order for ${p.name}`, lock: 'Virgil works on the lock', lockself: 'You work on the lock', trap: 'You work on the trap', attack: p.kind === 'person' ? 'The fight has a scene of its own: Marks of a fight' : 'You strike at it', fromhere: `${act(p)}: ${p.name}`, pocket: `Your hand is in the pocket of ${p.name}` }[what]);

@@ -3,10 +3,7 @@
 'use strict';
 const PP = window.PadPrototype, M = PP.measures;
 const T = {
-  sets: {
-    today: { name: 'As in the game', theme: 'wood', motion: 'full', kinds: '1', points: '3' },
-    plates: { name: 'Plates with lamps', theme: 'glass', motion: 'full', kinds: '2', points: '4' }
-  },
+  sets: { chosen: { name: 'Chosen', kinds: '1', points: '4' } },      // the owner's choice, 2027-01-02, in both themes
   kinds: { 1: { name: 'Twelve lines', motion: { accent: 'the frame slides to the next line' } }, 2: { name: 'Plates with lamps', motion: { accent: 'the round lamp of a called fate lights up in 200 ms' } } },
   points: { 3: { name: 'A number' }, 4: { name: 'A lamp for each, dark when given away' } },
   plate: { x: 96, y: 134, w: 266, h: 262, gap: 12 }, panel: { 1: { x: 836, y: 134, w: 988, h: 812 }, 2: { x: 1240, y: 134, w: 584, h: 812 } }, lamp: 48, beads: 12,

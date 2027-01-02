@@ -4,13 +4,16 @@
 'use strict';
 const scenes = [], KIT = '../../assets/pad-kit/themes/', PROPOSED = 'library/proposed/', GAME = '../../local/pad-prototype/art/';   // GAME: ignored by git, filled by ./arcanum pad-prototype
 
-// Parts that the prototype tries before the kit has them, drawn by library/lamps.py: one that the kit takes over goes from here and from `proposed/`. They come before a part of the kit with the same name.
-const proposed = ['lamp', 'bead.off', 'bead.left', 'bead.left.halo', 'bead.plan', 'bead.short', 'bead.short.halo', 'rod', 'rod.joint', 'rod.cross', 'rod.end', 'tube', 'tube.off', 'tube.halo'];
+// Parts that the prototype tries before the kit has them, drawn by library/lamps.py and library/instruments.py: one that the kit takes over goes from here and from `proposed/`. They come before a part of the kit with the same name.
+const proposed = ['lamp', 'bead.off', 'bead.left', 'bead.left.halo', 'bead.plan', 'bead.short', 'bead.short.halo', 'rod', 'rod.joint', 'rod.cross', 'rod.end', 'tube', 'tube.off', 'tube.halo',
+  'dial', 'dial.needle', 'scale', 'scale.pointer', 'mark.heart', 'mark.cross', 'glass', 'glass.red', 'glass.plan', 'group.fight', 'group.thief', 'group.social', 'group.tech', 'sign.plain'];
 
 // What a colour is for. The names on the right are those of `themes` in colours.js; a scene asks for the role and never writes a colour of its own for these.
 const roles = {
   text: 'cream', quiet: 'dim', off: 'dull', title: 'cream', frame: 'brass', ground: 'shade',                                // words, numbers, headings and lists are cream and grey; frames are brass
-  accent: 'gold', bright: 'lit', onFocus: 'onFocus',                                                                            // only the focus, the chosen thing, the signs of buttons, the one who acts, the plan on the ground
+  accent: 'gold', bright: 'lit', onFocus: 'onFocus', onDull: 'onDull',                                                         // only the focus, the chosen thing, the signs of buttons, the one who acts, the plan on the ground
+  silver: 'silver',                                                                                                             // the two letters of an attribute
+  well: 'well',                                                                                                                 // the ground under things that lie in cells
   danger: 'red', good: 'good', magick: 'magick', health: 'health', fatigue: 'fatigue', poison: 'poison', lamp: 'lamp', line: 'lampLine', left: 'left', taken: 'taken', missing: 'missing'      // what has a colour of its own in the game keeps it, in both themes
 };
 

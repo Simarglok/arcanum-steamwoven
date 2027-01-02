@@ -11,12 +11,8 @@ PadPrototype.folders = {
   trade: 'scene',
   // searching a body or a chest, picking a pocket
   search: 'scene',
-  // #7087: the character
-  character: 'scene',
-  // spells
-  spells: 'scene',
-  // schematics
-  schematics: 'scene',
+  // #7087: the character; #7117: with the spells and the schematics as its tabs
+  character: 'rules spells sheets attributes scene',
   // logbook
   logbook: 'scene',
   // a long text to read
@@ -35,5 +31,5 @@ PadPrototype.folders = {
   nearby: 'place scene'
 };
 // What the foot of the page names as new since the owner last looked.
-PadPrototype.fresh = 'maps, talk, menu in play, options, saves, typing a name, the list Nearby';
+PadPrototype.fresh = 'The active spells in sight in Play and in the fight, no dashed frames, Character with Spells and Schematics as its tabs, the signs of buttons at spells and things';
 for (const [folder, files] of Object.entries(PadPrototype.folders)) for (const file of files.split(' ')) if (file) document.write(`<script src="scenes/${folder}/${file}.js"><\/script>`);

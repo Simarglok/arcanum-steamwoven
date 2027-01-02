@@ -80,6 +80,15 @@
    162
   ]
  },
+ "hollow": {
+  "stretch": "nine",
+  "cut": 12,
+  "out": 0,
+  "size": [
+   120,
+   120
+  ]
+ },
  "held": {
   "stretch": "nine",
   "cut": 12,
