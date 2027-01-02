@@ -166,8 +166,10 @@ const fail = s => { $('bad').hidden = false; $('bad').textContent = s; };
 // Opens a scene; until its pictures are there the old one goes on. `line`: a choice to begin with; the theme, the motion and the sizes are kept otherwise.
 let turn = 0;
 const go = (...a) => { drop(); const at = turn + 1; enter(...a).catch(e => at === turn && fail(e.message)); };      // a scene that was given up meanwhile says nothing
+const stood = {};
 async function enter(id, line = '', example = true, word) {
   const mine = ++turn, next = sceneOf(id), got = await PP.pictures(next, PLAIN); if (mine !== turn) return;
+  if (st && scene.situations) stood[scene.id] = st.situation;      // who comes back from another scene finds the situation as it was left
   const keep = st && { theme: st.theme, motion: st.motion, text: st.text, screen: st.screen }; scene = next; T = scene.numbers; VIEW = scene.view; L = T.loop.length; rows = scene.elements; former = scene.former || []; missing = got.missing; kept = null; showKept = false; own = false; $('bad').hidden = true; $('keep').textContent = 'Keep to compare';
   if (mode === 'hand' && !example && stage.width) { const picture = PP.canvas(stage.width, stage.height); picture.getContext('2d').drawImage(stage, 0, 0); parting = { picture, at: now }; } else parting = null;
   styles = Object.fromEntries(rows.map(([l]) => [l, Object.keys(T[l]).filter(k => /^\d+$/.test(k))])); finishes = {}; for (const [l] of rows) for (const n of styles[l]) if (T[l][n].finishes) finishes[l + n] = 'a';
@@ -175,7 +177,7 @@ async function enter(id, line = '', example = true, word) {
   shape = new RegExp(`(wood|glass)\\.(full|calm|off)(?:${old}(?:\\.\\d+[abc]?){${rows.length}})${scene.formerly ? '(?<was>\\.\\d+)?' : ''}${scene.sizes ? '(/125|/150)?(/800)?' : ''}(?![./\\w])`);
   $('note').hidden = !next.note; $('note').textContent = next.note || '';
   $('plain').hidden = !missing; if (missing) $('plain').textContent = 'A simple scene of our own: the pictures of the game are ' + (missing === 'asked for' ? 'left out on purpose.' : 'not here. ./arcanum pad-prototype brings them.');
-  st = { theme: 'wood', motion: 'full', ...strip(Object.values(T.sets)[0]), ...(word && word.resume ? Object.fromEntries(rows.map(([l]) => [l, word.resume.choice[l]])) : {}), ...(keep ? { theme: keep.theme, motion: keep.motion } : {}), ...(scene.sizes ? { text: keep && keep.text || 1, screen: keep && keep.screen || '1080' } : {}) }; if (!scene.sizes && keep) { delete st.text; delete st.screen; } if (scene.situations) st.situation = usual();
+  st = { theme: 'wood', motion: 'full', ...strip(Object.values(T.sets)[0]), ...(word && word.resume ? Object.fromEntries(rows.map(([l]) => [l, word.resume.choice[l]])) : {}), ...(keep ? { theme: keep.theme, motion: keep.motion } : {}), ...(scene.sizes ? { text: keep && keep.text || 1, screen: keep && keep.screen || '1080' } : {}) }; if (!scene.sizes && keep) { delete st.text; delete st.screen; } if (scene.situations) st.situation = !example && stood[id] || usual();
   view = scene.open(got.art); free = view.free; local = part = 0; round = 1; focus = null; playing = true; shown = ''; if (example) mode = 'loop'; else { mode = 'hand'; free.start(now, st, word); }
   list(); const s = read(line); choose(s || {}, !s && !keep); fit();
   window.proto = { ...view.inside, view, scene, T, styles, missing, choose, read, write, setMode, setFocus, get mode() { return mode; }, get st() { return st; }, get now() { return now; }, still(t) { mode = 'loop'; playing = false; focus = null; part = 0; local = t; round = 1; show(); paint(); }, size(w) { stage.width = w; stage.height = w * (st.screen === '800' ? 10 : 9) / 16; } };
