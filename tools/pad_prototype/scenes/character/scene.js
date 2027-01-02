@@ -11,13 +11,13 @@ const T = {
 };
 const TABS = ['Attributes', 'Skills', 'Spells', 'Schematics'], A = H.attributes;
 const parse = id => { const [kind, i] = (id || '').split(' ').slice(-2); return [kind, +i]; }, own = s => s.part === 2 ? H.spells : s.part === 3 ? H.sheets : null;
-const first = p => ({ 2: 'college all', 3: 'craft ready' })[p] || (p === 1 ? 'skill 0' : 'line pool 0'); let last = 0;      // the tab the page was left on
+const first = p => ({ 2: 'college all', 3: 'craft ready' })[p] || (p === 1 ? 'skill 0' : 'line stat 0'); let last = 0;      // the tab the page was left on
 const go = (run, s, to, by) => { PP.part(run, s, to, by, first(to)); s.grip = s.end = null; if (run.live) last = to; };
 
 // What a line says of itself: name, value, title, what it does, its steps.
 function line(s, kind, i) {
   const n = H.points(kind) ? s.v[kind][i] : 0, b = H.points(kind) ? n - s.kept[kind][i] : 0;
-  if (kind === 'pool') return { name: ['Health', 'Fatigue'][i], value: i ? `31/${30 + n}` : `22/${27 + n}`, under: `${n} bought`, text: ['What you can lose before you fall.', 'What blows and spells cost you before you faint.'][i], b };
+  if (kind === 'pool') { const P_ = H.pool(s, i); return { name: H.pools[i], value: P_.words, part: P_.now / P_.most, under: `${n} bought`, text: ['What you can lose before you fall.', 'What blows and spells cost you before you faint.'][i] + ` A point here brings 4, of ${H.stats[H.feeds[i][0]][0]} 2, of Willpower 1.`, b }; }
   if (kind === 'stat') { const m = H.mod[i] || 0; return { name: H.stats[i][0], value: m ? `${n + m} (${n})` : `${n}`, under: m ? `${n + m} now; ${n} without effects` : 'Attribute', text: H.stats[i][1], role: m > 0 ? 'good' : m < 0 ? 'danger' : null, b }; }
   if (kind === 'skill') return { name: H.skills[i][0], value: `${4 * n}`, under: `${H.groups[i >> 2]}, level ${4 * n} of 20${i === 2 ? ', apprentice' : ''}, by ${H.stats[H.skills[i][1]][0]}`, text: H.skills[i][2], b, n };
   if (kind === 'about') return { name: H.about[i][0], value: H.about[i][1], text: H.about[i][2] }; if (kind === 'derived') return { name: H.derived[i][0], value: H.derived[i][2](H.now(s, H.derived[i][1])), under: 'It follows from ' + H.stats[H.derived[i][1]][0], text: H.derived[i][3] }; return { name: H.resist[i][0], value: H.resist[i][1] + ' %', under: 'Resistance', text: A.kinds[i] };
@@ -27,7 +27,7 @@ const onKey = (s, i) => s.slots.findIndex(b => b && b.key === 'skill ' + i), but
 PP.page({
   id: 'character', title: 'Character', tab: true, numbers: T, pictures: { shared: ['things', 'signs', 'faces', 'skills', 'aptitude', 'drawings'] }, situations: Object.fromEntries(Object.entries(H.situations).map(([k, [name]]) => [k, name])), elements: [['spend', 'A point'], ['value', 'A skill'], ['sheet', 'A schematic']],
   note: 'New against the game: Spells and Schematics are tabs of this page, learned and used in one place; the portrait and the instruments of the sheet; what a point changes, before and after (4).',
-  steps: [[400, 'down'], [700, 'down'], [1000, 'down'], [1700, 'A'], [2700, 'RT'], [3300, 'down'], [3700, 'down'], [4100, 'right'], [5000, 'RT'], [5500, 'down'], [5800, 'down'], [6100, 'down'], [6400, 'down'], [6700, 'down'], [7300, 'right'], [7700, 'down'], [7900, 'down'], [8600, 'A'], [9800, 'X'], [10800, 'down'], [11050, 'down'], [11300, 'down'], [12000, 'A', 1200], [14200, 'RT'], [14900, 'down'], [15200, 'down'], [15500, 'down'], [16200, 'up'], [16400, 'up'], [16600, 'up'], [16800, 'right'], [17600, 'A'], [19000, 'left'], [19300, 'down'], [19600, 'down'], [19900, 'right'], [21000, 'A'], [22600, 'RT'], [23200, 'down'], [23600, 'down'], [24700, 'B'], [26200, 'down'], [27000, 'down'], [28000, 'up'], [28600, 'A']],
+  steps: [[400, 'down'], [800, 'down'], [1700, 'A'], [2700, 'RT'], [3300, 'down'], [3700, 'down'], [4100, 'right'], [5000, 'RT'], [5500, 'down'], [5800, 'down'], [6100, 'down'], [6400, 'down'], [6700, 'down'], [7300, 'right'], [7700, 'down'], [7900, 'down'], [8600, 'A'], [9800, 'X'], [10800, 'down'], [11050, 'down'], [11300, 'down'], [12000, 'A', 1200], [14200, 'RT'], [14900, 'down'], [15200, 'down'], [15500, 'down'], [16200, 'up'], [16400, 'up'], [16600, 'up'], [16800, 'right'], [17600, 'A'], [19000, 'left'], [19300, 'down'], [19600, 'down'], [19900, 'right'], [21000, 'A'], [22600, 'RT'], [23000, 'down'], [23400, 'down'], [23800, 'down'], [24700, 'B'], [26200, 'down'], [27000, 'down'], [28000, 'up'], [28600, 'A']],
   begin: run => { const at = run && run.choice && run.choice.situation, v = H.begin(at); return { situation: at, part: run && run.live ? last : 0, by: 1, v, kept: H.copy(v), scheme: 0, back: null, college: 4, craft: 'ready', active: [{ run: 1, n: 20 }, { run: 2, n: 16 }], slots: PP.slots(), bag: H.sheets.bag(), built: null }; },
   // word: { tab: 'Spells' } or { college: 4 }: another scene leads to a tab, or to one college
   enter(run, w, s) { const to = w && (w.college !== undefined ? 2 : TABS.indexOf(w.tab)); if (!(to >= 0)) return; go(run, s, to, 1); run.look(); if (w.college !== undefined) run.focus('college ' + w.college, true); },
@@ -61,14 +61,13 @@ PP.page({
   }
 });
 
-// Who he is: under the points, beside Attributes and Skills. On Attributes his lines can be reached, and the panel explains them.
+// Who he is: under the points, beside Attributes and Skills; health and fatigue stand in the middle of Attributes alone, where points are spent on them. On Attributes his lines can be reached, and the panel explains them.
 function hero(ui, s) {
-  const h = H.hero, L = P.left, top = M.top + P.head + 8, X = H.about, line = (i, x, y, w, high, draw) => s.part === 0 ? A.small(ui, 'line about ' + i, x - 10, y, w + 20, high, draw) : draw(null); ui.story({ x: L.x, y: top, w: L.w, h: M.bottom - top }, (x, y, w) => {
+  const h = H.hero, IN = PP.instruments, L = P.left, top = M.top + P.head + 8, X = H.about, line = (i, x, y, w, high, draw) => s.part === 0 ? A.small(ui, 'line about ' + i, x - 10, y, w + 20, high, draw) : draw(null); ui.story({ x: L.x, y: top, w: L.w, h: M.bottom - top }, (x, y, w) => {
     const a = 124, z = Math.min(ui.size, 1.25), row = 36 * z, tx = x + a + 16, p = ui.line(); ui.dress('thing', x, y, a, a); ui.image('faces/face-hero', x + 5, y + 5, a - 10, a - 10); ui.whole(`Level ${H.level}`, tx, y + 20, w - a - 16, { size: 28, heavy: true }); ui.whole(h.race, tx, y + 20 + row, w - a - 16, { role: 'quiet' }); ui.whole(h.age, tx, y + 20 + 2 * row, w - a - 16, { role: 'quiet' }); y = ui.lines(h.name, x, y + a + 4, w, { size: 30, heavy: true, role: 'title' }) + 2;
     line(0, x, y, w, p + 20, c => { ui.text('Experience', x, y + 2 + p / 2, { role: c || 'quiet' }); ui.whole(X[0][1], x + w, y + 2 + p / 2, w - ui.wide('Experience') - 12, { align: 'right', heavy: true, role: c || 'text' }); ui.bar(x, y + p + 3, w, X[1][3], 'text', 8); }); y += p + 24;
-    [['Health', 22, 27 + s.v.pool[0], 'health'], ['Fatigue', 31, 30 + s.v.pool[1], 'fatigue']].forEach(([n, v, most, role]) => { ui.text(n, x + 46, y + p / 2, { role: 'quiet' }); ui.text(`${v}/${most}`, x + w, y + p / 2, { align: 'right', heavy: true }); ui.bar(x + 46, y + p, w - 46, v / most, role, 10); ui.own(role === 'health' ? 'mark.heart' : 'mark.cross', x, y + (p + 10) / 2 - 19, 38); y += p + 14; });
-    const d = 124, m = y + d / 2, q = x + d + 20, r = w - d - 20; ui.dial(x, y, d, h.alignment, X[2][1]); line(2, q, m - 34 * z, r, 68 * z, c => { ui.whole('Alignment', q, m - 15 * z, r, { role: c || 'quiet' }); ui.whole(h.alignment > 0 ? 'rather good' : 'rather evil', q, m + 16 * z, r, { heavy: true, role: c || 'text' }); }); y += d + 6;
-    line(3, x, y - 2, w, p + 12, c => { ui.text('Aptitude', x, y + 4 + p / 2, { role: c || 'quiet' }); ui.text(X[3][1], x + w, y + 4 + p / 2, { heavy: true, align: 'right', role: c || 'text' }); }); y += p + 12; return y + ui.scale(x, y, w, h.aptitude);
+    line(2, x, y, w, p + 12, c => { ui.text('Alignment', x, y + 6 + p / 2, { role: c || 'quiet' }); ui.whole(h.alignment > 0 ? 'rather good' : 'rather evil', x + w, y + 6 + p / 2, w - ui.wide('Alignment') - 12, { heavy: true, align: 'right', role: c || 'text' }); }); y += p + 16; ui.dial(x + (w - IN.dial) / 2, y, IN.dial, h.alignment, X[2][1]); y += IN.dial + 2;
+    line(3, x, y, w, p + 12, c => { ui.text('Aptitude', x, y + 6 + p / 2, { role: c || 'quiet' }); ui.text(X[3][1], x + w, y + 6 + p / 2, { heavy: true, align: 'right', role: c || 'text' }); }); y += p + 16; return y + ui.scale(x + (w - IN.scale) / 2, y, IN.scale, h.aptitude);
   }, { top: 20 });
 }
 // The skills in their four groups, all sixteen to be seen: the name with its number over its value.

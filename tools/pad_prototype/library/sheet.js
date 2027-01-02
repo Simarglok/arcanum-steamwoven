@@ -65,7 +65,9 @@ U.tube = function (x, middle, w, n, had, now = 0, { h = 18, fresh = 1 } = {}) { 
 /* Where the pieces of the two instruments stand, in pixels of their pictures: a new drawing changes these numbers and nothing else (#7116).
    dial: its side, the point the needle turns round, how far it leans at 100, the middle of the window. needle: its size and the point in it that lies on that place.
    scale: its size, the places of -100 and 100, the size of the pointer and the height of its tip over the upper edge; ends: the side of the signs in units, and what is free beside them. */
-const DIAL = { side: 300, at: [150, 170], lean: 65, window: 225, number: 30, needle: { w: 40, h: 200, at: [20, 100] } }, SCALE = { w: 480, h: 56, from: 24, to: 456, pointer: { w: 36, h: 44, over: 15 }, ends: 52, free: 6 };
+// How large they stand in the hero's panel, in units: the width of the dial, and of the scale with its two signs.
+PP.instruments = { dial: 190, scale: 352 };
+const DIAL = { side: 300, at: [150, 170], lean: 65, window: 225, number: 40, needle: { w: 40, h: 200, at: [20, 100] } }, SCALE = { w: 480, h: 56, from: 24, to: 456, pointer: { w: 36, h: 44, over: 15 }, ends: 48, free: 4 };
 // The alignment, -100 to 100: a round dial of the width d with its needle, and the number in its window.
 U.dial = function (x, y, d, value, say) { this.own('dial', x, y, d); const D = DIAL, k = d / D.side, N = this.art[this.theme + '.dial.needle'], n = D.needle; this.paint(c => { c.translate(x + D.at[0] * k, y + D.at[1] * k); c.rotate(value / 100 * D.lean * Math.PI / 180); c.drawImage(N, -n.at[0] * k, -n.at[1] * k, n.w * k, n.h * k); }); const z = this.size; this.size = Math.min(z, 1); this.text(say, x + d / 2, y + D.window * k, { size: Math.max(18, D.number * k), heavy: true, align: 'center' }); this.size = z; };
 // The aptitude, -100 (technology) to 100 (magick): a lying scale with its pointer.

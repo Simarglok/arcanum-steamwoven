@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const PP = window.PadPrototype, H = window.HeroSheet = {};
-const STATS = H.stats = [['Strength', 'Damage of blows, what you can carry, and health.'], ['Constitution', 'Fatigue, healing and how fast poison leaves you.'], ['Dexterity', 'Speed in a fight, bows and blades, and nimble fingers.'], ['Beauty', 'The first impression you make.'], ['Intelligence', 'How many spells you keep up, and how far you get in the crafts.'], ['Willpower', 'The harder spells, and resistance to the spells of others.'], ['Perception', 'Firearms, and seeing traps.'], ['Charisma', 'How many follow you, and how well you persuade.']];
+const STATS = H.stats = [['Strength', 'Damage of blows, what you can carry, and health.'], ['Constitution', 'Fatigue, healing and how fast poison leaves you.'], ['Dexterity', 'Speed in a fight, bows and blades, and nimble fingers.'], ['Beauty', 'The first impression you make.'], ['Intelligence', 'How many spells you keep up, and how far you get in the crafts.'], ['Willpower', 'The harder spells, some health and fatigue, and resistance to the spells of others.'], ['Perception', 'Firearms, and seeing traps.'], ['Charisma', 'How many follow you, and how well you persuade.']];
 H.letters = ['ST', 'C\u014a', 'DX', 'BE', 'I\u014a', 'WP', 'PE', 'CH'];      // as the original has them; its N with the long leg is another letter in our font
 H.groups = ['Fighting', 'Thieving', 'Social', 'Technical'];
 // name, the attribute it asks for, what it does, what stands for it on a button (a thing), its picture among those of the game
@@ -47,11 +47,11 @@ H.word = n => `${n} point${n === 1 ? '' : 's'}`;
 H.keep = (run, s, go) => { if (H.spent(s) < 1) { go(); return; } s.go = go; run.open('keep', 'keep'); };
 H.first = (run, s, what, act) => PP.ask(run, s, { title: H.spent(s) === 1 ? 'Keep the point you spent?' : `Keep the ${H.spent(s)} points you spent?`, text: `${what} is learned with a point that is not kept yet. Once it is kept it cannot be taken back.`, yes: 'Keep', no: 'Back', act: () => { s.kept = copy(s.v); run.changed('step'); act(); } });
 
-// What one step more would change, in rows of now and then.
-H.after = (s, kind, i) => {
-  const v = copy(s.v), n = v[kind][i]; v[kind][i]++; const a = kind === 'stat' ? now(s, i) : n, rows = []; if (kind === 'pool') return [[['Health', 'Fatigue'][i], `${(i ? 30 : 27) + n}`, `${(i ? 30 : 27) + n + 1}`]]; if (kind === 'skill') return [['Level', `${4 * n}`, `${4 * n + 4}`]]; if (kind !== 'stat') return [[kind === 'craft' ? 'Degree' : 'Spells', `${n}`, `${n + 1}`]];
-  const most = (L, x) => L.filter(q => q <= x).length - 1, by = (word, f) => { if (f(a) !== f(a + 1)) rows.push([word, `${f(a)}`, `${f(a + 1)}`]); }; rows.push([STATS[i][0], `${a}`, `${a + 1}`]); for (const [name, stat, f] of DERIVED) if (stat === i) by(name, f); if (i === 4) { by('Active spells at most', H.room); by('Degree of a craft at most', x => most(NEED.craft, x)); } if (i === 5) by('Spells of a college at most', x => Math.min(most(NEED.will, x), most(NEED.level, LEVEL))); if (SKILLS.some(k => k[1] === i)) by('Its skills up to level', x => 4 * most(NEED.skill, x)); return rows;
-};
+// Health and fatigue as the original reckons them (LifeRules.MaxHitPoints, MaxFatigue): four for a point spent here, two for one of Strength or Constitution, one for one of Willpower. What he has lost stays lost when the most grows.
+const LOST = [16, 9]; H.pools = ['Health', 'Fatigue']; H.feeds = [[0, 5], [1, 5]];
+const pool = H.pool = (s, i, v = s.v) => { const most = 4 * v.pool[i] + 2 * (now(s, H.feeds[i][0], v) + LEVEL) + now(s, 5, v) + 4; return { now: most - LOST[i], most, words: `${most - LOST[i]}/${most}` }; };
+// What one step more would change, in rows of now and then. Of an attribute that is told beside it.
+H.after = (s, kind, i) => { const n = s.v[kind][i]; if (kind === 'pool') { const m = pool(s, i).most; return [[H.pools[i], `${m}`, `${m + 4}`]]; } return kind === 'skill' ? [['Level', `${4 * n}`, `${4 * n + 4}`]] : [[kind === 'craft' ? 'Degree' : 'Spells', `${n}`, `${n + 1}`]]; };
 H.room = x => Math.min(5, Math.floor(x / 4));      // places for active spells (MaintainBarRules)
 
 // ---- what Spells and Schematics have alike: the column at the left chooses, the list beside it shows, the panel tells
