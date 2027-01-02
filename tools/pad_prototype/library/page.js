@@ -8,13 +8,14 @@ const other = (D, f) => D.variants && f && f !== D.usual ? f : '';      // the l
 const letter = s => (s.match(/[abc]$/) || [''])[0];
 const strip = ({ name, ...rest }) => rest;
 // What belongs to the scene that is open; enter() sets all of it.
-let scene = null, T, VIEW, L, rows, styles, finishes, shape, st, view = null, free = null, missing = null, kept = null, showKept = false;
+let scene = null, T, VIEW, L, rows, former, styles, finishes, shape, st, view = null, free = null, missing = null, kept = null, showKept = false;
 
 // ---- the choice as one line: scene:theme.motion.style.style..., the styles in the order of scene.elements; for a page also /125 or /150 (size of the text) and /800 (a screen of 1280 x 800) when they are not the usual
 const write = s => '#' + (scene.id === FIRST ? '' : scene.id + ':') + [s.theme, s.motion, ...rows.map(([l]) => s[l])].join('.') + (scene.sizes ? (s.text > 1 ? '/' + Math.round(s.text * 100) : '') + (s.screen === '800' ? '/800' : '') : '');
 function read(line) {
   const p = named(line) === scene.id && (line.match(shape) || [])[0]; if (!p) return null;
   const [theme, motion, ...v] = p.split('/')[0].split('.'), s = { theme, motion }; if (scene.sizes) { s.text = /\/125/.test(p) ? 1.25 : /\/150/.test(p) ? 1.5 : 1; s.screen = /\/800/.test(p) ? '800' : '1080'; }
+  if (v.length !== rows.length) for (let i = former.length; i--;) if (!rows.some(([l]) => l === former[i])) v.splice(i, 1);      // an address from the time when more could be chosen here
   for (let i = 0; i < rows.length; i++) { const [l] = rows[i], n = parseInt(v[i], 10), D = T[l][n]; if (!D || !styles[l].includes(n + '') || letter(v[i]) && !(D.finishes ? T.finishes : D.variants || {})[letter(v[i])]) return null; s[l] = D.finishes ? n + (letter(v[i]) || 'a') : n + other(D, letter(v[i])); }
   return s;
 }
@@ -162,13 +163,13 @@ let turn = 0;
 const go = (...a) => { drop(); const at = turn + 1; enter(...a).catch(e => at === turn && fail(e.message)); };      // a scene that was given up meanwhile says nothing
 async function enter(id, line = '', example = true, word) {
   const mine = ++turn, next = sceneOf(id), got = await PP.pictures(next, PLAIN); if (mine !== turn) return;
-  const keep = st && { theme: st.theme, motion: st.motion, text: st.text, screen: st.screen }; scene = next; T = scene.numbers; VIEW = scene.view; L = T.loop.length; rows = scene.elements; missing = got.missing; kept = null; showKept = false; own = false; $('bad').hidden = true; $('keep').textContent = 'Keep to compare';
+  const keep = st && { theme: st.theme, motion: st.motion, text: st.text, screen: st.screen }; scene = next; T = scene.numbers; VIEW = scene.view; L = T.loop.length; rows = scene.elements; former = scene.former || []; missing = got.missing; kept = null; showKept = false; own = false; $('bad').hidden = true; $('keep').textContent = 'Keep to compare';
   if (mode === 'hand' && !example && stage.width) { const picture = PP.canvas(stage.width, stage.height); picture.getContext('2d').drawImage(stage, 0, 0); parting = { picture, at: now }; } else parting = null;
   styles = Object.fromEntries(rows.map(([l]) => [l, Object.keys(T[l]).filter(k => /^\d+$/.test(k))])); finishes = {}; for (const [l] of rows) for (const n of styles[l]) if (T[l][n].finishes) finishes[l + n] = 'a';
-  shape = new RegExp(`(wood|glass)\\.(full|calm|off)((\\.\\d+[abc]?){${rows.length}})${scene.sizes ? '(/125|/150)?(/800)?' : ''}(?![./\\w])`);
+  shape = new RegExp(`(wood|glass)\\.(full|calm|off)((\\.\\d+[abc]?){${rows.length}}${former.length ? `|(\\.\\d+[abc]?){${former.length}}` : ''})${scene.sizes ? '(/125|/150)?(/800)?' : ''}(?![./\\w])`);
   $('note').hidden = !next.note; $('note').textContent = next.note || '';
   $('plain').hidden = !missing; if (missing) $('plain').textContent = 'A simple scene of our own: the pictures of the game are ' + (missing === 'asked for' ? 'left out on purpose.' : 'not here. ./arcanum pad-prototype brings them.');
-  st = { ...strip(Object.values(T.sets)[0]), ...(word && word.resume ? Object.fromEntries(rows.map(([l]) => [l, word.resume.choice[l]])) : {}), ...(keep ? { theme: keep.theme, motion: keep.motion } : {}), ...(scene.sizes ? { text: keep && keep.text || 1, screen: keep && keep.screen || '1080' } : {}) }; if (!scene.sizes && keep) { delete st.text; delete st.screen; }
+  st = { theme: 'wood', motion: 'full', ...strip(Object.values(T.sets)[0]), ...(word && word.resume ? Object.fromEntries(rows.map(([l]) => [l, word.resume.choice[l]])) : {}), ...(keep ? { theme: keep.theme, motion: keep.motion } : {}), ...(scene.sizes ? { text: keep && keep.text || 1, screen: keep && keep.screen || '1080' } : {}) }; if (!scene.sizes && keep) { delete st.text; delete st.screen; }
   view = scene.open(got.art); free = view.free; local = part = 0; round = 1; focus = null; playing = true; shown = ''; if (example) mode = 'loop'; else { mode = 'hand'; free.start(now, st, word); }
   list(); const s = read(line); choose(s || {}, !s && !keep); fit();
   window.proto = { ...view.inside, view, scene, T, styles, missing, choose, read, write, setMode, setFocus, get mode() { return mode; }, get st() { return st; }, get now() { return now; }, still(t) { mode = 'loop'; playing = false; focus = null; part = 0; local = t; round = 1; show(); paint(); }, size(w) { stage.width = w; stage.height = w * (st.screen === '800' ? 10 : 9) / 16; } };

@@ -3,6 +3,8 @@
 (() => {
 'use strict';
 const PP = window.PadPrototype, DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }, TICK = 20, BUTTONS = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS'];
+// Options of the game that a scene follows, by the key their line has in the scene `system`: the number of the value. They last while the page is open.
+PP.options = { answers: 0 };
 
 // The pages on LB and RB and the scene each opens. A page without its scene yet says so.
 PP.pages = [['Inventory', 'bag'], ['Character', 'character'], ['Spells', 'spells'], ['Schematics', 'schematics'], ['Logbook', 'logbook'], ['Map', 'map'], ['Rest', 'rest'], ['Fate', 'fate']].map(([title, scene]) => ({ title, scene }));

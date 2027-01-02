@@ -11,6 +11,7 @@ const proposed = ['lamp', 'bead.off', 'bead.left', 'bead.left.halo', 'bead.plan'
 const roles = {
   text: 'cream', quiet: 'dim', off: 'dull', title: 'cream', frame: 'brass', ground: 'shade',                                // words, numbers, headings and lists are cream and grey; frames are brass
   accent: 'gold', bright: 'lit', onFocus: 'onFocus',                                                                            // only the focus, the chosen thing, the signs of buttons, the one who acts, the plan on the ground
+  well: 'well',                                                                                                                 // the ground under things that lie in cells
   danger: 'red', good: 'good', magick: 'magick', health: 'health', fatigue: 'fatigue', poison: 'poison', lamp: 'lamp', line: 'lampLine', left: 'left', taken: 'taken', missing: 'missing'      // what has a colour of its own in the game keeps it, in both themes
 };
 

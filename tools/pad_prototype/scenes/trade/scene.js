@@ -3,10 +3,7 @@
 'use strict';
 const PP = window.PadPrototype, things = PP.things;
 const T = {
-  sets: {
-    today: { name: 'As in the game', theme: 'wood', motion: 'full', sides: '1', price: '3', compare: '5' },
-    ledger: { name: 'Ledger', theme: 'glass', motion: 'full', sides: '2', price: '4', compare: '6' }
-  },
+  sets: { chosen: { name: 'Chosen', sides: '1', price: '3', compare: '6' } },      // the owner's choice, 2027-01-02, in both themes
   sides: { 1: { name: 'List and your bag', layout: 'bag', motion: { accent: 'a thing flies to its cells in 160 ms; the page is done at once' } }, 2: { name: 'Two lists with prices', layout: 'lists', motion: { accent: 'a thing flies to the other list' } } },
   price: { 3: { name: 'In words' }, 4: { name: 'Both purses' } },
   compare: { 5: { name: 'Two columns', as: 'columns' }, 6: { name: 'What changes', as: 'change' } },

@@ -3,10 +3,7 @@
 'use strict';
 const PP = window.PadPrototype, M = PP.measures;
 const T = {
-  sets: {
-    today: { name: 'As in the game', theme: 'wood', motion: 'full', choice: '1', passing: '3', where: '5' },
-    clock: { name: 'With a clock', theme: 'glass', motion: 'full', choice: '2', passing: '4', where: '6' }
-  },
+  sets: { chosen: { name: 'Chosen', choice: '2', passing: '4', where: '5' } },      // the owner's choice, 2027-01-02, in both themes
   choice: { 1: { name: 'Eight lines', motion: { accent: 'the frame slides to the next line' } }, 2: { name: 'A clock and plates', motion: { accent: 'the same, and the arc of the hours follows in 160 ms' } } },
   passing: { 3: { name: 'In the dark', motion: { accent: 'the hours are counted, nothing else' } }, 4: { name: 'The clock runs', motion: { accent: 'the hand goes round, an hour in 260 ms; in Calm and Off it steps' } } },
   where: { 5: { name: 'On the ground' }, 6: { name: 'In a bed' }, 7: { name: 'In a town, only waiting' } },

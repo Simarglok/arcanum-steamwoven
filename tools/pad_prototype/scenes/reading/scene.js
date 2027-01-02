@@ -3,10 +3,7 @@
 'use strict';
 const PP = window.PadPrototype, M = PP.measures;
 const T = {
-  sets: {
-    today: { name: 'As in the game', theme: 'wood', motion: 'full', sheet: '1', ground: '3' },
-    book: { name: 'An open book', theme: 'glass', motion: 'full', sheet: '2', ground: '4' }
-  },
+  sets: { chosen: { name: 'Chosen', sheet: '2', ground: '4' } },      // the owner's choice, 2027-01-02, in both themes
   sheet: { 1: { name: 'One sheet that scrolls', motion: { accent: 'the lines stand in the new place at once' } }, 2: { name: 'Two pages that turn', motion: { accent: 'the next two pages slide in from their side in 120 ms' } } },
   ground: { 3: { name: 'On the plate of the kit' }, 4: { name: 'On paper' } },
   one: { x: 460, y: 130, w: 1000, h: 820, side: 50, top: 106, text: 590 }, two: { x: 130, y: 84, w: 1660, h: 866, side: 64, top: 96, text: 646, gap: 90 }, size: 28, small: 20, close: [810, 300, 72],

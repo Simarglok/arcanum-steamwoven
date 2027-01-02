@@ -37,7 +37,7 @@ U.details = function (box, item, { worn = null, compare = 'columns', foot = null
     let y = y0; if (t) {
       const col = (w - 20) / 2, say = (L, a, from, b) => { for (const l of L) from = this.lines(l, a, from, b); return from; };
       y = this.lines(title(item), x, y, w, { size: M.title, heavy: true, role: t.magick ? 'magick' : 'title', most: 2 }) + 2; y = this.lines([t.kind, t.magick && 'magickal', t.broken && 'broken', note].filter(Boolean).join(', '), x, y, w, { role: t.broken ? 'danger' : 'quiet' }) + 8;
-      if (picture) { this.dress('thing', x, y, w, picture); this.picture(item.thing, x + 12, y + 8, w - 24, picture - 16); y += picture + 12; }
+      if (picture) { this.dress('thing', x, y, w, picture); this.well(x, y, w, picture); this.picture(item.thing, x + 12, y + 8, w - 24, picture - 16); y += picture + 12; }
       if (compare === 'columns' && o) { const from = Math.max(this.lines('This one', x, y, col, { heavy: true }), this.lines('Worn: ' + o.name, x + col + 20, y, col, { heavy: true })) + 4; y = Math.max(say(lines(t), x, from, col), say(lines(o), x + col + 20, from, col)); }
       else if (compare === 'change') {
         if (t.say) y = this.lines(t.say, x, y, w) + 4; const p = this.line() + 2, R = rows(t, o), r = o ? Math.max(...R.map(q => this.wide(q[3], size, true))) + 34 : 0; for (const [word, value, by, change] of R) { const m = y + p / 2; this.text(word, x, m, { role: 'quiet' }); this.text(value, x + w - r, m, { align: 'right', heavy: true }); if (change) { this.arrow(x + w - r + 18, m, change[0] === '+', by > 0 ? 'good' : 'danger'); this.text(change, x + w, m, { align: 'right', heavy: true, role: by > 0 ? 'good' : 'danger' }); } this.rule(x, y + p, w); y += p + 3; }

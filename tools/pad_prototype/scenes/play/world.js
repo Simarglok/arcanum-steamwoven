@@ -2,11 +2,8 @@
 (() => {
 'use strict';
 const T = {
-  sets: {
-    today: { name: 'As in the game', theme: 'wood', motion: 'full', slots: '1', target: '3' },
-    quiet: { name: 'More of the world', theme: 'glass', motion: 'full', slots: '2', target: '4' }
-  },
-  slots: { 1: { name: 'Names beside pictures' }, 2: { name: 'Pictures alone', motion: { accent: 'small while you walk; LT opens the large ones with their names' } } },
+  sets: { chosen: { name: 'Chosen', slots: '2', target: '3' } },      // the owner's choice, 2027-01-02, in both themes
+  slots: { 1: { name: 'Names beside pictures' }, 2: { name: 'Pictures alone', motion: { accent: 'the six under LT are pictures alone too' } } },
   target: { 3: { name: 'Over the target', motion: { accent: 'the plate goes along with him' } }, 4: { name: 'Always in one place', motion: { accent: 'the plate stays below, only its words change' } } },
   given: { ms: 9000, x: 960, y: 54, from: 54, to: 940, step: 24, space: 14 },      // the plate of a paper just received: how long it stays, its first place, where it may stand, how far from everything
   walk: 330, run: 620, reach: 300, zooms: [1, 1.3], near: 120,      // units a second, from how far the nearest is chosen
