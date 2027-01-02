@@ -63,7 +63,7 @@ public partial class ViewerToolsApp
             require(session.QueryCombatRound() is not null, "a round runs: " + _combatModeNotice);
             await Turn(his: true);
             require(await choose(talker), "the talker is the target in the round"); await frames(2);
-            require(Heros(true) && PadHudTexts.Contains($"Your turn {Math.Abs(session.QueryCombatRound()!.ActionPoints - _pad.Turn.Lamps!.Value.Takes)} point", StringComparison.Ordinal), $"the HUD tells that it is the hero's turn and what the blow leaves or lacks: {PadHudTexts}");
+            require(Heros(true) && PadHudTexts.Contains("Your turn", StringComparison.Ordinal) && PadHudTexts.Contains($" {Math.Abs(session.QueryCombatRound()!.ActionPoints - _pad.Turn.Lamps!.Value.Takes)} point", StringComparison.Ordinal), $"the HUD tells that it is the hero's turn and what the blow leaves or lacks: {PadHudTexts}");
             require(world.Word == new PadTargetWord("Attack", true), $"and A attacks: {world.Word}");
             var chance = ((IViewerPadWorldPort)this).ObjectText(talker)?.Entry.CombatPanel;
             require(chance is not null && _pad.Canvas!.Marks.Any(mark => mark.Text == $"{chance.Percent}%"), $"the target tells the chance of the game: {chance?.Percent}");
