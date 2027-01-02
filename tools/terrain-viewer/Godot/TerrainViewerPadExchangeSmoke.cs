@@ -104,7 +104,7 @@ public partial class ViewerToolsApp
         TakeOffItem(EquipmentSlot.Weapon); PadWearAgain(worn, require);
 
         // Another holder in the same state of the game answers for itself: a container has the rows a person has not.
-        var (large, port) = (things["ring"], new ViewerPadExchange(this, new ViewerPadPages(this).Frame, companions: false) { Seconds = () => 0 });
+        var (large, port) = (things["ring"], new ViewerPadExchange(this, new ViewerPadPages(this).Frame, companions: false) { Seconds = () => 0, Letters = (text, size, heavy) => text.Length * size * .5 });
         var person = AreaConversationState.EntityId(_conversationHost!.Speakers.First(speaker => !SpeakerDead(speaker)).Row);
         AreaExchangeForecast? Given(string to) { panel.Render(InventoryView(to), ""); return port.Forecast(large, take: false); }
         try

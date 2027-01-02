@@ -117,7 +117,7 @@ Not in the game today and only tried here: dividing a pile inside the bag, and e
 
 ### Round 8: a paper, what is used up, the body ([#7114](https://github.com/Simarglok/arcanum-steamwoven/issues/7114))
 
-The owner's remarks of 2027-01-02. In every variant of the scenes, not in the game yet.
+The owner's remarks of 2027-01-02. In every variant of the scenes. What concerns the bag, trade and searching is in the game ([#7033](https://github.com/Simarglok/arcanum-steamwoven/issues/7033)), the rest not yet.
 
 - **A held on a paper reads it**, wherever it lies: on the ground (`play`), among the names (`nearby`), in a chest, on a body or in a pocket (`search`). A let go takes it. It is taken by the rules of the game first; when that is refused nothing opens and the reason is told. B closes the sheet and leads back to where the paper was, with the state and the focus of that page (`run.read(thing, say)` and `run.resume`). In the bag A reads at the press, as today. In trade nothing is read.
 - **More is on View held**, on everything in the focus and in all these scenes. On the play screen X, Y, RB and RT are slots, LT, LB and both pressed sticks have their work, and a held B would drop the target first; View held is the only hold that is free in all of them. So View opens the bag, or closes it, when it is let go, as long as something is in the focus. X stays More in the lists, and A held stays More on the play screen for what is no paper.
@@ -214,8 +214,8 @@ The values in the scenes are made up; each is of a kind that the game has alread
 | Chance to win a stake | `StakeChance`, asked by G `Pad/ViewerPadTrade.cs`; hidden under the Original rules |
 | "He", "his" | The sex of the person (stat 26, as `AreaNpcSheet` reads it). Without one the name stands there: "Purse of NAME" |
 | Room, "it joins", too heavy | `AreaExchangeForecast` |
-| Lines of a thing and of the worn one | `AreaItemWindowLines.Build`. The **change** (style 6) is **new**: the game has the numbers in `AreaItemWindowInput`, the difference is not computed anywhere yet. For damage the scene takes the middle of the range |
-| Gold, ammunition, weight, load, speed, damage and armour | `PadThingPanel.Carried`: `QueryHeroCarry`, `SessionDollRatings` |
+| Lines of a thing and of the worn one | `AreaItemWindowLines.Build`. The **change** (style 6) is **new**: the game has the numbers in `AreaItemWindowInput`, the difference is in `AreaItemFigures` and `PadThingPanel`. For damage the scene takes the middle of the range |
+| Gold, ammunition, weight, load, speed, damage and armour | `PadSums`: `QueryHeroCarry`, `SessionDollRatings` |
 | Level, reaction, "Dead", "Unlocked" at a target | `AreaHoverWindow` |
 | Health, fatigue, companions, fate, time, the way to the next level, count and cost at a slot | `PadHudFacts`, `PadSlots.Of` |
 | Alignment and aptitude of the dial and the scale | The sheet's own values, `PadCharacterSheet` (P `Pad/PadCharacterSheet.cs`); their pictures are **new** there |

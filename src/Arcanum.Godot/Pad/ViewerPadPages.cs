@@ -125,7 +125,10 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
     /// <summary>The picture of a thing or the icon of a spell for the canvas.</summary>
     public Texture2D? Picture(string item) => ViewerPadSpells.IconOf(item) is { } icon ? _client.InterfacePicture(icon)
         : PadSchematicsPage.PrototypeOf(item) is { } prototype ? _client.PrototypePicture(prototype)
-        : PadThingNames.WornOf(item) is { } worn ? _client.ItemPicture(worn, worn: true) : PadThingNames.PlaceOf(item) is { } place ? _client.InterfacePicture(place) : PadThingNames.SumOf(item) is { } sum ? _sums.Of(_client.ItemIcons, sum) : _client.ItemPicture(item, worn: false);
+        : PadThingNames.WornOf(item) is { } worn ? _client.ItemPicture(worn, worn: true) : PadThingNames.PlaceOf(item) is { } place ? CoverOf(place) : PadThingNames.SumOf(item) is { } sum ? _sums.Of(_client.ItemIcons, sum) : _client.ItemPicture(item, worn: false);
+
+    // The shape of an empty place as the window of the bag has it: the one of the HD interface, else the original's.
+    private Texture2D? CoverOf(int art) => AreaKitFixtures.Layer(SteamwovenKitTable.SlotCovers[art])?.Texture ?? _client.Bag?._area.Look?.Art.GetValueOrDefault(art);
 
     public IReadOnlyList<IPadPage> Pages
     {

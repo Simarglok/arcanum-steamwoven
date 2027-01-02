@@ -859,6 +859,7 @@ Godot,ViewerPadReading.cs,Pad
 Godot,ViewerPadSchematics.cs,Pad
 Godot,ViewerPadSlots.cs,Pad
 Godot,ViewerPadSpells.cs,Pad
+Godot,ViewerPadSums.cs,Pad
 Godot,ViewerPadTalk.cs,Pad
 Godot,ViewerPadTargetMenu.cs,Pad
 Godot,ViewerPadTownMap.cs,Pad

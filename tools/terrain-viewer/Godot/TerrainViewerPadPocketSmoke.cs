@@ -137,7 +137,7 @@ public partial class ViewerToolsApp
 
         await Go("theirs " + item);
         require(layers.Prompts(Arcanum.Input.GlyphFamily.Xbox).All(prompt => prompt.Text != "Take all"), $"{look}: there is no Take all");
-        var chance = ((IPadPocketPort)new ViewerPadPocket(this, new ViewerPadPages(this).Frame) { Seconds = () => 0 }).Chance(item, PickPocketDirection.Steal);
+        var chance = ((IPadPocketPort)new ViewerPadPocket(this, new ViewerPadPages(this).Frame) { Seconds = () => 0, Letters = (text, size, heavy) => text.Length * size * .5 }).Chance(item, PickPocketDirection.Steal);
         require(mode == RuleMode.Original ? chance is null && Told(PadPocketPage.Chance) is null
             : chance is { Chance: { } told, Noticed: { } noticed } && Told(PadPocketPage.Chance) == PadChance.Of(told) && Told(PadPocketPage.Noticed) == PadChance.Of(noticed),
             $"{look}: the chances stand there where the rules tell them: '{Told(PadPocketPage.Chance)}' '{Told(PadPocketPage.Noticed)}'");

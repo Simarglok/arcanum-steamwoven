@@ -77,7 +77,7 @@ public partial class ViewerToolsApp
         require(layers.Notice!() == said.Value.Words, $"{look}: the thing tells its words again: '{layers.Notice!()}'");
         await Go(empty);
         require(layers.Notice!() is not { Length: > 0 }, $"{look}: no words on an empty place: '{layers.Notice!()}'");
-        require(canvas.Marks.Where(mark => mark.Kind == PadMarkKind.Picture).All(mark => canvas.Picture(mark.Text) is not null), $"{look}: every thing has its picture");
+        require(canvas.Marks.Where(mark => mark.Kind == PadMarkKind.Picture).All(mark => canvas.Picture(mark.Text) is not null), $"{look}: every thing has its picture: " + string.Join(", ", canvas.Marks.Where(mark => mark.Kind == PadMarkKind.Picture && canvas.Picture(mark.Text) is null).Select(mark => mark.Text)));
         require(!canvas.Marks.Any(mark => mark.Kind == PadMarkKind.Text && mark.Text.EndsWith('…')), $"{look}: no text is cut: " + string.Join(" / ", canvas.Marks.Where(mark => mark.Text.EndsWith('…')).Select(mark => mark.Text)));
         await PadTriggerAsync(JoyAxis.TriggerRight, frames);
         require(layers.Top.Elements().Where(element => element.Id.StartsWith("bag ", StringComparison.Ordinal)).All(element => element.TakesFocus == InventoryItemKind(session, element.Id[4..]) is { Type: SessionItemType.Weapon or SessionItemType.Ammo }),
@@ -325,12 +325,12 @@ public partial class ViewerToolsApp
             ActivateSpell(9, wand); await frames(3);
             var layers = _pad.Layers;
             require(layers.Top.Layer.Id == PadPages.BagChoice && _pad.Canvas is { Visible: true }, $"{look}: the bag asks for a thing: {StackText()} {_spellNotice}");
-            var lit = layers.Top.Elements().Where(element => element.TakesFocus).Select(element => element.Picture!).ToArray();
+            var lit = layers.Top.Elements().Where(element => element.TakesFocus).Select(element => PadThingNames.WornOf(element.Picture!) ?? element.Picture!).ToArray();
             var fits = _inventoryPanel!.CurrentView!.Grid.Select(thing => thing.Entity).Concat(session.QueryEquipment().Worn.Select(worn => worn.Entity))
                 .Where(item => SpellCasterNow()!.PickTarget(SessionSpellCaster.Hero, 9, _spellTargeting!.Mask, item, null).Test.Passes).ToArray();
             require(lit.Length > 0 && lit.Order().SequenceEqual(fits.Order()), $"{look}: what fits is lit: {string.Join(",", lit)} / {string.Join(",", fits)}");
             var casts = _spellCasts;
-            var given = layers.Top.Elements().First(element => element.Id == layers.Focus).Picture!;
+            var given = layers.Top.Elements().First(element => element.Id == layers.Focus).Picture!; given = PadThingNames.WornOf(given) ?? given;
             await press(JoyButton.A);
             require(Named("You cast the spell on ", given), $"{look}: the page tells of the cast: '{layers.Notice!()}'");
             require(_spellCasts == casts + 1, $"{look}: A gives the thing to the spell: {_spellNotice}");
