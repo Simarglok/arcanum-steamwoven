@@ -65,7 +65,7 @@ public static class PadPicture
 
     public static readonly PadColour Page = new(0x26, 0x26, 0x26), Plate = new(0x20, 0x20, 0x20), Border = new(0x6a, 0x6a, 0x6a), Light = new(0xf2, 0xf2, 0xf2), Dark = new(0x11, 0x11, 0x11),
         White = new(255, 255, 255), Faint = new(255, 255, 255, 70), Dimmed = new(255, 255, 255, 96), Paled = new(255, 255, 255, 115), Ground = new(0x1b, 0x1b, 0x1b), Line = new(0x44, 0x44, 0x44),
-        Dim = new(0xc4, 0xc4, 0xc4), Off = new(0xa6, 0xa6, 0xa6), OffDark = new(0x50, 0x50, 0x50), Shade = new(0, 0, 0, 115), Lit = new(0xf2, 0xf2, 0xf2, 70),
+        Dim = new(0xc4, 0xc4, 0xc4), Off = new(0xa6, 0xa6, 0xa6), OffDark = new(0x50, 0x50, 0x50), Shade = new(0, 0, 0, 115), Veil = new(0, 0, 0, 158), Lit = new(0xf2, 0xf2, 0xf2, 70),
         Blue = new(0x9c, 0xc4, 0xff), Green = new(0x8c, 0xd9, 0x9a), Red = new(0xff, 0xa5, 0x9c);
 
     private const double FocusGap = 4, FocusLine = 4, PromptText = 22, SignHeight = 40, PromptGap = 12, PictureWidth = 88, NoticeWidth = 800, RingLine = 5, GroundLine = 3, ThingText = 22;
@@ -103,7 +103,7 @@ public static class PadPicture
             var page = layers[i];
             var dress = Of(kit, page.Layer.Id);
             if (page.Layer.CoversWorld) { marks.Add(new(PadMarkKind.Cover, default, Page)); PadDress.Page(marks, dress); }
-            else if (page.Layer.StopsWorld) marks.Add(new(PadMarkKind.Cover, default, Shade));
+            else if (page.Layer.StopsWorld) marks.Add(new(PadMarkKind.Cover, default, i > from && layers[from].Layer.CoversWorld ? Veil : Shade));
             var elements = stack.Elements(page);
             var focus = stack.FocusOn(page);
             // The focus is drawn last, so its frame lies over the neighbours.
@@ -260,7 +260,13 @@ public static class PadPicture
         var edge = on && !element.Grey ? kit?.Edge : null;
         var (left, right) = Room(element, plated, family, measure);
         if (element.SignOnPicture) SlotHead(marks, element, on, ink, family, measure, kit);
-        else if (HasSign(element)) marks.Add(PadDress.Sign(marks, kit, Sign(Label(element, family), Side(element, plated) + box.X, box.CentreY, ink, measure, element.Larger).Mark, element.Grey));
+        else if (HasSign(element))
+        {
+            var (sign, width) = Sign(Label(element, family), Side(element, plated) + box.X, box.CentreY, ink, measure, element.Larger);
+            // Alone it may stand in the middle, as at the ends of a line of tabs.
+            if (element.Centred && !HasText(element)) sign = sign with { Box = sign.Box with { X = box.CentreX - width / 2 } };
+            marks.Add(PadDress.Sign(marks, kit, sign, element.Grey));
+        }
         if (element.Head != PadHead.None) Head(marks, element, ink, kit);
         if (element is { Square: true, Picture.Length: > 0 })
         {

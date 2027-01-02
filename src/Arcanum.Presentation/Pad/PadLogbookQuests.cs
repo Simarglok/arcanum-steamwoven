@@ -22,6 +22,9 @@ internal static class PadLogbookQuests
 
     public static IReadOnlyList<LogbookOrder> Orders { get; } = Enum.GetValues<LogbookOrder>();
 
+    /// <summary>The order in one word, for the prompt.</summary>
+    public static string Short(LogbookOrder order) => order.ToString().ToLowerInvariant();
+
     public static string Word(LogbookOrder order) => order switch { LogbookOrder.Oldest => "Oldest first", LogbookOrder.Name => "By name", _ => "Newest first" };
 
     /// <summary>The entries in this order; those of one time or name keep the order they have.</summary>

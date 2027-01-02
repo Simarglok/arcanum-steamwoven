@@ -69,7 +69,7 @@ public sealed class PadPictureTests
     {
         var marks = Draw(Open(List("low", covers: false), List("page", covers: true), List("question", covers: false)));
         var covers = marks.Where(mark => mark.Kind == PadMarkKind.Cover).Select(mark => mark.Colour.A).ToArray();
-        CollectionAssert.AreEqual(new byte[] { 255, PadPicture.Shade.A }, covers);
+        CollectionAssert.AreEqual(new byte[] { 255, PadPicture.Veil.A }, covers);
         Assert.AreEqual(PadMarkKind.Cover, marks[0].Kind);
         Assert.AreEqual(2, marks.Count(mark => mark.Text == "a"), "the lowest layer is not drawn");
     }

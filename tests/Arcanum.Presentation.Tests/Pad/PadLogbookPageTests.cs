@@ -131,7 +131,7 @@ public sealed class PadLogbookPageTests
         Turn(pad, true);
         Assert.AreEqual("[Active 3]|Errand 0|Errand 9|Errand 2|[Heard of 1]|Errand 1|(Completed 1)|(Failed 1)", Listed(page));
         Assert.IsTrue(Rows(page).All(row => row.Box.Right == 896 && row.Box.X == (row.Head == PadHead.None ? 124 : 96)), "the quests are moved in under their heading");
-        Assert.AreEqual(("Active, 3", "A Fold, X Filter, Y Sort: Newest first, B Back"), (The(page, "open title").Text, pad.Prompts));
+        Assert.AreEqual(("Active, 3", "A Fold, X Filter, Y Sort: newest, B Back"), (The(page, "open title").Text, pad.Prompts));
         pad.Press(A);
         Assert.AreEqual(("(Active 3)|[Heard of 1]|Errand 1|(Completed 1)|(Failed 1)", "Quests group Active"), (Listed(page), stack.Focus));
         Assert.StartsWith("A Unfold", pad.Prompts);
@@ -150,7 +150,7 @@ public sealed class PadLogbookPageTests
         pad.Press(Y);
         Assert.AreEqual(("The bridge is out.|A bear keeps the inn.", LogbookOrder.Oldest, LogbookOrder.Newest), (Listed(page), book.Kept.Rumors, book.Kept.Quests));
         pad.Press(Y);
-        Assert.AreEqual(("A bear keeps the inn.|The bridge is out.", "Y Sort: By name, B Back"), (Listed(page), pad.Prompts));
+        Assert.AreEqual(("A bear keeps the inn.|The bridge is out.", "Y Sort: name, B Back"), (Listed(page), pad.Prompts));
         Turn(pad, false);
         Assert.AreEqual("Gamma|Alpha|Beta", Listed(page));
         pad.Press(Y); Assert.AreEqual("Beta|Alpha|Gamma", Listed(page));

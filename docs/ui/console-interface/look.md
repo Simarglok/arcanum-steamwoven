@@ -162,6 +162,8 @@ The names in the style:
 | `inset` | How far the part is laid inside the element |
 
 `theme.json` names the ink of each kind of text (`ink`) and says what becomes of a colour that a page chose itself, such as the blue of an open quest (`colours`).
+`hair` lays the thin line of a part by geometry, in whole pixels (`PadHairlines`), because a picture brought to another size shows its line now over two pixels and now over three: `line` is its width in units, `own` how much of the picture's edge it takes the place of, `colour` with its strength,
+`under` what lies below it, `sides` which sides have it, `fade` the length over which an upright line runs out, `beside` the dark line next to it. So a hairline is equally wide on every side at every window size. The launcher draws the parts itself and still takes its lines from the pictures.
 `cut` is the light lower edge of letters that are cut into metal; a theme without it has none.
 
 **The rule for themes:** every theme has every part of the manifest at the manifest's size and names every ink. `parts.py` already refuses to write a kit

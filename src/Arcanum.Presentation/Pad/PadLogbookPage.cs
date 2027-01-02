@@ -90,7 +90,7 @@ public sealed class PadLogbookPage : IPadPage
     {
         Open when At(focus)?.Row.Head is PadHead.Open => "Fold", Open when At(focus)?.Row.Head is PadHead.Folded => "Unfold",
         Filter when Look.LeftOut != LogbookGroups.None => $"Filter: {PadLogbookQuests.Groups.Count(group => !Look.LeftOut.HasFlag(group.Group))} of {PadLogbookQuests.Groups.Count}",
-        Sort when Order(Part) is { } order => "Sort: " + PadLogbookQuests.Word(order),
+        Sort when Order(Part) is { } order => "Sort: " + PadLogbookQuests.Short(order),
         _ => row.Text
     };
 

@@ -238,7 +238,7 @@ public sealed class PadPageFrame(IPadPagesPort game)
         yield return Sign(id + " after", x, after, right);
         foreach (var divider in Dividers(id, entries)) yield return divider;
 
-        PadElement Sign(string name, double at, ControllerButtons button, PromptTrigger trigger) => new(name, PadElementKind.Label, new(at, line.Y, SignWidth, line.Height)) { Button = button, Trigger = trigger, Strip = id };
+        PadElement Sign(string name, double at, ControllerButtons button, PromptTrigger trigger) => new(name, PadElementKind.Label, new(at, line.Y, SignWidth, line.Height)) { Button = button, Trigger = trigger, Strip = id, Centred = true };
     }
 
     /// <summary>The thin upright lines of one line of names: in the middle of the gap between two neighbours, shorter than they are above and below, and none beside the open one. The one rule for them at every size of the text (<see cref="PadGrowth"/>).</summary>
