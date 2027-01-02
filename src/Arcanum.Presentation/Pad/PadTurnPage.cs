@@ -63,7 +63,10 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
     /// <summary>For so many seconds after the hero can act a press gives no order: it was meant for what was before.</summary>
     public const double Settles = .25;
 
-    private const string EndWord = "End the turn";
+    // Five prompts stand beside the panel of the points (PadHud.PromptsFrom) at the smallest text: no word here may be longer than it must.
+    private const string EndWord = "End turn";
+
+    private static string Short(string word) => word switch { PadTurnWords.GoNearer => "Nearer", PadTargetWords.GoThere => "Go", _ => word };
 
     private readonly PadTargetPlate _plate = new();
     private readonly PadStickSteps _marker = new();
@@ -73,7 +76,7 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
     public PadLayer Layer { get; } = new(PadPages.Turn, [PadLayer.Row(Self, string.Empty, ControllerButtons.A, PadWorldPage.Prowl, "Prowl") with { HeldToggles = true },
         PadLayer.Row(PadWorldPage.Act, "Act", ControllerButtons.A, PadWorldPage.More, "More") with { AtRelease = true }, PadLayer.Row(PadLayer.Back, "Let be", ControllerButtons.B),
         PadLayer.Row(EndRow, EndWord, ControllerButtons.LB, End, EndWord) with { HeldAfter = PadLayer.LongHold, HeldToggles = true, FingerHolds = true }, PadLayer.Row(EndNow, EndWord, ControllerButtons.LB),
-        PadLayer.Row(PadWorldPage.Next, "Next foe", ControllerButtons.DpadRight), PadLayer.Row(PadWorldPage.Previous, "Previous foe", ControllerButtons.DpadLeft) with { Quiet = true },
+        PadLayer.Row(PadWorldPage.Next, "Next", ControllerButtons.DpadRight), PadLayer.Row(PadWorldPage.Previous, "Previous foe", ControllerButtons.DpadLeft) with { Quiet = true },
         PadLayer.Row(Part, "Aim", ControllerButtons.DpadUp), PadLayer.Row(PartDown, "Aim lower", ControllerButtons.DpadDown) with { Quiet = true },
         PadLayer.Row(PadWorldPage.Gait, "Walk or run", ControllerButtons.L3) with { Quiet = true }, PadLayer.Row(PadWorldPage.Zoom, "Zoom", ControllerButtons.R3, PadWorldPage.Centre, "Centre") with { Quiet = true },
         .. PadSlots.Rows(0, PadSlots.Near), PadLayer.Row(PadWorldPage.Six, "Six more", PromptTrigger.Left) with { Quiet = true }])
@@ -122,7 +125,7 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
     public string Word(PromptEntry row, string? focus)
     {
         ArgumentNullException.ThrowIfNull(row);
-        return row.Id switch { PadWorldPage.Act => port.View?.Word.Text ?? row.Text, PadLayer.Back when world.HeroWalks => "Stop", PadLayer.Back when Leaves => PadWorldPage.Away, _ => row.Text };
+        return row.Id switch { PadWorldPage.Act => Short(port.View?.Word.Text ?? row.Text), PadLayer.Back when world.HeroWalks => "Stop", PadLayer.Back when Leaves => PadWorldPage.Away, _ => row.Text };
     }
 
     public void Do(string action, string? focus)

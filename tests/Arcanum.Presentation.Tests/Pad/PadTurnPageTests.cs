@@ -20,7 +20,7 @@ public sealed class PadTurnPageTests
     };
     internal static PadTurnView AtHero => new(8, default, new(default, "", [], new(860, 500, 100, 50), new(860, 500, 100, 50))) { AtHero = true, OnGround = true, Foes = true };
 
-    private sealed class Turn(PadWorldPageTests.Port world) : IPadTurnPort
+    internal sealed class Turn(PadWorldPageTests.Port world) : IPadTurnPort
     {
         public PadTurnView? View { get; set; } = Foe;
         public void MoveMarker(NeighborDirection to) => world.Done.Add("marker " + to);
@@ -58,7 +58,7 @@ public sealed class PadTurnPageTests
         Assert.IsEmpty(world.Done, "while another one acts a finger orders nothing");
     }
 
-    private static (PadWorldPageTests.Port World, Turn Turn, PadTurnPage Page, PadDriver Pad) Opened()
+    internal static (PadWorldPageTests.Port World, Turn Turn, PadTurnPage Page, PadDriver Pad) Opened()
     {
         var world = new PadWorldPageTests.Port();
         var turn = new Turn(world);
@@ -158,7 +158,7 @@ public sealed class PadTurnPageTests
         var (world, turn, _, pad) = Opened();
         double Sign() => pad.Stack.Prompts(GlyphFamily.Xbox).Single(prompt => prompt.Sign == "LB").Held;
         pad.Wait(Settled);
-        Assert.IsTrue(pad.Stack.Prompts(GlyphFamily.Xbox).Any(prompt => prompt.Line == "Hold LB End the turn"), "the prompt says that it is held");
+        Assert.IsTrue(pad.Stack.Prompts(GlyphFamily.Xbox).Any(prompt => prompt.Line == "Hold LB End turn"), "the prompt says that it is held");
         pad.Quick(LB).Quick(LB).Wait(1);
         Assert.AreEqual(("", PadPages.Turn), (Done(world), pad.Top), "presses end nothing and ask nothing");
         pad.Down(LB).Wait(.9);
@@ -184,7 +184,7 @@ public sealed class PadTurnPageTests
     {
         var (world, turn, _, _) = Opened();
         var pad = new PadDriver(world.Stack!, PadHoldMode.Toggle).Wait(Settled);
-        StringAssert.Contains(pad.Prompts, "LB End the turn");
+        StringAssert.Contains(pad.Prompts, "LB End turn");
         pad.Press(LB).Wait(.6).Press(LB).Wait(2);
         Assert.AreEqual("", Done(world), "the second press stops it");
         turn.Stays = true;

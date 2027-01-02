@@ -20,6 +20,8 @@ public enum PadTargetThing { Other, Body, OpenDoor }
 /// </summary>
 public static class PadTargetWords
 {
+    public const string GoThere = "Go there";
+
     /// <summary>Another one in the round has the turn.</summary>
     public static PadTargetWord NotYourTurn { get; } = new("not your turn", false);
 
@@ -49,7 +51,7 @@ public static class PadTargetWords
         { Goal: HeroClickGoal.UseContainer } => new(thing == PadTargetThing.Body ? "Search" : "Open", true),
         { Goal: HeroClickGoal.UseObject, Branch: ObjectPressBranch.Door } => new(thing == PadTargetThing.OpenDoor ? "Close" : "Open", true),
         { Goal: HeroClickGoal.UseObject } => new("Use", true),
-        { Goal: HeroClickGoal.WalkToTrap } => new("Go there", true),
+        { Goal: HeroClickGoal.WalkToTrap } => new(GoThere, true),
         { Goal: HeroClickGoal.Immediate } => new("Pull", true),
         _ => default,
     };
