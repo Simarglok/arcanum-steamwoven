@@ -3,6 +3,7 @@ using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
+using Arcanum.Session.Launcher;
 using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Clock;
 using Arcanum.Simulation.Items;
@@ -36,8 +37,8 @@ internal interface IViewerPadPagesHost : IViewerPadLandMapHost, IViewerPadSchema
     void ChooseLogbookTab(AreaLogbookTab tab);
     /// <summary>Keeps how the player looks at the logbook, among the settings.</summary>
     void KeepLogbook(LogbookLook look);
-    /// <summary>The open window of the rest, what it runs, and the clock of the game; null while it is closed.</summary>
-    (AreaSleepPanel Window, AreaRestFlow Flow, ClockSnapshot Clock)? Rest { get; }
+    /// <summary>The open window of the rest, what it runs, the game it runs in and the time of its steps; null while it is closed.</summary>
+    (AreaSleepPanel Window, AreaRestFlow Flow, GameSessionOwner Session, long NowMs)? Rest { get; }
     FateWindow Fate { get; }
     /// <summary>The window that asks how many of a pile go, and the move it asks for.</summary>
     (IAreaQuantityHost Host, AreaQuantityMove Move)? AskingPile { get; }
@@ -77,6 +78,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
     private readonly ViewerPadService _service;
     private readonly ViewerPadPocket _pocket;
     private readonly PadFatePage _fate;
+    private readonly PadRestPage _rest;
     private readonly ViewerPadSchematics _schematics;
 
     public ViewerPadPages(IViewerPadPagesHost client)
@@ -90,13 +92,14 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
         _service = new(client, Frame) { Seconds = () => Seconds };
         _pocket = new(client, Frame) { Seconds = () => Seconds };
         _fate = new(this, Frame, () => _pad.Layers.Held(PadPageFrame.ScreenOf(PadTab.Fate)));
+        _rest = new(this, Frame, () => _pad.Layers);
         _schematics = new(client, Measure);
     }
 
     internal void PartOf(ViewerPad pad) => _pad = pad;
 
-    /// <summary>Once a frame, on every screen: an attempt at a pocket may be made after its window is gone.</summary>
-    internal void Follow() => _pocket.Follow();
+    /// <summary>Once a frame, on every screen: an attempt at a pocket may be made after its window is gone, and a rest ends with its own.</summary>
+    internal void Follow() { _pocket.Follow(); _rest.Follow(); }
 
     /// <inheritdoc cref="ViewerPadPocket.Tells"/>
     internal bool TellsPocket(string item, bool plant, bool inHand) => _pocket.Tells(item, plant, inHand);
@@ -124,7 +127,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
     {
         get
         {
-            var (rest, schematics) = (PadPageFrame.ScreenOf(PadTab.Rest), PadPageFrame.ScreenOf(PadTab.Schematics));
+            var schematics = PadPageFrame.ScreenOf(PadTab.Schematics);
             var editor = new ViewerPadCharacter(_client, Measure, creation: true);
             return
             [
@@ -141,7 +144,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
                 new PadServicePage(_service, ItemServiceKind.Identify, () => _pad.Layers),
                 new PadServicePage(_service, ItemServiceKind.Repair, () => _pad.Layers),
                 new PadReadingPage(new ViewerPadReading(_pad, _client), () => Frame.Return(PadTab.Inventory)),
-                new PadRestPage(this, Frame, () => _pad.Layers.Held(rest)),
+                _rest,
                 _fate,
                 new PadLandMapPage(LandMap, Frame, () => _pad.Layers, Measure, () => _pad.Look),
                 new PadTownMapPage(TownMap, Frame, () => _pad.Layers, Measure, () => _pad.Look),
@@ -200,8 +203,20 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
     public IReadOnlyList<AreaMessageEntry> Messages => _client.MessageLog.History;
     public int MessagesKept => _client.MessageLog.Kept;
 
-    public PadRest? Rest => _client.Rest is not var (window, flow, clock) || flow.Run is not { } run ? null
-        : new(window._labels, run, flow.Bed is not null, clock.GameTimestampMs, clock.Year - clock.DayIndex / ClockCalendar.YearDays);
+    public PadRest? Rest
+    {
+        get
+        {
+            if (_client.Rest is not var (window, flow, session, now) || flow.Run is not { } run) return null;
+            var clock = session.QueryClockSnapshot();
+            return new(window._labels, run, flow.Bed is not null, clock.GameTimestampMs, clock.Year - clock.DayIndex / ClockCalendar.YearDays)
+            {
+                Life = session.QueryHeroLife() is { } life ? AreaLife.From(life) : default, Now = () => session.QueryClockSnapshot().GameTimestampMs,
+                Coming = Moves && run.DueMs is { } due ? Math.Clamp(1 - (due - now) / (double)AreaRestRun.StepGapMs, 0, 1) : 0,
+            };
+        }
+    }
+    public bool Moves => _pad.Hud.Marks().Motion == FightMarksMotion.Full;
     public void PressLength(int length) => _client.Rest?.Window.Press(length);
 
     public FateState? Fate => _client.Fate.Fate;

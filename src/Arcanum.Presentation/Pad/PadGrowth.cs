@@ -319,6 +319,8 @@ internal sealed class PadGrowth
             else
             {
                 var element = Grown(node.Element!, out var height);
+                // Plates of one list stay alike, as high as the fullest one needs.
+                if (element.Under.Length > 0) height = nodes.Where(other => other.Element is { Under.Length: > 0 } plate && plate.List == element.List).Max(other => PadPlateText.Grown(other.Element!, _type).Height);
                 // A text to read takes what room is left over it, so what stands below it moves only when it must.
                 bottom = element.Kind == PadElementKind.Reading ? Math.Max(y + height, box.Bottom) : y + Math.Max(height, box.Height);
                 laid.Add((element with { Box = box with { Y = y, Height = (element.Kind == PadElementKind.Reading ? y + height : bottom) - y } }, box));
@@ -336,6 +338,7 @@ internal sealed class PadGrowth
         if (element.TextSize == 0 || element.Strip is not null || element.Kind is not (PadElementKind.Label or PadElementKind.Entry or PadElementKind.Reading or PadElementKind.Title or PadElementKind.Panel))
             return element with { TextSize = element.Strip is not null ? element.TextSize : element.TextSize * _type.Look.Text, Larger = _type.Look.Text };
         var (size, heavy, plated) = (element.TextSize * _type.Look.Text, element.Heavy || element.Kind == PadElementKind.Entry, element.Kind is PadElementKind.Entry or PadElementKind.Panel);
+        if (element.Under.Length > 0) { var (plate, high) = PadPlateText.Grown(element, _type); height = high; return plate; }
         var larger = element with { Larger = _type.Look.Text };
         var (left, right) = PadPicture.Room(larger, plated, _type.Family, _type.Measure);
         var width = right - left;

@@ -24,6 +24,8 @@
  "colours": {
   "ground": "#f2d28a",
   "ring": "#f2d28a",
+  "dial.line": "#a8722a",
+  "dial.ground": "#190c03",
   "#9cc4ff": "#a9ccff",
   "#c4c4c4": "#beb8a7"
  },

@@ -178,7 +178,7 @@ public sealed class PadKitTests
         var kit = Everywhere(PadThemes.Wood);
         var box = new PadBox(300, 300, 400, 300);
         var wrong = new List<string>();
-        foreach (var kind in Enum.GetValues<PadElementKind>().Except([PadElementKind.Ring, PadElementKind.Ground, PadElementKind.Line, PadElementKind.Spot, PadElementKind.Cursor, PadElementKind.Land, PadElementKind.Face, PadElementKind.Block]))
+        foreach (var kind in Enum.GetValues<PadElementKind>().Except([PadElementKind.Ring, PadElementKind.Ground, PadElementKind.Line, PadElementKind.Spot, PadElementKind.Cursor, PadElementKind.Land, PadElementKind.Face, PadElementKind.Block, PadElementKind.Dial]))
             foreach (var grey in new[] { false, true }) foreach (var marked in new[] { false, true }) foreach (var focus in new[] { false, true })
             {
                 var element = new PadElement("one", kind, box, "A word", 24) { Grey = grey, Marked = marked, TakesFocus = focus, Cells = (4, 3), Thumb = box with { Height = 40 }, Part = .5, Colour = PadHud.Health };
