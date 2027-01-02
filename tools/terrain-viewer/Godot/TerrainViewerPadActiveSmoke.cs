@@ -44,6 +44,16 @@ public partial class ViewerToolsApp
         return spell;
     }
 
+    // One point of fatigue is left, and the next thing that comes is a payment: the hero recovers as much as the spell takes, so with a recovery before it the fatigue would last for ever. A hero at his full strength has none waiting.
+    private async Task PadActiveTireAsync(Func<int, Task> frames, Func<Task> step)
+    {
+        var session = _areaSession!;
+        void Rest() => session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
+        for (long until = 0; session.QueryEvents().Any(due => due.Kind == SessionEventKinds.HeroFatigue) && SmokeWaiting(ref until);) { Rest(); await step(); }
+        Rest();
+        session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { Fatigue = session.QueryHeroLife()!.Status.Fatigue - 1 }); await frames(40);
+    }
+
     /// <summary>
     /// The row of the spells that are kept up, on the page that is open, in the world or in the hero's turn: the picture in its place over the health, the cost a minute beside the fatigue, the D-pad held down that leads there, A held that ends
     /// one and X held that ends all. The hero keeps up one spell (<see cref="PadActiveCastAsync"/>) and has none when it returns.
@@ -79,11 +89,11 @@ public partial class ViewerToolsApp
     private async Task PadActiveWorldAsync(string look, PadPreferences usual, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, bool, Task> button)
     {
         var session = _areaSession!;
-        async Task Step() { AreaSmokeFrame(); await frames(1); }
+        async Task Step() { TickAreaClock(_talkSmokeHostMs += 100); AreaSmokeFrame(); await frames(1); }
         await PadActiveCastAsync(look, require, frames, Step);
         require(!PadActiveRowShown().Any(element => element.Marked), $"{look}: a rested hero is not warned: {PadActiveState()}");
-        session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { Fatigue = session.QueryHeroLife()!.Status.Fatigue - 1 }); await frames(40);
-        require(SpellCasterNow()!.ForecastUpkeep().Lasts is < 30 && PadActiveRowShown().Any(element => element is { Role: "spell", Marked: true }), $"{look}: the warning stands by the forecast {SpellCasterNow()!.ForecastUpkeep().Lasts}: {PadActiveState()}");
+        await PadActiveTireAsync(frames, Step);
+        require(SpellCasterNow()!.ForecastUpkeep().Lasts is < 30 && PadActiveRowShown().Any(element => element is { Role: "spell", Marked: true }), $"{look}: the warning stands by the forecast '{SpellCasterNow()!.ForecastUpkeep().Lasts}' at {session.QueryClockSnapshot().GameTimestampMs}, waiting {string.Join(", ", session.QueryEvents().Where(due => due.Kind is SessionEventKinds.HeroFatigue or SessionEventKinds.SpellRun).Select(due => $"{due.Kind} {due.DeadlineMs} {string.Join("/", due.Payload.Values)}"))}: {PadActiveState()}");
         session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 }); await frames(40);
         PadEmptySlotsChoose(usual); await frames(4);
         await PadActiveAsync(look, require, frames, Step, button, all: _gameSettings.HdInterface);
@@ -109,7 +119,7 @@ public partial class ViewerToolsApp
     private async Task PadActivePicturesAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, bool, Task> button, Func<string, Task> picture)
     {
         var (session, settings) = (_areaSession!, _gameSettings);
-        async Task Step() { AreaSmokeFrame(); await frames(1); }
+        async Task Step() { TickAreaClock(_talkSmokeHostMs += 100); AreaSmokeFrame(); await frames(1); }
         var first = await PadActiveCastAsync("pictures", require, frames, Step);
         // A second one beside it, when the hero's skill and the spell allow it.
         foreach (var other in SpellRecordsNow()!.Where(r => r.Data.Number is < SpellRecord.CollegeSpells and var number && number != first && r.Areas.Length > 0 && SpellUiRules.CastsAtOnce(r.Areas[0].Targets) && SpellCasterNow()!.Record(number).MaintainPeriod > 0).Take(8))
@@ -126,7 +136,7 @@ public partial class ViewerToolsApp
         await button(JoyButton.DpadDown, true); await frames(60); await button(JoyButton.DpadDown, false); await frames(10);
         await picture("active-layer");
         await button(JoyButton.B, true); await button(JoyButton.B, false);
-        session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { Fatigue = session.QueryHeroLife()!.Status.Fatigue - 1 }); await frames(40);
+        await PadActiveTireAsync(frames, Step);
         await picture("active-low");
         session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
         var paper = await PadGiveWrittenAsync(WrittenSubtype.Note, require, frames); await frames(6);
