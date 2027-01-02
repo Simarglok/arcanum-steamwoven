@@ -15,12 +15,8 @@
     "from": "ARC-GPAD-7087/prototype/signs",
     "names": ["travel", "insight", "air", "earth", "fire", "water", "force", "mind", "counter", "shape", "nature", "grave", "healing", "illusion", "calling", "time", "herbs", "chemistry", "electricity", "explosives", "guns", "machines", "smithing", "cures"]
   },
-  "skills": {
-    "from": "ARC-GPAD-7117/prototype/skills",
-    "names": ["prowling", "pick-pocket", "heal", "repair", "pick-locks", "spot-trap", "disarm-traps"]
-  },
   "aptitude": {
-    "from": "ARC-GPAD-7117/prototype/aptitude",
+    "from": "ARC-GPAD-7116/prototype/aptitude",
     "names": ["magick", "technology"]
   },
   "spells": {

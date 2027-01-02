@@ -249,6 +249,7 @@ public static partial class TerrainViewerSelfTest
             await AssertAreaReadingAsync(host);
             Stage("ArtFocusOut");
             await AssertArtFocusOutAsync(host);
+            AssertMapArrowsShown();
             Stage("SheetHeldPress");
             await AssertSheetHeldPressAsync(host);
             Stage("WindowHeldPress");

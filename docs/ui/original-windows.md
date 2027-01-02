@@ -225,7 +225,7 @@ the journey (WM33); the view follows the party while it travels (PROJECT: not re
 Done (ARC-UI-083, slice 2): the zoom and whole-map buttons (811 map view, 812 continent view) and Z switch the view kind, not during a journey (WM62; the
 original's buttons then end the journey, WM63: so they do under Original, `ViewButtonsEndJourney`; the Travel button stops it in both rule modes, WM89); each kind keeps its own offset. The continent view is `Map_Zoomed` (365 × 365) at window
 (218, 11) in a black view with a 2 × 2 red dot for every marker (WM17's flaw, only the first eight showing, is fixed), the last discovered area as a 5 × 5
-yellow square and the party as a 3 × 3 green one; a click in it zooms in on that point (WM34). The compass and the Travel button are hidden there. In both
+yellow square and the party as a 3 × 3 green one; a click in it zooms in on that point (WM34). The Travel button is hidden there; the compass stays in its ring and shows its hint and its pressed frame, but a press moves nothing (WM31, WM62). In both
 views art 217 `Nav_Cvr` (207 × 35) covers the view's bottom edge at window (294, 341). In the map view a known area's marker carries its name in art 840
 `NewTimes16Font`: the colour of `WorldMap.mes` 655 (254, 248, 236) over a (10, 10, 10) shadow, wrapped at 200 px, at most the lines that fit in 50 px, from
 the marker's pixel plus the area's `gamearea.mes` name offsets plus (12, -10) (WM45–WM49). The two black boxes of the frame show the sector under the

@@ -102,7 +102,7 @@ public sealed partial class PadTurnTests
             // Too far: A goes as near as the points pay for, and he keeps his fatigue and his turn.
             var (fatigue, turns) = (fight.Fatigue, fight.Session.QueryCombatSubturnStarts());
             pad.Press(DpadRight);
-            StringAssert.Contains(pad.Prompts, "A Go nearer", name);
+            StringAssert.Contains(pad.Prompts, "A Nearer", name);
             pad.Press(A);
             Assert.AreEqual((Cells(8), true, 0, turns), (fight.At, fight.HeroTurn, fight.Points, fight.Session.QueryCombatSubturnStarts()), $"{name}: {string.Join(", ", player.Orders)}");
             Assert.IsTrue(fatigue - fight.Fatigue <= 1, name + ": running tires, the points do not");
