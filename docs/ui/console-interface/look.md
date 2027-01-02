@@ -57,8 +57,8 @@ things get a **role**, which the layer names and the style knows: `heading`, `sp
 | `Gauge` with the role `lamp`, style 38b | as many as the hero has points | as above | the same parts with `lamp.large` in front, a rod of `lamp.large.start`, `.joint`, `.cross`, `.end` and `.rod` | 30 × 30 and less where there are many |
 | `Face` | the order of the turns | one | the picture in a thin frame of `brass`; no part | 33 to 69, square |
 | `Block` | the order of the turns, points 39 | one | a box in one colour; no part | any |
-| `Gauge` of the experience (role `strip.lamp`) | ten in a holder, a `Panel` with the role `strip` | lit, dark | `holder`, `long`, `long.off` | 165 × 12, holder 1728 × 30 |
-| `Gauge` under the lamps (role `strip.line`) | the same holder | `Part` 0 to 1, from the left | `line`, `line.off` | 1704 × 6 |
+| `Gauge` of the experience (role `strip.lamp`) | ten that stand by themselves, 33 apart; in the launcher in a holder (role `strip`) | lit, dark | `long`, `long.off`, `holder` | 143 × 12 |
+| `Gauge` under the lamps (role `strip.line`) | from the first lamp to the last | `Part` 0 to 1, from the left | `line`, `line.off` | 1728 × 6 |
 | Sign of a button | prompts, tabs, slots | usual, off | `sign`, `sign.off`; the D-pad `sign.pad.up`, `.right`, `.down`, `.left` (the arm that is meant is light, the others are dark with a thin edge), `sign.pad` (all arms are light), each with `.off`; View and Menu as drawn lines | 40 to 56 × 40 |
 | Prompt | lower edge | usual, its button held (0 to 1, from the left) | `prompt`, `prompt.held`, and a sign | 110 to 340 × 48 |
 | Notice | beside the prompts, 1 or 2 lines, with larger text to 4 | one | `plate` | to 800 × 48 to 80; at 125 % to 1000 × 168, at 150 % to 1200 × 192 |
@@ -349,7 +349,7 @@ These are places, not pictures, and belong to the issues that build the screens:
 
 - The focus frame reaches 8 units over its row. Columns stand 20 apart, a second heading has 16 of air over it, rows in a panel stand 24 from its edge, the last one 36 because of the corners, and a scroll bar 12 from its rows.
 - The plates of health and fatigue are 48 high, so the texts keep at least 3 from the frame and from the bed of the bar, and the bed 3 from the frame below. With 44, as laid out first, the bed ran into the frame at 1280 × 800.
-- The strip with its holder is 30 high. Over the world the prompts, the values and the slots stand 14 higher than on the pages (`PadLook.Raise`), so that the strip has the same 6 under them that lie between the plates.
+- The strip is 30 high. Over the world the prompts, the values and the slots stand 14 higher than on the pages (`PadLook.Raise`), so that the strip has the same 6 under them that lie between the plates.
 - No frame of a line, a place or a slot is dashed (the owner, 2027-01-02): the pieces of a part are drawn out with the plate, so dashes came out of a different length across and down. Only the marks of the fight on the ground have broken lines; code draws those, always of one length, and they mean "too far".
 - The words of health, fatigue and the turn have weight 600, as in round 7 of the prototype, between the usual 500 and the heavy 750 (role `value`): they are read at a glance on a small screen.
 - The fills of the bars have neither ribs nor a white line: at one pixel a unit the first were a comb, and the second was read before the colour.

@@ -65,7 +65,7 @@ public partial class ViewerToolsApp
         await frames(200);
         require(!Empty(), $"{look}: for its time: {State()}");
         await hold();
-        require(_pad.Canvas!.Marks.Any(mark => mark.Text == "Empty"), $"{look}: LT shows its empty slots in Never: {State()}");
+        require(_pad.Layers.Top.Elements().Any(element => element is { Kind: PadElementKind.Panel, Grey: true }), $"{look}: LT shows its empty slots in Never: {State()}");
         await release();
         for (var i = 0; i < entries.Length; i++) put(i, HotkeyEntry.Empty);
         await frames(5);

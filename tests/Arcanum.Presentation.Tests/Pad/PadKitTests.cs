@@ -135,8 +135,10 @@ public sealed class PadKitTests
             PadElement[] elements = [.. PadHud.Elements(PadHudTests.Full with { Progress = 550 }, ["The door is locked."], Measure), .. PadSlots.NearElements(slots)];
             var marks = PadPicture.DrawHud(elements, Measure, kit: kit);
             CollectionAssert.IsSubsetOf(new[] { kit.Of(PadHud.Poison), kit.Of(PadHud.Fatigue) }, marks.Where(mark => mark.Text == "fill").Select(mark => mark.Colour).ToArray(), "the hero of the test is poisoned");
-            Assert.IsFalse(marks.Any(mark => mark.Kind is PadMarkKind.Fill or PadMarkKind.Frame), "nothing is plain");
-            Assert.AreEqual(PadHud.Strip(PadLook.Usual), marks.Single(mark => mark.Text == "holder").Box);
+            Assert.IsFalse(marks.Any(mark => mark.Kind == PadMarkKind.Frame || mark.Kind == PadMarkKind.Fill && mark.Colour != PadPicture.Well with { A = mark.Colour.A }), "nothing is plain but the ground under a number");
+            Assert.IsFalse(marks.Any(mark => mark.Text == "holder"), "the lamps stand by themselves");
+            Assert.AreEqual(elements.Count(element => element.Role == "spell"), PadPicture.DrawHud([.. elements.Where(element => element.Role == "spell")], Measure, kit: kit).Count(mark => mark.Text == "thing"), "each spell has the frame of a thing");
+            Assert.IsTrue(elements.Any(element => element.Role == "spell"));
             var lit = marks.Where(mark => mark.Text == "long").ToArray();
             Assert.AreEqual((10, 6), (marks.Count(mark => mark.Text == "long.off"), lit.Length), "550 thousandths are six elevenths and a twentieth of the next");
             Assert.IsTrue(lit.All(mark => mark.Seen is null), "a lamp is lit or dark");
@@ -458,6 +460,30 @@ public sealed class PadKitTests
             foreach (var (kind, state, ink, asked) in new[] { ("plate", "", "text", 4.5), ("plate", "", "dim", 4.5), ("plate", ".grey", "off", 3), ("plate", ".marked", "marked", 4.5), ("panel.slot", "", "text", 4.5), ("panel.slot", ".grey", "off", 3), ("notice", "", "text", 4.5),
                 ("prompt", "", "text", 4.5), ("prompt", ".held", "text", 4.5), ("sign", "", "sign", 4.5), ("sign", ".grey", "sign.grey", 3) })
                 Assert.IsGreaterThanOrEqualTo(asked, Contrast(kit, kind, state, kit.Ink(ink)), $"{theme}: {ink} on {kind}{state}");
+        }
+    }
+
+    // In play and in the hero's turn, at every moment of the pulse and without motion, where more words stand beside the row.
+    [TestMethod]
+    public void The_warning_of_the_fatigue_is_read_in_both_themes_at_every_moment_of_its_pulse()
+    {
+        double?[] moments = [null, .. Enumerable.Range(0, 20).Select(i => (double?)PadActiveSpells.PulseAt(i * .1)).Distinct()];
+        Assert.IsTrue(moments.Min() < .5 && moments.Max() == 1);
+        foreach (var theme in PadThemes.All)
+        {
+            var kit = Kit(theme);
+            foreach (var turn in new[] { false, true }) foreach (var moment in moments)
+            {
+                var facts = PadHudTests.Full with { Points = turn ? 9 : null, Fights = turn, Active = PadHudTests.Full.Active! with { Lasts = 20, Pulse = moment } };
+                var marks = PadPicture.DrawHud(PadHud.Elements(facts, [], Measure), Measure, kit: kit);
+                var words = marks.Where(mark => mark.Kind == PadMarkKind.Text && (mark.Text.StartsWith('\u2212') || mark.Text.StartsWith("fatigue for", StringComparison.Ordinal))).ToArray();
+                Assert.HasCount(moment is null ? 2 : 1, words);
+                foreach (var word in words)
+                {
+                    Assert.AreEqual((1d, kit.Of(PadActiveRow.WarnsInWords)), (word.Strength, word.Colour), $"{theme}, turn {turn}, {moment}: {word.Text}");
+                    foreach (var ground in new[] { "plate", "panel" }.Where(ground => kit.For(ground, "") is not null)) Assert.IsGreaterThanOrEqualTo(4.5, Contrast(kit, ground, "", word.Colour), $"{theme}, turn {turn}: {word.Text} on {ground}");
+                }
+            }
         }
     }
 

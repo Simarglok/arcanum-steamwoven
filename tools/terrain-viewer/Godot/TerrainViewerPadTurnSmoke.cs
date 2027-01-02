@@ -191,6 +191,8 @@ public partial class ViewerToolsApp
                 SyncAreaInventory();
                 ResetAreaRoofs(); PublishWorldSelection(); _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
                 await Go(4);
+                // A spell he keeps up goes with him into the fight; the cast takes no points here.
+                if (Round() is null) await PadActiveCastAsync(look, PadTurnRequire, Go, () => Go(1));
                 // Under the Steamwoven rules a foe in sight may have begun the round himself.
                 if (Round() is null)
                 {
@@ -200,6 +202,14 @@ public partial class ViewerToolsApp
                 }
                 await MyTurn(look);
                 PadTurnRequire(Round() is not null, $"{look}: a round runs: {State()}");
+                if (session.QueryMaintainBar().Slots.Any(slot => slot.State == Arcanum.Simulation.Magic.MaintainSlotState.Shown))
+                {
+                    await Go(10); await Picture(look.Replace(' ', '-').ToLowerInvariant() + "-0-active");
+                    var unspent = Round()!.ActionPoints;
+                    await PadActiveAsync(look, PadTurnRequire, Go, () => Go(1), Button, all: false);
+                    PadTurnRequire(Mine() && Round()!.ActionPoints == unspent, $"{look}: to end a spell takes no points: {State()}");
+                    done.Add(look + " active spells");
+                }
                 // The order of the turns: by rule mode.
                 PadTurnRequire(_pad.Hud.Elements.Any(element => element.Id == "order 1") == (by == RuleMode.Steamwoven), $"{look}: the order of the turns: {PadHudTexts}");
                 // The reach grows over some frames and holds.

@@ -197,10 +197,12 @@ public sealed class PadTextSizeTests
                 // At the usual size names of the order are cut already.
                 if (look.Text > 1) foreach (var cut in texts.Where(mark => mark.Text.EndsWith('…') && !mark.Text.StartsWith("Magnus", StringComparison.Ordinal))) Bad("cut " + cut.Text);
                 foreach (var text in texts.Where(mark => mark.Box.X < look.Side || mark.Box.Y < look.Edge || mark.Box.Right > PadPicture.Width - look.Side || mark.Box.Bottom > PadPicture.Height - look.Edge)) Bad($"over the edge {text.Text}");
-                // Only the order of the turns may be a little smaller, where its line has no room for all the names.
-                foreach (var text in texts.Where(mark => mark.Size < (elements.Any(element => element.Id.StartsWith("order", StringComparison.Ordinal) && mark.Text == element.Text) || mark.Text.StartsWith("Magnus", StringComparison.Ordinal) ? 22 : 22 * look.Text - .01))) Bad($"{text.Text} has {text.Size}");
+                // Only the order of the turns may be a little smaller, where its line has no room for all the names, and the cost of the spells inside the plate of the fatigue.
+                foreach (var text in texts.Where(mark => mark.Size < (elements.Any(element => element.Id.StartsWith("order", StringComparison.Ordinal) && mark.Text == element.Text) || mark.Text.StartsWith("Magnus", StringComparison.Ordinal) || mark.Text.EndsWith("/min", StringComparison.Ordinal) ? 22 : 22 * look.Text - .01))) Bad($"{text.Text} has {text.Size}");
+                // The number in the corner of a slot has a ground of its own.
+                bool Within(PadBox a, PadBox b) => a is { Width: < 90, Height: < 60 } && PadPicture.Holds(b, a);
                 var plates = marks.Where(mark => mark.Kind == PadMarkKind.Fill && mark.Colour == PadPicture.Plate).Select(mark => mark.Box).ToArray();
-                for (var i = 0; i < plates.Length; i++) for (var j = i + 1; j < plates.Length; j++) if (Cross(plates[i], plates[j])) Bad($"plates meet {plates[i]} {plates[j]}");
+                for (var i = 0; i < plates.Length; i++) for (var j = i + 1; j < plates.Length; j++) if (Cross(plates[i], plates[j]) && !Within(plates[i], plates[j]) && !Within(plates[j], plates[i])) Bad($"plates meet {plates[i]} {plates[j]}");
             }
         });
         Assert.AreEqual("", string.Join("\n", wrong.Distinct().Take(40)) + (wrong.Count > 0 ? "\n faults" : ""));
@@ -215,14 +217,15 @@ public sealed class PadTextSizeTests
             var (measure, port) = (look.Widths(Measure), new PadSlotsPageTests.Port());
             var facts = PadHudTests.Full with { Points = 14, Progress = 950, Companions = [.. PadHudTests.Full.Companions.Take(5)] };
             PadElement[] hud = [.. PadHud.Elements(facts, ["You cannot carry that much more.", "The door is locked."], measure, look), .. PadSlots.NearElements(port)];
-            bool Of(PadElement element) => element.Role is "strip" or "strip.lamp" or "strip.line";
+            bool Of(PadElement element) => element.Role is "strip.lamp" or "strip.line";
             var (way, others, place) = (hud.Where(element => element.Role == "strip.lamp").ToArray(), hud.Where(element => !Of(element)).Select(element => element.Box).ToList(), PadHud.Strip(look));
             var name = look.ToString();
             Assert.HasCount(10, way);
             var line = hud.Single(element => element.Role == "strip.line").Box;
             Assert.IsTrue(line.Y == way[0].Box.Bottom + 4 && line.Bottom == place.Bottom - 4 && line.X == way[0].Box.X && Math.Abs(line.Right - way[^1].Box.Right) < .01, name + ": the line under the lamps");
-            Assert.AreEqual(place, hud.Single(element => element.Role == "strip").Box, name + ": the holder");
-            Assert.IsTrue(way.All(element => element.Box.X >= place.X + 12 && element.Box.Y == place.Y + 4 && element.Box.Right <= place.Right - 12 + .01 && element.Box.Height == 12), name + ": room for a holder");
+            Assert.IsTrue(way[0].Box.X == place.X && Math.Abs(way[^1].Box.Right - place.Right) < .01 && way.All(element => element.Box.Y == place.Y + 4 && element.Box.Height == 12), name + ": from end to end");
+            Assert.IsTrue(way.Skip(1).Select((element, i) => element.Box.X - way[i].Box.Right).All(gap => Math.Abs(gap - 33) < .01), name + ": each lamp stands by itself");
+            Assert.IsFalse(hud.Any(element => element.Role == "strip" || element.Id == "experience"), name + ": nothing holds them together");
             Assert.IsTrue(way.All(one => way.All(other => one == other || !Cross(one.Box, other.Box))), name + ": over one another");
             Assert.IsTrue(place.X >= look.Side && place.Right <= PadPicture.Width - look.Side && place.Bottom <= PadPicture.Height - look.Edge, name + ": in the margin");
             Assert.AreEqual(PadPicture.Height - look.Edge, place.Bottom, name + ": along the lower edge");
@@ -238,6 +241,52 @@ public sealed class PadTextSizeTests
                 Assert.IsTrue(y + place.Bottom * scale <= height - look.Edge * scale && way.All(element => element.Box.Height * scale >= 8), $"{name} at {width} x {height}");
             }
         });
+    }
+
+    // All of the play screen at once, in play and in the hero's own turn: the row of the active spells with its cost, the slots, the plate of a paper that is the target, the plate of one that was given, and the prompts.
+    [TestMethod]
+    public void Nothing_of_the_play_screen_covers_another_part_of_it()
+    {
+        var (wrong, both) = (new List<string>(), 0);
+        foreach (var look in Looks) TestLook.With(look, () =>
+        {
+            var measure = look.Widths(Measure);
+            foreach (var turn in new[] { false, true })
+            foreach (var companions in new[] { 0, 5 })
+            {
+                var facts = PadHudTests.Full with { Progress = 950, Companions = [.. PadHudTests.Full.Companions.Take(companions)] };
+                facts = turn ? facts with { Points = 14, Order = [new("Virgil"), new("Magnus Shale"), new("Wolf")] } : facts with { Points = null, Fights = false, Order = [] };
+                var slots = new PadSlotsPageTests.Port();
+                slots.Set[0] = new("Strength of Earth", "5 fatigue");
+                PadElement[] hud = [.. PadHud.Elements(facts, ["The door is locked."], measure, look, family: GlyphFamily.Xbox), .. PadSlots.NearElements(slots)];
+                var (world, _, page, pad) = PadTurnPageTests.Opened();
+                if (!turn) pad.Stack.Follow(PadLayer.World);
+                (world.Paper, world.Word, world.Given) = (true, new("Take", true), "A letter from Mr. Pettibone");
+                var body = new PadBox(925, 430, 70, 120);
+                world.KeepInView = [body, .. hud.Select(element => element.Box)];
+                pad.Wait(.5);
+                var shown = pad.Stack.Elements(pad.Stack.Top).Where(element => element.Kind != PadElementKind.Ring).ToArray();
+                if (shown.Any(element => element.Id == "given")) both++;
+                Assert.IsTrue(shown.Any(element => element.Id == "hold"), $"{look} the plate of the target, turn {turn}");
+                // Parts that belong together are one group: the plate of the target, that of the given paper, the values, the slots.
+                string Group(PadElement element) => element.Id.StartsWith("given", StringComparison.Ordinal) ? "given" : "target";
+                var parts = hud.Select(element => (Group: "hud", element.Id, element.Box)).Concat(shown.Select(element => (Group: Group(element), element.Id, element.Box)))
+                    .Concat(PadPicture.Pills(pad.Stack.Prompts(GlyphFamily.Xbox), Measure, look, PadHud.PromptsFrom(hud, look), look.Raise).Select(pill => (Group: "prompts", Id: pill.Words, pill.Box))).Append((Group: "body", Id: "body", Box: body)).ToArray();
+                foreach (var a in parts) foreach (var b in parts) if (string.CompareOrdinal(a.Group, b.Group) < 0 && Cross(a.Box, b.Box)) wrong.Add($"{look}, turn {turn}, {companions}: {a.Group} {a.Id} {a.Box} and {b.Group} {b.Id} {b.Box}");
+                // Inside the HUD: the row, the cost and the lines of health and fatigue.
+                var active = hud.Where(element => element.Id.StartsWith("active", StringComparison.Ordinal)).ToArray();
+                Assert.IsNotEmpty(active);
+                foreach (var a in active.Where(element => element.Id != "active cost")) foreach (var b in hud.Except(active)) if (Cross(a.Box, b.Box)) wrong.Add($"{look}, turn {turn}, {companions}: {a.Id} {a.Box} and {b.Id} {b.Box}");
+                foreach (var a in active) foreach (var b in active) if (string.CompareOrdinal(a.Id, b.Id) < 0 && Cross(a.Box, b.Box) && !PadPicture.Holds(a.Box, b.Box) && !PadPicture.Holds(b.Box, a.Box)) wrong.Add($"{look}: {a.Id} {a.Box} and {b.Id} {b.Box}");
+                foreach (var (width, height) in new[] { (1920d, 1080d), (1280d, 800d) })
+                {
+                    var (scale, x, y) = PadPicture.Place(width, height);
+                    foreach (var part in parts) if (x + part.Box.X * scale < 0 || y + part.Box.Y * scale < 0 || x + part.Box.Right * scale > width + .01 || y + part.Box.Bottom * scale > height + .01) wrong.Add($"{look}: {part.Id} leaves {width}x{height}");
+                }
+            }
+        });
+        Assert.AreEqual("", string.Join("\n", wrong.Distinct().Take(30)));
+        Assert.IsGreaterThan(8, both, "the given paper found its place as a rule");
     }
 
     // What a choice asks and the line of the names stand over the HUD of a round, with a long name whose turn it is and the lamps of the points.

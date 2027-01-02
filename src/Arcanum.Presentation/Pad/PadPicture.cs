@@ -220,9 +220,22 @@ public static class PadPicture
         }
         if (element.Kind == PadElementKind.Face)
         {
+            // In focus the light of a thing in focus lies around it.
+            var laid = element.Role == PadActiveRow.Role && PadDress.Lay(marks, kit, "thing", focus && top ? ".focus" : "", box);
+            if (laid)
+            {
+                if (element.Picture is { } own) marks.Add(new(PadMarkKind.Picture, Around(box, -3), White, Text: own));
+                if (element.Marked) marks.Add(new(PadMarkKind.Frame, box, element.Colour, 3));
+                return;
+            }
+            if (focus && top)
+            {
+                marks.Add(new(PadMarkKind.Fill, Around(box, FocusGap + FocusLine + 2), Plate));
+                marks.Add(new(PadMarkKind.Frame, Around(box, FocusGap + FocusLine), Light, FocusLine));
+            }
             marks.Add(new(PadMarkKind.Fill, box, Dark));
             if (element.Picture is { } face) marks.Add(new(PadMarkKind.Picture, box, White, Text: face));
-            marks.Add(new(PadMarkKind.Frame, box, element.Colour, 2));
+            marks.Add(new(PadMarkKind.Frame, box, element.Colour, element.Marked ? 3 : 2));
             return;
         }
         if (element.Kind == PadElementKind.Ring)
@@ -468,7 +481,7 @@ public static class PadPicture
         if (element.Role == PadBagMovePage.InHand) { InHand(marks, element, measure, kit); return; }
         var box = element.Box;
         const double outside = FocusGap + FocusLine;
-        if (!PadDress.Thing(marks, kit, element, focus, on))
+        if (!element.OnPlate && !PadDress.Thing(marks, kit, element, focus, on))
         {
             kit = null;
             if (on) marks.Add(new(PadMarkKind.Fill, Around(box, outside + 2), Plate));

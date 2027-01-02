@@ -238,12 +238,13 @@ public sealed class PadStack : IPadLayers
         var page = Top;
         var focus = Shown(page);
         var rows = Acting(page, focus.Current, holds);
+        // The rows of View and Menu come last, so a layer may use the buttons itself; one with nothing but a held action leaves them their press, which then waits for the release.
+        var pressed = rows.ToList();
+        if (OpenPages is not null && page.Layer.Id is PadLayer.World or PadPages.Turn) Shared(pressed, PagesRow);
+        if (Menu is not null && page.Layer.MenuActs) Shared(pressed, MenuRow);
         // These buttons act on what has the focus: once it is elsewhere, what was held on the thing before is off.
-        if (_aimed != (page, focus.Current)) { _aimed = (page, focus.Current); _actions.Miss(rows.Select(entry => entry.Row).Where(row => (row.Button & Aimed) != 0)); }
-        // The rows of View and Menu come last, so a layer may use the buttons itself.
-        var pressed = rows.Select(entry => entry.Row);
-        if (OpenPages is not null && page.Layer.Id is PadLayer.World or PadPages.Turn) pressed = pressed.Append(PagesRow);
-        _actions.Update(Menu is not null && page.Layer.MenuActs ? pressed.Append(MenuRow) : pressed, frame, holds, seconds);
+        if (_aimed != (page, focus.Current)) { _aimed = (page, focus.Current); _actions.Miss(pressed.Select(entry => entry.Row).Where(row => (row.Button & Aimed) != 0)); }
+        _actions.Update(pressed.Select(entry => entry.Row), frame, holds, seconds);
         _steps.See(frame);
         var started = from entry in rows from id in new[] { entry.Taps ? entry.Row.Id : null, entry.Row.HeldId } where id is not null && _actions.Started(id) select (id, entry.Row);
         foreach (var (action, row) in started.ToArray())
@@ -269,6 +270,16 @@ public sealed class PadStack : IPadLayers
         }
         Shown(page);
     }
+
+    private static void Shared(List<(PromptEntry Row, bool Taps)> rows, PromptEntry row)
+    {
+        var at = rows.FindIndex(entry => entry.Row.SameInput(row));
+        if (at < 0) rows.Add((row, true));
+        else if (!rows[at].Taps) rows[at] = (row with { HeldId = rows[at].Row.HeldId, HeldText = rows[at].Row.HeldText, HeldAfter = rows[at].Row.HeldAfter }, true);
+    }
+
+    // The time of a hold on View or Menu runs on their own row.
+    private double HeldOn(PromptEntry row) => Math.Max(_actions.HeldProgress(row.Id), row.Button switch { ControllerButtons.View => _actions.HeldProgress(PagesRow.Id), ControllerButtons.Menu => _actions.HeldProgress(MenuRow.Id), _ => 0 });
 
     /// <summary>A finger on the sign of a button: what the button does pressed and let go. Where only its held action can act, the finger gives that; nothing has to be held.</summary>
     /// <param name="again">The finger was in the same place a moment ago, so neither an order on A nor a second way back is meant (<see cref="PadTouch"/>).</param>
@@ -347,7 +358,7 @@ public sealed class PadStack : IPadLayers
         return [.. stick, .. Acting(page, focus, holds).Where(entry => !entry.Row.Quiet && !page.Layer.Unnamed.Contains(entry.Row.Id)).OrderBy(entry => Order(entry.Row)).Where((entry, at) => entry.Row.Leads || at < MostPrompts - stick.Length + page.Layer.Rows.Entries.Count(row => row.Leads))
             .Select(entry => entry.Row.HeldToggles && holds == PadHoldMode.Toggle ? new PadPrompt(entry.Row.Id, PromptStrip.PadInputLabel(family, entry.Row), entry.Row.HeldText!, Held: _actions.HeldProgress(entry.Row.Id))
                 : new PadPrompt(entry.Row.Id, PromptStrip.PadInputLabel(family, entry.Row), entry.Taps ? page.Word(entry.Row, focus) : string.Empty,
-                entry.Row.HeldId is null ? null : entry.Row.HeldText, _actions.HeldProgress(entry.Row.Id), entry.Row.Hold && holds == PadHoldMode.Hold))];
+                entry.Row.HeldId is null ? null : entry.Row.HeldText, HeldOn(entry.Row), entry.Row.Hold && holds == PadHoldMode.Hold))];
     }
 
     // Always the same order: A, X, Y, B, then the others as the layer names them.

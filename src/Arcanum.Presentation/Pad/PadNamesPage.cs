@@ -80,6 +80,8 @@ public sealed class PadNamesPage(IPadNamesPort port, PadWorldPage world, Func<st
     /// <summary>The most names that stand at their things.</summary>
     public const int Most = 6;
 
+    // Right of what the HUD has at the left edge, the panel of the turn too.
+    private const double LineX = 984;
     private const double NameSize = 24, MostWide = 620, ListRight = 1824, ListWidth = 704, WidestList = 1000, ListTop = 166, Side = 12, TitleHeight = 46, TabHeight = 56;
 
     /// <summary>The filters with their words, in the order of LB and RB.</summary>
@@ -127,8 +129,8 @@ public sealed class PadNamesPage(IPadNamesPort port, PadWorldPage world, Func<st
 
     private List<PadElement>? AtThings(IReadOnlyList<PadNamed> near)
     {
-        // One line tells which name has the focus and how far its thing is. Right of what the HUD has at the left edge: the panel of the turn goes up to where the slots begin.
-        var line = new PadBox(PadSlots.X, port.Free.Bottom - 60, port.Look.Text == 1 ? 700 : PadPicture.Width - 96 - PadSlots.X, 60);
+        // One line tells which name has the focus and how far its thing is. Right of what the HUD has at the left edge: the panel of the turn goes up to there.
+        var line = new PadBox(LineX, port.Free.Bottom - 60, port.Look.Text == 1 ? 700 : PadPicture.Width - 96 - LineX, 60);
         double Wide(string name) => Math.Min(MostWide * port.Look.Text, Math.Ceiling(port.Measure(name, NameSize, true)) + 2 * PadPicture.Padding + 1);
         (double, PadBox)[] things = [.. near.Select(thing => (Wide(thing.Name), thing.Body))];
         PadBox[] keep = [.. PadWorldPage.HudPlaces, .. port.Hud, line];

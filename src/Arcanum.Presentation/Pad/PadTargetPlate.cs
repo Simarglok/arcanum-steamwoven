@@ -6,7 +6,10 @@ namespace Arcanum.Presentation.Pad;
 /// <summary>The plate at a target: its name, the word of what A does with it, and under them the lines that tell of it. The world and every choice of a target lay it out by this one class.</summary>
 public sealed class PadTargetPlate
 {
-    private const double NameSize = 24, LineSize = 22, Row = 48, Gap = 8, LineHeight = 34, Side = 14, Widest = 620;
+    /// <summary>What A held does with a written thing, as a line of its plate.</summary>
+    public const string TakeAndRead = "Hold: take and read";
+
+    private const double NameSize = 24, LineSize = 22, Row = 48, HoldRow = 46, Gap = 8, LineHeight = 34, Side = 14, Widest = 620;
 
     /// <summary>Where the values and companions, the clock and signs and the messages of the pad's HUD stand; the plate leaves them free.</summary>
     public static readonly IReadOnlyList<PadBox> HudPlaces = [new(96, 886, 300, 140), new(96, 772, 640, 114), new(1474, 54, 350, 100), new(96, 54, 470, 150)];
@@ -29,8 +32,9 @@ public sealed class PadTargetPlate
     public void Forget() { (_placed, _larger, Blade) = (null, double.PositiveInfinity, default); _plate.Forget(); }
 
     /// <param name="button">The sign before the word; none for a word that only tells why A does nothing.</param>
+    /// <param name="hold">What the same button does when it is held, under the lines; null: the prompts alone tell it.</param>
     /// <param name="keep">What the plate must not cover besides the target and the HUD.</param>
-    public IReadOnlyList<PadElement> Elements(PadWorldTarget target, PadTargetWord word, ControllerButtons button, IReadOnlyList<PadBox> keep, PadBox free, GlyphFamily family, PadMeasure measure, PadLook? look = null)
+    public IReadOnlyList<PadElement> Elements(PadWorldTarget target, PadTargetWord word, ControllerButtons button, IReadOnlyList<PadBox> keep, PadBox free, GlyphFamily family, PadMeasure measure, PadLook? look = null, string? hold = null)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(measure);
@@ -55,9 +59,12 @@ public sealed class PadTargetPlate
             var head = name + act + (name > 0 && act > 0 ? Gap : 0);
             var lines = target.Lines.Count == 0 ? 0 : Math.Min(most, target.Lines.Max(line => 2 * Side + measure(line.Text, LineSize, false) + measure(line.Detail, LineSize, false)
                 + (line.Text.Length > 0 && line.Detail.Length > 0 ? 24 : 0) + 2));
+            // Inside its panel, so without the edge of a plate of its own.
+            var held = hold is null ? 0 : HoldRow;
+            if (hold is not null) lines = Math.Max(lines, Math.Min(most, 2 * Side + Wide(hold, LineSize, button) - 2 * PadPicture.Padding));
             if (head == 0 && lines == 0) { box = default; return elements; }
             var top = head > 0 ? Row + (lines > 0 ? Gap : 0) : 0;
-            var (wide, high) = (Math.Max(head, lines), top + (lines > 0 ? target.Lines.Count * pitch + 12 : 0));
+            var (wide, high) = (Math.Max(head, lines), top + (lines > 0 ? target.Lines.Count * pitch + 12 + held : 0));
             var (picture, side) = (target.Portrait, default(PadBladeSide));
             if (target.Hilts.Count > 0)
             {
@@ -77,11 +84,12 @@ public sealed class PadTargetPlate
             if (act > 0) elements.Add(new("word", PadElementKind.Label, new(x + head - act, y, act, Row), word.Text, LineSize) { Button = button, Grey = !word.Acts });
             if (lines > 0)
             {
-                var panel = new PadBox(Math.Round(middle - lines / 2), y + top, lines, target.Lines.Count * pitch + 12);
+                var panel = new PadBox(Math.Round(middle - lines / 2), y + top, lines, target.Lines.Count * pitch + 12 + held);
                 // A number has the ink of the words. However many lines it has: the corners of a panel would lie under the texts.
                 elements.Add(new("look", PadElementKind.Panel, panel) { Role = "plate" });
                 for (var i = 0; i < target.Lines.Count; i++)
                     elements.Add(new("line " + (i + 1), PadElementKind.Label, new(panel.X + Side, panel.Y + 6 + i * pitch, lines - 2 * Side, pitch), target.Lines[i].Text, LineSize) { Detail = target.Lines[i].Detail, Role = "number" });
+                if (hold is not null) elements.Add(new("hold", PadElementKind.Label, new(panel.X + Side, panel.Bottom - held - 2, lines - 2 * Side, held), hold, LineSize) { Button = button, OnPlate = true });
             }
             return elements;
         }

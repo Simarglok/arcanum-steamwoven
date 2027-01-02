@@ -134,6 +134,9 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
         : PadSchematicsPage.PrototypeOf(item) is { } prototype ? _client.PrototypePicture(prototype)
         : PadThingNames.WornOf(item) is { } worn ? _client.ItemPicture(worn, worn: true) : PadThingNames.PlaceOf(item) is { } place ? _shapes.Of(_client.Bag?._area.Look, place) : PadThingNames.SumOf(item) is { } sum ? _sums.Of(_client.ItemIcons, sum) : _client.ItemPicture(item, worn: false);
 
+    /// <summary>The spells of the hero, for their page and for the row over his health.</summary>
+    internal ViewerPadSpells Spells => field ??= new(_pad.Scene, _client, Measure);
+
     public IReadOnlyList<IPadPage> Pages
     {
         get
@@ -160,7 +163,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
                 new PadLandMapPage(LandMap, Frame, () => _pad.Layers, Measure, () => _pad.Look),
                 new PadTownMapPage(TownMap, Frame, () => _pad.Layers, Measure, () => _pad.Look),
                 new PadSchematicsPage(_schematics, Frame, () => _pad.Layers.Held(schematics), id => _pad.Layers.SetFocus(schematics, id)),
-                new PadSpellsPage(new ViewerPadSpells(_pad.Scene, _client, Measure), Frame, () => _pad.Layers.Held(PadPages.Spells), id => _pad.Layers.SetFocus(id), _pad.Put),
+                new PadSpellsPage(Spells, Frame, () => _pad.Layers.Held(PadPages.Spells), id => _pad.Layers.SetFocus(id), _pad.Put),
             ];
         }
     }

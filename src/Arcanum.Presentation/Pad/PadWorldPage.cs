@@ -47,6 +47,15 @@ public interface IPadWorldPort : IPadTargetMenuPort
     bool HasCompanions { get; }
     /// <summary>The names stand at their things, that of the target too.</summary>
     bool NamesStand { get; }
+    /// <summary>The target is a written thing that A takes: held, A reads it too.</summary>
+    bool Paper => false;
+    /// <summary>The target is read as soon as it is the hero's, by the press that follows.</summary>
+    void WillRead() { }
+    /// <summary>A button that is held has an action of its own; with <see cref="PadHoldMode.Toggle"/> the rows that have a press too have none, and nothing promises it.</summary>
+    bool Holds => true;
+    /// <summary>The name of a written thing the hero was given a moment ago and has not read; null without one.</summary>
+    string? Given => null;
+    void ReadGiven() { }
 
     void Step(int by);
     void Drop();
@@ -81,14 +90,17 @@ public interface IPadWorldHost
 /// The world with the pad: the target with its name, what the game tells of it, its mark on the ground and what A does. A held opens the menu of the target. D-pad left and right take the next one, B stops
 /// a hero who walks by himself and else drops the target. The left stick pressed prowls or, when the player chose so, switches between walking and running;
 /// the right one goes to the next step of the zoom and, held, centres the view. D-pad up names everything near, down brings the companions. X, Y, RB and RT are
-/// the slots 1 to 4 and LT brings the others (<see cref="PadSlotsPage"/>). LB readies the weapon and puts it away.
+/// the slots 1 to 4 and LT brings the others (<see cref="PadSlotsPage"/>). LB readies the weapon and puts it away. Held, D-pad down leads to the spells that are kept up (<see cref="PadActiveSpellsPage"/>), View opens the menu of the target too, A takes and
+/// reads a written thing in place of that menu, and Menu reads one the hero was just given.
 /// </summary>
 /// <param name="gait">What the switch changes.</param>
 /// <param name="choice">How the player chooses the gait now.</param>
 /// <param name="slots">The slots; null: their buttons do nothing.</param>
-public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait gait, Func<PadGaitChoice> choice, PadSlotsPage? slots = null) : IPadPage
+/// <param name="active">The spells that are kept up; null: nothing leads to them.</param>
+public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait gait, Func<PadGaitChoice> choice, PadSlotsPage? slots = null, PadActiveSpellsPage? active = null) : IPadPage
 {
-    public const string Act = "act", More = "more", Previous = "previous target", Next = "next target", Other = "other target", Names = "names", Companions = "companions", Prowl = "prowl", Gait = "gait", Zoom = "zoom", Centre = "centre", Six = "six more", Weapon = "weapon";
+    public const string Act = "act", More = "more", Previous = "previous target", Next = "next target", Other = "other target", Names = "names", Companions = "companions", Prowl = "prowl", Gait = "gait", Zoom = "zoom", Centre = "centre", Six = "six more", Weapon = "weapon",
+        Active = "active spells", Read = "take and read", MoreToo = "more by view", MoreOfPaper = "more of a paper", ReadGiven = "read what was given";
     public const string Ready = "Combat", Away = "End combat";
     /// <summary>For so many seconds after the last turn of a round LB does nothing: a second quick press was meant for that turn, where LB ended it.</summary>
     public const double Settles = .25;
@@ -99,13 +111,19 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
     public static IReadOnlyList<PadBox> HudPlaces => PadTargetPlate.HudPlaces;
 
     private readonly PadTargetPlate _plate = new();
+    private readonly PadGivenPlate _given = new();
     private double _waits;
 
-    public PadLayer Layer { get; } = new(PadLayer.World, [PadLayer.Row(Act, "Act", ControllerButtons.A, More, "More") with { AtRelease = true },
+    /// <summary>The rows with nothing but a held action, which the plain row on the same button gets: they stand before the others.</summary>
+    internal static IReadOnlyList<PromptEntry> Held { get; } = [PadLayer.Row(Read + " row", string.Empty, ControllerButtons.A, Read, "Read"), PadLayer.Row(MoreOfPaper + " row", string.Empty, ControllerButtons.View, MoreOfPaper, "More"),
+        PadLayer.Row(MoreToo + " row", string.Empty, ControllerButtons.View, MoreToo, "More") with { Quiet = true },
+        PadLayer.Row(ReadGiven + " row", string.Empty, ControllerButtons.Menu, ReadGiven, "Read") with { Quiet = true }, PadLayer.Row(Active + " row", string.Empty, ControllerButtons.DpadDown, Active) with { Quiet = true }];
+
+    public PadLayer Layer { get; } = new(PadLayer.World, [.. Held, PadLayer.Row(Act, "Act", ControllerButtons.A, More, "More") with { AtRelease = true },
         PadLayer.Row(PadLayer.Back, "Drop target", ControllerButtons.B), PadLayer.Row(Weapon, Ready, ControllerButtons.LB), PadLayer.Row(Previous, "Previous", ControllerButtons.DpadLeft) with { Quiet = true }, PadLayer.Row(Next, "Next", ControllerButtons.DpadRight),
         // With a target chosen the line has no room for it: A, B, LB, Nearby and Companions are five.
         PadLayer.Row(Other, "Next", ControllerButtons.DpadRight) with { Quiet = true },
-        PadLayer.Row(Names, "Nearby", ControllerButtons.DpadUp), PadLayer.Row(Companions, "Companions", ControllerButtons.DpadDown),
+        PadLayer.Row(Names, "Nearby", ControllerButtons.DpadUp), PadLayer.Row(Companions, "Companions", ControllerButtons.DpadDown) with { AtRelease = true },
         PadLayer.Row(Prowl, "Prowl", ControllerButtons.L3) with { Quiet = true }, PadLayer.Row(Gait, "Walk or run", ControllerButtons.L3) with { Quiet = true },
         PadLayer.Row(Zoom, "Zoom", ControllerButtons.R3, Centre, "Centre") with { Quiet = true },
         .. PadSlots.Rows(0, PadSlots.Near), PadLayer.Row(Six, "Six more", PromptTrigger.Left) with { Quiet = true }])
@@ -127,22 +145,31 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
 
     public IReadOnlyList<PadElement> Elements()
     {
-        if (port.Target is not { } target) { _plate.Forget(); return []; }
         var elements = new List<PadElement>();
+        if (port.Target is not { } target) { _plate.Forget(); elements.AddRange(GivenPlate([])); return elements; }
         if (target is { Ringed: false, Marked: false }) elements.Add(new("mark", PadElementKind.Ring, target.Ground));
         // The menu names the target itself, and at the names his stands there already.
-        if (port.MenuOpen || port.NamesStand) return elements;
+        if (port.MenuOpen || port.NamesStand) { _given.Forget(); return elements; }
         // With the six others A is one of them.
         var word = slots is { IsOpen: true } ? default : port.Word;
         var button = word.Acts ? Layer.Rows.Entries.First(row => row.Id == Act).Button : ControllerButtons.None;
-        elements.AddRange(_plate.Elements(target, word, button, port.KeepInView, port.Free, port.Family, port.Measure, port.Look));
+        elements.AddRange(_plate.Elements(target, word, button, port.KeepInView, port.Free, port.Family, port.Measure, port.Look, word.Acts && port.Holds && Can(Read, null) ? PadTargetPlate.TakeAndRead : null));
+        elements.AddRange(GivenPlate([target.Body, .. elements.Select(element => element.Box)]));
         return elements;
     }
+
+    /// <summary>The plate of what the hero was given, clear of these, of the hero and of the HUD.</summary>
+    internal IReadOnlyList<PadElement> GivenPlate(IReadOnlyList<PadBox> keep) => _given.Elements(port.Given, [.. port.KeepInView, .. keep], port.Family, port.Measure, port.Look);
 
     public bool Can(string action, string? focus) => action switch
     {
         Act => port.Target is not null && port.Word.Acts,
-        More => port.Target is not null,
+        Read => port.Target is not null && port.Word.Acts && port.Paper,
+        Active => active is { Has: true },
+        ReadGiven => port.Given is not null,
+        // A tells of the reading there, so the line names the other way to the menu.
+        MoreOfPaper => Can(Read, focus),
+        More or MoreToo => port.Target is not null,
         PadLayer.Back => port.HeroWalks || port.Target is not null,
         Previous => port.HasOthers,
         Next => port.HasOthers && port.Target is null,
@@ -168,7 +195,10 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
         {
             case Act when port.AttacksNoFoe(PadTargetOrder.Act): port.Ask(PadTargetOrder.Act); break;
             case Act: port.Press(PadTargetOrder.Act); break;
-            case More: port.OpenMenu(true); break;
+            case Read: port.WillRead(); Do(Act, focus); break;
+            case More or MoreToo or MoreOfPaper: port.OpenMenu(true); break;
+            case Active: active?.Open(focus); break;
+            case ReadGiven: port.ReadGiven(); break;
             case Previous: port.Step(-1); break;
             case Next or Other: port.Step(1); break;
             case Names: port.OpenNames(); break;
