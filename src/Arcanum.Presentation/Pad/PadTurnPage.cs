@@ -20,6 +20,9 @@ public sealed record PadTurnView(int Points, PadTargetWord Word, PadWorldTarget 
     public PadFightPicture Marks { get; init; } = new();
     /// <summary>The points A takes, also where they are more than he has.</summary>
     public int Takes { get; init; }
+    /// <summary>What of them is the way, and the word for the rest (<see cref="PadTurnLamps.Act"/>).</summary>
+    public int Way { get; init; }
+    public string? Act { get; init; }
     /// <summary>There is a foe to go on to.</summary>
     public bool Foes { get; init; }
     /// <summary>The blow can be aimed at a part of the body.</summary>

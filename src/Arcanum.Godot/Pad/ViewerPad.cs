@@ -89,7 +89,8 @@ internal sealed class ViewerPad
         _menu = new(client);
         _typing = new([.. _menu.Fields, new PadNoteText(client)]);
         _pages.PartOf(this);
-        (Hud.Picture, Hud.Parts) = (_pages.Picture, _parts);
+        (Hud.Marks, Hud.Sees, Hud.Faces, Hud.Parts) = (() => client.FightMarks, who => who.IsHero || hud.Accompanies(who) || hud.KeyOf(who) is { } key && _world.Sees(key), hud.FacesIn(_world), _parts);
+        Hud.Picture = name => PadFaces.Read(name) is null ? _pages.Picture(name) : Hud.Faces!.Picture(name);
         _world.PartOf(this);
         Put = new(new ViewerPadPut(scene, client, choice.Client, _bar, this), () => Layers!, () => Controllers.Settings.Preferences.Holds);
         _worldPage = new(_world, client, _gait, () => Controllers.Settings.Preferences.Gait, _slots);
@@ -536,7 +537,7 @@ internal sealed class ViewerPad
         var near = Plays && (Layers.Top == _worldPage || Layers.Top == _turnPage);
         if (Plays) _bar.Empty.Step(Controllers.Settings.Preferences.EmptySlots, _scene.Session is { } session ? Arcanum.World.ObjectMark.Of(session) : null, _bar.Slots, Layers.Screen, Layers.Top.Layer.Id, near && _bar.NearShown && Hud.Stands, ControllerNow);
         Hud.Sync(Plays, Layers, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke(), near ? NearSlots() : [], _bar.Empty.Strength, Controllers.PadFamily, Look,
-            Turn.Lamps is { Cue: null } own && _choice.View is not null ? own with { Takes = _choice.Points } : Turn.Lamps);
+            Turn.Lamps is { Cue: null } own && _choice.View is not null ? own with { Takes = _choice.Points, Way = _choice.Way, Act = _choice.Act } : Turn.Lamps);
         _talk.LiftWorld(Plays, shows && Layers.Layers[0] is PadTalkPage);
         (Layers.LineFrom, Layers.LineRaise) = (Hud.LineEnd(Look), Hud.Stands ? Look.Raise : 0);
         if (shows) { EnsureCanvas().Below = Hud.Stands ? Hud.Canvas : null; Canvas!.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1); }

@@ -273,6 +273,16 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         return unseen;
     }
 
+    // Where a creature is drawn now, also one that left its first place.
+    private AreaDrawCommand? AnyBody(AreaObjectKey key) => Moving?.LastOrDefault(body => body.Identity == key) ?? _index?.Bodies.FirstOrDefault(body => body.Identity == key);
+
+    /// <summary>The player sees the creature, wherever on the map it is: it is not under a roof, invisible or hidden, and it stands open on the screen or the hero sees it himself.</summary>
+    internal bool Sees(AreaObjectKey key) => _index is not null && _index.Contains(key) && AnyBody(key) is { } body && (IPadNearLive)this is var live && live.InPick(body) && live.Shown(body)
+        && client.AcceptsCreature(key, AreaPointerPick.PressMask) && PadFightOrder.Sees(client.WorldCanvas?.AreaBodyOpen(key) == true, client.HeroSees(key));
+
+    /// <summary>The creature as it is drawn now, for one whose body has no standing frames (<see cref="TerrainCanvas.FigureOf"/>).</summary>
+    internal BodyFigure? FigureOf(AreaObjectKey key) => client.WorldCanvas?.FigureOf(key, AnyBody(key));
+
     private void Show(double now)
     {
         _thing = null;

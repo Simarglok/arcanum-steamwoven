@@ -584,7 +584,7 @@ class Draw {
     const few = (finish(this.st.order) || D.usual) === 'b', Q = D.picture, Z = D.small, glow = this.motion === 'full' ? mix(T.faces.litFrom, 1, lamp) : 1;
     if (n === 36) {
       const names = k.names.map((q, i) => i || !mine ? q : 'Your turn'), wide = (q, i) => Math.ceil(this.wide(c, q, D.text, i ? 560 : 750));
-      const w = names.map((q, i) => i ? D.pad + Z.number + (few ? 4 : Z.size + Z.gap) + wide(q, i) + D.pad : Q.at + Q.size + Q.gap + wide(q, i) + D.pad), sum = w.reduce((a, b) => a + b, 0) + D.gap * 3; let x = Math.round(640 - sum / 2);
+      const w = names.map((q, i) => i ? D.pad + Z.number + (few ? 4 : Z.size + Z.gap) + wide(q, i) + D.pad : Q.at + Q.size + Q.gap + wide(q, i) + D.pad), more = k.more ? '+' + k.more : '', last = more ? Math.ceil(this.wide(c, more, D.text, 560)) + 2 * D.pad + D.gap : 0, sum = w.reduce((a, b) => a + b, 0) + D.gap * (w.length - 1) + last; let x = Math.round(640 - sum / 2);
       this.edgeBoxes.push([x - 6, D.y - 4, w[0] + 12, D.firstHeight + 8], [x + w[0], D.y - 4, sum - w[0] + 6, D.height + 8]); if (dry) return;
       names.forEach((q, i) => {
         this.plate(c, x + moved * D.slide, D.y, w[i], i ? D.height : D.firstHeight);
@@ -596,10 +596,11 @@ class Draw {
         }
         x += w[i] + D.gap;
       });
+      if (more) { this.plate(c, x + moved * D.slide, D.y, last - D.gap, D.height); this.text(c, more, x + D.pad, D.y + D.textAt, D.text, 'dim', 560); }
     } else {
       this.edgeBoxes.push([D.x - 6, D.y - 6, D.width + 12, D.height + 12]); if (dry) return; const y = D.y, r = D.x + D.width - 14;
       this.plate(c, D.x, y + moved * D.rise, D.width, D.height); this.group(c, D.lightOpacity * mix(D.lightFrom, 1, lamp), () => { c.fillStyle = this.col(D.light); c.fillRect(D.x + 5, y + 5 + moved * D.rise, D.width - 10, D.rule - 7); });
-      this.face(c, D.x + Q.at, y + Q.at, Q.size, k.who[0], glow); this.text(c, mine ? 'You' : k.names[0], D.x + Q.at + Q.size + Q.gap, y + D.rows[0] - D.nameUp, D.firstText, 'gold', 760); this.text(c, 'Now', D.x + Q.at + Q.size + Q.gap, y + D.rows[0] + D.nowDown, D.text - 1, 'cream', 600);
+      this.face(c, D.x + Q.at, y + Q.at, Q.size, k.who[0], glow); this.text(c, mine ? 'You' : k.names[0], D.x + Q.at + Q.size + Q.gap, y + D.rows[0] - D.nameUp, D.firstText, 'gold', 760); this.text(c, 'Now', D.x + Q.at + Q.size + Q.gap, y + D.rows[0] + D.nowDown, D.text - 1, 'cream', 600); if (k.more) this.text(c, '+' + k.more, r, y + D.rows[0] + D.nowDown, D.text - 1, 'dim', 600, 'right');
       this.line(c, D.x + 12, y + D.rule, D.x + D.width - 12, y + D.rule, 'brass', 1);
       [1, 2, 3].forEach(i => { this.text(c, i === 1 ? 'Next' : i + 1 + '', D.x + 14, y + D.rows[i], D.text - 1, 'dim', 600); if (!few) this.face(c, r - Z.size, y + D.rows[i] - Z.size / 2, Z.size, k.who[i]); this.text(c, k.names[i], r - (few ? 0 : Z.size + Z.gap), y + D.rows[i], D.text, 'cream', 600, 'right'); });
     }

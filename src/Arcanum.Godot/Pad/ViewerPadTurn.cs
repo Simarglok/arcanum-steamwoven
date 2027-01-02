@@ -57,6 +57,8 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
     private bool _mayLeave;
     // How long others had the turn in this fight: by that their lights run.
     private double _others;
+    // The points the hero began his turn with, as far as they were seen.
+    private (long Turn, int Most) _own;
     private PadTurn? _turn;
     private PadTurnSearch? _search;
     // The last one that was found: it stands while another is searched for the same place in the same turn.
@@ -141,14 +143,17 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
         if (_plannedFor != stamp || Math.Abs(now - _plannedAt) >= AskAgain) { (_plannedFor, _plannedAt, _mayLeave) = (stamp, now, client.MayLeaveCombat); Choice.Plan(_turn); }
         Search((session, hero, round.ActionPoints, round.Turn, Choice.Walks, _turn.BlowCost(client.ThrowsWeapon)));
         Show(round.ActionPoints, hero);
-        Lamps = new(round.ActionPoints, View!.Takes);
+        Lamps = new(round.ActionPoints, View!.Takes) { Way = View.Way, Act = View.Act, Most = _own.Most };
     }
 
     private void Light(double passed)
     {
-        if (!InRound || scene.Session is not { } session || session.QueryCombatRound() is not { } round) { (Lamps, _others) = (null, 0); return; }
+        if (!InRound || scene.Session is not { } session || session.QueryCombatRound() is not { } round) { (Lamps, _others, _own) = (null, 0, default); return; }
         if (!round.Actor.IsHero) _others += passed;
-        Lamps = round.Actor.IsHero ? new(round.ActionPoints, 0) : new(0, 0, ActionPointRules.CueIndex((long)(_others * 1000)));
+        if (round.Actor.IsHero) _own = (round.SubturnStarts, _own.Turn == round.SubturnStarts ? Math.Max(_own.Most, round.ActionPoints) : round.ActionPoints);
+        // Only whole motion has running lights.
+        var step = client.FightMarks.Motion == FightMarksMotion.Full ? (int)(_others * 1000 / ActionPointRules.CueStepMs) : 0;
+        Lamps = (round.Actor.IsHero ? new(round.ActionPoints, 0) : new PadTurnLamps(0, 0, step)) with { Most = _own.Most };
     }
 
     /// <summary>The map is left: nothing of it is held.</summary>
@@ -230,6 +235,7 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
         View = new(points, Choice.Word, target)
         {
             OnGround = world.Target is null, AtHero = world.Target is null && Choice.Marker is null, Takes = takes,
+            Way = last is not null ? takes : plan?.WayCost ?? 0, Act = !attacks ? "Use" : !aims ? "Throw" : scene.Session?.QueryHeroAttack() is { RangedSkill: true } ? "Shoot" : "Strike",
             Marks = new()
             {
                 Reach = _reach, Way = WayOf(plan, world.ChartCell(hero), last ?? plan?.Walked ?? 0), Points = new(points, Math.Min(points, takes)),

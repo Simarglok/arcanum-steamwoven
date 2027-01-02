@@ -64,7 +64,8 @@ public sealed record PadFightArea(CellCoord Middle, IReadOnlyList<CellCoord> Cel
 public sealed record PadFightLine(CellCoord From, CellCoord To, (CellCoord Cell, string Name)? Obstacle = null);
 
 /// <summary>One who has a turn.</summary>
-public sealed record PadFightTurn(string Name, bool Hero = false, bool Friend = false);
+/// <param name="Picture">The name of his picture (<see cref="PadFaces"/>); null: he has none.</param>
+public sealed record PadFightTurn(string Name, bool Hero = false, bool Friend = false, string? Picture = null);
 
 /// <summary>The hero's points.</summary>
 /// <param name="Takes">What the planned order takes of them.</param>

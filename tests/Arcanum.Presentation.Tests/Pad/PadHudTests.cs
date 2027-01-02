@@ -61,12 +61,12 @@ public sealed class PadHudTests
     [TestMethod]
     public void The_order_of_the_turns_stands_free_and_marks_the_one_who_acts()
     {
-        var facts = Full with { Order = [.. Enumerable.Range(0, 8).Select(i => (i % 2 == 0 ? "Magnus Shale" : "Wolf", i == 2))], OrderMore = 3 };
+        var facts = Full with { Order = [.. Enumerable.Range(0, 4).Select(i => new PadFightTurn(i % 2 == 0 ? "Magnus Shale" : "Wolf"))], OrderMore = 3 };
         var elements = Elements(facts, "A long message that has more than one line of the place the messages have over the world.");
-        var order = elements.Where(element => element.Id.StartsWith("order", StringComparison.Ordinal)).ToArray();
-        Assert.AreEqual((9, "order 3", "+3"), (order.Length, order.Single(element => element.Marked).Id, order[^1].Text));
-        Assert.IsFalse(order.Any(one => elements.Any(other => other != one && Meet(one.Box, other.Box))), "beside everything else, and not over one another");
-        Assert.AreEqual(1, Elements(Calm with { Order = [("Magnus Shale", true)] }).Count(element => element.Text == "Magnus Shale" && element.Box.Width > Measure("Magnus Shale", 22, true)), "a name is whole where there is room");
+        var order = elements.Where(element => element.Id.StartsWith("order", StringComparison.Ordinal) && element.Kind == PadElementKind.Panel).ToArray();
+        Assert.AreEqual((5, "order 1 name", "+3"), (order.Length, elements.Single(element => element.Marked).Id, elements.Single(element => element.Id == "order more number").Text));
+        Assert.IsFalse(order.Any(one => elements.Any(other => other != one && !PadPicture.Holds(one.Box, other.Box) && Meet(one.Box, other.Box))), "beside everything else, and not over one another");
+        Assert.IsTrue(Elements(Calm with { Order = [new("Magnus Shale")] }).Single(element => element.Text == "Magnus Shale") is { Marked: true } name && name.Box.Width > Measure("Magnus Shale", name.TextSize, true), "a name is whole where there is room, also in the heavy letters of the one who acts");
         Assert.IsFalse(Elements(Calm).Any(element => element.Id.StartsWith("order", StringComparison.Ordinal)));
     }
 
@@ -93,7 +93,7 @@ public sealed class PadHudTests
         var snapshot = session.QueryClockSnapshot();
         foreach (var order in Enum.GetValues<AreaClockDateOrder>())
             Assert.AreEqual(AreaClockText.Date(snapshot.GameTimestampMs, snapshot.ProfileBinding.StartYear, order), PadHudFacts.Read(session, new(0, null), new(), [], _ => "", _ => "", order)!.Date);
-        var facts = Calm with { Date = "12/30/1885", Fate = new(100, 0b101), GameMs = 23 * Hour, Order = [.. Enumerable.Range(0, 8).Select(i => ("Magnus Shale", i == 2))], OrderMore = 3 };
+        var facts = Calm with { Date = "12/30/1885", Fate = new(100, 0b101), GameMs = 23 * Hour, Order = [.. Enumerable.Range(0, 4).Select(_ => new PadFightTurn("Magnus Shale"))], OrderMore = 3 };
         var elements = Elements(facts);
         var clock = elements.Single(element => element.Id == "clock");
         Assert.AreEqual(("Night, 23:00", "12/30/1885", 1824d), (clock.Text, clock.Detail, clock.Box.Right));
@@ -101,7 +101,7 @@ public sealed class PadHudTests
         CollectionAssert.AreEquivalent(new[] { "Night, 23:00", "12/30/1885" }, texts.Select(mark => mark.Text).ToArray(), "both whole");
         Assert.IsFalse(Meet(texts[0].Box, texts[1].Box));
         var line = elements.Where(element => element.Box.Y == clock.Box.Y).ToArray();
-        Assert.HasCount(11, line);
+        Assert.HasCount(7, line);
         Assert.IsFalse(line.Any(one => line.Any(other => one != other && Meet(one.Box, other.Box))));
         // What stands under the clock stays where it was.
         foreach (var (with, without) in Elements(Full with { Date = facts.Date }).Zip(Elements(Full)).Where(pair => pair.First.Id is not ("clock" or "fate"))) Assert.AreEqual(without.Box, with.Box, with.Id);
@@ -123,11 +123,13 @@ public sealed class PadHudTests
     public void What_holds_now_stands_as_a_sign()
     {
         var text = Texts(Full);
-        foreach (var part in new[] { "Combat", "Prowling", "New: level up, logbook, bag, map", "Kept up: Invisibility", "Fate 100, 2 armed", "Your turn", "14 points" }) StringAssert.Contains(text, part);
+        foreach (var part in new[] { "Combat", "Prowling", "New: level up, logbook, bag, map", "Kept up: Invisibility", "Fate 100, 2 armed", "Your turn", "14 left" }) StringAssert.Contains(text, part);
         StringAssert.Contains(Texts(Calm with { Acting = "Virgil" }), "Virgil acts");
-        StringAssert.Contains(Texts(Calm with { Points = 1 }), "1 point");
-        StringAssert.Contains(Texts(Calm with { Points = 8, Takes = 5 }), "3 points left");
+        StringAssert.Contains(Texts(Calm with { Points = 1 }), "1 left");
+        StringAssert.Contains(Texts(Calm with { Points = 8, Takes = 5, Way = 3, Act = "Strike" }), "Move 3   Strike 2 3 points left");
         StringAssert.Contains(Texts(Calm with { Points = 3, Takes = 4 }), "1 point short");
+        StringAssert.Contains(Texts(Calm with { Acting = "" }), "Not your turn");
+        StringAssert.Contains(Texts(Calm with { Points = 8, Order = [new("Hero", Hero: true), new("Wolf")] }), "Action points 8 left");
         Assert.IsFalse(Texts(Calm).Contains("Combat", StringComparison.Ordinal));
     }
 

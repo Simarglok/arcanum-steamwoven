@@ -35,6 +35,9 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
     public IReadOnlyList<PadBox> Hud => world.Hud;
     /// <summary>The points of the hero's turn that what is meant takes.</summary>
     internal int Points { get; private set; }
+    /// <summary>What of them is the way, and the word for the rest.</summary>
+    internal int Way { get; private set; }
+    internal string? Act => _open is not { } open ? null : open.For switch { PadChoiceFor.Spell => "Spell", PadChoiceFor.Throw => "Throw", PadChoiceFor.Attack => "Attack", _ => "Use" };
     public GlyphFamily Family => world.Family;
     public double Measure(string text, double size, bool heavy) => world.Measure(text, size, heavy);
     public PadLook Look => world.Look;
@@ -87,7 +90,7 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
     public void Close()
     {
         if (_open is null) return;
-        (_open, View, _toldFor, _told, _takes, Points) = (null, null, null, [], default, 0);
+        (_open, View, _toldFor, _told, _takes, Points, Way) = (null, null, null, [], default, 0, 0);
         _foes.Clear(); _choice.Clear(); _near.Clear();
     }
 
@@ -152,12 +155,12 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
 
     private PadWorldTarget? Target(ViewerPadChoiceOpen open, PadChoiceAim aim)
     {
-        if (aim.Cell is not { } cell) { Points = 0; return null; }
+        if (aim.Cell is not { } cell) { (Points, Way) = (0, 0); return null; }
         if (_toldFor != (aim, open.Mask) || Math.Abs(_now - _toldAt) >= TellAgain)
         {
             _takes = TakesOf(open);
             var plan = open.For == PadChoiceFor.Throw ? _takes.Plan : turn.Told((plan, objects) => asks.Plan(open, plan, objects, aim.Thing?.Key, cell));
-            Points = plan is null ? 0 : plan.WayCost + plan.BlowCost;
+            (Points, Way) = plan is null ? (0, 0) : (plan.WayCost + plan.BlowCost, plan.WayCost);
             var points = open.For == PadChoiceFor.Throw ? _takes.Lines : plan is null ? [] : PadTurnWords.Warned(plan);
             (_told, _toldFor, _toldAt) = ([.. points, .. asks.Told(open, aim.Thing?.Key, cell, _hero)], (aim, open.Mask), _now);
         }
