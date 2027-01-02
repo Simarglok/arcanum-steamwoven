@@ -373,7 +373,7 @@ python parts.py && python compose.py example.json glass /tmp/logbook.png
 ```
 
 **Source and licence of the art.** Every part is drawn by these scripts from numbers: seeded noise, distance shapes and one light. No picture was used as a source, neither of the
-original game nor of anybody else, and no image generator, so there are no prompts to record. The scripts and what they draw are the project's own work under its MIT licence
+original game nor of anybody else. The signs of the skills, the dial and the ruler of [#7116](https://github.com/Simarglok/arcanum-steamwoven/issues/7116) also take a surface or a shape from three pictures of our own by an image generator ([their words](../../../tools/pad_kit/painted/README.md)). The scripts and what they draw are the project's own work under its MIT licence
 and may lie in the repository. The composites show the game's world and item pictures and therefore stay in the local image archive; the few in [`assets/readme/`](../../../assets/readme/README.md) fall under the exception of 2027-01-01 (#7056).
 
 ## The issues

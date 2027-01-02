@@ -617,5 +617,221 @@
    96,
    6
   ]
+ },
+ "skill.bow": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   72,
+   72
+  ]
+ },
+ "skill.dodge": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   72,
+   72
+  ]
+ },
+ "skill.melee": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   72,
+   72
+  ]
+ },
+ "skill.throwing": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   72,
+   72
+  ]
+ },
+ "skill.backstab": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   72,
+   72
+  ]
+ },
+ "skill.pickpocket": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   72,
+   72
+  ]
+ },
+ "skill.prowling": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   72,
+   72
+  ]
+ },
+ "skill.spottraps": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   72,
+   72
+  ]
+ },
+ "skill.gambling": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   72,
+   72
+  ]
+ },
+ "skill.haggling": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   72,
+   72
+  ]
+ },
+ "skill.persuasion": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   72,
+   72
+  ]
+ },
+ "skill.healing": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   72,
+   72
+  ]
+ },
+ "skill.repair": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   72,
+   72
+  ]
+ },
+ "skill.picklocks": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   72,
+   72
+  ]
+ },
+ "skill.disarmtraps": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   72,
+   72
+  ]
+ },
+ "skill.firearms": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   72,
+   72
+  ]
+ },
+ "group.fight": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   48,
+   48
+  ]
+ },
+ "group.thief": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   48,
+   48
+  ]
+ },
+ "group.social": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   48,
+   48
+  ]
+ },
+ "group.tech": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   48,
+   48
+  ]
+ },
+ "dial": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   300,
+   300
+  ]
+ },
+ "dial.needle": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   30,
+   150
+  ]
+ },
+ "scale": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   528,
+   90
+  ]
+ },
+ "scale.pointer": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   30,
+   54
+  ]
  }
 }
