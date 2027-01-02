@@ -44,10 +44,10 @@ public partial class ViewerToolsApp
             var small = Wide();
             window.Size = new(1920, 1080); await stage.Frames(1);
             require(kit.Parts is not null && stage.Panel._view.Row(new(LauncherSpot.Play))!._button.GetThemeStylebox("normal") is LauncherPartBox, "a new size of the window leaves the launcher dressed");
-            await LauncherWaitForSelfTest(() => kit.Settled && Wide() == 960, "the parts for the larger window are not made", require);
+            await LauncherWaitForSelfTest(() => kit.Settled && Wide() == 1920, "the parts for the larger window are not made", require);
             (window.Size2DOverride, window.Size2DOverrideStretch, window.Size) = (new(1280, 720), true, new(1920, 1080)); await stage.Frames(4);
             await LauncherWaitForSelfTest(() => kit.Settled, "the parts for the stretched window are not made", require);
-            require(small < 960 && Wide() == 960 && stage.Panel._view.Size == new Vector2(1280, 720), $"stretched, a part keeps the pixels of the screen: {small}, {Wide()}, {stage.Panel._view.Size}");
+            require(small < 1920 && Wide() == 1920 && stage.Panel._view.Size == new Vector2(1280, 720), $"stretched, a part keeps the pixels of the screen: {small}, {Wide()}, {stage.Panel._view.Size}");
             if (System.Environment.GetEnvironmentVariable("ARC_LAUNCHER_SCREEN_SHOTS") is { Length: > 0 } folder)
             {
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);

@@ -35,6 +35,7 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 | `scenes/menu/` | The menu of a target: the small example of a page |
 | `scenes/play/` | The play screen ([#7085](https://github.com/Simarglok/arcanum-steamwoven/issues/7085)): `world.js` its numbers and who stands where, `hud.js` what stands over the world, `scene.js` the hands. It leads to the three below, and they lead back |
 | `scenes/bag/`, `scenes/trade/`, `scenes/search/` | The page Inventory with moving, dividing, sorting and putting on a button; trade; a chest, a body and a pocket (#7085) |
+| `scenes/character/`, `scenes/spells/`, `scenes/schematics/`, `scenes/rest/`, `scenes/fate/`, `scenes/logbook/`, `scenes/reading/` | The pages of words and numbers ([#7087](https://github.com/Simarglok/arcanum-steamwoven/issues/7087)): the sheet with its points, the spells and what is kept up, what can be built, rest and waiting, fate, the eight parts of the logbook, and a long text, which Read in the bag opens |
 | `sources.json`, `prepare.py` | Which pictures of the game a scene needs, and the command |
 | `check.mjs`, `browser.mjs` | The checks, and the driver of Chrome |
 | `grey/` | The [grey prototype](prototype.md) of all pages, until each has its scene |
@@ -47,6 +48,7 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 | `things.js` | Some forty things with their cells, prices and numbers (made up), `PP.Bag` (10 x 12 cells), `PP.walk` (the way of the focus from thing to thing, the game's `PadWalk`), and the pictures `things/...` and `world/...` that several scenes show |
 | `bag.js` | `cells`, `details` (the panel of a thing with the comparison), `thingRow`, `slot`, `carried`, and the boxes over a page: `PP.more`, `PP.ask`, `PP.amount`, drawn by `ui.boxes(s)`, handled by `PP.boxes` |
 | `exchange.js` | `PP.exchange`: the screen on which things change hands. Trade and search are it with other words |
+| `sheet.js` | For pages of words and numbers: `facts` (a name and its value in a row), `becomes` (now and then), `steps` (a skill, craft or college as bars), `story` (the panel of what is open, with words that fit), `heading`, `paper`, `image`; the sixteen colleges, the eight crafts and their signs; `PP.put` with `ui.putBox(s)` and `PP.putting` (a spell or a skill on one of the ten buttons, as the bag has it for things); the pictures `signs/...`, `drawings/...`, `faces/...` |
 | `ground.js` | `PP.ground`: the piece of the world with the hero, the chest, the trader and the body, drawn for the play screen and behind the window of search |
 | `page.js` | The list at the left, the line of choice, the time line, keys and pad |
 | `kit.data.js` | How the parts of the kit stretch and which a kind has: made from `assets/pad-kit` by the command, never by hand. When the kit changes, run the command and commit it |
@@ -70,12 +72,29 @@ The first set of each scene is the game of today, the second the other way. Ever
 | `search` | Where it stands | 1: a page of its own | 2: a window over the world, one side at a time; the camera makes room for the two beside it |
 | | The chance | 3: in words | 4: two scales |
 | | Comparison | 5, 6 as in the bag | |
+| `character` | The page | 1: everything in columns, two parts | 2: one subject at a time, steps as bars, the hero beside them |
+| | A point | 3: its cost in words | 4: before and after, and what follows |
+| `spells` | The spells | 1: college by college | 2: all known spells in one list |
+| | Kept up | 3: a list | 4: five places, with the fatigue of a minute |
+| `schematics` | The list | 1: each with its state | 2: what is missing, by name |
+| | The sheet | 3: in words | 4: the drawing, and two parts that become one thing |
+| `rest` | The choice | 1: eight lines | 2: a clock of the day and eight plates with their hour |
+| | While it passes | 3: in the dark | 4: the clock runs, health and fatigue are seen |
+| | Where you are | 5: on the ground, 6: in a bed, 7: in a town, where one only waits. No look, but the three cases of the game | |
+| `fate` | The kinds | 1: twelve lines | 2: twelve plates with a round lamp, green when it waits |
+| | The points | 3: a number | 4: a lamp for each, dark when it is given to what waits |
+| `logbook` | The rows | 1: one line | 2: two lines with the day; A reads it large, X hides the quests that are done |
+| | The open entry | 3: on the plate | 4: on paper |
+| `reading` | The sheet | 1: one that scrolls | 2: two pages that turn |
+| | The ground | 3: the plate | 4: paper |
+
+On the pages of words the original's rules hold for what can be bought (attribute and level a step asks for, what holds a step back, one point each), for what follows from an attribute, and for the lengths of a rest and its healing; names, texts, damage and prices are made up. X in `reading` shows where the original's picture would stand, with a sheet of our own.
 
 Not in the game today and only tried here: dividing a pile inside the bag, and everything under "the other way"; each scene says so above its list. Each scene begins anew, so what was bought is not in the bag of the next one; the fight has its own scene, and a throw or a spell from a slot only says that it would ask for a target.
 
 ### Where the game has each number
 
-The values in the scenes are made up; each is of a kind that the game has already. G, W, S, M: `src/Arcanum.Godot`, `World`, `Session`, `Simulation`.
+The values in the scenes are made up; each is of a kind that the game has already. G, W, S, M, P: `src/Arcanum.Godot`, `World`, `Session`, `Simulation`, `Presentation`.
 
 | Shown | The game's own |
 | --- | --- |
@@ -90,6 +109,20 @@ The values in the scenes are made up; each is of a kind that the game has alread
 | Gold, ammunition, weight, load, speed, damage and armour | `PadThingPanel.Carried`: `QueryHeroCarry`, `SessionDollRatings` |
 | Level, reaction, "Dead", "Unlocked" at a target | `AreaHoverWindow` |
 | Health, fatigue, companions, fate, time, the way to the next level, count and cost at a slot | `PadHudFacts`, `PadSlots.Of` |
+| Every value, cost and refusal on the page Character, "bought now", "can be taken back" | P `Pad/PadCharacterSheet.cs` over `GameSessionOwner.QueryHeroPoint`; the questions are those of `PadCharacterPage` |
+| What one more point gives | The value after the step is in `PointChange` (M `Character/CharacterPointRules.cs`). What follows is **new** as a table, its numbers are not: `CharacterStatRules.DerivedBase`, the level an attribute allows a skill (`SkillRules`), a craft and a college (`AutoLevelRules`), places for kept-up spells (`MaintainBarRules`) |
+| Cost, effect and upkeep of a spell; "kept up", "not learned", "acts by itself" | P `Magic/SpellAmountText.cs`, `Pad/PadSpellsPage.cs` |
+| Places for what is kept up, free and closed | M `Magic/MaintainBarRules.cs`: five, as many open as a quarter of the intelligence |
+| The fatigue of a minute | **New**: the sum of the upkeeps, each with its period (`SpellAmountForecast`) |
+| Parts, skill and state of a schematic | `AreaSchematicsBook`, `AssemblyButton`; "ready", "gives 2" and the missing part by its name in the list are **new** words for them (the panel of today names the part too) |
+| The drawing of a schematic | The original's own, in the HD pack; **new** on the pad's page |
+| The hours of a rest and the hour at its end | `AreaRestRules.HoursOf` (W `Clock/AreaRest.cs`); the clock is **new**, its hand is the time of the game and its arc these hours |
+| "Until healed", "when your wounds are healed" | The same rules know no hour for it, so the clock has no arc then and the page foretells none |
+| Hours that have passed, "Stop" | `AreaRestRun` (W `Clock/AreaRest.cs`) |
+| Health and fatigue while the rest passes | `PadHudFacts`; **new** on this page. They heal by `LifeRules.RestHeal`, twice in a bed |
+| Fate points, "waits", "at once", "needs a fate point" | `FateState`, `FateRules` (M `Character/FateRules.cs`), `PadFatePage`. Points given to what waits are **new**: the number of the armed kinds |
+| Date, state, colour and line of an entry | `AreaLogbookEntry`, `AreaLogbook`, `PadLogbookPage`. Hiding and reading large are **new** |
+| Pages of a text | P `Pad/PadReadingPage.cs`; two pages at once are **new** |
 
 ## Adding a page of the interface
 
@@ -113,12 +146,13 @@ PadPrototype.page({
 
 - **Units** are those of 1920 x 1080, as in the game. At 1280 x 800 the same picture has 60 units more above and below.
 - **The focus.** Every element with a name (`row`, `list`, `thing`, or `ui.place` for one of your own) is a place. A direction goes to the place the game would choose (`PadFocus`): the nearest one ahead, a step aside counts more; a list in one line goes round at its end unless the direction is held, and a row that is scrolled away is reached only from its own list. A calls the place's `press`, B closes the layer. `press` comes first and may do it otherwise. A place that goes hands the focus to the nearest one.
-- **Held buttons.** `hold` comes only in the layer in which the button was pressed, `release` only after a `press`. When the page loses the hand (another window, the example, a pad that goes, another scene) what is held is forgotten without either.
+- **Held buttons.** `hold` comes only in the layer in which the button was pressed, `release` only after a `press`. When the page loses the hand (another window, the example, a pad that goes, another scene) what is held is forgotten without either; only LT, which shifts the buttons while it is held, is let go as after a hold.
 - **Layers.** `run.open('sure', 'no')` opens a layer with the focus on `no`, `run.close()` leaves it; each keeps its focus. Opening and leaving move by themselves; no button waits for it.
 - **Words.** Give `text`, `row` and `lines` the width they have. `ui.size` is the chosen size of the text and `ui.line()` the height of a line: what stands under several lines asks `lines` where they end.
 - `run.tell('...')` says something beside the prompts, `run.changed('name')` with `ui.since('name')` starts a short movement of the scene's own, `PadPrototype.visit('bag')` goes to another scene and is false when there is none yet.
 - **Another way of the focus** is `next(places, from, dir, again, run)` of the scene: it gives back a place or null. `press` hears as its last word whether a direction is held.
 - **From scene to scene.** `run.go('search', { kind: 'body' })` opens one with a word for its `enter(run, word, state)`; `run.leave({ say })` goes back to the play screen and tells it something. The page that was left fades over the new one, which has the hand at once. `tells: true`: the scene shows `run.said` itself.
+- **Two rows of tabs.** When the names of a row are too long for it, they get smaller, down to three quarters of the chosen size; then only those around the chosen one are shown, with dots where more follow.
 - **Long names.** `ui.whole` makes one line smaller before it is cut, `ui.fitted` a block of lines before it runs out of its box; neither goes under the size at 100 %, a panel of a thing not under 90 %.
 - **Elsewhere alike.** A new element that a second scene needs goes into `ui.js`, in a small PR of its own.
 
@@ -147,7 +181,8 @@ A longer line makes the shorter ones of this scene unreadable: name the line of 
 
 ```sh
 node tools/pad_prototype/check.mjs                                                   # all, about ten seconds
-node tools/pad_prototype/check.mjs --only styles                                     # kit, library, styles, first, plates, pages, choice or hands
+node tools/pad_prototype/check.mjs --only styles                                     # kit, library, styles, first, plates, pages, things, sheets, choice or hands
+node tools/pad_prototype/check.mjs --only styles,pages --scene rest,fate            # the same of some scenes alone
 node tools/pad_prototype/check.mjs --art --pictures FOLDER --at 7400 '#menu:wood.full.1.3'    # pictures of choices at moments; never into git
 node tools/pad_prototype/check.mjs --pace                                            # frames a second, by hand on a quiet machine
 ```
@@ -161,7 +196,7 @@ They need Node 22 or later and Chrome or Edge, no package, and draw with the sim
 | `styles` | Every style with its finishes, in both themes and the three motions, over the example of every scene: no error, and no two styles of an element look the same |
 | `first` | The fight: on the first frame after a move at least 70 % of a mark's pixels are there, nearly nothing of the old place is left, and price, chance and rest are right in 600 moves |
 | `plates` | The fight: the plates of a way keep apart, and stand the same whether the example ran to a moment or was set there; the lamps of the points are right in number and state; in the three sizes of the text the points stand beside health and fatigue, clear of the prompts, the near slots and the cell that is pointed at |
-| `pages` | Every page, at 100, 125 and 150 % and on both screens, over its example and after presses by chance: the focus is never lost, every place can be reached and is large enough for a finger, none lies over another or beyond the screen, no word runs into a place or out of the screen or is under 18 units, B leads out |
+| `pages` | Every page, at 100, 125 and 150 % and on both screens, over its example and after presses by chance: the focus is never lost (a layer over the page with nothing to choose, as the hours that pass, has none), every place can be reached and is large enough for a finger, none lies over another or beyond the screen, no word runs into a place or out of the screen or is under 18 units, B leads out |
 | `things` | 250 bags by chance: nothing over another, nothing lost by sorting or dividing, every thing in reach. In the four scenes: moving, dividing, wearing, buying, selling for less, taking all, one attempt at a pocket, and the way from scene to scene |
 | `choice` | Every set and lines of older rounds come back the same from the address; a wrong line is refused; a line of another scene opens it |
 | `hands` | Keys, a simulated pad, the mouse, 3,000 frames by chance |

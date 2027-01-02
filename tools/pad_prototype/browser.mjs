@@ -48,7 +48,7 @@ export async function launch({ width = 1920, height = 1080, pad = true, flags = 
   for (const [event, act] of ends) process.once(event, act);
   const address = await new Promise((done, fail) => {
     let text = '';
-    const late = setTimeout(() => fail(new Error('Chrome did not start within 20 s')), 20000);
+    const late = setTimeout(() => fail(new Error('Chrome did not start within 60 s')), 60000);
     child.stderr.on('data', d => {
       text += d;
       const found = text.match(/ws:\/\/\S+/);

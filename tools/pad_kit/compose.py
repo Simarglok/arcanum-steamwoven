@@ -18,7 +18,7 @@ import pathlib
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from surface import linear, srgb
+from surface import SHIFT, linear, srgb
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -136,8 +136,9 @@ class Canvas:
         else:
             cut = row["cut"] if isinstance(row["cut"], list) else [row["cut"]] * 4
             cut = [round((side + row["out"]) * self.scale) for side in cut]
-            across = pieces(left, right, cut[0], cut[2], image.width)
-            down = pieces(top, bottom, cut[1], cut[3], image.height) if row["stretch"] == "nine" else [(0, image.height, top, top + image.height)]
+            thin = round((left + right - image.width) / 2)
+            across = [(0, image.width, thin, thin + image.width)] if row["stretch"] == "upright" else pieces(left, right, cut[0], cut[2], image.width)
+            down = pieces(top, bottom, cut[1], cut[3], image.height) if row["stretch"] in ("upright", "nine") else [(0, image.height, top, top + image.height)]
             for sy0, sy1, ty0, ty1 in down:
                 for sx0, sx1, tx0, tx1 in across:
                     if tx1 > tx0 and ty1 > ty0:
@@ -485,8 +486,9 @@ def spread(canvas, image, box, fit=False):
         if size != image.size:
             image = image.resize(size, Image.Resampling.BICUBIC)
     layer = Image.new("RGBA", (right - left, bottom - top))
-    for y in range(0, layer.height, image.height):
-        for x in range(0, layer.width, image.width):
+    for row, y in enumerate(range(0, layer.height, image.height)):
+        by = 0 if fit else int(image.width * (row * SHIFT % 1))
+        for x in range(-by, layer.width, image.width):
             layer.paste(image, (x, y))
     canvas.paste(layer, (left, top))
 

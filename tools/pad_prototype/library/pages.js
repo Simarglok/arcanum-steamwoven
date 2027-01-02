@@ -59,8 +59,8 @@ class Run {
   }
   // A button that was not pressed here, or was dropped, is not let go here either.
   release(b, now) { this.now = now; if (this.down[b] === undefined) return; const held = now - this.down[b], was = this.done[b]; delete this.down[b]; delete this.done[b]; delete this.home[b]; if (this.page.release) { this.page.release(this, b, this.state, { held, was }); this.look(); } }
-  // The page lost the hand: what is held is forgotten, without its hold and without its release.
-  drop() { this.down = {}; this.done = {}; this.home = {}; }
+  // The page lost the hand: what is held is forgotten, without its hold and without its release. Only LT, which shifts the buttons as long as it is held, is let go as after a hold: else A and B would stay shifted.
+  drop() { const LT = this.down.LT, was = this.done.LT; this.down = {}; this.done = {}; this.home = {}; if (LT !== undefined && this.page.release) { this.page.release(this, 'LT', this.state, { held: Math.max(PP.motion.hold, this.now - LT), was }); this.look(); } }
   update(now, sticks, ms) {
     this.now = now; let own = false;
     for (const b in this.home) if (this.home[b] !== this.top) this.home[b] = null;      // another layer came or went: what was held then is no hold any more, not even back there
