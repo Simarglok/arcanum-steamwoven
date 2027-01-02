@@ -89,18 +89,20 @@ public partial class ViewerToolsApp
     // While the world goes up behind the talk the line keeps the place it has at the end.
     private async Task RequireLineStillAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<Task> mouse, Func<JoyButton, Task> press)
     {
-        await mouse(); await press(JoyButton.LeftStick);
-        var (talk, lifts, places) = (_pad.Talk, new HashSet<double>(), new List<double>());
-        // frames: a bound on the way up, which takes less than half a second of the stage's clock
-        for (var frame = 0; frame < 120; frame++)
+        await mouse();
+        var (talk, lifts, places) = (_pad.Talk, new HashSet<double>(), new HashSet<double>());
+        // Every frame, those of the press too: the way up has only a few.
+        void Look()
         {
+            if (!_pad.Plays || _pad.Layers.Top is not PadTalkPage page) return;
             lifts.Add(_camera!.Lift);
-            places.Add(_pad.Layers.Top.Elements().Single(element => element.Id == "line ground").Box.Y);
-            if (!talk.Gliding) break;
-            await frames(1);
+            places.Add(page.Elements().Single(element => element.Id == "line ground").Box.Y);
         }
-        require(!talk.Gliding && places.Max() - places.Min() <= 2, $"{look}: the line stands still while the world goes up: {lifts.Count} heights to {lifts.Max():0}, line {places.Min():0.#} to {places.Max():0.#}");
-        GD.Print($"ARC-GPAD-7032 {look}: {lifts.Count} heights of the world, line within {places.Max() - places.Min():0.#}");
+        GetTree().ProcessFrame += Look;
+        try { await press(JoyButton.LeftStick); await frames(40); }
+        finally { GetTree().ProcessFrame -= Look; }
+        require(!talk.Gliding && lifts.Count > (lifts.Max() > 0 ? 1 : 0) && places.Max() - places.Min() <= 2, $"{look}: the line stands still while the world goes up: {lifts.Count} heights to {lifts.Max():0}, line {places.Min():0.#} to {places.Max():0.#}");
+        GD.Print($"ARC-GPAD-7032 {look}: {lifts.Count} heights of the world to {lifts.Max():0}, line within {places.Max() - places.Min():0.#}");
     }
 
     private bool PadBubble(string owner) => _floaters?.LayOutBubbles().Any(bubble => bubble.Owner == owner) == true;
@@ -186,6 +188,7 @@ public partial class ViewerToolsApp
             await press(JoyButton.LeftStick); // the pad is in hand again
             await press(JoyButton.DpadUp); await press(JoyButton.A); await frames(20);
             require(talk.CurrentNode == new DialogNodeId(10) && PadPrompts.Contains("RS Read on"), "the long line goes on with the right stick: " + string.Join(", ", PadPrompts));
+            RequirePadSpeakersFree("the long line", require);
             await save("talk-long");
             await press(JoyButton.A);
             _gameSettings = settings with { PadPreferences = settings.PadPreferences with { Answers = PadAnswers.Leads } }; ConfigureControllers();

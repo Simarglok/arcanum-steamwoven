@@ -143,7 +143,7 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
     {
         look ??= PadLook.Usual;
         var band = Bottom - 5 * Math.Max(LowestAnswer, TextSize * look.Text + RowPadding) - 4 * Gap - BandOver;
-        var line = (NameRow + PadPicture.HeightOf(LiftRows, TextSize)) * look.Text + Air + GroundUnder;
+        var line = NameRow * look.Text + RowsHigh(LiftRows, look) + Air + GroundUnder;
         return Math.Max(0, new[] { feet - BandClear - band, overHead - TopOf(look) - line, room, MostLift }.Min());
     }
 
@@ -212,7 +212,7 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
             var heights = Heights(rows, answerWidth);
             var top = Bottom - heights.Sum() - Gap * Math.Max(0, heights.Length - 1);
             if (text.Length > 0 && said.Width < pair.Line) said = Broken(text, pair.Line);
-            var (height, under) = (said.Height, text.Length == 0 ? 0 : GroundUnder + Air);
+            var (height, under) = (OverHeads(said), text.Length == 0 ? 0 : GroundUnder + Air);
             var lowest = top - under - height;
             if (lowest < Top && pair != Widths[^1]) continue;
             _first = -1;
@@ -254,10 +254,10 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
         var most = Math.Min(width * talk.Look.Text, Math.Min(Widest, PadPicture.Width - 2 * Side - BarRoom));
         var rows = PadPicture.Lines(text, most, TextSize, false, int.MaxValue, talk.Measure);
         var wide = Math.Max(rows.Max(row => talk.Measure(row, TextSize, false)), NameHeight > 0 ? talk.Measure(talk.Name!, TextSize, true) : 0);
-        return new(rows, width, Math.Min(most, Math.Ceiling(wide) + 2), NameHeight + PadPicture.HeightOf(rows.Count, TextSize) * talk.Look.Text + Air);
+        return new(rows, width, Math.Min(most, Math.Ceiling(wide) + 2), NameHeight + RowsHigh(rows.Count, talk.Look) + Air);
     }
 
-    // The narrowest shape that stands over the heads; where none does, the lowest one, which covers the least. While the view moves to the two it only gets wider, so the rows break anew once at most.
+    // The narrowest shape that stands over the heads; where none does, the lowest one, of which the most is seen at once. While the view moves to the two it only gets wider, so the rows break anew once at most.
     private Said Free(string text)
     {
         var lowest = Broken(text, Widths[_wider].Line);
@@ -268,6 +268,20 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
             if (said.Height < lowest.Height) lowest = said;
         }
         return lowest;
+    }
+
+    // So many rows as high as they stand apart, so that half of the gap lies over the first one, as under the name.
+    private static double RowsHigh(int rows, PadLook look) => rows * TextSize * PadPicture.LinePitch * look.Text;
+    private double HalfGap => TextSize * (PadPicture.LinePitch - 1) / 2 * talk.Look.Text;
+
+    // A line that no shape brings over the heads goes on with the right stick instead of covering them. Three rows stand there in any case.
+    private double OverHeads(Said said)
+    {
+        if (talk.Speaker is null || said.Rows is null) return said.Height;
+        double High(int rows) => NameHeight + RowsHigh(rows, talk.Look) + Air;
+        var (room, rows) = (Head(Left(said, BarRoom), said.Wide) - GroundUnder - Top, said.Rows.Count);
+        while (rows > LiftRows && High(rows) > room) rows--;
+        return rows == said.Rows.Count ? said.Height : High(rows);
     }
 
     private double Left(Said said, double bar = 0) => Math.Clamp((talk.Speaker?.X ?? PadPicture.Width / 2) - said.Wide / 2, Side, PadPicture.Width - Side - bar - said.Wide);
@@ -306,7 +320,7 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
     private IEnumerable<PadElement> Line(Said said, double lowest)
     {
         var (size, rows) = (TextSize * talk.Look.Text, said.Rows);
-        var fits = Math.Max(1, (int)((said.Height - NameHeight - Air + size * (PadPicture.LinePitch - 1) + .5) / (size * PadPicture.LinePitch)));
+        var fits = Math.Max(1, (int)((said.Height - NameHeight - Air + .5) / (size * PadPicture.LinePitch)));
         _most = Math.Max(0, rows.Count - fits);
         var left = Left(said, _most > 0 ? BarRoom : 0);
         var y = Math.Clamp(talk.Speaker is null ? WithoutSpeaker : Head(left, said.Wide) - GroundUnder - said.Height, Top, Math.Max(Top, lowest));
@@ -315,7 +329,7 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
         var (risen, strength) = (Risen, RiseFrom + (1 - RiseFrom) * Risen);
         y += (1 - risen) * RiseBy;
         if (NameHeight > 0) yield return new("speaker", PadElementKind.Label, new(left, y, said.Wide, NameHeight), talk.Name!, TextSize) { Centred = true, Role = "speaker", Strength = strength };
-        var box = new PadBox(left, y + NameHeight, said.Wide, said.Height - NameHeight);
+        var box = new PadBox(left, y + NameHeight + HalfGap, said.Wide, said.Height - NameHeight - HalfGap);
         var text = _most > 0 ? string.Join('\n', rows.Skip((int)_said).Take(fits)) : Text;
         yield return new("line", PadElementKind.Reading, box, text, TextSize) { Centred = true, Role = "speech", Strength = strength };
         if (_most == 0) yield break;

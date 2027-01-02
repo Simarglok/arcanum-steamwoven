@@ -243,6 +243,7 @@ public sealed class PadTalkPageTests
         talk.Name = "Captain";
         (PadBox Ground, PadBox Line) Said((double, double)? at) { talk.Speaker = at; return (At(talk, "line ground").Box, At(talk, "line").Box); }
         var over = Said((900, 500));
+        Assert.AreEqual(At(talk, "speaker").Box.Bottom + 26 * .45 / 2, over.Line.Y, .01, "the name is as far from the first row as the rows are from each other");
         Assert.AreEqual((900d, 500d), (over.Ground.CentreX, over.Ground.Bottom));
         Assert.IsTrue(PadPicture.Holds(over.Ground, over.Line) && PadPicture.Holds(over.Ground, At(talk, "speaker").Box) && At(talk, "speaker").Box.Bottom <= over.Line.Y, "the name stands over the line, both on one ground");
         Assert.AreEqual(40, Said((10, 500)).Line.X);
@@ -254,7 +255,7 @@ public sealed class PadTalkPageTests
         Assert.AreEqual(90, At(talk, "speaker").Box.Y);
         talk.Name = null;
         Assert.IsFalse(talk.Driver.Stack.Top.Elements().Any(element => element.Id == "speaker"));
-        Assert.AreEqual(90, At(talk, "line").Box.Y);
+        Assert.AreEqual(90 + 26 * .45 / 2, At(talk, "line").Box.Y, .01);
     }
 
     [TestMethod]
@@ -275,6 +276,13 @@ public sealed class PadTalkPageTests
         Assert.IsTrue(wide.Bottom <= 300 && wide.Width > 920, $"{wide}");
         talk.Speaker = (900, 600); talk.Hero = (1000, 700);
         Assert.AreEqual(wide.Width, At(talk, "line ground").Box.Width, "the same line does not break anew when there is more room");
+        // A line that no shape brings over the heads goes on with the right stick; only where the screen ends three rows lie over them.
+        talk.Say(string.Concat(Enumerable.Repeat("That is either bad manners or an opening offer. ", 30)).Trim(), Three);
+        (talk.Speaker, talk.Hero) = ((900, 420), (1000, 400));
+        var cut = At(talk, "line ground").Box;
+        Assert.IsTrue(cut.Bottom <= 400.01 && talk.Driver.Prompts.StartsWith("RS Read on", StringComparison.Ordinal), $"{cut}");
+        (talk.Speaker, talk.Hero) = ((900, 100), (1000, 120));
+        Assert.HasCount(3, At(talk, "line").Text.Split('\n'));
         talk.Say("One.", Three);
         Assert.IsLessThan(300, At(talk, "line ground").Box.Width, "the ground is as wide as what is said");
     }

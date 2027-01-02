@@ -191,7 +191,7 @@ public partial class ViewerToolsApp
             Require(!_gameSettings.AutoSwitchWeapons && Controls()[4] == "Auto Switch Weapons: Off" && _gameSettingsStore?.Load().AutoSwitchWeapons == false, "and off again: " + Controls()[4]);
             Key(Godot.Key.V, 'v');
             Require(_mainMenu!.Page == AreaOptionsPage.Video && Controls()[1] == "Text Duration: 6/10", "the Video page holds Text Duration: " + string.Join("|", Controls()));
-            Require(Controls().Length == 5, "and the original's five lines alone: " + string.Join("|", Controls()));
+            Require(Controls().Length == 6 && Controls()[5] == "Pad Margin: Screen", "and the original's five lines before the margin: " + string.Join("|", Controls()));
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_OPTIONS_CAPTURE") is { Length: > 0 } videoCapture)
             {
                 await Frames(2);
