@@ -62,6 +62,8 @@ PP.Bag = class {
   // The item it became, also a pile that it joined; null when there is no room.
   add(thing, count = 1) { const pile = things[thing].stack && this.items.find(i => i.thing === thing); if (pile) { pile.count += count; return pile; } const at = this.room(thing); if (!at) return null; const i = { id: thing + this.made++, thing, count, x: at[0], y: at[1] }; this.items.push(i); return i; }
   take(id, count = Infinity) { const i = this.find(id); if (!i) return 0; const n = Math.min(count, i.count); i.count -= n; if (i.count <= 0) this.items.splice(this.items.indexOf(i), 1); return n; }
+  // So many of one thing go and another comes in its stead; false, and all lies as before, when there is no room for it.
+  swap(id, count, thing, many = 1) { const i = this.find(id), at = this.items.indexOf(i), had = i.count; this.take(id, count); if (this.add(thing, many)) return true; i.count = had; if (!this.items.includes(i)) this.items.splice(at, 0, i); return false; }
   // A part of a pile beside it; null when it has no place.
   divide(id, count) { const i = this.find(id), at = i && this.room(i.thing); if (!at || count <= 0 || count >= i.count) return null; i.count -= count; const n = { id: i.thing + this.made++, thing: i.thing, count, x: at[0], y: at[1] }; this.items.push(n); return n; }
   // The large ones first. false: it was in order already, or they have no room that way.

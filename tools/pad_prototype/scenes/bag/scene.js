@@ -21,7 +21,7 @@ const nameOf = place => (place < 4 ? '' : 'LT and ') + BUTTONS[place];
 
 // What the focus stands on: { item } in the bag or { item, slot } on the body.
 const at = (s, id) => !id ? null : /^(bag|name) /.test(id) ? (i => i && { item: i })(s.bag.find(one(id))) : id.startsWith('worn ') && s.worn[one(id)] ? { item: { id, thing: s.worn[one(id)], count: 1 }, slot: one(id) } : null;
-const wear = (run, s, i, slot) => { const was = s.worn[slot], t = things[i.thing]; if (t.broken) { run.tell(`You cannot wear ${t.name}: it is broken`); return; } const from = run.place(); s.bag.take(i.id); if (was && !s.bag.add(was)) { s.bag.items.push({ ...i, count: 1 }); run.tell(`${things[was].name} stays on: there is no room in your bag`); return; } s.worn[slot] = i.thing; const P = T.body.places.find(p => p[0] === slot); if (!names(s) && from) { s.fly = { thing: i.thing, from, to: body(P) }; run.changed('fly'); } run.tell(`You now wear ${t.name}${was ? `. ${things[was].name} is back in your bag` : ''}`); };
+const wear = (run, s, i, slot) => { const was = s.worn[slot], t = things[i.thing]; if (t.broken) { run.tell(`You cannot wear ${t.name}: it is broken`); return; } const from = run.place(); if (!was) s.bag.take(i.id); else if (!s.bag.swap(i.id, 1, was)) { run.tell(`${things[was].name} stays on: there is no room in your bag`); return; } s.worn[slot] = i.thing; const P = T.body.places.find(p => p[0] === slot); if (!names(s) && from) { s.fly = { thing: i.thing, from, to: body(P) }; run.changed('fly'); } run.tell(`You now wear ${t.name}${was ? `. ${things[was].name} is back in your bag` : ''}`); };
 const body = ([, , a, b], x = M.left) => ({ x: x + a * T.body.pitchX, y: M.top + b * T.body.pitchY, w: T.body.pitchX - T.body.gap, h: T.body.pitchY - 6 });
 function main(run, s, q) {
   if (!q) return null; const t = things[q.item.thing], i = q.item;
@@ -33,12 +33,12 @@ const lift = (run, s, i) => { s.lift = { id: i.id, thing: i.thing, count: i.coun
 const many = (run, s, i, word, act) => i.count > 1 ? PP.amount(run, s, { name: things[i.thing].name, max: i.count, word, act }) : act(1);
 const sort = (run, s) => run.tell(s.bag.sort() ? 'Your bag is in order' : 'Your bag is in order already');
 const drop = (run, s, q) => many(run, s, q.item, 'Drop', n => { if (q.slot) delete s.worn[q.slot]; else s.bag.take(q.item.id, n); run.tell(`You dropped ${n > 1 ? `${things[q.item.thing].name} (${n})` : things[q.item.thing].name}`); });
-function put(run, s, q) { const t = things[q.item.thing]; if (q.slot) { run.tell('What you wear cannot lie on a button. Take it off first.'); return; } if (t.stack) { run.tell('Gold and ammunition cannot lie on a button.'); return; } const kind = kindAt(s, q.item.thing), free = s.slots.findIndex(b => !b); s.put = { id: q.item.id, thing: q.item.thing, count: q.item.count, far: false, down: false }; run.open('put', 'slot ' + (kind >= 0 ? kind : free >= 0 ? free : 0)); }
+function put(run, s, q, opener) { const t = things[q.item.thing]; if (q.slot) { run.tell('What you wear cannot lie on a button. Take it off first.'); return; } if (t.stack) { run.tell('Gold and ammunition cannot lie on a button.'); return; } const kind = kindAt(s, q.item.thing), free = s.slots.findIndex(b => !b); s.put = { id: q.item.id, thing: q.item.thing, count: q.item.count, far: false, down: false, opener, at: run.now }; run.open('put', 'slot ' + (kind >= 0 ? kind : free >= 0 ? free : 0)); }
 // The thing leaves the bag for its button, and what lay there comes back into the bag. A kind has one button only.
 const kindAt = (s, thing) => s.slots.findIndex(b => b && b.thing === thing);
 function lay(run, s, place) {
   const P = s.put, name = things[P.thing].name, kind = kindAt(s, P.thing), old = s.slots[place]; if (kind >= 0 && kind !== place) { run.tell(`One of its kind lies on ${nameOf(kind)} already. Empty that button first.`); return; }
-  const item = s.bag.find(P.id); s.bag.take(P.id); if (old && !s.bag.add(old.thing, old.count)) { s.bag.items.push(Object.assign(item, { count: P.count })); run.tell(`${old.name} stays there: there is no room in your bag`); return; }
+  if (!old) s.bag.take(P.id); else if (!s.bag.swap(P.id, P.count, old.thing, old.count)) { run.tell(`${old.name} stays there: there is no room in your bag`); return; }
   s.slots[place] = PP.onSlot(P.thing, P.count); run.close(); run.tell(`${name} is on ${nameOf(place)}.`);
 }
 const empty = (run, s, place) => { const b = s.slots[place]; if (!b) return; if (!s.bag.add(b.thing, b.count)) { run.tell(`${b.name} stays there: there is no room in your bag`); return; } s.slots[place] = null; run.tell(`${b.name} is off ${nameOf(place)}.`); };
@@ -92,15 +92,20 @@ PP.page({
   },
   press(run, b, s) {
     if (PP.boxes(run, b, s)) return true;
-    if (run.is('put')) { const far = s.put.far, place = BUTTONS.findIndex((x, i) => x === b && i >= 4 === far); if (b === 'LT') { s.put.far = s.put.down = !far; return true; } if (far ? place >= 0 : place >= 0 && b !== 'A' && b !== 'B') { lay(run, s, place); return true; } const i = +one(run.focused); if (b === 'A') { lay(run, s, i); return true; } if (b === 'RS') { empty(run, s, i); return true; } return false; }
+    if (run.is('put')) {
+      // The button that opened it, pressed again at once, does nothing (PadStack.QuietAfterA); while the six are meant, only they and LT do anything (PadPutPage.Can).
+      if (b === s.put.opener && run.now - s.put.at < 250) { s.put.at = run.now; return true; }
+      const far = s.put.far, place = BUTTONS.findIndex((x, i) => x === b && i >= 4 === far); if (b === 'LT') { s.put.far = s.put.down = !far; return true; } if (far ? place >= 0 : place >= 0 && b !== 'A' && b !== 'B') { lay(run, s, place); return true; }
+      if (far) return b === 'RS'; const i = +one(run.focused); if (b === 'A') { lay(run, s, i); return true; } if (b === 'RS') { empty(run, s, i); return true; } return false;
+    }
     if (s.lift) {
       const l = s.lift, t = things[l.thing], by = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[b]; if (by) { const x = Math.max(0, Math.min(W - t.w, l.x + by[0])), y = Math.max(0, Math.min(H - t.h, l.y + by[1])); if (x !== l.x || y !== l.y) { l.from = [l.x, l.y]; l.x = x; l.y = y; run.changed('hand'); } return true; }
       const way = s.bag.inTheWay(l.thing, l.x, l.y, l.id); if (b === 'A' && way) run.tell('In the way: ' + things[way.thing].name); else if (b === 'A' || b === 'B' || b === 'RS') { const i = s.bag.find(l.id); s.lift = null; if (b === 'A') { [i.x, i.y] = [l.x, l.y]; if (l.x !== l.was[0] || l.y !== l.was[1]) run.tell('You moved ' + t.name); } run.look(); run.focus(l.back, true); } return true;
     }
     if (run.layers.length > 1) return false; const q = at(s, run.focused), here = q && !q.slot; if (b === 'LT' || b === 'RT') { turn(run, s, b === 'RT' ? 1 : -1); return true; }
-    if (b === 'A') { if (run.focused === 'sort') sort(run, s); else { const act = main(run, s, q); if (act) act[1](); } return true; } if (b === 'Y') { if (q) put(run, s, q); return true; } if (b === 'RS') { if (here) lift(run, s, q.item); return true; }
+    if (b === 'A') { if (run.focused === 'sort') sort(run, s); else { const act = main(run, s, q); if (act) act[1](); } return true; } if (b === 'Y') { if (q) put(run, s, q, 'Y'); return true; } if (b === 'RS') { if (here) lift(run, s, q.item); return true; }
     if (b === 'X') { if (!q) return true; const act = main(run, s, q), pile = here && q.item.count > 1;
-      PP.more(run, s, things[q.item.thing].name, [...(act ? [[act[0], '', act[1]]] : []), ...(here ? [['Move in the bag', 'as RS does', () => lift(run, s, q.item)]] : []), ...(pile ? [['Divide the pile', '', () => PP.amount(run, s, { name: 'Divide: ' + things[q.item.thing].name, max: q.item.count - 1, count: Math.floor(q.item.count / 2), word: 'Divide', act: n => { const i = s.bag.divide(q.item.id, n); if (i) { run.look(); run.focus('bag ' + i.id); run.tell(`${n} lie beside the others now`); } else run.tell('There is no room in your bag'); } })]] : []), ['Put on a button', 'as Y does', () => put(run, s, q)], ['Drop', '', () => drop(run, s, q)]]); return true; }
+      PP.more(run, s, things[q.item.thing].name, [...(act ? [[act[0], '', act[1]]] : []), ...(here ? [['Move in the bag', 'as RS does', () => lift(run, s, q.item)]] : []), ...(pile ? [['Divide the pile', '', () => PP.amount(run, s, { name: 'Divide: ' + things[q.item.thing].name, max: q.item.count - 1, count: Math.floor(q.item.count / 2), word: 'Divide', act: n => { const i = s.bag.divide(q.item.id, n); if (i) { run.look(); run.focus('bag ' + i.id); run.tell(`${n} lie beside the others now`); } else run.tell('There is no room in your bag'); } })]] : []), ['Put on a button', 'as Y does', () => put(run, s, q, 'A')], ['Drop', '', () => drop(run, s, q)]]); return true; }
     return false;
   },
   hold(run, b, s) { if (b === 'LS' && run.is('page') && !s.lift) sort(run, s); },

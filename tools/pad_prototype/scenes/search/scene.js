@@ -21,13 +21,13 @@ const PLACES = {
 }, ORDER = Object.keys(PLACES);
 // Beside the window the camera makes room for the hero and whom he searches. The picture of the ground is too small to move that far, so here the two stand elsewhere on it.
 const WORLD = { x: 1405, y: 660, left: false, zoom: 1, view: [0, 0] }, BESIDE = { chest: ['chest', 1560, 640], body: ['body', 1560, 630], pocket: ['trader', 1530, 620] };
-const beside = s => { const [id, x, y] = BESIDE[s.kind]; return { ...WORLD, people: { [id]: { ...window.PlayWorld.people[id], x, y } } }; };
+const beside = s => { const [id, x, y] = BESIDE[s.kind]; return { [id]: { x, y } }; };
 const turnTo = (run, s, kind) => { const P = PLACES[kind]; Object.assign(s, { kind, side: 'theirs', theirs: P.list.map(([thing, count = 1, worn, chance, noticed], i) => ({ id: kind + i, thing, count, worn: !!worn, chance, noticed })) }); delete run.lists.theirs; run.focus('theirs ' + kind + '0', true); run.changed('side'); };
 // The chance to plant a thing: the larger the harder.
 const odds = (s, i, mine) => mine ? { chance: Math.max(3, 60 - 9 * things[i.thing].w * things[i.thing].h), noticed: Math.min(95, 20 + 8 * things[i.thing].w * things[i.thing].h) } : i, pocket = s => s.kind === 'pocket';
 
 const X = PP.exchange({
-  layout: c => T.place[c.place].layout, compare: c => T.compare[c.compare].as, behind: (ui, s) => { window.PlayWorld.draw(ui, beside(s)); ui.paint(c => { c.globalAlpha *= T.world; c.fillStyle = '#000'; c.fillRect(0, -60, 1920, 1200); }); },
+  layout: c => T.place[c.place].layout, compare: c => T.compare[c.compare].as, behind: (ui, s) => { PP.ground.draw(ui, WORLD, beside(s)); ui.paint(c => { c.globalAlpha *= T.world; c.fillStyle = '#000'; c.fillRect(0, -60, 1920, 1200); }); },
   names: s => ({ ...PLACES[s.kind], mine: pocket(s) ? 'What you can plant' : 'What you carry', nothing: pocket(s) ? 'Nothing to take' : 'Nothing in it', noAll: pocket(s) }),
   list: s => s.theirs, word: (s, mine) => pocket(s) ? mine ? 'Try to plant' : 'Try to take' : mine ? 'Put in' : 'Take',
   right: (s, i, mine) => pocket(s) ? [(i.worn ? 'worn, ' : '') + odds(s, i, mine).chance + ' %', null] : i.worn ? ['worn', 'quiet'] : things[i.thing].broken ? ['broken', 'danger'] : ['', null],

@@ -50,6 +50,9 @@ class PadPrototypeTests(unittest.TestCase):
         for file in FOLDER.glob("scenes/*/*.js"):
             others = [p.name for p in FOLDER.glob("scenes/*") if p.is_dir() and p != file.parent]
             self.assertNotRegex(file.read_text("utf-8"), rf"scenes/({'|'.join(others)})/", file.name)
+            for other in others:  # nor what it puts on the page
+                made = set(re.findall(r"\b(?:window|PP|PadPrototype)\.(\w+) = ", "".join(p.read_text("utf-8") for p in (FOLDER / "scenes" / other).glob("*.js"))))
+                self.assertEqual(sorted(n for n in made if re.search(rf"\b{n}\b", file.read_text("utf-8"))), [], f"{file.parent.name} uses what {other} makes")
 
     def test_the_proposed_parts_are_those_the_page_knows(self):
         names = re.search(r"const proposed = \[([^\]]*)\]", (FOLDER / "library/registry.js").read_text("utf-8"))
