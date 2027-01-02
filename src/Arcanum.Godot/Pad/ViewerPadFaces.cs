@@ -11,6 +11,8 @@ internal interface IViewerPadFacesPort
 {
     /// <summary>The portrait the game shows of the hero or of a companion; null for everybody else and where there is none.</summary>
     Texture2D? PortraitOf(SessionCombatant who);
+    /// <summary>He goes with the hero: the HUD shows his frame, so the order hides nothing of him.</summary>
+    bool Accompanies(SessionCombatant who);
     /// <summary>The creature as it stands, always turned the same way; null where its body has no such frame or the map is not ready.</summary>
     BodyFigure? StandingOf(SessionCombatant who);
     /// <summary>The object on the map somebody in the round is; null while nothing is known of it.</summary>

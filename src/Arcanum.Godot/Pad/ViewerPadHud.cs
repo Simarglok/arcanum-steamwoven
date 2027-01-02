@@ -158,6 +158,7 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
     }
 
     internal AreaObjectKey? KeyOf(SessionCombatant who) => client.KeyOf(who);
+    internal bool Accompanies(SessionCombatant who) => client.Accompanies(who);
     internal ViewerPadFaces FacesIn(ViewerPadWorld world) => new(client, world);
 
     /// <summary>A key that works on the strips was pressed: they are back at once, before the keyboard counts as the device in hand.</summary>

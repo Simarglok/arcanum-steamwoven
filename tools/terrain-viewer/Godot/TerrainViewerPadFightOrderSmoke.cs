@@ -38,7 +38,7 @@ public partial class ViewerToolsApp
             {
                 var (key, hero) = (((IViewerPadFacesPort)this).KeyOf(who), _aiHost?.HeroSees(who.Entity!));
                 PadTurnRequire(key is not { } body || !_canvas!.AreaBodyOpen(body), $"{look}: {who.Entity} is out of the view");
-                PadTurnRequire(!sees(who) || hero == true, $"{look}: {who.Entity} stands in the order from far away, and the hero sees him: {hero}");
+                PadTurnRequire(hud.Accompanies(who) ? sees(who) : !sees(who) || hero == true, $"{look}: {who.Entity} from far away: in the order {sees(who)}, a companion {hud.Accompanies(who)}, the hero sees him {hero}");
             }
             ((IPadWorldHost)this).CentreView();
             await go(8);

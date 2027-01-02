@@ -237,6 +237,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     AreaClockDateOrder IViewerPadHudPort.DateOrder => ClockDateOrder;
     Texture2D? IViewerPadFacesPort.PortraitOf(SessionCombatant who) => (who.IsHero ? _areaSession?.QueryHero()?.Portrait : _areaCompanions?.Companions.FirstOrDefault(one => one.Entity == who.Entity) is { } companion ? ShownPortrait(companion.Speaker.Row) : null)
         is > 0 and var portrait ? HolderPortraitTexture(portrait) : null;
+    bool IViewerPadFacesPort.Accompanies(SessionCombatant who) => who.Entity is { } npc && _areaCompanions?.Companions.Any(one => one.Entity == npc) == true;
     BodyFigure? IViewerPadFacesPort.StandingOf(SessionCombatant who) => ViewerPadFaces.Standing(who.Entity is { } npc && _readyArea is { } area && BodyVisualOf(area, npc) is { } visual ? BodyMovesOf(area, visual).Stand : null);
     AreaObjectKey? IViewerPadFacesPort.KeyOf(SessionCombatant who) => who.Entity is { } npc ? KnownObjects()?.Critter(npc)?.Key : null;
     string IViewerPadHudPort.CombatantName(SessionCombatant who) => ParticipantName(who);
