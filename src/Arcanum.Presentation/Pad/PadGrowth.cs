@@ -47,8 +47,8 @@ internal sealed class PadGrowth
         var plated = PadPicture.Plated(covers, elements, element);
         var size = element.TextSize * type.Look.Text;
         if (element.Kind == PadElementKind.Spot) size = Math.Max(element.TextSize, Math.Min(size, element.Box.Height - 8));
-        else while (size > element.TextSize && !PadPicture.Fits(element with { TextSize = size, Larger = type.Look.Text }, plated, type.Family, type.Measure)) size = Math.Max(element.TextSize, size - 1);
-        return element with { TextSize = size, Larger = type.Look.Text };
+        else while (size > element.TextSize && !PadPicture.Fits(element with { TextSize = size, DetailSize = element.DetailSize * type.Look.Text, Larger = type.Look.Text }, plated, type.Family, type.Measure)) size = Math.Max(element.TextSize, size - 1);
+        return element with { TextSize = size, DetailSize = element.DetailSize * type.Look.Text, Larger = type.Look.Text };
     });
 
     /// <summary>The right stick, or a finger on the line under the text, moves the texts that do not fit. Rows alone go with the focus.</summary>
@@ -328,9 +328,9 @@ internal sealed class PadGrowth
     {
         height = element.Box.Height;
         if (element.TextSize == 0 || element.Strip is not null || element.Kind is not (PadElementKind.Label or PadElementKind.Entry or PadElementKind.Reading or PadElementKind.Title or PadElementKind.Panel))
-            return element with { TextSize = element.Strip is not null ? element.TextSize : element.TextSize * _type.Look.Text, Larger = _type.Look.Text };
+            return element with { TextSize = element.Strip is not null ? element.TextSize : element.TextSize * _type.Look.Text, DetailSize = element.DetailSize * _type.Look.Text, Larger = _type.Look.Text };
         var (size, heavy, plated) = (element.TextSize * _type.Look.Text, element.Heavy || element.Kind == PadElementKind.Entry, element.Kind is PadElementKind.Entry or PadElementKind.Panel);
-        var larger = element with { Larger = _type.Look.Text };
+        var larger = element with { DetailSize = element.DetailSize * _type.Look.Text, Larger = _type.Look.Text };
         var (left, right) = PadPicture.Room(larger, plated, _type.Family, _type.Measure);
         var width = right - left;
         double Longest(string text) => text.Split((char[])[' ', '\n']).Max(word => _type.Measure(word, size, heavy));

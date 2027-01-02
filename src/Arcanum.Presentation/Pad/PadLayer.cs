@@ -133,8 +133,10 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     /// <summary>It stands on a plate of its page also where that moves under it, and never gets one of its own.</summary>
     public bool OnPlate { get; init; }
 
-    /// <summary>A second text at the right edge, in the same size: a price, a number, a key word.</summary>
+    /// <summary>A second text at the right edge: a price, a number, a key word.</summary>
     public string Detail { get; init; } = string.Empty;
+    /// <summary>The size of the second text where it only adds to the first: it is never heavy then. 0: it is as large and as heavy as the first.</summary>
+    public double DetailSize { get; init; }
     /// <summary>The button whose sign stands before the text, such as LB at a row of tabs or A at a thing in the world.</summary>
     public ControllerButtons Button { get; init; }
     /// <summary>The same for a trigger.</summary>
@@ -242,6 +244,9 @@ public interface IPadPage
 
     /// <summary>The page makes room for larger text itself, as what stands at a place in the world does; every other one is laid out anew by the layers (<see cref="PadGrowth"/>).</summary>
     bool FitsText => false;
+
+    /// <summary>What the right stick does now, told before the prompts; null: nothing that has to be told.</summary>
+    string? StickWord => null;
 
     /// <summary>B was pressed: true when the page went back by itself (closed its window, asked first). Otherwise the stack takes the layer away.</summary>
     bool GoBack() => false;

@@ -93,7 +93,7 @@ public static class PadPicture
             var elements = stack.Elements(page);
             var focus = stack.FocusOn(page);
             // The focus is drawn last, so its frame lies over the neighbours.
-            foreach (var element in elements) if (element.Id != focus && !element.Hidden) Element(marks, element, false, false, Plated(page.Layer.CoversWorld, elements, element), family, measure, dress, Free(element));
+            foreach (var element in elements) if (element.Id != focus && !element.Hidden) { var of = marks.Count; Element(marks, element, false, false, Plated(page.Layer.CoversWorld, elements, element), family, measure, dress, Free(element)); Weaken(marks, of, element); }
             if (elements.FirstOrDefault(element => element.Id == focus) is { Hidden: false } held) Element(marks, held, true, ReferenceEquals(page, stack.Top), true, family, measure, dress, Free(held));
             bool Free(PadElement element) => dress is not null && !page.Layer.CoversWorld && OnOwnPlate(elements, element);
         }
@@ -119,9 +119,15 @@ public static class PadPicture
         {
             var (own, from) = (OnOwnPlate(elements, element), marks.Count);
             Element(marks, element, false, false, own, family, measure, dress, own);
-            for (var i = from; (element.Fades || element.Strength < 1) && i < marks.Count; i++) marks[i] = marks[i] with { Fades = element.Fades, Strength = element.Strength };
+            Weaken(marks, from, element);
         }
         return marks;
+    }
+
+    // What fades or opens is drawn with the strength of its element.
+    private static void Weaken(List<PadMark> marks, int from, PadElement element)
+    {
+        for (var i = from; (element.Fades || element.Strength < 1) && i < marks.Count; i++) marks[i] = marks[i] with { Fades = element.Fades, Strength = element.Strength };
     }
 
     // Text over the world or over another layer lies on a plate of its own when no panel is under it.
@@ -253,9 +259,10 @@ public static class PadPicture
         IReadOnlyList<string> below = element.DetailBelow ? Lines(element.Detail, right - left, size, heavy, most, measure) : [];
         if (element.Detail.Length > 0 && !element.DetailBelow)
         {
-            var detail = Short(element.Detail, right - left, size, heavy, measure);
-            var width = measure(detail, size, heavy);
-            marks.Add(new(PadMarkKind.Text, new(right - width, box.CentreY - size / 2, width, size), second, size, detail, heavy) { Edge = edge, Firm = element.Firm });
+            var (high, strong) = DetailType(element, heavy);
+            var detail = Short(element.Detail, right - left, high, strong, measure);
+            var width = measure(detail, high, strong);
+            marks.Add(new(PadMarkKind.Text, new(right - width, box.CentreY - high / 2, width, high), second, high, detail, strong) { Edge = edge, Firm = element.Firm });
             right -= width + DetailGap;
         }
         if (element.Text.Length == 0 && below.Count == 0 || right <= left) return;
@@ -317,11 +324,14 @@ public static class PadPicture
     /// <summary>How high so many lines are.</summary>
     internal static double HeightOf(int lines, double size) => (Math.Max(1, lines) - 1) * size * LinePitch + size;
 
+    private static (double Size, bool Heavy) DetailType(PadElement element, bool heavy) => element.DetailSize > 0 ? (element.DetailSize, false) : (element.TextSize, heavy);
+
     /// <summary>The texts of an element are drawn whole, in focus too.</summary>
     internal static bool Fits(PadElement element, bool plated, GlyphFamily family, PadMeasure measure)
     {
         var ((left, right), size, heavy) = (Room(element, plated, family, measure), element.TextSize, element.Heavy || element.Kind == PadElementKind.Entry);
-        var detail = element.Detail.Length == 0 ? 0 : measure(element.Detail, size, heavy);
+        var (high, strong) = DetailType(element, heavy);
+        var detail = element.Detail.Length == 0 ? 0 : measure(element.Detail, high, strong);
         if (detail > right - left || size > element.Box.Height) return false;
         if (element.Text.Length == 0) return true;
         var room = right - left - (detail > 0 ? detail + DetailGap : 0);

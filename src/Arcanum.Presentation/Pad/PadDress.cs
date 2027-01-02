@@ -98,12 +98,15 @@ internal static class PadDress
     public static (PadColour Ink, PadColour Second) Inks(PadKit kit, PadElement element, bool on)
     {
         var (grey, own) = (element.Grey, element.Ink is { } chosen ? kit.Of(chosen) : (PadColour?)null);
-        if (element.Role is { } role) { var told = kit.Ink(role + (on ? ".focus" : "") + (grey ? ".grey" : "")); return (told, told); }
+        if (element.Role is { } role) { var told = kit.Ink(role + (on ? ".focus" : "") + (grey ? ".grey" : "")); return (told, Second(kit, role, grey) ?? told); }
         if (on) { var held = kit.Ink(grey ? "focus.off" : "focus"); return (held, held); }
         if (grey) return (kit.Ink("off"), kit.Ink("off"));
         var ink = element.Kind == PadElementKind.Title && own is null ? kit.Ink("title") : element.Marked ? kit.Ink("marked") : own ?? kit.Ink("text");
         return (ink, own is null ? kit.Ink("dim") : ink);
     }
+
+    // A role whose second text only adds something has an ink for it, the same in focus and in all its states.
+    private static PadColour? Second(PadKit kit, string role, bool grey) => role.Split('.')[0] + ".detail" is var name && kit.Inks.Contains(name) ? kit.Ink(name + (grey ? ".grey" : "")) : null;
 
     /// <summary>A thing in its cells or in its place on the body.</summary>
     public static bool Thing(List<PadMark> marks, PadKit? kit, PadElement element, bool focus, bool on) =>
