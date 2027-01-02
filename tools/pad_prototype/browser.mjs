@@ -103,8 +103,8 @@ export async function launch({ width = 1920, height = 1080, pad = true, flags = 
   const page = {
     errors,
     requests,
-    size: (w, h, touch = false) =>
-      send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }).then(() =>
+    size: (w, h, touch = false, density = 1) =>
+      send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: density, mobile: false }).then(() =>
         send('Emulation.setTouchEmulationEnabled', { enabled: touch }),
       ),
     async open(url) {

@@ -140,9 +140,11 @@ function paintTime() {
 }
 
 // ---- frames
+const MOST = 3840;
 function fit() {
-  const r = $('room').getBoundingClientRect(), R = scene && scene.sizes && st.screen === '800' ? 10 / 16 : 9 / 16, w = Math.max(320, Math.floor(Math.min(r.width, r.height / R))), px = Math.min(2560, Math.round(w * (devicePixelRatio || 1))), W = Math.round(px / 16) * 16;
-  stage.style.width = w + 'px'; stage.style.height = Math.round(w * R) + 'px'; if (stage.width !== W || stage.height !== W * R) { stage.width = W; stage.height = W * R; }
+  const r = $('room').getBoundingClientRect(), R = scene && scene.sizes && st.screen === '800' ? 10 / 16 : 9 / 16, w = Math.max(320, Math.floor(Math.min(r.width, r.height / R))), D = devicePixelRatio || 1, W = Math.floor(w * D / 16) * 16, by = Math.ceil(W / MOST);      // the picture has the pixels of the screen, one for one: drawn a little larger or smaller by the browser its thin lines would differ. On a larger screen than MOST one of its pixels is a whole number of the screen's
+  const a = Math.floor(W / by / 16) * 16, b = a * R; stage.style.width = a * by / D + 'px'; stage.style.height = b * by / D + 'px'; if (stage.width !== a || stage.height !== b) { stage.width = a; stage.height = b; }
+  stage.style.translate = 'none'; const at = stage.getBoundingClientRect(), off = q => (Math.round(q * D) - q * D) / D; if (Math.abs(off(at.left)) + Math.abs(off(at.top)) > 1e-3) stage.style.translate = `${off(at.left)}px ${off(at.top)}px`;
 }
 new ResizeObserver(fit).observe($('room'));
 let frames = [], shown = '', parting = null;      // parting: the last picture of the page that was left; it fades over the next one, which has the hand already

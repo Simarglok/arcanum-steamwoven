@@ -5,7 +5,7 @@
    foot(ui, s, item, mine, x, y, w): under the thing, gives back its height; answer(s, item, mine): [whether it can go, in a sentence, good]; act(run, s, item, mine); more(run, s, item, mine): entries; read(run, s, item): what A held does on a paper of theirs, take it and read it, null where nothing is read; all: [word, (run, s)] for Y; behind(ui, s): the world. */
 (() => {
 'use strict';
-const PP = window.PadPrototype, M = PP.measures, things = PP.things, GRID = 1214, LIST = 510, PANEL = { x: 640, w: 540 }, FLY = 160, HIGH = PP.Bag.rows * M.cell, WINDOW = { x: 96, y: 150, w: 720, h: 776 };
+const PP = window.PadPrototype, M = PP.measures, things = PP.things, GRID = 1214, LIST = 510, PANEL = { x: 640, w: 540 }, FLY = 160, HIGH = PP.Bag.rows * M.cell, ROW = (HIGH + M.row.gap) / 11, WINDOW = { x: 96, y: 150, w: 720, h: 776 };      // ROW: eleven rows end level with the panel and the cells beside them
 const isMine = id => !!id && id.startsWith('mine '), one = id => id ? id.slice(id.indexOf(' ') + 1) : null;
 PP.exchange = K => {
   const at = (s, id) => isMine(id) ? s.bag.find(one(id)) : K.list(s).find(i => i.id === one(id)) || null, mode = run => K.layout(run.choice), paper = (i, mine) => !!K.read && !mine && !!i && PP.readable(i.thing);
@@ -23,11 +23,11 @@ PP.exchange = K => {
     const t = item && things[item.thing], worn = t && t.slots ? t.slots.map(q => s.worn[q]).find(Boolean) || null : null, panel = { worn: mine && !t ? null : worn, compare: K.compare ? K.compare(ui.style) : 'columns', foot, note: item && item.worn ? 'worn' : '' };
     if (window) {
       const W = WINDOW; ui.panel(W.x, W.y, W.w, W.h); side(W.x + 24, 356, W.y + 24, 'LT', false, N.partner); side(W.x + 390, 306, W.y + 24, 'RT', true, 'Your bag'); ui.text(mine ? N.mine : N.theirs, W.x + 30, W.y + 108, { role: 'quiet' });
-      ui.slide('side', mine ? 1 : -1, () => ui.list(mine ? 'mine' : 'theirs', W.x + 24, W.y + 138, W.w - 72, W.h - 160, rows(mine ? 'mine' : 'theirs', mine ? s.bag.items : list, mine), { empty: mine ? 'Your bag is empty' : N.nothing })); ui.details({ x: W.x + W.w + 16, y: W.y, w: 520, h: 600 }, item, panel);
+      ui.slide('side', mine ? 1 : -1, () => ui.list(mine ? 'mine' : 'theirs', W.x + 24, W.y + 138, W.w - 72, W.h - 160, rows(mine ? 'mine' : 'theirs', mine ? s.bag.items : list, mine), { empty: mine ? 'Your bag is empty' : N.nothing })); ui.details({ x: W.x + W.w + 16, y: W.y, w: 520, h: W.h }, item, panel);
     } else {
       side(M.left, LIST, M.tabs.y, 'LT', false, N.partner); ui.text(N.title, PANEL.x + PANEL.w / 2, 82, { size: M.title, heavy: true, role: 'title', align: 'center', w: PANEL.w }); side(GRID, 610, M.tabs.y, 'RT', true, 'Your bag'); ui.text(N.theirs, M.left, 158, { role: 'quiet', w: LIST }); ui.text(N.mine, GRID, 158, { role: 'quiet', w: 610 });
-      ui.list('theirs', M.left, M.top, LIST, HIGH, rows('theirs', list, false), { empty: N.nothing }); ui.details({ ...PANEL, y: M.top, h: HIGH }, item, panel);
-      if (mode === 'lists') ui.list('mine', GRID, M.top, 590, HIGH, rows('mine', s.bag.items, true), { empty: 'Your bag is empty' });
+      ui.list('theirs', M.left, M.top, LIST, HIGH, rows('theirs', list, false), { empty: N.nothing, pitch: ROW }); ui.details({ ...PANEL, y: M.top, h: HIGH }, item, panel);
+      if (mode === 'lists') ui.list('mine', GRID, M.top, 590, HIGH, rows('mine', s.bag.items, true), { empty: 'Your bag is empty', pitch: ROW });
       else {
         ui.cells('mine', s.bag, GRID, { more: i => ({ off: !!K.why(s, i, true), marked: !mine && i.id === s.mine }) });
         const room = !mine && item && !K.why(s, item, false) && !t.stack && s.bag.room(item.thing); if (room) { const b = PP.cellBox(GRID, { thing: item.thing, x: room[0], y: room[1] }); ui.part('edge', b.x, b.y, b.w, b.h); ui.picture(item.thing, b.x + 4, b.y + 4, b.w - 8, b.h - 8, .32); }      // where it would lie
