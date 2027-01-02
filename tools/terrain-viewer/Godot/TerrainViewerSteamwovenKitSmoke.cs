@@ -725,8 +725,8 @@ public partial class ViewerToolsApp
                 for (var dy = -6.0; dy <= 6; dy += 0.5)
                     for (var dx = -6.0; dx <= 6; dx += 0.5)
                         require(KitLookCapture || Near(Pixel(view.WindowPointForSelfTest(x + dx, y + dy)), KitMap), $"[{tag}] the {name} writes no compass letter over the kit's frame at ({x + dx}, {y + dy})");
-            // ARC-UI-5204: the compass (not in the continent view) and the Travel button (the walkable map and the town map) are the kit's faces where the window shows them.
-            require(view._rings._shown.Contains(AreaWorldMapArtLayout.CompassArt) == view.Shown(AreaWorldMapArtButton.Compass) && view._rings._shown.Contains(AreaWorldMapArtLayout.TravelArt) == view.Shown(AreaWorldMapArtButton.Travel),
+            // ARC-UI-5204: the compass (in every view, ARC-UI-7120) and the Travel button (the walkable map and the town map) are the kit's faces where the window shows them.
+            require(view._rings._shown.Contains(AreaWorldMapArtLayout.CompassArt) && view._rings._shown.Contains(AreaWorldMapArtLayout.TravelArt) == view.Shown(AreaWorldMapArtButton.Travel),
                 $"[{tag}] the {name}'s compass and Travel buttons are the kit's faces where shown (the layer shows {string.Join(",", view._rings._shown)}, Travel shown {view.Shown(AreaWorldMapArtButton.Travel)})");
             require(view._faces._items.Select(item => item.Art).Order().SequenceEqual([AreaWorldMapArtLayout.ZoomArt, AreaWorldMapArtLayout.WholeArt]),
                 $"[{tag}] the {name}'s Zoom and Whole map buttons are the kit's faces (the layer shows {string.Join(",", view._faces._items.Select(item => item.Art))})");

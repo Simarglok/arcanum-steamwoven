@@ -300,6 +300,50 @@ func clip(_ text: String, _ limit: Int) -> String {
     text.count > limit ? String(text.prefix(limit - 1)) + "…" : text
 }
 
+// MARK: - the tasks (ARC-DEV-7088)
+
+/// The runs each task still needs, as tools/local_dev/task_runs.py wrote them into `tasks.json` of the queue folder. The app only shows
+/// the file and starts that script in the background; a menu that opens never waits for it.
+final class TaskList {
+    struct Line { let text: String; let tip: String }
+    let url: URL
+    let python: String
+    let roots: [String]  // checkouts to run the script from: the main one first, then the one that started the app
+    private var process: Process?
+    private var startedAt = Date.distantPast
+
+    init(url: URL, python: String, roots: [String]) {
+        self.url = url
+        self.python = python
+        self.roots = roots
+    }
+
+    func read() -> (header: String, lines: [Line])? {
+        guard let data = FileManager.default.contents(atPath: url.path),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              json["schema"] as? String == "arcanum-task-runs-v1", var header = json["header"] as? String,
+              let rows = json["lines"] as? [[String: String]] else { return nil }
+        let old = Date().timeIntervalSince1970 - ((json["at"] as? NSNumber)?.doubleValue ?? 0)
+        if old > 180 { header += "  (worked out \(age(old)) ago)" }
+        return (header, rows.map { Line(text: $0["text"] ?? "", tip: $0["tip"] ?? "") })
+    }
+
+    /// Start the script unless it is at work or was started less than `pause` seconds ago. Main thread only.
+    func refresh(pause: Double) {
+        if python.isEmpty || process?.isRunning == true || Date().timeIntervalSince(startedAt) < pause { return }
+        guard let root = roots.first(where: { FileManager.default.fileExists(atPath: $0 + "/tools/local_dev/task_runs.py") }) else { return }
+        startedAt = Date()
+        let next = Process()
+        next.executableURL = URL(fileURLWithPath: python)
+        next.arguments = ["-B", "-m", "tools.local_dev.task_runs", "refresh"]
+        next.currentDirectoryURL = URL(fileURLWithPath: root)
+        next.standardInput = FileHandle.nullDevice
+        next.standardOutput = FileHandle.nullDevice
+        next.standardError = FileHandle.nullDevice
+        if (try? next.run()) != nil { process = next }
+    }
+}
+
 // MARK: - what the runs cost (ARC-DEV-1344: CPU and RAM of each running run's process tree)
 
 /// One `ps` snapshot per sample: a run's tree is the processes of its command's process group (the queue starts every command
@@ -426,6 +470,7 @@ func machineLine() -> String {
 
 final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let queue: QueueFolder
+    let tasks: TaskList
     let idleMinutes: Double
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     let menu = NSMenu()
@@ -438,9 +483,12 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var sampledAt = Date.distantPast
     var machineItem: NSMenuItem?
     var rows: [Int: (NSMenuItem, Job)] = [:]  // the run rows of the menu on screen, by ticket number
+    var taskHeader: NSMenuItem?
+    var taskItems: [NSMenuItem] = []
 
-    init(queue: QueueFolder, idleMinutes: Double, openMenu: Bool) {
+    init(queue: QueueFolder, tasks: TaskList, idleMinutes: Double, openMenu: Bool) {
         self.queue = queue
+        self.tasks = tasks
         self.idleMinutes = idleMinutes
         self.openMenu = openMenu
     }
@@ -590,6 +638,7 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
             button.toolTip = "Arcanum launch queue: \(running.count) running, \(waiting.count) waiting" + (paused ? ", PAUSED" : "") + (playing != nil ? ", owner playing" + (playing?.auto == true ? " (game running)" : "") + " (no window run starts)" : "")
         }
 
+        tasks.refresh(pause: menuIsOpen || force ? 10 : 60)
         if !menuIsOpen && !force {  // a closed menu is built when it is opened (menuNeedsUpdate), not every second
             if jobs.isEmpty && !paused && playing == nil && idleMinutes > 0 {
                 if let since = emptySince, Date().timeIntervalSince(since) > idleMinutes * 60 { NSApp.terminate(nil) }
@@ -600,11 +649,14 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         // an open menu is only given new times while the same runs are in it: rebuilding it under the pointer flickers
         let positions = Dictionary(waiting.enumerated().map { ($1.seq, $0) }, uniquingKeysWith: { first, _ in first })
+        let listed = tasks.read()
         let before = signature
-        signature = jobs.map { "\($0.seq):\($0.startedAt != nil)" }.joined(separator: ",") + (paused ? "|paused" : "") + (playing != nil ? "|playing" : "") + "|lanes=\(lanes.map(String.init) ?? "-")|load=\(guardLimit.map { String($0) } ?? "-")"
+        signature = jobs.map { "\($0.seq):\($0.startedAt != nil)" }.joined(separator: ",") + (paused ? "|paused" : "") + (playing != nil ? "|playing" : "") + "|lanes=\(lanes.map(String.init) ?? "-")|load=\(guardLimit.map { String($0) } ?? "-")" + "|tasks=\(listed?.lines.count ?? -1)"
         if menuIsOpen && signature == before {
             for (seq, entry) in rows { entry.0.title = text(entry.1, position: positions[seq], now: now) }
             machineItem?.title = machineLine()
+            taskHeader?.title = listed?.header ?? ""
+            for (entry, line) in zip(taskItems, listed?.lines ?? []) { (entry.title, entry.toolTip) = (line.text, line.tip) }
             return
         }
         rows = [:]
@@ -642,6 +694,21 @@ final class Controller: NSObject, NSApplicationDelegate, NSMenuDelegate {
             for (index, job) in waiting.enumerated() { let entry = row(job, position: index, now: now); rows[job.seq] = (entry, job); menu.addItem(entry) }
         }
 
+        (taskHeader, taskItems) = (nil, [])
+        if let listed = listed {
+            menu.addItem(.separator())
+            let top = header(listed.header)
+            taskHeader = top
+            menu.addItem(top)
+            for line in listed.lines {
+                let entry = NSMenuItem(title: line.text, action: #selector(nothing), keyEquivalent: "")
+                entry.target = self
+                entry.toolTip = line.tip
+                taskItems.append(entry)
+                menu.addItem(entry)
+            }
+        }
+
         // leave by itself after a quiet while: nothing queued, not paused and the owner not playing (the next run starts it again)
         if jobs.isEmpty && !paused && playing == nil && idleMinutes > 0 {
             if let since = emptySince, Date().timeIntervalSince(since) > idleMinutes * 60 { NSApp.terminate(nil) }
@@ -666,6 +733,8 @@ var lockURL: URL? = nil
 var gameRoots: [String] = []  // ARC-DEV-2291: folders whose programs are the packaged game (the automatic playing mode)
 var idleMinutes = 15.0
 var openMenu = false
+var tasksPython = ""
+var tasksRoots: [String] = []
 var arguments = Array(CommandLine.arguments.dropFirst())
 while let flag = arguments.first {
     arguments.removeFirst()
@@ -674,6 +743,8 @@ while let flag = arguments.first {
     case "--lock": if let value = arguments.first { lockURL = URL(fileURLWithPath: value); arguments.removeFirst() }
     case "--idle-minutes": if let value = arguments.first, let minutes = Double(value) { idleMinutes = minutes; arguments.removeFirst() }
     case "--open-menu": openMenu = true
+    case "--tasks-python": if let value = arguments.first { tasksPython = value; arguments.removeFirst() }
+    case "--tasks-root": if let value = arguments.first { tasksRoots.append(value); arguments.removeFirst() }
     case "--game-root": if let value = arguments.first { gameRoots.append(value); arguments.removeFirst() }
     case "--set-lanes", "--set-max-load":  // the same writes as the menu's submenus, for the self-check: N|default, X|off
         let value = arguments.isEmpty ? "" : arguments.removeFirst()
@@ -699,7 +770,7 @@ while let flag = arguments.first {
     case "--set-playing", "--clear-playing":  // what the menu's playing item does (4 h limit), for scripts and the self-check
         exit(QueueFolder(url: queueURL).setPlaying(flag == "--set-playing") ? 0 : 1)
     default:
-        FileHandle.standardError.write("usage: ArcanumQueue [--queue-dir DIR] [--lock FILE] [--idle-minutes N (0: never)] [--open-menu] [--game-root DIR]... [--game-status] [--set-pause|--clear-pause] [--set-playing|--clear-playing] [--set-lanes N|default] [--set-max-load X|off]\n".data(using: .utf8)!)
+        FileHandle.standardError.write("usage: ArcanumQueue [--queue-dir DIR] [--lock FILE] [--idle-minutes N (0: never)] [--open-menu] [--game-root DIR]... [--tasks-python FILE --tasks-root DIR...] [--game-status] [--set-pause|--clear-pause] [--set-playing|--clear-playing] [--set-lanes N|default] [--set-max-load X|off]\n".data(using: .utf8)!)
         exit(2)
     }
 }
@@ -720,6 +791,7 @@ if !locked {
 
 let application = NSApplication.shared
 application.setActivationPolicy(.accessory)  // no Dock icon, no menu bar of its own
-let controller = Controller(queue: QueueFolder(url: queueURL), idleMinutes: idleMinutes, openMenu: openMenu)
+let controller = Controller(queue: QueueFolder(url: queueURL), tasks: TaskList(url: queueURL.appendingPathComponent("tasks.json"), python: tasksPython, roots: tasksRoots),
+                            idleMinutes: idleMinutes, openMenu: openMenu)
 application.delegate = controller
 application.run()

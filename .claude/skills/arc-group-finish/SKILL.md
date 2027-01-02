@@ -13,7 +13,8 @@ merge line first (`./arcanum merge-turn return`) and goes on at the first step b
 A task that merges alone: `arc-finish`.
 
 1. **Branch name.** `git branch --show-current` begins with `ARC-` or `arc-`, without a `Simarglok/` prefix: GitHub tests no other name.
-   Rename before the first push: `git branch -m ARC-TYPE-N-slug`.
+   Rename before the first push: `git branch -m ARC-TYPE-N-slug`. Then `./arcanum queue --with-group`, once: the queue's list of
+   tasks asks no full set of you (`--alone` takes it back when the task leaves the group and merges alone).
 2. **Checks.** Load the skill `arc-checks` (`.claude/skills/arc-checks/SKILL.md`) and do its sections "While you write" and
    "Before the review". Its "How to run" holds the hours of the night build and how to wait. What you leave out there, the
    joining worker finds in front of the whole group: run every data class and smoke stage that reads what you changed.
