@@ -1,4 +1,4 @@
-/* The scene `system`: the menu in play with the options, the saves, its questions and a name to type. Lines, pages, values, order and buttons are the game's of today (AreaMainMenu, AreaOptionTable, AreaSaveList, PadMenuPages); the game still draws the original's windows there, so 1, 3 and 5 are that handling in the look of the kit.
+/* The scene `system`: the menu in play with the options, the saves, its questions and a name to type. Lines, pages, values and buttons are the game's of today, and the order but for the quick save, which is first here (AreaMainMenu, AreaOptionTable, AreaSaveList, PadMenuPages); the game still draws the original's windows there, so 1, 3 and 5 are that handling in the look of the kit.
    New here: what a line leads to beside the menu (2), all values in sight with a word on what an option does (4), the saves as pictures (6), names that are ready to take (8). All saves are made up. */
 (() => {
 'use strict';
@@ -12,7 +12,9 @@ const T = {
   menuWide: 560, longest: 80,      // letters of a name
   loop: { length: 21000, parts: [[0, 'The menu'], [2600, 'The options'], [8000, 'The saves'], [11400, 'A name'], [15600, 'A question'], [18400, 'Back']], focus: { menu: [[300, 2500]], options: [[2700, 7800]], saves: [[8100, 11200]], names: [[11600, 15000]] } }
 };
-const MENU = [['save', 'Save Game', 'A new save, or over an old one.'], ['quick', 'Quick Save', 'Saves at once, in one step.'], ['load', 'Load Game', 'What was not saved is lost.'], ['options', 'Options', 'The game, the picture, the sound, the controls.'], ['quit', 'Quit', 'To the main menu. What was not saved is lost.'], ['continue', 'Continue', 'Back to the world, where the time stands still.']];
+// The quick save comes first (owner, 2027-01-02): Menu, then A, and the game is saved. With `tells` a line has a panel beside the menu (2); the others say enough by their name.
+const TELLS = ['quick', 'save', 'load'], FIRST = 'menu quick';
+const MENU = [['quick', 'Quick Save', 'Saves at once, in one step.'], ['save', 'Save Game', 'A new save, or over an old one.'], ['load', 'Load Game', 'What was not saved is lost.'], ['options', 'Options', 'The game, the picture, the sound, the controls.'], ['quit', 'Quit', 'To the main menu. What was not saved is lost.'], ['continue', 'Continue', 'Back to the world, where the time stands still.']];
 // The options of the game, page by page: name, values (a number: a slider up to it), the value at the beginning, what it does; the key in PP.options of one that another scene follows
 const OFF = ['Off', 'On'], O = (name, values, at, say, key) => ({ name, values, at, say, key }), PAGES = [
   ['Game', [O('Difficulty', ['Easy', 'Moderate', 'Hard'], 1, 'How hard foes strike and how much they bear.'), O('Violence Filter', OFF, 0, 'Less blood.'), O('Default Combat Mode', ['Real Time', 'Turn Based', 'Fast Turn Based'], 0, 'How a fight begins. It can be changed in the fight.'), O('Auto Attack', OFF, 1, 'The hero goes on striking until the foe is down.'), O('Auto Switch Weapons', OFF, 0, 'Takes the next weapon when one breaks or has no shots left.'), O('Always Run', OFF, 0, 'He runs without the stick at its end.'), O('Follower Skills', OFF, 1, 'A companion who is better at it picks the lock for you.'), O('Rules', ['Steamwoven', 'Original'], 0, 'Steamwoven mends what was broken in the original; Original keeps it as it was.')]],
@@ -33,9 +35,11 @@ const facts = v => [['Hero', `${HERO}, level ${v.level}`], ['Where', v.place], [
 function menu(ui, s) {
   const two = ui.style.menu === '2', L = MENU.filter(([id]) => s.from !== 'talk' || /options|quit|continue/.test(id)), h = 92 + L.length * 68 - 8 + 32 + 24 * (ui.size - 1), w = T.menuWide, x = two ? 96 : (M.width - w) / 2, y = two ? 190 : Math.round((1000 - h) / 2); const H2 = Math.max(h, 530 + 240 * (ui.size - 1)); ui.panel(x, y, w, two ? H2 : h); ui.whole(s.from === 'talk' ? 'Menu, in a talk' : 'Menu', two ? x + 30 : 960, y + 50, w - 60, { size: M.title, heavy: true, role: 'title', align: two ? 'left' : 'center' });
   L.forEach(([id, label], i) => ui.row('menu ' + id, x + 30, y + 92 + 24 * (ui.size - 1) + i * 68, w - 60, label, { center: !two, size: 26, list: 'menu' })); if (!two) return;
-  const id = (ui.level.focus || 'menu ' + L[0][0]).slice(5), e = MENU.find(q => q[0] === id) || L[0], last = s.saves[0], B = { x: x + w + 40, y, w: M.left + M.inner - x - w - 40, h: H2 };      // as high as the menu, whatever it tells
-
-  ui.story(B, (a, b, W) => { b = ui.heading(e[1], e[2], a, b, W); if (id === 'options') return ui.facts(a, b, W, PAGES.map(([name, q]) => [name, `${q.length} options`])); if (id === 'continue') return b; const v = last, H = 190 / (1 + .5 * (ui.size - 1)); if (!v) return ui.lines('There is no save yet.', a, b, W); shot(ui, v, a, b + 6, H * 1.78, H); let e2 = b + 6; const side = a + H * 1.78 + 26, wide = W - H * 1.78 - 26; e2 = ui.lines('The last save', side, e2, wide, { role: 'quiet' }); e2 = ui.lines(v.name, side, e2, wide, { size: 28, heavy: true, most: 3 }); return ui.facts(a, Math.max(b + 6 + H, e2) + 16, W, facts(v)); });
+  const id = (ui.level.focus || 'menu ' + L[0][0]).slice(5), now = L.some(q => q[0] === id) && TELLS.includes(id) ? id : null, B = { x: x + w + 40, y, w: M.left + M.inner - x - w - 40, h: H2 };      // as high as the menu, whatever it tells
+  // The panel comes and goes as the parts of a page do; the one that goes still tells what it told.
+  if (s.side !== now && !(s.side && now)) { if (s.side !== undefined) ui.run.changed('side'); s.gone = s.side; } s.side = now; const q = ui.since('side'), what = now || q < 1 && s.gone; if (!what) return; const e = MENU.find(k => k[0] === what), v = s.saves[0];
+  const draw = () => ui.story(B, (a, b, W) => { b = ui.heading(e[1], e[2], a, b, W); const H = 190 / (1 + .5 * (ui.size - 1)); if (!v) return ui.lines('There is no save yet.', a, b, W); shot(ui, v, a, b + 6, H * 1.78, H); let e2 = b + 6; const side = a + H * 1.78 + 26, wide = W - H * 1.78 - 26; e2 = ui.lines('The last save', side, e2, wide, { role: 'quiet' }); e2 = ui.lines(v.name, side, e2, wide, { size: 28, heavy: true, most: 3 }); return ui.facts(a, Math.max(b + 6 + H, e2) + 16, W, facts(v)); });
+  if (now) ui.slide('side', 1, draw); else ui.paint(c => { c.globalAlpha *= 1 - q; draw(); });
 }
 function options(ui, s) {
   const four = ui.style.options === '4', [, L] = PAGES[s.page]; ui.strip(PAGES.map(p => p[0]), s.page, 96, 'LB', 'RB', i => page(ui.run, s, i)); ui.text('Options', 960, 52, { size: M.title, heavy: true, role: 'title', align: 'center' });
@@ -71,11 +75,11 @@ function saves(ui, s) {
 }
 
 PP.page({
-  id: 'system', title: 'Menu, options, saves', numbers: T, pictures: { shared: ['world'] }, elements: [['menu', 'The menu'], ['options', 'Options'], ['saves', 'Saves'], ['names', 'Typing a name']], first: 'menu save',
+  id: 'system', title: 'Menu, options, saves', numbers: T, pictures: { shared: ['world'] }, elements: [['menu', 'The menu'], ['options', 'Options'], ['saves', 'Saves'], ['names', 'Typing a name']], first: FIRST,
   note: 'New against the game, which shows the original\u2019s windows here: what a line leads to (2), all values in sight and what an option does (4), the saves as pictures (6), names that are ready (8).',
-  steps: [[500, 'down'], [1000, 'down'], [1700, 'down'], [2600, 'A'], [3400, 'down'], [3900, 'right'], [4500, 'down'], [5000, 'right'], [5700, 'RB'], [6300, 'right'], [7000, 'RB'], [7500, 'B'], [7700, 'up'], [7800, 'up'], [7900, 'up'], [8000, 'A'], [9000, 'down'], [9300, 'left'], [9700, 'down'], [10300, 'up'], [10700, 'up'], [11000, 'up'], [11200, 'left'], [11400, 'Y'], [12300, 'A'], [12700, 'right'], [13100, 'A'], [13500, 'down'], [13900, 'A'], [14900, 'RT'], [15600, 'A'], [16200, 'X'], [17400, 'B'], [18400, 'B'], [19300, 'up'], [20000, 'up']],
+  steps: [[500, 'down'], [1000, 'down'], [1700, 'down'], [2600, 'A'], [3400, 'down'], [3900, 'right'], [4500, 'down'], [5000, 'right'], [5700, 'RB'], [6300, 'right'], [7000, 'RB'], [7500, 'B'], [7700, 'up'], [7800, 'up'], [8000, 'A'], [9000, 'down'], [9300, 'left'], [9700, 'down'], [10300, 'up'], [10700, 'up'], [11000, 'up'], [11200, 'left'], [11400, 'Y'], [12300, 'A'], [12700, 'right'], [13100, 'A'], [13500, 'down'], [13900, 'A'], [14900, 'RT'], [15600, 'A'], [16200, 'X'], [17400, 'B'], [18400, 'B'], [19300, 'up'], [20000, 'up']],
   begin: () => { let n = 0; return { at: 'menu', by: 1, page: 0, row: 0, from: null, word: null, typed: '', next: 8, values: PAGES.map(([, L]) => L.map(o => o.key ? PP.options[o.key] : o.at)), saves: SAVES.map(v => ({ ...v, id: ++n })) }; },
-  enter(run, word, s) { if (word && word.from) { s.from = word.from; s.word = word; run.top.focus = s.from === 'talk' ? 'menu options' : 'menu save'; } },
+  enter(run, word, s) { if (word && word.from) { s.from = word.from; s.word = word; run.top.focus = s.from === 'talk' ? 'menu options' : FIRST; } },
   draw(ui, s) {
     ui.layer('page', () => {
       ui.ground([930, 690, 1.2], s.at === 'menu' ? .55 : .8); if (s.at !== 'menu') ui.page(); ({ menu, options, save: saves, load: saves })[s.at](ui, s); if (!ui.run.is('page')) return; const id = ui.level.focus || '', v = picked(ui.run, s);
@@ -100,7 +104,7 @@ const short = q => q.length <= 36 ? q : q.slice(0, 33).trimEnd() + '...';      /
 const picked = (run, s) => { if (s.at !== 'save' && s.at !== 'load') return undefined; const id = (run.layers[0].focus || '').slice(6); return id === 'new' ? null : s.saves.find(v => String(v.id) === id); };
 const to = (run, s, at, focus) => { s.at = at; s.row = 0; run.top.focus = focus; run.top.from = null; run.lists = {}; run.top.opened = run.now; };
 const home = (run, s) => to(run, s, 'menu', 'menu ' + s.at), page = (run, s, i, by) => { s.by = by || (i > s.page ? 1 : -1); s.page = i; run.top.focus = 'option 0'; run.top.from = null; run.changed('page'); };
-const back = (run, s, say) => { if (s.from === 'talk' && run.go('talk', s.word)) return; run.leave(say ? { say } : undefined); }, away = (run, s, say) => { s.from = null; to(run, s, 'menu', 'menu save'); run.leave({ say }); };
+const back = (run, s, say) => { const talk = s.from === 'talk'; if (run.live) { s.from = null; to(run, s, 'menu', FIRST); } if (talk && run.go('talk', s.word)) return; run.leave(say ? { say } : undefined); }, away = (run, s, say) => { s.from = null; to(run, s, 'menu', FIRST); run.leave({ say }); };
 function change(run, s, i, by, again) { const o = PAGES[s.page][1][i], v = s.values[s.page][i], slider = typeof o.values === 'number'; if (again && !slider) return; s.values[s.page][i] = slider ? clamp(v + by, 0, o.values) : (v + by + o.values.length) % o.values.length; if (o.key && run.live) PP.options[o.key] = s.values[s.page][i]; }
 function write(run, s, text) { const name = text || `New Save ${String(s.next++).padStart(4, '0')}`; s.saves.splice(1, 0, { ...save(name, 6, PLACE, CLOCK, '2027-01-02 01:20', [930, 690, 0]), id: 100 + s.next + s.saves.length }); s.typed = ''; away(run, s, `Saved: ${name}`); }
 function choose(run, s, id) {

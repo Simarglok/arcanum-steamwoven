@@ -48,7 +48,7 @@ H.keep = (run, s, go) => { if (H.spent(s) < 1) { go(); return; } s.go = go; run.
 H.first = (run, s, what, act) => PP.ask(run, s, { title: H.spent(s) === 1 ? 'Keep the point you spent?' : `Keep the ${H.spent(s)} points you spent?`, text: `${what} is learned with a point that is not kept yet. Once it is kept it cannot be taken back.`, yes: 'Keep', no: 'Back', act: () => { s.kept = copy(s.v); run.changed('step'); act(); } });
 
 // Health and fatigue as the original reckons them (LifeRules.MaxHitPoints, MaxFatigue): four for a point spent here, two for one of Strength or Constitution, one for one of Willpower. What he has lost stays lost when the most grows.
-const LOST = [16, 9]; H.pools = ['Health', 'Fatigue']; H.feeds = [[0, 5], [1, 5]];
+const LOST = ['health', 'fatigue'].map(k => PP.hero[k].most - PP.hero[k].now); H.pools = ['Health', 'Fatigue']; H.feeds = [[0, 5], [1, 5]];
 const pool = H.pool = (s, i, v = s.v) => { const most = 4 * v.pool[i] + 2 * (now(s, H.feeds[i][0], v) + LEVEL) + now(s, 5, v) + 4; return { now: most - LOST[i], most, words: `${most - LOST[i]}/${most}` }; };
 // What one step more would change, in rows of now and then. Of an attribute that is told beside it.
 H.after = (s, kind, i) => { const n = s.v[kind][i]; if (kind === 'pool') { const m = pool(s, i).most; return [[H.pools[i], `${m}`, `${m + 4}`]]; } return kind === 'skill' ? [['Level', `${4 * n}`, `${4 * n + 4}`]] : [[kind === 'craft' ? 'Degree' : 'Spells', `${n}`, `${n + 1}`]]; };

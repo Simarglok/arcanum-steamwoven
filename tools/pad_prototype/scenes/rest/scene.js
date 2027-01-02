@@ -9,7 +9,7 @@ const T = {
   hour: 260, panel: { x: 836, y: 198, w: 988 }, dial: { x: 400, y: 550, r: 270 },
   loop: { length: 12000, parts: [[0, 'Choosing'], [2600, 'Eight hours'], [6400, 'Four hours'], [8500, 'B stops it'], [10400, 'The way back']], focus: { choice: [[0, 2400]], passing: [[2900, 4300]] } }
 };
-const LENGTHS = [['1 hour', 1], ['2 hours', 2], ['4 hours', 4], ['8 hours', 8], ['24 hours', 24], ['Until morning, 7:00', 'morning'], ['Until evening, 20:00', 'evening'], ['Until healed', 'healed']], MAX = { health: 30, fatigue: 36 };
+const LENGTHS = [['1 hour', 1], ['2 hours', 2], ['4 hours', 4], ['8 hours', 8], ['24 hours', 24], ['Until morning, 7:00', 'morning'], ['Until evening, 20:00', 'evening'], ['Until healed', 'healed']], MAX = { health: PP.hero.health.most, fatigue: PP.hero.fatigue.most };
 const hours = (s, code) => code === 'morning' || code === 'evening' ? ((code === 'morning' ? 7 : 20) - Math.floor(s.time) % 24 + 23) % 24 + 1 : code === 'healed' ? null : code;
 const clock = t => { const day = 5 + Math.floor(t / 24), h = Math.floor(t) % 24, m = Math.round(t % 1 * 60); return `March ${day}, 1885 ${h % 12 || 12}:${String(m).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`; }, short = t => clock(t).split(' ').pop();
 const note = where => ({ ground: 'You rest on the ground.', bed: 'In a bed wounds and fatigue heal twice as fast as on the ground.', town: 'Here you can only wait. That heals no wounds of yours or your companions.' })[where];
@@ -18,7 +18,7 @@ PP.page({
   id: 'rest', title: 'Rest', tab: true, numbers: T, elements: [['choice', 'The choice'], ['passing', 'While it passes']], situations: { ground: 'On the ground', bed: 'In a bed', town: 'In a town, only waiting' }, formerly: { 5: 'ground', 6: 'bed', 7: 'town' }, first: 'length 3',
   note: 'New against the game: the clock with the hour each length ends (2), and the clock that runs, with health and fatigue (4). 5 to 7 are no looks but the three places of the game.',
   steps: [[700, 'down'], [1500, 'up'], [2700, 'A'], [6400, 'left'], [7000, 'up'], [7800, 'A'], [8500, 'B'], [10600, 'B']],
-  begin: () => ({ time: 15 + 14 / 60, health: 22, fatigue: 31, where: 'ground', rest: null, span: [0, 8] }),
+  begin: () => ({ time: 15 + 14 / 60, health: PP.hero.health.now, fatigue: PP.hero.fatigue.now, where: 'ground', rest: null, span: [0, 8] }),
   enter(run, w, s) { s.rest = null; },
   draw(ui, s) {
     s.where = ui.style.situation; const wait = s.where === 'town', verb = wait ? 'wait' : 'rest', L = LENGTHS.slice(0, wait ? 7 : 8), V = ui.style.choice;

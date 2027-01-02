@@ -135,6 +135,9 @@ The looks of the same day, after the owner had chosen ([words](https://github.co
 
 - **No frame is dashed any more.** What cannot be used now has its frame at half the strength; in focus the plate inside is dull; what is empty is a hollow. These are the kit's own parts (`grey`, `hollow`, `focus.off`, `focus.taken`, the two of an answer), told in [look.md](look.md#parts-for-every-element), so the game takes them over. Here alone: pictures with little colour (`PP.pale`), the lock (`Ui.lock`), the reason of a row in the ink `quiet`.
 
+- **The menu in play** has the order Quick Save, Save Game, Load Game, Options, Quit, Continue, in both variants, and opens on the first line: Menu, then A saves. In "With what a line leads to" only the first three have the panel at the right; it comes and goes as the parts of a page do, and the menu does not move. Quit still asks and says that what was not saved is lost.
+- **The hero's health and fatigue** are the same in every scene: `PadPrototype.hero` in `library/colours.js`, those the character reckons by the game's rules.
+
 #### The active spells
 
 Owner, 2027-01-02: the places for spells that are kept up have to be seen in play, at least those that are open and those in use, for they cost fatigue all the time; one must reach them fast, to read and to end them. In `play` and in the fight, from the same code; not in the game yet, whose HUD writes "Kept up: ..." at the right above.
