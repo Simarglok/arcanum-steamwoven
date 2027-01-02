@@ -25,7 +25,7 @@ K.texts = {
 };
 K.titled = t => titled(t);
 const caps = K.caps = t => t.length > 2 && t === t.toUpperCase() && /[A-Z]/.test(t);
-const ROMAN = /^(?=[IVXLC])(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/, titled = t => t.replace(/[^\s-]+/g, w => ROMAN.test(w.replace(/[^A-Z]/g, '')) ? w : w.toLowerCase().replace(/[a-z\u00e0-\u00ff]/, c => c.toUpperCase()));      // black letters are never set in capitals alone
+const ROMAN = /^(?=[IVXLC])(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/, titled = t => t.replace(/[^\s-]+/g, w => ROMAN.test(w.replace(/[^A-Z]/g, '')) ? w : w.toLowerCase().replace(/[a-z\u00e0-\u00ff]/, (c, i, all) => /\d/.test(all.slice(0, i)) ? c : c.toUpperCase()));      // black letters are never set in capitals alone
 // How far the lines of a writing stand apart. F: its letters, { body, head } by their names in PP.faces; without them those of the interface, a heading heavy.
 K.lead = (ui, size, F = {}) => ui.line(size) * (F.body && PP.faces[F.body].lead || 1);
 // The text in lines of the width w; a heading stands in the middle.

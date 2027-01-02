@@ -9,8 +9,9 @@ public readonly record struct PadColour(byte R, byte G, byte B, byte A = 255);
 /// points down, the picture of a thing by its name in <see cref="PadMark.Text"/>, as large as its box allows, in its own proportions and tinted by the colour,
 /// a ring that lies on the ground and is open at the back, where the thing it goes around stands, a part of the ground: the rhomb that touches the middle of each side of its box, filled or as a line,
 /// a part of the original's map, a line from the corner of the box to the opposite one (its sizes may be negative), many cells of the ground around the one in the box as one shape,
-/// and a part of the kit (<see cref="PadMark.Part"/>) over its box, or over the whole view where the box is empty, tinted by any colour but white.</summary>
-public enum PadMarkKind { Cover, Fill, Frame, Text, Sign, Tail, Picture, Ring, Ground, GroundLine, Land, Line, Part }
+/// a part of the kit (<see cref="PadMark.Part"/>) over its box, or over the whole view where the box is empty, tinted by any colour but white,
+/// a box whose colour goes over into <see cref="PadMark.Edge"/>, from the left to the right or, turned, down, and a writing with its open page (<see cref="PadMark.Sheet"/>), whose words have the colour.</summary>
+public enum PadMarkKind { Cover, Fill, Frame, Text, Sign, Tail, Picture, Ring, Ground, GroundLine, Land, Line, Part, Grade, Sheet }
 
 /// <summary>One thing the canvas draws, in units of 1920 × 1080.</summary>
 /// <param name="Size">Of a text and a sign the height of the letters from the top of a tall one to the bottom of a hanging one; of a frame, a ring and a line on the ground the width of its line.</param>
@@ -39,6 +40,10 @@ public sealed record PadMark(PadMarkKind Kind, PadBox Box, PadColour Colour, dou
     public double Strength { get; init; } = 1;
     /// <summary>The light lower edge of letters cut into metal.</summary>
     public PadColour? Edge { get; init; }
+    /// <summary>The letters of a text that belongs to a writing.</summary>
+    public PadLetter Letter { get; init; }
+    /// <summary>The writing, for a <see cref="PadMarkKind.Sheet"/>.</summary>
+    public PadSheet? Sheet { get; init; }
 }
 
 /// <summary>How wide a text is in units of 1920 × 1080, by the font that draws it.</summary>
@@ -164,6 +169,7 @@ public static class PadPicture
             marks.Add(new(PadMarkKind.Fill, element.Thumb, Dim));
             return;
         }
+        if (element.Kind == PadElementKind.Sheet) { Sheet(marks, element.Sheet!, kit); return; }
         if (element.Kind == PadElementKind.Gauge)
         {
             if (PadDress.Gauge(marks, kit, element)) return;
@@ -237,6 +243,7 @@ public static class PadPicture
             marks.Add(new(PadMarkKind.GroundLine, box, kit?.Mark("ring", Light) ?? Light, GroundLine));
             return;
         }
+        if (element.Role == PadPaper.JournalRole && PadPaper.Journal(marks, kit, box, element.Part)) return;
         var on = focus && top;
         if (element.Kind == PadElementKind.Thing) { Thing(marks, element, focus, on, measure, kit); return; }
         // The frame of the focus lies on a dark ground of its own, so it stands out from a light world as well.
@@ -248,7 +255,7 @@ public static class PadPicture
         if (!dressed && (plated || element.Kind == PadElementKind.Panel))
         {
             marks.Add(new(PadMarkKind.Fill, box, on ? element.Grey ? Off : Light : Plate));
-            if (element.Part > 0) marks.Add(new(PadMarkKind.Fill, box with { Width = box.Width * element.Part }, on ? Off : OffDark));
+            if (element.Part > 0 && element.Role != PadPaper.JournalRole) marks.Add(new(PadMarkKind.Fill, box with { Width = box.Width * element.Part }, on ? Off : OffDark));
             // What cannot act now has a weak frame, and in focus a dull plate.
             marks.Add(new(PadMarkKind.Frame, box, on ? element.Grey ? Off : Light : focus || element.Marked ? Light : element.Grey ? Line : Border, 2));
         }
@@ -313,6 +320,17 @@ public static class PadPicture
             marks.Add(new(kind, at, Dark, line + 4, Radius: radius));
             marks.Add(new(kind, at, kit?.Mark("ring", Light) ?? Light, line, Radius: radius));
         }
+    }
+
+    // Without the parts of the kit the words stand on a plain plate.
+    private static void Sheet(List<PadMark> marks, PadSheet sheet, PadKit? kit)
+    {
+        var (writing, box) = (sheet.Writing, sheet.Writing.Box);
+        if (writing.Picture is { } picture) { marks.Add(new(PadMarkKind.Picture, box, White, Text: picture)); return; }
+        if (PadPaper.Dresses(kit)) { marks.Add(new(PadMarkKind.Sheet, box, kit!.Ink(writing.Kind == PadWritingKind.Plaque ? "text" : "ink")) { Sheet = sheet }); return; }
+        marks.Add(new(PadMarkKind.Fill, box, Plate));
+        marks.Add(new(PadMarkKind.Frame, box, Border, 2));
+        marks.AddRange(sheet.Open.Select(mark => mark with { Colour = Light }));
     }
 
     // The picture as large as the slot, and the sign over the corner of the slot on a ground of its own, so that it is read over any picture and hides little of it. Without a picture the sign stands in the middle of its place.

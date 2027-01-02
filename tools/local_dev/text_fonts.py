@@ -16,8 +16,8 @@ try:
 except ImportError:  # run as a script
     import pad_kit  # type: ignore[no-redef]
 
-# Each row: the folder under assets/fonts, the font's file and its packaged name (the viewer's AreaHdTextFontSpec and AreaHdFontPlaces
-# name the same three; a unit test compares them).
+# Each row: the folder under assets/fonts, the font's file and its packaged name (the viewer's AreaHdTextFontSpec, AreaHdFontPlaces
+# and PadLetters name the same three; a unit test compares them).
 TEXT_FONTS = (
     ("alegreya", "Alegreya[wght].ttf", "alegreya-wght.bin"),
     ("cantora", "CantoraOne-Regular.ttf", "cantora-regular.bin"),
@@ -44,6 +44,15 @@ TEXT_FONTS = (
     ("milonga", "Milonga-Regular.ttf", "milonga-regular.bin"),
     ("modernantiqua", "ModernAntiqua-Regular.ttf", "modernantiqua-regular.bin"),
     ("unifrakturcook", "UnifrakturCook-Bold.ttf", "unifrakturcook-bold.bin"),
+    # ARC-GPAD-7122: the letters of the writings on the gamepad's page for reading (the viewer's PadLetters; docs/ui/console-interface/writing-fonts.md).
+    ("anton", "Anton-Regular.ttf", "anton-regular.bin"),
+    ("besley", "Besley[wght].ttf", "besley-wght.bin"),
+    ("courierprime", "CourierPrime-Regular.ttf", "courierprime-regular.bin"),
+    ("gelasio", "Gelasio[wght].ttf", "gelasio-wght.bin"),
+    ("leaguegothic", "LeagueGothic[wdth].ttf", "leaguegothic-wdth.bin"),
+    ("manufacturingconsent", "ManufacturingConsent-Regular.ttf", "manufacturingconsent-regular.bin"),
+    ("marckscript", "MarckScript-Regular.ttf", "marckscript-regular.bin"),
+    ("smythe", "Smythe-Regular.ttf", "smythe-regular.bin"),
 )
 ROOT = Path("assets/fonts")
 TARGET = "hd-text"

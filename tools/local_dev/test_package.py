@@ -814,7 +814,9 @@ class PackageTests(unittest.TestCase):
             for file, digest in ((name, candidate["sha256"]), ("OFL.txt", candidate["license_sha256"])):
                 self.assertEqual(hashlib.sha256((folder / file).read_bytes()).hexdigest(), digest, candidate["id"])
                 self.assertIn(f"| `{file}` | `{digest}` |", readme, candidate["id"])
-        self.assertEqual(sorted(folders.values()), ["alegreya", "gentium", "grenze", "yrsa"])  # the general text's own
+        self.assertEqual(sorted(folders.values()), sorted([
+            "alegreya", "gentium", "grenze", "yrsa",  # the general text's own
+            "anton", "besley", "courierprime", "gelasio", "leaguegothic", "manufacturingconsent", "marckscript", "smythe"]))  # the writings of the gamepad
 
     def test_a_commit_without_the_font_folder_places_nothing(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
@@ -882,6 +884,7 @@ class PackageTests(unittest.TestCase):
         import re
         rows = re.findall(r'new\(HdTextFontChoice\.\w+, "(\w+)", "([^"]+)", "([^"]+)"', spec)
         places = (package.ROOT / "src/Arcanum.Presentation/AreaHdFontPlaces.cs").read_text()
+        places += (package.ROOT / "src/Arcanum.Presentation/Pad/PadLetters.cs").read_text()
         rows += re.findall(r'AreaHdFontFile \w+ \{ get; \} = new\("(\w+)", "([^"]+)", "([^"]+)"', places)  # ARC-UI-6533: the fonts of the interface's places
         self.assertEqual(sorted(set(rows)), sorted(package.TEXT_FONTS))  # Cantora One is in both lists
 

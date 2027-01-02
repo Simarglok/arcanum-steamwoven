@@ -284,7 +284,7 @@ public sealed class PadLogbookPageTests
             return The(page, "open text").TextSize;
         }
         Assert.AreEqual(28, Size(500));
-        Assert.AreEqual(26, Size(1050));
+        Assert.AreEqual(26, Size(840));
         Assert.AreEqual(24, Size(9000));
         Assert.IsEmpty(PadLayerCheck.Faults(page));
     }

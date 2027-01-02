@@ -14,7 +14,7 @@ namespace Arcanum.TerrainViewer;
 public partial class ViewerToolsApp
 {
     // Reading in both rule modes with HD on and off: a book and a newspaper of the bag by the use of the bag, a picture and a book of a script; the sheet, the original's picture, the way back.
-    private async Task PadReadingAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<bool> drawn)
+    private async Task PadReadingAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<bool> drawn, Action<double> pass)
     {
         var (session, settings) = (_areaSession!, _gameSettings);
         var rules = session.Rules.Mode;
@@ -51,9 +51,10 @@ public partial class ViewerToolsApp
                     for (long until = 0; !ReadingOpen && SmokeWaiting(ref until);) await frames(1);
                     await frames(2);
                     RequirePadSheet(look, require, drawn);
-                    var (name, title) = (_inventoryHost!.ItemName(session, item, _hoverNames?.Catalog), _pad.Layers.Top.Elements().SingleOrDefault(element => element.Id == "title")?.Text ?? string.Empty);
-                    require(title == (name.StartsWith('[') ? string.Empty : name), $"{look}: the sheet has the name of the thing, not a label: '{title}' '{name}'");
-                    if (item == book) await PadBookAsync(look, require, frames, press, mouse, drawn);
+                    var (name, title) = (_inventoryHost!.ItemName(session, item, _hoverNames?.Catalog), string.Join(' ', PadSheetShown()!.Open.Where(mark => mark.Letter == PadLetter.Name).Select(mark => mark.Text)));
+                    require(title == (item != book || name.StartsWith('[') ? string.Empty : name), $"{look}: a book has the name of the thing, not a label, and a note has none: '{title}' '{name}'");
+                    require(PadSheetShown()!.Writing.Kind == (item == book ? PadWritingKind.Book : PadWritingKind.Note), $"{look}: it has the build of its kind");
+                    if (item == book) await PadBookAsync(look, require, frames, press, mouse, drawn, pass);
                     await press(leave);
                     require(!ReadingOpen && PadPageShown() == PadTab.Inventory && InventoryOpen, $"{look}: {leave} leads back to the bag: {StackText()} '{_pad.Layers.Notice?.Invoke()}'");
                     require(drawn() && _pad.Layers.Top is PadBagPage && _pad.Layers.Focus == place, $"{look}: and to the same thing in it: {_pad.Layers.Focus}");
@@ -97,18 +98,25 @@ public partial class ViewerToolsApp
     private void RequirePadSheet(string look, Action<bool, string> require, Func<bool> drawn)
     {
         var elements = _pad.Layers.Top.Elements();
-        require(ReadingOpen && drawn() && _pad.Layers.Top is PadReadingPage { ShowsPicture: false } && elements.Any(element => element.Kind == PadElementKind.Reading) && PromptStripForSelfTest.Length == 0, $"{look}: the sheet is drawn: {StackText()}");
+        require(ReadingOpen && drawn() && _pad.Layers.Top is PadReadingPage { ShowsPicture: false } && PadSheetLines().Length > 0 && _pad.Canvas!.Marks.Any(mark => mark.Kind == PadMarkKind.Sheet) && PromptStripForSelfTest.Length == 0, $"{look}: the sheet is drawn: {StackText()}");
         require(_readingPanel is { StandsBack: true, RoundViewShown: false, KitPaperArt: null } panel && panel.ArtView.Modulate.A == 0, $"{look}: the original's window stands back");
-        require(elements.Where(element => element.Text.Length > 0).All(element => element.TextSize >= 26) && !_pad.Canvas!.Marks.Any(mark => mark.Text.EndsWith('…')), $"{look}: every text has 26 units and nothing is cut");
-        require(elements.Where(element => element.Kind is PadElementKind.Reading or PadElementKind.Title).All(element => _pad.Canvas!.Writes(element.Text + element.Detail)), $"{look}: the font writes every letter");
+        require(elements.All(element => element.Text.Length == 0 || element.TextSize >= 26) && !PadSheetLines().Any(line => line.EndsWith('…')), $"{look}: nothing is cut");
+        require(PadSheetLines().All(line => _pad.Canvas!.Writes(line)), $"{look}: the font behind those of the writings has every letter");
     }
 
     // The longest book: page on, the picture and its own pages, the mouse over it, back to the sheet where it was left.
-    private async Task PadBookAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<bool> drawn)
+    private async Task PadBookAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<bool> drawn, Action<double> pass)
     {
         var (panel, first) = (_readingPanel!, PadSheetLines());
         await PadTriggerAsync(JoyAxis.TriggerRight, frames);
         var second = PadSheetLines();
+        // Its time: what the pages take to be made ready and laid, each frame until the page lies.
+        var (sheets, most, count) = (_pad.Canvas!.Sheets, 0d, 0);
+        // frames: the turn by the clock of the test, 60 in a second, and some more
+        for (; count < 60 && PadSheetShown() is { Moves: true }; count++) { pass(1 / 60d); await frames(1); most = Math.Max(most, sheets.Milliseconds); }
+        GD.Print($"ARC-GPAD-7122 page turned frames={count} most={most:0.00} ms pages={sheets.Pages}");
+        require(count > 0 && !PadSheetShown()!.Moves, $"{look}: the page goes over and comes to lie");
+        require(most <= 4, $"{look}: a frame of the turn takes {most:0.00} ms, at most 4");
         require(second.Length > 0 && !second.SequenceEqual(first), $"{look}: RT turns the sheet");
         await press(JoyButton.X); await frames(1);
         require(drawn() && _pad.Layers.Top is PadReadingPage { ShowsPicture: true } && !panel.StandsBack && panel.ArtView is { Visible: true, Modulate.A: 1 }, $"{look}: X shows the original's picture");
@@ -126,7 +134,9 @@ public partial class ViewerToolsApp
         RequirePadSheet(look, require, drawn);
     }
 
-    private string[] PadSheetLines() => [.. _pad.Layers.Top.Elements().Where(element => element.Kind == PadElementKind.Reading).Select(element => element.Text)];
+    private string[] PadSheetLines() => [.. PadSheetShown()?.Open.Where(mark => mark.Kind == PadMarkKind.Text && mark.Letter is not (PadLetter.Interface or PadLetter.Name)).Select(mark => mark.Text) ?? []];
+
+    private PadSheet? PadSheetShown() => _pad.Layers.Top.Elements().SingleOrDefault(element => element.Kind == PadElementKind.Sheet)?.Sheet;
 
     // A quick slot reads with no window open, so the world comes after it and not the bag.
     private async Task PadSlotReadingAsync(string look, string item, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<bool> drawn)
@@ -154,12 +164,14 @@ public partial class ViewerToolsApp
         var paper = Enumerable.Range(10, 290).Select(line => _areaSession!.QueryWrittenDocument(new((int)WrittenSubtype.Newspaper, line * 10), texts)).First(document => document is { Readable: true, Body.Count: 2 or 3 });
         OpenReading(paper, "pad", replaceWindows: true); await frames(2);
         RequirePadSheet(look, require, drawn);
-        require(_pad.Layers.Top.Elements().Any(element => element.Id == "title" && element.Text.Length > 0), $"{look}: the newspaper has its name");
+        require(PadSheetShown() is { Writing.Kind: PadWritingKind.Newspaper } news && news.Open.Any(mark => mark.Letter == PadLetter.Masthead), $"{look}: the newspaper has its name");
         require(_readingPanel!.ArtView.Fillers > 0, $"{look}: the columns have room for fillers: {_readingPanel.ArtView.Fillers}");
         await press(JoyButton.A);
         require(PadWorldShown(), $"{look}: after what a script opened comes the world: {StackText()}");
         OpenReading(_areaSession!.QueryWrittenDocument(new((int)WrittenSubtype.Picture, UnsheetedPictureArt), texts), "pad", replaceWindows: true); await frames(2);
-        require(ReadingOpen && drawn() && _pad.Layers.Top.Elements().Count == 0 && !_readingPanel.StandsBack && !_pad.Canvas!.Marks.Any(mark => mark.Text is "Text" or "Picture"), $"{look}: a picture is shown as it is");
+        require(ReadingOpen && drawn() && PadSheetShown()?.Writing.Picture is { } picture && _pad.Canvas!.Picture(picture) is not null && _readingPanel.StandsBack, $"{look}: a picture is shown alone, as large as it goes");
+        await press(JoyButton.X); await frames(1);
+        require(_pad.Layers.Top is PadReadingPage { ShowsPicture: true } && !_readingPanel.StandsBack, $"{look}: X shows the original's window of it");
         await press(JoyButton.B);
         require(PadWorldShown(), $"{look}: B closes it: {StackText()}");
     }

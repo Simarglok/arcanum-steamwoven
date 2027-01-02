@@ -98,6 +98,8 @@ internal static class PadDress
     public static (PadColour Ink, PadColour Second) Inks(PadKit kit, PadElement element, bool on)
     {
         var (grey, own) = (element.Grey, element.Ink is { } chosen ? kit.Of(chosen) : (PadColour?)null);
+        // Words that should stand on paper stand on a plain plate where the kit has none.
+        if (element.Role == PadPaper.InkRole && !PadPaper.Dresses(kit)) return (own ?? PadPicture.Light, own ?? PadPicture.Light);
         if (element.Role is { } role) { var told = kit.Ink(role + (on ? ".focus" : "") + (grey ? ".grey" : "")); return (told, told); }
         if (element.Strip is not null && !grey) { var name = kit.Ink(element.Marked ? "tab.marked" : "tab"); return (name, name); }
         if (on) { var held = kit.Ink(grey ? "focus.off" : "focus"); return (held, held); }

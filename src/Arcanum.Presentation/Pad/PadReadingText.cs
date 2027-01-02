@@ -5,55 +5,71 @@ using Arcanum.World;
 
 namespace Arcanum.Presentation.Pad;
 
-/// <summary>One paragraph of a document on the plain sheet. An empty text is a free line.</summary>
+/// <summary>The builds of a writing. Each is that of its window in the original; only a book has a spine.</summary>
+public enum PadWritingKind { Book, Note, Newspaper, OldNewspaper, Telegram, Picture, Plaque }
+
+/// <summary>One paragraph of a writing. An empty text is a free line.</summary>
 /// <param name="Picture">A drawing stands here in the original's picture.</param>
-public sealed record PadReadingPart(string Text, bool Centred = false, bool Heavy = false, bool Picture = false);
+public sealed record PadReadingPart(string Text, bool Centred = false, PadLetter Letter = PadLetter.Interface, bool Picture = false)
+{
+    /// <summary>A heading stays with what follows it. A longer centred text is a verse or an inscription.</summary>
+    public bool Heads => Centred && !Picture && Text.Length is > 0 and <= 60;
+}
 
 /// <summary>
-/// A document as plain text: every word of it in its order, without the place it has in the original's picture. What only draws there goes: the letters of an art font whose signs are
+/// A document as text: every word of it in its order and its letters, without the place it has in the original's picture. What only draws there goes: the letters of an art font whose signs are
 /// drawings, the ornaments around a heading, rows of empty lines.
 /// </summary>
-/// <param name="Heading">The name the document gives itself, such as a newspaper's; empty when it has none.</param>
-public sealed record PadReadingText(string Heading, IReadOnlyList<PadReadingPart> Parts)
+/// <param name="Header">What is printed on the sheet, in the original's order: the form of a telegram, the head of a newspaper. Empty for the other kinds.</param>
+/// <param name="Headline">The first news of a newspaper, over its first two columns.</param>
+public sealed record PadReadingText(PadWritingKind Kind, IReadOnlyList<string> Header, IReadOnlyList<PadReadingPart> Headline, IReadOnlyList<PadReadingPart> Parts)
 {
     /// <summary>The fonts whose signs are drawings: those of the books and of the newspaper.</summary>
     public const int BookDrawings = 744, NewsDrawings = 488;
     public const string DrawingHere = "(a drawing)";
-    // A longer centred text is a verse or an inscription, not a heading.
-    private const int LongestHeading = 60;
-    // The form of a telegram: the office and the service, which head it. The rest is small print.
-    private const int Office = 5, Service = 6;
     private static readonly PadReadingPart Free = new(string.Empty);
 
-    public static PadReadingText Empty { get; } = new(string.Empty, []);
+    public static PadReadingText Empty { get; } = new(PadWritingKind.Note, [], [], []);
+
+    /// <summary>The build of a document; a schematic never opens the window.</summary>
+    public static PadWritingKind KindOf(AreaReadingArtDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        return document.Subtype switch
+        {
+            WrittenSubtype.Book => PadWritingKind.Book, WrittenSubtype.Newspaper => document.Alternate ? PadWritingKind.OldNewspaper : PadWritingKind.Newspaper, WrittenSubtype.Telegram => PadWritingKind.Telegram,
+            WrittenSubtype.Picture => PadWritingKind.Picture, WrittenSubtype.Plaque => PadWritingKind.Plaque, _ => PadWritingKind.Note,
+        };
+    }
 
     /// <param name="fillers">How many of a newspaper's filler messages the original's picture has room for.</param>
     public static PadReadingText Of(AreaReadingArtDocument document, int fillers)
     {
-        ArgumentNullException.ThrowIfNull(document);
+        var kind = KindOf(document);
         string[] header = [.. document.Header.Select(line => Decode(line.Text).Trim(' ', '[', ']', '\n', '\t'))];
-        return document.Subtype switch
+        return kind switch
         {
-            WrittenSubtype.Note => new(string.Empty, Tidy(Lines(Decode(document.Joined)))),
-            WrittenSubtype.Telegram => new(string.Join(' ', header.Where((line, i) => i is Office or Service && line.Length > 0)),
-                Tidy([.. Lines(Decode(document.Joined)), Free, .. header.Where((line, i) => i is not (Office or Service) && line.Length > 0).Select(line => new PadReadingPart(line))])),
-            WrittenSubtype.Newspaper => new(header.ElementAtOrDefault(1) ?? string.Empty,
-                Tidy([new(string.Join(" · ", header.Where((line, i) => i != 1 && line.Length > 0).Distinct()), Centred: true), Free, .. document.Body.Concat(document.Fillers.Take(fillers)).SelectMany(NewsParts)])),
-            WrittenSubtype.Picture => Empty,
-            _ => new(string.Empty, Tidy(document.Body.SelectMany(message => Told(message, message.Text)))),
+            PadWritingKind.Note => new(kind, [], [], Tidy(Lines(Decode(document.Joined), PadLetter.Hand))),
+            PadWritingKind.Telegram => new(kind, header, [], Tidy(Lines(Decode(document.Joined), PadLetter.Wire))),
+            PadWritingKind.Newspaper or PadWritingKind.OldNewspaper => new(kind, header, Tidy(document.Body.Take(1).SelectMany(message => NewsParts(message, PadLetter.Headline))),
+                Tidy([.. document.Body.Skip(1).Concat(document.Fillers.Take(fillers)).SelectMany(message => NewsParts(message, PadLetter.News))])),
+            PadWritingKind.Picture => Empty with { Kind = kind },
+            PadWritingKind.Plaque => new(kind, [], [], Tidy(document.Body.SelectMany(message => Told(message with { Centred = true }, message.Text, PadLetter.Stone)))),
+            _ => new(kind, [], [], Tidy(document.Body.SelectMany(message => Told(message, message.Text, PadLetter.Book)))),
         };
     }
 
     // A heading of the newspaper stands between two lines, which its font has for the underscore; a free line parts the news.
-    private static IEnumerable<PadReadingPart> NewsParts(AreaReadingMessage message) => message.Centred ? Told(message, message.Text.Trim(' ', '_', '\n')).Prepend(Free) : Told(message, message.Text);
+    private static IEnumerable<PadReadingPart> NewsParts(AreaReadingMessage message, PadLetter usual) => Told(message, message.Centred ? message.Text.Trim(' ', '_', '\n') : message.Text, usual).Prepend(Free);
 
-    private static IEnumerable<PadReadingPart> Told(AreaReadingMessage message, string text)
+    private static IEnumerable<PadReadingPart> Told(AreaReadingMessage message, string text, PadLetter usual)
     {
-        if (message.Font is BookDrawings or NewsDrawings) return text.Trim().Length == 0 ? [] : [Free, new(DrawingHere, Centred: true, Picture: true), Free];
-        return Lines(Decode(text), message.Centred, message.Centred && text.Trim().Length <= LongestHeading);
+        if (message.Font is BookDrawings or NewsDrawings) return text.Trim().Length == 0 ? [] : [Free, new(DrawingHere, Centred: true, usual, Picture: true), Free];
+        var letter = PadLetters.Of(message.Font, usual);
+        return Lines(letter == PadLetter.Title ? PadLetters.Titled(Decode(text)) : Decode(text), letter, message.Centred);
     }
 
-    private static IEnumerable<PadReadingPart> Lines(string text, bool centred = false, bool heavy = false) => text.ReplaceLineEndings("\n").Split('\n').Select(line => new PadReadingPart(line, centred, heavy));
+    private static IEnumerable<PadReadingPart> Lines(string text, PadLetter letter, bool centred = false) => text.ReplaceLineEndings("\n").Split('\n').Select(line => new PadReadingPart(line, centred, letter));
 
     // At most one free line in a row, none at the ends. A tab is a space a line does not break at, so the indent of a paragraph stays.
     private static List<PadReadingPart> Tidy(IEnumerable<PadReadingPart> parts)

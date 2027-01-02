@@ -56,6 +56,7 @@ public partial class ViewerToolsApp
             _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = PadPreferences.Default }; ConfigureControllers();
             await Press(JoyButton.LeftStick);
             Require(PromptStripForSelfTest.Length == 0 && Drawn() && _pad.Layers.Top is PadWorldPage, $"the world has its layer: '{PromptStripForSelfTest}'");
+            if (System.Environment.GetEnvironmentVariable("ARC_PAD_WRITINGS_CAPTURE") is { Length: > 0 } writings) { await PadWritingsCapturesAsync(writings, Require, Frames, Press, Mouse, seconds => clock += seconds); return; }
             await PadSticksAsync(Require, Frames, Press, async seconds => { for (var i = 0; i < seconds / .2; i++) { clock += .2; await Frames(1); } });
             var seen = await PadWindowsAsync(Require, Frames, Press);
             await PadTalkAsync(Require, Frames, Press, Mouse, Shift, Drawn);
@@ -64,7 +65,7 @@ public partial class ViewerToolsApp
             await PadPagesAsync(Require, Frames, Press, Mouse, Shift, Drawn, Twice);
             await PadSpellsAsync(Require, Frames, Press, Shift, Drawn);
             await PadHudAsync(Require, Frames, Press, Mouse, Shift);
-            await PadReadingAsync(Require, Frames, Press, Mouse, Drawn);
+            await PadReadingAsync(Require, Frames, Press, Mouse, Drawn, seconds => clock += seconds);
             await PadTargetChoiceAsync(Require, Frames, Press, Shift);
             await PadOrdersAsync(Require, Frames, Press, Shift);
             await PadMenusAsync(Require, Frames, Press, Mouse);

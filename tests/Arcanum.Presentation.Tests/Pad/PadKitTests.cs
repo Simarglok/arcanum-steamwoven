@@ -162,7 +162,8 @@ public sealed class PadKitTests
                     scene.Pad.Wait(.1);
                     if (stack.Top.Layer.OriginalWindow) continue;
                     (PadMarkKind, PadBox, double, string, bool)[] Texts(PadKit? of) => [.. PadPicture.Draw(stack, GlyphFamily.Xbox, PadHoldMode.Hold, Measure, of)
-                        .Where(mark => mark.Kind is PadMarkKind.Text or PadMarkKind.Sign).Select(mark => (mark.Kind, mark.Box, mark.Size, mark.Text, mark.Heavy))];
+                        // A writing has its words on its sheet.
+                        .SelectMany(mark => mark.Sheet?.Open ?? [mark]).Where(mark => mark.Kind is PadMarkKind.Text or PadMarkKind.Sign).Select(mark => (mark.Kind, mark.Box, mark.Size, mark.Text, mark.Heavy))];
                     CollectionAssert.AreEqual(Texts(null), Texts(kit), $"{theme} {look} {scene.Name}");
                     seen++;
                 }
@@ -178,7 +179,7 @@ public sealed class PadKitTests
         var kit = Everywhere(PadThemes.Wood);
         var box = new PadBox(300, 300, 400, 300);
         var wrong = new List<string>();
-        foreach (var kind in Enum.GetValues<PadElementKind>().Except([PadElementKind.Ring, PadElementKind.Ground, PadElementKind.Line, PadElementKind.Spot, PadElementKind.Cursor, PadElementKind.Land, PadElementKind.Face, PadElementKind.Block]))
+        foreach (var kind in Enum.GetValues<PadElementKind>().Except([PadElementKind.Ring, PadElementKind.Ground, PadElementKind.Line, PadElementKind.Spot, PadElementKind.Cursor, PadElementKind.Land, PadElementKind.Face, PadElementKind.Block, PadElementKind.Sheet]))
             foreach (var grey in new[] { false, true }) foreach (var marked in new[] { false, true }) foreach (var focus in new[] { false, true })
             {
                 var element = new PadElement("one", kind, box, "A word", 24) { Grey = grey, Marked = marked, TakesFocus = focus, Cells = (4, 3), Thumb = box with { Height = 40 }, Part = .5, Colour = PadHud.Health };
@@ -475,9 +476,11 @@ public sealed class PadKitTests
                 if (!kit.Dresses(stack.Top.Layer.Id)) continue;
                 seen.Add(stack.Top.Layer.Id);
                 var marks = PadPicture.Draw(stack, GlyphFamily.Xbox, PadHoldMode.Hold, Measure, kit);
-                // The line through a finished entry is two high.
-                Assert.IsFalse(marks.Any(mark => mark.Kind is PadMarkKind.Frame || mark.Kind == PadMarkKind.Fill && mark.Box.Height != 2), $"{theme} {look} {scene.Name}");
-                CollectionAssert.IsSubsetOf(stack.Top.Layer.Id == PadPages.Of(Arcanum.World.InterfaceMode.Book) ? new[] { "panel", "focus" } : ["page", "held", "divider", "focus", "panel"], Parts(marks), $"{theme} {look} {scene.Name}");
+                // The line through a finished entry is two high, the light at the edge of a page one.
+                Assert.IsFalse(marks.Any(mark => mark.Kind is PadMarkKind.Frame || mark.Kind == PadMarkKind.Fill && mark.Box.Height > 2 && mark.Box.Width > 1), $"{theme} {look} {scene.Name}");
+string[] journal = ["page", "held", "divider", "focus", "paper", "book.cloth", "book.rim", "book.stack.right", "book.light.left", "book.light.right"];
+                if (stack.Top.Layer.Id == PadPages.Of(Arcanum.World.InterfaceMode.Book)) Assert.IsTrue(Parts(marks).Contains("focus") && marks.Any(mark => mark.Kind == PadMarkKind.Sheet), $"{theme} {look} {scene.Name}");
+                else CollectionAssert.IsSubsetOf(stack.Top.Layer.Id switch { "logbook filter" => [.. journal, "panel"], "logbook entry" => [.. journal, "paper.cut"], _ => journal }, Parts(marks), $"{theme} {look} {scene.Name}");
             }
         });
         CollectionAssert.AreEquivalent(new[] { PadPageFrame.ScreenOf(PadTab.Logbook), "logbook filter", "logbook entry", PadPages.Of(Arcanum.World.InterfaceMode.Book) }, seen.ToArray());

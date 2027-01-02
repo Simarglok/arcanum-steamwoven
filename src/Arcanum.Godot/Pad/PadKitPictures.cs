@@ -98,6 +98,9 @@ internal sealed class PadKitPictures
 
     internal static ImageTexture Texture(Sized part, byte[] rgba) => ImageTexture.CreateFromImage(Image.CreateFromData(part.Width, part.Height, false, Image.Format.Rgba8, rgba));
 
+    /// <summary>The picture of a part, for what is no box; null when it is not there.</summary>
+    internal Texture2D? Of(string part) => _textures.TryGetValue(part, out var kept) ? kept.Texture : null;
+
     /// <summary>Draws the part of a mark over its place.</summary>
     /// <param name="strength">1: as it is, less: the more see-through.</param>
     public void Draw(CanvasItem canvas, PadMark mark, Rect2 place, Rect2? seen, double scale, float strength = 1)

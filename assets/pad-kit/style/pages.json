@@ -6,6 +6,17 @@
   "tab.marked": ["held"],
   "divider": ["divider"],
   "scroll": ["scroll"],
-  "scroll.thumb": ["thumb"]
+  "scroll.thumb": ["thumb"],
+  "paper": ["paper"],
+  "paper.sheet": ["paper", "paper.cut"],
+  "paper.old": ["paper.old"],
+  "book.cover": ["book.cloth", "book.rim"],
+  "book.band": ["book.band"],
+  "book.stack.left": ["book.stack.left"],
+  "book.stack.right": ["book.stack.right"],
+  "book.leaf.left": ["paper", "book.light.left"],
+  "book.leaf.right": ["paper", "book.light.right"],
+  "plaque": ["stone", "stone.rim"],
+  "plaque.band": ["stone.band"]
  }
 }

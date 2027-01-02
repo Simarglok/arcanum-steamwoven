@@ -19,7 +19,8 @@
   "answer.focus": "#d9eefa",
   "answer.grey": "#7f897f",
   "heading": "#f8ebcf",
-  "answer.focus.grey": "#7f9fb2"
+  "answer.focus.grey": "#7f9fb2",
+  "ink": "#0c171b"
  },
  "colours": {
   "ground": "#8ecbf0",

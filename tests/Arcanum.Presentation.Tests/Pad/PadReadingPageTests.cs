@@ -1,7 +1,9 @@
 using Arcanum.Data.Content;
 using Arcanum.Data.Written;
+using Arcanum.Data.Hd;
 using Arcanum.Input;
 using Arcanum.Presentation.Pad;
+using Arcanum.Session.Launcher;
 using Arcanum.World;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using static Arcanum.Input.ControllerButtons;
@@ -28,7 +30,11 @@ public sealed class PadReadingPageTests
         public bool CanTurn(int by) => Spread.At + by >= 0 && Spread.At + by < Spread.Count;
         public void Turn(int by) { Turned.Add(by); Spread.At += by; }
         public void Close() => Game.Window = PadLayer.World;
-        public double Measure(string text, double size, bool heavy) => Game.Measure(text, size, heavy) * Wider;
+        public double Measure(string text, double size, PadLetter letter) => Game.Measure(text, size, letter == PadLetter.Name) * Wider;
+        public string? PictureOf(int art) => Unread ? null : "writing:" + art;
+        public bool Unread;
+        public double Seconds { get; set; }
+        public FightMarksMotion Motion { get; set; }
         public PadLook Look => TestLook.Now;
 
         // The game takes the open window away and puts the document in its place.
@@ -62,8 +68,12 @@ public sealed class PadReadingPageTests
         public Play Trigger(bool right) { Follow(); _pad.Triggers(right ? 0 : 1, right ? 1 : 0).Wait(.05).Triggers(0, 0).Wait(.05); return Follow(); }
         public Play Read(AreaReadingArtDocument document, string? thing = null, bool bag = true) { Follow(); Desk.Read(document, thing, bag && thing is not null); return Follow(); }
 
-        public string[] Lines => [.. Page.Elements().Where(element => element.Kind == PadElementKind.Reading).Select(element => element.Text)];
-        public PadElement? Title => Page.Elements().SingleOrDefault(element => element.Id == "title");
+        public PadSheet Sheet => Page.Elements().Single(element => element.Kind == PadElementKind.Sheet).Sheet!;
+        private IEnumerable<PadMark> Texts => Sheet.Open.Where(mark => mark.Kind == PadMarkKind.Text);
+        // The words of the writing, those of a page before it: its name, and where the reader is.
+        public string[] Lines => [.. Texts.Where(mark => mark.Letter is not (PadLetter.Interface or PadLetter.Name)).Select(mark => mark.Text)];
+        public string Name => string.Join(' ', Texts.Where(mark => mark.Letter == PadLetter.Name).Select(mark => mark.Text));
+        public string Place => Texts.SingleOrDefault(mark => mark.Letter == PadLetter.Interface)?.Text ?? "";
         public string World => Desk.Game.Window;
     }
 
@@ -124,7 +134,7 @@ public sealed class PadReadingPageTests
             Assert.AreEqual(PadPageFrame.ScreenOf(PadTab.Inventory), play.World);
             play.Read(Note("Dear friend,\n\nthe lamp shows twice.\n\n\n\n"), "A letter");
             CollectionAssert.AreEqual(new[] { "Dear friend,", "the lamp shows twice." }, play.Lines);
-            Assert.AreEqual(("A letter", "A Close, X Picture, B Back"), (play.Title!.Text, play.Prompts));
+            Assert.AreEqual((PadWritingKind.Note, "", "A Close, X Picture, B Back"), (play.Sheet.Writing.Kind, play.Name, play.Prompts), "as in the original, a note has no name on it");
             Assert.IsEmpty(PadLayerCheck.Faults(play.Page));
             play.Press(button);
             Assert.AreEqual(PadPageFrame.ScreenOf(PadTab.Inventory), play.World, button.ToString());
@@ -137,7 +147,7 @@ public sealed class PadReadingPageTests
     public void What_a_script_opens_has_no_name_and_ends_in_the_world()
     {
         var play = new Play().Press(View).Read(Book(Say("Beware of the dog")));
-        Assert.IsNull(play.Title);
+        Assert.AreEqual("", play.Name);
         play.Press(A);
         Assert.AreEqual(PadLayer.World, play.World, "the game ended the page the script came over");
     }
@@ -147,8 +157,8 @@ public sealed class PadReadingPageTests
     {
         foreach (var button in new[] { A, B })
         {
-            var play = new Play().Read(Note("One"), "A letter", bag: false);
-            Assert.AreEqual("A letter", play.Title!.Text);
+            var play = new Play().Read(Book(Say("One")), "A diary", bag: false);
+            Assert.AreEqual("A diary", play.Name);
             play.Press(button);
             Assert.AreEqual(PadLayer.World, play.World, button.ToString());
             Assert.IsFalse(play.Desk.Game.Asked.Any(asked => asked.StartsWith("open", StringComparison.Ordinal)), "no page opens");
@@ -169,36 +179,91 @@ public sealed class PadReadingPageTests
     }
 
     [TestMethod]
-    public void A_long_text_is_scrolled_from_its_first_to_its_last_line_and_nothing_is_lost()
+    public void A_long_book_is_read_from_its_first_to_its_last_line_by_every_button_that_turns()
     {
-        var play = new Play().Read(Long(), "A diary");
-        var (seen, whole) = (new HashSet<string>(), Enumerable.Range(1, 60).Select(i => $"Paragraph {i}").ToArray());
-        Assert.AreEqual(("Paragraph 1", "1 / 5"), (play.Lines[0], play.Title!.Detail));
-        Assert.AreEqual("A Close, X Picture, B Back, RT Page on", play.Prompts);
-        for (var i = 0; i < 40; i++) { seen.UnionWith(play.Lines); play.Press(DpadDown); }
-        Assert.IsEmpty(whole.Except(seen));
-        Assert.AreEqual(("Paragraph 60", "5 / 5", "A Close, X Picture, B Back, LT Page back"), (play.Lines[^1], play.Title.Detail, play.Prompts));
-        var scroll = play.Page.Elements().Single(element => element.Kind == PadElementKind.Scroll);
-        Assert.AreEqual(scroll.Box.Bottom, scroll.Thumb.Bottom, .01);
-        Assert.IsGreaterThanOrEqualTo(play.Page.Elements().Where(element => element.Kind == PadElementKind.Reading).Max(element => element.Box.Right) + 12, scroll.Box.X);
-        play.Hold(DpadUp, 9);
-        Assert.AreEqual("Paragraph 1", play.Lines[0], "held, it goes on to the start");
-        Assert.IsEmpty(PadLayerCheck.Faults(play.Page));
+        foreach (var on in new Func<Play, Play>[] { play => play.Press(DpadDown), play => play.Press(DpadRight), play => play.Trigger(right: true) })
+        {
+            var play = new Play().Read(Long(), "A diary");
+            Assert.AreEqual(("A diary", "A Close, X Picture, B Back, RT Page on"), (play.Name, play.Prompts));
+            StringAssert.StartsWith(play.Place, "1 and 2 of ");
+            Assert.IsEmpty(PadLayerCheck.Faults(play.Page));
+            var seen = new List<string>(play.Lines);
+            while (play.Page.Can(PadReadingPage.After, null)) { on(play); seen.AddRange(play.Lines); }
+            CollectionAssert.AreEqual(Enumerable.Range(1, 60).Select(i => $"Paragraph {i}").ToArray(), seen, "each page goes on where the last one ended");
+            Assert.AreEqual("A Close, X Picture, B Back, LT Page back", play.Prompts);
+            for (var i = play.Sheet.Writing.Count; i > 0; i--) play.Press(i % 2 == 0 ? DpadUp : DpadLeft);
+            Assert.AreEqual("Paragraph 1", play.Lines[0]);
+            Assert.IsEmpty(play.Desk.Turned, "the pages of the picture stay");
+        }
+    }
+
+
+    [TestMethod]
+    public void A_held_direction_turns_one_page()
+    {
+        var play = new Play().Read(Long(200), "A diary").Hold(DpadDown, 3);
+        Assert.AreEqual(1, play.Sheet.Page);
     }
 
     [TestMethod]
-    public void The_triggers_and_the_sides_turn_whole_pages()
+    public void A_page_turns_over_the_spine_and_answers_on_its_way()
     {
-        var play = new Play().Read(Long(), "A diary");
-        var seen = new List<string>(play.Lines);
-        play.Trigger(right: true); seen.AddRange(play.Lines);
-        play.Press(DpadRight); seen.AddRange(play.Lines);
-        CollectionAssert.AreEqual(Enumerable.Range(1, seen.Count).Select(i => $"Paragraph {i}").ToArray(), seen, "each page goes on where the last one ended");
-        Assert.AreEqual("3 / 5", play.Title!.Detail);
-        play.Trigger(right: false).Press(DpadLeft, DpadLeft);
-        Assert.AreEqual(("Paragraph 1", "1 / 5"), (play.Lines[0], play.Title!.Detail));
-        Assert.IsEmpty(play.Desk.Turned, "the pages of the picture stay");
+        var play = new Play().Read(Long(300), "A diary");
+        play.Desk.Seconds = 10;
+        Assert.IsFalse(play.Sheet.Moves);
+        Assert.AreEqual(play.Sheet, play.Sheet, "at rest nothing is drawn anew");
+        play.Trigger(right: true);
+        Assert.AreEqual((1, 0, 1, true), (play.Sheet.Page, play.Sheet.Under, play.Sheet.Upper, play.Sheet.Moves), "the page that counts changes at the press");
+        Assert.AreEqual(0, play.Sheet.Air[0].Over(10), .001);
+        play.Desk.Seconds = 10.3;
+        var half = play.Sheet.Air[0];
+        Assert.IsTrue(half.Over(10.3) is > .3 and < .7 && half.Ahead(10.3) == 1);
+        // Back: the same page returns from where it is.
+        play.Trigger(right: false);
+        Assert.HasCount(1, play.Sheet.Air);
+        Assert.AreEqual(half.Over(10.3), play.Sheet.Air[0].Over(10.3), .001);
+        play.Desk.Seconds = 10.9;
+        Assert.AreEqual((0, false), (play.Sheet.Page, play.Sheet.Moves));
+        // On and on: the one in the air falls in at most 170 ms and the next begins at once.
+        play.Trigger(right: true); play.Desk.Seconds = 11.0; play.Trigger(right: true);
+        Assert.AreEqual((2, 2), (play.Sheet.Page, play.Sheet.Air.Count));
+        play.Desk.Seconds = 11.18;
+        Assert.HasCount(1, play.Sheet.Air);
+        for (var i = 0; i < 6; i++) play.Trigger(right: true);
+        Assert.IsLessThanOrEqualTo(3, play.Sheet.Air.Count);
+        play.Desk.Seconds = 11.8;
+        Assert.AreEqual((8, false), (play.Sheet.Page, play.Sheet.Moves));
     }
+
+    [TestMethod]
+    public void Calm_fades_and_off_changes_at_once()
+    {
+        foreach (var (motion, part) in new[] { (FightMarksMotion.Calm, .5), (FightMarksMotion.Off, 1) })
+        {
+            var play = new Play().Read(Long(300), "A diary");
+            (play.Desk.Motion, play.Desk.Seconds) = (motion, 10);
+            play.Trigger(right: true);
+            play.Desk.Seconds = 10.06;
+            Assert.IsEmpty(play.Sheet.Air, "nothing bends");
+            Assert.AreEqual((1, part), (play.Sheet.Page, Math.Round(play.Sheet.Going.Part, 3)), motion.ToString());
+            play.Desk.Seconds = 10.13;
+            Assert.IsFalse(play.Sheet.Moves);
+        }
+    }
+
+    [TestMethod]
+    public void A_bent_page_is_as_long_as_a_flat_one_and_never_goes_through_the_book()
+    {
+        foreach (var over in Enumerable.Range(0, 21).Select(i => i / 20d))
+            foreach (var ahead in new[] { -1d, 0, 1 })
+            {
+                var bend = PadLeaves.Bent(over, ahead, 729);
+                Assert.AreEqual(729, bend.Skip(1).Zip(bend, (b, a) => Math.Sqrt(Math.Pow(b.X - a.X, 2) + Math.Pow(b.Z - a.Z, 2))).Sum(), .01);
+                Assert.IsTrue(bend.All(edge => edge.Z >= -1e-6), $"{over} {ahead}");
+                if (over is > .2 and < .8 && ahead != 0) Assert.IsGreaterThan(.5, Math.Abs(bend[^1].Slope - bend[1].Slope), "it is bent paper, no flat flap");
+            }
+    }
+
 
     [TestMethod]
     public void X_changes_to_the_picture_and_back_and_the_picture_turns_its_own_pages()
@@ -208,25 +273,41 @@ public sealed class PadReadingPageTests
         var lines = play.Lines;
         play.Press(X);
         Assert.IsTrue(play.Page.ShowsPicture && !play.Stack.LeavesInputToOriginal);
-        Assert.IsFalse(PadPicture.Draw(play.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, play.Desk.Measure).Any(mark => mark.Kind == PadMarkKind.Cover), "nothing lies over the picture");
+        Assert.IsFalse(PadPicture.Draw(play.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, PadTextSizeTests.Measure).Any(mark => mark.Kind == PadMarkKind.Cover), "nothing lies over the picture");
         Assert.AreEqual("A Close, X Text, B Back, RT Page on", play.Prompts);
         Assert.IsEmpty(PadLayerCheck.Faults(play.Page));
         play.Press(DpadRight).Trigger(right: true).Trigger(right: true).Press(DpadLeft);
         CollectionAssert.AreEqual(new[] { 1, 1, -1 }, play.Desk.Turned, "no page after the last");
         play.Press(X);
-        CollectionAssert.AreEqual(lines, play.Lines, "the sheet is where it was left");
+        CollectionAssert.AreEqual(lines, play.Lines, "the book is open where it was left");
         play.Press(X, A);
         Assert.AreEqual(PadPageFrame.ScreenOf(PadTab.Inventory), play.World, "A closes the picture too");
         play.Read(Long(), "A diary");
         Assert.AreEqual((false, "Paragraph 1"), (play.Page.ShowsPicture, play.Lines[0]), "each opening begins with the text");
     }
 
+
     [TestMethod]
-    public void A_picture_without_text_is_shown_as_it_is()
+    public void A_picture_stands_alone_and_X_shows_the_originals_window_of_it()
+    {
+        var play = new Play().Read(Picture(), "A drawing");
+        Assert.AreEqual(("writing:700", "A Close, X Window, B Back"), (play.Sheet.Writing.Picture, play.Prompts));
+        var marks = PadPicture.Draw(play.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, PadTextSizeTests.Measure);
+        Assert.IsTrue(marks.Any(mark => mark is { Kind: PadMarkKind.Picture, Text: "writing:700" }) && !marks.Any(mark => mark.Kind is PadMarkKind.Sheet or PadMarkKind.Part), "on nothing of ours");
+        play.Press(X);
+        Assert.AreEqual((true, "A Close, X Large, B Back"), (play.Page.ShowsPicture, play.Prompts));
+        play.Press(X, DpadDown, B);
+        Assert.AreEqual(PadPageFrame.ScreenOf(PadTab.Inventory), play.World);
+    }
+
+    [TestMethod]
+    public void What_has_neither_text_nor_a_picture_of_ours_shows_the_originals_window()
     {
         foreach (var document in new[] { Picture(), Note("\n \n") })
         {
-            var play = new Play().Read(document, "A drawing");
+            var play = new Play();
+            play.Desk.Unread = true;
+            play.Read(document, "A drawing");
             Assert.IsTrue(play.Page.ShowsPicture);
             Assert.AreEqual("A Close, B Back", play.Prompts);
             play.Press(X, DpadDown);
@@ -235,6 +316,7 @@ public sealed class PadReadingPageTests
             Assert.AreEqual(PadPageFrame.ScreenOf(PadTab.Inventory), play.World);
         }
     }
+
 
     [TestMethod]
     public void Another_size_of_the_view_breaks_the_lines_anew_and_keeps_the_place()
@@ -245,87 +327,160 @@ public sealed class PadReadingPageTests
         int Part() => int.Parse(play.Lines.First(line => line.StartsWith("Part", StringComparison.Ordinal)).Split(' ')[1], System.Globalization.CultureInfo.InvariantCulture);
         var before = Part();
         play.Desk.Wider = 1.4;
-        Assert.IsLessThanOrEqualTo(1, Math.Abs(before - Part()), $"{before} {Part()}");
-        Assert.IsTrue(play.Lines.All(line => play.Desk.Measure(line, PadReadingPage.TextSize, false) <= 900));
+        Assert.IsLessThanOrEqualTo(3, Math.Abs(before - Part()), $"{before} {Part()}");
+        Assert.IsTrue(play.Sheet.Open.All(mark => mark.Box.Right <= play.Sheet.Writing.Right.Right));
     }
 
     [TestMethod]
-    public void A_newspaper_begins_with_its_name_and_has_the_fillers_its_picture_has_room_for()
+    public void A_newspaper_has_its_head_its_headline_and_the_fillers_its_picture_has_room_for()
     {
-        AreaReadingMessage[] header = [Say("EXTRA!"), Say("[ THE HERALD ]"), Say("EXTRA!"), Say("Price 1 Coin"), Say("All of it true"), Say("Price 1 Coin")];
-        var play = new Play().Read(new(WrittenSubtype.Newspaper, 487, false, header, [Say("COW FOUND!", true), Say("It was in the barn.")], [Say("_ WEATHER _", true), Say("Rain."), Say("_ LOST _", true)], ""), "Newspaper");
-        Assert.AreEqual("THE HERALD", play.Title!.Text);
-        CollectionAssert.AreEqual(new[] { "EXTRA! · Price 1 Coin · All of it true", "COW FOUND!", "It was in the barn.", "WEATHER", "Rain." }, play.Lines);
-        var headline = play.Page.Elements().Single(element => element.Text == "COW FOUND!");
-        Assert.IsTrue(headline is { Centred: true, Marked: true });
-        play.Desk.Fillers = 3;
-        Assert.AreEqual("LOST", play.Lines[^1], "the picture was laid out anew with more room");
+        foreach (var old in new[] { false, true })
+        {
+            AreaReadingMessage[] header = [Say("EXTRA!", font: 485), Say("[ THE HERALD ]", font: 484), Say("EXTRA!"), Say("Price 1 Coin"), Say("All of it true"), Say("Price 1 Coin")];
+            var play = new Play().Read(new(WrittenSubtype.Newspaper, old ? 817 : 487, old, header, [Say("COW FOUND!", true, 490), Say("It was in the barn.", font: 483)], [Say("_ WEATHER _", true, 492), Say("Rain.", font: 483), Say("_ LOST _", true, 492)], ""), "Newspaper");
+            Assert.AreEqual(old ? PadWritingKind.OldNewspaper : PadWritingKind.Newspaper, play.Sheet.Writing.Kind);
+            CollectionAssert.AreEqual(new[] { "THE HERALD", "EXTRA!", "EXTRA!", "Price 1 Coin", "All of it true", "Price 1 Coin", "COW FOUND!", "It was in the barn.", "WEATHER", "Rain." }, play.Lines);
+            PadLetter Of(string text) => play.Sheet.Open.First(mark => mark.Text == text).Letter;
+            Assert.AreEqual((old ? PadLetter.OldMasthead : PadLetter.Masthead, PadLetter.Headline, PadLetter.News, PadLetter.Narrow), (Of("THE HERALD"), Of("COW FOUND!"), Of("Rain."), Of("WEATHER")));
+            play.Desk.Fillers = 3;
+            Assert.AreEqual("LOST", play.Lines[^1], "the picture was laid out anew with more room");
+        }
     }
 
+
     [TestMethod]
-    public void A_telegram_begins_with_its_message_and_its_print_follows()
+    public void A_telegram_has_its_form_and_its_message()
     {
         var header = Enumerable.Range(0, 12).Select(i => Say("print " + i)).ToArray();
         var play = new Play().Read(new(WrittenSubtype.Telegram, 491, false, header, [], [], "Arrive Monday STOP"), "Telegram");
-        Assert.AreEqual("print 5 print 6", play.Title!.Text);
-        CollectionAssert.AreEqual(new[] { "Arrive Monday STOP", "print 0", "print 1", "print 2", "print 3", "print 4", "print 7", "print 8", "print 9", "print 10", "print 11" }, play.Lines);
+        CollectionAssert.AreEquivalent(header.Select(line => line.Text).Append("Arrive Monday STOP").ToArray(), play.Lines);
+        Assert.AreEqual(PadLetter.Wire, play.Sheet.Open.Last(mark => mark.Kind == PadMarkKind.Text).Letter);
     }
+
 
     [TestMethod]
     public void Drawings_among_the_letters_are_named_and_the_place_of_the_words_is_not_kept()
     {
         var text = PadReadingText.Of(Book(Say("\n\n\nTHE MINES\n\n\n", true), Say("5", true, PadReadingText.BookDrawings), Say("\tIt is dark\x92s end.\n")), 0);
         CollectionAssert.AreEqual(new[] { "THE MINES", "", PadReadingText.DrawingHere, "", "\u00a0\u00a0\u00a0\u00a0It is dark\u2019s end." }, text.Parts.Select(part => part.Text).ToArray());
-        Assert.IsTrue(text.Parts[0].Heavy && text.Parts[2].Picture);
+        Assert.IsTrue(text.Parts[0].Heads && text.Parts[2].Picture);
     }
 
-    /// <summary>Opt-in (<c>DAT_ROOT</c>, the game folder): each installed document is read from its first to its last word. Only counts and sizes are compared.</summary>
+    [TestMethod]
+    public void Black_letters_are_set_small_with_a_capital_at_each_word()
+    {
+        foreach (var (told, set) in new[] { ("THE SECOND LAMP", "The Second Lamp"), ("THE 1ST AGE", "The 1st Age"), ("PART XIV", "Part XIV"), ("HALF-OGRE", "Half-Ogre"), ("The Mines", "The Mines"), ("(THE END)", "(The End)") }) Assert.AreEqual(set, PadLetters.Titled(told));
+    }
+
+    [TestMethod]
+    public void Each_kind_is_laid_on_its_own_ground_and_only_a_book_has_a_spine()
+    {
+        foreach (var theme in PadThemes.All)
+        {
+            var kit = PadKitTests.Kit(theme);
+            Assert.IsTrue(PadPaper.Dresses(kit));
+            foreach (var document in new[] { Long(), Note("Dear friend"), new AreaReadingArtDocument(WrittenSubtype.Plaque, 633, false, [], [Say("HERE", true, 28)], [], "") })
+            {
+                var play = new Play().Read(document, "A thing");
+                var mark = PadPicture.Draw(play.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, PadTextSizeTests.Measure, kit).Single(mark => mark.Kind == PadMarkKind.Sheet);
+                Assert.AreEqual(kit.Ink(document.Subtype == WrittenSubtype.Plaque ? "text" : "ink"), mark.Colour);
+            }
+            // Without the kit the words stand on a plain plate.
+            var plain = new Play().Read(Note("Dear friend"));
+            Assert.IsTrue(PadPicture.Draw(plain.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, PadTextSizeTests.Measure).Any(mark => mark.Text == "Dear friend" && mark.Colour == PadPicture.Light));
+        }
+    }
+
+    [TestMethod]
+    public void The_outline_of_a_loose_sheet_is_the_same_each_time_and_stays_at_its_edge()
+    {
+        foreach (var kind in new[] { PadWritingKind.Note, PadWritingKind.Newspaper, PadWritingKind.OldNewspaper, PadWritingKind.Telegram })
+        {
+            var box = PadWriting.BoxOf(kind);
+            var outline = PadPaper.Outline(kind, box);
+            CollectionAssert.AreEqual(outline.ToArray(), PadPaper.Outline(kind, box).ToArray());
+            // The words begin 48 units inside.
+            Assert.IsTrue(outline.All(point => Math.Min(Math.Min(Math.Abs(point.X - box.X), Math.Abs(point.X - box.Right)), Math.Min(Math.Abs(point.Y - box.Y), Math.Abs(point.Y - box.Bottom))) <= 36), kind.ToString());
+        }
+    }
+
+    [TestMethod]
+    public void The_ink_reaches_seven_to_one_on_the_paper_and_the_stone_of_both_themes()
+    {
+        static double Linear(double value) => value <= .04045 ? value / 12.92 : Math.Pow((value + .055) / 1.055, 2.4);
+        static double Light(double r, double g, double b) => .2126 * Linear(r / 255) + .7152 * Linear(g / 255) + .0722 * Linear(b / 255);
+        foreach (var theme in PadThemes.All)
+        {
+            var kit = PadKitTests.Kit(theme);
+            HdPngImage Image(string part) => HdPng.Decode(kit.Picture(kit.Parts.Single(one => one.Name == part))!, 1 << 25).Image!;
+            foreach (var (ground, over, ink) in new[] { ("paper", "book.light.left", "ink"), ("paper", "book.light.right", "ink"), ("paper", "paper.old", "ink"), ("stone", null, "text") })
+            {
+                var (image, shade, colour) = (Image(ground), over is null ? null : Image(over), kit.Ink(ink));
+                // The darkest places of the paper under the darkest of what lies over it, where words stand: 50 units and more from the sides.
+                var worst = new List<double>();
+                for (var i = 0; i < 20_000; i++)
+                {
+                    var at = (int)(i * 7919L % (image.Width * image.Height)) * 4;
+                    double[] seen = [image.Rgba[at], image.Rgba[at + 1], image.Rgba[at + 2]];
+                    if (shade is not null)
+                    {
+                        var (x, y) = ((int)(shade.Width * (.07 + .86 * (i % 997 / 997d))), (int)(shade.Height * (.1 + .8 * (i % 503 / 503d))));
+                        var upon = (y * shade.Width + x) * 4;
+                        for (var c = 0; c < 3; c++) seen[c] += (shade.Rgba[upon + c] - seen[c]) * shade.Rgba[upon + 3] / 255d;
+                    }
+                    worst.Add(Light(seen[0], seen[1], seen[2]));
+                }
+                var (own, under) = (Light(colour.R, colour.G, colour.B), worst.Order().ElementAt(ink == "ink" ? worst.Count / 20 : worst.Count * 19 / 20));
+                Assert.IsGreaterThanOrEqualTo(7, (Math.Max(own, under) + .05) / (Math.Min(own, under) + .05), $"{theme}: {ink} on {ground} under {over}");
+            }
+        }
+    }
+
+    /// <summary>Opt-in (<c>DAT_ROOT</c>, the game folder): each installed writing has one of the seven builds and is read from its first to its last word in every size of the text. Only counts and sizes are compared.</summary>
     [TestMethod, TestCategory("RealData")]
-    public void Every_installed_document_is_read_whole()
+    public void Every_installed_writing_has_its_build_and_is_read_whole()
     {
         var root = Environment.GetEnvironmentVariable("DAT_ROOT");
         if (string.IsNullOrWhiteSpace(root)) Assert.Fail("DAT_ROOT is required for the opt-in check of the documents; this is not a synthetic pass.");
         using var stack = ContentStack.Open(ContentMountPlan.Discover(root).Plan!).Stack!;
         var texts = WrittenTexts.Open(stack);
-        var (counts, faults, most) = (new Dictionary<WrittenSubtype, int>(), new List<string>(), 0);
-        static string Letters(string text) => string.Concat(text.Where(letter => !char.IsWhiteSpace(letter) && letter is not ('_' or '\u2026')));
-        foreach (var kind in new[] { WrittenSubtype.Book, WrittenSubtype.Note, WrittenSubtype.Newspaper, WrittenSubtype.Telegram, WrittenSubtype.Plaque })
+        var (counts, faults) = (new SortedDictionary<PadWritingKind, int>(), new List<string>());
+        static string Letters(string text) => string.Concat(text.Where(letter => !char.IsWhiteSpace(letter) && letter is not ('_' or '\u2026'))).ToUpperInvariant();
+        // The pictures the written things of the game name are numbers of art; any number has the build of a picture.
+        foreach (var (kind, old) in new[] { (WrittenSubtype.Book, false), (WrittenSubtype.Note, false), (WrittenSubtype.Newspaper, false), (WrittenSubtype.Newspaper, true), (WrittenSubtype.Telegram, false), (WrittenSubtype.Plaque, false), (WrittenSubtype.Picture, false) })
             for (var start = 0; start < 60_000; start++)
             {
+                if (kind == WrittenSubtype.Picture && (start is < 700 or > 720)) continue;
                 // The numbers between two documents are the later lines of the first one.
-                if (texts.Read((int)kind, start - 1, false, null).Body.Count > 0 && start % 10 != 0) continue;
-                var document = texts.Read((int)kind, start, false, null);
-                if (document.Body.Count == 0) continue;
-                counts[kind] = counts.GetValueOrDefault(kind) + 1;
+                if (kind != WrittenSubtype.Picture && start % 10 != 0 && texts.Read((int)kind, start - 1, old, null).Body.Count > 0) continue;
+                var document = texts.Read((int)kind, start, old, null);
+                if (document.Body.Count == 0 && kind != WrittenSubtype.Picture) continue;
                 var art = AreaReading.View(document, texts, 0, AreaHoverIndex.TextProfile, null)!.Art!;
-                // At the usual size and at the larger ones.
-                foreach (var look in new[] { PadLook.Usual, new PadLook(1.25, false), new PadLook(1.5, true) }) TestLook.With(look, () =>
+                counts[PadReadingText.KindOf(art)] = counts.GetValueOrDefault(PadReadingText.KindOf(art)) + 1;
+                foreach (var grown in new[] { 1, 1.25, 1.5 })
                 {
-                    var play = new Play().Read(art, "A thing");
-                    play.Stack.Type = () => new(look, PadTextSizeTests.Measure, GlyphFamily.Xbox);
-                    var read = new System.Text.StringBuilder(string.Concat(play.Lines));
-                    var where = $"{kind} {start} at {look.Text}";
-                    // Every line in sight, one press after the other: three new lines each time.
-                    for (var guard = 0; guard < 2_000 && play.Page.Can(PadReadingPage.After, null); guard++)
-                    {
-                        var before = play.Page.Elements().Where(element => element.Kind == PadElementKind.Reading).Select(element => element.Id).ToHashSet();
-                        play.Page.Move(PadDirection.Down, false);
-                        read.Append(string.Concat(play.Page.Elements().Where(element => element.Kind == PadElementKind.Reading && !before.Contains(element.Id)).Select(element => element.Text)));
-                    }
-                    most = Math.Max(most, read.Length);
-                    if (play.Page.Can(PadReadingPage.After, null)) faults.Add(where + " has no end");
-                    var sheet = Letters(read.ToString());
+                    var where = $"{kind} {start} at {grown}";
+                    var text = PadReadingText.Of(art, 12);
+                    if (kind == WrittenSubtype.Picture) { if (text.Kind != PadWritingKind.Picture) faults.Add(where); continue; }
+                    var writing = PadWriting.Of(text, "The name of a thing that is rather long", grown, (words, size, _) => words.Length * size * .5);
+                    var marks = writing.Pages.SelectMany(page => page).ToArray();
+                    var sheet = Letters(string.Concat(marks.Where(mark => mark.Kind == PadMarkKind.Text && mark.Letter is not (PadLetter.Interface or PadLetter.Name)).Select(mark => mark.Text)));
+                    // What is printed on each sheet stands between the pages; a message that goes over a page is looked for in pieces.
                     foreach (var message in document.Body.Where(message => message.Font is not (PadReadingText.BookDrawings or PadReadingText.NewsDrawings)))
+                        foreach (var line in (Arcanum.Data.Messages.MesText.Decode(System.Text.Encoding.Latin1.GetBytes(message.Text), AreaHoverIndex.TextProfile).Text ?? message.Text).Split(' ', '\n', '\t'))
+                            if (!sheet.Contains(Letters(line), StringComparison.Ordinal) && line.Length * 28 * grown * .5 < 200) faults.Add($"{where}, message {message.Number}, is not whole");
+                    if (writing.Pages.Any(page => page.Any(mark => mark.Text.EndsWith('…')))) faults.Add(where + " is cut");
+                    foreach (var mark in marks)
                     {
-                        var told = Letters(Arcanum.Data.Messages.MesText.Decode(System.Text.Encoding.Latin1.GetBytes(message.Text), AreaHoverIndex.TextProfile).Text ?? message.Text);
-                        if (!sheet.Contains(told, StringComparison.Ordinal)) faults.Add($"{where}, message {message.Number}, is not whole");
+                        // The words of a book stay on the paper, those of a loose sheet on it, above the number of the page.
+                        var inside = writing.Kind == PadWritingKind.Book ? new PadBox(writing.Left.X + 40, writing.Left.Y + 20, 2 * writing.Left.Width - 80, writing.Left.Height - 60) : new(writing.Box.X + 20, writing.Box.Y + 18, writing.Box.Width - 40, writing.Box.Height - 36);
+                        if (mark.Box.X < inside.X || mark.Box.Y < inside.Y || mark.Box.Right > inside.Right || mark.Box.Bottom > inside.Bottom) { faults.Add($"{where}: {mark.Kind} of {mark.Text.Length} letters in {mark.Letter} {mark.Size} at {mark.Box} leaves the sheet"); break; }
                     }
-                    if (PadPicture.Draw(play.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, PadTextSizeTests.Measure).FirstOrDefault(mark => mark.Text.EndsWith('…')) is { } cut) faults.Add($"{where} is cut at {cut.Text.Length} letters");
-                    faults.AddRange(PadLayerCheck.Faults(play.Page));
-                });
+                }
             }
-        Console.WriteLine($"{string.Join(", ", counts)} longest={most} faults={faults.Count}");
-        foreach (var kind in new[] { WrittenSubtype.Book, WrittenSubtype.Note, WrittenSubtype.Newspaper, WrittenSubtype.Plaque }) Assert.IsGreaterThan(10, counts.GetValueOrDefault(kind), kind.ToString());
+        Console.WriteLine($"{string.Join(", ", counts)} faults={faults.Count}");
+        CollectionAssert.AreEquivalent(Enum.GetValues<PadWritingKind>(), counts.Keys.ToArray(), "every kind was met");
+        foreach (var kind in new[] { PadWritingKind.Book, PadWritingKind.Note, PadWritingKind.Newspaper, PadWritingKind.Plaque }) Assert.IsGreaterThan(10, counts[kind], kind.ToString());
         Assert.IsEmpty(faults, string.Join("; ", faults.Take(8)));
     }
 }

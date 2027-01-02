@@ -85,7 +85,7 @@ internal sealed class PadLogbookFilterPage(Func<LogbookLook> look, Action<Logboo
 internal sealed class PadLogbookEntryPage(IPadLayers layers, PadMeasure measure) : IPadPage
 {
     public const string Id = "logbook entry", Close = "close";
-    private const double X = 410, Width = 1100, Side = 60, TextTop = 120, ButtonHeight = 72, Under = 54, Highest = 40, Lowest = 946;
+    private const double X = 410, Width = 1100, Side = 60, TextTop = 120, Foot = 70, ButtonHeight = 72, Under = 14, Highest = 40, Lowest = 946;
     private static readonly double[] Sizes = [34, 32, 30, 28, 26, 24];
     private (string Title, string Text, PadColour? Ink) _shown;
 
@@ -96,19 +96,19 @@ internal sealed class PadLogbookEntryPage(IPadLayers layers, PadMeasure measure)
     public IReadOnlyList<PadElement> Elements()
     {
         var (title, text, ink) = _shown;
-        const double inside = Width - 2 * Side, around = TextTop + 30 + ButtonHeight + Under - 24;
+        const double inside = Width - 2 * Side, around = TextTop + Foot + Under + ButtonHeight;
         // No text of the game is as long that it is cut here; the real ones are checked (PadLogbookPageTests).
         double High(double size) => Math.Min(Lowest - Highest - around, Whole(size));
         double Whole(double size) => PadPicture.TextHeight(text, inside, size, false, measure);
         var size = Sizes.FirstOrDefault(size => around + Whole(size) <= Lowest - Highest, Sizes[^1]);
-        var height = around + High(size);
-        var top = Math.Max(Highest, Math.Round((1000 - height) / 2));
+        var height = TextTop + High(size) + Foot;
+        var top = Math.Max(Highest, Math.Round((Lowest - 46 - height) / 2));
         return
         [
-            new("box", PadElementKind.Panel, new(X, top, Width, height)),
-            new("title", PadElementKind.Reading, new(X + Side, top + 50, inside, 28), title, 28) { Strong = true, Centred = true, Ink = ink },
-            new("text", PadElementKind.Reading, new(X + Side, top + TextTop, inside, High(size)), text, size),
-            new("ok", PadElementKind.Entry, new(810, top + height - 30 - ButtonHeight, 300, ButtonHeight), "Close", 26, "answers") { Centred = true },
+            new("box", PadElementKind.Panel, new(X, top, Width, height)) { Role = PadPaper.SheetRole },
+            new("title", PadElementKind.Reading, new(X + Side, top + 50, inside, 28), title, 28) { Strong = true, Centred = true, Ink = ink, Role = PadPaper.InkRole },
+            new("text", PadElementKind.Reading, new(X + Side, top + TextTop, inside, High(size)), text, size) { Role = PadPaper.InkRole },
+            new("ok", PadElementKind.Entry, new(810, top + height + Under, 300, ButtonHeight), "Close", 26, "answers") { Centred = true },
         ];
     }
 

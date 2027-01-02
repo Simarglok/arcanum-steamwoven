@@ -1,4 +1,5 @@
 using Arcanum.Input;
+using Arcanum.Session.Launcher;
 using Arcanum.World;
 
 namespace Arcanum.Presentation.Pad;
@@ -20,26 +21,24 @@ public interface IPadReadingPort : IPadLookPort
     bool CanTurn(int by);
     void Turn(int by);
     void Close();
-    double Measure(string text, double size, bool heavy);
+    /// <summary>The name under which the canvas has a picture of the game by its number; null when it cannot be read.</summary>
+    string? PictureOf(int art);
+    /// <summary>How wide a text is at the size it is drawn, whatever size the player chose.</summary>
+    double Measure(string text, double size, PadLetter letter);
+    /// <summary>The clock the turns of the pages go by.</summary>
+    double Seconds { get; }
+    FightMarksMotion Motion { get; }
 }
 
 /// <summary>
-/// Reading: the document's text on a plain sheet, or the original's picture of it, which X changes. A document without text is its picture alone. The document, its picture, its pages and its
-/// end are the game's; how far the sheet is scrolled is the page's own.
+/// Reading: each kind of writing in the build its window has in the original (<see cref="PadWriting"/>), or that window itself, which X changes. The document, its picture, its pages there and its end are the game's; which page
+/// of ours is open is the page's own.
 /// </summary>
 /// <param name="toBag">Opens the bag again.</param>
 public sealed class PadReadingPage(IPadReadingPort reading, Action toBag) : IPadPage
 {
     public const string Close = "close", Other = "other", Before = "page before", After = "page after";
-    public const double TextSize = 28;
-    private const double TitleSize = 34, ScrollWidth = 8;
-    private const int Step = 3;
-    private static readonly PadBox Sheet = new(460, 130, 1000, 820), Title = new(510, 160, 900, 50), Text = new(510, 236, 900, 590), Button = new(810, 828, 300, 88);
-    private double Size => TextSize * reading.Look.Text;
-    private double Pitch => Size * PadPicture.LinePitch;
-    private int Shown => (int)((Text.Height + Pitch - Size) / Pitch);
-
-    private sealed record Line(string Text, PadReadingPart Part, int Number);
+    private static readonly PadBox Button = new(810, 904, 300, 56);
 
     private static readonly PromptEntry[] Rows =
     [
@@ -50,61 +49,46 @@ public sealed class PadReadingPage(IPadReadingPort reading, Action toBag) : IPad
 
     private object? _opened;
     private PadReadingText _text = PadReadingText.Empty;
-    private bool _picture;
-    private (int Fillers, double Width) _brokenFor;
-    private IReadOnlyList<Line> _lines = [];
-    private int _top;
+    private PadWriting? _writing;
+    private bool _original;
+    private (int Fillers, double Text, double Width) _setFor;
+    private int _page;
+    private IReadOnlyList<PadLeaf> _turns = [];
 
-    /// <summary>Over the original's picture the layer draws its prompts alone.</summary>
+    /// <summary>Over the original's window the layer draws its prompts alone.</summary>
     public PadLayer Layer => ShowsPicture ? Original : Plain;
 
     public bool FitsText => true;
 
-    /// <summary>The original's picture is shown, not the sheet.</summary>
-    public bool ShowsPicture { get { Follow(); return _picture || _text.Parts.Count == 0; } }
+    /// <summary>The original's window is shown, not our sheet.</summary>
+    public bool ShowsPicture { get { Follow(); return _original || _writing is null; } }
 
     public IReadOnlyList<PadElement> Elements()
     {
         if (reading.View is null || ShowsPicture) return [];
-        var elements = new List<PadElement> { new("sheet", PadElementKind.Panel, Sheet) };
-        var last = Last;
-        _top = Math.Min(_top, last);
-        var title = _text.Heading.Length > 0 ? _text.Heading : reading.Title;
-        var pages = (_lines.Count + Shown - 1) / Shown;
-        // At the end of the text the page is the last one, though it shows lines of the one before.
-        var page = last > 0 ? $"{(_top == last ? pages : _top / Shown + 1)} / {pages}" : string.Empty;
-        if (title.Length + page.Length > 0) elements.Add(new("title", PadElementKind.Title, Title with { Height = Math.Max(Title.Height, TitleSize * reading.Look.Text + 4) }, title, TitleSize) { Detail = page });
-        for (var i = _top; i < Math.Min(_lines.Count, _top + Shown); i++)
-        {
-            var (text, part, _) = _lines[i];
-            if (text.Length > 0) elements.Add(new("line " + i, PadElementKind.Reading, new(Text.X, Text.Y + (i - _top) * Pitch, Text.Width, Size), text, TextSize) { Centred = part.Centred, Marked = part.Heavy, Ink = part.Picture ? PadPicture.Dim : null });
-        }
-        if (last > 0)
-        {
-            var track = new PadBox(Sheet.Right - 28, Text.Y, ScrollWidth, Text.Height);
-            var height = track.Height * Shown / _lines.Count;
-            elements.Add(new("scroll", PadElementKind.Scroll, track) { Thumb = track with { Y = track.Y + (track.Height - height) * _top / last, Height = height } });
-        }
-        elements.Add(new("ok", PadElementKind.Entry, Button, "Close", 26) { Centred = true });
-        return elements;
+        return
+        [
+            new("sheet", PadElementKind.Sheet, _writing!.Box) { Sheet = PadSheet.At(_writing, _page, _turns, reading.Motion, reading.Seconds) },
+            new("ok", PadElementKind.Entry, Button, "Close", 26) { Centred = true },
+        ];
     }
 
     public bool Can(string action, string? focus) => reading.View is not null && action switch
     {
-        Other => !ShowsPicture || _text.Parts.Count > 0,
-        Before => ShowsPicture ? reading.CanTurn(-1) : _top > 0,
-        After => ShowsPicture ? reading.CanTurn(1) : _top < Last,
+        Other => !ShowsPicture || _writing is not null,
+        Before => ShowsPicture ? reading.CanTurn(-1) : _page > 0,
+        After => ShowsPicture ? reading.CanTurn(1) : _page < _writing!.Count - 1,
         _ => true
     };
 
-    public string Word(PromptEntry row, string? focus) => row.Id == Other && ShowsPicture ? "Text" : row.Text;
+    public string Word(PromptEntry row, string? focus) => row.Id == Other && ShowsPicture ? _writing?.Picture is null ? "Text" : "Large" : row.Id == Other && _writing?.Picture is not null ? "Window" : row.Text;
 
     public void Do(string action, string? focus)
     {
         switch (action)
         {
             case Close: GoBack(); break;
-            case Other: _picture = !_picture; break;
+            case Other: _original = !_original; break;
             case Before: Turn(-1); break;
             case After: Turn(1); break;
         }
@@ -118,49 +102,33 @@ public sealed class PadReadingPage(IPadReadingPort reading, Action toBag) : IPad
         return true;
     }
 
-    // Up and down scroll the sheet, left and right turn a page. A held direction scrolls line by line.
+    // Every direction turns a page. A held one does not go on by itself: each page is read.
     public bool Move(PadDirection direction, bool again)
     {
-        switch (direction)
-        {
-            case PadDirection.Up: Scroll(again ? -1 : -Step); break;
-            case PadDirection.Down: Scroll(again ? 1 : Step); break;
-            case PadDirection.Left: Turn(-1); break;
-            case PadDirection.Right: Turn(1); break;
-        }
+        if (!again) Turn(direction is PadDirection.Up or PadDirection.Left ? -1 : 1);
         return true;
     }
 
     private void Turn(int by)
     {
-        if (!ShowsPicture) Scroll(by * Shown);
-        else if (reading.CanTurn(by)) reading.Turn(by);
+        if (ShowsPicture) { if (reading.CanTurn(by)) reading.Turn(by); return; }
+        if (_page + by < 0 || _page + by >= _writing!.Count) return;
+        _turns = PadLeaves.Turn(_turns, _page, by, reading.Seconds);
+        _page += by;
     }
 
-    private void Scroll(int lines) { if (!ShowsPicture) _top = Math.Clamp(_top + lines, 0, Last); }
-
-    private int Last { get { Break(); return Math.Max(0, _lines.Count - Shown); } }
-
-    // Each opening begins with the text at its start.
+    // Each opening begins with our sheet at its first page. Letters of another size break the lines anew, and the place in the text stays.
     private void Follow()
     {
-        if (reading.View is not { } view || ReferenceEquals(_opened, reading.Opened) && _brokenFor.Fillers == reading.Fillers) return;
-        if (!ReferenceEquals(_opened, reading.Opened)) (_picture, _top) = (false, 0);
-        (_opened, _brokenFor) = (reading.Opened, (reading.Fillers, 0));
-        _text = view.Art is { } document ? PadReadingText.Of(document, reading.Fillers) : PadReadingText.Empty;
+        if (reading.View is not { } view) return;
+        var (again, now) = (ReferenceEquals(_opened, reading.Opened), (reading.Fillers, reading.Look.Text, reading.Measure("The quick brown fox", 100, PadLetter.Interface)));
+        if (again && _setFor == now) return;
+        if (!again) (_original, _page, _writing) = (false, 0, null);
+        if (!again || _setFor.Fillers != now.Fillers) _text = view.Art is { } document ? PadReadingText.Of(document, reading.Fillers) : PadReadingText.Empty;
+        var share = _writing is { Count: > 1 } old ? _page / (double)old.Count : 0;
+        (_opened, _setFor, _turns) = (reading.Opened, now, []);
+        _writing = _text.Kind == PadWritingKind.Picture ? reading.PictureOf(view.Art!.BackgroundArt) is { } picture ? new(_text.Kind, PadWriting.BoxOf(_text.Kind), [[]], picture) : null
+            : _text.Parts.Count + _text.Headline.Count == 0 ? null : PadWriting.Of(_text, reading.Title, reading.Look.Text, reading.Measure);
+        _page = Math.Clamp((int)Math.Round(share * (_writing?.Count ?? 1)), 0, (_writing?.Count ?? 1) - 1);
     }
-
-    // The width of the letters changes with the size of the view, and the lines with it. The first line in sight keeps its place in the paragraph it belongs to.
-    private void Break()
-    {
-        Follow();
-        var width = reading.Measure("The quick brown fox", TextSize, false);
-        if (_brokenFor.Width == width) return;
-        var (held, share) = _brokenFor.Width > 0 && _top > 0 && _top < _lines.Count && PlaceOf(_lines[_top].Number) is var (first, count) ? (_lines[_top].Number, (_top - first) / (double)count) : (-1, 0);
-        _brokenFor.Width = width;
-        _lines = [.. _text.Parts.SelectMany((part, number) => PadPicture.Lines(part.Text, Text.Width, TextSize, part.Heavy, int.MaxValue, reading.Measure).Select(line => new Line(line, part, number)))];
-        if (held >= 0 && PlaceOf(held) is var (from, lines)) _top = from + (int)(share * lines);
-    }
-
-    private (int First, int Count) PlaceOf(int number) => (_lines.TakeWhile(line => line.Number != number).Count(), _lines.Count(line => line.Number == number));
 }

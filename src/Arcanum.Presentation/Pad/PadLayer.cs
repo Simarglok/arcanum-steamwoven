@@ -95,6 +95,8 @@ public enum PadElementKind
     Face,
     /// <summary>A box in one colour (<see cref="PadElement.Colour"/>).</summary>
     Block,
+    /// <summary>A writing on its own sheet (<see cref="PadElement.Sheet"/>).</summary>
+    Sheet,
 }
 
 /// <summary>What stands at the left end of an entry instead of a picture: the mark of a group of rows that is open or folded, or a box that is ticked or not.</summary>
@@ -174,6 +176,8 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     /// <summary>How full a gauge is, 0 to 1, and in which colour; of an entry how far its held button is.</summary>
     public double Part { get; init; }
     public PadColour Colour { get; init; }
+    /// <summary>The writing of a <see cref="PadElementKind.Sheet"/> with its open page.</summary>
+    public PadSheet? Sheet { get; init; }
 
     /// <summary>How much larger than usual its text is (<see cref="PadLook.Text"/>); the letters of its sign and the name of its place go with it.</summary>
     public double Larger { get; init; } = 1;

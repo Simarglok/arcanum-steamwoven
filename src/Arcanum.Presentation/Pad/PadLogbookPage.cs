@@ -29,7 +29,7 @@ public sealed class PadLogbookPage : IPadPage
     public const int Messages = 7;
     public const string Open = "open", Sort = "sort", Filter = "filter";
     private const int Parts = Messages + 1;
-    private const double ListWidth = 800, PanelLeft = 96 + ListWidth + 40, Side = 30, TitleSize = 28, TitleTop = 30, TextTop = 82, Indent = 28;
+    private const double ListWidth = 800, PanelLeft = 96 + ListWidth + 40, Side = 56, TitleSize = 28, TitleTop = 44, TextTop = 96, Indent = 28;
     private static readonly double[] TextSizes = [28, 26, 24];
     private static readonly PadBox Panel = new(PanelLeft, PadPageFrame.Top, 1824 - PanelLeft, PadPageFrame.Bottom - PadPageFrame.Top);
 
@@ -74,7 +74,7 @@ public sealed class PadLogbookPage : IPadPage
         var entries = Shown();
         var rows = _lists[part].Elements([.. entries.Select(entry => entry.Row)], Quests && All().Count > 0 ? "The filter leaves nothing" : null);
         string[] names = [.. Enum.GetValues<AreaLogbookTab>().Select(view.HintFor), "Messages"];
-        var elements = new List<PadElement>([.. _frame.Elements(PadTab.Logbook, names, part), .. rows, new("panel", PadElementKind.Panel, Panel)]);
+        var elements = new List<PadElement>([.. _frame.Elements(PadTab.Logbook, names, part), .. rows, new("panel", PadElementKind.Panel, Panel) { Role = PadPaper.JournalRole, Part = (part + 1d) / (Parts + 1) }]);
         if ((entries.FirstOrDefault(entry => entry.Row.Id == _lists[part].Chosen) ?? entries.FirstOrDefault()) is { } open) elements.AddRange(Beside(open));
         return elements;
     }
@@ -151,16 +151,17 @@ public sealed class PadLogbookPage : IPadPage
     // What has the focus, or had it last: when and in what state, then its text, as large as the panel allows. A quest that is over is struck through in the list, not here, where it is read.
     private IEnumerable<PadElement> Beside(Entry entry)
     {
-        var width = Panel.Width - 2 * Side;
-        var (top, heading) = (Panel.Y + TitleTop, entry.Row.Head != PadHead.None);
+        var page = PadPaper.Journal(Panel);
+        var (left, width) = (page.X + Side, page.Width - 2 * Side);
+        var (top, heading) = (page.Y + TitleTop, entry.Row.Head != PadHead.None);
         if (entry.Title.Length > 0)
         {
-            yield return new("open title", PadElementKind.Reading, new(Panel.X + Side, top, width, TitleSize), entry.Title, TitleSize) { Strong = true, Detail = heading ? string.Empty : entry.Row.Detail, Ink = entry.Row.Ink };
-            top = Panel.Y + TextTop;
+            yield return new("open title", PadElementKind.Reading, new(left, top, width, TitleSize), entry.Title, TitleSize) { Strong = true, Detail = heading ? string.Empty : entry.Row.Detail, Ink = entry.Row.Ink, Role = PadPaper.InkRole };
+            top = page.Y + TextTop;
         }
-        var height = Panel.Bottom - 24 - top;
+        var height = page.Bottom - 24 - top;
         var size = TextSizes.FirstOrDefault(size => PadPicture.TextHeight(entry.Text, width, size, false, _logbook.Measure) <= height, TextSizes[^1]);
-        yield return new("open text", PadElementKind.Reading, new(Panel.X + Side, top, width, height), entry.Text, size) { Ink = entry.Row.Ink, Struck = entry.Row.Struck && !Quests };
+        yield return new("open text", PadElementKind.Reading, new(left, top, width, height), entry.Text, size) { Ink = entry.Row.Ink, Role = PadPaper.InkRole, Struck = entry.Row.Struck && !Quests };
     }
 
     private IReadOnlyList<Entry> EntriesOf(AreaLogbookView view)
