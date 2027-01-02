@@ -108,6 +108,8 @@ internal static class PadDress
         if (element.Role == PadThingPanel.Field && grey) return (kit.Ink("off"), kit.Ink("off"));
         if (element.Role is { } role) { var told = kit.Ink(role + (on ? ".focus" : "") + (grey ? ".grey" : "")); return (told, told); }
         if (element.Strip is not null && !grey) { var name = kit.Ink(element.Marked ? "tab.marked" : "tab"); return (name, name); }
+        // The open one of two sides, which the triggers change, is a tab as well.
+        if (element is { Kind: PadElementKind.Entry, Marked: true, TakesFocus: false }) { var side = kit.Ink("tab.marked"); return (side, side); }
         if (on) { var held = kit.Ink(grey ? "focus.off" : "focus"); return (held, held); }
         if (grey) return (kit.Ink("off"), kit.Ink("off"));
         var ink = element.Kind == PadElementKind.Title && own is null ? kit.Ink("title") : element.Marked ? kit.Ink("marked") : own ?? kit.Ink("text");

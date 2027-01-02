@@ -120,6 +120,13 @@ public sealed class PadActions
         return true;
     }
 
+    /// <summary>What the buttons of these rows were pressed on has gone: neither the held action nor the release does anything until the next press.</summary>
+    public void Miss(IEnumerable<PromptEntry> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        foreach (var row in rows) if (_pressed.TryGetValue(row.Id, out var held)) _pressed[row.Id] = (-1, held.After);
+    }
+
     /// <summary>Other rows, the same pad: every held action is off, and what is down now starts nothing; the next press counts at once.</summary>
     public void Drop() { _started.Clear(); _ended.Clear(); _active.Clear(); _pressed.Clear(); }
 

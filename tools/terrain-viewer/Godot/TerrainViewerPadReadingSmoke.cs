@@ -13,6 +13,18 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
+    // The first thing of the kind, with the installed text that is the longest: a copy of the game gets its line from its map or from a script.
+    private string PadWritten(WrittenSubtype kind, Action<bool, string> require)
+    {
+        var (session, data) = (_areaSession!, _readingData!.Data!);
+        var prototype = data.Prototypes.Where(entry => entry.Value.Subtype == (int)kind && !entry.Value.UseScript && !entry.Value.ItemSpell).Select(entry => entry.Key).Order()
+            .MinBy(key => AreaInventoryHost.KindName(new SessionItemKind(SessionItemType.Written, key, 0, 0), _hoverNames?.Catalog).StartsWith('['));
+        var item = TechSmokeGive(_schematicData!.Data!, prototype, new SessionItemKind(SessionItemType.Written, prototype, 0, 0));
+        var line = Enumerable.Range(100, 200).Select(ten => ten * 10).MaxBy(start => session.QueryWrittenDocument(new((int)kind, start), data.Texts).Body.Sum(message => message.Text.Length));
+        require(session.SetItemWrittenStart(session.Version, item, line).Disposition == GameSessionDisposition.Changed, $"the {kind} has a text");
+        return item;
+    }
+
     // Reading in both rule modes with HD on and off: a book and a newspaper of the bag by the use of the bag, a picture and a book of a script; the sheet, the original's picture, the way back.
     private async Task PadReadingAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<bool> drawn)
     {
@@ -22,18 +34,7 @@ public partial class ViewerToolsApp
         require(_readingData?.Data is not null && _schematicData?.Data is not null && _readingArt is { Ready: true }, "the written texts and the window's art are read");
         try
         {
-            // The first thing of the kind, with the installed text that is the longest: a copy of the game gets its line from its map or from a script.
-            string Give(WrittenSubtype kind)
-            {
-                var data = _readingData!.Data!;
-                var prototype = data.Prototypes.Where(entry => entry.Value.Subtype == (int)kind && !entry.Value.UseScript && !entry.Value.ItemSpell).Select(entry => entry.Key).Order()
-                    .MinBy(key => AreaInventoryHost.KindName(new SessionItemKind(SessionItemType.Written, key, 0, 0), _hoverNames?.Catalog).StartsWith('['));
-                var item = TechSmokeGive(_schematicData!.Data!, prototype, new SessionItemKind(SessionItemType.Written, prototype, 0, 0));
-                var line = Enumerable.Range(100, 200).Select(ten => ten * 10).MaxBy(start => session.QueryWrittenDocument(new((int)kind, start), data.Texts).Body.Sum(message => message.Text.Length));
-                require(session.SetItemWrittenStart(session.Version, item, line).Disposition == GameSessionDisposition.Changed, $"the {kind} has a text");
-                return item;
-            }
-            var (book, note) = (Give(WrittenSubtype.Book), Give(WrittenSubtype.Note));
+            var (book, note) = (PadWritten(WrittenSubtype.Book, require), PadWritten(WrittenSubtype.Note, require));
             foreach (var (mode, hd) in new[] { (RuleMode.Steamwoven, true), (RuleMode.Original, false), (RuleMode.Steamwoven, false), (RuleMode.Original, true) })
             {
                 var look = $"{mode}, {(hd ? "HD" : "Original look")}";

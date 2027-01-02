@@ -81,6 +81,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
     private readonly PadFatePage _fate;
     private readonly ViewerPadSchematics _schematics;
     private readonly ViewerPadSums _sums = new();
+    private readonly ViewerPadShapes _shapes = new();
 
     public ViewerPadPages(IViewerPadPagesHost client)
     {
@@ -125,10 +126,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
     /// <summary>The picture of a thing or the icon of a spell for the canvas.</summary>
     public Texture2D? Picture(string item) => ViewerPadSpells.IconOf(item) is { } icon ? _client.InterfacePicture(icon)
         : PadSchematicsPage.PrototypeOf(item) is { } prototype ? _client.PrototypePicture(prototype)
-        : PadThingNames.WornOf(item) is { } worn ? _client.ItemPicture(worn, worn: true) : PadThingNames.PlaceOf(item) is { } place ? CoverOf(place) : PadThingNames.SumOf(item) is { } sum ? _sums.Of(_client.ItemIcons, sum) : _client.ItemPicture(item, worn: false);
-
-    // The shape of an empty place as the window of the bag has it: the one of the HD interface, else the original's.
-    private Texture2D? CoverOf(int art) => AreaKitFixtures.Layer(SteamwovenKitTable.SlotCovers[art])?.Texture ?? _client.Bag?._area.Look?.Art.GetValueOrDefault(art);
+        : PadThingNames.WornOf(item) is { } worn ? _client.ItemPicture(worn, worn: true) : PadThingNames.PlaceOf(item) is { } place ? _shapes.Of(_client.Bag?._area.Look, place) : PadThingNames.SumOf(item) is { } sum ? _sums.Of(_client.ItemIcons, sum) : _client.ItemPicture(item, worn: false);
 
     public IReadOnlyList<IPadPage> Pages
     {

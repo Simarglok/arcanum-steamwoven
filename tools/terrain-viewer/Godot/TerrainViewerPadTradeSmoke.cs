@@ -270,6 +270,7 @@ public partial class ViewerToolsApp
         var other = PadMade(require, weapon); await frames(2);
         session.TakeGoldFromNpc(session.Version, who, session.QueryNpcGold(who)!.Value - 1, session.QueryNpcHolder(who)!.Value.Holder.Items.First(item => item.Facts.Kind.Type == SessionItemType.Gold).Entity, null); await frames(2);
         await Go("mine " + other); await save("trade-sell"); await press(JoyButton.A); await save("trade-short"); await press(JoyButton.B);
+        await Go("mine " + SessionHeroGrid.GoldEntity); await save("trade-refused");
         session.DestroyItem(session.Version, other, new ItemCondition(20, 0, 0, false));
         foreach (var name in new[] { "weapon", "ring", "boots" }) { await Go("theirs " + things[name]); await press(JoyButton.A); }
         await press(JoyButton.B);

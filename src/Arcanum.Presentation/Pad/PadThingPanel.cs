@@ -119,6 +119,8 @@ public sealed class PadThingPanel(IPadThingsPort things)
         var all = told ?? things.Describe(item, focused: false);
         var (facts, says) = (new List<Fact>(), new List<string>());
         var (lines, figures) = (told?.Lines ?? new AreaItemLines(), all?.Figures);
+        // Both tell all their numbers, and both are weapons or neither is.
+        var bare = figures is { Whole: true } && beside is { Whole: true } && figures.Rows.Any(row => row.Kind == AreaItemFigureKind.Speed) == beside.Rows.Any(row => row.Kind == AreaItemFigureKind.Speed);
         void Line(string line, bool bad = false)
         {
             if (line.Length == 0) return;
@@ -127,7 +129,9 @@ public sealed class PadThingPanel(IPadThingsPort things)
         if (figures is null) { Line(lines.Second); Line(lines.Speed); }
         else
         {
-            if (told is not null) foreach (var figure in figures.Rows.Where(row => row.Kind < AreaItemFigureKind.Speed)) facts.Add(Of(figure));
+            // What only the worn one has is lost with it. A range is none of these: without one a weapon is for close quarters.
+            var lost = bare ? beside!.Rows.Where(row => row.Kind is < AreaItemFigureKind.Speed and not AreaItemFigureKind.Range && figures.Rows.All(own => own.Kind != row.Kind)).Select(row => new AreaItemFigure(row.Kind, "0", 0)) : [];
+            if (told is not null) foreach (var figure in figures.Rows.Where(row => row.Kind < AreaItemFigureKind.Speed).Concat(lost).OrderBy(row => row.Kind)) facts.Add(Of(figure));
             if (!figures.InSecondLine) Line(lines.Second);
             if (told is not null && figures.Rows.FirstOrDefault(row => row.Kind == AreaItemFigureKind.Speed) is { } speed) facts.Add(Of(speed));
         }
@@ -141,7 +145,7 @@ public sealed class PadThingPanel(IPadThingsPort things)
 
         Fact Of(AreaItemFigure figure)
         {
-            var by = beside?.Rows.FirstOrDefault(row => row.Kind == figure.Kind) is { } worn ? figure.Amount - worn.Amount : 0;
+            var by = beside?.Rows.FirstOrDefault(row => row.Kind == figure.Kind) is { } worn ? figure.Amount - worn.Amount : bare && figure.Kind is < AreaItemFigureKind.Speed and not AreaItemFigureKind.Range ? figure.Amount : 0;
             return new(WordOf(figure.Kind), figure.Value, by == 0 ? string.Empty : (by > 0 ? "+" : "\u2212") + Math.Abs(by).ToString("0.#", CultureInfo.InvariantCulture), by > 0 != figure.Kind is AreaItemFigureKind.Weight or AreaItemFigureKind.Noise);
         }
     }

@@ -8,7 +8,7 @@ namespace Arcanum.Presentation.Pad;
 /// <summary>Money and ammunition as the original's window has them, a picture and its number in a field for each in its order, and under them the load and the speed. What there is none of is dim.</summary>
 public static class PadSums
 {
-    private const double Gap = 6, Beside = 3, Edge = 8, Least = 18, Least2 = 20, Inset = 28;
+    private const double Gap = 6, Beside = 3, Edge = 5, Least = 18, Least2 = 20, Inset = 28;
     // Gold has room for seven digits, the others for four.
     private static readonly (string Id, int? Ammo, int Digits)[] Kinds = [("gold", null, 7), ("arrows", 0, 4), ("bullets", 1, 4), ("charges", 2, 4), ("fuel", 3, 4)];
 

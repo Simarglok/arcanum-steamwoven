@@ -1,3 +1,4 @@
+using Arcanum.Data.Written;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
 using Arcanum.Simulation.Equipment;
@@ -149,6 +150,18 @@ public partial class ViewerToolsApp
         require(drawn() && layers.Focus == focus, $"{look}: with the pad the page is back");
         await press(JoyButton.B);
         require(PadWorldShown(), $"{look}: B leaves the search: {StackText()}");
+
+        // A held on a paper takes it and reads it.
+        for (long until = 0; (_readingData is null || _schematicData is null || AdoptReadingArt() is null) && SmokeWaiting(ref until);) { AdoptReadingData(); AdoptSchematicData(); await frames(1); }
+        var paper = PadWritten(WrittenSubtype.Note, require);
+        await PadOpenSearchAsync(require, frames);
+        await Go("mine " + paper); await press(JoyButton.A);
+        await Go("theirs " + paper); await PadHeldAsync(JoyButton.A, .5, frames);
+        for (long until = 0; !ReadingOpen && SmokeWaiting(ref until);) await frames(1);
+        require(ReadingOpen && InBag(paper) && !InventoryOpen, $"{look}: A held takes the paper and reads it: {StackText()} {_inventoryStatus}");
+        await press(JoyButton.B);
+        require(!ReadingOpen && PadWorldShown(), $"{look}: B closes the sheet: {StackText()}");
+        session.DestroyItem(session.Version, paper, new ItemCondition(20, 0, 0, false));
 
         // The look into a container.
         session.GiveItemToContainer(session.Version, holder, weapon, AreaInventoryHost.DiagnosticInsertCheck, null, null);

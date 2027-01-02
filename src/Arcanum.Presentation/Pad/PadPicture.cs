@@ -72,7 +72,7 @@ public static class PadPicture
     public static readonly PadColour Page = new(0x26, 0x26, 0x26), Plate = new(0x20, 0x20, 0x20), Border = new(0x6a, 0x6a, 0x6a), Light = new(0xf2, 0xf2, 0xf2), Dark = new(0x11, 0x11, 0x11),
         White = new(255, 255, 255), Faint = new(255, 255, 255, 70), Dimmed = new(255, 255, 255, 96), Paled = new(255, 255, 255, 115), Ground = new(0x1b, 0x1b, 0x1b), Line = new(0x44, 0x44, 0x44),
         Dim = new(0xc4, 0xc4, 0xc4), Off = new(0xa6, 0xa6, 0xa6), OffDark = new(0x50, 0x50, 0x50), Shade = new(0, 0, 0, 115), Veil = new(0, 0, 0, 158), Lit = new(0xf2, 0xf2, 0xf2, 70),
-        Well = new(0x08, 0x08, 0x08), Blue = new(0x9c, 0xc4, 0xff), Green = new(0x8c, 0xd9, 0x9a), Red = new(0xff, 0xa5, 0x9c);
+        Well = new(0x08, 0x08, 0x08), Taken = new(0xff, 0x6a, 0x35), Blue = new(0x9c, 0xc4, 0xff), Green = new(0x8c, 0xd9, 0x9a), Red = new(0xff, 0xa5, 0x9c);
 
     private const double FocusGap = 4, FocusLine = 4, PromptText = 22, SignHeight = 40, PromptGap = 12, PictureWidth = 88, NoticeWidth = 800, RingLine = 5, GroundLine = 3, ThingText = 22;
     internal const double Margin = 4, DetailGap = 14;
@@ -81,7 +81,7 @@ public static class PadPicture
     private const string Cut = "…";
 
     // How far inside the edge of a cell the number of a pile begins, clear of the inner line of every frame, and the least size it gets where the cell is narrow; how far a thing in hand is lifted.
-    private const double Inside = 7, LeastCount = 18, Lift = 12, FieldSide = 8, KeyScale = .82;
+    private const double Inside = 7, LeastCount = 18, Lift = 12, FieldSide = 5, WordSide = 14, KeyScale = .82;
 
     // The gap around a square picture, its largest size, and the gap to the words behind it.
     private const double SeatGap = 10, SeatMost = 64, SeatName = 12, FoldText = 48, TickText = 62, TickSize = 24;
@@ -373,7 +373,7 @@ public static class PadPicture
         if (on) marks.Add(new(PadMarkKind.Fill, Around(place, -6), ink));
     }
 
-    private static double Side(PadElement element, bool plated) => element.Role == PadThingPanel.Field ? FieldSide : plated || element.Kind == PadElementKind.Panel ? Padding : 0;
+    private static double Side(PadElement element, bool plated) => element.Role == PadThingPanel.Field ? element.Detail.Length > 0 ? FieldSide : WordSide : plated || element.Kind == PadElementKind.Panel ? Padding : 0;
 
     private static string Label(PadElement element, GlyphFamily family) => PromptStrip.PadInputLabel(family, new(element.Id, PromptContext.Modal, string.Empty, element.Button, element.Trigger));
 
@@ -407,7 +407,7 @@ public static class PadPicture
     private static void InHand(List<PadMark> marks, PadElement element, PadMeasure measure, PadKit? kit)
     {
         var box = element.Box;
-        var shade = element.Grey ? kit?.Of(Red) ?? Red : kit?.Mark("ring", Light) ?? Light;
+        var shade = element.Grey ? Taken : kit?.Mark("ring", Light) ?? Light;
         marks.Add(new(PadMarkKind.Fill, box, shade with { A = 87 }));
         if (!PadDress.Lay(marks, kit, "cells", "", box)) marks.Add(new(PadMarkKind.Frame, box, shade, 2));
         if (element.Picture is not { Length: > 0 } picture) return;

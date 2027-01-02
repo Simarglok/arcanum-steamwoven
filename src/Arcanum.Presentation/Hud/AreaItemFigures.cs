@@ -24,7 +24,8 @@ public sealed record AreaItemFigure(AreaItemFigureKind Kind, string Value, doubl
 /// whose own words stand in their place.
 /// </summary>
 /// <param name="InSecondLine">The second line of the window is nothing but these numbers.</param>
-public sealed record AreaItemFigures(bool InSecondLine, IReadOnlyList<AreaItemFigure> Rows)
+/// <param name="Whole">The window tells all numbers of this weapon or piece of armour, so one that is missing is 0.</param>
+public sealed record AreaItemFigures(bool InSecondLine, IReadOnlyList<AreaItemFigure> Rows, bool Whole = false)
 {
     public static AreaItemFigures? Of(AreaItemWindowInput input)
     {
@@ -45,7 +46,7 @@ public sealed record AreaItemFigures(bool InSecondLine, IReadOnlyList<AreaItemFi
             rows.Add(new(AreaItemFigureKind.Speed, Number(speed), speed));
         }
         if (AreaItemWindowLines.HeldWeight(input, fields, item, type, aptitude) is { } weight) rows.Add(new(AreaItemFigureKind.Weight, Number(weight), weight));
-        return new(second, rows);
+        return new(second, rows, second && (item.MagickTechComplexity <= 0 || input.Identified));
     }
 
     private static void Arms(List<AreaItemFigure> rows, CombatWeaponFields weapon, bool shows)

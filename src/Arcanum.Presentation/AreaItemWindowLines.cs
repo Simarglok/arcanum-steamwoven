@@ -202,7 +202,7 @@ public static class AreaItemWindowLines
         return HeldWeight(input, fields, item, type, aptitude) is { } weight ? Format("{0}: {1} {2}", label(WeightMessage), weight, label(StoneMessage)) : "";
     }
 
-    /// <summary>The weight as the PC holds it (0x461370); null when a stored value is outside the rules' bounds.</summary>
+    /// <summary>The weight as the PC holds it; null when a stored value is outside the rules' bounds.</summary>
     internal static int? HeldWeight(AreaItemWindowInput input, CombatFields fields, CombatItemFields item, int type, int aptitude)
     {
         try

@@ -4,4 +4,4 @@ The bag, moving in it, trade, a companion's belongings, searching and pockets ha
 
 ## Left
 
-The view makes room beside the window of search ([#7146](https://github.com/Simarglok/arcanum-steamwoven/issues/7146)). [The owner's check](../../project/owner-rechecks/ARC-GPAD-7033.md) is open.
+The view makes room beside the window of search ([#7146](https://github.com/Simarglok/arcanum-steamwoven/issues/7146)), and the sheet of a paper from a chest leads back to it ([#7148](https://github.com/Simarglok/arcanum-steamwoven/issues/7148)). [The owner's check](../../project/owner-rechecks/ARC-GPAD-7033.md) is open.

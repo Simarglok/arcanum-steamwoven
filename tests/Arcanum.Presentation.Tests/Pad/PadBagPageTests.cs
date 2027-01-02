@@ -511,6 +511,42 @@ public sealed class PadBagPageTests
     }
 
     [TestMethod]
+    public void What_is_held_on_one_thing_does_nothing_to_the_next()
+    {
+        foreach (var holds in new[] { PadHoldMode.Hold, PadHoldMode.Toggle })
+        {
+            var (bag, _, stack, made) = Open();
+            Go(stack, made, "bag potion");
+            var pad = new PadDriver(stack, holds);
+            pad.Down(A).Wait(.2);
+            if (holds == PadHoldMode.Toggle) pad.Up(A);
+            stack.SetFocus("bag scroll"); pad.Wait(1);
+            Assert.AreEqual((0, "bag scroll"), (bag.Orders.Count, stack.Focus), $"{holds}: the next one is not used up");
+            stack.SetFocus("bag potion"); pad.Wait(1).Up(A).Wait(.1);
+            Assert.AreEqual(0, bag.Orders.Count, $"{holds}: nor the first one when the focus comes back");
+            pad.Hold(A, .6).Wait(.6);
+            Assert.AreEqual("Use potion", string.Join("|", bag.Orders), $"{holds}: a new press counts");
+        }
+    }
+
+    [TestMethod]
+    public void A_number_only_one_of_two_things_has_counts_against_nothing()
+    {
+        static AreaItemFigure Of(AreaItemFigureKind kind, string value, double amount) => new(kind, value, amount);
+        string Against(bool whole)
+        {
+            var (_, page, _, _) = Open(set: made =>
+            {
+                made.Figures["sword"] = new(true, [Of(AreaItemFigureKind.Damage, "1\u20135", 3), Of(AreaItemFigureKind.ToHit, "+5", 5), Of(AreaItemFigureKind.Speed, "10", 10)], true);
+                made.Figures["dagger"] = new(true, [Of(AreaItemFigureKind.Damage, "1\u20135", 3), Of(AreaItemFigureKind.Range, "9", 9), Of(AreaItemFigureKind.FireDamage, "2\u20134", 3), Of(AreaItemFigureKind.Speed, "10", 10)], whole);
+            });
+            return Facts(page) + "; " + string.Join(", ", page.Elements().Where(element => element.Role == PadThingPanel.Change).Select(element => element.Detail));
+        }
+        Assert.AreEqual("Damage 1\u20135, To hit +5, Fire damage 0, Speed 10, Weight 40 stone; +5, \u22123", Against(whole: true));
+        Assert.AreEqual("Damage 1\u20135, To hit +5, Speed 10, Weight 40 stone; ", Against(whole: false), "a worn thing that hides a number is not compared with it");
+    }
+
+    [TestMethod]
     public void Y_held_frees_the_button_of_its_kind_and_its_sign_stands_on_the_thing()
     {
         var buttons = new PadPutPageTests.Bar();
@@ -752,7 +788,7 @@ public sealed class PadBagPageTests
         pad.Press(DpadLeft, DpadLeft);
         Assert.AreEqual(The(page, "bag ring").Box, Hand().Box);
         Assert.AreEqual(("In the way: The ring", true, "B Put back"), (Room(), Hand().Grey, pad.Prompts));
-        Assert.IsTrue(PadPicture.Draw(stack, GlyphFamily.Xbox, PadHoldMode.Hold, (text, size, _) => text.Length * size * .5).Any(mark => mark.Kind == PadMarkKind.Fill && mark.Box == Hand().Box && mark.Colour == PadPicture.Red with { A = mark.Colour.A }), "the cells under it are lit red");
+        Assert.IsTrue(PadPicture.Draw(stack, GlyphFamily.Xbox, PadHoldMode.Hold, (text, size, _) => text.Length * size * .5).Any(mark => mark.Kind == PadMarkKind.Fill && mark.Box == Hand().Box && mark.Colour == PadPicture.Taken with { A = mark.Colour.A }), "the cells under it are lit red");
         pad.Press(A);
         Assert.AreEqual(("bag move", "Lift potion"), (pad.Top, string.Join(",", bag.Orders)), "A does nothing there");
         pad.Stick(0, 1).Wait(.05).Stick(0, 0).Wait(.05);

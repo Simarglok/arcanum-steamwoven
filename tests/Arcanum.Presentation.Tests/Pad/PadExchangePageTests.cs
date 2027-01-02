@@ -152,6 +152,19 @@ public sealed class PadExchangePageTests
     }
 
     [TestMethod]
+    public void A_paper_is_left_alone_when_the_focus_goes_on_while_A_is_held()
+    {
+        foreach (var on in new[] { false, true })
+        {
+            var (game, _, stack, pad, _) = Open(set: made => made.Papers.UnionWith(["axe", "coins"]));
+            pad.Down(A).Wait(.2).Press(DpadDown);
+            Assert.AreEqual("theirs coins", stack.Focus);
+            pad.Wait(on ? 1 : .05).Up(A).Wait(.5);
+            Assert.AreEqual(string.Empty, string.Join("|", game.Orders), "neither is the other one taken nor is it read");
+        }
+    }
+
+    [TestMethod]
     public void A_held_on_a_paper_takes_and_reads_it()
     {
         var (game, _, stack, pad, _) = Open(set: made => made.Papers.UnionWith(["axe", "anvil", "ring"]));
