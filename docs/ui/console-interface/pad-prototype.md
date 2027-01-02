@@ -87,7 +87,7 @@ The first set of each scene is the game of today, the second the other way. Ever
 | | Where you are | 5: on the ground, 6: in a bed, 7: in a town, where one only waits. No look, but the three cases of the game | |
 | `fate` | The kinds | 1: twelve lines | 2: twelve plates with a round lamp, green when it waits |
 | | The points | 3: a number | 4: a lamp for each, dark when it is given to what waits |
-| `logbook` | The rows | 1: one line | 2: two lines with the day; A reads it large, X hides the quests that are done |
+| `logbook` | The rows | 1: one line | 2: two lines with the day; here A reads the entries of every part large |
 | | The open entry | 3: on the plate | 4: on paper |
 | `reading` | The sheet | 1: one that scrolls | 2: two pages that turn |
 | | The ground | 3: the plate | 4: paper |
@@ -119,6 +119,8 @@ The owner's remarks of 2027-01-02. In both sets of every scene, not in the game 
 - **What is used up is used by A held** in the bag (potion, food, salve, bandages, scroll, grenade): `PP.spent`. Pressed short it uses nothing, and the prompt lights up once. In More the line acts at once, and the slots of the play screen stay on the press. In the game the option Pad Holds (Toggle) holds for all of these, as for every held row.
 - **The body** has the places of the original's window in cells as large as those of the bag. What is worn stands at its own size; arms and armour have the original's worn picture (the set `paper` of [item-pictures.tsv](../item-pictures.tsv)), the rest has none of its own. Where nothing is worn lies a dim shape, and the panel tells the name of the place. Those shapes are of the HD interface and come from the archive only: the kit gets its own, as the parts `place.head`, `place.neck`, `place.hands`, `place.ring`, `place.ring2`, `place.weapon`, `place.armour`, `place.shield` and `place.feet`.
 - **The sums** are the original's signs with their number, in its order; a kind of which there is none is dim. Gold has room for seven digits. They are the same in the bag, in trade and in searching.
+- **The quests** stand in four groups by their state, which is all the game knows of a quest's kind: Active (the achieved ones first), Heard of, Completed, Failed. A on a heading folds the group; at first the last two are folded, and an empty group is not shown. Y goes round the orders inside the groups (newest, oldest, by name), also for the rumours and the messages. X opens the filter: a mark at each group, and whether there are groups at all. A on a quest reads it large. The text of a quest that is over is struck through in the list only.
+  Order, filter and folds are kept while one plays. In the game they belong to the player's own settings, beside the other lines of `PadPreferences`, and to no save.
 
 ### Where the game has each number
 
