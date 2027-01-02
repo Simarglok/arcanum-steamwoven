@@ -67,7 +67,7 @@ things get a **role**, which the layer names and the style knows: `heading`, `sp
 | `Ring`, `Ground`, `Reach`, `Line`, `Spot`, `Cursor` | target, way and reach of a turn, maps | as today | none: drawn by code in the `ground` and `ring` colours of the theme | by the world |
 | `Land` | maps | one | none: the game's own map | by the page |
 
-That is 55 parts a theme. The plate of the talk's line loses its tail, because the line has no plate any more. `PadElement.Tail` stays for the hero's mark on a map, which code draws.
+The plate of the talk's line loses its tail, because the line has no plate any more. `PadElement.Tail` stays for the hero's mark on a map, which code draws.
 
 **No state is told by colour alone**, as today:
 
