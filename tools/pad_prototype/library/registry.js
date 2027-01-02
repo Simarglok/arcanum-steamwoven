@@ -14,7 +14,7 @@ const roles = {
   accent: 'gold', bright: 'lit', onFocus: 'onFocus', onDull: 'onDull',                                                         // only the focus, the chosen thing, the signs of buttons, the one who acts, the plan on the ground
   silver: 'silver',                                                                                                             // the two letters of an attribute
   well: 'well',                                                                                                                 // the ground under things that lie in cells
-  danger: 'red', good: 'good', magick: 'magick', health: 'health', fatigue: 'fatigue', poison: 'poison', lamp: 'lamp', line: 'lampLine', left: 'left', taken: 'taken', missing: 'missing'      // what has a colour of its own in the game keeps it, in both themes
+  danger: 'red', good: 'good', magick: 'magick', health: 'health', fatigue: 'fatigue', poison: 'poison', lamp: 'lamp', line: 'lampLine', warning: 'warning', left: 'left', taken: 'taken', missing: 'missing'      // what has a colour of its own in the game keeps it, in both themes
 };
 
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };

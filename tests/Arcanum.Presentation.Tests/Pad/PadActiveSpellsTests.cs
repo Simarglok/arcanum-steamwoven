@@ -153,9 +153,8 @@ public sealed class PadActiveSpellsTests
         Assert.IsFalse((Two with { Lasts = null }).Low);
         Assert.IsTrue(Of(Two, "active 7") is { Marked: false } && Of(Two, "active cost").Ink == PadPicture.Dim);
         var low = Two with { Lasts = 21, Pulse = .4 };
-        Assert.IsTrue(Of(low, "active 7") is { Marked: true, Strength: .4 } && Of(low, "active cost") is { Strength: .4 } cost && cost.Ink == PadActiveRow.Warns);
+        Assert.IsTrue(Of(low, "active 7") is { Marked: true, Strength: .4 } && Of(low, "active cost") is { Strength: 1 } cost && cost.Ink == PadActiveRow.WarnsInWords);
         Assert.IsFalse(Hud(PadHudTests.Calm with { Active = low }, PadLook.Usual).Any(element => element.Id == "active lasts"), "the pulse tells it");
-        Assert.AreEqual((.4, 1d, 1d), (Of(low, "active cost").Strength, Of(low, "active cost plate").Strength, Of(low, "fatigue").Strength), "the number pulses, its plate stands");
         Assert.AreEqual(("fatigue for 20 s", 1d), (Of(low with { Pulse = null }, "active lasts").Text, Of(low with { Pulse = null }, "active 7").Strength), "without motion words tell it");
     }
 

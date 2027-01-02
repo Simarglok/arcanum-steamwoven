@@ -353,19 +353,14 @@ public static class PadHud
         // What is kept up takes its cost from the fatigue, so that stands beside its number. In a round the panel of the points stands there, and the cost in the plate itself.
         void Cost(PadActiveSpells active)
         {
-            var (ink, strength, cost) = (active.Low ? PadActiveRow.Warns : PadPicture.Dim, active.Low ? active.Pulse ?? 1 : 1, PadActiveSpells.CostOf(active.AMinute));
-            if (facts.Points is null && facts.Acting is null) {
-                var plate = Label("active cost", cost, Beside(look), lowest, height: Vital + add) with { Ink = ink, Centred = true };
-                // The number pulses and its plate does not.
-                if (strength < 1) { elements.Add(plate with { Id = "active cost plate", Text = " " }); plate = plate with { OnPlate = true, Strength = strength }; }
-                elements.Add(plate);
-                return;
-            }
+            // The words stay bright: only the frames of the spells pulse.
+            var (ink, cost) = (active.Low ? PadActiveRow.WarnsInWords : PadPicture.Dim, PadActiveSpells.CostOf(active.AMinute));
+            if (facts.Points is null && facts.Acting is null) { elements.Add(Label("active cost", cost, Beside(look), lowest, height: Vital + add) with { Ink = ink, Centred = true }); return; }
             var (from, to) = (Left + 24 + Math.Ceiling(measure("Fatigue", Text, true)), Left + VitalWidth - 24 - Math.Ceiling(measure($"{life.Fatigue} of {life.MaxFatigue}", Text, true)));
             if (measure(cost, Text, false) + 4 > to - from) cost = PadActiveSpells.CostOf(active.AMinute, brief: true);
             // Even at the smallest size the letters may have: the number alone.
             if (measure(cost, Text, false) / larger + 4 > to - from) cost = cost[..cost.IndexOf('/', StringComparison.Ordinal)];
-            elements.Add(new("active cost", PadElementKind.Label, new(from, lowest + VitalText, to - from, 24 + add), cost, Text) { Ink = ink, Strength = strength, Centred = true });
+            elements.Add(new("active cost", PadElementKind.Label, new(from, lowest + VitalText, to - from, 24 + add), cost, Text) { Ink = ink, Centred = true });
         }
 
         // The number stands over its column, so the column is only its picture.

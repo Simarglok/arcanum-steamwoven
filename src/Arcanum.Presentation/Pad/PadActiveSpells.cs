@@ -60,6 +60,8 @@ public static class PadActiveRow
     public const string Hold = "Hold: active spells";
 
     public static readonly PadColour Warns = PadHud.LampLine;
+    /// <summary>The words of the warning: the same orange, lighter, for 4.5:1 on the glass plate over a bright world too.</summary>
+    public static readonly PadColour WarnsInWords = new(0xff, 0x8a, 0x3c);
 
     public static string IdOf(int run) => PadActiveSpellsPage.Id + " " + run.ToString(CultureInfo.InvariantCulture);
 
@@ -113,7 +115,7 @@ public static class PadActiveRow
         if (active is { Low: true, Pulse: null, Lasts: { } lasts })
         {
             var words = "fatigue for " + PadActiveSpells.TimeOf(lasts);
-            yield return new("active lasts", PadElementKind.Label, new(x, last.CentreY - high / 2, PadPicture.PlateWidth(words, Text, ControllerButtons.None, family, measure), high), words, Text) { Ink = Warns };
+            yield return new("active lasts", PadElementKind.Label, new(x, last.CentreY - high / 2, PadPicture.PlateWidth(words, Text, ControllerButtons.None, family, measure), high), words, Text) { Ink = WarnsInWords };
         }
     }
 }
@@ -197,7 +199,7 @@ public sealed class PadActiveSpellsPage(IPadActiveSpellsPort port, Func<IPadLaye
         if (text is not null) yield return new("active text", PadElementKind.Reading, new(x + Side, y, wide - 2 * Side, words), text, Read);
         y += words;
         for (var i = 0; i < lines.Count; i++, y += pitch)
-            yield return new("active line " + (i + 1), PadElementKind.Label, new(x + Side, y, wide - 2 * Side, pitch), lines[i].Name, Text) { Detail = lines[i].Value, Ink = lines[i].Warns ? PadActiveRow.Warns : null };
+            yield return new("active line " + (i + 1), PadElementKind.Label, new(x + Side, y, wide - 2 * Side, pitch), lines[i].Name, Text) { Detail = lines[i].Value, Ink = lines[i].Warns ? PadActiveRow.WarnsInWords : null };
     }
 
     public bool Can(string action, string? focus) => action switch { PadLayer.Back => true, End => At(focus) is { Ending: false }, All => Living(port.Active).Any(), _ => false };
