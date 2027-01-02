@@ -1,4 +1,5 @@
 using Arcanum.Input;
+using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
 using Arcanum.Scripting.Dialog;
 using Godot;
@@ -18,8 +19,19 @@ internal sealed class ViewerPadTalk(ViewerPad pad, IViewerPadPort client) : IPad
     public bool AnswersLead => client.Controls.Preferences.Answers == PadAnswers.Leads;
 
     public string? Name => client.TalkName;
-    public (double X, double Y)? Speaker => Units(client.TalkHeads?.Speaker);
-    public (double X, double Y)? Hero => Units(client.TalkHeads?.Hero);
+    public (double X, double Y)? Speaker => Units(Heads?.Speaker);
+    public (double X, double Y)? Hero => Units(Heads?.Hero);
+
+    /// <summary>The places over the heads of the two, in pixels of the view; null when they are not both on the shown map.</summary>
+    internal (Vector2 Speaker, Vector2 Hero)? Heads
+    {
+        get
+        {
+            if (client.TalkFeet is not var (hero, speaker)) return null;
+            var over = new Vector2(0, TextBubbleRules.OverHead * AreaGameBarPanel.ScreenScale(client.ViewSize));
+            return (speaker - over, hero - over);
+        }
+    }
 
     // Where the head will be once the world stands at its height, so that the line does not wander with it.
     private (double, double)? Units(Vector2? head)
@@ -42,8 +54,8 @@ internal sealed class ViewerPadTalk(ViewerPad pad, IViewerPadPort client) : IPad
         if (!plays) { _glide.Rest(now); client.WorldLift = 0; return; }
         var (scale, _, y) = PadPicture.Place(client.ViewSize.X, client.ViewSize.Y);
         var wanted = 0d;
-        if (talks && client.TalkFeet is var (hero, speaker) && client.TalkHeads is { Speaker: var head, Hero: var other })
-            wanted = Math.Round(scale * PadTalkPage.Lift((Math.Max(hero.Y, speaker.Y) + was - y) / scale, (Math.Min(head.Y, other?.Y ?? head.Y) + was - y) / scale, client.WorldLiftRoom / scale, Look));
+        if (talks && client.TalkFeet is var (hero, speaker) && Heads is var (head, other))
+            wanted = Math.Round(scale * PadTalkPage.Lift((Math.Max(hero.Y, speaker.Y) + was - y) / scale, (Math.Min(head.Y, other.Y) + was - y) / scale, client.WorldLiftRoom / scale, Look));
         client.WorldLift = _glide.Go(now, was, wanted, scale);
         if (!talks) _glide.Rest(now);
     }

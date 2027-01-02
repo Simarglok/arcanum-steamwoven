@@ -30,8 +30,6 @@ internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost, IPadNoteP
     AreaConversationPanel? Talk { get; }
     /// <summary>What the map calls the one who speaks in the open talk; null without a name.</summary>
     string? TalkName { get; }
-    /// <summary>The places over the heads of the one who speaks in the open talk and of the hero, in pixels of the view; null when the speaker is not on the shown map.</summary>
-    (Vector2 Speaker, Vector2? Hero)? TalkHeads { get; }
     /// <summary>Where the hero and the one who speaks in the open talk stand, in pixels of the view; null when they are not both on the shown map.</summary>
     (Vector2 Hero, Vector2 Speaker)? TalkFeet { get; }
     /// <summary>How far the picture of the world stands higher than the view says, in pixels, and how far it can.</summary>

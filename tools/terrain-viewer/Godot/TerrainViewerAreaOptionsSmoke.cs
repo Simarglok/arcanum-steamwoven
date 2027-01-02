@@ -261,7 +261,7 @@ public partial class ViewerToolsApp
             // The margin stands on the page Video, since this one is full.
             panel.ChangeForSelfTest(0, 1);
             Key(Godot.Key.V, 'v'); panel.ChangeForSelfTest(5, 1);
-            Require(Controls()[5] == "Pad Margin: Television" && _pad.Look == _pad.Look == new Arcanum.Presentation.Pad.PadLook(1.25, true)
+            Require(Controls()[5] == "Pad Margin: Television" && _pad.Look == new Arcanum.Presentation.Pad.PadLook(1.25, true)
                 && _gameSettingsStore?.Load().PadPreferences is { TextSize: Arcanum.Input.PadTextSize.Larger, Margin: Arcanum.Input.PadMargin.Television },
                 "the size and the margin act at once and are saved: " + _pad.Look);
             panel.ChangeForSelfTest(5, 1);
