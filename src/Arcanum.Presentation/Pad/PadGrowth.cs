@@ -229,12 +229,16 @@ internal sealed class PadGrowth
         }
         _parts[key] = new(offset, most, view, held is not null && rows, now);
         _seen.Add(key);
-        foreach (var element in laid.SelectMany(element => Lines(Down(element.Now, top - from - offset))))
+        PadElement[] shown = [.. laid.SelectMany(element => Lines(Down(element.Now, top - from - offset)))];
+        bool Whole(PadBox box) => box.Y >= top - 1 && box.Bottom <= bottom + 1;
+        // The edge of a panel none of whose words is in sight would look like an empty field.
+        bool Empty(PadElement panel) { var held = shown.Where(element => !ReferenceEquals(element, panel) && PadPicture.Holds(panel.Box, element.Box)).ToArray(); return held.Length > 0 && !held.Any(element => Whole(element.Box)); }
+        foreach (var element in shown)
         {
             var box = element.Box;
-            if (box.Y >= top - 1 && box.Bottom <= bottom + 1) { _out.Add(element); continue; }
+            if (Whole(box)) { _out.Add(element); continue; }
             var seen = box with { Y = Math.Max(top, box.Y), Height = Math.Min(bottom, box.Bottom) - Math.Max(top, box.Y) };
-            if (IsPlate(element) && seen.Height > 0) _out.Add(element with { Box = seen });
+            if (IsPlate(element) && seen.Height > 0) { if (!Empty(element)) _out.Add(element with { Box = seen }); }
             else if (element.Kind == PadElementKind.Grid && seen.Height > 0) _out.Add(element with { Box = seen, WholeGrid = box });
             else
             {

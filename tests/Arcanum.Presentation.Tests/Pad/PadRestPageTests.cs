@@ -19,13 +19,15 @@ public sealed class PadRestPageTests
         public long GameMs { get; set; } = 14 * Hour + 7 * Minute;
         public AreaLife Life { get; set; } = new(46, 62, 61, 70, 0);
         public double Coming { get; set; }
+        /// <summary>Another game was loaded.</summary>
+        public bool Replaced { get; set; }
         public double Seconds => Game.Seconds;
         public bool Moves { get; set; }
         public List<int> Pressed { get; } = [];
         public PadPageFrame Frame { get; set; } = null!;
         private readonly AreaRestTexts _texts = AreaRestTexts.Project("test");
         public PadRest? Rest => Game.Window != PadPageFrame.ScreenOf(PadTab.Rest) ? null
-            : new([.. Enumerable.Range(0, AreaRestRules.ButtonCount(wait)).Select(i => _texts.Label(i, wait))], Run, InBed, GameMs, 1885) { Life = Life, Coming = Coming, Now = () => GameMs };
+            : new([.. Enumerable.Range(0, AreaRestRules.ButtonCount(wait)).Select(i => _texts.Label(i, wait))], Run, InBed, GameMs, 1885) { Life = Life, Coming = Coming, Now = () => Replaced ? null : GameMs };
         public void PressLength(int length) { Pressed.Add(length); Run.Press(length, 0); }
 
         /// <summary>One step of the rest, as the flow takes it.</summary>
@@ -159,6 +161,18 @@ public sealed class PadRestPageTests
         room.Run.Clear(); pad.Wait(.02);
         Assert.AreSame(page, stack.Top);
         Assert.AreEqual("You rested 3 hours", room.Frame.Notice);
+    }
+
+    [TestMethod]
+    public void A_game_loaded_during_a_rest_tells_nothing_of_the_one_before()
+    {
+        var (room, page, stack, pad) = Open();
+        pad.Press(A);
+        room.Step(); pad.Wait(.02);
+        room.Replaced = true;
+        room.Game.Window = PadLayer.World; stack.Follow(PadLayer.World);
+        page.Follow();
+        Assert.IsNull(room.Frame.Notice);
     }
 
     [TestMethod]

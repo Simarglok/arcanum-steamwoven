@@ -15,7 +15,7 @@ public sealed class PadTextSizeTests
 
     // The words of a page, each once, without what tells that a text goes on.
     private static IEnumerable<string> Words(IEnumerable<PadElement> elements) => elements.Where(element => !element.Hidden && !element.Id.EndsWith(" more", StringComparison.Ordinal))
-        .SelectMany(element => (element.Text + " " + element.Detail).Split([' ', '\n'], StringSplitOptions.RemoveEmptyEntries));
+        .SelectMany(element => (element.Text + " " + element.Detail + " " + element.Under).Split([' ', '\n'], StringSplitOptions.RemoveEmptyEntries));
 
     private static bool Cross(PadBox a, PadBox b) => a.X < b.Right - 1 && b.X < a.Right - 1 && a.Y < b.Bottom - 1 && b.Y < a.Bottom - 1;
 
@@ -38,6 +38,8 @@ public sealed class PadTextSizeTests
         var sizes = usual.Where(element => element.TextSize > 0).GroupBy(element => element.Id).ToDictionary(group => group.Key, group => group.First().TextSize);
         foreach (var element in shown.Where(element => element.Text.Length > 0 && element.Strip is null && element.Kind != PadElementKind.Spot))
             if (sizes.TryGetValue(element.Id, out var size) && element.TextSize < size * look.Text - .01) yield return $"'{element.Id}' has {element.TextSize:0.#} of {size * look.Text:0.#}: '{element.Text}'";
+        var under = usual.Where(element => element.Under.Length > 0).ToDictionary(element => element.Id, element => element.UnderSize);
+        foreach (var element in shown.Where(element => element.Under.Length > 0 && element.UnderSize < under[element.Id] * look.Text - .01)) yield return $"'{element.Id}' has {element.UnderSize:0.#} under its name: '{element.Under}'";
         foreach (var element in shown.Where(element => element.TakesFocus && (element.Box.Width < 48 || element.Box.Height < 48))) yield return $"'{element.Id}' is too small for a finger";
     }
 

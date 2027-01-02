@@ -14,8 +14,8 @@ public sealed record PadRest(IReadOnlyList<string> Lengths, AreaRestRun Run, boo
     public AreaLife Life { get; init; }
     /// <summary>How much of the hour that comes next the hand of the clock has gone, 0 to 1; 0 where nothing moves. The game itself goes on by whole hours.</summary>
     public double Coming { get; init; }
-    /// <summary>The time of this game, also after the window is closed.</summary>
-    public required Func<long> Now { get; init; }
+    /// <summary>The time of this game, also after the window is closed; null once another game took its place.</summary>
+    public required Func<long?> Now { get; init; }
 }
 
 /// <summary>What the page of the rest asks of the game and orders it.</summary>
@@ -46,7 +46,7 @@ public sealed class PadRestPage(IPadRestPort port, PadPageFrame frame, Func<IPad
 
     private PadRestPassing? _passing;
     // The hours that go by now: the run they belong to, when they began, and the clock of their game.
-    private (AreaRestRun Run, long From, Func<long> Now)? _goes;
+    private (AreaRestRun Run, long From, Func<long?> Now)? _goes;
     // The arc goes from the hours of the length before to those of the chosen one.
     private (int Chosen, double From, double Since)? _arc;
 
@@ -124,7 +124,7 @@ public sealed class PadRestPage(IPadRestPort port, PadPageFrame frame, Func<IPad
         else if (_goes is { } over)
         {
             _goes = null;
-            if (Gone(over.From, over.Now()) is > 0 and var hours) frame.Tell($"You {(over.Run.Wait ? "waited" : "rested")} {Hours(hours)}");
+            if (over.Now() is { } now && Gone(over.From, now) is > 0 and var hours) frame.Tell($"You {(over.Run.Wait ? "waited" : "rested")} {Hours(hours)}");
         }
     }
 
