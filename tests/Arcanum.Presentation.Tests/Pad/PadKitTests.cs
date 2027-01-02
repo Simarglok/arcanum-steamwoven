@@ -194,6 +194,20 @@ public sealed class PadKitTests
     }
 
     [TestMethod]
+    public void A_part_without_its_row_in_the_manifest_leaves_the_rest_of_the_kit_even_when_it_has_a_line()
+    {
+        var rows = System.Text.Json.Nodes.JsonNode.Parse(File_("parts.json")!)!.AsObject();
+        Assert.IsTrue(rows.Remove("row"));
+        foreach (var theme in PadThemes.All)
+        {
+            var kit = PadKit.Read(theme, name => name == "parts.json" ? Encoding.UTF8.GetBytes(rows.ToJsonString()) : File_(name), _ => { });
+            Assert.IsNotNull(kit, theme);
+            Assert.IsNull(kit.Hair("row"), theme);
+            Assert.IsNotNull(kit.Hair("edge"), theme);
+        }
+    }
+
+    [TestMethod]
     public void What_is_missing_or_broken_is_drawn_plainly_and_told_once()
     {
         foreach (var (file, bytes, lost) in new (string, byte[]?, string)[] { ("themes/wood/plate.png", null, "plate"), ("themes/wood/sign.png", [1, 2, 3], "sign"), ("themes/wood/prompt.held.png", File_("themes/wood/page.png"), "prompt.held") })
@@ -313,6 +327,7 @@ public sealed class PadKitTests
         {
             var kit = Kit(theme);
             CollectionAssert.IsSubsetOf(new[] { "row", "grey", "hollow", "cell", "thing", "edge", "divider" }, kit.Hairs.ToArray(), theme);
+            using (var written = System.Text.Json.JsonDocument.Parse(File_($"themes/{theme}/theme.json")!)) Assert.HasCount(written.RootElement.GetProperty("hair").EnumerateObject().Count(), kit.Hairs, $"{theme}: every line names a part");
             foreach (var part in kit.Parts.Where(part => kit.Hair(part.Name) is { Fade: 0 })) foreach (var (wide, high) in new[] { (800d, 60d), (61, 61), (61.5, 60.4), (1411, 733), (30, 24) })
             {
                 var (hair, what) = (kit.Hair(part.Name)!, $"{theme} {part.Name} {wide}x{high}");

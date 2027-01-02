@@ -213,7 +213,8 @@ public sealed class PadKit
         if (!_inks.ContainsKey("text")) throw new FormatException("the theme has no ink 'text'");
         if (root.TryGetProperty("colours", out var colours)) foreach (var colour in colours.EnumerateObject()) _colours[colour.Name] = Colour(colour.Value.GetString());
         if (root.TryGetProperty("cut", out var edge)) Edge = Colour(edge.GetString()) with { A = 120 };
-        if (root.TryGetProperty("hair", out var hairs)) foreach (var hair in hairs.EnumerateObject()) _hairs[hair.Name] = ReadHair(hair.Name, hair.Value);
+        // A part the manifest does not know is missing for itself and takes nothing else of the kit with it.
+        if (root.TryGetProperty("hair", out var hairs)) foreach (var hair in hairs.EnumerateObject().Where(hair => _parts.ContainsKey(hair.Name))) _hairs[hair.Name] = ReadHair(hair.Name, hair.Value);
     }
 
     private PadHair ReadHair(string name, JsonElement row)
@@ -224,7 +225,7 @@ public sealed class PadKit
         {
             Under = Shade("under"), Fade = Number("fade"), Beside = Shade("beside"),
         };
-        if (!_parts.TryGetValue(name, out var part)) throw new FormatException($"'{name}' has a line and is no part");
+        var part = _parts[name];
         // The picture has to keep something of its corners, and only these ways of stretching know how to leave its edge out.
         if (hair.Line is not (> 0 and <= 6) || hair.Own < 0 || hair.Fade < 0 || hair.Fade == 0 && (part.Out != 0 || part.Stretch is not (PadStretch.Nine or PadStretch.Fit) || hair.Own > 0 && part.Stretch == PadStretch.Nine && hair.Own >= Math.Min(Math.Min(part.Cut.Left, part.Cut.Top), Math.Min(part.Cut.Right, part.Cut.Bottom))))
             throw new FormatException($"the line of '{name}' does not fit its part");
