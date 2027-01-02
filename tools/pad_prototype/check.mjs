@@ -161,7 +161,7 @@ async function library() {
     run.page.first = 'quest 12'; run.begin(0, st); want('the first focus is to be seen', [run.focused, run.place().hidden], ['quest 12', undefined]); delete run.page.first; run.begin(0, st);
     const x = type => dispatchEvent(new KeyboardEvent(type, { key: 'x', bubbles: true })), down = () => Object.keys(run.down).join(); P.setMode('hand'); x('keydown'); want('X is down', down(), 'X'); dispatchEvent(new Event('blur')); want('nothing is held when the window loses the hand', down(), ''); x('keyup'); x('keydown'); P.setMode('loop'); want('nor when the example takes it', down(), ''); x('keyup'); want('and nothing was let go', run.state.let, 0);
     P.setMode('hand'); run.begin(P.now, st); run.state.mine = true; fakePad.axes = [.9, 0, 0, 0]; PadPrototype.visit('menu'); PadPrototype.visit('logbook'); return bad; })()`));
-  const t = await page.run('proto.now'); await page.until(`proto.now >= ${t + 500}`); const end = await page.run('fakePad.axes = [0, 0, 0, 0], [proto.scene.id, proto.run.focused].join()'); if (end !== 'logbook,quest 0') wrong.push('a page that owns the left stick, and a visit that is taken back: ' + end);
+  await page.pass(500); const end = await page.run('fakePad.axes = [0, 0, 0, 0], [proto.scene.id, proto.run.focused].join()'); if (end !== 'logbook,quest 0') wrong.push('a page that owns the left stick, and a visit that is taken back: ' + end);
   wrong.forEach(fault); await open(); return 'tabs, parts, a list, things, bars, lamps, a held button, the sticks, a finger';
 }
 
@@ -211,7 +211,7 @@ async function choice() {
 
 // ---- keys, the pad, the mouse, chance; every wait is in the time of the page, so a busy machine changes nothing
 async function hands() {
-  const rest = async ms => { const t = await page.run('proto.now'); await page.until(`proto.now >= ${t + ms}`); };
+  const rest = ms => page.pass(ms);
   const is = async (what, code, right) => { const v = await page.run(code); if (!(typeof right === 'function' ? right(v) : v === right)) fault(`${what}: ${JSON.stringify(v)}`); return v; };
   const key = async (k, ms = 30) => { await down(k); await rest(ms); await up(k); await rest(40); };
   const send = (type, k) => page.run(`dispatchEvent(new KeyboardEvent('${type}', { key: '${k}', bubbles: true, cancelable: true }))`), down = k => send('keydown', k), up = k => send('keyup', k);
@@ -225,7 +225,7 @@ async function hands() {
   await press(2); await is('X, the next command', 'proto.hand.state.command', 'shoot'); await press(1); await is('B, back', `proto.hand.state.command + ' ' + ${cursor}`, 'move 0,0');
   await page.run('stepped.length = 0; fakePad.axes = [-.8, .45, 0, 0]; 0'); await rest(900); await page.run('fakePad.axes = [0, 0, 0, 0]; 0'); await rest(60); await is('a held stick repeats', 'stepped', steady);
   await is('a place to walk to', 'proto.hand.tracks.snap.can', true); const points = await page.run('proto.hand.state.points'); await press(0); await rest(1600); await is('A walks there', '({ at: proto.hand.state.cells.hero.join(), points: proto.hand.state.points, turn: proto.hand.state.turn })', v => v.at !== '0,0' && (v.points < points || v.turn !== 'hero'));
-  await press(3); await page.until('proto.hand.state.turn !== "hero"'); await page.until('proto.hand.state.turn === "hero"'); await is('the turn comes back with all points', 'proto.hand.state.points', 7);
+  await press(3); await page.pass(8000, 'proto.hand.state.turn !== "hero"'); await page.pass(8000, 'proto.hand.state.turn === "hero"'); await is('the turn comes back with all points', 'proto.hand.state.points', 7);
   const spot = await page.run('(() => { const r = document.querySelector("#stage").getBoundingClientRect(), [x, y] = FightScene.pos(...proto.hand.state.cells.bandit); return [r.x + x / 1280 * r.width, r.y + (y - 20 - FightView.top) / 720 * r.height]; })()'); await page.mouse(...spot); await rest(60); await is('the mouse on the man', 'proto.hand.tracks.snap.target?.who', 'bandit');
   const wrong = await page.run(`(() => {      // ten lamps and a line over every progress, then awards of every size: each lamp after a full line, none skipped, nothing runs back, all in time
     const S = FightScene, X = proto.T.experience, rest = (level, progress) => { const s = Math.floor(progress * 11 / 10), lamps = Math.min(10, Math.floor(s / 100)); return { t: -1e9, level, progress, sum: 0, from: { level, lamps, line: s - lamps * 100 } }; }, bad = { rest: 0, end: 0, skipped: 0, back: 0, early: 0, late: 0 };

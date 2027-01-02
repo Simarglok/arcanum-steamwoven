@@ -114,8 +114,9 @@ public partial class ViewerToolsApp
         async Task AnothersSheetAsync()
         {
             const int kept = 15; // Strength of Earth, one with an upkeep
-            var other = _companionTemplates.First(template => template.Home.RuntimeMap == CurrentAreaMap && !SpeakerDead(template.Speaker));
-            var own = BuildNpcSheet(other.Speaker.Row, other.Entity);
+            // A creature made for the check: a map like the elven ruins has no speaker.
+            using var other = MakeCritterForSmoke(session, require);
+            var own = BuildNpcSheet(other.Row, other.Entity);
             require(own is not null, "the sheet of another is built: " + _sheetNpcStatus);
             var hero = SheetSpellEntry(harm)!.Value;
             foreach (var spell in new[] { harm, kept })

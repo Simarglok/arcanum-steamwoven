@@ -1,6 +1,8 @@
 using Arcanum.Presentation;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
+using Arcanum.Simulation.Movement;
+using Arcanum.Simulation.Travel;
 using Arcanum.World;
 using Godot;
 
@@ -125,7 +127,16 @@ public partial class ViewerToolsApp
     {
         async Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         async Task Landed() { for (long until = 0; (_mapHandoff is not null || _landingSave.Waits) && SmokeWaiting(ref until, 300_000);) await Frame(); }
-        async Task<AreaWorldMap> Travels()
+        // Where F7 lands the party now: a Steamwoven landing within an area's radius is the area's own place, so a journey from an area has to leave its radius before it lands elsewhere.
+        bool LandsAway(AreaWorldMap map, CellCoord began)
+        {
+            if (map.PartyOnTheWay is not { } at) return false;
+            var (areas, rules) = (_worldMapData!.Data!.TravelAreas, _areaSession!.Rules.Travel);
+            var area = rules.CancelSkipsAreaSnap ? 0 : WorldTravelGeometry.AreaInRadius(areas, at, arrival: true, rules);
+            var landing = area > 0 ? areas[area].Location : at;
+            return Math.Max(Math.Abs(landing.X - began.X), Math.Abs(landing.Y - began.Y)) > 64;
+        }
+        async Task<AreaWorldMap> Travels(CellCoord? leaves = null)
         {
             InventoryKey(Key.W);
             RequireFullWindowSave(WorldMapOpen && _worldMap is not null, "W opened the world map: " + _worldMapStatus);
@@ -133,8 +144,9 @@ public partial class ViewerToolsApp
             RequireFullWindowSave(Enumerable.Range(1, _worldMapData!.Data!.TravelAreas.Count - 1).Any(area => map.AddArea(area) == AreaWorldMapRefusal.None && map.Estimate().Steps > 12), "an area more than 12 steps away");
             RenderWorldMap(null);
             InventoryKey(Key.Enter);
-            for (long until = 0; map.Travelling && map.Steps < 4 && SmokeWaiting(ref until);) { await Frame(); TickAreaClock(_clockHostMs + 50); }
+            for (long until = 0; map.Travelling && (map.Steps < 4 || leaves is { } from && !LandsAway(map, from)) && SmokeWaiting(ref until);) { await Frame(); TickAreaClock(_clockHostMs + 50); }
             RequireFullWindowSave(WorldMapOpen && map is { Travelling: true, Steps: >= 4 }, $"the journey is under way: {map.Steps}");
+            RequireFullWindowSave(leaves is not { } start || LandsAway(map, start), $"the way from {leaves} leaves the place it set out from: {map.Steps} steps, now at {map.PartyOnTheWay}");
             return map;
         }
         var rules = _areaSession!.Rules;
@@ -148,7 +160,7 @@ public partial class ViewerToolsApp
                 var session = _areaSession;
                 var began = session.QueryActor();
                 var clock = session.QueryClockSnapshot().GameTimestampMs;
-                var map = await Travels();
+                var map = await Travels(began.Cell);
                 if (slot.Exists) System.IO.File.Delete(slot.Path);
                 var name = $"journey {mode}";
                 await CaptureQuickSaveAsync(name, "1-before-key");
@@ -172,13 +184,14 @@ public partial class ViewerToolsApp
         }
         finally { _keptWorldRoute.Clear(); _areaSession?.SelectRules(rules); }
 
-        // One round for both settings, where somebody stands near the party to take a turn.
+        // One round for both settings, with a creature made beside the party to take a turn: a place in the wilderness has nobody.
         async Task RefusedInRound()
         {
             var session = _areaSession!;
             var map = await Travels();
             if (slot.Exists) System.IO.File.Delete(slot.Path);
             // No frame runs between here and the key, so nobody acts and the round is this check's own.
+            using var other = MakeCritterForSmoke(session, RequireFullWindowSave);
             var world = AreaCombatWorldNow();
             session.SetCombatMode(session.Version, SessionCombatant.Hero, true, new());
             RequireFullWindowSave(session.StartCombatRound(session.Version, world).Disposition == GameSessionDisposition.Changed, "a round starts under the map");
@@ -194,6 +207,7 @@ public partial class ViewerToolsApp
                     $"{mode}: F7 on another's turn saves nothing and {(stays ? "leaves" : "ends")} the journey: {FullWindowSaveState()} travelling={map.Travelling}");
             }
             session.SetCombatMode(session.Version, SessionCombatant.Hero, false, new());
+            other.Dispose(); // before the landing loads the map again
             await Landed();
             RequireFullWindowSave(!slot.Exists && StackText() == "Game" && ReferenceEquals(session, _areaSession), "no save came after the landing either: " + FullWindowSaveState());
         }

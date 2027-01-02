@@ -13,6 +13,46 @@ namespace Arcanum.TerrainViewer;
 // ARC-DEV-4425: the smoke and probe members that were in TerrainViewerCreatedCritters.cs; the game names none of them.
 public partial class ViewerToolsApp
 {
+    /// <summary>A creature a check made because the map may have none for it; its end takes it out of the game again.</summary>
+    private sealed class SmokeCritter(string entity, AreaObjectRecord row, Action end) : IDisposable
+    {
+        private Action? _end = end;
+        public string Entity => entity;
+        public AreaObjectRecord Row => row;
+        public void Dispose() { var ending = _end; _end = null; ending?.Invoke(); }
+    }
+
+    /// <summary>Makes a creature (28464, the snapping twig's) within three tiles of the hero, as a script does, and gives it to the AI host, so that it has a sheet and stands in a round. The AI host runs until its end: a check that lets frames go by meanwhile lets the map's creatures act.</summary>
+    private SmokeCritter MakeCritterForSmoke(GameSessionOwner session, Action<bool, string> require)
+    {
+        const int prototype = 28464;
+        var hero = HeroPoolPlace();
+        var drop = AreaDropMapNow();
+        require(hero is not null && drop is not null, "a place for a creature of the check: the hero has a cell and the map takes things");
+        require(ScriptCritterPrototype(prototype - AreaPrototypeItems.PrototypeOffset), $"the prototypes are read and {prototype} is a creature");
+        var aiBefore = _aiForSmoke;
+        string? entity = null;
+        void End()
+        {
+            if (entity is not null && session.DestroyCreatedObject(session.Version, entity) is { Disposition: not GameSessionDisposition.Changed } kept)
+                GD.Print($"ARC-DEV-7099 smoke creature {entity} FAIL: it stays on the map for the later stages: {kept.Failure}");
+            _aiForSmoke = aiBefore;
+            if (!aiBefore) { RetireAiHost(); _aiHostStamp = null; }
+        }
+        try
+        {
+            _aiForSmoke = true;
+            var made = session.CreateCritterNear(session.Version, prototype, new(CurrentAreaMap), new(hero!.Value.Cell.X, hero.Value.Cell.Y), drop!);
+            entity = made.Object?.Entity;
+            require(entity is not null, $"a creature is made beside the hero: {made.Failure}");
+            require(AreaAiHostNow()?.Scene.Npcs.Any(npc => npc.Entity == entity) == true, "the AI host holds the creature of the check");
+            var row = CreatedCrittersRow(entity!);
+            require(row is not null, "the creature of the check has its row");
+            return new(entity!, row!, End);
+        }
+        catch { End(); throw; }
+    }
+
     /// <summary>
     /// ARC-DEV-370 (E1-c2) native observation (stage "created-critter", only when named, with --hero, on a map window with the inventory active): the session creates a critter by prototype next to the hero
     /// (the first critter prototype of the module's data whose art is a human, monster or unique NPC body that reads from the window's archives and whose row builds); the AI host holds it, its body is drawn
