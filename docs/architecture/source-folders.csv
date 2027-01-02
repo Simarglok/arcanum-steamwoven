@@ -838,6 +838,7 @@ Godot,ViewerMaintainBar.cs,Magic
 Godot,ViewerMousePresses.cs,Input
 Godot,ViewerObjectShadows.cs,Lighting
 Godot,ViewerPad.cs,Pad
+Godot,ViewerPadActiveSpells.cs,Pad
 Godot,ViewerPadBag.cs,Pad
 Godot,ViewerPadCharacter.cs,Pad
 Godot,ViewerPadChoice.cs,Pad
@@ -845,6 +846,7 @@ Godot,ViewerPadChoiceAsks.cs,Pad
 Godot,ViewerPadCompanions.cs,Pad
 Godot,ViewerPadExchange.cs,Pad
 Godot,ViewerPadFaces.cs,Pad
+Godot,ViewerPadPapers.cs,Pad
 Godot,ViewerPadPocket.cs,Pad
 Godot,ViewerPadService.cs,Pad
 Godot,ViewerPadThings.cs,Pad

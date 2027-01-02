@@ -96,6 +96,16 @@ public partial class ViewerToolsApp
         require(SpellCasterNow()!.ForecastUpkeep().Lasts is < 30 && PadActiveRowShown().Any(element => element is { Role: "spell", Marked: true }), $"{look}: the warning stands by the forecast '{SpellCasterNow()!.ForecastUpkeep().Lasts}' at {session.QueryClockSnapshot().GameTimestampMs}, waiting {string.Join(", ", session.QueryEvents().Where(due => due.Kind is SessionEventKinds.HeroFatigue or SessionEventKinds.SpellRun).Select(due => $"{due.Kind} {due.DeadlineMs} {string.Join("/", due.Payload.Values)}"))}: {PadActiveState()}");
         session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 }); await frames(40);
         PadEmptySlotsChoose(usual); await frames(4);
+        // Fifty frames are a second of this clock, and the NPCs of the town revise the session meanwhile.
+        var (asks, revision) = (_pad._activeSpells.AsksForSelfTest, session.Version.Revision);
+        for (var i = 0; i < 50; i++) await Step();
+        asks = _pad._activeSpells.AsksForSelfTest - asks;
+        require(asks <= 6, $"{look}: the cost is asked about every half second and when the fatigue changes: {asks} times in 50 frames with {session.Version.Revision - revision} revisions");
+        GD.Print($"pad active spells {look}: {asks} looks in 50 frames, {session.Version.Revision - revision} revisions");
+        // With Hold: Toggle the D-pad has its press alone, and nothing beside the row says otherwise.
+        PadEmptySlotsChoose(usual with { Holds = PadHoldMode.Toggle }); await frames(4);
+        require(PadActiveRowShown().Any(element => element.Id == "active cost") && !PadActiveRowShown().Any(element => element.Id == "active spells"), $"{look}: no hold is promised with Toggle: {PadActiveState()}");
+        PadEmptySlotsChoose(usual); await frames(4);
         await PadActiveAsync(look, require, frames, Step, button, all: _gameSettings.HdInterface);
 
         bool Hollow() => PadActiveRowShown().Any(element => element.Id.StartsWith("active hollow", StringComparison.Ordinal));

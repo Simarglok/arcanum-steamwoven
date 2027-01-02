@@ -13,8 +13,11 @@ internal sealed class ViewerPadActiveSpells(ViewerScene scene, IViewerPadChoiceP
     // Time and fatigue go on without a revision that says so.
     private const double AskAgain = .5;
 
+    /// <summary>How often the spells were looked at anew.</summary>
+    internal int AsksForSelfTest { get; private set; }
+
     private readonly PadEmptySlotsClock _hollows = new();
-    private ((object Session, GameSessionVersion Version, GameRules Rules, long Asked) For, PadActiveSpells? Active)? _read;
+    private ((object Session, MaintainBar Bar, int Fatigue, GameRules Rules, long Asked) For, PadActiveSpells? Active)? _read;
     private ((object Session, SpellBook? Book, SessionSpellCaster? Caster) For, bool Knows)? _knows;
 
     public PadActiveSpells? Active { get; private set; }
@@ -34,8 +37,10 @@ internal sealed class ViewerPadActiveSpells(ViewerScene scene, IViewerPadChoiceP
     private PadActiveSpells? Read()
     {
         if (scene.Session is not { } session || session.QueryHero() is null) { _read = null; return null; }
-        var stamp = (ObjectMark.Of(session), session.Version, session.Rules, (long)(pad.ControllerNow / AskAgain));
+        var stamp = (ObjectMark.Of(session), session.QueryMaintainBar(), session.QueryHeroLife()?.Status.Fatigue ?? 0, session.Rules, (long)(pad.ControllerNow / AskAgain));
+        // Not by the version of the session: the heartbeat of every NPC makes a new one.
         if (_read is { } read && read.For.Equals(stamp)) return read.Active;
+        AsksForSelfTest++;
         var kept = pages.Spells.Kept;
         PadActiveSpells? active = null;
         if (kept.Count > 0 || Knows(session))

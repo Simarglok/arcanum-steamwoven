@@ -550,7 +550,7 @@ internal sealed class ViewerPad
         if (Plays) _activeSpells.Step(near && Hud.Stands, Layers.IsOpen(PadActiveSpellsPage.Id));
         Hud.Sync(Plays, Layers, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke(), near ? NearSlots() : [], _bar.Empty.Strength, Controllers.PadFamily, Look,
             Turn.Lamps is { Cue: null } own && _choice.View is not null ? own with { Takes = _choice.Points, Way = _choice.Way, Act = _choice.Act } : Turn.Lamps,
-            _activeSpells.Active, near && Layers.Top.Can(PadWorldPage.Active, null));
+            _activeSpells.Active, near && _world.Holds && Layers.Top.Can(PadWorldPage.Active, null));
         _talk.LiftWorld(Plays, shows && Layers.Layers[0] is PadTalkPage);
         (Layers.LineFrom, Layers.LineRaise) = (Hud.LineEnd(Look), Hud.Stands ? Look.Raise : 0);
         if (shows) { EnsureCanvas().Below = Hud.Stands ? Hud.Canvas : null; Canvas!.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1); }

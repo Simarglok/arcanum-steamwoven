@@ -51,6 +51,8 @@ public interface IPadWorldPort : IPadTargetMenuPort
     bool Paper => false;
     /// <summary>The target is read as soon as it is the hero's, by the press that follows.</summary>
     void WillRead() { }
+    /// <summary>A button that is held has an action of its own; with <see cref="PadHoldMode.Toggle"/> the rows that have a press too have none, and nothing promises it.</summary>
+    bool Holds => true;
     /// <summary>The name of a written thing the hero was given a moment ago and has not read; null without one.</summary>
     string? Given => null;
     void ReadGiven() { }
@@ -151,7 +153,7 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
         // With the six others A is one of them.
         var word = slots is { IsOpen: true } ? default : port.Word;
         var button = word.Acts ? Layer.Rows.Entries.First(row => row.Id == Act).Button : ControllerButtons.None;
-        elements.AddRange(_plate.Elements(target, word, button, port.KeepInView, port.Free, port.Family, port.Measure, port.Look, word.Acts && Can(Read, null) ? PadTargetPlate.TakeAndRead : null));
+        elements.AddRange(_plate.Elements(target, word, button, port.KeepInView, port.Free, port.Family, port.Measure, port.Look, word.Acts && port.Holds && Can(Read, null) ? PadTargetPlate.TakeAndRead : null));
         elements.AddRange(GivenPlate([target.Body, .. elements.Select(element => element.Box)]));
         return elements;
     }

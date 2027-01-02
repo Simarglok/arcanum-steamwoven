@@ -366,6 +366,7 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     public bool Paper => _thing is { } thing && Written(thing.Key) && _answer.Goal == Arcanum.Simulation.Goals.HeroClickGoal.Pickup;
     private bool Written(AreaObjectKey key) => _index is not null && _index.Contains(key) && _index.Row(key).Type == (int)Arcanum.Session.SessionItemType.Written;
     public void WillRead() => _pad.Papers.WillRead();
+    public bool Holds => _pad.Controllers.Settings.Preferences.Holds == PadHoldMode.Hold;
     public string? Given => _pad.Papers.Given;
     public void ReadGiven() => _pad.Papers.ReadGiven();
 

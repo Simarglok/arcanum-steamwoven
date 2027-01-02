@@ -15,13 +15,17 @@ internal sealed class ViewerPadPapers(ViewerScene scene, IViewerPadChoicePort ga
     internal const double Stands = 9;
     // The hero stopped on his way, or what he was sent for is not his: nothing that comes later is meant.
     private const double Waits = 2;
+    // The heartbeat of every NPC revises the session, so the things of the hero are not looked through at each revision.
+    private const double LooksAgain = .1;
+    // What came in a window of the game, as from a chest, may be seen only after it closed.
+    private const double After = .3;
 
     private readonly HashSet<string> _known = new(StringComparer.Ordinal);
     private (object Session, long Revision)? _stamp;
     private (string Item, string Name, double? Until)? _given;
     // A press on a written thing in the world comes next, runs, and is to be followed by the reading.
     private bool _armed, _takes, _reads;
-    private double _rests;
+    private double _rests, _looked, _elsewhere = double.NegativeInfinity;
 
     /// <summary>What was given and can be read by a hold now.</summary>
     public string? Given => _given is { Until: { } until } given && pad.ControllerNow < until && pad.Controllers.Settings.Preferences.Holds == PadHoldMode.Hold ? given.Name : null;
@@ -32,7 +36,7 @@ internal sealed class ViewerPadPapers(ViewerScene scene, IViewerPadChoicePort ga
     /// <summary>The player pressed on a target.</summary>
     public void Pressed(bool paper) => (_armed, _takes, _reads, _rests) = (false, paper, paper && _armed, 0);
 
-    public void Stopped() => _reads = false;
+    public void Stopped() => (_takes, _reads) = (false, false);
 
     public void ReadGiven()
     {
@@ -50,18 +54,24 @@ internal sealed class ViewerPadPapers(ViewerScene scene, IViewerPadChoicePort ga
     /// <summary>Once a frame, on every screen.</summary>
     public void Step(double seconds)
     {
+        // The press of A held follows in the same moment, or there was none: in a turn he may only go nearer.
+        _armed = false;
         if (scene.Session is not { } session) { _stamp = null; return; }
+        var clock = pad.ControllerNow;
         var inWorld = pad.Layers.Screen is PadLayer.World or PadPages.Turn;
         if (_given is { Until: null } waits && inWorld && pad.Plays) _given = waits with { Until = pad.ControllerNow + Stands };
-        _rests = _reads && !world.HeroWalks ? _rests + seconds : 0;
-        if (_rests > Waits || _reads && !inWorld) _reads = false;
+        var gives = inWorld || pad.Layers.Screen == PadPages.Of(InterfaceMode.Dialog);
+        if (!gives) _elsewhere = clock;
+        _rests = _takes && !world.HeroWalks ? _rests + seconds : 0;
+        if (_rests > Waits) Stopped(); else if (!inWorld) _reads = false;
         var stamp = (ObjectMark.Of(session), session.Version.Revision);
-        if (_stamp == stamp) return;
+        if (_stamp == stamp || Equals(_stamp?.Session, stamp.Item1) && Math.Abs(clock - _looked) < LooksAgain) return;
+        _looked = clock;
         var another = _stamp is not { } was || !Equals(was.Session, stamp.Item1);
         _stamp = stamp;
         var now = Papers(session);
         if (another) (_given, _takes, _reads) = (null, false, false);
-        else if (now.FirstOrDefault(item => !_known.Contains(item)) is { } came) Came(came, inWorld || pad.Layers.Screen == PadPages.Of(InterfaceMode.Dialog));
+        else if (now.FirstOrDefault(item => !_known.Contains(item)) is { } came) Came(came, gives && Math.Abs(clock - _elsewhere) > After);
         _known.Clear();
         _known.UnionWith(now);
         if (_given is { } given && !_known.Contains(given.Item)) _given = null;

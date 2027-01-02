@@ -121,7 +121,7 @@ public sealed class PadTurnPageTests
     [TestMethod]
     public void A_paper_is_taken_and_read_in_the_turn_too_and_the_cross_still_aims()
     {
-        var (world, _, page, pad) = Opened();
+        var (world, turn, page, pad) = Opened();
         pad.Wait(Settled);
         (world.Paper, world.Given) = (true, "A letter");
         Assert.AreEqual("", string.Join("\n", PadLayerCheck.Faults(page)));
@@ -131,6 +131,14 @@ public sealed class PadTurnPageTests
         Assert.AreEqual("order", Done(world));
         pad.Hold(Menu, .6);
         Assert.AreEqual("read A letter", Done(world));
+        Assert.IsTrue(page.Elements().Any(element => element.Id == "hold"));
+        world.Holds = false;
+        Assert.IsFalse(page.Elements().Any(element => element.Id == "hold"), "with Hold: Toggle no hold is promised");
+        world.Holds = true;
+        var near = turn.View;
+        turn.View = Foe with { Word = new(PadTurnWords.GoNearer, true) };
+        Assert.IsFalse(page.Can(PadWorldPage.Read, null) || page.Elements().Any(element => element.Id == "hold"), "he only goes nearer and takes nothing");
+        turn.View = near;
         pad.Press(DpadDown);
         Assert.AreEqual("aim 1", Done(world));
         pad.Hold(View, .6);

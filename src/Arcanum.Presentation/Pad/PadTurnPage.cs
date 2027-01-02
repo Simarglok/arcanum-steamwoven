@@ -100,7 +100,7 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
         if (!view.AtHero && !view.OnGround && view.Target is { Ringed: false, Marked: false }) elements.Add(new("mark", PadElementKind.Ring, view.Target.Ground));
         // The menu names the target itself, and at the names his stands there already.
         if (!world.MenuOpen && !world.NamesStand && !slots.IsOpen)
-            elements.AddRange(_plate.Elements(view.Target, view.Word, view.Word.Acts ? ControllerButtons.A : ControllerButtons.None, world.KeepInView, world.Free, world.Family, world.Measure, world.Look, Can(PadWorldPage.Read, null) ? PadTargetPlate.TakeAndRead : null));
+            elements.AddRange(_plate.Elements(view.Target, view.Word, view.Word.Acts ? ControllerButtons.A : ControllerButtons.None, world.KeepInView, world.Free, world.Family, world.Measure, world.Look, world.Holds && Can(PadWorldPage.Read, null) ? PadTargetPlate.TakeAndRead : null));
         elements.AddRange(below.GivenPlate([view.Target.Body, .. elements.Select(element => element.Box)]));
         return elements;
     }
@@ -111,7 +111,8 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
         PadWorldPage.Six => slots.HasSlots,
         PadLayer.Back => world.HeroWalks || port.View is { AtHero: false } || Leaves,
         PadWorldPage.Act => Mine is { Word.Acts: true },
-        PadWorldPage.Read => Mine is { Word.Acts: true, AtHero: false, OnGround: false } && world.Target is not null && world.Paper,
+        // Where the points only bring him nearer he takes nothing in this turn.
+        PadWorldPage.Read => Mine is { Word.Acts: true, Word.Text: not PadTurnWords.GoNearer, AtHero: false, OnGround: false } && world.Target is not null && world.Paper,
         PadWorldPage.More or PadWorldPage.MoreToo => Mine is not null && world.Target is not null,
         PadWorldPage.Active or PadWorldPage.ReadGiven => Mine is not null && below.Can(action, focus),
         PadWorldPage.Prowl => Mine is { AtHero: true },

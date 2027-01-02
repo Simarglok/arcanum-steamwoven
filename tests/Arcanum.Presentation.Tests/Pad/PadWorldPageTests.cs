@@ -25,6 +25,7 @@ public sealed class PadWorldPageTests
         public bool HeroWalks { get; set; }
         public bool Paper { get; set; }
         public void WillRead() => Done.Add("will read");
+        public bool Holds { get; set; } = true;
         public string? Given { get; set; }
         public void ReadGiven() { Done.Add("read " + Given); Given = null; }
         public bool HasNear { get; set; }
@@ -135,6 +136,10 @@ public sealed class PadWorldPageTests
         Assert.IsFalse(port.MenuOpen);
         pad.Hold(ControllerButtons.View, .6);
         Assert.IsTrue(port.MenuOpen, "its menu is on View held");
+        // With Hold: Toggle there is no such hold, and the plate promises none.
+        port.Holds = false;
+        pad.Stack.Close(port.Page.Menu.Layer.Id);
+        Assert.IsTrue(port.Page.Elements().Any(element => element.Id == "name") && !port.Page.Elements().Any(element => element.Id == "hold"));
         // One that cannot be taken is not read either.
         (port, pad) = WithPages();
         (port.Paper, port.Word) = (true, new("too far", false));
