@@ -93,7 +93,7 @@ internal static class AreaKitFixtures
         (float Width, float Height) units = size ?? ((float)nominal.Width, (float)nominal.Height);
         // ARC-UI-3299: a canvas item with the premultiplied-alpha material (the sheet's, for its text, <see cref="AreaArtTextDraw"/>) blends every texture as premultiplied: a straight-alpha part with soft edges (the lettering) would come out bold and bright, so it is drawn from a premultiplied copy there.
         if (BlendsPremultiplied(canvas)) texture = Premultiplied(id, texture);
-        canvas.DrawTextureRect(Sampled(canvas, texture, units.Width * scale), new Rect2(x * scale, y * scale, units.Width * scale, units.Height * scale), false);
+        canvas.DrawTextureRect(Sampled(canvas, texture, (units.Width * scale, units.Height * scale)), new Rect2(x * scale, y * scale, units.Width * scale, units.Height * scale), false);
         if (AreaSourceProbe.On) AreaSourceProbe.Kit(canvas, new Rect2(x * scale, y * scale, units.Width * scale, units.Height * scale), id);
         place = new Rect2(x, y, units.Width, units.Height);
         return true;
@@ -105,7 +105,7 @@ internal static class AreaKitFixtures
         const float unit = SteamwovenKitTable.PartnerDollScale / SteamwovenKitTable.FlatFaceMaster;
         var spec = SteamwovenKitTable.FlatFaces.Values.First(spec => spec.Part == id);
         float width = spec.MasterWidth * unit, height = spec.MasterHeight * unit;
-        canvas.DrawTextureRect(Sampled(canvas, face, width * scale), new Rect2(x * scale, y * scale, width * scale, height * scale), false);
+        canvas.DrawTextureRect(Sampled(canvas, face, (width * scale, height * scale)), new Rect2(x * scale, y * scale, width * scale, height * scale), false);
         if (AreaSourceProbe.On) AreaSourceProbe.Kit(canvas, new Rect2(x * scale, y * scale, width * scale, height * scale), id);
         Keep(id, new Rect2(x, y, width, height));
     }
@@ -131,7 +131,7 @@ internal static class AreaKitFixtures
         if (!TryGet(id, out var texture) || SteamwovenKitTable.PartUnits(id) is not { } units) return false;
         if (BlendsPremultiplied(canvas)) texture = Premultiplied(id, texture);
         float across = texture.GetWidth() / (float)units.Width, down = texture.GetHeight() / (float)units.Height;
-        texture = Sampled(canvas, texture, units.Width * scale);
+        texture = Sampled(canvas, texture, (units.Width * scale, units.Height * scale));
         canvas.DrawTextureRectRegion(texture, new Rect2(x * scale, y * scale, width * scale, height * scale), new Rect2(fromX * across, fromY * down, width * across, height * down));
         if (AreaSourceProbe.On) AreaSourceProbe.Kit(canvas, new Rect2(x * scale, y * scale, width * scale, height * scale), id);
         Drawn.Add(id);
@@ -152,11 +152,11 @@ internal static class AreaKitFixtures
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Texture2D, CanvasTexture> LinearCopies = new();
 
     /// <summary>ARC-UI-3146: the texture to draw on <paramref name="canvas"/>: itself when the draw is exact (the canvas's own filter, nearest, is then a copy), else a copy that samples linear, so a fixture on a nearest-filtered, node-scaled canvas (the sheet and the schematic) does not alias its ticks and teeth. SWI-LAY-5.</summary>
-    internal static Texture2D Sampled(CanvasItem canvas, Texture2D texture, float drawnWidth)
+    internal static Texture2D Sampled(CanvasItem canvas, Texture2D texture, (float Width, float Height) drawn)
     {
         // The device scale as AreaDeviceScale.Current takes it: the node's canvas scale and the viewport's stretch.
         var global = canvas.GetGlobalTransformWithCanvas().Scale.X * (canvas.IsInsideTree() ? canvas.GetViewport().GetStretchTransform().Scale.X : 1f);
-        if (Arcanum.Presentation.Steamwoven.SteamwovenGrid.IsExactDraw(texture.GetWidth(), drawnWidth, global)) return texture;
+        if (Arcanum.Presentation.Steamwoven.SteamwovenGrid.IsExactDraw((texture.GetWidth(), texture.GetHeight()), drawn, global)) return texture;
         if (!LinearCopies.TryGetValue(texture, out var copy)) LinearCopies.Add(texture, copy = new CanvasTexture { DiffuseTexture = texture, TextureFilter = CanvasItem.TextureFilterEnum.Linear });
         return copy;
     }

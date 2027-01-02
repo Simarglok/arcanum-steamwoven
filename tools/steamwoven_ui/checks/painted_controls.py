@@ -200,7 +200,7 @@ WINDOWS: dict[str, list[Control]] = {
                               *[(24, "char_plus oldchar_plus", 465 if row < 2 else 224 if row < 6 else 367, y) for row, y in enumerate(_SHEET_ROWS)])
                   # the health and fatigue discs: the kit draws the 21 x 21 pair at the same corners
                   + _controls((21, 21), *[(770, "char_htftminus", 409, y) for y in _SHEET_ROWS[:2]], *[(771, "char_htftplus", 465, y) for y in _SHEET_ROWS[:2]])
-                  + _fittings(*[("fixture", "stat_oval", x, 105 + 40 * row, (80, 44)) for row in range(4) for x in (167, 310)], ("fixture", "align_dial", 3, 128, (109, 111)),
+                  + _fittings(*[("fixture", "stat_oval", x, 105 + 40 * row, (80, 45)) for row in range(4) for x in (167, 310)], ("fixture", "align_dial", 3, 128, (109, 111)),
                               ("fixture", "health_disc", 405, 122, (87, 68)), ("fixture", "fatigue_disc", 405, 192, (87, 67)))
                   + _rings("sheet_tab_ring", (547, 30.5), (615, 30.5), (683, 30.5)) + _lens(12, 10)),
     "logbook": (_controls((46, 41), (265, "tab_note", 696, 42), (267, "tab_quest", 696, 88), (271, "tab_rep", 696, 134), (266, "tab_blesscurse", 695, 180), (270, "tab_egoinjure", 696, 226),
