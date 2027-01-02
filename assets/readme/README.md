@@ -12,8 +12,8 @@ eight, of our own build, without HD, of play that gives away no turn of the stor
 | Picture | What it is |
 | --- | --- |
 | `town-day.webp`, `town-night.webp`, `trade.webp` | Frames of the build as it is, with the mouse interface |
-| `play-wood.webp` | Frame of the build as it is, with the gamepad |
-| `play-glass.webp` | The same with the theme Dark Glass |
+| `play-wood.webp` | Frame of the build of 2027-01-01, with the gamepad, before the strip and the bars of [#7028](https://github.com/Simarglok/arcanum-steamwoven/issues/7028) |
+| `play-glass.webp` | The same with the theme Dark Glass, before its blue accent |
 | `bag-wood.webp`, `talk-wood.webp`, `round-glass.webp` | **Designs** of [#6629](https://github.com/Simarglok/arcanum-steamwoven/issues/6629): a frame or item pictures of the game with parts of the new look. The speaker's name and the words of the talk are our own example |
 
 The art seen in them belongs to the owners of *Arcanum: Of Steamworks and Magick Obscura*. The project's MIT licence **does not cover** these eight pictures and gives no right to use them.

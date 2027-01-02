@@ -86,7 +86,8 @@ kit of separate parts, so a panel can move or grow without being drawn anew, and
 
 ![A frame of the game with the theme Dark Glass: the same place and the same screen in thin brass on dark glass.](assets/readme/play-glass.webp)
 
-Both pictures are the play screen as it is now, in the two themes. The bag, the character, the talks and the other screens are next ([#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417)).
+Both pictures are frames of the program of 1 January 2027, in the two themes. Since then the letters on the buttons are blue in the glass, and the
+corner with the time, the bars and the experience strip below them have their new look ([new frames](https://github.com/Simarglok/arcanum-steamwoven/issues/7101) follow). The bag, the character, the talks and the other screens are next ([#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417)).
 
 **[More pictures of the new look](docs/player/new-look.md)**: the other pages of the launcher, more screens for the gamepad, the
 pictures for your Steam library and how the kit of parts is made.
