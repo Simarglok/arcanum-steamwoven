@@ -71,7 +71,7 @@ PP.page({
   },
   // A on a paper acts when it is let go, since held it reads. View held opens all that can be done, as X does here, and as it does everywhere.
   hold(run, b, s) { const p = of(run); if (s.armed !== b || !run.is('page') || !p) return; s.armed = null; if (b === 'A') does(run, s, p, 'read'); else more(run, s, p); },
-  release(run, b, s) { const p = of(run); if (s.armed !== b) return; s.armed = null; if (b === 'A' && p && run.is('page')) does(run, s, p, 'act'); },
+  release(run, b, s, { here }) { const p = of(run); if (s.armed !== b) return; s.armed = null; if (b === 'A' && here && p && run.is('page')) does(run, s, p, 'act'); },
   // Down and up go through the list; among the names every direction leads to the nearest one that way, and round at the end.
   next(places2, from, dir, again, run) { return PP.next(places2, from, dir, again) || (/^name/.test(from.id) && !again ? (L => { const i = L.findIndex(p => p.id === from.id), by = dir === 'right' || dir === 'down' ? 1 : -1; return L.length > 1 ? L[(i + by + L.length) % L.length] : null; })([...places2].sort((a, b) => a.x - b.x || a.y - b.y)) : null); },
   sticks(run, { left }, ms, s) { const lean = Math.hypot(...left); if (s.open || !run.is('page') || lean < .2) return false; const q = ms / 1000 * T.walk / lean; s.x = clamp(s.x + left[0] * q, 560, 1400); s.y = clamp(s.y + left[1] * q * .62, 560, 900); if (Math.abs(left[0]) > .1) s.left = left[0] < 0; run.look(); return true; }

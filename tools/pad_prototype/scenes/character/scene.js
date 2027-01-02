@@ -36,7 +36,7 @@ PP.page({
 
   draw(ui, s) {
     PP.options.spell = ui.style.spell;
-    if (s.situation !== ui.style.situation) { s.situation = ui.style.situation; s.v = H.begin(s.situation); s.kept = H.copy(s.v); }
+    if (s.situation !== ui.style.situation) { s.situation = ui.style.situation; s.v = H.begin(s.situation); s.kept = H.copy(s.v); s.grip = s.end = null; while (ui.run.layers.length > 1) ui.run.close(); }      // a question that is open was about other points
     ui.layer('page', () => {
       const run = ui.run; ui.page(); ui.strip(PP.pages.map(p => p.title), 1, M.tabs.y, 'LB', 'RB', i => H.keep(run, s, () => run.turn(i))); ui.parts(TABS, s.part, i => { if (i !== s.part) go(run, s, i, i > s.part ? 1 : -1); });
       const O = own(s); if (O) { ui.slide('part', s.by, () => O.draw(ui, s)); return; }
@@ -83,6 +83,6 @@ function skills(ui, s) {
 }
 function price(ui, s, kind, i, q, x, y, w) {
   if (!H.points(kind)) return y; const no = H.why(s, kind, i), full = s.v[kind][i] >= H.most[kind], h = H.holds(s, kind, i);
-  if (kind === 'stat') { if (!no) y = ui.lines('A point raises it by one', x, y, w); } else if (!full && ui.style.spend === '4') { y = ui.lines('With one point more', x, y, w, { heavy: true }) + 2; y = ui.becomes(x, y, w, H.after(s, kind, i)) + 6; } else if (!full) y = ui.lines('The next step costs 1 point', x, y, w); if (q.b > 0) y = ui.lines(`+${q.b} now, can be taken back`, x, y, w, { role: 'taken', heavy: true }); if (no) y = ui.lines(no, x, y, w, { role: 'danger' }); if (h) y = ui.lines('Held: ' + h, x, y, w, { role: 'danger' }); return y;
+  if (kind === 'stat') { if (!no) y = ui.lines('A point raises it by one', x, y, w); } else if (!full && ui.style.spend === '4') { y = ui.lines('With one point more', x, y, w, { heavy: true }) + 2; y = ui.becomes(x, y, w, H.after(s, kind, i)) + 6; } else if (!full) y = ui.lines('The next step costs 1 point', x, y, w); if (q.b > 0) y = ui.lines(`+${q.b} now${h ? '' : ', can be taken back'}`, x, y, w, { role: 'taken', heavy: true }); if (no) y = ui.lines(no, x, y, w, { role: 'danger' }); if (h) y = ui.lines('Held: ' + h, x, y, w, { role: 'danger' }); return y;
 }
 })();
