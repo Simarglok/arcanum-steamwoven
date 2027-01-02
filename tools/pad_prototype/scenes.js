@@ -12,7 +12,7 @@ PadPrototype.folders = {
   // searching a body or a chest, picking a pocket
   search: 'scene',
   // #7087: the character; #7117: with the spells and the schematics as its tabs
-  character: 'rules spells sheets scene',
+  character: 'rules spells sheets attributes scene',
   // logbook
   logbook: 'scene',
   // a long text to read
