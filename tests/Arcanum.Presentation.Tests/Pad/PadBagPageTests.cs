@@ -748,7 +748,7 @@ public sealed class PadBagPageTests
         Assert.AreEqual(("bag move", "It fits here", "A Put down, B Put back"), (pad.Top, Room(), pad.Prompts));
         Assert.IsEmpty(PadLayerCheck.Faults(stack.Top));
         Assert.IsTrue(stack.StopsWorld);
-        Assert.AreEqual((PadElementKind.Label, (string?)null), (The(page, "bag potion").Kind, The(page, "bag potion").Picture), "its own cells are empty while it is in hand");
+        Assert.AreEqual((PadElementKind.Grid, (string?)null), (The(page, "bag potion").Kind, The(page, "bag potion").Picture), "its own cells are empty while it is in hand");
         pad.Press(DpadLeft, DpadLeft);
         Assert.AreEqual(The(page, "bag ring").Box, Hand().Box);
         Assert.AreEqual(("In the way: The ring", true, "B Put back"), (Room(), Hand().Grey, pad.Prompts));

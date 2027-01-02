@@ -83,12 +83,12 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
         Spend = "use up", Throws = "throw it", Free = "free the button", OfBody = "body";
     // The body is laid on cells of the bag, as the original's window lays it (0x5CAC58); a worn thing is drawn at its own size there, so many units for one of its pixels.
     private const double Left = 96, Cell = 61, GridLeft = 730, PanelLeft = 1364, PointsLeft = 1214, PanelWidth = 460, Text = 24, OwnSize = Cell / 32;
-    private const int BodyColumns = 10, BodyRows = 7, FeetColumn = 3, FeetSide = 3;
+    private const int BodyColumns = 10, BodyRows = 7, FeetColumn = 3, FeetWide = 4, FeetHigh = 3;
     internal const double Small = PadThingPanel.Small;
     private const string InBag = "bag ", OnBody = "worn ";
 
     private static readonly PadBox Grid = new(GridLeft, PadPageFrame.Top, Cell * SessionHeroGrid.Columns, Cell * SessionHeroGrid.Rows), Panel = new(PanelLeft, PadPageFrame.Top, PanelWidth, Cell * SessionHeroGrid.Rows),
-        OnCells = new(Left, PadPageFrame.Top, BodyColumns * Cell, BodyRows * Cell), FeetCells = new(Left + FeetColumn * Cell, PadPageFrame.Top + BodyRows * Cell, FeetSide * Cell, FeetSide * Cell);
+        OnCells = new(Left, PadPageFrame.Top, BodyColumns * Cell, BodyRows * Cell), FeetCells = new(Left + FeetColumn * Cell, PadPageFrame.Top + BodyRows * Cell, FeetWide * Cell, FeetHigh * Cell);
     /// <summary>Where the page says something of the thing in hand: at the foot of the panel.</summary>
     internal static readonly PadBox FootLine = new(PanelLeft + PadThingPanel.Side, Panel.Bottom - PadThingPanel.Foot - 68, PanelWidth - 2 * PadThingPanel.Side, 68);
 
@@ -187,11 +187,11 @@ public sealed class PadBagPage(IPadBagPort bag, PadPageFrame frame, bool choice,
         PadElement Walked(PadElement element) => element with { Up = Way(element.Id, PadDirection.Up), Down = Way(element.Id, PadDirection.Down), Left = Way(element.Id, PadDirection.Left), Right = Way(element.Id, PadDirection.Right) };
 
         var elements = new List<PadElement>(Head(view)) { new("grid", PadElementKind.Grid, Grid) { Cells = (SessionHeroGrid.Columns, SessionHeroGrid.Rows) },
-            new("body", PadElementKind.Grid, OnCells) { Cells = (BodyColumns, BodyRows), Role = OfBody }, new("feet", PadElementKind.Grid, FeetCells) { Cells = (FeetSide, FeetSide), Role = OfBody } };
+            new("body", PadElementKind.Grid, OnCells) { Cells = (BodyColumns, BodyRows), Role = OfBody }, new("feet", PadElementKind.Grid, FeetCells) { Cells = (FeetWide, FeetHigh), Role = OfBody } };
         foreach (var (thing, id, lit, box) in things)
         {
             // Its own cells are empty while it is in hand.
-            if (thing.Entity == _lifted) { elements.Add(Walked(new(id, PadElementKind.Label, box) { TakesFocus = true })); continue; }
+            if (thing.Entity == _lifted) { elements.Add(Walked(new(id, PadElementKind.Grid, box) { TakesFocus = true, Cells = (thing.Width, thing.Height) })); continue; }
             var key = choice ? null : put?.KindOn(thing.Entity);
             elements.Add(Walked(new(id, PadElementKind.Thing, box, CountOf(view, thing.Entity), Small)
             {

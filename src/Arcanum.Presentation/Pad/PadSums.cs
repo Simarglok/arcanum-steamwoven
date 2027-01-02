@@ -36,7 +36,7 @@ public static class PadSums
     {
         ArgumentNullException.ThrowIfNull(view);
         ArgumentNullException.ThrowIfNull(texts);
-        return (view.Carry is { } carry ? string.Create(CultureInfo.InvariantCulture, $"Weight {carry.Weight} of {CarryRules.Threshold(carry.Level, carry.CarryWeight)} {texts.Line(AreaInventoryTexts.UnitLine)}, {texts.LevelName(carry.Level).ToLowerInvariant()}") : string.Empty,
+        return (view.Carry is { } carry ? string.Create(CultureInfo.InvariantCulture, $"Weight {carry.Weight} of {CarryRules.Threshold(carry.Level, carry.CarryWeight)} {texts.Line(AreaInventoryTexts.UnitLine)}, {(carry.Level == 0 ? "not encumbered" : texts.LevelName(carry.Level).ToLowerInvariant())}") : string.Empty,
             view.Speed is { } speed ? string.Create(CultureInfo.InvariantCulture, $"{texts.Line(AreaInventoryTexts.SpeedLine)} {speed}") : string.Empty);
     }
 
