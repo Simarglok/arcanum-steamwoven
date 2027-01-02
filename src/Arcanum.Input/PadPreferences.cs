@@ -60,6 +60,8 @@ public sealed record PadPreferences(bool PauseRealTime = true, PadHoldMode Holds
     public PadGaitChoice Gait { get; init; } = PadGaitChoice.Tilt;
     /// <summary>The hero goes where the stick points, by a mix of steps, and not along the nearest of eight directions.</summary>
     public bool AnyAngle { get; init; }
+    /// <summary>The hero's body glides along the stick's line and stops where the stick is let go, not in the middle of a tile.</summary>
+    public bool Glides { get; init; }
     public PadNearSlots NearSlots { get; init; } = PadNearSlots.Always;
     public PadEmptySlots EmptySlots { get; init; } = PadEmptySlots.Briefly;
     public PadTextSize TextSize { get; init; } = PadTextSize.Normal;

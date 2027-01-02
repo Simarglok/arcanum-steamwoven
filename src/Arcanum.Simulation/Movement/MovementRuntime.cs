@@ -28,14 +28,15 @@ public static class MovementRuntime
     }
 
     /// <summary>The steps a tile's way is cut into where a step takes another pace, so the fractions of its times do not grow with each change.</summary>
-    private const int PaceParts = 4096;
+    public const int PaceParts = 4096;
 
     /// <summary>
     /// The step under way goes the rest of its way at another pace: <paramref name="duration"/> is the time of a whole step at it and <paramref name="provenance"/> names it. The actor stays where it is (to 1/4096 of the
     /// tile, backwards), the cells, the step's identity and what was asked when it began stay too; only the times of its entry and its end move. It ends after <paramref name="after"/> at the earliest, a millisecond later, so a host that
     /// already works at that time gives the next step before this one ends. Null, and nothing changes: no step under way, one that goes back, one whose entry is not half way (a window jump), times out of range.
     /// </summary>
-    public static MovementState? Repace(MovementState state, StepDuration duration, IReadOnlyList<string> provenance, SimulationTime after)
+    /// <param name="ahead">How many 1/<see cref="PaceParts"/> of the tile he is further on than the step says: his body began it off the middle of its tile. Only before the half of the way, and it ends just before the half.</param>
+    public static MovementState? Repace(MovementState state, StepDuration duration, IReadOnlyList<string> provenance, SimulationTime after, int ahead = 0)
     {
         if (!MovementValidation.IsValidState(state) || !duration.IsValid || !after.IsValid
             || state.Phase is not (MovementPhase.OutboundBeforeEntry or MovementPhase.OutboundAfterEntry) || state.Segment is not { Assessment: { Entry: null } permit } segment) return null;
@@ -44,6 +45,11 @@ public static class MovementRuntime
             var now = state.Time;
             var part = segment.OutboundProgress(now) * ExactScalar.Integer(PaceParts);
             var progress = ExactScalar.Create(part.Numerator / part.Denominator, PaceParts);
+            if (ahead > 0)
+            {
+                if (state.Phase != MovementPhase.OutboundBeforeEntry) return null;
+                progress = ExactScalar.Create(Math.Min((long)(part.Numerator / part.Denominator) + ahead, PaceParts / 2 - 1), PaceParts);
+            }
             var rest = ExactScalar.Integer(1) - progress;
             var earliest = after.Value + ExactScalar.Create(1, 1000);
             var pace = now.Value + rest * duration.Value < earliest ? new StepDuration((earliest - now.Value) / rest) : duration;

@@ -109,6 +109,66 @@ public sealed class DiagnosticGridActor
     /// <summary>ARC-RENDER-5593: a push of the actor was cut half way: <paramref name="offset"/> is added to its pixel offset.</summary>
     public void LeaveOffCentre((int X, int Y) offset) { Rest = (Rest.X + offset.X, Rest.Y + offset.Y); _restWalk = null; }
 
+    /// <summary>How far the hero's body is drawn off the place the grid has it at, for the gamepad's stick. The three readers of the picture add it (<see cref="Placement()"/>, <see cref="DrawnOffset"/>, <see cref="FootAnchor"/>), no rule does.</summary>
+    public HeroGlide Glide { get; private set; } = new();
+    /// <summary>The next grid is the same hero on another window of the map: his body keeps its <see cref="Glide"/>.</summary>
+    public bool KeepsGlide { get; set; }
+    private void NewGlide() { if (KeepsGlide) Glide.NewGround(); else Glide = new(); }
+    private (CellCoord Cell, double Time, GlideSides Sides)? _sides;
+
+    /// <summary>One frame of the drawn body, after the grid's advance. True when the step that has just begun goes on from where the body stood, so that it ends sooner.</summary>
+    public bool GlideFrame(HeroGlideLead lead, StickCourse? course, SimulationTime now)
+    {
+        if (Session is not AreaGridSession area) return false;
+        if (lead != HeroGlideLead.Led && Glide.Idle) { Glide.NewGround(); return false; }
+        var ahead = false;
+        if (lead == HeroGlideLead.Led && Glide.AboutToStart && area.State is { Phase: MovementPhase.OutboundBeforeEntry, Segment: { } begun })
+        {
+            var (way, body, before) = (StickCourse.OnScreen(begun.Direction), Glide.Offset, At(area.State));
+            var part = (body.X * way.X + body.Y * way.Y) / (way.X * way.X + way.Y * way.Y);
+            if (part > .02 && area.GoAhead(part, now)) { ahead = true; Glide.Shift(At(area.State) - before); }
+        }
+        var state = area.State;
+        var (cell, other) = (state.CommittedCell, state.Segment is { } step ? state.CommittedCell == step.To ? step.From : step.To : state.CommittedCell);
+        var (at, time) = (At(state), Seconds(state.Time.Value));
+        // What stands beside him may change where he stands, so it is looked at again ten times a second.
+        if (_sides is not { } known || known.Cell != cell || time - known.Time is < 0 or >= .1) _sides = known = (cell, time, Sides(area, cell));
+        Glide.Frame(new(lead, at, cell, other, known.Sides, other == cell || lead != HeroGlideLead.Led ? known.Sides : Sides(area, other), course, time));
+        return ahead;
+    }
+
+    private static Vec2 At(MovementState state) => DiagnosticActorMotion.Project(new(Seconds(state.Anchor.U), Seconds(state.Anchor.V)));
+
+    private static GlideSides Sides(AreaGridSession area, CellCoord cell) => GlideSides.Of(way =>
+    {
+        var to = Arcanum.Simulation.Navigation.RoutePlanner.Neighbor(cell, way);
+        return area.Chart.Contains(to) && area.Snapshot.IsAdmitted(area.Chart.ToWorld(to)) && area.StepOpen(cell, to) && !area.JumpsWindow(cell, to, way);
+    });
+
+    /// <summary>Where the body stands off the middle of <paramref name="cell"/>, in points of the screen.</summary>
+    public Vec2 BodyFrom(CellCoord cell) => Session is AreaGridSession { State: var state } ? At(state) + Glide.Offset - DiagnosticActorMotion.Project(new(cell.X, cell.Y)) : default;
+
+    /// <summary>The AREA actor's step under way ends where it is (<see cref="AreaGridSession.StopHere"/>); the body stays where it is drawn and faces as it went. Null when the gamepad's stick did not lead him, when nothing was under way
+    /// and when the step is finished.</summary>
+    public GridAdvance? StopHere(Func<CellCoord, CellCoord, bool> acts)
+    {
+        if (!Glide.LeftByStick || Session is not AreaGridSession area) return null;
+        var (before, facing) = (At(area.State), StandingFacing);
+        if (area.StopHere(acts) is not { } stopped) return null;
+        Glide.Shift(At(area.State) - before);
+        TurnInPlace(facing);
+        _timeline = Timeline(ActorDiagnosticAction.Idle);
+        return stopped;
+    }
+
+    /// <summary>A drawn placement as the rules read it: without the <see cref="Glide"/>.</summary>
+    public ActorDiagnosticPlacementInput WithoutGlide(ActorDiagnosticPlacementInput placement)
+    {
+        if (Glide.Offset == default || Session is not AreaGridSession { State: var state }) return placement;
+        var (x, y) = DiagnosticActorMotion.PixelOffsets(new(Seconds(state.Anchor.U), Seconds(state.Anchor.V)), state.CommittedCell.X, state.CommittedCell.Y);
+        return placement with { MapX = state.CommittedCell.X, MapY = state.CommittedCell.Y, InstanceOffsetX = x + Rest.X, InstanceOffsetY = y + Rest.Y };
+    }
+
     // WO3: a step in another direction than the walk's last one starts from the tile's centre. The walk's end is the end node of its run (AreaHeroRunsHost), since the grid can settle between two steps of a walk.
     private void ObserveWalk(MovementResult movement)
     {
@@ -123,7 +183,7 @@ public sealed class DiagnosticGridActor
     public void Configure(CardinalTraversalSnapshot snapshot, SimulationTime time, StepDuration? duration = null, MovementLimits? limits = null)
     {
         var session = new DiagnosticGridSession(snapshot, time, duration, limits);
-        Session = session; AttackPose = null; DownPose = null; TurnedFacing = null; Centre(); _timeline = Timeline(ActorDiagnosticAction.Idle);
+        Session = session; AttackPose = null; DownPose = null; TurnedFacing = null; Centre(); NewGlide(); _timeline = Timeline(ActorDiagnosticAction.Idle);
     }
     /// <summary>ARC-WORLD-016: the live actor overlay every AREA session this actor configures admits its steps against.</summary>
     public Func<AreaOccupancy?>? AreaOccupancy { get; set => field = value is null ? null : () => (Session as AreaGridSession)?.PlannedOver ?? value(); }
@@ -155,9 +215,9 @@ public sealed class DiagnosticGridActor
         AreaChart? chart = null, CellCoord? start = null, NeighborDirection facing = NeighborDirection.XPlus)
     {
         var session = new AreaGridSession(snapshot, time, duration, limits, chart, start, facing) { Occupancy = AreaOccupancy, KnownTraps = AreaKnownTraps, Fires = AreaFires, Light = AreaLight, CrittersPass = AreaCrittersPass, StepPassesCritters = AreaStepPassesCritters, StepPassesPieces = AreaStepPassesPieces, Dead = AreaDead, Timing = duration is null ? AreaGaitTiming : null, Gait = AreaGait, Pace = AreaPace, StepCharge = AreaStepCharge, Slips = AreaSlips };
-        Session = session; AttackPose = null; DownPose = null; TurnedFacing = null; Centre(); _timeline = Timeline(ActorDiagnosticAction.Idle);
+        Session = session; AttackPose = null; DownPose = null; TurnedFacing = null; Centre(); NewGlide(); _timeline = Timeline(ActorDiagnosticAction.Idle);
     }
-    public void DisposeSession() { Session = null; AttackPose = null; DownPose = null; TurnedFacing = null; Centre(); _timeline = Timeline(ActorDiagnosticAction.Idle); }
+    public void DisposeSession() { Session = null; AttackPose = null; DownPose = null; TurnedFacing = null; Centre(); NewGlide(); _timeline = Timeline(ActorDiagnosticAction.Idle); }
 
     /// <summary>ARC-DEV-287: puts an AREA actor on <paramref name="cell"/> at once (<see cref="AreaGridSession.Relocate"/>: a pushed hero) and restarts its drawn action on idle, since a step under way was dropped without an
     /// action-change event; a pose (fall, attack) and a turn in place stay (the advance drops the turn once the cell is not the one it was made on). False when the session is not an AREA grid or refuses the cell.</summary>
@@ -167,6 +227,7 @@ public sealed class DiagnosticGridActor
         if (Session is not AreaGridSession area || !area.Relocate(cell, facing)) return false;
         if (facing is not null) TurnedFacing = null;
         if (!keepOffset) Centre();
+        if (keepOffset) Glide.NewGround(); else Glide = new();
         _timeline = Timeline(ActorDiagnosticAction.Idle);
         return true;
     }
@@ -175,7 +236,7 @@ public sealed class DiagnosticGridActor
     public GridAdvance? StepAtOnce(CellCoord cell)
     {
         if (Session is not AreaGridSession area || area.StepAtOnce(cell) is not { } stepped) return null;
-        TurnedFacing = null; Centre();
+        TurnedFacing = null; Centre(); Glide = new();
         _timeline = Timeline(ActorDiagnosticAction.Idle);
         return stepped;
     }
@@ -233,17 +294,22 @@ public sealed class DiagnosticGridActor
         ? OffCentre(DiagnosticActorMotion.ToPlacement(Render(area.State), CurrentFrame, area.Chart.MinimumCell, area.Chart.MaximumCell, (area.State.CommittedCell.X, area.State.CommittedCell.Y))
             with { CameraOriginX = AreaGridSession.LocationOriginX, CameraOriginY = AreaGridSession.LocationOriginY })
         : Drawn(Placement(Session!, Session!.State, CurrentFrame));
-    private ActorDiagnosticPlacementInput OffCentre(ActorDiagnosticPlacementInput placement) => Rest == (0, 0) ? placement
-        : placement with { InstanceOffsetX = placement.InstanceOffsetX + Rest.X, InstanceOffsetY = placement.InstanceOffsetY + Rest.Y };
-    /// <summary>ARC-UI-5699: the pixel offsets of <see cref="Placement()"/> on the area chart alone (the rest of the step and <see cref="Rest"/>), without building the placement: the floating text asks them every frame.</summary>
+    private ActorDiagnosticPlacementInput OffCentre(ActorDiagnosticPlacementInput placement)
+    {
+        if (Rest == (0, 0) && Glide.Offset == default) return placement;
+        var (x, y) = DrawnOffset(Session!.State);
+        return placement with { InstanceOffsetX = x, InstanceOffsetY = y };
+    }
+    /// <summary>ARC-UI-5699: the pixel offsets of <see cref="Placement()"/> on the area chart alone (the rest of the step, <see cref="Rest"/> and <see cref="Glide"/>), without building the placement: the floating text asks them every frame.</summary>
     public (int X, int Y) DrawnOffset(MovementState state)
     {
-        var (x, y) = DiagnosticActorMotion.PixelOffsets(new(Seconds(state.Anchor.U), Seconds(state.Anchor.V)), state.CommittedCell.X, state.CommittedCell.Y);
+        var at = DiagnosticActorMotion.Unproject(Glide.Offset);
+        var (x, y) = DiagnosticActorMotion.PixelOffsets(new(Seconds(state.Anchor.U) + at.X, Seconds(state.Anchor.V) + at.Y), state.CommittedCell.X, state.CommittedCell.Y);
         return (x + Rest.X, y + Rest.Y);
     }
     /// <summary>The continuous foot point the camera follows: the projected position plus the drawn anchor offset,
     /// <c>(40,20)</c> on the AREA chart (the diamond centre, ARC-RENDER-011) and <c>(0,20)</c> in WORLD.</summary>
-    public Vec2 FootAnchor => DiagnosticActorMotion.Project(State.Position)
+    public Vec2 FootAnchor => DiagnosticActorMotion.Project(State.Position) + Glide.Offset
         + (Session is AreaGridSession ? new Vec2(AreaGridSession.LocationOriginX, 20) : new Vec2(0, 20));
     // The area profile places the actor anywhere in the admitted core chart, from the chart's location origin;
     // WORLD keeps one sector and its retained origin.

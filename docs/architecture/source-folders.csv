@@ -261,6 +261,7 @@ World,HeldPressTraps.cs,Locks
 World,HeldStickWalk.cs,Goals
 World,HeroAdapter.cs,Goals
 World,HeroBody.cs,Animation
+World,HeroGlide.cs,Movement
 World,HeroOrderRise.cs,Goals
 World,HeroRequests.cs,Goals
 World,IAreaAiFollowers.cs,Ai

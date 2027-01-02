@@ -177,10 +177,10 @@ public partial class TerrainViewerApp
             var heroRest = _worldActor.OffCentreStand;
             _streamKeptView = _worldFitView ? null : _camera?.KeepView(WorldAnchor);
             var voicesBefore = _schemeVoices.ToArray(); var actorsBefore = (_cache.ActorCreatedCount, _cache.ActorReusedCount);
-            _streamSwapActive = true;
+            _streamSwapActive = _worldActor.KeepsGlide = true;
             try { RecordAreaCompanions("window move"); ClearPublishedScene(windowMove: true); _arguments = arrived; PublishReadyResult(arrived, result); if (heroRest.Offset != (0, 0)) { _worldActor.OffCentreStand = heroRest; PublishWorldSelection(); } NoteStreamSwap(voicesBefore, actorsBefore, swap.ElapsedMilliseconds); _cursor._cursorReapply = _cursorShown is not null; GD.Print($"ARC-UI-056 window swap on the main thread {swap.ElapsedMilliseconds} ms shown={_cursorShown is not null} shape={Godot.Input.GetCurrentCursorShape()}"); }
             catch (Exception exception) { refused = exception; }
-            finally { _aiKeepAcrossWindowMove = false; _streamKeptView = null; _streamSwapActive = false; }
+            finally { _aiKeepAcrossWindowMove = false; _streamKeptView = null; _streamSwapActive = _worldActor.KeepsGlide = false; }
         });
         if (refused is not null)
         {
