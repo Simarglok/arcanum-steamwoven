@@ -22,7 +22,7 @@ PP.faces = {};
 const face = (size, heavy) => { const f = PP.faces[heavy], z = size / (letters || 1); return f ? `${f.weight || 400} ${(z * (f.grow || 1)).toFixed(2)}px '${f.font}', Book, Georgia, serif` : `${heavy ? 750 : 500} ${z.toFixed(2)}px Book, Georgia, serif`; };
 const kerning = heavy => PP.faces[heavy] && PP.faces[heavy].kerning || 'auto';
 const measured = new Map();
-const width = (s, size, heavy) => { const k = size + (heavy === true ? 'h' : heavy ? heavy + ' ' : '') + s; let w = measured.get(k); if (w === undefined) { probe.font = face(size, heavy); probe.fontVariantNumeric = 'lining-nums'; probe.fontKerning = kerning(heavy); w = probe.measureText(s).width; if (measured.size > 20000) measured.clear(); measured.set(k, w); } return w; };
+const width = (s, size, heavy) => { const k = size + (heavy === true ? 'h' : heavy ? heavy + '\n' : '') + s; let w = measured.get(k); if (w === undefined) { probe.font = face(size, heavy); probe.fontVariantNumeric = 'lining-nums'; probe.fontKerning = kerning(heavy); w = probe.measureText(s).width; if (measured.size > 20000) measured.clear(); measured.set(k, w); } return w; };
 PP.fontReady = () => { probe.font = '500 200px Book, Georgia, serif'; const d = probe.measureText('d'), p = probe.measureText('p'); letters = (d.actualBoundingBoxAscent + p.actualBoundingBoxDescent) / 200; measured.clear(); };
 
 /* Lays the pieces of a picture beside each other on whole pixels of the canvas, as the game does (PadPartPieces, PadCanvas): a and b are the cuts in the picture across and down, u and v where they come to lie, in units.

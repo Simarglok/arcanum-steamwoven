@@ -36,12 +36,12 @@ No installed writing names 478 Bookman, so it has no font here. The name of the 
 
 ## How they are set
 
-- `PP.faces` in `tools/pad_prototype/library/paper.js` holds for each its file, weight and `grow`, which makes its small letters about as high as those of Alegreya at the same size. So the sizes of [the rules](rules.md) hold for the handwriting too; where a hand is thin it grows, it is not changed for another.
+- `PP.faces` in `tools/pad_prototype/library/paper.js` holds for each its file, weight and `grow`, which makes its small letters about as high as those of Alegreya at the same size. So the sizes of [the rules](rules.md) hold for the handwriting and the typewriter too, at least 24 units from the top of a d to the foot of a p; where a hand is thin it grows, it is not changed for another.
 - At 125 and 150 % they grow as the text of the interface does; a newspaper then has fewer columns and all have more pages. What is printed on the sheet (the head of the newspaper, the form of the telegram) keeps its size.
 - The hand is set without kerning: its own puts a full stop under the letter before it.
 - Titles in black letter are set in small letters with capitals at the beginning of each word, as the original's, also where the text has capitals alone.
 - **A letter that a font lacks** comes from Alegreya, letter by letter. Cyrillic have EB Garamond and Marck Script; in the others a Russian text is set in Alegreya. Of the Windows-1252 letters Manufacturing Consent lacks dashes, bullets and low quotes,
   Marck Script, League Gothic and Besley a few signs; compared with every installed writing on 2027-01-02, no letter of it is missing in its font.
-- The check `leaves` holds that each kind is set in its letters, that every font is loaded and that the ink reaches 7 to 1.
+- The check `leaves` holds that each kind is set in its letters, text and titles each in their own and high enough, that every font is loaded and that the ink reaches 7 to 1.
 
 For the game ([#7122](https://github.com/Simarglok/arcanum-steamwoven/issues/7122)): the eight new files get their rows in `TEXT_FONTS` (`tools/local_dev/text_fonts.py`), together about 0.8 MB.

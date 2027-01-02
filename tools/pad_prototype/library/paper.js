@@ -8,7 +8,7 @@ const PP = window.PadPrototype, U = PP.Ui.prototype, clamp = (x, a = 0, b = 1) =
 Object.assign(PP.faces, {
   book: { font: 'Writing Book', grow: 1.06 }, title: { font: 'Writing Title', grow: 1.32 }, hand: { font: 'Writing Hand', grow: 1.22, lead: 1.03, kerning: 'none' },                             // 37, 171, 497
   news: { font: 'Writing News', weight: 540, grow: 1.04 }, headline: { font: 'Writing Headline' }, narrow: { font: 'Writing Narrow', grow: 1.2 },                            // 481 to 483, 490, 485 and 492
-  masthead: { font: 'Writing Masthead' }, oldhead: { font: 'Writing Old Masthead', grow: 1.16 }, wire: { font: 'Writing Wire' }, office: { font: 'Writing Office', weight: 900 },      // 484, 815, 480, 479
+  masthead: { font: 'Writing Masthead' }, oldhead: { font: 'Writing Old Masthead', grow: 1.16 }, wire: { font: 'Writing Wire', grow: 1.15 }, office: { font: 'Writing Office', weight: 900 },      // 484, 815, 480, 479
   stone: { font: 'Writing News', weight: 540, grow: 1.12 }                                                                                                                  // 28
 });
 const B = PP.book = { rim: 15, slot: 46, stack: [13, 42], gutter: 26, turn: { ms: 600, hurry: 170, swing: 130, calm: 120 }, away: 5200, bend: .56, strip: 8, cast: .55, shade: .42, most: 3, kept: 12, corner: 150, margin: 26 };

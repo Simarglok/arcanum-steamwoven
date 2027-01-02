@@ -7,7 +7,7 @@ K.names = { book: 'A book', note: 'A note', newspaper: 'A newspaper', old: 'An o
 const T = K.numbers = {
   note: { x: 630, y: 42, w: 660, h: 846, side: 50, top: 48, foot: 48, size: 28 },
   newspaper: { x: 180, y: 42, w: 1548, h: 846, side: 50, head: [24, 94, 120], title: 48, words: 20, top: 150, foot: 118, gap: 40, size: 24, least: 11, headline: 46 },
-  telegram: { x: 590, y: 42, w: 740, h: 846, side: 64, frame: [24, 20, 136, 128], mark: [50, 33], title: 32, words: 18, rule: 204, top: 226, foot: 54, size: 26 },
+  telegram: { x: 590, y: 42, w: 740, h: 846, side: 50, frame: [24, 20, 136, 128], mark: [50, 33], title: 32, words: 18, rule: 204, top: 226, foot: 54, size: 26 },
   plaque: { x: 330, y: 42, w: 1260, h: 846, side: 150, top: 92, foot: 92, size: 30 }, picture: { x: 180, y: 42, w: 1560, h: 846 }
 };
 T.old = T.newspaper; T.schematic = T.note;
@@ -23,8 +23,9 @@ K.texts = {
   picture: ['A Chart without a Name', ''],
   plaque: ['A Plaque', 'HERE THE FIRST LAMP WAS LIT\n\nin the year 1702, by the people of Brinmouth, who had lost eleven boats in one winter and did not mean to lose the twelfth.\n\nThey took turns with the oil and asked nobody for a coin.\n\nWho reads this by its light owes them a thought.']
 };
+K.titled = t => titled(t);
 const caps = K.caps = t => t.length > 2 && t === t.toUpperCase() && /[A-Z]/.test(t);
-const titled = t => t.toLowerCase().replace(/(^|[\s-])\S/g, m => m.toUpperCase());      // black letters are never set in capitals alone
+const ROMAN = /^(?=[IVXLC])(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/, titled = t => t.replace(/[^\s-]+/g, w => ROMAN.test(w.replace(/[^A-Z]/g, '')) ? w : w.toLowerCase().replace(/[a-z\u00e0-\u00ff]/, c => c.toUpperCase()));      // black letters are never set in capitals alone
 // How far the lines of a writing stand apart. F: its letters, { body, head } by their names in PP.faces; without them those of the interface, a heading heavy.
 K.lead = (ui, size, F = {}) => ui.line(size) * (F.body && PP.faces[F.body].lead || 1);
 // The text in lines of the width w; a heading stands in the middle.
