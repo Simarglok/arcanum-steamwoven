@@ -77,7 +77,7 @@ public static class ViewerSettingsConfig
     public const string CombatModeChosen = "combat mode chosen";
     public const string PromptStyleLine = "prompt style";
     /// <summary>The pad's switches: the pause 0 or 1, the holds <c>hold</c> or <c>toggle</c>, the gait by <c>tilt</c> or <c>switch</c>, the wait of the answers <c>off</c>, <c>quarter</c> or <c>half</c> (of a second), the near slots <c>always</c> or in a <c>fight</c>, the empty ones <c>briefly</c>, <c>always</c> or <c>never</c>, the text <c>normal</c>, <c>larger</c> or <c>largest</c> (100, 125, 150 %), the margin of a <c>screen</c> or a <c>television</c>, the way of the stick 0 (eight directions) or 1 (any angle), the theme <c>wood</c>, <c>glass</c> or <c>auto</c>, the sticks 0 to 10 with 5 as the normal value.</summary>
-    public const string PadPauseLine = "pad pause", PadHoldsLine = "pad holds", PadGaitLine = "pad gait", AnswersWaitLine = "answers wait", NearSlotsLine = "near slots", EmptySlotsLine = "empty slots", PadTextLine = "pad text", PadMarginLine = "pad margin", StickWayLine = "stick way", StickGlideLine = "stick glide", PadThemeLine = "pad theme", LeftDeadzoneLine = "left stick deadzone", LeftSensitivityLine = "left stick sensitivity",
+    public const string PadPauseLine = "pad pause", PadHoldsLine = "pad holds", PadGaitLine = "pad gait", AnswersWaitLine = "answers wait", AnswersLine = "answers", NearSlotsLine = "near slots", EmptySlotsLine = "empty slots", PadTextLine = "pad text", PadMarginLine = "pad margin", StickWayLine = "stick way", StickGlideLine = "stick glide", PadThemeLine = "pad theme", LeftDeadzoneLine = "left stick deadzone", LeftSensitivityLine = "left stick sensitivity",
         RightDeadzoneLine = "right stick deadzone", RightSensitivityLine = "right stick sensitivity";
 
     /// <summary>How the player looks at the logbook with the pad: the orders <c>newest</c>, <c>oldest</c> or <c>name</c>, whether the quests stand in groups, 0 or 1, and the groups that are folded and left out, each a sum of 1 active, 2 heard of, 4 completed and 8 failed.</summary>
@@ -85,7 +85,7 @@ public static class ViewerSettingsConfig
         LogbookLeftOutLine = "logbook groups left out";
 
     private static readonly string[] GameLines = [Difficulty, TurnBased, FastTurnBased, CombatModeChosen, AutoAttack, TextFloaters, FloatSpeed, CombatTaunts, ViolenceFilter, Brightness, TextDuration, AutoSwitch, FollowerSkills, Hd, HdInterface, HdScreenLine, WorldZoom, StripGlow, GlowStrength, GlowLamps, GlowHealth, GlowFatigue, GlowSmooth, StripAnimation, StripLiquid, StripBoiling, StripLampFlicker, StripCurrent, GroundLight, ObjectLight, PeopleLight, HdPack, HdPackPath, ControlsLine, PromptStyleLine,
-        PadPauseLine, PadHoldsLine, PadGaitLine, AnswersWaitLine, NearSlotsLine, EmptySlotsLine, PadTextLine, PadMarginLine, StickWayLine, StickGlideLine, PadThemeLine, LogbookRumorsLine, LogbookQuestsLine, LogbookMessagesLine, LogbookGroupsLine, LogbookFoldedLine, LogbookLeftOutLine, LeftDeadzoneLine, LeftSensitivityLine, RightDeadzoneLine, RightSensitivityLine];
+        PadPauseLine, PadHoldsLine, PadGaitLine, AnswersWaitLine, AnswersLine, NearSlotsLine, EmptySlotsLine, PadTextLine, PadMarginLine, StickWayLine, StickGlideLine, PadThemeLine, LogbookRumorsLine, LogbookQuestsLine, LogbookMessagesLine, LogbookGroupsLine, LogbookFoldedLine, LogbookLeftOutLine, LeftDeadzoneLine, LeftSensitivityLine, RightDeadzoneLine, RightSensitivityLine];
     private static readonly string[] AudioLines = [EffectsVolume, VoiceVolume, MusicVolume];
 
     private static int? Int(ArcanumConfigRead read, string name, int minimum, int maximum)
@@ -153,6 +153,7 @@ public static class ViewerSettingsConfig
                 Gait = Choice(read, PadGaitLine, defaults.PadPreferences.Gait),
                 AnswersWait = Choice(read, AnswersWaitLine, defaults.PadPreferences.AnswersWait),
                 NearSlots = Choice(read, NearSlotsLine, defaults.PadPreferences.NearSlots),
+                Answers = Choice(read, AnswersLine, defaults.PadPreferences.Answers),
                 EmptySlots = Choice(read, EmptySlotsLine, defaults.PadPreferences.EmptySlots),
                 TextSize = Choice(read, PadTextLine, defaults.PadPreferences.TextSize),
                 Margin = Choice(read, PadMarginLine, defaults.PadPreferences.Margin),
@@ -217,7 +218,7 @@ public static class ViewerSettingsConfig
             .. EffectChanges(settings.HdEffects),
             new(HdPack, HdPackSourceResolver.ModeName(settings.HdPackSource)), new(HdPackPath, path),
             new(CombatModeChosen, Flag(settings.CombatModeChosen)), new(ControlsLine, Choice(settings.Controls.Choice)), new(PromptStyleLine, Choice(settings.Controls.Prompts)),
-            new(PadPauseLine, Flag(pad.PauseRealTime)), new(PadHoldsLine, Choice(pad.Holds)), new(PadGaitLine, Choice(pad.Gait)), new(AnswersWaitLine, Choice(pad.AnswersWait)), new(NearSlotsLine, Choice(pad.NearSlots)), new(EmptySlotsLine, Choice(pad.EmptySlots)), new(PadTextLine, Choice(pad.TextSize)), new(PadMarginLine, Choice(pad.Margin)), new(StickWayLine, Flag(pad.AnyAngle)), new(StickGlideLine, Flag(pad.Glides)), new(PadThemeLine, Choice(pad.Theme)),
+            new(PadPauseLine, Flag(pad.PauseRealTime)), new(PadHoldsLine, Choice(pad.Holds)), new(PadGaitLine, Choice(pad.Gait)), new(AnswersWaitLine, Choice(pad.AnswersWait)), new(AnswersLine, Choice(pad.Answers)), new(NearSlotsLine, Choice(pad.NearSlots)), new(EmptySlotsLine, Choice(pad.EmptySlots)), new(PadTextLine, Choice(pad.TextSize)), new(PadMarginLine, Choice(pad.Margin)), new(StickWayLine, Flag(pad.AnyAngle)), new(StickGlideLine, Flag(pad.Glides)), new(PadThemeLine, Choice(pad.Theme)),
             new(LogbookRumorsLine, Choice(pad.Logbook.Rumors)), new(LogbookQuestsLine, Choice(pad.Logbook.Quests)), new(LogbookMessagesLine, Choice(pad.Logbook.Messages)),
             new(LogbookGroupsLine, Flag(pad.Logbook.Grouped)), new(LogbookFoldedLine, Number((int)pad.Logbook.Folded)), new(LogbookLeftOutLine, Number((int)pad.Logbook.LeftOut)),
             new(LeftDeadzoneLine, Number(pad.LeftStick.Deadzone)), new(LeftSensitivityLine, Number(pad.LeftStick.Sensitivity)),

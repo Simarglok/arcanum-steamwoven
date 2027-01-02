@@ -62,8 +62,8 @@ things get a **role**, which the layer names and the style knows: `heading`, `sp
 | Sign of a button | prompts, tabs, slots | usual, off | `sign`, `sign.off`; the D-pad `sign.pad.up`, `.right`, `.down`, `.left` (the arm that is meant is light, the others are dark with a thin edge), `sign.pad` (all arms are light), each with `.off`; View and Menu as drawn lines | 40 to 56 × 40 |
 | Prompt | lower edge | usual, its button held (0 to 1, from the left) | `prompt`, `prompt.held`, and a sign | 110 to 340 × 48 |
 | Notice | beside the prompts, 1 or 2 lines, with larger text to 4 | one | `plate` | to 800 × 48 to 80; at 125 % to 1000 × 168, at 150 % to 1200 × 192 |
-| `speech ground` | talk | usual | `speech` | 920 × 210 |
-| `band`, `answer` | talk | usual, focus, off, off in focus | `band`, `answer.focus`, `answer.off`, `answer.focus.off` | whole width; 1360 × 52 and higher |
+| `speech ground` | talk | usual | `speech` | as wide as the longest row of the line and 120 more, to 920 × 215 for three rows |
+| `band`, `answer` | talk | usual, asked already (role `answer.asked`, an ink alone), focus, off, off in focus; a second text of 22 (`PadElement.DetailSize`) has the ink `answer.detail` | `band`, `answer.focus`, `answer.off`, `answer.focus.off` | whole width; 1360 × 52 and higher |
 | `Ring`, `Ground`, `Reach`, `Line`, `Spot`, `Cursor` | target, way and reach of a turn, maps | as today | none: drawn by code in the `ground` and `ring` colours of the theme | by the world |
 | `Land` | maps | one | none: the game's own map | by the page |
 
@@ -254,7 +254,7 @@ Thirty-five parts each, on the same places. All seven screens (calm play, a roun
 the signs of the buttons, the one who acts, and the rings and the plan on the ground; the frame round the line in focus in the options and in the window of a new character follows the theme too. In both themes alike words, numbers, names and headings are cream (`#f8ebcf`), second texts grey (`#beb8a7`), frames brass, health red (`#fe1a1a`) and fatigue blue (`#211dfe`).
 The lamps have the colours of the game in both themes. The roles come from round 5 of the fight's prototype ([#7030](https://github.com/Simarglok/arcanum-steamwoven/issues/7030)).
 
-**In both:** light from the upper left. The line of a talk lies over the heads on a soft dark ground, with the name of the speaker in cream; the answers lie on one
+**In both:** light from the upper left. The line of a talk lies over the heads on a soft dark ground, with the name of the speaker in the accent colour (#7032); the answers lie on one
 half-transparent band, and the chosen one has the accent colour and a thin mark at the left. What is off has dull signs and weak frames.
 
 **Colours with a meaning are the same in both themes** (owner, 2027-01-01): health is red, fatigue blue; the lamps of the experience burn red with a light core and the line under them is orange with a light middle, as in the original's strip (arts 772 to 782).
@@ -291,10 +291,12 @@ The demands are those of the [rules](rules.md#contrast): 4.5, for talk and books
 | Sign of a button | 4.5 | 5.3 | 11.8 |
 | Sign that is off | 3 | 5.6 | 6.3 |
 | Line of a talk | 7 | 9.6 | 10.9 |
-| Name of the speaker | 4.5 | 10.4 | 11.9 |
+| Name of the speaker | 4.5 | 8.4 | 8.0 |
 | Answer | 7 | 10.4 | 12.9 |
+| Answer that was asked | 4.5 | 6.2 | 7.7 |
+| What an answer leads to | 4.5 | 4.8 | 6.0 |
 | Answer that is off | 3 | 4.2 | 4.2 |
-| Off and in focus, answer | 3 | 5.1 | 4.7 |
+| Off and in focus, answer | 3 | 5.3 | 4.9 |
 | Count of a thing that does not fit | 3 | 5.0 | 4.1 |
 | Name over a thing | 4.5 | 7.5 | 7.6 |
 | Count on a thing | 4.5 | 12.4 | 12.6 |
@@ -352,7 +354,8 @@ These are places, not pictures, and belong to the issues that build the screens:
 - The words of health, fatigue and the turn have weight 600, as in round 7 of the prototype, between the usual 500 and the heavy 750 (role `value`): they are read at a glance on a small screen.
 - The fills of the bars have neither ribs nor a white line: at one pixel a unit the first were a comb, and the second was read before the colour.
 - In the inventory the body is drawn together by 8 units, so the lines under it have 18 above and below.
-- In the talk the line stands over the higher of the two heads, not over the speaker's alone, or it covers the other one. The world stays lifted as it is today.
+- In the talk the line stands over the higher of the two heads, not over the speaker's alone, or it covers the other one. Built with [#7032](https://github.com/Simarglok/arcanum-steamwoven/issues/7032) ([the talk](../../input/controller-schemes.md#the-talk-arc-gpad-6597)):
+  rows of answers are 52 high, 4 apart, so the world is lifted less than before.
 
 ## Making the parts
 

@@ -4,7 +4,7 @@ Load a game with companions and a full bag, take the pad in hand, press Start, O
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
-| 1 | LB from the page Game. | The page Gamepad: Pad Text 100 %, Pad Margin Screen, Walk and Run, Answers Wait, Near Slots. At the left six buttons at even distances inside the frame. | open |
+| 1 | LB from the page Game. | The page Gamepad: Pad Text 100 %, Walk and Run, Answers Wait, Answers, Near Slots; Pad Margin is the last line of the page Video (since ARC-GPAD-7032). At the left six buttons at even distances inside the frame. | open |
 | 2 | Pad Text to 125 %, then 150 %. | The signs and words of the pad grow at once, without a restart. The window of the options itself stays as it is. | open |
 | 3 | At 150 % leave the menu and look at the world. | The values at the left below, the clock, the messages and the four slots are larger and none covers another. | open |
 | 4 | View, then RB through the eight pages. | Nothing is cut. A list scrolls with the focus; where the text at the right goes on, the right stick scrolls it and a line says so. | open |

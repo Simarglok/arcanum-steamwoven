@@ -28,8 +28,8 @@ internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost, IPadNoteP
     string Screen { get; }
     /// <summary>The window of the open talk.</summary>
     AreaConversationPanel? Talk { get; }
-    /// <summary>The place over the head of the one who speaks in the open talk, in pixels of the view.</summary>
-    Vector2? TalkSpeaker { get; }
+    /// <summary>What the map calls the one who speaks in the open talk; null without a name.</summary>
+    string? TalkName { get; }
     /// <summary>Where the hero and the one who speaks in the open talk stand, in pixels of the view; null when they are not both on the shown map.</summary>
     (Vector2 Hero, Vector2 Speaker)? TalkFeet { get; }
     /// <summary>How far the picture of the world stands higher than the view says, in pixels, and how far it can.</summary>
@@ -71,6 +71,7 @@ internal sealed class ViewerPad
     private readonly PadWorldPage _worldPage;
     private readonly PadTypingPage _typing;
     private readonly ViewerPadTalk _talk;
+    internal ViewerPadTalk Talk => _talk;
     internal readonly ViewerPadChoice _choice;
     private readonly PadChoicePage _choicePage;
     private readonly PadNamesPage _names;

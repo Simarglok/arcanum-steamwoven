@@ -186,7 +186,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     void IViewerPadMenuHost.LightMenuFocus() { if (MainMenuOpen) _mainMenuPanel?.LightFocus(); }
 
     AreaConversationPanel? IViewerPadPort.Talk => _conversationPanel;
-    Vector2? IViewerPadPort.TalkSpeaker => DialogBubbleOwner() is { } speaker && TextAnchor(speaker) is { } at ? at - new Vector2(0, TextBubbleRules.OverHead * AreaGameBarPanel.ScreenScale(GetViewport().GetVisibleRect().Size)) : null;
+    string? IViewerPadPort.TalkName => AreaHoverIndex.Known(_conversationSpeaker?.Row, _conversationSpeaker is null ? null : HoverIndex(), _hoverNames?.Catalog, entity => _areaSession?.QueryReactionRecord(entity));
     (Vector2 Hero, Vector2 Speaker)? IViewerPadPort.TalkFeet => DialogBubbleOwner() is { } speaker && TextAnchor(speaker) is { } at && TextAnchor(HeroFloater) is { } hero ? (hero, at) : null;
     double IViewerPadPort.WorldLift { get => _camera?.Lift ?? 0; set => _camera?.SetLift(value); }
     double IViewerPadPort.WorldLiftRoom => _camera?.LiftRoom(WorldViewport) ?? 0;

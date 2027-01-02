@@ -106,7 +106,7 @@ internal static class PadDress
         var (grey, own) = (element.Grey, element.Ink is { } chosen ? kit.Of(chosen) : (PadColour?)null);
         if (element.Role == PadThingPanel.Figure) return (kit.Ink("dim"), own ?? kit.Ink("text"));
         if (element.Role == PadThingPanel.Field && grey) return (kit.Ink("off"), kit.Ink("off"));
-        if (element.Role is { } role) { var told = kit.Ink(role + (on ? ".focus" : "") + (grey ? ".grey" : "")); return (told, told); }
+        if (element.Role is { } role) { var told = kit.Ink(role + (on ? ".focus" : "") + (grey ? ".grey" : "")); return (told, Second(kit, role, grey) ?? told); }
         if (element.Strip is not null && !grey) { var name = kit.Ink(element.Marked ? "tab.marked" : "tab"); return (name, name); }
         // The open one of two sides, which the triggers change, is a tab as well.
         if (element is { Kind: PadElementKind.Entry, Marked: true, TakesFocus: false }) { var side = kit.Ink("tab.marked"); return (side, side); }
@@ -115,6 +115,9 @@ internal static class PadDress
         var ink = element.Kind == PadElementKind.Title && own is null ? kit.Ink("title") : element.Marked ? kit.Ink("marked") : own ?? kit.Ink("text");
         return (ink, own is null ? kit.Ink("dim") : ink);
     }
+
+    // A role whose second text only adds something has an ink for it, the same in focus and in all its states.
+    private static PadColour? Second(PadKit kit, string role, bool grey) => role.Split('.')[0] + ".detail" is var name && kit.Inks.Contains(name) ? kit.Ink(name + (grey ? ".grey" : "")) : null;
 
     /// <summary>A thing in its cells or in its place on the body.</summary>
     public static bool Thing(List<PadMark> marks, PadKit? kit, PadElement element, bool focus, bool on) =>

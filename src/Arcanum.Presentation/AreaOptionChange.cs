@@ -76,6 +76,8 @@ public static class AreaOptionChange
                 return Enum.IsDefined((PadHoldMode)value) ? Save(Pads(current, pads => pads with { Holds = (PadHoldMode)value })) : Refused("no such way to hold");
             case AreaOption.AnswersWait:
                 return Enum.IsDefined((PadAnswersWait)value) ? Save(Pads(current, pads => pads with { AnswersWait = (PadAnswersWait)value })) : Refused("no such wait");
+            case AreaOption.PadAnswers:
+                return Enum.IsDefined((PadAnswers)value) ? Save(Pads(current, pads => pads with { Answers = (PadAnswers)value })) : Refused("no such look of the answers");
             case AreaOption.NearSlots:
                 return Enum.IsDefined((PadNearSlots)value) ? Save(Pads(current, pads => pads with { NearSlots = (PadNearSlots)value })) : Refused("no such choice of the near slots");
             case AreaOption.EmptySlots:

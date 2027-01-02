@@ -70,8 +70,6 @@ public static class PadPicture
     private static int NoticeLines(PadLook look) => look.Text > 1 ? 4 : 2;
     /// <summary>The free space beside the text of an entry or a plate.</summary>
     public const double Padding = 18;
-    /// <summary>How far the tail of a plate reaches down.</summary>
-    public const double Tail = 26;
 
     public static readonly PadColour Page = new(0x26, 0x26, 0x26), Plate = new(0x20, 0x20, 0x20), Border = new(0x6a, 0x6a, 0x6a), Light = new(0xf2, 0xf2, 0xf2), Dark = new(0x11, 0x11, 0x11),
         White = new(255, 255, 255), Faint = new(255, 255, 255, 70), Dimmed = new(255, 255, 255, 96), Paled = new(255, 255, 255, 115), Ground = new(0x1b, 0x1b, 0x1b), Line = new(0x44, 0x44, 0x44),
@@ -120,7 +118,7 @@ public static class PadPicture
             var elements = stack.Elements(page);
             var focus = stack.FocusOn(page);
             // The focus is drawn last, so its frame lies over the neighbours.
-            foreach (var element in elements) if (element.Id != focus && !element.Hidden) Element(marks, element, false, false, Plated(page.Layer.CoversWorld, elements, element), family, measure, dress, Free(element));
+            foreach (var element in elements) if (element.Id != focus && !element.Hidden) { var of = marks.Count; Element(marks, element, false, false, Plated(page.Layer.CoversWorld, elements, element), family, measure, dress, Free(element)); Weaken(marks, of, element); }
             if (elements.FirstOrDefault(element => element.Id == focus) is { Hidden: false } held) Element(marks, held, true, ReferenceEquals(page, stack.Top), true, family, measure, dress, Free(held));
             bool Free(PadElement element) => dress is not null && !page.Layer.CoversWorld && OnOwnPlate(elements, element);
         }
@@ -146,9 +144,15 @@ public static class PadPicture
         {
             var (own, from) = (OnOwnPlate(elements, element), marks.Count);
             Element(marks, element, false, false, own, family, measure, dress, own);
-            for (var i = from; (element.Fades || element.Strength < 1) && i < marks.Count; i++) marks[i] = marks[i] with { Fades = element.Fades, Strength = element.Strength };
+            Weaken(marks, from, element);
         }
         return marks;
+    }
+
+    // What fades or opens is drawn with the strength of its element.
+    private static void Weaken(List<PadMark> marks, int from, PadElement element)
+    {
+        for (var i = from; (element.Fades || element.Strength < 1) && i < marks.Count; i++) marks[i] = marks[i] with { Fades = element.Fades, Strength = element.Strength };
     }
 
     // Text over the world or over another layer lies on a plate of its own when no panel is under it.
@@ -279,12 +283,11 @@ public static class PadPicture
             // What cannot act now has a weak frame, and in focus a dull plate.
             marks.Add(new(PadMarkKind.Frame, box, on ? element.Grey ? Off : Light : focus || element.Marked ? Light : element.Grey ? Line : Border, 2));
         }
-        // It begins inside the lower border, so the plate and its tail are one shape.
-        if (element.Tail is { } tail) marks.Add(new(PadMarkKind.Tail, new(tail - 22, box.Bottom - 2, 44, Tail), Plate));
         if (on && !dressed) marks.Add(new(PadMarkKind.Frame, Around(box, outside), element.Grey ? Off : Light, FocusLine));
         if (!HasText(element) && !HasSign(element) && element.Picture is null) return;
         var (ink, second) = kit is not null ? PadDress.Inks(kit, element, on) : on ? (Dark, Dark) : element.Grey ? (Off, Off) : (element.Ink ?? Light, element.Ink ?? Dim);
-        var edge = on && !element.Grey ? kit?.Edge : null;
+        // Only the bright plate of the focus is metal; what has a role stands on a dark ground.
+        var edge = on && !element.Grey && element.Role is null ? kit?.Edge : null;
         if (element.Under.Length > 0) { marks.AddRange(PadPlateText.Draw(element, ink, second, edge, measure)); return; }
         var (left, right) = Room(element, plated, family, measure);
         if (element.SignOnPicture) SlotHead(marks, element, on, ink, family, measure, kit);
@@ -313,11 +316,10 @@ public static class PadPicture
         IReadOnlyList<string> below = element.DetailBelow ? Lines(element.Detail, right - left, size, heavy, most, measure) : [];
         if (element.Detail.Length > 0 && !element.DetailBelow)
         {
-            // The number of a row of facts is heavy beside its plain word.
-            var strong = heavy || element.Role == PadThingPanel.Figure;
-            var detail = Short(element.Detail, right - left, size, strong, measure);
-            var width = measure(detail, size, strong);
-            marks.Add(new(PadMarkKind.Text, new(right - width, box.CentreY - size / 2, width, size), second, size, detail, strong) { Edge = edge, Firm = element.Firm });
+            var (high, strong) = DetailType(element, heavy);
+            var detail = Short(element.Detail, right - left, high, strong, measure);
+            var width = measure(detail, high, strong);
+            marks.Add(new(PadMarkKind.Text, new(right - width, box.CentreY - high / 2, width, high), second, high, detail, strong) { Edge = edge, Firm = element.Firm });
             right -= width + DetailGap;
         }
         if (element.Text.Length == 0 && below.Count == 0 || right <= left) return;
@@ -397,11 +399,14 @@ public static class PadPicture
     /// <summary>How high so many lines are.</summary>
     internal static double HeightOf(int lines, double size) => (Math.Max(1, lines) - 1) * size * LinePitch + size;
 
+    private static (double Size, bool Heavy) DetailType(PadElement element, bool heavy) => element.DetailSize > 0 ? (element.DetailSize, false) : (element.TextSize, heavy || element.Role == PadThingPanel.Figure);
+
     /// <summary>The texts of an element are drawn whole, in focus too.</summary>
     internal static bool Fits(PadElement element, bool plated, GlyphFamily family, PadMeasure measure)
     {
         var ((left, right), size, heavy) = (Room(element, plated, family, measure), element.TextSize, element.Heavy || element.Kind == PadElementKind.Entry || element.Role == PadThingPanel.Figure);
-        var detail = element.Detail.Length == 0 ? 0 : measure(element.Detail, size, heavy);
+        var (high, strong) = DetailType(element, heavy);
+        var detail = element.Detail.Length == 0 ? 0 : measure(element.Detail, high, strong);
         if (detail > right - left || size > element.Box.Height) return false;
         if (element.Text.Length == 0) return true;
         var room = right - left - (detail > 0 ? detail + DetailGap : 0);

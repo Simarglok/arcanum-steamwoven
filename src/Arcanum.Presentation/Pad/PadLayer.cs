@@ -140,8 +140,10 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     /// <summary>It stands on a plate of its page also where that moves under it, and never gets one of its own.</summary>
     public bool OnPlate { get; init; }
 
-    /// <summary>A second text at the right edge, in the same size: a price, a number, a key word.</summary>
+    /// <summary>A second text at the right edge: a price, a number, a key word.</summary>
     public string Detail { get; init; } = string.Empty;
+    /// <summary>The size of the second text where it only adds to the first: it is never heavy then. 0: it is as large and as heavy as the first.</summary>
+    public double DetailSize { get; init; }
     /// <summary>The button whose sign stands before the text, such as LB at a row of tabs or A at a thing in the world.</summary>
     public ControllerButtons Button { get; init; }
     /// <summary>The same for a trigger.</summary>
@@ -180,7 +182,7 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public PadBox Thumb { get; init; }
     /// <summary>The part of the map a <see cref="PadElementKind.Land"/> shows, in pixels of the original's picture.</summary>
     public PadBox Source { get; init; }
-    /// <summary>The plate points down here, at the one who speaks: the place on the x axis.</summary>
+    /// <summary>The spot is the hero's mark, a wedge that points down here: the place on the x axis.</summary>
     public double? Tail { get; init; }
 
     /// <summary>How full a gauge is, 0 to 1, and in which colour; of an entry how far its held button is.</summary>
@@ -202,7 +204,7 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public string? Role { get; init; }
     /// <summary>The text is heavy though it is no title, as the day over an entry of the logbook.</summary>
     public bool Strong { get; init; }
-    internal bool Heavy => Strong || Kind == PadElementKind.Title || Marked || Role == "heading" || Head is PadHead.Open or PadHead.Folded || Firm;
+    internal bool Heavy => Strong || Kind == PadElementKind.Title || Marked || Role is "heading" or "speaker" || Head is PadHead.Open or PadHead.Folded || Firm;
     /// <summary>The words of the bars and of the turn, read at a glance on a small screen: a weight between the two others, as in the accepted prototype. They are measured as heavy, so they fit.</summary>
     internal bool Firm => Role == "value";
 
@@ -268,6 +270,9 @@ public interface IPadPage
 
     /// <summary>The page makes room for larger text itself, as what stands at a place in the world does; every other one is laid out anew by the layers (<see cref="PadGrowth"/>).</summary>
     bool FitsText => false;
+
+    /// <summary>What the right stick does now, told before the prompts; null: nothing that has to be told.</summary>
+    string? StickWord => null;
 
     /// <summary>B was pressed: true when the page went back by itself (closed its window, asked first). Otherwise the stack takes the layer away.</summary>
     bool GoBack() => false;

@@ -36,6 +36,8 @@ public sealed class PadStack : IPadLayers
 {
     /// <summary>The most prompts a layer shows (docs/ui/console-interface/rules.md).</summary>
     public const int MostPrompts = 5;
+    /// <summary>The prompt of the right stick (<see cref="IPadPage.StickWord"/>). It is no button, so a finger on it does nothing.</summary>
+    public const string Stick = "stick";
     private const ControllerButtons Directions = ControllerButtons.DpadUp | ControllerButtons.DpadDown | ControllerButtons.DpadLeft | ControllerButtons.DpadRight;
 
     private static readonly PromptEntry MenuRow = PadLayer.Row(PadLayer.Menu, "Menu", ControllerButtons.Menu), PagesRow = PadLayer.Row("pages", "Pages", ControllerButtons.View);
@@ -341,10 +343,11 @@ public sealed class PadStack : IPadLayers
     {
         var page = Top;
         var focus = Shown(page).Current;
-        return Acting(page, focus, holds).Where(entry => !entry.Row.Quiet && !page.Layer.Unnamed.Contains(entry.Row.Id)).OrderBy(entry => Order(entry.Row)).Where((entry, at) => entry.Row.Leads || at < MostPrompts + page.Layer.Rows.Entries.Count(row => row.Leads))
+        PadPrompt[] stick = page.StickWord is { } word ? [new(Stick, "RS", word)] : [];
+        return [.. stick, .. Acting(page, focus, holds).Where(entry => !entry.Row.Quiet && !page.Layer.Unnamed.Contains(entry.Row.Id)).OrderBy(entry => Order(entry.Row)).Where((entry, at) => entry.Row.Leads || at < MostPrompts - stick.Length + page.Layer.Rows.Entries.Count(row => row.Leads))
             .Select(entry => entry.Row.HeldToggles && holds == PadHoldMode.Toggle ? new PadPrompt(entry.Row.Id, PromptStrip.PadInputLabel(family, entry.Row), entry.Row.HeldText!, Held: _actions.HeldProgress(entry.Row.Id))
                 : new PadPrompt(entry.Row.Id, PromptStrip.PadInputLabel(family, entry.Row), entry.Taps ? page.Word(entry.Row, focus) : string.Empty,
-                entry.Row.HeldId is null ? null : entry.Row.HeldText, _actions.HeldProgress(entry.Row.Id), entry.Row.Hold && holds == PadHoldMode.Hold)).ToArray();
+                entry.Row.HeldId is null ? null : entry.Row.HeldText, _actions.HeldProgress(entry.Row.Id), entry.Row.Hold && holds == PadHoldMode.Hold))];
     }
 
     // Always the same order: A, X, Y, B, then the others as the layer names them.

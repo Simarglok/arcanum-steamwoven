@@ -22,7 +22,7 @@ public enum AreaOption
     Brightness, TextDuration, Floats, FloatSpeed, CombatTaunts,
     Effects, Voice, Music,
     Rules, ControlScheme, PromptStyle, EvidenceLog,
-    PadPause, PadHolds, LeftDeadzone, LeftSensitivity, RightDeadzone, RightSensitivity, PadGait, AnswersWait, NearSlots, PadText, PadMargin, EmptySlots, StickWay, PadTheme,
+    PadPause, PadHolds, LeftDeadzone, LeftSensitivity, RightDeadzone, RightSensitivity, PadGait, AnswersWait, NearSlots, PadText, PadMargin, EmptySlots, StickWay, PadTheme, PadAnswers,
 }
 
 /// <param name="Max">The original's highest value (a slider's 10 unless its record says otherwise, a list's last message number; a
@@ -78,7 +78,7 @@ public static class AreaOptionTable
     /// <summary>ARC-GPAD-1374, ARC-GPAD-1463: the pad controls' values (project lists, no game file): <see cref="ControlChoice"/> (the
     /// Controls line) and <see cref="Arcanum.Input.PromptStyle"/> in their order, the pad pause off and on, and <see cref="PadHoldMode"/> in its order.</summary>
     public const string ControlSchemes = "project:control scheme", PromptStyles = "project:prompt style",
-        PadPauses = "project:pad pause", PadHoldModes = "project:pad holds", PadGaits = "project:pad gait", AnswersWaits = "project:answers wait", NearSlotsShown = "project:near slots", EmptySlotsShown = "project:empty slots", PadTexts = "project:pad text", PadMargins = "project:pad margin", StickWays = "project:stick way", PadThemesOffered = "project:pad theme";
+        PadPauses = "project:pad pause", PadHoldModes = "project:pad holds", PadGaits = "project:pad gait", AnswersWaits = "project:answers wait", AnswersShown = "project:answers", NearSlotsShown = "project:near slots", EmptySlotsShown = "project:empty slots", PadTexts = "project:pad text", PadMargins = "project:pad margin", StickWays = "project:stick way", PadThemesOffered = "project:pad theme";
 
     /// <summary>Every control of the original's table (0x5CCD78, three pages of eight slots; OP2).</summary>
     public static IReadOnlyList<AreaOptionControl> All { get; } = Array.AsReadOnly(new AreaOptionControl[]
@@ -122,15 +122,17 @@ public static class AreaOptionTable
         new(AreaOption.RightDeadzone, AreaOptionsPage.Controls, 6, AreaOptionKind.Slider, StickTuning.Max, StickTuning.Max, null, "right stick deadzone", StickTuning.Middle, null, Project: true),
         new(AreaOption.RightSensitivity, AreaOptionsPage.Controls, 7, AreaOptionKind.Slider, StickTuning.Max, StickTuning.Max, null, "right stick sensitivity", StickTuning.Middle, null, Project: true),
         // The page Controls is full: what the gamepad interface looks like and how it waits has a page of its own.
-        new(AreaOption.PadGait, AreaOptionsPage.Gamepad, 2, AreaOptionKind.List, 1, 1, PadGaits, "pad gait", (int)PadGaitChoice.Tilt, null, Project: true),
-        new(AreaOption.AnswersWait, AreaOptionsPage.Gamepad, 3, AreaOptionKind.List, 2, 2, AnswersWaits, "answers wait", (int)PadAnswersWait.Quarter, null, Project: true),
+        new(AreaOption.PadGait, AreaOptionsPage.Gamepad, 1, AreaOptionKind.List, 1, 1, PadGaits, "pad gait", (int)PadGaitChoice.Tilt, null, Project: true),
+        new(AreaOption.AnswersWait, AreaOptionsPage.Gamepad, 2, AreaOptionKind.List, 2, 2, AnswersWaits, "answers wait", (int)PadAnswersWait.Quarter, null, Project: true),
         new(AreaOption.NearSlots, AreaOptionsPage.Gamepad, 4, AreaOptionKind.List, 1, 1, NearSlotsShown, "near slots", (int)PadNearSlots.Always, null, Project: true),
         new(AreaOption.PadText, AreaOptionsPage.Gamepad, 0, AreaOptionKind.List, 2, 2, PadTexts, "pad text", (int)PadTextSize.Normal, null, Project: true),
-        new(AreaOption.PadMargin, AreaOptionsPage.Gamepad, 1, AreaOptionKind.List, 1, 1, PadMargins, "pad margin", (int)Arcanum.Input.PadMargin.Screen, null, Project: true),
+        // The page Gamepad has its eight lines, as many as the background has places; the margin is a matter of the screen.
+        new(AreaOption.PadMargin, AreaOptionsPage.Video, 5, AreaOptionKind.List, 1, 1, PadMargins, "pad margin", (int)Arcanum.Input.PadMargin.Screen, null, Project: true),
         new(AreaOption.EmptySlots, AreaOptionsPage.Gamepad, 5, AreaOptionKind.List, 2, 2, EmptySlotsShown, "empty slots", (int)PadEmptySlots.Briefly, null, Project: true),
         new(AreaOption.StickWay, AreaOptionsPage.Gamepad, 6, AreaOptionKind.List, 3, 3, StickWays, "stick way", 0, null, Project: true),
         // The last of the eight places.
         new(AreaOption.PadTheme, AreaOptionsPage.Gamepad, 7, AreaOptionKind.List, 2, 2, PadThemesOffered, "pad theme", (int)Arcanum.Input.PadTheme.Wood, null, Project: true),
+        new(AreaOption.PadAnswers, AreaOptionsPage.Gamepad, 3, AreaOptionKind.List, 1, 1, AnswersShown, "answers", (int)Arcanum.Input.PadAnswers.Words, null, Project: true),
     });
 
     public static AreaOptionControl Of(AreaOption option) => All[(int)option];
@@ -175,6 +177,7 @@ public sealed record AreaGameOptions(int Difficulty, int CombatMode, bool AutoAt
         AreaOption.RightDeadzone => Schemes.Preferences.RightStick.Deadzone,
         AreaOption.RightSensitivity => Schemes.Preferences.RightStick.Sensitivity,
         AreaOption.AnswersWait => (int)Schemes.Preferences.AnswersWait,
+        AreaOption.PadAnswers => (int)Schemes.Preferences.Answers,
         AreaOption.NearSlots => (int)Schemes.Preferences.NearSlots,
         AreaOption.EmptySlots => (int)Schemes.Preferences.EmptySlots,
         AreaOption.PadText => (int)Schemes.Preferences.TextSize,
@@ -413,7 +416,7 @@ public sealed class AreaOptionsTexts
         [AreaOption.LeftDeadzone] = "Left Deadzone", [AreaOption.LeftSensitivity] = "Left Speed",
         [AreaOption.RightDeadzone] = "Right Deadzone", [AreaOption.RightSensitivity] = "Right Speed",
         [AreaOption.PadGait] = "Walk and Run",
-        [AreaOption.AnswersWait] = "Answers Wait",
+        [AreaOption.AnswersWait] = "Answers Wait", [AreaOption.PadAnswers] = "Answers",
         [AreaOption.NearSlots] = "Near Slots", [AreaOption.EmptySlots] = "Empty Slots",
         [AreaOption.PadText] = "Pad Text", [AreaOption.PadMargin] = "Pad Margin",
         [AreaOption.StickWay] = "Stick Walks", [AreaOption.PadTheme] = "Theme",
@@ -428,6 +431,7 @@ public sealed class AreaOptionsTexts
         [AreaOptionTable.PadHoldModes] = ["Hold", "Toggle"],
         [AreaOptionTable.PadGaits] = ["By tilt", "By switch"],
         [AreaOptionTable.AnswersWaits] = ["Off", "1/4 second", "1/2 second"],
+        [AreaOptionTable.AnswersShown] = ["The words alone", "Where they lead"],
         [AreaOptionTable.NearSlotsShown] = ["Always", "In a fight"],
         [AreaOptionTable.EmptySlotsShown] = ["Briefly", "Always", "Never"],
         [AreaOptionTable.PadTexts] = ["100 %", "125 %", "150 %"],

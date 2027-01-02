@@ -49,6 +49,7 @@ public partial class ViewerToolsApp
                 RequirePadTalk(look + ", taken in hand with A", require);
                 await mouse(); await shift(); await press(JoyButton.LeftStick);
                 RequirePadTalk(look + ", again with the pad", require);
+                await RequireLineStillAsync(look, require, frames, mouse, press);
                 OpenMainMenu(MainMenuTexts(_arguments ?? _launchArguments!), AreaMenuWindow.InPlayLimited); await frames(2);
                 require(MainMenuOpen && _pad.Layers.Top is PadMenuPage && _conversationPanel._band.Visible && PadBubble(bubbles), $"{look}: behind the game menu the talk stands in the original's picture");
                 await press(JoyButton.B);
@@ -85,6 +86,35 @@ public partial class ViewerToolsApp
         finally { EndConversation(); session.SelectRules(rules); _gameSettings = settings; SyncInterfaceHd(); }
     }
 
+    // While the world goes up behind the talk the line keeps the place it has at the end. The view stands so that the two are low in it, or nothing would have to go up.
+    private async Task RequireLineStillAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<Task> mouse, Func<JoyButton, Task> press)
+    {
+        await mouse();
+        var feet = ((IViewerPadPort)this).TalkFeet!.Value;
+        // The pan moves the view, so the picture goes the other way.
+        var up = (float)((Math.Max(feet.Hero.Y, feet.Speaker.Y) - GetViewport().GetVisibleRect().Size.Y * .8) / _camera!.ZoomScale);
+        _camera.Pan(new(0, up)); await frames(1);
+        var (talk, lifts, places) = (_pad.Talk, new HashSet<double>(), new HashSet<double>());
+        // Every frame, those of the press too: the way up has only a few.
+        void Look()
+        {
+            if (!_pad.Plays || _pad.Layers.Top is not PadTalkPage page) return;
+            lifts.Add(_camera.Lift);
+            places.Add(page.Elements().Single(element => element.Id == "line ground").Box.Y);
+        }
+        GetTree().ProcessFrame += Look;
+        try
+        {
+            await press(JoyButton.LeftStick);
+            // frames: the clock of the stage stands between two presses, so the world goes a pixel a frame; a bound on the way, which is 260 units at most
+            for (var frame = 0; frame < 600 && talk.Gliding; frame++) await frames(1);
+        }
+        finally { GetTree().ProcessFrame -= Look; }
+        require(!talk.Gliding && lifts.Count > 2 && places.Max() - places.Min() <= 2, $"{look}: the line stands still while the world goes up: {lifts.Count} heights to {lifts.Max():0}, line {places.Min():0.#} to {places.Max():0.#}");
+        _camera.Pan(new(0, -up)); await frames(2);
+        GD.Print($"ARC-GPAD-7032 {look}: {lifts.Count} heights of the world to {lifts.Max():0}, line within {places.Max() - places.Min():0.#}");
+    }
+
     private bool PadBubble(string owner) => _floaters?.LayOutBubbles().Any(bubble => bubble.Owner == owner) == true;
 
     private string? PadFocusText() => _pad.Layers.Top.Elements().FirstOrDefault(element => element.Id == _pad.Layers.Focus)?.Text;
@@ -95,7 +125,12 @@ public partial class ViewerToolsApp
         var talk = _conversationPanel!.Conversation!;
         var expected = talk.Options.Select(option => AreaConversationText.OptionText(option, false)).ToList();
         if (talk.NpcLine is { Text.Length: > 0 } line) expected.Insert(0, line.Text);
-        var shown = _pad.Layers.Top.Elements().Select(element => element.Text).ToArray();
+        var elements = _pad.Layers.Top.Elements();
+        var shown = elements.Where(element => element.Text.Length > 0 && element.Id != "speaker").Select(element => element.Text).ToArray();
+        // The name over the line is the one the map shows for them.
+        var row = _conversationSpeaker!.Row;
+        var name = HoverIndex() is { } index && index.Contains(row.Key) ? index.Name(row.Key) : null;
+        require(name is { Length: > 0 } && elements.SingleOrDefault(element => element.Id == "speaker")?.Text == name, $"{when}: the name of the speaker stands over the line: {name}");
         require(_pad.Canvas is { Visible: true } && _pad.Layers.Top is PadTalkPage && shown.SequenceEqual(expected), $"{when}: the layer shows the talk: {string.Join("|", shown)}");
         require(PromptStripForSelfTest.Length == 0 && !_pad.Canvas!.Marks.Any(mark => mark.Text.EndsWith('…') && !expected.Any(text => text.EndsWith('…'))), $"{when}: nothing is cut: '{PromptStripForSelfTest}'");
         require(!_conversationPanel._band.Visible && !_conversationPanel._panel.Visible && !PadBubble(AreaConversationState.EntityId(_conversationSpeaker!.Row)), $"{when}: the original's band and bubble are away");
@@ -132,9 +167,13 @@ public partial class ViewerToolsApp
     // A talk of our own words with five answers, two of them long, over somebody of the map: with the pad and with the mouse.
     private async Task PadTalkCaptureAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<string, Task> save)
     {
-        const string text = "{1}{You are standing on my rope. That is either bad manners or an opening offer, and I have no patience for the first. Say what you want, or step back and let the crew work.}{You are standing on my rope.}{}{}{}{}\n"
-            + "{2}{I am looking for a passage up the river, and I can pay for it.}{}{1}{}{1}{}\n{3}{Who asked about the gentleman with the grey case, and what did you tell them?}{}{1}{}{1}{}\n{4}{What do you have to sell?}{}{1}{}{1}{}\n"
-            + "{5}{My friend here says that you once gave back a coin, and I would like to hear how that came about.}{}{1}{}{1}{}\n{6}{Good evening, Captain.}{}{1}{}{0}{}\n";
+        const string Short = "The river is high.";
+        var text = "{1}{You are standing on my rope. That is either bad manners or an opening offer, and I have no patience for the first. Say what you want, or step back and let the crew work.}{You are standing on my rope.}{}{}{}{}\n"
+            + "{2}{I am looking for a passage up the river, and I can pay for it.}{}{1}{}{10}{}\n{3}{Who asked about the gentleman with the grey case, and what did you tell them?}{}{1}{}{1}{}\n{4}{What do you have to sell?}{}{1}{}{1}{}\n"
+            + "{5}{My friend here says that you once gave back a coin, and I would like to hear how that came about.}{}{1}{}{1}{}\n{6}{Good evening, Captain.}{}{1}{}{0}{}\n"
+            + "{10}{" + string.Join(' ', Enumerable.Repeat("The river is high this year, and the last boat that went up came back without its boiler. I do not ask what my passengers carry, and I do not ask why they look over their shoulder.", 7)) + "}{" + Short + "}{}{}{}{}\n"
+            + "{11}{I have another question.}{}{1}{}{1}{}\n{12}{Another time.}{}{1}{}{0}{}\n";
+        var settings = _gameSettings;
         using var session = ConversationSessionFixture.Create();
         var state = new AreaConversationState(session, new(1), ["oid:synthetic-0"], 50);
         var talk = DialogConversation.Start(DlgReader.Read(System.Text.Encoding.Latin1.GetBytes(text)),
@@ -156,8 +195,17 @@ public partial class ViewerToolsApp
             await save("talk");
             await mouse(); await frames(2);
             await save(MouseTalk);
-            await press(JoyButton.LeftStick); // the pad is in hand again for the next picture
+            await press(JoyButton.LeftStick); // the pad is in hand again
+            await press(JoyButton.DpadUp); await press(JoyButton.A); await frames(20);
+            require(talk.CurrentNode == new DialogNodeId(10) && PadPrompts.Contains("RS Read on"), "the long line goes on with the right stick: " + string.Join(", ", PadPrompts));
+            RequirePadSpeakersFree("the long line", require);
+            await save("talk-long");
+            await press(JoyButton.A);
+            _gameSettings = settings with { PadPreferences = settings.PadPreferences with { Answers = PadAnswers.Leads } }; ConfigureControllers();
+            await press(JoyButton.DpadDown); await frames(20);
+            require(_pad.Layers.Top.Elements().Count(element => element.Role == "answer.asked") == 1 && _pad.Layers.Top.Elements().Any(element => element.Detail == "ends the talk"), "what was asked is quieter, and an answer tells that it ends the talk");
+            await save("talk-leads");
         }
-        finally { CloseWindowMode(InterfaceMode.Dialog); _floaters?.Bubbles.Remove(AreaConversationState.EntityId(_conversationSpeaker!.Row)); _conversationSpeaker = null; await frames(2); }
+        finally { _gameSettings = settings; ConfigureControllers(); CloseWindowMode(InterfaceMode.Dialog); _floaters?.Bubbles.Remove(AreaConversationState.EntityId(_conversationSpeaker!.Row)); _conversationSpeaker = null; await frames(2); }
     }
 }
