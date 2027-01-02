@@ -348,7 +348,7 @@ public sealed partial class QuestWorld : IDisposable
         RegisterAiFrame();
     }
 
-    /// <summary>ARC-DEV-4762: false holds the NPCs' AI steps, as a windowed smoke stage without the AI host does; the hero's own goals go on.</summary>
+    /// <summary>ARC-DEV-4762: false holds the NPCs' AI steps, as a windowed smoke stage without the AI host does; the hero's own goals go on. The heartbeats of the event queue and the goal runs they start go on too, so an NPC that is struck or sees a foe still fights, in part: a scenario that wants peace takes the foes away.</summary>
     public bool NpcsAct { get; set; } = true;
 
     private void RegisterAiFrame()
