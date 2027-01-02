@@ -8,7 +8,7 @@ internal static class PadDress
     private static readonly PadColour White = PadPicture.White;
 
     /// <summary>The roles whose element only adorns: without a part nothing stands there.</summary>
-    private static bool Adorns(string? role) => role is "divider" or "strip" or "lamp.rod" || role?.StartsWith("lamp.", StringComparison.Ordinal) == true && (role.EndsWith(".light", StringComparison.Ordinal)
+    private static bool Adorns(string? role) => role is "divider" or "rule" or "strip" or "lamp.rod" || role?.StartsWith("lamp.", StringComparison.Ordinal) == true && (role.EndsWith(".light", StringComparison.Ordinal)
         || role is "lamp.large.rod" or "lamp.large.start" or "lamp.large.end" or "lamp.large.joint" or "lamp.large.cross");
 
     /// <summary>Lays the parts of a kind and state over a box.</summary>
@@ -99,6 +99,7 @@ internal static class PadDress
     {
         var (grey, own) = (element.Grey, element.Ink is { } chosen ? kit.Of(chosen) : (PadColour?)null);
         if (element.Role is { } role) { var told = kit.Ink(role + (on ? ".focus" : "") + (grey ? ".grey" : "")); return (told, told); }
+        if (element.Strip is not null && !grey) { var name = kit.Ink(element.Marked ? "tab.marked" : "tab"); return (name, name); }
         if (on) { var held = kit.Ink(grey ? "focus.off" : "focus"); return (held, held); }
         if (grey) return (kit.Ink("off"), kit.Ink("off"));
         var ink = element.Kind == PadElementKind.Title && own is null ? kit.Ink("title") : element.Marked ? kit.Ink("marked") : own ?? kit.Ink("text");

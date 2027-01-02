@@ -69,7 +69,7 @@ public sealed class PadPictureTests
     {
         var marks = Draw(Open(List("low", covers: false), List("page", covers: true), List("question", covers: false)));
         var covers = marks.Where(mark => mark.Kind == PadMarkKind.Cover).Select(mark => mark.Colour.A).ToArray();
-        CollectionAssert.AreEqual(new byte[] { 255, PadPicture.Shade.A }, covers);
+        CollectionAssert.AreEqual(new byte[] { 255, PadPicture.Veil.A }, covers);
         Assert.AreEqual(PadMarkKind.Cover, marks[0].Kind);
         Assert.AreEqual(2, marks.Count(mark => mark.Text == "a"), "the lowest layer is not drawn");
     }
@@ -107,13 +107,42 @@ public sealed class PadPictureTests
     }
 
     [TestMethod]
-    public void What_cannot_act_is_told_by_dashes_with_and_without_the_focus()
+    public void What_cannot_act_has_a_weak_frame_and_in_focus_a_dull_plate()
     {
         foreach (var first in new[] { "a", "b" })
         {
             var page = new TestPage(new("bag") { FirstFocus = first }, Entry("a", 100) with { Grey = true }, Entry("b", 178));
-            Assert.AreEqual(100d, Draw(Open(page)).Single(mark => mark.Kind == PadMarkKind.Dashes).Box.Y);
+            var marks = Draw(Open(page)).Where(mark => mark.Box.Y == 100).ToArray();
+            Assert.AreEqual(first == "a" ? (PadPicture.Off, PadPicture.Off) : (PadPicture.Plate, PadPicture.Line), (marks.First(mark => mark.Kind == PadMarkKind.Fill).Colour, marks.Single(mark => mark.Kind == PadMarkKind.Frame).Colour));
         }
+    }
+
+    [TestMethod]
+    public void A_square_picture_stands_as_far_from_the_top_the_bottom_and_the_left_and_the_name_behind_it()
+    {
+        foreach (var (height, gap, size) in new[] { (60, 10, 40), (84, 10, 64), (120, 28, 64) })
+        {
+            var row = Entry("a", 100) with { Box = new(100, 100, 400, height), Picture = "spell", Square = true };
+            foreach (var grey in new[] { false, true })
+            {
+                var marks = Draw(Open(new TestPage(new("spells") { FirstFocus = "b" }, row with { Grey = grey }, Entry("b", 400))));
+                var picture = marks.Single(mark => mark.Kind == PadMarkKind.Picture);
+                Assert.AreEqual((new PadBox(100 + gap, 100 + gap, size, size), row.Box, false, grey), (picture.Box, picture.Row!.Value, picture.Lit, picture.Colour.A < 255));
+                Assert.AreEqual(picture.Box.Right + 12, marks.First(mark => mark.Kind == PadMarkKind.Text && mark.Text == row.Text).Box.X);
+            }
+            Assert.IsTrue(Draw(Open(new TestPage(new("spells"), row))).Single(mark => mark.Kind == PadMarkKind.Picture).Lit, "on the focus");
+        }
+    }
+
+    [TestMethod]
+    public void A_heading_of_a_group_points_down_or_to_the_right_and_a_box_is_ticked_or_not()
+    {
+        PadMark[] Marks(PadHead head) => [.. Draw(Open(new TestPage(new("list") { FirstFocus = "b" }, Entry("a", 100) with { Head = head }, Entry("b", 200))))];
+        Assert.IsFalse(Marks(PadHead.Open).Single(mark => mark.Kind == PadMarkKind.Tail).Turned);
+        Assert.IsTrue(Marks(PadHead.Folded).Single(mark => mark.Kind == PadMarkKind.Tail).Turned);
+        int Filled(PadHead head) => Marks(head).Count(mark => mark.Kind == PadMarkKind.Fill && mark.Box is { Width: < 24 });
+        Assert.AreEqual((0, 1), (Filled(PadHead.Off), Filled(PadHead.On)));
+        foreach (var head in Enum.GetValues<PadHead>()) Assert.IsTrue(Marks(head).First(mark => mark.Kind == PadMarkKind.Text).Box.X >= (head == PadHead.None ? 118 : 148), head.ToString());
     }
 
     [TestMethod]

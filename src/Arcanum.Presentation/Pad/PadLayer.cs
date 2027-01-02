@@ -97,6 +97,9 @@ public enum PadElementKind
     Block,
 }
 
+/// <summary>What stands at the left end of an entry instead of a picture: the mark of a group of rows that is open or folded, or a box that is ticked or not.</summary>
+public enum PadHead { None, Open, Folded, Off, On }
+
 /// <summary>What a finger on an element does where that is neither the focus and A nor the button whose sign it shows: one of the three.</summary>
 /// <param name="Element">The finger is on this element of the layer, whose mark or name it touched.</param>
 /// <param name="Action">An action of the page, given with the touched element in place of the focus.</param>
@@ -151,6 +154,10 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public bool Marked { get; init; }
     /// <summary>The thing whose own picture stands before the text; empty: room for a picture is kept, null: none.</summary>
     public string? Picture { get; init; }
+    /// <summary>The picture is a square, as that of a spell or a skill: it stands at the head of the row as far from its upper, lower and left edge, wholly inside the line of the focus, and has a very soft edge (<see cref="PadPicture.Seat"/>).</summary>
+    public bool Square { get; init; }
+    /// <summary>What stands before the text in place of a picture.</summary>
+    public PadHead Head { get; init; }
     /// <summary>The picture fills the left end of the box and the sign of the button stands on a corner of it, as on a slot. The room of the picture is kept without one.</summary>
     public bool SignOnPicture { get; init; }
     /// <summary>How many columns and rows a <see cref="PadElementKind.Grid"/> has.</summary>
@@ -176,7 +183,9 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public string? Strip { get; init; }
     /// <summary>What it is where elements that are drawn alike mean different things, by the names of the style of the kit (docs/ui/console-interface/look.md, parts for every element).</summary>
     public string? Role { get; init; }
-    internal bool Heavy => Kind == PadElementKind.Title || Marked || Role == "heading" || Firm;
+    /// <summary>The text is heavy though it is no title, as the day over an entry of the logbook.</summary>
+    public bool Strong { get; init; }
+    internal bool Heavy => Strong || Kind == PadElementKind.Title || Marked || Role == "heading" || Head is PadHead.Open or PadHead.Folded || Firm;
     /// <summary>The words of the bars and of the turn, read at a glance on a small screen: a weight between the two others, as in the accepted prototype. They are measured as heavy, so they fit.</summary>
     internal bool Firm => Role == "value";
 

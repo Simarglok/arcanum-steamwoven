@@ -131,7 +131,7 @@ public partial class ViewerToolsApp
             require(PadPageShown() == PadTab.Logbook && _pad.Plays, $"sliding off cancels, and the pad stays in hand: {StackText()}, {_pad.Controllers.Device}");
             await On(tab);
             require(PadPageShown() == PadTab.Character, "a finger on a tab opens its page: " + StackText());
-            await On(PadElementBox("tab 4"));
+            await On(PadElementBox("tab 2"));
             require(PadPageShown() == PadTab.Logbook, "and the logbook again: " + StackText());
             var parts = _pad.Layers.Top.Elements().Where(element => element.Id is "part 0" or "part 2").Select(element => element.Marked).ToArray();
             await On(PadElementBox("part 2"));

@@ -159,7 +159,7 @@ public sealed class PadNamesPage(IPadNamesPort port, PadWorldPage world, Func<st
         var (x, wide) = (_panel.X + Side, _panel.Width - 2 * Side);
         var from = top + Side + TitleHeight + Side + TabHeight + Side;
         // The bar that tells how far the list is scrolled stands at its right.
-        var rows = new PadBox(x, from, wide - 16, _panel.Bottom - Side - from);
+        var rows = new PadBox(x, from, wide - PadList.ScrollGap - PadList.ScrollWidth, _panel.Bottom - Side - from);
         if (_list is null || _rows != rows) (_list, _rows) = (new("near", rows, "Nothing of this kind is near", held), rows);
         var shown = Kinds[_kind].Kind is { } kind ? near.Where(thing => thing.Kind == kind) : near;
         return

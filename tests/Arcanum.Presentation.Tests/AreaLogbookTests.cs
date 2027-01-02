@@ -82,7 +82,7 @@ public sealed class AreaLogbookTests
             new AreaLogbookEntry(1000, 57_600_000, "January 1, 1885  4:00pm    ", "accepted", "Quest A", AreaLogbookStyle.Active),
             new AreaLogbookEntry(1500, 57_600_000, "January 1, 1885  4:00pm    ", "mentioned", "", AreaLogbookStyle.Plain),
             new AreaLogbookEntry(1600, 57_600_000, "January 1, 1885  4:00pm    ", "completed by someone else", "", AreaLogbookStyle.Failed),
-            new AreaLogbookEntry(1700, 57_600_000, "January 1, 1885  4:00pm    ", "achieved", "", AreaLogbookStyle.Active),
+            new AreaLogbookEntry(1700, 57_600_000, "January 1, 1885  4:00pm    ", "achieved", "", AreaLogbookStyle.Active) { Achieved = true },
             new AreaLogbookEntry(1800, 57_600_000, "January 1, 1885  4:00pm    ", "botched", "", AreaLogbookStyle.Failed),
         }, quests.Entries.ToArray());
         Assert.AreEqual((AreaLogbookTab.Quests, false, "no hero: normal texts"), (quests.Tab, quests.LowIntelligence, quests.Note));

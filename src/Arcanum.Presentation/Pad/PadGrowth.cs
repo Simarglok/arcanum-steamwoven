@@ -113,23 +113,27 @@ internal sealed class PadGrowth
             for (var i = 0; i < names.Length; i++)
             {
                 var width = Wide(names[i]) + free;
-                all[all.IndexOf(names[i])] = names[i] with { Box = names[i].Box with { X = x, Width = width }, TextSize = size };
-                x += width + (i + 1 < names.Length ? names[i + 1].Box.X - names[i].Box.Right : 0);
+                var at = all.IndexOf(names[i]);
+                all[at] = names[i] with { Box = names[i].Box with { X = x, Width = width }, TextSize = size };
+                (names[i], x) = (all[at], x + width + (i + 1 < names.Length ? names[i + 1].Box.X - names[i].Box.Right : 0));
             }
+            // The lines between the names go with them.
+            if (all.RemoveAll(element => element.Strip == strip.Key && element.Role == PadPageFrame.Divider) > 0) all.AddRange(PadPageFrame.Dividers(strip.Key!, names));
         }
         return all;
     }
 
-    // What stands side by side with a gap scrolls apart.
+    // What stands side by side with a gap scrolls apart. The bar of a list belongs to it and takes nothing from the gap.
     private static List<List<PadElement>> Columns(IEnumerable<PadElement> elements)
     {
         var columns = new List<List<PadElement>>();
         var right = double.NegativeInfinity;
         foreach (var element in elements.OrderBy(element => element.Box.X))
         {
-            if (element.Box.X > right + Beside) columns.Add([]);
+            var bar = element.Kind == PadElementKind.Scroll && columns.Count > 0;
+            if (!bar && element.Box.X > right + Beside) columns.Add([]);
             columns[^1].Add(element);
-            right = Math.Max(right, element.Box.Right);
+            if (!bar) right = Math.Max(right, element.Box.Right);
         }
         return columns;
     }
@@ -190,8 +194,8 @@ internal sealed class PadGrowth
         if (foot.Length > 0) _out.AddRange(under.Select(element => Down(element.Now, y + height - (plate.Box.Bottom - Bottom(foot)) - under.Max(last => last.Now.Box.Bottom))));
     }
 
-    // Where the bar of a column stands that scrolls.
-    private static double Bar(List<PadElement> column, PadElement? plate) => column.FirstOrDefault(element => element.Kind == PadElementKind.Scroll)?.Box.X ?? (plate is null ? column.Max(element => element.Box.Right) + BarWidth : plate.Box.Right - 2 * BarWidth);
+    // Where the bar of a column stands that scrolls: in a panel between its frame and the text.
+    private static double Bar(List<PadElement> column, PadElement? plate) => column.FirstOrDefault(element => element.Kind == PadElementKind.Scroll)?.Box.X ?? (plate is null ? column.Max(element => element.Box.Right) + PadList.ScrollGap : plate.Box.Right - 3 * BarWidth);
 
     private static PadElement Down(PadElement element, double by) => element with { Box = element.Box with { Y = element.Box.Y + by } };
 
@@ -209,6 +213,8 @@ internal sealed class PadGrowth
         var line = MoreText * _type.Look.Text + 14;
         if (held is null || !rows) bottom -= line;
         var said = new HashCode();
+        // In letters of another size a text begins anew.
+        said.Add(_type.Look);
         foreach (var (element, _) in laid) said.Add(element.Text);
         var (now, before) = (said.ToHashCode(), _parts.GetValueOrDefault(key));
         var (view, most) = (bottom - top, need - (bottom - top));
@@ -272,8 +278,8 @@ internal sealed class PadGrowth
         foreach (var rows in elements.Where(element => element.List is not null).GroupBy(element => element.List).Where(list => list.Any(row => row.Hidden)))
         {
             PadElement[] all = [.. rows];
-            var (first, pitch) = (Top(all), all[1].Box.Y - all[0].Box.Y);
-            nodes.Add(new(null, all[0].Box with { Y = first, Height = Bottom(all) - first }, [.. all.Select((row, i) => row with { Hidden = false, Box = row.Box with { Y = first + i * pitch } }).Select(row => new Node(row, row.Box, []))]));
+            var (first, from) = (Top(all), all[0].Box.Y);
+            nodes.Add(new(null, PadBox.Around([.. all.Select(row => row.Box)]) with { Y = first, Height = Bottom(all) - first }, [.. all.Select(row => row with { Hidden = false, Box = row.Box with { Y = first + row.Box.Y - from } }).Select(row => new Node(row, row.Box, []))]));
             taken.UnionWith(all.Select(row => row.Id));
         }
         PadElement[] single = [.. elements.Where(element => element.Kind != PadElementKind.Scroll && !taken.Contains(element.Id))];

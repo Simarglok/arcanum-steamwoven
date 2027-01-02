@@ -67,6 +67,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     bool IViewerPadPagesHost.SpellsShown => _spellPane is { Shown: true };
     AreaReadingPanel? IViewerPadPagesHost.Reading => _readingPanel;
     AreaLogbookView? IViewerPadPagesHost.Logbook => LogbookOpen ? _logbookPanel?._view : null;
+    void IViewerPadPagesHost.KeepLogbook(LogbookLook look) => SaveGameSettings(_gameSettings with { PadPreferences = _gameSettings.PadPreferences with { Logbook = look } });
     void IViewerPadPagesHost.ChooseLogbookTab(AreaLogbookTab tab) => SelectLogbookTab(tab);
     private GameSessionOwner? PadSheetSession => SheetOpen ? _areaSession : null;
     object? IViewerPadSheetHost.SheetStamp => PadSheetSession is { } session ? PadHeroPages.StampOf(session) : null;
