@@ -67,7 +67,7 @@ things get a **role**, which the layer names and the style knows: `heading`, `sp
 | `Ring`, `Ground`, `Reach`, `Line`, `Spot`, `Cursor` | target, way and reach of a turn, maps | as today | none: drawn by code in the `ground` and `ring` colours of the theme | by the world |
 | `Land` | maps | one | none: the game's own map | by the page |
 
-That is 55 parts a theme. The plate of the talk's line loses its tail, because the line has no plate any more. `PadElement.Tail` stays for the hero's mark on a map, which code draws.
+The plate of the talk's line loses its tail, because the line has no plate any more. `PadElement.Tail` stays for the hero's mark on a map, which code draws.
 
 **No state is told by colour alone**, as today:
 
@@ -369,7 +369,7 @@ python parts.py && python compose.py example.json glass /tmp/logbook.png
 ```
 
 **Source and licence of the art.** Every part is drawn by these scripts from numbers: seeded noise, distance shapes and one light. No picture was used as a source, neither of the
-original game nor of anybody else, and no image generator, so there are no prompts to record. The scripts and what they draw are the project's own work under its MIT licence
+original game nor of anybody else. The signs of the skills, the dial and the ruler of [#7116](https://github.com/Simarglok/arcanum-steamwoven/issues/7116) also take a surface or a shape from three pictures of our own by an image generator ([their words](../../../tools/pad_kit/painted/README.md)). The scripts and what they draw are the project's own work under its MIT licence
 and may lie in the repository. The composites show the game's world and item pictures and therefore stay in the local image archive; the few in [`assets/readme/`](../../../assets/readme/README.md) fall under the exception of 2027-01-01 (#7056).
 
 ## The issues

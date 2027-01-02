@@ -55,12 +55,14 @@ public partial class AreaWorldMapArtView : Control
     internal AreaWorldMapKind _kind;
     // ARC-MAGIC-1147 (TP6, WM2): the window was opened by a Teleportation cast (0x560790): no journey, so no Travel button.
     private bool _teleportMode;
-    private AreaWorldMapArtButton? _hovered, _pressed;
+    private AreaWorldMapArtButton? _hovered;
+    internal AreaWorldMapArtButton? _pressed;
     private bool _compassDragged, _pressedInView;
     // ARC-UI-085, WM101/WM103: the armed flag (a press adds or selects a waypoint only while it is set; it is set at the open, on a kind switch and on every
     // left release, cleared by a press that adds or hits) and the drag state (state 1: the view scrolls near its edges until the left release).
     internal bool _armed, _dragging, _townArmed;
-    private long _lastPoll, _nextCompass, _nextDrag, _nextMotionScroll;
+    private long _lastPoll, _nextDrag, _nextMotionScroll;
+    internal long _nextCompass;
     internal Vector2 _pointer;
     internal (long X, long Y)? _readoutPixel;
     internal int _hoverArea;
@@ -522,11 +524,10 @@ public partial class AreaWorldMapArtView : Control
         ScrollBy(direction, AreaWorldMapArtLayout.CompassStep);
     }
 
-    // The buttons shown now: Travel only on the walkable map view, the compass not in the continent view (WM31, WM62).
+    // The buttons shown now: the kind switch hides Travel alone (WM62); the compass fills the frame's open ring in every view, and only its press is dead in the continent view (WM31).
     internal bool Shown(AreaWorldMapArtButton button) => button switch
     {
         AreaWorldMapArtButton.Travel => _travelShownForSelfTest ?? AreaWorldMapArtLayout.TravelShown(_map?.Walkable == true, _teleportMode, _kind),
-        AreaWorldMapArtButton.Compass => _kind != AreaWorldMapKind.Continent,
         _ => true,
     };
 
@@ -692,8 +693,8 @@ public partial class AreaWorldMapArtView : Control
             }
             if (held == AreaWorldMapArtButton.Compass)
             {
-                // WM31: a release without a drag centres on the party.
-                if (!_compassDragged && !Travelling) Centre();
+                // WM31: a release without a drag centres on the party, in the views that scroll (the map view's own offset stays while the continent view is open).
+                if (!_compassDragged && !Travelling && _kind != AreaWorldMapKind.Continent) Centre();
                 _compassDragged = false;
             }
             else if (held is { } pressed && at == pressed)
