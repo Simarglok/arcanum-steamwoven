@@ -19,8 +19,8 @@ PP.shared.spells = { names: SPELLS, plain: () => Object.fromEntries(SPELLS.map((
 PP.spellPicture = n => PP.options.spell === '10' ? { name: 'signs/' + PP.colleges[Math.floor(n / 5)].id, square: false, rank: n % 5 + 1 } : { name: 'spells/' + SPELLS[n], square: true, rank: 0 };
 // The square picture stands without a frame of ours. cut: its own bevelled edge, 7 of 128 pixels at each side.
 PP.spellEdge = { frame: false, cut: 7 / 128 };
-U.spell = function (n, x, y, d, { off = false } = {}) {
-  const P = PP.spellPicture(n), alpha = off ? .45 : 1; if (P.square) { const E = PP.spellEdge, m = E.frame ? 2 : 0; if (m) this.dress('thing', x, y, d, d); this.image(P.name, x + m, y + m, d - 2 * m, d - 2 * m, { alpha, cut: E.cut }); return; } const e = d * .88, a = x + (d - e) / 2, b = y + (d - e) / 2, g = e / 44; this.image(P.name, a, b, e, e, { alpha });
+U.spell = function (n, x, y, d, { off = false, edge = null, lit = false } = {}) {
+  const P = PP.spellPicture(n), alpha = off ? .45 : 1; if (P.square) { const E = PP.spellEdge, m = E.frame ? 2 : 0; if (m) this.dress('thing', x, y, d, d); this.edged(P.name, x + m, y + m, d - 2 * m, edge, { alpha, lit, cut: E.cut }); return; } const e = d * .88, a = x + (d - e) / 2, b = y + (d - e) / 2, g = e / 44; this.image(P.name, a, b, e, e, { alpha });
   this.paint(c => { c.globalAlpha *= off ? .5 : 1; for (let i = 0; i < P.rank; i++) { c.fillStyle = this.role('ground'); c.fillRect(a + e - 4 * g, b + e - (7 + i * 8) * g, 12 * g, 6 * g); c.fillStyle = this.role('text'); c.fillRect(a + e - 3 * g, b + e - (6 + i * 8) * g, 10 * g, 3.5 * g); } });
 };
 // The signs of magick and of technology: the two buttons of the original's sheet.
@@ -39,6 +39,21 @@ PP.shared.drawings = { names: [
 ].join('|').split('|'), plain: () => Object.fromEntries(PP.shared.drawings.names.map((n, i) => { const k = canvas(320, 244), c = k.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, 320, 244); c.strokeStyle = '#6a4412'; c.lineWidth = 3; c.strokeRect(30, 20, 260, 204);
   c.beginPath(); for (let q = 0; q < 4 + i % 4; q++) { c.moveTo(160, 122); c.lineTo(160 + 125 * Math.cos(q + i), 122 + 98 * Math.sin(q + i)); } c.stroke(); c.beginPath(); c.arc(160, 122, 20 + 1.2 * i, 0, 7); c.stroke(); return [n, k]; })) };
 PP.shared.faces = { names: ['face-hero'], plain: () => { const k = canvas(160, 160), c = k.getContext('2d'); c.fillStyle = '#7d8790'; c.fillRect(0, 0, 160, 160); c.fillStyle = '#2a2420'; c.fillRect(20, 122, 120, 38); c.fillStyle = '#c29a78'; c.beginPath(); c.ellipse(80, 78, 36, 48, 0, 0, 7); c.fill(); c.fillStyle = '#4a3420'; c.fillRect(42, 24, 76, 24); return { 'face-hero': k }; } };
+/* A picture with a very soft edge, seen only when one looks for it. edge: the name of one in EDGES, or nothing. A round sign has a rim of metal already and gets none. lit: it lies on the focus, where a dark edge is half as strong, so that no box comes of it. alpha is the picture's, and the edge goes pale with it.
+   The box and its hairline lie on whole pixels of the screen. */
+const EDGES = {
+  shade: (c, b, o) => { const k = 3.5 * o.a, dark = q => `rgba(0,0,0,${q * (o.lit ? .5 : 1)})`, [x, y, d] = b; for (const [u, v, w, h, p, q, r, s] of [[x, y, k, d, x, 0, x + k, 0], [x + d - k, y, k, d, x + d, 0, x + d - k, 0], [x, y, d, k, 0, y, 0, y + k], [x, y + d - k, d, k, 0, y + d, 0, y + d - k]]) { const g = c.createLinearGradient(p, q, r, s); g.addColorStop(0, dark(.6)); g.addColorStop(1, dark(0)); c.fillStyle = g; c.fillRect(u, v, w, h); } },
+  own: (c, b, o) => { c.globalAlpha *= .35; hairline(c, b, o.a); c.drawImage(ground(o.picture, o.cut), ...b, b[2]); },
+  brass: (c, b, o) => { c.globalAlpha *= .25; hairline(c, b, o.a); c.fillStyle = o.line; c.fillRect(...b, b[2]); },
+  lifted: (c, b, o) => { const k = 9 * o.a; c.beginPath(); c.rect(b[0] - k, b[1] - k, b[2] + 2 * k, b[2] + 2 * k); c.rect(...b, b[2]); c.clip('evenodd'); c.shadowColor = `rgba(0,0,0,${o.lit ? .45 : .9})`; c.shadowBlur = 6 * o.a; c.shadowOffsetY = o.a; c.fillStyle = '#000'; c.fillRect(...b, b[2]); }
+};
+const hairline = (c, [x, y, d], a) => { const m = Math.max(1, Math.round(a)); c.beginPath(); c.rect(x, y, d, d); c.rect(x + m, y + m, d - 2 * m, d - 2 * m); c.clip('evenodd'); };
+// The picture's own ground, from its lower left corner, and a little lighter; drawn and never read, since a picture from a file may not be read.
+const grounds = new WeakMap(), ground = (i, cut) => { let k = grounds.get(i); if (!k) { k = canvas(1, 1); const c = k.getContext('2d'), s = i.width * .2, half = canvas(4, 4), h = half.getContext('2d'); h.drawImage(i, i.width * cut, i.height * (.8 - cut), s, s, 0, 0, 4, 4); c.drawImage(half, 0, 0, 4, 4, 0, 0, 1, 1); c.globalAlpha = .4; c.fillStyle = '#fff'; c.fillRect(0, 0, 1, 1); grounds.set(i, k); } return k; };
+U.edged = function (name, x, y, d, edge, { alpha = 1, cut = 0, lit = false } = {}) {
+  const f = EDGES[edge]; if (!f || this.dry) return this.image(name, x, y, d, d, { alpha, cut }); const m = this.c.getTransform(), a = m.a, X = Math.round(a * x + m.e), Y = Math.round(m.d * y + m.f), D = Math.round(a * d), o = { a, lit, cut, picture: this.art[name], line: this.role('frame') };
+  const rim = () => this.paint(c => { c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha *= alpha; f(c, [X, Y, D], o); }); if (edge === 'lifted') rim(); this.image(name, (X - m.e) / a, (Y - m.f) / m.d, D / a, D / a, { alpha, cut }); if (edge !== 'lifted') rim();
+};
 // A picture in a box, whole and in its middle. mix: how it lies on what is under it; own: never larger than it is, so that it stays sharp; cut: the part of its width that is left out at each side.
 U.image = function (name, x, y, w, h, { alpha = 1, mix = null, own = false, off = false, cut = 0 } = {}) { let i = this.art[name]; if (!i) { if (this.dry) return; throw new Error('No picture ' + name); } if (off && !this.dry) { i = PP.pale(i); alpha *= .5; } this.paint(c => { const k = Math.min(w / i.width, h / i.height, own ? 1 / c.getTransform().a : Infinity); c.globalAlpha *= alpha; c.imageSmoothingQuality = 'high'; if (mix) c.globalCompositeOperation = mix; const m = cut * i.width, n = cut * i.height; c.drawImage(i, m, n, i.width - 2 * m, i.height - 2 * n, x + (w - i.width * k) / 2, y + (h - i.height * k) / 2, i.width * k, i.height * k); }); };
 
