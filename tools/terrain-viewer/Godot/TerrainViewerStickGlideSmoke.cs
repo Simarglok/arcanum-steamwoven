@@ -82,6 +82,7 @@ public partial class ViewerToolsApp
                     }
                     if (!glides) continue;
                     require(off > 5, $"he stood off the middle, {off:F1} points at most");
+                    // frames: short pushes of the stage's own clock until he stands off the middle
                     for (var i = 0; i < 20 && _worldActor.Glide.Offset.Length < 3; i++) { for (var k = 0; k < 11 + i % 3; k++) await Step(stick); for (var k = 0; k < 5; k++) await Step(default); }
                     var (before, cell) = (_worldActor.Glide.Offset, grid().State.CommittedCell);
                     require(before.Length >= 3, "off the middle before the fight");
