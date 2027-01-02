@@ -160,13 +160,13 @@ PadPrototype.kit = {
     "answer.grey": ["answer.off"],
     "answer.focus.grey": ["answer.focus.off"],
     "thing": ["thing"],
-    "thing.focus": ["focus.thing"],
+    "thing.focus": ["thing", "focus.thing"],
+    "thing.marked": ["thing", "held"],
     "thing.grey": ["hollow"],
-    "thing.marked": ["held"],
+    "thing.focus.grey": ["thing", "focus.off"],
     "cell": ["cell"],
     "cells": ["edge"],
-    "count": ["thing"],
-    "count.focus": [],
-    "thing.focus.grey": ["focus.taken"]
+    "field": ["thing"],
+    "box": ["plate"]
   }
 };
