@@ -645,6 +645,8 @@ Godot,PadFightStamps.cs,Pad
 Godot,PadFont.cs,Pad
 Godot,PadKitFiles.cs,Pad
 Godot,PadKitPictures.cs,Pad
+Godot,PadLetterFonts.cs,Pad
+Godot,PadSheets.cs,Pad
 Godot,PadSoftEdge.cs,Pad
 Godot,PadStripLight.cs,Pad
 Godot,PadThingPictures.cs,Pad
