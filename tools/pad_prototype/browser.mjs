@@ -39,6 +39,13 @@ export async function launch({ width = 1920, height = 1080, pad = true, flags = 
     'about:blank',
   ];
   const child = spawn(chrome, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+  // However this process ends, by process.exit, an error or a signal, its browser goes too; only a kill -9 leaves it.
+  const end = () => {
+    child.kill('SIGKILL');
+    try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* the system clears its temporary folder */ }
+  };
+  process.once('exit', end);
+  for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) process.once(signal, () => process.exit(code));
   const address = await new Promise((done, fail) => {
     let text = '';
     const late = setTimeout(() => fail(new Error('Chrome did not start within 20 s')), 20000);
@@ -136,6 +143,7 @@ export async function launch({ width = 1920, height = 1080, pad = true, flags = 
       await Promise.race([gone, page.wait(5000)]);
       if (child.exitCode === null) child.kill();
       rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+      process.off('exit', end);
     },
   };
   await page.size(width, height);
