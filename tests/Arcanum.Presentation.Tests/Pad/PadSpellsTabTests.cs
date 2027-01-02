@@ -380,11 +380,13 @@ public sealed class PadSpellsTabTests
                     play.Go(focus);
                     var (usual, pads) = (play.Page.Elements(), TestLook.Now);
                     faults.AddRange(PadTextSizeTests.Faults(usual, usual, pads, covers: true).Select(fault => $"{focus}, rank {rank}: {fault}"));
+                    var panel = usual.Single(element => element.Id == "panel").Box;
+                    if (usual.Where(element => element.Box.X >= panel.X && element.Box.Y >= panel.Y && !element.TakesFocus).Max(element => element.Box.Bottom) is var end && end > panel.Bottom) faults.Add($"{focus}, rank {rank}: the panel is {end - panel.Bottom:0} too short");
                     PadTextSizeTests.Larger(play.Pad, $"{focus}, rank {rank}", faults);
                     pages++;
                 }
             }
-        Console.WriteLine($"pages={pages} faults={faults.Count} {string.Join("; ", faults.Distinct().Take(12))}");
+        Console.WriteLine($"pages={pages} faults={faults.Count} {string.Join("; ", faults.Distinct().OrderBy(fault => !fault.Contains("too short", StringComparison.Ordinal)).Take(60))}");
         Assert.AreEqual(192, pages);
         Assert.IsEmpty(faults, string.Join("\n", faults.Distinct().Take(20)));
     }

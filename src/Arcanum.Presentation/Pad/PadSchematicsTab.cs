@@ -72,7 +72,7 @@ public sealed class PadSchematicsTab(IPadSchematicsPort game, PadMeasure measure
         var elements = new List<PadElement>(PadChoiceColumn.Settled(_column.Elements(Roomy(Choices(book, points), PadChoiceColumn.LeftWidth, PadChoiceColumn.RowHeight)), _at, now));
         var shown = _at == Ready ? book.Sheets.Where(sheet => sheet.Button == AssemblyButton.CanAssemble) : _at == Found ? book.Sheets.Where(sheet => sheet.Tab == AreaSchematicTab.Found) : book.Taught.Where(sheet => sheet.Discipline == Number(_at, Craft));
         elements.AddRange(PadChoiceColumn.Settled(_list.Elements(Roomy(shown.Select(sheet => Row(book, points, sheet)), PadChoiceColumn.ListWidth, PadList.RowHeight), _at == Found ? "No sheet is found yet" : null), null, now));
-        var story = new PadStory(panel, measure);
+        var story = new PadStory(panel, measure, text());
         if (Find(book, now) is { } open) OfSheet(story, book, points, open); else OfChoice(story, book, points);
         elements.AddRange(story.Elements);
         return elements;

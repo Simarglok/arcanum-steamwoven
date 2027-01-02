@@ -12,11 +12,16 @@ internal sealed class PadStory
     private readonly PadBox _panel;
     private int _facts, _texts;
 
-    public PadStory(PadBox panel, PadMeasure measure)
+    /// <param name="measure">As the page measures, in the player's size.</param>
+    /// <param name="text">That size. The story is laid out for the usual one, and <see cref="PadGrowth"/> makes the room for it.</param>
+    public PadStory(PadBox panel, PadMeasure measure, double text)
     {
-        (_panel, _measure, X, Y, Width) = (panel, measure, panel.X + Inside, panel.Y + 32, panel.Width - 2 * Inside);
+        (_panel, _measure, X, Y, Width) = (panel, Usual(measure, text), panel.X + Inside, panel.Y + 32, panel.Width - 2 * Inside);
         _out = [new("panel", PadElementKind.Panel, panel)];
     }
+
+    /// <summary>What a page measures in the player's size, as at the usual one.</summary>
+    public static PadMeasure Usual(PadMeasure measure, double text) => text == 1 ? measure : (words, size, heavy) => measure(words, size / text, heavy);
 
     public double X { get; }
     public double Width { get; }

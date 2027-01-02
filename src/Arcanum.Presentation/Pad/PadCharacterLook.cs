@@ -232,7 +232,7 @@ internal sealed class PadCharacterLook(IPadCharacterPort game, PadCharacterSheet
 
     public IEnumerable<PadElement> Tells(PadSheetLine line, PadBox panel)
     {
-        var story = new PadStory(panel, game.Measure);
+        var story = new PadStory(panel, game.Measure, _text);
         var (index, kind) = (line.Points is var (page, row) ? page == AreaSheetPage.Stat ? row - 2 : row : -1, line.Id.Split(' ')[0]);
         var emblem = (kind, index) switch { ("skill", _) => "skill." + SkillSigns[index], ("stat", -2) => "heart", ("stat", -1) => "cross", _ => null };
         PadElement Sign(PadBox box, string picture) => new("sign", PadElementKind.Label, box) { Picture = picture };

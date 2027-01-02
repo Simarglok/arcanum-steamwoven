@@ -18,10 +18,14 @@ internal static class PadChoiceColumn
     public static PadList Rows(string name, double bottom, string empty, Func<string?> held) => new(name, new(ListLeft, Top, ListWidth, bottom - Top), empty, held);
 
     /// <summary>The rows with room for a larger text: one whose state has no place beside its name has it below, and is higher for it.</summary>
-    public static IReadOnlyList<PadListRow> Roomy(IEnumerable<PadListRow> rows, double width, double usual, double text, PadMeasure measure) => text == 1 ? [.. rows] : [.. rows.Select(row =>
+    public static IReadOnlyList<PadListRow> Roomy(IEnumerable<PadListRow> rows, double width, double usual, double text, PadMeasure inPlayersSize) => text == 1 ? [.. rows] : [.. rows.Select(row =>
     {
+        var measure = PadStory.Usual(inPlayersSize, text);
         var element = new PadElement(row.Id, PadElementKind.Entry, new(0, 0, width, usual), row.Text, PadList.TextSize * text) { Detail = row.Detail, Picture = row.Picture, Square = row.Square, ValueInk = row.ValueInk, Larger = text };
         if (PadPicture.Fits(element, true, GlyphFamily.Xbox, measure)) return row;
+        // A word that is too long beside the picture takes its place.
+        var (from, to) = PadPicture.Room(element with { Box = element.Box with { Height = 2 * usual } }, true, GlyphFamily.Xbox, measure);
+        if (row.Text.Split(' ').Any(word => measure(word, element.TextSize, true) > to - from)) (row, element) = (row with { Picture = null, Square = false, Round = false }, element with { Picture = null, Square = false });
         for (var high = usual; ; high += 10)
         {
             // The picture grows with the row, so the room for the name is measured anew.
@@ -38,14 +42,14 @@ internal static class PadChoiceColumn
 
     /// <summary>The sign of the button something lies on, between its name and what stands at the right; none where there is no room for it.</summary>
     /// <param name="from">Where the name begins, from the left edge of the row.</param>
-    public static IEnumerable<PadElement> Signs(PadElement row, int place, double from, double y, PadMeasure measure, double text = 1)
+    public static IEnumerable<PadElement> Signs(PadElement row, int place, double from, double y, PadMeasure measure)
     {
         var (thumb, signs) = (PadSlots.ThumbOf(place), new List<(ControllerButtons Button, PromptTrigger Trigger, double Wide)>());
         double Wide(ControllerButtons button, PromptTrigger trigger) => PadPicture.SignWidth(button, trigger, GlyphFamily.Xbox, measure);
         if (place >= PadSlots.Near) signs.Add((ControllerButtons.None, PromptTrigger.Left, Wide(ControllerButtons.None, PromptTrigger.Left)));
         signs.Add((thumb.Button, thumb.Trigger, Wide(thumb.Button, thumb.Trigger)));
-        var at = row.Box.Right - (row.Inset ?? PadPicture.Padding) - (row.Detail.Length == 0 || row.DetailBelow ? 0 : measure(row.Detail, row.TextSize * text, true) + PadPicture.DetailGap) - signs.Sum(sign => sign.Wide + 4);
-        if (at < row.Box.X + from + measure(row.Text, row.TextSize * text, true) + PadPicture.DetailGap) yield break;
+        var at = row.Box.Right - (row.Inset ?? PadPicture.Padding) - (row.Detail.Length == 0 || row.DetailBelow ? 0 : measure(row.Detail, row.TextSize, true) + PadPicture.DetailGap) - signs.Sum(sign => sign.Wide + 4);
+        if (at < row.Box.X + from + measure(row.Text, row.TextSize, true) + PadPicture.DetailGap) yield break;
         foreach (var ((button, trigger, wide), i) in signs.Select((sign, i) => (sign, i)))
         {
             yield return new($"{row.Id} button {i}", PadElementKind.Label, new(at, y, wide, 40)) { Settled = row.Settled, On = row.Id, Button = button, Trigger = trigger, Inset = 0, Tap = row.TakesFocus ? new(Element: row.Id) : null };

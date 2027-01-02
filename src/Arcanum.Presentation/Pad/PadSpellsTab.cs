@@ -138,7 +138,7 @@ internal sealed class PadSpellsTab(IPadCharacterPort game, IPadSpellsPort? spell
         foreach (var row in rows)
         {
             elements.Add(row);
-            if (!row.Hidden && EntryOf(sheet, row.Id) is { } entry && put?.PlaceOf(entry) is { } place) elements.AddRange(PadChoiceColumn.Signs(row, place, 62, row.Box.CentreY - 20, game.Measure, game.Look.Text));
+            if (!row.Hidden && EntryOf(sheet, row.Id) is { } entry && put?.PlaceOf(entry) is { } place) elements.AddRange(PadChoiceColumn.Signs(row, place, 62, row.Box.CentreY - 20, game.Measure));
         }
         if (mine is not null) elements.AddRange(Actives(sheet, mine, now));
         elements.AddRange(Tells(sheet, mine, now is null || now == _list.Nothing ? at : now, panel));
@@ -203,13 +203,16 @@ internal sealed class PadSpellsTab(IPadCharacterPort game, IPadSpellsPort? spell
             var words = new PadBox(box.X + gap + size + 10, box.Y + 6, One - gap - size - 18, Tile - 12);
             var says = run.Ending ? "ending" : upkeep[i] is { MaintainCost: { } cost, MaintainPeriod: { } period } ? $"{cost} each {period} s" : string.Empty;
             // A name has to fit at the size of the text: else the picture alone stands there, and the panel tells it.
-            var larger = Small * game.Look.Text;
-            var lines = PadPicture.Lines(run.Name, words.Width, larger, true, int.MaxValue, game.Measure);
-            if (lines.Any(text => game.Measure(text, larger, true) > words.Width) || PadPicture.HeightOf(lines.Count, larger) > words.Height) continue;
+            var name = new PadElement(id + " name", PadElementKind.Label, words, run.Name, Small) { Settled = true, Strong = true, On = id, Inset = 0 };
+            var usual = PadStory.Usual(game.Measure, game.Look.Text);
+            bool Fits(PadElement label) => PadPicture.Fits(label with { TextSize = Small * game.Look.Text, Larger = game.Look.Text }, false, GlyphFamily.Xbox, usual);
+            if (!Fits(name)) continue;
             // One too long for one line takes the place of the cost, which the panel tells too.
-            var whole = says.Length > 0 && lines.Count == 1 && game.Measure(says, larger, false) <= words.Width && larger <= words.Height / 2;
-            yield return new(id + " name", PadElementKind.Label, whole ? words with { Height = words.Height / 2 } : words, run.Name, Small) { Settled = true, Strong = true, On = id, Inset = 0 };
-            if (whole) yield return new(id + " cost", PadElementKind.Label, words with { Y = words.CentreY, Height = words.Height / 2 }, says, Small) { Settled = true, On = id, Inset = 0, Ink = PadPicture.Dim };
+            var half = words with { Height = words.Height / 2 };
+            var price = new PadElement(id + " cost", PadElementKind.Label, half with { Y = words.CentreY }, says, Small) { Settled = true, On = id, Inset = 0, Ink = PadPicture.Dim };
+            var both = says.Length > 0 && Fits(name with { Box = half }) && Fits(price);
+            yield return both ? name with { Box = half } : name;
+            if (both) yield return price;
         }
     }
 
@@ -219,7 +222,7 @@ internal sealed class PadSpellsTab(IPadCharacterPort game, IPadSpellsPort? spell
 
     private IReadOnlyList<PadElement> Tells(PadCharacterSheet sheet, IPadSpellsPort? mine, string id, PadBox panel)
     {
-        var story = new PadStory(panel, game.Measure);
+        var story = new PadStory(panel, game.Measure, game.Look.Text);
         if (Number(id, College) is { } number) OfCollege(story, sheet, sheet.Colleges[number]);
         else if (Find(sheet, id) is var (page, row)) OfSpell(story, sheet, mine, page, row);
         else if (Running(id) is { } run)
@@ -264,7 +267,7 @@ internal sealed class PadSpellsTab(IPadCharacterPort game, IPadSpellsPort? spell
         story.Head(Sign(PadArt.College(page.College), true), tab.Name, $"College of magick, {(tab.Mastered ? "mastered" : $"{page.Rank} of {AreaSpellsPage.Ranks} spells")}");
         story.Steps(AreaSpellsPage.Ranks, page.Rank - line.Bought, line.Bought);
         story.Read(tab.Description ?? string.Empty);
-        story.Names(page.Spells.Select(row => (row.Name, Fresh(page, row) ? "not kept" : row.State == AreaSpellState.Known ? "known" : Asks(sheet, row), row.State == AreaSpellState.Known, Fresh(page, row) ? PadPicture.Taken : (PadColour?)null)));
+        story.Names(page.Spells.Select(row => (row.Name, Fresh(page, row) ? "not kept" : row.State == AreaSpellState.Known ? "known" : $"level {row.MinimumLevel}", row.State == AreaSpellState.Known, Fresh(page, row) ? PadPicture.Taken : (PadColour?)null)));
         story.Notes([.. line.Facts, .. Ready(line, page.NextSpell?.Name)]);
     }
 
