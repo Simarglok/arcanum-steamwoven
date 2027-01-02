@@ -48,7 +48,7 @@ function menu(ui, s) {
 }
 
 PP.page({
-  id: 'nearby', title: 'Nearby, and the menu of a target', numbers: T, pictures: { shared: ['world'] }, elements: [['names', 'What is near'], ['list', 'The list'], ['menu', 'The menu of a target']], leans: 'left',
+  id: 'nearby', near, title: 'Nearby, and the menu of a target', numbers: T, pictures: { shared: ['world'] }, elements: [['names', 'What is near'], ['list', 'The list'], ['menu', 'The menu of a target']], leans: 'left',
   note: 'New against the game: always the list, with marks in the world (2), groups in place of filters (4), a menu of only what can be done (6). A held on a paper takes and reads it; View held is More, as it is everywhere.',
   steps: [[200, 'up'], [900, 'RB'], [1600, 'RB'], [2300, 'LB'], [3200, 'X'], [4000, 'down'], [5600, 'A'], [6800, 'B'], [7050, 'B'], [7300, 'B'], [7500, { left: [1, -.3] }, 1900], [9700, 'up'], [10400, 'down'], [11000, 'down'], [11600, 'down'], [12600, 'RB'], [13400, 'RB'], [14200, 'RB'], [15000, 'X'], [16000, 'down'], [16600, 'down'], [17800, 'B'], [18300, 'B']],
   help: '<b>Up</b>: what is near; then arrows, <b>Q E LB RB</b> the next, <b>Enter A</b> does it, <b>X</b> all that can be done, <b>Esc B</b> back. Without the names: <b>I J K L</b> or the left stick walk.',
