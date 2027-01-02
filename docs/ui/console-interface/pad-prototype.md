@@ -14,6 +14,7 @@ felt with a pad before they are built in the game. Owner, 2027-01-01: it stays, 
 ```
 
 Open the printed `tools/pad_prototype/index.html` by a double click, in Safari or Chrome. There is no server and no network. Without the command it opens too.
+Every file is asked for with a version in its address (`versioned` in `index.html`), so a plain reload always shows the newest: in the source the moment of opening, in a copy the hash of its files (`window.renewal`). The foot of the page names the state one looks at.
 
 - **The pictures of the game** (frames, figures, portraits) are never in git. The command copies those that `sources.json` names from the image archive of the main checkout into the ignored `local/pad-prototype/art/` of its own
   checkout; `./arcanum tidy` takes them away again. Without them the page draws a simple scene of our own and says so above the list. `index.html?plain` shows that scene on purpose.

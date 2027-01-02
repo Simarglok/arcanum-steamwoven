@@ -18,7 +18,7 @@ const roles = {
 };
 
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
-const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('The picture ' + src + ' is missing.')); i.src = src; });
+const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('The picture ' + src + ' is missing.')); i.src = window.versioned(src); });
 const loaded = new Map(), once = (key, f) => { if (!loaded.has(key)) loaded.set(key, f()); return loaded.get(key); };
 const part = (theme, n) => once(theme + '.' + n, () => load(proposed.includes(n) ? PROPOSED + theme + '.' + n + '.png' : KIT + theme + '/' + n + '.png'));
 
