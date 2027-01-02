@@ -69,7 +69,7 @@ public static class AreaOptionChange
             case AreaOption.PromptStyle:
                 return Enum.IsDefined((PromptStyle)value) ? Save(current with { Prompts = (PromptStyle)value }) : Refused("no such prompt style");
             case AreaOption.PadPause: return Switch(value, () => Pads(current, pads => pads with { PauseRealTime = value == 1 }));
-            case AreaOption.StickWay: return Switch(value, () => Pads(current, pads => pads with { AnyAngle = value == 1 }));
+            case AreaOption.StickWay: return value is >= 0 and <= 3 ? Save(Pads(current, pads => pads with { AnyAngle = (value & 1) != 0, Glides = (value & 2) != 0 })) : Refused("no such way of the stick");
             case AreaOption.PadGait:
                 return Enum.IsDefined((PadGaitChoice)value) ? Save(Pads(current, pads => pads with { Gait = (PadGaitChoice)value })) : Refused("no such choice of the gait");
             case AreaOption.PadHolds:

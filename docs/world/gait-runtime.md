@@ -232,7 +232,7 @@ the edge, needs exactly that. Checks: `StickPaceTests`, `RepaceTests`, `PadGaitT
 
 ### The line of the stick (ARC-GPAD-7025)
 
-The option **Stick Walks** on the page Gamepad (`stick way` in `arcanum.cfg`: 0 *8 directions*, 1 *Any angle*) is off until the owner has compared both. On, the hero goes where the stick points: the cells stay the rules' own, and
+The option **Stick Walks** on the page Gamepad (`stick way` in `arcanum.cfg`: 0 *8 directions*, 1 *Any angle*; two more values [glide](#the-body-that-glides-arc-gpad-7026)) is off until the owner has compared both. On, the hero goes where the stick points: the cells stay the rules' own, and
 he mixes the steps of the two directions beside the stick, as a line is drawn on a raster. For the gamepad's stick with the gamepad interface only, outside a round, the same in both rule modes; the original has no stick. The walk of the mouse, of
 the keys, of the NPCs, a round and the save know nothing of it.
 
@@ -245,7 +245,25 @@ the keys, of the NPCs, a round and the save know nothing of it.
 - **Obstacles.** Where the line's step is shut he takes the other one of the two; neither leads into a known trap, a fire, a window or a closed door, since he points at none of the two. Where both are shut he looks for [his way](#the-held-stick-arc-gpad-6790)
   from the direction he faces; before a known trap or a fire he stands then, and a window he faces he jumps. Only a stick straight at a trap leads into it, as with the option off. The push at a door and the walk through an open one go by that direction too.
 
-He still stands only in the middle of a tile. Checks: `StickCourseTests`, `StickPaceTests`, the stage `stick-walk` (with `ARC_STICK_COURSE_CAPTURE=PREFIX` it saves the pictures).
+He stands in the middle of a tile, unless his body [glides](#the-body-that-glides-arc-gpad-7026). Checks: `StickCourseTests`, `StickPaceTests`, the stage `stick-walk` (with `ARC_STICK_COURSE_CAPTURE=PREFIX` it saves the pictures).
+
+### The body that glides (ARC-GPAD-7026)
+
+The two gliding values of the option **Stick Walks** (`stick glide` in `arcanum.cfg`: 0 or 1; off until the owner has compared both) draw the hero's body apart from his cell (`HeroGlide`). Only for the gamepad's stick with the
+gamepad interface, outside combat mode and a round, the same in both rule modes; the original has no stick. The mouse's walk, companions, NPCs and foes stay in the middle of their tiles.
+
+- **One source.** `DiagnosticGridActor` adds the offset to its three readers of the picture: `Placement` (body, shadow, ring, hover and click test, light, sorting), `DrawnOffset` (texts over the head) and `FootAnchor` (camera). The rules read the
+  cell: reach, sight, doors, traps, points, scripts. The light a check reads leaves the offset out (`WithoutGlide`), and the save holds the cell only, so after a load he stands in the middle.
+- **Let go** the step ends at once (`AreaGridSession.StopHere`): on the cell he leaves before the half of the way, on the one he enters from there on. A step onto a tile with a trap, a script or a jump point, or into
+  another sector, is finished: those run when a step begins, so one given up would run them again. The body runs out within 120 ms, 14 points at most, and
+  stays inside that tile. Ice asks as on arrival; the jump through a window is finished too. The keyboard walks him to the middle of a tile as before.
+- **The next push** goes on from there: the part of the way that lies behind him already is taken off the step's time (`GoAhead`), the rest is made up for while he walks, never by a way back.
+- **Under way** the body follows the stick's line, not the middles of the tiles: with a steady stick and "Any, gliding" it has no turn at all, with one that is turned at most 22 degrees in a sixtieth of a second. Along the line it still goes faster and
+  slower, up to 2 times, because a step to the side covers 80 points in the time of 40 up or down.
+- **Beside a shut cell** (a wall, a closed door, a body, a window) he stands at most 0.2 tiles off the middle on that side, else 0.48, looked at ten times a second. Under way his foot never enters a shut cell: it slides along its edge.
+- **To the middle** within 120 ms, without a step, a point or a wait: when a fight begins or he talks, uses, attacks, casts or falls.
+
+Checks: `HeroGlideTests` (the numbers above), the stage `stick-walk`; with `ARC_STICK_GLIDE_CAPTURE=PREFIX` it saves pictures and the way.
 
 ### An order while the stick is held (ARC-INPUT-6847)
 

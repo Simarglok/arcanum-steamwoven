@@ -125,6 +125,9 @@ internal sealed class ViewerPad
         return keeps;
     }
 
+    /// <summary>The option of the body that glides is on and the pad's interface chosen.</summary>
+    internal bool Glides => Controllers.Settings is { Choice: ControlChoice.Gamepad, Preferences.Glides: true };
+
     /// <summary>The stick at a door.</summary>
     internal StickDoorPush Doors { get; } = new();
 
