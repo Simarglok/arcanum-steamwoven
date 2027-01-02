@@ -76,7 +76,8 @@ public partial class ViewerToolsApp
     private async Task PadPageLooksAsync(string look, Action<bool, string> require, Func<int, Task> frames)
     {
         var settings = _gameSettings;
-        PadMark[] Texts() => [.. _pad.Canvas!.Marks.Where(mark => mark.Kind == PadMarkKind.Text)];
+        // The two letters of an attribute are a sign: they keep their size.
+        PadMark[] Texts() => [.. _pad.Canvas!.Marks.Where(mark => mark is { Kind: PadMarkKind.Text, Lettered: false })];
         var (page, usual) = (PadPageShown(), Texts());
         try
         {

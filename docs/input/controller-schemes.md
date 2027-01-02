@@ -692,7 +692,7 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 #### The look of the pages (ARC-GPAD-7031)
 
 - **Drawn with the kit** ([the look](../ui/console-interface/look.md#the-kit-in-the-game)): the logbook with its filter and its large entry, and the sheet of a document that is read, with their ground, tabs, rows, scroll bars and panels. The layers stand in `assets/pad-kit/style/pages.json`; every other page is plain until its group names it there.
-- **The upper row has six names:** Inventory, Character, Logbook, Map, Rest, Fate. Spells and Schematics are still pages of their own, and LB and RB go through all eight; while one of them is open, the place of Character shows its name. They become tabs of Character with [#7034](https://github.com/Simarglok/arcanum-steamwoven/issues/7034).
+- **The upper row has six names:** Inventory, Character, Logbook, Map, Rest, Fate. Spells and Schematics are still pages of their own, and LB and RB go through all eight; while one of them is open, the place of Character shows its name. They become tabs of Character with [#7147](https://github.com/Simarglok/arcanum-steamwoven/issues/7147).
 - **Tabs:** a thin upright line stands in the middle of the gap between two names, in both rows and in every other line of names, 12 units shorter above and below; none beside the open one and none at LB, RB, LT and RT. It is an element of the layout (`PadPageFrame.Dividers`), so it moves with the names at every size of the text. A plain page shows none.
 - **Lists:** the scroll bar stands 12 units from the rows (`PadList.ScrollGap`), clear of the frame of the focus. A row may have its own height, a mark that it is open, folded, ticked or not (`PadHead`), and stand further in. A square picture fills its row evenly and has a soft dark edge (`PadSoftEdge`).
 - **No dashes:** what cannot act is grey with a weaker frame, its focus is dull, and what is empty is a hollow.
@@ -740,7 +740,12 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 
 #### The character (ARC-GPAD-6618)
 
-- **The page** (`PadCharacterPage`) has two parts on LT and RT: attributes, skills, derived values and resistances; crafts and colleges with the degrees or spells of the one in focus. The panel at the right explains the line in focus: the game's own text of the pointer, the value, what the next step costs and, before any press, what is missing.
+- **The page** (`PadCharacterPage`) has three parts on LT and RT: Attributes, Skills, and crafts with colleges, which gives way to the tabs Spells and Schematics with [#7147](https://github.com/Simarglok/arcanum-steamwoven/issues/7147).
+  Who the hero is, the points and the panel that explains the line in focus stand on the first two alike: the game's own text of the pointer, the value, what the next step brings or costs and, before any press, what is missing.
+- **How it looks** (`PadCharacterLook`, ARC-GPAD-7034): as the [prototype](../ui/console-interface/pad-prototype.md) has it, with the parts of `style/sheets.json`. An attribute has its two letters, a skill its sign and a glass tube of five steps, one for a point, red as far as it is kept and orange where it is not (`PadInstruments`).
+  While an attribute has the focus, the values that follow from it are lit and say what they become with one point more (`PadAttributeWords`, by the rules of the game); the panel names the skills that lean on it, the level they can reach and what opens next.
+  The alignment is a dial and the aptitude a ruler with the coloured figures of the game's own two buttons at its ends, cut out while the game runs (`PadAptitude`, `ViewerPadSheetPictures`). As many lamps burn as there are points, up to what the field holds; the last one blinks when there are more.
+  In a larger text the two columns keep their places and the resistances become lines; only the panel scrolls.
 - **The lines** (`PadCharacterSheet`) are built from the pages of the original's sheet (`AreaStatsPage`, `AreaSkillsPage`, `AreaTechPage`, `AreaSpellsPage`). What a step would answer comes from `GameSessionOwner.QueryHeroPoint`, which runs the rules of `SpendHeroPoint` and `RefundHeroPoint` and changes nothing; the words of a refusal are those of `AreaSheetRefusals`.
   A stat changed by an effect has its colour and its own value in brackets.
 - **A and X** press the + and the − of the original's window (`ViewerPadCharacter`). The floor of X is the session's (`OpenHeroEditor`); one step back at a skill can return several points. Neither is offered where the rules refuse it.
@@ -748,8 +753,8 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 - **Y** lists the levelling schemes; a choice buys nothing now.
 - **Another person's sheet**, a companion's or one from a talk or a spell, is the same page to look at, with the name in the place of the tabs. LB and RB lead to the next companion, as the arrows of the original.
 - **A new character:** the editor in the main menu is the same page over the draft (`PadPages.NewCharacter`), with "Go on" in the panel for the original's Accept. B goes back and asks first when points were given, since the way back drops the character. The windows before it keep the original's picture ([the way from the start](#from-the-start-to-the-end-arc-gpad-6624)).
-- **A skill on a button:** X on prowling, pick pocket, disarm traps and repair, where nothing was spent on it now, opens [the choice of the button](#a-spell-a-thing-or-a-skill-on-a-button-arc-gpad-6613). Where X has just taken a point back it does nothing more until the focus has moved. The draft of a new character and another person's sheet have none.
-- **Check:** the stage `pad` in both rule modes, with HD on and off, with two companions and the editor; `PadCharacterPageTests`.
+- **A skill on a button:** X on prowling, pick pocket, disarm traps and repair, where nothing was spent on it now, opens [the choice of the button](#a-spell-a-thing-or-a-skill-on-a-button-arc-gpad-6613). Its sign stands on the line then, and X held for a moment frees the button again. Where X has just taken a point back it does nothing more until the focus has moved. The draft of a new character and another person's sheet have none.
+- **Check:** the stage `pad` in both rule modes, with HD on and off, with two companions and the editor; `PadCharacterPageTests`, `PadCharacterLookTests`, `PadKitTests`.
 
 #### The exchange screen (ARC-GPAD-6606)
 

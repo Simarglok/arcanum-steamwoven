@@ -81,10 +81,12 @@ public sealed class PadCharacterPageTests
     private sealed record Play(Sheet Sheet, PadCharacterPage Page, PadStack Stack, PadPageFrame Frame, PadDriver Pad, List<string> Told)
     {
         public Play Press(params ControllerButtons[] buttons) { foreach (var button in buttons) { Pad.Press(button); Sheet.Follow(Stack, Frame); } Pad.Wait(.02); return this; }
-        public Play Go(string id) { if (Page.Elements().All(element => element.Id != id)) Part(); Stack.SetFocus(id); Pad.Wait(.02); Assert.AreEqual(id, Stack.Focus); return this; }
+        public Play Go(string id) { for (var i = 0; i < 2 && Page.Elements().All(element => element.Id != id); i++) Part(); Stack.SetFocus(id); Pad.Wait(.02); Assert.AreEqual(id, Stack.Focus); return this; }
         public Play Part() { Pad.Triggers(0, 1).Wait(.05).Triggers(0, 0).Wait(.05); return this; }
         public PadElement The(string id) => Stack.Top.Elements().Single(element => element.Id == id);
-        public string Facts => The("facts").Text.Replace("\n", " | ", StringComparison.Ordinal);
+        /// <summary>What was given to a line and is not kept, as the line says it.</summary>
+        public string Bought(string id) => Stack.Top.Elements().SingleOrDefault(element => element.Id == id + " bought")?.Text ?? "";
+        public string Facts => string.Join(" | ", Stack.Top.Elements().Where(element => element.Id == "facts" || element.Role != "rule" && element.Id.StartsWith("fact ", StringComparison.Ordinal)).Select(element => element.Detail.Length == 0 ? element.Text : $"{element.Text} {element.Detail}")).Replace("\n", " | ", StringComparison.Ordinal);
         public int Points => Sheet.Session.QueryHeroExperience()!.UnspentPoints;
     }
 
@@ -114,7 +116,8 @@ public sealed class PadCharacterPageTests
     {
         static PadScene Scene(string name, Play play) => new(name, play.Pad, () => string.Join(", ", [.. play.Sheet.Orders, .. play.Told]), () => play.Sheet.Follow(play.Stack, play.Frame));
         yield return () => Scene("character", Open());
-        yield return () => Scene("crafts and colleges", Open().Part());
+        yield return () => Scene("skills", Open().Part());
+        yield return () => Scene("crafts and colleges", Open().Part().Part());
         yield return () => Scene("keep the points", Open().Press(A, B));
         yield return () => Scene("schemes", Open().Press(Y));
         yield return () => Scene("new character", Open(NewHero()));
@@ -127,13 +130,18 @@ public sealed class PadCharacterPageTests
         foreach (var open in new[] { Open(), Open(NewHero()), Open(new() { Person = Person() }) })
         {
             var ids = new List<string>();
-            for (var part = 0; part < 2; part++)
+            for (var part = 0; part < 3; part++)
             {
                 Assert.AreEqual("", string.Join("\n", PadLayerCheck.Faults(open.Page)));
                 ids.AddRange(open.Page.Elements().Where(element => element.List is not null).Select(element => element.Id));
+                foreach (var id in open.Page.Elements().Where(element => element.List is not null).Select(element => element.Id).ToArray())
+                {
+                    open.Stack.SetFocus(id); open.Pad.Wait(.02);
+                    Assert.AreEqual(id, open.Stack.Focus, "every line can have the focus");
+                }
                 open.Part();
             }
-            Assert.HasCount(10 + 4 + 16 + 8 + 5 + 8 + 16, ids);
+            Assert.HasCount(10 + 3 + 16 + 8 + 5 + 8 + 16, ids);
             Assert.HasCount(ids.Count, ids.Distinct());
         }
     }
@@ -142,12 +150,12 @@ public sealed class PadCharacterPageTests
     public void The_panel_says_what_a_line_does_what_the_next_step_costs_and_what_is_missing_in_the_words_of_the_game()
     {
         var play = Open(new() { Session = Hero(points: 1) }).Go("stat 2");
-        Assert.AreEqual(("Strength", "How hard you hit.", "The next step costs 1 point"), (play.The("title").Text, play.The("text").Text, play.Facts));
+        Assert.AreEqual(("Strength", "How hard you hit.", "A point raises it by one"), (play.The("title").Text, play.The("text").Text, play.Facts));
         Assert.AreEqual("1 point to spend", play.The("points").Text);
         Assert.AreEqual("What you can carry.", play.Go("derived 0").The("text").Text);
         Assert.AreEqual(("Magick shield", "Against spells."), (play.Go("resistance 1").The("title").Text, play.The("text").Text));
         play.Go("stat 2").Press(A).Go("stat 0");
-        StringAssert.EndsWith(play.Facts, "The next step costs 1 point | Too few points");
+        StringAssert.EndsWith(play.Facts, "With one point more | At most 32 | Too few points");
         Assert.DoesNotContain("A Add", play.Pad.Prompts, "a button that does nothing is not named");
         play.Press(A);
         Assert.HasCount(1, play.Sheet.Orders);
@@ -159,9 +167,9 @@ public sealed class PadCharacterPageTests
         var play = Open().Go("stat 2");
         Assert.DoesNotContain("X ", play.Pad.Prompts);
         play.Press(A, A);
-        Assert.AreEqual((3, "Strength +2", "10"), (play.Points, play.The("stat 2").Text, play.The("stat 2").Detail));
+        Assert.AreEqual((3, "+2", "10"), (play.Points, play.Bought("stat 2"), play.The("stat 2").Detail));
         play.Press(X, X, X, X);
-        Assert.AreEqual((5, "Strength"), (play.Points, play.The("stat 2").Text));
+        Assert.AreEqual((5, ""), (play.Points, play.Bought("stat 2")));
         Assert.AreEqual("+Stat 2, +Stat 2, -Stat 2, -Stat 2", string.Join(", ", play.Sheet.Orders));
         foreach (var id in new[] { "stat 0", "skill 1", "college 3" }) play.Go(id).Press(A, X);
         Assert.AreEqual(5, play.Points, "a pool, a skill and a spell");
@@ -287,11 +295,11 @@ public sealed class PadCharacterPageTests
     public void A_sheet_that_was_closed_with_the_mouse_and_opened_again_starts_from_the_kept_points()
     {
         var play = Open().Go("stat 2").Press(A);
-        Assert.AreEqual("Strength +1", play.The("stat 2").Text);
+        Assert.AreEqual("+1", play.Bought("stat 2"));
         // The mouse closes and opens the window; the pad's page is not drawn meanwhile and the session has no new revision.
         play.Sheet.Session.CloseHeroEditor();
         play.Sheet.Session.OpenHeroEditor();
-        Assert.AreEqual("Strength", play.The("stat 2").Text);
+        Assert.AreEqual("", play.Bought("stat 2"));
         play.Pad.Wait(.02);
         Assert.DoesNotContain("X ", play.Pad.Prompts);
         play.Press(B);
@@ -356,6 +364,57 @@ public sealed class PadCharacterPageTests
     }
 
     [TestMethod]
+    public void What_an_attribute_promises_with_one_point_more_is_what_stands_there_after_the_press()
+    {
+        var told = 0;
+        // Also over the steps of the rules: a low strength, a beauty that changes the reaction and the values past the usual ones.
+        foreach (var stats in new[] { 5, 8, 11, 19 })
+            for (var row = 2; row < 10; row++)
+            {
+                var play = Open(new() { Session = Hero(stats: stats) }).Go($"stat {row}");
+                string[] lines = ["stat 0", "stat 1", .. Enumerable.Range(0, 8).Select(i => $"derived {i}")];
+                var (now, then) = (lines.Select(id => play.The(id).Detail).ToArray(), lines.Select(id => play.The(id).Then).ToArray());
+                if (!play.Pad.Prompts.Contains("A Add", StringComparison.Ordinal)) continue;
+                play.Press(A);
+                for (var i = 0; i < lines.Length; i++) Assert.AreEqual(then[i] ?? now[i], play.The(lines[i]).Detail, $"{lines[i]} with the focus on stat {row} at {stats}");
+                told += then.Count(value => value is not null);
+            }
+        Assert.IsGreaterThan(20, told);
+    }
+
+    [TestMethod]
+    public void The_level_a_skill_can_reach_goes_in_the_steps_points_buy_and_keeps_to_the_attribute()
+    {
+        string[] Of(int stats) => [.. Open(new() { Session = Hero(stats: stats) }).Go("stat 4").Facts.Split(" | ")];
+        Assert.Contains("They go to level 0", Of(5));
+        Assert.Contains("They go to level 8", Of(9));
+        Assert.Contains("They go to level 20", Of(18));
+
+        // An effect lifts the level to the cap of the attribute: the step that is bought brings only what is left under it.
+        var sheet = new Sheet { Session = Hero(stats: 9) };
+        sheet.Session.AddHeroEffect(sheet.Session.Version, new(120, [new(EffectAttributeKind.BasicSkill, 1, EffectChangeOperator.Add, 5)]), EffectCause.Spell);
+        var play = Open(sheet).Go("skill 1").Press(A);
+        var promised = play.Stack.Top.Elements().Single(element => element.Then is not null).Then;
+        play.Press(A);
+        Assert.AreEqual((3, promised), (play.Points, play.The("skill 1").Detail));
+    }
+
+    [TestMethod]
+    public void X_held_on_a_skill_that_lies_on_a_button_frees_it_and_its_sign_goes()
+    {
+        var bar = new PadPutPageTests.Bar();
+        var prowling = $"skill {HotkeyBarRules.ButtonSkill(0)}";
+        var play = Open(bar: bar).Go(prowling);
+        bool Signed() => play.Page.Elements().Any(element => element.Id == $"{prowling} button 0");
+        Assert.IsFalse(Signed());
+        play.Press(X).Pad.Wait(.3);
+        play.Press(A);
+        Assert.IsTrue(Signed() && bar.Entries.Contains(HotkeyEntry.ForSkill(SkillBarButton.Prowling)));
+        play.Pad.Hold(X, 1.2);
+        Assert.AreEqual((false, false, play.Page), (Signed(), bar.Entries.Contains(HotkeyEntry.ForSkill(SkillBarButton.Prowling)), play.Stack.Top));
+    }
+
+    [TestMethod]
     public void The_editor_of_a_new_character_records_the_presses_and_leads_on_or_back()
     {
         var play = Open(NewHero()).Go("stat 2").Press(A, Menu, LB);
@@ -376,7 +435,7 @@ public sealed class PadCharacterPageTests
     [TestMethod]
     public void Each_part_keeps_its_focus()
     {
-        var play = Open().Go("skill 9").Part().Go("college 12").Part();
+        var play = Open().Go("skill 9").Part().Go("college 12").Part().Part();
         Assert.AreEqual("skill 9", play.Stack.Focus);
         Assert.AreEqual("college 12", play.Part().Stack.Focus);
         Assert.HasCount(5, play.Stack.Top.Elements().Where(element => element.Id.StartsWith("step", StringComparison.Ordinal) && element.Kind == PadElementKind.Reading));
@@ -393,7 +452,7 @@ public sealed class PadCharacterPageTests
         var spells = Arcanum.Data.Magic.SpellData.Open(stack, Arcanum.Data.Magic.SpellRecordMode.LikeOriginal, DataFixProfile.Steamwoven).Data!;
         var play = Open(new() { Texts = AreaCharacterSheetTexts.Load(stack), SkillTexts = skills, Spells = spells });
         var (faults, lines, longest) = (new List<string>(), 0, 0);
-        for (var part = 0; part < 2; part++, play.Part())
+        for (var part = 0; part < 3; part++, play.Part())
         {
             string[] ids = [.. play.Page.Elements().Where(element => element.List is not null).Select(element => element.Id)];
             var last = ids[^1];
@@ -408,7 +467,7 @@ public sealed class PadCharacterPageTests
                         longest = Math.Max(longest, element.Text.Length);
                         if (PadPicture.TextHeight(element.Text, element.Box.Width, element.TextSize, false, play.Sheet.Measure) + 8 > element.Box.Height) faults.Add($"{id}: '{element.Id}' of {element.Text.Length} letters is cut");
                     }
-                    else if (element.Text.Length > 0 && element.Kind != PadElementKind.Panel && play.Sheet.Measure(element.Text, element.TextSize, true) + play.Sheet.Measure(element.Detail, element.TextSize, true) + (element.Detail.Length > 0 ? 14 : 0) > element.Box.Width - (element.Kind == PadElementKind.Entry ? 36 : 0)
+                    else if (element.Text.Length > 0 && element.Kind != PadElementKind.Panel && play.Sheet.Measure(element.Text, element.TextSize, element.TakesFocus || element.Strong) + play.Sheet.Measure(element.Detail, element.TextSize, true) + (element.Detail.Length > 0 ? 14 : 0) > element.Box.Width - (element.Kind == PadElementKind.Entry ? 2 * (element.Inset ?? PadPicture.Padding) : 0)
                         && element.Box.Height <= 48) faults.Add($"'{element.Id}' is wider than its row");
                 }
                 if (id is not ("experience" or "next level") && play.Page.Elements().All(element => element.Id != "text")) faults.Add($"{id} has no text");
@@ -416,7 +475,7 @@ public sealed class PadCharacterPageTests
             }
         }
         Console.WriteLine($"lines={lines} longest={longest} faults={faults.Count}");
-        Assert.AreEqual(67, lines);
+        Assert.AreEqual(66, lines);
         Assert.AreEqual("", string.Join("\n", faults.Distinct().Take(20)));
     }
 }

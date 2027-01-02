@@ -1,24 +1,31 @@
-"""The instruments of the character's sheet in `proposed/` (ARC-GPAD-7117): our own drawings after the kinds of the original's window, in the metal of the kit. The signs of the skills, the dial and the scale are in the kit itself (tools/pad_kit/instruments.py, #7116). For each theme:
+"""Coloured glass on the page Character (ARC-GPAD-7117, in the kit since ARC-GPAD-7034): our own drawings after the kinds of the original's window, in the metal of the kit.
   mark.heart, mark.cross                        health and fatigue
   glass, glass.red, glass.plan                  the value of a skill: an empty glass tube, a full one, and one with what is planned
-Drawn from numbers alone, no pixel of the original. Needs Pillow, NumPy and SciPy.
-Usage: python3 tools/pad_prototype/library/instruments.py [OUT FOLDER]
+Drawn from numbers alone, no pixel of the original. parts.py makes the files.
 """
 from __future__ import annotations
-
-from pathlib import Path
-import sys
 
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
 
-from lamps import BRASS, HERE, colour, picture, ramp
+from surface import FINE as KIT_FINE, MASTER
 
+PARTS = {**{name: ("fit", 0, 0, 40, 40) for name in ("mark.heart", "mark.cross")}, **{name: ("three", 8, 0, 60, 20) for name in ("glass", "glass.red", "glass.plan")}}
 FINE = 4
+BRASS = {"wood": ("#2a1607", "#a06f34", "#f0cb86"), "glass": ("#15100a", "#8a6a3a", "#dcc08a")}  # dark, middle, light
 ENAMEL = {"wood": ("#120a05", "#3a2415"), "glass": ("#070e11", "#1f3138")}
 HEART, CROSS = ("#4a0606", "#c81818", "#ff6a58"), ("#0a0a4e", "#2a2ad8", "#8c96ff")
 RED, PLAN = ("#5c0705", "#e01510", "#ffa294"), ("#5a2405", "#e0661a", "#ffc08a")
+
+
+def colour(text: str) -> np.ndarray:
+    return np.array([int(text[i:i + 2], 16) for i in (1, 3, 5)], float)
+
+
+def ramp(stops: list, at: np.ndarray) -> np.ndarray:
+    places, colours = [place for place, _ in stops], np.array([colour(text) for _, text in stops])
+    return np.stack([np.interp(at, places, colours[:, i]) for i in range(3)], -1)
 
 
 class Sheet:
@@ -54,7 +61,7 @@ class Sheet:
         return (.5 + .32 * (down + across)).clip(0, 1)
 
     def metal(self, theme: str, mask: np.ndarray, bevel: float, base: float = 0.) -> None:
-        dark, middle, light = BRASS[theme][0]
+        dark, middle, light = BRASS[theme]
         self.shade(mask, bevel)
         self.lay(mask, ramp([(0, dark), (.52, middle), (1, light)], (self.relief(mask, bevel) + base + .09 * self.grain).clip(0, 1)))
 
@@ -64,13 +71,15 @@ class Sheet:
         soft = ndimage.gaussian_filter(moved, deep * FINE * .35) * (self.alpha > .5) * .7
         self.values *= 1 - soft[..., None]
 
-    def done(self) -> Image.Image:
+    def done(self) -> np.ndarray:
         box = lambda a: a.reshape(self.high // FINE, FINE, self.wide // FINE, FINE, -1).mean((1, 3))
         share = box(self.alpha[..., None])
-        return picture(np.concatenate([box(self.values * self.alpha[..., None]) / share.clip(1e-6), share * 255], -1))
+        made = np.concatenate([box(self.values * self.alpha[..., None]) / share.clip(1e-6), share * 255], -1).clip(0, 255).astype("uint8") / 255
+        # As fine as the other drawings of the kit are before they are brought to their size, which leaves each pixel as it is.
+        return made.repeat(KIT_FINE // MASTER, 0).repeat(KIT_FINE // MASTER, 1)
 
 
-def jewel(theme: str, shape, glass: tuple[str, str, str]) -> Image.Image:
+def jewel(theme: str, shape, glass: tuple[str, str, str]) -> np.ndarray:
     """A piece of coloured glass in a rim of metal."""
     s = Sheet(80, 80)
     mask = shape(s)
@@ -92,14 +101,14 @@ def cross(s: Sheet) -> np.ndarray:
     return (x <= 13.5) & (y <= 36) | (y <= 13.5) & (x <= 36)
 
 
-def tube(theme: str, fill: tuple[str, str, str] | None) -> Image.Image:
+def tube(theme: str, fill: tuple[str, str, str] | None) -> np.ndarray:
     """120 x 40 pixels, of which 16 at each end keep their shape: a cap of metal, and glass between them."""
     s = Sheet(120, 40)
     v = ((s.rows - 7) / 26).clip(0, 1)
     glass = (s.columns > 9) & (s.columns < 111) & (s.rows > 7) & (s.rows < 33)
     dark = ENAMEL[theme]
     stops = [(0, fill[0]), (.18, fill[1]), (.30, fill[2]), (.40, fill[1]), (.78, fill[1]), (1, fill[0])] if fill else [(0, "#000000"), (.16, dark[0]), (.27, "#8b867a"), (.36, dark[1]), (.72, dark[0]), (.90, dark[1]), (1, "#000000")]
-    s.lay(s.mask(lambda pen, at: pen.rounded_rectangle([*at((6, 5))[0], *at((114, 35))[0]], 3 * FINE, fill=255)), colour(BRASS[theme][0][1]) * .8)
+    s.lay(s.mask(lambda pen, at: pen.rounded_rectangle([*at((6, 5))[0], *at((114, 35))[0]], 3 * FINE, fill=255)), colour(BRASS[theme][1]) * .8)
     s.lay(glass, ramp(stops, v))
     for left in (1, 109):
         cap = s.mask(lambda pen, at: pen.rounded_rectangle([*at((left, 1))[0], *at((left + 10, 39))[0]], 2.5 * FINE, fill=255))
@@ -107,17 +116,6 @@ def tube(theme: str, fill: tuple[str, str, str] | None) -> Image.Image:
     return s.done()
 
 
-def instruments() -> dict[str, Image.Image]:
-    made = {}
-    for theme in ("wood", "glass"):
-        parts = {"mark.heart": jewel(theme, heart, HEART), "mark.cross": jewel(theme, cross, CROSS),
-                 "glass": tube(theme, None), "glass.red": tube(theme, RED), "glass.plan": tube(theme, PLAN)}
-        made |= {f"{theme}.{name}": image for name, image in parts.items()}
-    return made
-
-
-if __name__ == "__main__":
-    folder = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "proposed"
-    folder.mkdir(parents=True, exist_ok=True)
-    for name, image in instruments().items():
-        image.save(folder / f"{name}.png")
+def draw(theme: str, name: str) -> np.ndarray:
+    return {"mark.heart": lambda: jewel(theme, heart, HEART), "mark.cross": lambda: jewel(theme, cross, CROSS),
+            "glass": lambda: tube(theme, None), "glass.red": lambda: tube(theme, RED), "glass.plan": lambda: tube(theme, PLAN)}[name]()

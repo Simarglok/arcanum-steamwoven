@@ -73,6 +73,23 @@ public sealed class PadPutPage(IPadPutPort port, Func<IPadLayers> layers, Func<P
         return port.Refusal(0, entry) switch { HotkeyRefusal.Worn => Worn, HotkeyRefusal.GoldOrAmmunition => Money, HotkeyRefusal.NoHero => NoSlots, _ => Gone };
     }
 
+    /// <summary>The slot an entry lies on; null when on none.</summary>
+    public int? PlaceOf(HotkeyEntry entry) => port.PlaceOf(entry) is { } place && place < Math.Min(PadSlots.All, port.Slots.Count) ? place : null;
+
+    /// <summary>An entry that lies on a button can be taken off it now.</summary>
+    public bool Frees(HotkeyEntry entry) => PlaceOf(entry) is not null && !port.Locked(null);
+
+    /// <summary>Takes an entry off its button.</summary>
+    public void Free(HotkeyEntry entry)
+    {
+        if (!Frees(entry) || PlaceOf(entry) is not { } place) return;
+        var name = port.NameOf(entry);
+        port.Tell(port.Clear(place) ? $"{name} is off {PadSlots.NameOf(place, port.Family)}." : "Not possible now.");
+    }
+
+    /// <summary>The name of the button an entry lies on; null when on none.</summary>
+    public string? ButtonOf(HotkeyEntry entry) => PlaceOf(entry) is { } place ? PadSlots.NameOf(place, port.Family) : null;
+
     /// <summary>Asks for the button of a spell, a thing or a skill, over the page that is open. What can lie on none is told instead.</summary>
     /// <param name="by">The button of the page that opens it.</param>
     public void Open(HotkeyEntry entry, ControllerButtons by = ControllerButtons.Y)

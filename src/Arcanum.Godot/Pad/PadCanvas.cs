@@ -24,6 +24,7 @@ internal sealed partial class PadCanvas : CanvasLayer
     internal readonly Control _view = new() { Name = "PadView", MouseFilter = Control.MouseFilterEnum.Ignore, TextureFilter = CanvasItem.TextureFilterEnum.Linear };
     private readonly Dictionary<(string Text, int Size, bool Heavy), float> _widths = [];
     private Font _plain = null!, _firm = null!, _heavy = null!;
+    private Font? _lettered;
     // The top of a tall letter over the base line and the height down to the bottom of a hanging one, as parts of the em.
     private double _tall, _letters;
     private (double Scale, double X, double Y) _place;
@@ -214,7 +215,15 @@ internal sealed partial class PadCanvas : CanvasLayer
                 case PadMarkKind.Cover: _view.DrawRect(new(Vector2.Zero, _size), colour); break;
                 case PadMarkKind.Fill: Box(On(mark.Box), colour, null, 0, mark.Radius); break;
                 case PadMarkKind.Frame: Box(On(mark.Box), null, colour, Line(mark.Size), mark.Radius); break;
+                case PadMarkKind.Part when mark.Turn != 0:
+                    var turned = On(mark.Box);
+                    var foot = new Vector2(turned.GetCenter().X, turned.End.Y);
+                    _view.DrawSetTransformMatrix(new Transform2D(Mathf.DegToRad((float)mark.Turn), foot) * new Transform2D(0, -foot));
+                    Parts?.Draw(_view, mark, turned, null, _place.Scale, strength);
+                    _view.DrawSetTransformMatrix(Transform2D.Identity);
+                    break;
                 case PadMarkKind.Part: Parts?.Draw(_view, mark, mark.Box == default ? new(Vector2.Zero, _size) : On(mark.Box), mark.Seen is { } seen ? On(seen) : null, _place.Scale, strength); break;
+                case PadMarkKind.Text when mark.Lettered: Letters(mark, colour); break;
                 case PadMarkKind.Text:
                     if (mark.Edge is { } edge) Text(mark.Text, On(mark.Box).Position + new Vector2(0, Line(1)), mark.Size, Face(mark), Of(edge) with { A = edge.A / 255f * strength });
                     Text(mark.Text, On(mark.Box).Position, mark.Size, Face(mark), colour);
@@ -305,6 +314,14 @@ internal sealed partial class PadCanvas : CanvasLayer
     {
         var pixels = FontSize(size);
         _view.DrawString(face, new(at.X, (float)Math.Round(at.Y + _tall * pixels)), text, HorizontalAlignment.Left, -1, pixels, colour);
+    }
+
+    // In the middle of their box, by the height of their capitals.
+    private void Letters(PadMark mark, Color colour)
+    {
+        var (box, pixels, face) = (On(mark.Box), Math.Max(1, (int)Math.Round(mark.Size * _place.Scale)), _lettered ??= PadFont.OfTheSheet() ?? _heavy);
+        var width = face.GetStringSize(mark.Text, HorizontalAlignment.Left, -1, pixels).X;
+        _view.DrawString(face, new((float)Math.Round(box.GetCenter().X - width / 2), (float)Math.Round(box.GetCenter().Y + .36 * pixels)), mark.Text, HorizontalAlignment.Left, -1, pixels, colour);
     }
 
     private void Sign(PadMark mark, Color colour)

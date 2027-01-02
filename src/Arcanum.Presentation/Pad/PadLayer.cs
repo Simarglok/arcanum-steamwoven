@@ -99,6 +99,8 @@ public enum PadElementKind
     Dial,
     /// <summary>A picture alone, as large as its box allows, without a ground or a frame; grey: dim.</summary>
     Picture,
+    /// <summary>A picture alone, as large as its box allows, on what lies under it.</summary>
+    Art,
 }
 
 /// <summary>What stands at the left end of an entry instead of a picture: the mark of a group of rows that is open or folded, or a box that is ticked or not.</summary>
@@ -207,6 +209,21 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     internal bool Heavy => Strong || Kind == PadElementKind.Title || Marked || Role is "heading" or "speaker" || Head is PadHead.Open or PadHead.Folded || Firm;
     /// <summary>The words of the bars and of the turn, read at a glance on a small screen: a weight between the two others, as in the accepted prototype. They are measured as heavy, so they fit.</summary>
     internal bool Firm => Role == "value";
+
+    /// <summary>The page has given it its place at every size of the text: nothing moves or scrolls it, and its text is as large as its box allows (<see cref="PadGrowth.Sized"/>).</summary>
+    public bool Settled { get; init; }
+    /// <summary>It lies on this element, such as the bar in a row, and is drawn over it in focus too.</summary>
+    public string? On { get; init; }
+    /// <summary>How much higher than the middle of its box the text stands, over what lies in the lower part.</summary>
+    public double Lift { get; init; }
+    /// <summary>How far its texts stay from its sides; null: as far as on every plate.</summary>
+    public double? Inset { get; init; }
+    /// <summary>The second text is a value: heavy, in this colour. The first one keeps its own ink when the element is marked.</summary>
+    public PadColour? ValueInk { get; init; }
+    /// <summary>What the second text becomes with one point more: it stands behind an arrow.</summary>
+    public string? Then { get; init; }
+    /// <summary>How far its part is turned around the middle of its lower edge, in degrees.</summary>
+    public double Turn { get; init; }
 
     /// <summary>What a finger does here; null: the focus and A on what takes the focus, else the button whose sign stands here.</summary>
     public PadTap? Tap { get; init; }

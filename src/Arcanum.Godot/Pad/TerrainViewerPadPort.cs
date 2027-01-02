@@ -105,7 +105,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     bool IViewerPadSpellsHost.PressHeldSpell(string item, int slot) => ActivateItemSlot(item, slot);
     void IViewerPadSpellsHost.EndKeptUp(int slot) { _maintainBar.Stop(slot, "pad"); RefreshAreaStatus(); }
     string? IViewerPadSpellsHost.SpellNotice => _spellNotice;
-    Texture2D? IViewerPadSpellsHost.InterfacePicture(int art) { ReadHotkeyArt(); return First(Art(art)); }
+    Texture2D? IViewerPadSpellsHost.InterfacePicture(int art) { ReadHotkeyArt(); return First(Art(art) ?? SheetArtLookOfModule()?.Frames.GetValueOrDefault(art)); }
     AreaInventoryPanel? IViewerPadPagesHost.Bag => _inventoryPanel;
     ViewerHeroItems IViewerPadPagesHost.HeroItems => _heroItems;
     ViewerPocket IViewerPadPagesHost.Pocket => new(_areaSession?.Chances, _pickPocketVictim, _pickPocketTrying, _lastPickPocket is { } last ? new(last.Result, last.Item, last.Plant) : null, InTurnBasedRound);

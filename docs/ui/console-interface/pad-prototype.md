@@ -19,7 +19,7 @@ Every file is asked for with a version in its address (`versioned` in `index.htm
 - **The pictures of the game** (frames, figures, portraits) are never in git. The command copies those that `sources.json` names from the image archive of the main checkout into the ignored `local/pad-prototype/art/` of its own
   checkout; `./arcanum tidy` takes them away again. Without them the page draws a simple scene of our own and says so above the list. `index.html?plain` shows that scene on purpose.
 - **Plates, frames and signs** are the files of the [kit](look.md) in `assets/pad-kit`, laid as the game lays them; the font is that of `assets/fonts`. Parts that are tried here before the kit has them (the red tubes of the experience, the
-  round lamps of the points and their brass rod, the gold and the blue lamp) lie in `library/proposed/`, drawn by `library/lamps.py` and, for the sheet of the character, `library/instruments.py`; the kit takes them over with [#7084](https://github.com/Simarglok/arcanum-steamwoven/issues/7084).
+  round lamps of the points and their brass rod, the gold and the blue lamp) lie in `library/proposed/`, drawn by `library/lamps.py`; the kit takes them over with [#7084](https://github.com/Simarglok/arcanum-steamwoven/issues/7084).
 - **A choice is one line**, for example `#wood.full.21.6c.25.1a.33.35.36.38`: theme, motion, then a style for each element in the order of the list. It stands in the address and at the foot of the list. A line of another scene begins with its name:
   `#menu:glass.calm.2.4`, and may end with the size of the text and the small screen, `/150/800`, and with a situation, `@town`. Lines of the rounds before this page mean the same as then, so a style keeps its number for good (one exception: since round 4 a bare 37 is 37b).
 
@@ -245,7 +245,7 @@ The owner's remarks of 2027-01-02: the paper was too weak, its edges should be t
 
 ### Round 11: the signs of the skills, the dial and the ruler ([#7116](https://github.com/Simarglok/arcanum-steamwoven/issues/7116))
 
-These parts lie in the kit already (`assets/pad-kit`, drawn by [`tools/pad_kit/instruments.py`](../../../tools/pad_kit/instruments.py)); the game does not show them before the owner has chosen the look.
+These parts lie in the kit already (`assets/pad-kit`, drawn by [`tools/pad_kit/instruments.py`](../../../tools/pad_kit/instruments.py)); the game shows them on the page Character since [#7034](https://github.com/Simarglok/arcanum-steamwoven/issues/7034), with the heart, the cross and the glass tube of `tools/pad_kit/jewels.py`.
 
 - **Sixteen signs in one hand**, `skill.<name>`: a thing of metal, wood or cloth on a dark ground in a thin ring of brass, as round as the signs of crafts and colleges. What the game has a picture for shows the same thing: cross, padlock, hand with a coin, hammer and spanner, mask, jaws of a trap. Spot Trap has a magnifying glass, so it is not taken for Disarm Traps. One list, `HeroSheet.skillSigns`, serves the rows, the panel, the plates of the buttons and the slots on them; a name `kit/<part>` in `ui.image` is a part of the theme. The signs need no soft edge.
 - **The four groups**, `group.<name>`: raised brass of one weight and one size. The gear has nine teeth, one of them upright, and a round hole, as the gear of the aptitude.

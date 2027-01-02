@@ -122,6 +122,9 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
 
     public PadPageFrame Frame { get; }
 
+    /// <inheritdoc cref="IViewerPadSpellsHost.InterfacePicture"/>
+    internal Texture2D? InterfacePicture(int art) => _client.InterfacePicture(art);
+
     public ViewerPadLandMap LandMap { get; }
 
     public ViewerPadTownMap TownMap { get; }
@@ -136,13 +139,13 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
         get
         {
             var schematics = PadPageFrame.ScreenOf(PadTab.Schematics);
-            var editor = new ViewerPadCharacter(_client, Measure, creation: true);
+            var editor = new ViewerPadCharacter(_client, () => _pad.Look, Measure, creation: true);
             return
             [
                 new PadLogbookPage(this, Frame, () => _pad.Layers),
                 new PadBagPage(_bag, Frame, choice: false, () => _pad.Layers, _pad.Put),
                 new PadBagPage(_bag, Frame, choice: true, () => _pad.Layers),
-                new PadCharacterPage(new ViewerPadCharacter(_client, Measure, creation: false), Frame, () => _pad.Layers, put: _pad.Put),
+                new PadCharacterPage(new ViewerPadCharacter(_client, () => _pad.Look, Measure, creation: false), Frame, () => _pad.Layers, put: _pad.Put),
                 new PadCharacterPage(editor, Frame, () => _pad.Layers, editor.Finish),
                 new PadExchangePage(_search, Frame, companions: false, () => _pad.Layers),
                 new PadExchangePage(_belongings, Frame, companions: true, () => _pad.Layers),

@@ -950,5 +950,50 @@
    30,
    54
   ]
+ },
+ "mark.heart": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   40,
+   40
+  ]
+ },
+ "mark.cross": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   40,
+   40
+  ]
+ },
+ "glass": {
+  "stretch": "three",
+  "cut": 8,
+  "out": 0,
+  "size": [
+   60,
+   20
+  ]
+ },
+ "glass.red": {
+  "stretch": "three",
+  "cut": 8,
+  "out": 0,
+  "size": [
+   60,
+   20
+  ]
+ },
+ "glass.plan": {
+  "stretch": "three",
+  "cut": 8,
+  "out": 0,
+  "size": [
+   60,
+   20
+  ]
  }
 }

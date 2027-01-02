@@ -23,7 +23,12 @@
   "answer.focus": "#ffe9b3",
   "answer.grey": "#a8957a",
   "heading": "#f8ebcf",
-  "answer.focus.grey": "#cdb27c"
+  "answer.focus.grey": "#cdb27c",
+  "heading.quiet": "#beb8a7",
+  "line": "#beb8a7",
+  "line.lit": "#f8ebcf",
+  "line.focus": "#1c0f04",
+  "letters": "#cfd2d2"
  },
  "colours": {
   "ground": "#f2d28a",
