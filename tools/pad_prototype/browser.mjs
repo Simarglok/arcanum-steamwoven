@@ -44,8 +44,8 @@ export async function launch({ width = 1920, height = 1080, pad = true, flags = 
     child.kill('SIGKILL');
     try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* the system clears its temporary folder */ }
   };
-  process.once('exit', end);
-  for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]]) process.once(signal, () => process.exit(code));
+  const ends = [['exit', end], ...[['SIGINT', 130], ['SIGTERM', 143], ['SIGHUP', 129]].map(([signal, code]) => [signal, () => process.exit(code)])];
+  for (const [event, act] of ends) process.once(event, act);
   const address = await new Promise((done, fail) => {
     let text = '';
     const late = setTimeout(() => fail(new Error('Chrome did not start within 20 s')), 20000);
@@ -143,7 +143,7 @@ export async function launch({ width = 1920, height = 1080, pad = true, flags = 
       await Promise.race([gone, page.wait(5000)]);
       if (child.exitCode === null) child.kill();
       rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-      process.off('exit', end);
+      for (const [event, act] of ends) process.off(event, act);
     },
   };
   await page.size(width, height);
