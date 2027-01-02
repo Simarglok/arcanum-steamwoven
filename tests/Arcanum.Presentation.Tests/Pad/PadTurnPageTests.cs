@@ -119,6 +119,25 @@ public sealed class PadTurnPageTests
     }
 
     [TestMethod]
+    public void A_paper_is_taken_and_read_in_the_turn_too_and_the_cross_still_aims()
+    {
+        var (world, _, page, pad) = Opened();
+        pad.Wait(Settled);
+        (world.Paper, world.Given) = (true, "A letter");
+        Assert.AreEqual("", string.Join("\n", PadLayerCheck.Faults(page)));
+        pad.Hold(A, .6);
+        Assert.AreEqual("will read, order", Done(world));
+        pad.Press(A);
+        Assert.AreEqual("order", Done(world));
+        pad.Hold(Menu, .6);
+        Assert.AreEqual("read A letter", Done(world));
+        pad.Press(DpadDown);
+        Assert.AreEqual("aim 1", Done(world));
+        pad.Hold(View, .6);
+        Assert.AreEqual((true, ""), (world.MenuOpen, Done(world)), "its menu and no pages");
+    }
+
+    [TestMethod]
     public void In_the_turn_of_another_and_right_after_nothing_is_ordered()
     {
         var (world, turn, page, pad) = Opened();

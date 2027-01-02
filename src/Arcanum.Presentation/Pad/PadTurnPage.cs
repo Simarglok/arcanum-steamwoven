@@ -73,11 +73,11 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
     // The seconds since B let the target go: a second quick press of it was meant for that.
     private double _mine, _letBe = double.PositiveInfinity;
 
-    public PadLayer Layer { get; } = new(PadPages.Turn, [PadLayer.Row(Self, string.Empty, ControllerButtons.A, PadWorldPage.Prowl, "Prowl") with { HeldToggles = true },
+    public PadLayer Layer { get; } = new(PadPages.Turn, [.. PadWorldPage.Held, PadLayer.Row(Self, string.Empty, ControllerButtons.A, PadWorldPage.Prowl, "Prowl") with { HeldToggles = true },
         PadLayer.Row(PadWorldPage.Act, "Act", ControllerButtons.A, PadWorldPage.More, "More") with { AtRelease = true }, PadLayer.Row(PadLayer.Back, "Let be", ControllerButtons.B),
         PadLayer.Row(EndRow, EndWord, ControllerButtons.LB, End, EndWord) with { HeldAfter = PadLayer.LongHold, HeldToggles = true, FingerHolds = true }, PadLayer.Row(EndNow, EndWord, ControllerButtons.LB),
         PadLayer.Row(PadWorldPage.Next, "Next", ControllerButtons.DpadRight), PadLayer.Row(PadWorldPage.Previous, "Previous foe", ControllerButtons.DpadLeft) with { Quiet = true },
-        PadLayer.Row(Part, "Aim", ControllerButtons.DpadUp), PadLayer.Row(PartDown, "Aim lower", ControllerButtons.DpadDown) with { Quiet = true },
+        PadLayer.Row(Part, "Aim", ControllerButtons.DpadUp), PadLayer.Row(PartDown, "Aim lower", ControllerButtons.DpadDown) with { Quiet = true, AtRelease = true },
         PadLayer.Row(PadWorldPage.Gait, "Walk or run", ControllerButtons.L3) with { Quiet = true }, PadLayer.Row(PadWorldPage.Zoom, "Zoom", ControllerButtons.R3, PadWorldPage.Centre, "Centre") with { Quiet = true },
         .. PadSlots.Rows(0, PadSlots.Near), PadLayer.Row(PadWorldPage.Six, "Six more", PromptTrigger.Left) with { Quiet = true }])
     { StickMovesFocus = false, ShowsHud = true };
@@ -100,7 +100,8 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
         if (!view.AtHero && !view.OnGround && view.Target is { Ringed: false, Marked: false }) elements.Add(new("mark", PadElementKind.Ring, view.Target.Ground));
         // The menu names the target itself, and at the names his stands there already.
         if (!world.MenuOpen && !world.NamesStand && !slots.IsOpen)
-            elements.AddRange(_plate.Elements(view.Target, view.Word, view.Word.Acts ? ControllerButtons.A : ControllerButtons.None, world.KeepInView, world.Free, world.Family, world.Measure, world.Look));
+            elements.AddRange(_plate.Elements(view.Target, view.Word, view.Word.Acts ? ControllerButtons.A : ControllerButtons.None, world.KeepInView, world.Free, world.Family, world.Measure, world.Look, Can(PadWorldPage.Read, null) ? PadTargetPlate.TakeAndRead : null));
+        elements.AddRange(below.GivenPlate([view.Target.Body, .. elements.Select(element => element.Box)]));
         return elements;
     }
 
@@ -110,7 +111,9 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
         PadWorldPage.Six => slots.HasSlots,
         PadLayer.Back => world.HeroWalks || port.View is { AtHero: false } || Leaves,
         PadWorldPage.Act => Mine is { Word.Acts: true },
-        PadWorldPage.More => Mine is not null && world.Target is not null,
+        PadWorldPage.Read => Mine is { Word.Acts: true, AtHero: false, OnGround: false } && world.Target is not null && world.Paper,
+        PadWorldPage.More or PadWorldPage.MoreToo => Mine is not null && world.Target is not null,
+        PadWorldPage.Active or PadWorldPage.ReadGiven => Mine is not null && below.Can(action, focus),
         PadWorldPage.Prowl => Mine is { AtHero: true },
         // Points that are left are not lost by a short press.
         End => Mine is { Points: > 0 },
@@ -134,6 +137,7 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
         {
             case PadWorldPage.Act when port.View is { Attacks: true } && world.AttacksNoFoe(PadTargetOrder.Act): world.Ask(PadTargetOrder.Act); break;
             case PadWorldPage.Act: port.Press(); break;
+            case PadWorldPage.Read: world.WillRead(); Do(PadWorldPage.Act, focus); break;
             case PadWorldPage.Prowl: host.Prowl(); break;
             case PadWorldPage.Next: port.StepFoe(1); break;
             case PadWorldPage.Previous: port.StepFoe(-1); break;

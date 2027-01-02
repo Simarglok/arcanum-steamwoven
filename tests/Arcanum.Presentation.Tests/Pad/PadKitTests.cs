@@ -136,7 +136,9 @@ public sealed class PadKitTests
             var marks = PadPicture.DrawHud(elements, Measure, kit: kit);
             CollectionAssert.IsSubsetOf(new[] { kit.Of(PadHud.Poison), kit.Of(PadHud.Fatigue) }, marks.Where(mark => mark.Text == "fill").Select(mark => mark.Colour).ToArray(), "the hero of the test is poisoned");
             Assert.IsFalse(marks.Any(mark => mark.Kind is PadMarkKind.Fill or PadMarkKind.Frame or PadMarkKind.Dashes), "nothing is plain");
-            Assert.AreEqual(PadHud.Strip(PadLook.Usual), marks.Single(mark => mark.Text == "holder").Box);
+            Assert.IsFalse(marks.Any(mark => mark.Text == "holder"), "the lamps stand by themselves");
+            Assert.AreEqual(elements.Count(element => element.Role == "spell"), PadPicture.DrawHud([.. elements.Where(element => element.Role == "spell")], Measure, kit: kit).Count(mark => mark.Text == "thing"), "each spell has the frame of a thing");
+            Assert.IsTrue(elements.Any(element => element.Role == "spell"));
             var lit = marks.Where(mark => mark.Text == "long").ToArray();
             Assert.AreEqual((10, 6), (marks.Count(mark => mark.Text == "long.off"), lit.Length), "550 thousandths are six elevenths and a twentieth of the next");
             Assert.IsTrue(lit.All(mark => mark.Seen is null), "a lamp is lit or dark");

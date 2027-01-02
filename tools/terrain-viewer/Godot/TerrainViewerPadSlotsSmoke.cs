@@ -105,8 +105,6 @@ public partial class ViewerToolsApp
             var atOnce = SpellRecordsNow()!.First(r => r.Data is { Enabled: true, Cost: >= 5, Number: < SpellRecord.CollegeSpells } && r.Areas.Length > 0
                 && SpellUiRules.CastsAtOnce(r.Areas[0].Targets) && !SpellUiRules.TargetsInventory(r.Areas[0].Targets)
                 && !r.Of(SpellRunAction.Begin).Any(c => c.Type is SpellComponentType.Movement or SpellComponentType.Summon or SpellComponentType.Destroy or SpellComponentType.Damage or SpellComponentType.EnvFlag)).Data.Number;
-            // What the names of the game need, in the size of the slots.
-            var names = Enumerable.Range(0, 80).Select(spell => ((IViewerPadHudPort)this).SpellName(spell)).Where(name => name is { Length: > 0 }).Select(name => (Name: name!, Width: _pad.EnsureCanvas().Measure(name!, 22, false))).OrderByDescending(name => name.Width).ToArray();
             var kind = new SessionItemKind(SessionItemType.Food, number, CombatPrototype(number)!.Object.Name, CombatPrototype(number)!.Object.Description);
             // Beside a person, whom the spell that harms finds.
             var stands = false;
@@ -133,19 +131,17 @@ public partial class ViewerToolsApp
                 PadSlotsRequire(_pad.Layers.Top is PadWorldPage && _pad.Hud.Stands, $"{look}: the world with the HUD: {State()}");
                 if (System.Environment.GetEnvironmentVariable("ARC_PAD_KIT") is not { Length: > 0 }) PadKitDrawn(look, PadSlotsRequire);
 
-                // The same records in the same order as the keys, the near four in view with name, count or cost.
-                var spell = Near("slot 1 name")?.Text;
+                // The same records in the same order as the keys, the near four in view as pictures with their signs, and how many there are in the corner.
+                PadSlot Kept(int number) => ((IPadSlotsPort)_pad._bar).Slots[number - 1];
                 var count = session.QueryHotkeyCount(1) ?? 0;
-                PadSlotsRequire(spell is { Length: > 0 } && Near("slot 1 note")?.Text.EndsWith("fatigue", StringComparison.Ordinal) == true, $"{look}: slot 1 has the spell and its cost: {State()}");
-                PadSlotsRequire(Near("slot 2 note")?.Text == $"{count} left" && Near("slot 2 name")?.Text.Length > 0, $"{look}: slot 2 has the thing and {count}: {State()}");
-                PadSlotsRequire(Near("slot 3 note")?.Text == "skill" && Near("slot 4 name") is { Text: "Empty", Grey: true }, $"{look}: slot 3 is a skill, slot 4 is empty: {State()}");
+                PadSlotsRequire(Kept(1) is { Name.Length: > 0 } spell && spell.Note.EndsWith("fatigue", StringComparison.Ordinal) && Near("slot 1 picture") is { Picture.Length: > 0 } && Near("slot 1 count") is null, $"{look}: slot 1 has the picture of the spell: {State()}");
+                PadSlotsRequire(Near("slot 2 count")?.Text == $"{count}" && Near("slot 2 picture") is { Picture.Length: > 0 }, $"{look}: slot 2 has the thing and {count}: {State()}");
+                PadSlotsRequire(Near("slot 3 picture") is { Grey: false } && Near("slot 4") is { Grey: true } && Near("slot 4 picture") is null && Near("slot 4 sign") is { Trigger: PromptTrigger.Right }, $"{look}: slot 3 is a skill, slot 4 is empty: {State()}");
+                PadSlotsRequire(!_pad.Hud.Elements.Any(element => element.Text.Length > 0 && element.Id.StartsWith("slot", StringComparison.Ordinal) && !element.Id.EndsWith("count", StringComparison.Ordinal)), $"{look}: no words on the slots: {State()}");
                 PadSlotsRequire(!_pad.Hud.Elements.Any(element => element.Id == "slot 5"), $"{look}: the others wait for LT");
                 var (slots, others) = (_pad.Hud.Elements.Where(element => element.Id.StartsWith("slot", StringComparison.Ordinal)).ToArray(), _pad.Hud.Values);
                 PadSlotsRequire(slots.Length > 8 && slots.All(slot => others.All(other => !PadSlotsMeet(slot.Box, other.Box))), $"{look}: no slot lies on another part of the HUD");
 
-                var room = Near("slot 3 name")!.Box.Width;
-                var crowded = names.Where(name => PadPicture.TextHeight(name.Name, room, 22, false, _pad.EnsureCanvas().Measure) > 22 * (1 + PadPicture.LinePitch) + .01 || name.Name.Split(' ').Any(word => _pad.EnsureCanvas().Measure(word, 22, false) > room)).ToArray();
-                PadSlotsRequire(crowded.Length == 0, $"{look}: every spell's name has room in two lines of {room} beside the picture: {string.Join(", ", crowded)}");
                 await PadSlotPicturesAsync(look, PadSlotsRequire, Frames);
 
                 // A spell: the choice opens, the slot's own button casts.
@@ -168,7 +164,7 @@ public partial class ViewerToolsApp
                 _lastItemUse = null; await Slot(1);
                 PadSlotsRequire(LastItemUseForSelfTest is { Gate: AreaItemUseGate.Use } && session.QueryHotkeyCount(1) == count - 1, $"{look}: slot 2 uses one of {count}: {LastItemUseForSelfTest?.Gate}, {session.QueryHotkeyCount(1)} left; {State()}");
                 await World();
-                PadSlotsRequire(Near("slot 2 note")?.Text == $"{count - 1} left", $"{look}: and the slot says so: {State()}");
+                PadSlotsRequire(Near("slot 2 count")?.Text == $"{count - 1}", $"{look}: and the slot says so: {State()}");
                 Settle(); await World();
 
                 // Lockpicks that were taken from elsewhere: their slot takes the choice over.
@@ -211,7 +207,7 @@ public partial class ViewerToolsApp
                 await Slot(2);
                 PadSlotsRequire(HeroConcealed != prowls, $"{look}: slot 3 prowls: {_skillBarOutcome}");
                 await World();
-                PadSlotsRequire(Near("slot 3 note")?.Text == (prowls ? "skill" : "on"), $"{look}: and is on: {State()}");
+                PadSlotsRequire(Kept(3).Note == (prowls ? "skill" : "on"), $"{look}: and is on: {State()}");
                 await Slot(2);
                 PadSlotsRequire(HeroConcealed == prowls, $"{look}: and ends it");
                 var revision = session.Version.Revision;
@@ -242,7 +238,8 @@ public partial class ViewerToolsApp
                 if (done.Count == 0)
                 {
                     await Hold();
-                    PadSlotsRequire(Texts().Count(text => text == "Nothing yet") == session.QueryHotkeys().Recent.Count(entry => entry.IsEmpty), $"{look}: without a last action it says so: {State()}");
+                    bool Hollow(int place) => _pad.Layers.Top.Elements().Any(element => element.Id == PadSlots.IdOf(place)) && !_pad.Layers.Top.Elements().Any(element => element.Id == PadSlots.IdOf(place) + " picture");
+                    PadSlotsRequire(Enumerable.Range(PadSlots.All, 2).Count(Hollow) == session.QueryHotkeys().Recent.Count(entry => entry.IsEmpty), $"{look}: without a last action its place is empty: {State()}");
                     await Release();
                 }
                 UseSkillPane(SkillBarButton.PickPocket); Settle(); PressPaneSpell(strength); Settle(); await World();
@@ -270,8 +267,8 @@ public partial class ViewerToolsApp
                 Put(3, HotkeyEntry.ForSpell(dear));
                 Tire();
                 await World();
-                var grey = Near("slot 4 note")?.Text;
-                PadSlotsRequire(by == RuleMode.Steamwoven ? grey == "too tired" && Near("slot 4") is { Grey: true } : grey != "too tired", $"{look}: with no strength left slot 4 says '{grey}': {State()}");
+                var grey = Kept(4).Why?.ToString();
+                PadSlotsRequire(Near("slot 4") is { } tired && tired.Grey == (by == RuleMode.Steamwoven) && Near("slot 4 picture")?.Grey == tired.Grey && (grey is not null) == tired.Grey, $"{look}: with no strength left slot 4 says '{grey}': {State()}");
                 PadSlotsRequire(Near("slot 1") is { Grey: false }, $"{look}: the cheap one can still act: {State()}");
                 Rest(); Put(3, HotkeyEntry.Empty); Settle(); await World();
 
@@ -285,6 +282,7 @@ public partial class ViewerToolsApp
                 if (!fought) session.SetCombatMode(session.Version, SessionCombatant.Hero, false, SessionCombatModeContext.RealTime);
                 _gameSettings = _gameSettings with { PadPreferences = usual }; ConfigureControllers(); await World();
                 await PadEmptySlotsAsync(look, usual, PadSlotsRequire, Frames, Hold, Release, Slot, Put);
+                await PadActiveWorldAsync(look, usual, PadSlotsRequire, Frames, Button); Settle(); Rest();
                 await World(); done.Add(look);
             }
 

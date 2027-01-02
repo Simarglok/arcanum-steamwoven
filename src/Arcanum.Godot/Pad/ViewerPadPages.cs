@@ -117,6 +117,9 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
     public Texture2D? Picture(string item) => ViewerPadSpells.IconOf(item) is { } icon ? _client.InterfacePicture(icon)
         : PadSchematicsPage.PrototypeOf(item) is { } prototype ? _client.PrototypePicture(prototype) : _client.ItemPicture(item);
 
+    /// <summary>The spells of the hero, for their page and for the row over his health.</summary>
+    internal ViewerPadSpells Spells => field ??= new(_pad.Scene, _client, Measure);
+
     public IReadOnlyList<IPadPage> Pages
     {
         get
@@ -143,7 +146,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
                 new PadLandMapPage(LandMap, Frame, () => _pad.Layers, Measure, () => _pad.Look),
                 new PadTownMapPage(TownMap, Frame, () => _pad.Layers, Measure, () => _pad.Look),
                 new PadSchematicsPage(_schematics, Frame, () => _pad.Layers.Held(schematics), id => _pad.Layers.SetFocus(schematics, id)),
-                new PadSpellsPage(new ViewerPadSpells(_pad.Scene, _client, Measure), Frame, () => _pad.Layers.Held(PadPages.Spells), id => _pad.Layers.SetFocus(id), _pad.Put),
+                new PadSpellsPage(Spells, Frame, () => _pad.Layers.Held(PadPages.Spells), id => _pad.Layers.SetFocus(id), _pad.Put),
             ];
         }
     }

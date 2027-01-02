@@ -15,7 +15,7 @@ public sealed class PadSlotsPageTests
         public readonly List<string> Done = [];
         public PadHoldMode Holds;
         public Action<int>? OnUse;
-        public PadSlot[] Set = [.. Enumerable.Range(1, 12).Select(i => new PadSlot("Name " + i, i + " left", Picture: "thing " + i))];
+        public PadSlot[] Set = [.. Enumerable.Range(1, 12).Select(i => new PadSlot("Name " + i, i + " left", Picture: "thing " + i) { Count = i })];
         public IReadOnlyList<PadSlot> Slots => Set;
         public bool NearShown { get; set; } = true;
         public bool EmptyShown { get; set; } = true;
@@ -76,6 +76,8 @@ public sealed class PadSlotsPageTests
     private static PadDriver RightTrigger(PadDriver pad, double left = 0) => pad.Triggers(left, 1).Wait(.05).Triggers(left, 0).Wait(.05);
     private static string Shown(IReadOnlyList<PadElement> elements) => string.Join(" | ", elements.Where(element => element.Text.Length > 0).Select(element => element.Text));
 
+    private static string Pictures(IReadOnlyList<PadElement> elements) => string.Join(" | ", elements.Where(element => element.Picture is not null).Select(element => element.Picture));
+
     [TestMethod]
     public void The_four_near_ones_lie_on_X_Y_RB_and_RT()
     {
@@ -84,7 +86,8 @@ public sealed class PadSlotsPageTests
         RightTrigger(pad);
         CollectionAssert.AreEqual(new[] { "use 1", "use 2", "use 3", "use 4" }, port.Done);
         Assert.IsEmpty(world.Done);
-        Assert.AreEqual("Name 1 | 1 left | Name 2 | 2 left | Name 3 | 3 left | Name 4 | 4 left | Six more", Shown(page.Near));
+        Assert.AreEqual(("thing 1 | thing 2 | thing 3 | thing 4", "1 | 2 | 3 | 4"), (Pictures(page.Near), Shown(page.Near)), "pictures alone, and how many there are");
+        Assert.AreEqual(PromptTrigger.Left, page.Near.Single(element => element.Id == "slots").Trigger, "the sign of LT leads to the others");
         port.NearShown = false;
         Assert.IsEmpty(page.Near);
         pad.Press(ControllerButtons.X);
@@ -101,7 +104,7 @@ public sealed class PadSlotsPageTests
         pad.Triggers(1, 0).Wait(.5);
         Assert.AreEqual(PadSlotsPage.Id, pad.Top);
         Assert.IsTrue(Shown(page.Elements()).Contains("Open while held", StringComparison.Ordinal));
-        foreach (var i in Enumerable.Range(5, 8)) Assert.IsTrue(Shown(page.Elements()).Contains("Name " + i + " |", StringComparison.Ordinal), "slot " + i);
+        foreach (var i in Enumerable.Range(5, 8)) StringAssert.Contains(Pictures(page.Elements()), "thing " + i);
         Assert.IsNull(world.Page!.Elements().FirstOrDefault(element => element.Id == "word"), "A is a slot now and no act at the target");
         pad.Press(ControllerButtons.X, ControllerButtons.Y, ControllerButtons.RB);
         RightTrigger(pad, left: 1).Press(ControllerButtons.A, ControllerButtons.B, ControllerButtons.DpadLeft, ControllerButtons.DpadRight);
@@ -172,8 +175,9 @@ public sealed class PadSlotsPageTests
         Tap(pad).Press(ControllerButtons.DpadLeft);
         CollectionAssert.AreEqual(new[] { "tell " + PadSlots.HowToFill(GlyphFamily.Xbox), "use 2", "tell " + PadSlots.NothingYet }, port.Done);
         Assert.AreEqual(1, port.ShownEmpty, "the near one alone brings the empty ones into view");
-        Assert.IsTrue(Shown(page.Near).StartsWith("Empty | slot 1 | Harm | too tired | Name 3", StringComparison.Ordinal), Shown(page.Near));
-        Assert.IsTrue(page.Near.Where(element => element.Id is "slot 1" or "slot 2" or "slot 2 name").All(element => element.Grey) && !page.Near.Any(element => element.Id.StartsWith("slot 3", StringComparison.Ordinal) && element.Grey));
+        port.Set[1] = port.Set[1] with { Picture = "harm", Count = 2 };
+        Assert.AreEqual("harm | thing 3 | thing 4", Pictures(page.Near));
+        Assert.IsTrue(page.Near.Where(element => element.Id is "slot 1" or "slot 2" or "slot 2 picture" or "slot 2 count").All(element => element.Grey) && !page.Near.Any(element => element.Id.StartsWith("slot 3", StringComparison.Ordinal) && element.Grey));
     }
 
     [TestMethod]
@@ -254,7 +258,7 @@ public sealed class PadSlotsPageTests
     }
 
     [TestMethod]
-    public void A_filled_slot_shows_its_picture_with_the_sign_on_it_and_a_grey_one_dims_it()
+    public void A_filled_slot_is_its_picture_with_the_sign_over_it_and_a_grey_one_dims_it()
     {
         foreach (var look in new[] { PadLook.Usual, new PadLook(1.25), new PadLook(1.5) }) TestLook.With(look, () =>
         {
@@ -270,10 +274,12 @@ public sealed class PadSlotsPageTests
                 foreach (var picture in pictures)
                 {
                     Assert.AreEqual(picture.Text == "thing 2", picture.Colour.A < 255, picture.Text);
-                    Assert.IsFalse(marks.Any(mark => mark.Kind == PadMarkKind.Text && PadPlate.Meet(mark.Box, picture.Box)), $"{look.Text}: no text lies on {picture.Text}");
-                    var sign = marks.Single(mark => mark.Kind == PadMarkKind.Sign && PadPlate.Meet(mark.Box, picture.Box));
-                    Assert.IsTrue(marks.Any(mark => mark.Kind == PadMarkKind.Fill && mark.Box == sign.Box), "the sign has a ground of its own");
-                    Assert.IsLessThan(.25, (sign.Box.Right - picture.Box.X) * (sign.Box.Bottom - picture.Box.Y) / (picture.Box.Width * picture.Box.Height), $"{look.Text}: most of {picture.Text} is seen");
+                    var slot = elements.Single(element => element.Picture == picture.Text).Id[..^" picture".Length];
+                    var (place, count) = (elements.Single(element => element.Id == slot).Box, marks.Single(mark => mark.Kind == PadMarkKind.Text && PadPlate.Meet(mark.Box, picture.Box)));
+                    Assert.IsTrue(count.Box.X > place.CentreX && count.Box.Y > place.CentreY - 2 && PadPicture.Holds(place, count.Box), $"{look.Text}: how many there are stands in the lower corner of {picture.Text}");
+                    var sign = marks.Single(mark => mark.Kind == PadMarkKind.Sign && PadPlate.Meet(mark.Box, place));
+                    Assert.IsTrue(Math.Abs(sign.Box.CentreX - place.CentreX) < .01 && Math.Abs(sign.Box.CentreY - place.Y) < .01, $"{look.Text}: the sign stands on the upper edge of {picture.Text}");
+                    Assert.IsLessThan(.25, Math.Max(0, sign.Box.Bottom - picture.Box.Y) / picture.Box.Height, $"{look.Text}: most of {picture.Text} is seen");
                 }
             }
         });

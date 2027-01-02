@@ -62,7 +62,7 @@ public sealed class PadHudRoundTests
     {
         using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
         session.SelectRules(RuleMode.Steamwoven);
-        PadHudFacts Read(params string[] unseen) => PadHudFacts.Read(session, new(3, BarCounterRules.GoldIcon), new(), [], who => who.Entity ?? "Hero", _ => "", sees: who => !unseen.Contains(who.Entity), picture: who => PadFaces.Of(who.Entity ?? "hero"))!;
+        PadHudFacts Read(params string[] unseen) => PadHudFacts.Read(session, new(3, BarCounterRules.GoldIcon), new(), [], who => who.Entity ?? "Hero", sees: who => !unseen.Contains(who.Entity), picture: who => PadFaces.Of(who.Entity ?? "hero"))!;
         Assert.IsEmpty(Read().Order, "no round");
         string[] others = [.. Enumerable.Range(1, 11).Select(i => "npc:" + i)];
         Assert.AreEqual(GameSessionDisposition.Changed, session.StartCombatRound(session.Version, new Field(session.QueryActor().Cell, others)).Disposition);

@@ -16,6 +16,8 @@ public sealed record PadSlot(string Name, string Note = "", PadSlotWhy? Why = nu
 {
     public static PadSlot Nothing { get; } = new(string.Empty);
     public bool Empty => Name.Length == 0;
+    /// <summary>How many there are, where that tells something: the number in the corner of its picture.</summary>
+    public int? Count { get; init; }
 }
 
 /// <summary>What <see cref="PadSlots.Of"/> asks of the running game about an entry of the hotkey bar.</summary>
@@ -78,27 +80,32 @@ public static class PadSlots
     /// <summary>The game remembers here what was chosen from the list of the spells or of the skills, and not what a slot did.</summary>
     public const string NothingYet = "Nothing was chosen from the lists of spells and skills yet.";
 
-    internal const double X = 984;
-    private const double Low = 934, Column = 282, Wide = 276, LastX = 96, LastLow = 752, Text = 22, Head = 48, Gap = 12;
+    /// <summary>Where the slots under the thumb begin.</summary>
+    internal const double X = Right - 2 * Step - Tile;
+    // A slot is its picture alone (owner, play 2.3): what stands over its upper edge is its sign.
+    private const double Right = 1824, Left = 96, Tile = 96, Step = 112, Between = 44, Drop = 14, Foot = 962, SignHigh = 40, Head = 48, Gap = 12, Text = 22;
+    // Where the places stand on the page that lays something on a button, which tells their names.
+    private const double Column = 282;
 
     /// <summary>The buttons in the order of the slots, with their places under the thumb; the first four are also those of the slots 1 to 4.</summary>
     private static readonly (ControllerButtons Button, PromptTrigger Trigger, double X, double Y)[] Thumb =
     [
-        (ControllerButtons.X, PromptTrigger.None, X, 104), (ControllerButtons.Y, PromptTrigger.None, X + Column, 28), (ControllerButtons.RB, PromptTrigger.None, X, 0), (ControllerButtons.None, PromptTrigger.Right, X + 2 * Column, 0),
-        (ControllerButtons.A, PromptTrigger.None, X + Column, 180), (ControllerButtons.B, PromptTrigger.None, X + 2 * Column, 104),
-        (ControllerButtons.DpadLeft, PromptTrigger.None, LastX, 0), (ControllerButtons.DpadRight, PromptTrigger.None, LastX + Column, 0),
+        (ControllerButtons.X, PromptTrigger.None, 0, 104), (ControllerButtons.Y, PromptTrigger.None, Column, 28), (ControllerButtons.RB, PromptTrigger.None, 0, 0), (ControllerButtons.None, PromptTrigger.Right, 2 * Column, 0),
+        (ControllerButtons.A, PromptTrigger.None, Column, 180), (ControllerButtons.B, PromptTrigger.None, 2 * Column, 104),
+        (ControllerButtons.DpadLeft, PromptTrigger.None, 0, 0), (ControllerButtons.DpadRight, PromptTrigger.None, Column, 0),
     ];
 
-    // A plate has room for two lines of the name; the lowest plates keep their lower edge in every size of the text.
-    private static double Higher(PadLook look) => Math.Ceiling(24 + PadPicture.HeightOf(2, Text * look.Text) + Text * look.Text);
-    private static double Highest(PadLook look) => Low - 2 * Higher(look) - Gap - look.Raise;
+    // The same under the thumb as pictures: the column and the row of each.
+    private static readonly (int Column, int Row)[] Spots = [(0, 1), (1, 0), (0, 0), (2, 0), (1, 1), (2, 1), (0, 0), (1, 0)];
+
+    private static double Top(PadLook look) => Foot - 2 * Tile - Between - Drop - look.Raise;
     private static (double X, double Y) At(int place, PadLook look)
     {
-        var (at, high) = (Thumb[place < Near ? place : place - Near], Higher(look));
-        return (at.X, place >= All ? Last(look) : Highest(look) + (at.Y < 104 ? at.Y : high + (at.Y == 104 ? Gap : 28 + Gap)));
+        var (column, row) = Spots[place < Near ? place : place - Near];
+        return place >= All ? (Left + column * Step, Last(look)) : (X + column * Step, Top(look) + row * (Tile + Between) + (column == 1 ? Drop : 0));
     }
-    // The last actions stand side by side, so that the right one keeps away from the hero, over the values and the companions, which grow too.
-    private static double Last(PadLook look) => LastLow - 6 * Text * (look.Text - 1) - 2 * Higher(look) - 6 - look.Raise;
+    // The last actions stand over the companions, with the way to those under them.
+    private static double Last(PadLook look) => PadHud.CompanionsTop(look) - 8 - Head - Gap - Tile;
 
     /// <summary>The action of a row for a slot, or for a last action.</summary>
     public static string IdOf(int place) => place < All ? $"slot {place + 1}" : $"last {place - All + 1}";
@@ -108,7 +115,7 @@ public static class PadSlots
         ? PadLayer.Row(IdOf(place), "Slot", at.Trigger) with { Quiet = true } : PadLayer.Row(IdOf(place), "Slot", at.Button) with { Quiet = true });
 
     /// <summary>The button of a slot, as its sign and with its place from the corner of its group: the four near ones, and the same ones with LT and two more.</summary>
-    internal static (ControllerButtons Button, PromptTrigger Trigger, double X, double Y) ThumbOf(int place) => Thumb[place < Near ? place : place - Near] is var at ? at with { X = at.X - X } : default;
+    internal static (ControllerButtons Button, PromptTrigger Trigger, double X, double Y) ThumbOf(int place) => Thumb[place < Near ? place : place - Near];
 
     /// <summary>The button of a slot in words: "X", "LT and RB".</summary>
     public static string NameOf(int place, GlyphFamily family)
@@ -142,7 +149,7 @@ public static class PadSlots
         var (elements, more) = (new List<PadElement>(), false);
         for (var place = Near; place < All; place++) more |= !port.Slots[place].Empty;
         for (var place = 0; place < Near; place++) Add(!port.Slots[place].Empty, Element(port, place));
-        Add(more, HeadElements(port, "Six more"));
+        Add(more, [new("slots", PadElementKind.Panel, Way(port)) { Trigger = PromptTrigger.Left }]);
         return elements;
 
         void Add(bool filled, IEnumerable<PadElement> parts)
@@ -157,41 +164,43 @@ public static class PadSlots
     {
         if (port.Slots.Count == 0) return [];
         var elements = Enumerable.Range(Near, WithLast - Near).SelectMany(place => Element(port, place)).Concat(HeadElements(port, head)).ToList();
-        if (port.HasNames) elements.AddRange(Plate(port, "names", LastX + Column / 2, Last(port.Look) - Higher(port.Look) - 6, ControllerButtons.DpadUp, PromptTrigger.None, "Nearby", "names", false));
-        if (port.HasCompanions) elements.AddRange(Plate(port, PadSlotsPage.Companions, LastX + Column / 2, Last(port.Look) + Higher(port.Look) + 6, ControllerButtons.DpadDown, PromptTrigger.None, "Companions", "orders", false));
+        if (port.HasNames) elements.Add(To("names", "Nearby", ControllerButtons.DpadUp, Last(port.Look) - Head - Gap - Between));
+        if (port.HasCompanions) elements.Add(To(PadSlotsPage.Companions, "Companions", ControllerButtons.DpadDown, Last(port.Look) + Tile + Gap));
         return elements;
+
+        // In the middle of the two last actions.
+        PadElement To(string id, string text, ControllerButtons button, double y)
+        {
+            var width = PadPicture.PlateWidth(text, Text, button, port.Family, port.Measure);
+            return new(id, PadElementKind.Label, new(Math.Max(Left, Left + (Step + Tile - width) / 2), y, width, Head), text, Text) { Button = button };
+        }
     }
 
-    // Over the first slot; larger, that would be close to the hero in the middle, so it stands over the last one.
+    // The sign of LT alone in the place of a slot that only LT brings, and with its words over the slots while it is pressed.
+    private static PadBox Way(IPadSlotsPort port)
+    {
+        var width = PadPicture.SignWidth(ControllerButtons.None, PromptTrigger.Left, port.Family, port.Measure) + 2 * PadPicture.Padding;
+        return new(X + 2 * Step + (Tile - width) / 2, Top(port.Look) + Tile + Between + Drop + 20, width, Head);
+    }
+
     private static IEnumerable<PadElement> HeadElements(IPadSlotsPort port, string text)
     {
-        var width = Math.Ceiling(PadPicture.PlateWidth(text, Text, PromptTrigger.Left, port.Family, port.Measure));
-        return [new("slots", PadElementKind.Label, new(port.Look.Text == 1 ? X : X + 2 * Column + Wide - width, Highest(port.Look) - 4 - Head, width, Head), text, Text) { Trigger = PromptTrigger.Left }];
+        var width = PadPicture.PlateWidth(text, Text, PromptTrigger.Left, port.Family, port.Measure);
+        return [new("slots", PadElementKind.Label, new(Math.Min(X, Right - width), Top(port.Look) - Head - 56, width, Head), text, Text) { Trigger = PromptTrigger.Left }];
     }
 
+    // The picture on its plate, a hollow where nothing lies, with how many there are in the corner and the sign over the upper edge. Why it cannot act is told when it is pressed.
     private static IEnumerable<PadElement> Element(IPadSlotsPort port, int place)
     {
-        var (slot, at) = (port.Slots[place], Thumb[place < Near ? place : place - Near]);
-        var (x, y) = At(place, port.Look);
-        var note = slot.Why?.Short ?? (slot.Empty ? place < All ? $"slot {place + 1}" : string.Empty : slot.Note);
-        return Plate(port, IdOf(place), x, y, at.Button, at.Trigger, slot.Empty ? place < All ? "Empty" : "Nothing yet" : slot.Name, note, slot.Empty || slot.Why is not null, slot.Picture);
-    }
-
-    // The picture at the left with the sign on it, or the sign alone (null: nothing lies there that has a picture), the name over the note.
-    private static IEnumerable<PadElement> Plate(IPadSlotsPort port, string id, double x, double y, ControllerButtons button, PromptTrigger trigger, string name, string note, bool grey, string? picture = null)
-    {
-        var (high, size) = (Higher(port.Look), Text * port.Look.Text);
-        var from = picture is null ? 6 + PadPicture.SignWidth(button, trigger, port.Family, port.Measure) + 8 : PadPicture.SlotText;
-        // The whole plate is the button for a finger.
-        var tap = new PadTap(Button: button, Trigger: trigger);
-        yield return new(id, PadElementKind.Panel, new(x, y, Wide, high)) { Grey = grey, Tap = tap };
-        yield return new(id + " sign", PadElementKind.Label, picture is null ? new(x + 6, y, from - 14, high) : new(x, y, from, high)) { Button = button, Trigger = trigger, Grey = grey, Tap = tap, Picture = picture, SignOnPicture = picture is not null };
-        // The name in one line or two and the note under it stand in the middle as one text.
-        var wide = Wide - from - 6;
-        var (lines, alone) = (PadPicture.Lines(name, wide, Text, false, 2, port.Measure).Count, note.Length == 0);
-        var top = y + (high - PadPicture.HeightOf(alone ? lines : lines + 1, size)) / 2;
-        yield return new(id + " name", PadElementKind.Label, new(x + from, top - PadPicture.Margin - .25, wide, PadPicture.HeightOf(lines, size) + 2 * PadPicture.Margin + .5), name, Text) { Grey = grey, Tap = tap };
-        if (!alone) yield return new(id + " note", PadElementKind.Label, new(x + from, top + lines * size * PadPicture.LinePitch - 3, wide, size + 6), note, Text) { Ink = PadPicture.Dim, Grey = grey, Tap = tap };
+        var (slot, at, (x, y)) = (port.Slots[place], Thumb[place < Near ? place : place - Near], At(place, port.Look));
+        var (id, grey, box) = (IdOf(place), slot.Empty || slot.Why is not null, new PadBox(x, y, Tile, Tile));
+        // The whole slot is the button for a finger.
+        var tap = new PadTap(Button: at.Button, Trigger: at.Trigger);
+        yield return new(id, PadElementKind.Panel, box) { Grey = grey, Tap = tap };
+        if (slot.Picture.Length > 0) yield return new(id + " picture", PadElementKind.Thing, new(x + 10, y + 12, Tile - 20, Tile - 20)) { Picture = slot.Picture, Grey = grey, Tap = tap, OnPlate = true };
+        if (slot.Count is { } count) yield return new(id + " count", PadElementKind.Thing, box, count.ToString(System.Globalization.CultureInfo.InvariantCulture), Text) { Grey = grey, Tap = tap, OnPlate = true };
+        var wide = PadPicture.SignWidth(at.Button, at.Trigger, port.Family, port.Measure);
+        yield return new(id + " sign", PadElementKind.Label, new(x + (Tile - wide) / 2, y - SignHigh / 2, wide, SignHigh)) { Button = at.Button, Trigger = at.Trigger, Grey = grey, Tap = tap };
     }
 
     private static readonly PadSlotWhy Dead = new("dead", "The hero is dead."), Unconscious = new("unconscious", "The hero is unconscious."), NotYourTurn = new("not your turn", "Another one has the turn."),
@@ -219,7 +228,7 @@ public static class PadSlots
             default:
                 var action = game.ItemAction(entry.Item!);
                 why ??= action is null or HotkeyItemAction.Nothing ? NoUse : action switch { HotkeyItemAction.Use => !game.HasPoints(TurnBasedRules.UseItemCost), HotkeyItemAction.Hold => !game.HasPoints(game.ThrowCost), _ => false } ? FewPoints : null;
-                return new(game.ItemName(entry.Item!), action == HotkeyItemAction.Wear && count is null or 1 ? "to wear" : $"{count ?? 1} left", why, picture);
+                return new(game.ItemName(entry.Item!), action == HotkeyItemAction.Wear && count is null or 1 ? "to wear" : $"{count ?? 1} left", why, picture) { Count = action == HotkeyItemAction.Wear && count is null or 1 ? null : count ?? 1 };
         }
     }
 }

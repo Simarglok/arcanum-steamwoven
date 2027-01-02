@@ -242,14 +242,13 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     BodyFigure? IViewerPadFacesPort.StandingOf(SessionCombatant who) => ViewerPadFaces.Standing(who.Entity is { } npc && _readyArea is { } area && BodyVisualOf(area, npc) is { } visual ? BodyMovesOf(area, visual).Stand : null);
     AreaObjectKey? IViewerPadFacesPort.KeyOf(SessionCombatant who) => who.Entity is { } npc ? KnownObjects()?.Critter(npc)?.Key : null;
     string IViewerPadHudPort.CombatantName(SessionCombatant who) => ParticipantName(who);
-    string IViewerPadHudPort.SpellName(int spell) { AdoptSpellData(); return AreaSpellsPage.SpellName(_spellData?.Data, spell); }
 
     // Where the running press goes when no pointer makes it.
     private ViewerPressAim? _pressAim;
     private CellCoord? PressedCell(Vector2 screen) => _pressAim is { } aim ? aim.Cell
         : _canvas is { } canvas && canvas.GetGlobalTransformWithCanvas().AffineInverse() * screen is var chart ? AreaCellPicking.Pick(new(chart.X, chart.Y)) : null;
     void IViewerPadChoicePort.PressAim(ViewerPressAim aim) { _pressAim = aim; try { WorldRouteClick(default); } finally { _pressAim = null; } }
-    string IViewerPadChoicePort.SpellName(int spell) => ((IViewerPadHudPort)this).SpellName(spell);
+    string IViewerPadChoicePort.SpellName(int spell) { AdoptSpellData(); return AreaSpellsPage.SpellName(_spellData?.Data, spell); }
     void IViewerPadChoicePort.CancelTargetModes(string why) => CancelTargetModes(why);
     bool IViewerPadChoicePort.AnyWindowOpen => AnyWindowOpen;
     bool IViewerPadChoicePort.CastPlays => CastPlays;

@@ -25,7 +25,6 @@ internal interface IViewerPadHudPort : IViewerPadFacesPort
     BarCounter3 HeroCounter(GameSessionOwner session);
     IReadOnlyList<PadHudCompanion> HudCompanions(GameSessionOwner session);
     string CombatantName(SessionCombatant who);
-    string SpellName(int spell);
     /// <summary>The order the clock of the strips writes its date in.</summary>
     AreaClockDateOrder DateOrder { get; }
     AreaMessageLog MessageLog { get; }
@@ -55,7 +54,7 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
     // The game the pictures of the fighters were made in.
     private ObjectMark? _pictured;
     private double _seconds, _asideUntil = double.NegativeInfinity;
-    private (object? Session, long Revision, long Minute, int Lights, IReadOnlyList<string> Messages, long Asked, Vector2 View, IReadOnlyList<PadElement> Slots, GlyphFamily Family, PadLook Look, int Parts, string Told, PadTurnLamps? Lamps, FightMarksChoice Marks)? _stamp;
+    private (object? Session, long Revision, long Minute, int Lights, IReadOnlyList<string> Messages, long Asked, Vector2 View, IReadOnlyList<PadElement> Slots, GlyphFamily Family, PadLook Look, int Parts, string Told, PadTurnLamps? Lamps, FightMarksChoice Marks, PadActiveSpells? Active, bool Leads)? _stamp;
 
     // The game whose strip is lit.
     private object? _lit;
@@ -111,8 +110,9 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
     /// <param name="look">The size of the text the player chose.</param>
     /// <param name="slots">The slots that stand in view, the same list as long as nothing changed.</param>
     /// <param name="fading">How strongly the empty ones of them are drawn.</param>
+    /// <param name="active">The spells that are kept up, and <paramref name="leads"/>: the D-pad held leads to them.</param>
     /// <param name="lamps">The points of the turn that runs, with what is chosen; null outside a round.</param>
-    public void Sync(bool plays, PadStack layers, double seconds, float opacity, string? notice, IReadOnlyList<PadElement> slots, double fading, GlyphFamily family, PadLook look, PadTurnLamps? lamps)
+    public void Sync(bool plays, PadStack layers, double seconds, float opacity, string? notice, IReadOnlyList<PadElement> slots, double fading, GlyphFamily family, PadLook look, PadTurnLamps? lamps, PadActiveSpells? active, bool leads)
     {
         _seconds = seconds;
         if (!plays) _asideUntil = double.NegativeInfinity;
@@ -126,7 +126,7 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
         if (!Stands || scene.Session is not { } session) { Canvas?.Clear(); _round.Clear(); _stamp = null; return; }
         if (Canvas is null) client.AddLayer(Canvas = new("PadHud", Number) { Picture = Picture, Parts = Parts });
         var marks = Marks();
-        var stamp = (ObjectMark.Of(session), session.Version.Revision, session.QueryClockSnapshot().GameTimestampMs / 60_000, client.BarLights.LitMask, _messages.Shown, (long)(seconds / AskAgain), client.ViewSize, slots, family, look, Parts?.Count ?? 0, string.Join('|', Canvas.Strip?.Run.Tells ?? []), lamps, marks);
+        var stamp = (ObjectMark.Of(session), session.Version.Revision, session.QueryClockSnapshot().GameTimestampMs / 60_000, client.BarLights.LitMask, _messages.Shown, (long)(seconds / AskAgain), client.ViewSize, slots, family, look, Parts?.Count ?? 0, string.Join('|', Canvas.Strip?.Run.Tells ?? []), lamps, marks, active, leads);
         Faces?.Step(seconds, PadPicture.Place(client.ViewSize.X, client.ViewSize.Y).Scale);
         var changed = _stamp != stamp;
         if (changed || _round.Moves)
@@ -134,8 +134,8 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
             _stamp = stamp;
             var told = Canvas.Strip?.Run.Tells ?? [];
             // While only an accent runs the facts are those of its first frame.
-            if (changed) _facts = PadHudFacts.Read(session, client.HeroCounter(session), client.BarLights, client.HudCompanions(session), client.CombatantName, client.SpellName, client.DateOrder, Sees, ViewerPadFaces.NameOf) is { } read
-                ? read with { Tells = told, Takes = lamps?.Takes ?? 0, Cue = lamps?.Cue ?? 0, Way = lamps?.Way ?? 0, Act = lamps?.Act, Most = lamps?.Most ?? 0 } : null;
+            if (changed) _facts = PadHudFacts.Read(session, client.HeroCounter(session), client.BarLights, client.HudCompanions(session), client.CombatantName, client.DateOrder, Sees, ViewerPadFaces.NameOf) is { } read
+                ? read with { Active = active, LeadsToActive = leads, Tells = told, Takes = lamps?.Takes ?? 0, Cue = lamps?.Cue ?? 0, Way = lamps?.Way ?? 0, Act = lamps?.Act, Most = lamps?.Most ?? 0 } : null;
             if (changed && _facts is not null && FactsForSelfTest is { } other) _facts = other(_facts);
             var facts = _facts;
             // The pictures of the last fight go before those of this one are made.
@@ -147,7 +147,7 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
             // What burns of the strip is drawn by its light, which moves.
             Canvas.ShowHud(measure =>
             {
-                Elements = [.. Values = facts is null ? [] : PadHud.Elements(facts, _messages.Shown, measure, look, round), .. slots];
+                Elements = [.. Values = facts is null ? [] : PadHud.Elements(facts, _messages.Shown, measure, look, round, family), .. slots];
                 return Canvas.LightsStrip ? [.. Elements.Select(element => element.Role is "strip.lamp" or "strip.line" ? element with { Part = 0 } : element)] : Elements;
             }, family, look);
             Canvas.LightStrip(Values, session.QueryHeroExperience(), _lit != stamp.Item1);

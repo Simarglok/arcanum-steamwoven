@@ -21,8 +21,8 @@ public sealed record SpellUpkeepForecast(IReadOnlyList<SpellUpkeep> Spells, doub
 
 public sealed partial class SessionSpellCaster
 {
-    /// <summary>A fatigue that pays for a whole hour of play is told as one that lasts.</summary>
-    public static readonly TimeSpan UpkeepLooksAhead = TimeSpan.FromHours(1);
+    /// <summary>A fatigue that pays for so much play is told as one that lasts.</summary>
+    public static readonly TimeSpan UpkeepLooksAhead = TimeSpan.FromMinutes(10);
 
     // Game time runs eight times as fast as the play (SpellRunRules.MaintainTime), and an event of the queue has its deadline in it.
     private const double GameMsASecond = 8000;

@@ -22,7 +22,7 @@ public sealed class PadHudTests
     internal static PadHudFacts Full => Calm with
     {
         Life = new(9, 60, 3, 50, 35), Fate = new(100, 0b101), Prowls = true, Fights = true, Points = 14, News = ["level up", "logbook", "bag", "map"],
-        Spells = ["Shield of Protection", "Agility of Fire", "Invisibility", "Familiar", "Hasten"],
+        Active = new(5, [.. new[] { "Shield of Protection", "Agility of Fire", "Invisibility", "Familiar", "Hasten" }.Select((name, i) => new PadActiveSpell(i, i, name, "spell " + i, 2, 10))], 60, 120) { Pulse = 1 }, LeadsToActive = true,
         Companions = [.. Enumerable.Range(0, 10).Select(i => new PadHudCompanion("Magnus Shale", new(i * 12, 120, 60, 80, i % 2)))],
     };
 
@@ -41,7 +41,7 @@ public sealed class PadHudTests
         using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
         var lights = new AreaBarLights();
         lights.Light(AreaLightSlot.Logbook, true, windowOpen: false);
-        PadHudFacts? Read() => PadHudFacts.Read(session, new(3, BarCounterRules.GoldIcon), lights, [], who => who.IsHero ? "hero" : who.Entity!, number => "spell " + number);
+        PadHudFacts? Read() => PadHudFacts.Read(session, new(3, BarCounterRules.GoldIcon), lights, [], who => who.IsHero ? "hero" : who.Entity!);
         var (facts, life) = (Read()!, AreaLife.From(session.QueryHeroLife()!));
         Assert.AreEqual(life, facts.Life);
         Assert.AreEqual(session.QueryClockSnapshot().GameTimestampMs, facts.GameMs);
@@ -49,7 +49,7 @@ public sealed class PadHudTests
         CollectionAssert.AreEqual(new[] { "logbook" }, facts.News.ToArray());
         Assert.IsFalse(facts.Prowls || facts.Fights);
         Assert.IsNull(facts.Points);
-        Assert.IsEmpty(facts.Spells);
+        Assert.IsNull(facts.Active);
         Assert.AreNotEqual(GameSessionDisposition.Rejected, session.ToggleHeroConcealment(session.Version).Disposition);
         Assert.IsTrue(Read()!.Prowls);
     }
@@ -64,7 +64,7 @@ public sealed class PadHudTests
         var facts = Full with { Order = [.. Enumerable.Range(0, 4).Select(i => new PadFightTurn(i % 2 == 0 ? "Magnus Shale" : "Wolf"))], OrderMore = 3 };
         var elements = Elements(facts, "A long message that has more than one line of the place the messages have over the world.");
         var order = elements.Where(element => element.Id.StartsWith("order", StringComparison.Ordinal) && element.Kind == PadElementKind.Panel).ToArray();
-        Assert.AreEqual((5, "order 1 name", "+3"), (order.Length, elements.Single(element => element.Marked).Id, elements.Single(element => element.Id == "order more number").Text));
+        Assert.AreEqual((5, "order 1 name", "+3"), (order.Length, elements.Single(element => element is { Marked: true, Kind: PadElementKind.Label }).Id, elements.Single(element => element.Id == "order more number").Text));
         Assert.IsFalse(order.Any(one => elements.Any(other => other != one && !PadPicture.Holds(one.Box, other.Box) && Meet(one.Box, other.Box))), "beside everything else, and not over one another");
         Assert.IsTrue(Elements(Calm with { Order = [new("Magnus Shale")] }).Single(element => element.Text == "Magnus Shale") is { Marked: true } name && name.Box.Width > Measure("Magnus Shale", name.TextSize, true), "a name is whole where there is room, also in the heavy letters of the one who acts");
         Assert.IsFalse(Elements(Calm).Any(element => element.Id.StartsWith("order", StringComparison.Ordinal)));
@@ -92,7 +92,7 @@ public sealed class PadHudTests
         using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
         var snapshot = session.QueryClockSnapshot();
         foreach (var order in Enum.GetValues<AreaClockDateOrder>())
-            Assert.AreEqual(AreaClockText.Date(snapshot.GameTimestampMs, snapshot.ProfileBinding.StartYear, order), PadHudFacts.Read(session, new(0, null), new(), [], _ => "", _ => "", order)!.Date);
+            Assert.AreEqual(AreaClockText.Date(snapshot.GameTimestampMs, snapshot.ProfileBinding.StartYear, order), PadHudFacts.Read(session, new(0, null), new(), [], _ => "", order)!.Date);
         var facts = Calm with { Date = "12/30/1885", Fate = new(100, 0b101), GameMs = 23 * Hour, Order = [.. Enumerable.Range(0, 4).Select(_ => new PadFightTurn("Magnus Shale"))], OrderMore = 3 };
         var elements = Elements(facts);
         var clock = elements.Single(element => element.Id == "clock");
@@ -123,7 +123,7 @@ public sealed class PadHudTests
     public void What_holds_now_stands_as_a_sign()
     {
         var text = Texts(Full);
-        foreach (var part in new[] { "Combat", "Prowling", "New: level up, logbook, bag, map", "Kept up: Invisibility", "Fate 100, 2 armed", "Your turn", "14 left" }) StringAssert.Contains(text, part);
+        foreach (var part in new[] { "Combat", "Prowling", "New: level up, logbook, bag, map", PadActiveRow.Hold, "\u221260 a minute", "Fate 100, 2 armed", "Your turn", "14 left" }) StringAssert.Contains(text, part);
         StringAssert.Contains(Texts(Calm with { Acting = "Virgil" }), "Virgil acts");
         StringAssert.Contains(Texts(Calm with { Points = 1 }), "1 left");
         StringAssert.Contains(Texts(Calm with { Points = 8, Takes = 5, Way = 3, Act = "Strike" }), "Move 3   Strike 2 3 points left");
@@ -202,7 +202,7 @@ public sealed class PadHudTests
         (int, double) Gains(int amount)
         {
             if (amount > 0) Assert.AreEqual(GameSessionDisposition.Changed, session.AwardHeroExperience(session.Version, amount).Disposition);
-            return Way(PadHudFacts.Read(session, new(0, null), new(), [], _ => "", _ => "")!.Progress);
+            return Way(PadHudFacts.Read(session, new(0, null), new(), [], _ => "")!.Progress);
         }
         Assert.AreEqual((0, 0d), Gains(0));
         Assert.AreEqual((5, .5), Gains(500));
@@ -228,7 +228,7 @@ public sealed class PadHudTests
             var elements = Elements(facts, message, "You have gained a level.", "Short.");
             Assert.IsEmpty(PadLayerCheck.Faults(new TestPage(new PadLayer(PadLayer.World), [.. elements])));
             Assert.IsTrue(elements.All(element => element.Box is { X: >= 96, Y: >= 54, Right: <= 1824, Bottom: <= 1026 }), "inside the edge of a television");
-            var middle = new PadBox(600, 180, 750, 560);
+            var middle = new PadBox(600, 180, 750, 490);
             Assert.IsFalse(elements.Any(element => Meet(element.Box, middle)), "over the middle");
             // The ten slots, the points of a turn and the order of the turns come later.
             Assert.IsFalse(elements.Any(element => Meet(element.Box, new(1140, 718, 684, 308)) || Meet(element.Box, new(582, 118, 760, 60))), "in a place that is kept free");
