@@ -54,8 +54,6 @@ public static class PadPicture
     private static int NoticeLines(PadLook look) => look.Text > 1 ? 4 : 2;
     /// <summary>The free space beside the text of an entry or a plate.</summary>
     public const double Padding = 18;
-    /// <summary>How far the tail of a plate reaches down.</summary>
-    public const double Tail = 26;
 
     public static readonly PadColour Page = new(0x26, 0x26, 0x26), Plate = new(0x20, 0x20, 0x20), Border = new(0x6a, 0x6a, 0x6a), Light = new(0xf2, 0xf2, 0xf2), Dark = new(0x11, 0x11, 0x11),
         White = new(255, 255, 255), Faint = new(255, 255, 255, 70), Dimmed = new(255, 255, 255, 96), Ground = new(0x1b, 0x1b, 0x1b), Line = new(0x44, 0x44, 0x44),
@@ -240,12 +238,11 @@ public static class PadPicture
             // What cannot act now is told by its dashes as well as by its grey.
             marks.Add(new(element.Grey ? PadMarkKind.Dashes : PadMarkKind.Frame, box, on ? element.Grey ? OffDark : Light : focus || element.Marked ? Light : Border, 2));
         }
-        // It begins inside the lower border, so the plate and its tail are one shape.
-        if (element.Tail is { } tail) marks.Add(new(PadMarkKind.Tail, new(tail - 22, box.Bottom - 2, 44, Tail), Plate));
         if (on && !dressed) marks.Add(new(PadMarkKind.Frame, Around(box, outside), Light, FocusLine));
         if (!HasText(element) && !HasSign(element) && element.Picture is null) return;
         var (ink, second) = kit is not null ? PadDress.Inks(kit, element, on) : on ? element.Grey ? (OffDark, OffDark) : (Dark, Dark) : element.Grey ? (Off, Off) : (element.Ink ?? Light, element.Ink ?? Dim);
-        var edge = on && !element.Grey ? kit?.Edge : null;
+        // Only the bright plate of the focus is metal; what has a role stands on a dark ground.
+        var edge = on && !element.Grey && element.Role is null ? kit?.Edge : null;
         var (left, right) = Room(element, plated, family, measure);
         if (element.SignOnPicture) SlotHead(marks, element, on, ink, family, measure, kit);
         else if (HasSign(element)) marks.Add(PadDress.Sign(marks, kit, Sign(Label(element, family), Side(element, plated) + box.X, box.CentreY, ink, measure, element.Larger).Mark, element.Grey));

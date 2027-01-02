@@ -184,7 +184,10 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     void IViewerPadMenuHost.LightMenuFocus() { if (MainMenuOpen) _mainMenuPanel?.LightFocus(); }
 
     AreaConversationPanel? IViewerPadPort.Talk => _conversationPanel;
-    Vector2? IViewerPadPort.TalkSpeaker => DialogBubbleOwner() is { } speaker && TextAnchor(speaker) is { } at ? at - new Vector2(0, TextBubbleRules.OverHead * AreaGameBarPanel.ScreenScale(GetViewport().GetVisibleRect().Size)) : null;
+    string? IViewerPadPort.TalkName => _conversationSpeaker?.Row is not { } row ? null
+        : (HoverIndex() is { } index && index.Contains(row.Key) ? index.Name(row.Key) : AreaHoverIndex.Text(row, _hoverNames?.Catalog, AreaHoverIndex.RecognitionFrom(row, entity => _areaSession?.QueryReactionRecord(entity)))) is { } name && !name.StartsWith('[') ? name : null;
+    (Vector2 Speaker, Vector2? Hero)? IViewerPadPort.TalkHeads => DialogBubbleOwner() is { } speaker && TextAnchor(speaker) is { } at ? (at - OverHead, TextAnchor(HeroFloater) - OverHead) : null;
+    private Vector2 OverHead => new(0, TextBubbleRules.OverHead * AreaGameBarPanel.ScreenScale(GetViewport().GetVisibleRect().Size));
     (Vector2 Hero, Vector2 Speaker)? IViewerPadPort.TalkFeet => DialogBubbleOwner() is { } speaker && TextAnchor(speaker) is { } at && TextAnchor(HeroFloater) is { } hero ? (hero, at) : null;
     double IViewerPadPort.WorldLift { get => _camera?.Lift ?? 0; set => _camera?.SetLift(value); }
     double IViewerPadPort.WorldLiftRoom => _camera?.LiftRoom(WorldViewport) ?? 0;
