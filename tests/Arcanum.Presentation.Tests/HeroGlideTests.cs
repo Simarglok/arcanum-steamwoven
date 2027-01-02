@@ -223,6 +223,43 @@ public sealed class HeroGlideTests
         Assert.AreEqual(Middle(new(30, 30)), actor.FootAnchor);
     }
 
+    // The hosts run a trap, a tile's script, a jump point and another sector's entry when the step begins (Charged names each begin), so such a step is never given up and begun again.
+    [TestMethod]
+    public void AStepThatHasRunSomethingIsFinished()
+    {
+        foreach (var degrees in new[] { 0d, 27, 90, 200 })
+        {
+            using var hand = Start(60, degrees);
+            hand.Acts = cell => cell != new CellCoord(32, 32);
+            for (var i = 0; i < 360; i++)
+            {
+                hand.Push(i % 60 < 7 + i / 60 ? 1 : 0);
+                if (i % 60 == 59) Assert.AreEqual(MovementPhase.Settled, hand.Grid.State.Phase);
+            }
+            Assert.IsTrue(hand.Charged.Count >= 3, $"{degrees}: {hand.Charged.Count}");
+            CollectionAssert.AllItemsAreUnique(hand.Charged, "no cell is entered twice");
+            CollectionAssert.AreEqual(hand.Charged.Select(step => step.To).ToArray(), hand.Entered, "each step that began was entered");
+        }
+        // Without anything to run a tap before the half leaves him on his cell, and the next one begins the step anew.
+        using var free = Start(60, 90);
+        for (var i = 0; i < 120; i++) free.Push(i % 60 < 9 ? 1 : 0);
+        Assert.IsTrue(free.Charged.Count > free.Entered.Count, $"{free.Charged.Count} {free.Entered.Count}");
+    }
+
+    [TestMethod]
+    public void TheKeyboardWalksHimToTheMiddleAsBefore()
+    {
+        using var keys = Start(60, 20); using var off = Start(60, 20);
+        (keys.Keyboard, off.Keyboard, off.Glides) = (true, true, false);
+        for (var i = 0; i < 300; i++)
+        {
+            var push = i % 50 < 12 ? 1 : 0;
+            keys.Push(push); off.Push(push);
+            Assert.AreEqual((off.Grid.State.CommittedCell, off.Grid.State.Phase, off.Actor.FootAnchor), (keys.Grid.State.CommittedCell, keys.Grid.State.Phase, keys.Actor.FootAnchor), $"frame {i}");
+        }
+        Assert.IsTrue(keys.Entered.Count >= 3);
+    }
+
     [TestMethod]
     public void WithTheOptionOffNothingChanges()
     {

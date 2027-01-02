@@ -63,6 +63,9 @@ public sealed class StickPaceTests
         /// <summary>The option of the body that glides; he fights; the body's place in points of the screen and the time, frame by frame.</summary>
         public bool Glides { get; set; }
         public bool Fights { get; set; }
+        /// <summary>The keyboard walks him, not the stick; and the cells whose entry runs something when the step begins.</summary>
+        public bool Keyboard { get; set; }
+        public Func<CellCoord, bool>? Acts { get; set; }
         public List<(Vec2 At, double Ms)> Bodies { get; } = [];
         public static double Tilt(double push) => Vec2.CircularDeadzone(new(push, 0), Deadzone).Length;
 
@@ -84,7 +87,7 @@ public sealed class StickPaceTests
             if (answer.Action == HeroInputRules.HeldStickAction.Release)
             {
                 Live.Requests.Apply(new ReleaseWalkRequest());
-                if (Glides && !Fights) Actor.StopHere();
+                if (Glides && !Fights) Actor.StopHere((from, to) => Acts?.Invoke(to) == true);
             }
             else if (answer.Target is { } target) Live.Requests.Apply(new WalkRequest(target, Ctrl: false, Held: true, Runs: runs));
             return Spend();
@@ -93,7 +96,7 @@ public sealed class StickPaceTests
         public Shot Spend()
         {
             Live.Frame(_frame, _rate);
-            if (Actor.GlideFrame(Actor.Glide.LedBy(Glides, Fights, false, Live.StickHeld, Live.Runs.WalkRun is not null), _walk.Course, SimulationTime.At(_frame, _rate))) Live.Adapter.StepPaced(true);
+            if (Actor.GlideFrame(Actor.Glide.LedBy(Glides, Fights, false, Live.StickHeld && !Keyboard, Live.Runs.WalkRun is not null), _walk.Course, SimulationTime.At(_frame, _rate))) Live.Adapter.StepPaced(true);
             Bodies.Add((Actor.FootAnchor, Ms));
             var state = Grid.State;
             var at = DiagnosticGridActor.RenderState(state);

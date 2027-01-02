@@ -148,12 +148,13 @@ public sealed class DiagnosticGridActor
     /// <summary>Where the body stands off the middle of <paramref name="cell"/>, in points of the screen.</summary>
     public Vec2 BodyFrom(CellCoord cell) => Session is AreaGridSession { State: var state } ? At(state) + Glide.Offset - DiagnosticActorMotion.Project(new(cell.X, cell.Y)) : default;
 
-    /// <summary>The AREA actor's step under way ends where it is (<see cref="AreaGridSession.StopHere"/>); the body stays where it is drawn and faces as it went. Null when nothing was under way.</summary>
-    public GridAdvance? StopHere()
+    /// <summary>The AREA actor's step under way ends where it is (<see cref="AreaGridSession.StopHere"/>); the body stays where it is drawn and faces as it went. Null when the gamepad's stick did not lead him, when nothing was under way
+    /// and when the step is finished.</summary>
+    public GridAdvance? StopHere(Func<CellCoord, CellCoord, bool> acts)
     {
-        if (Session is not AreaGridSession area) return null;
+        if (!Glide.LeftByStick || Session is not AreaGridSession area) return null;
         var (before, facing) = (At(area.State), StandingFacing);
-        if (area.StopHere() is not { } stopped) return null;
+        if (area.StopHere(acts) is not { } stopped) return null;
         Glide.Shift(At(area.State) - before);
         TurnInPlace(facing);
         _timeline = Timeline(ActorDiagnosticAction.Idle);
@@ -165,7 +166,7 @@ public sealed class DiagnosticGridActor
     {
         if (Glide.Offset == default || Session is not AreaGridSession { State: var state }) return placement;
         var (x, y) = DiagnosticActorMotion.PixelOffsets(new(Seconds(state.Anchor.U), Seconds(state.Anchor.V)), state.CommittedCell.X, state.CommittedCell.Y);
-        return placement with { InstanceOffsetX = x + Rest.X, InstanceOffsetY = y + Rest.Y };
+        return placement with { MapX = state.CommittedCell.X, MapY = state.CommittedCell.Y, InstanceOffsetX = x + Rest.X, InstanceOffsetY = y + Rest.Y };
     }
 
     // WO3: a step in another direction than the walk's last one starts from the tile's centre. The walk's end is the end node of its run (AreaHeroRunsHost), since the grid can settle between two steps of a walk.

@@ -254,8 +254,9 @@ gamepad interface, outside combat mode and a round, the same in both rule modes;
 
 - **One source.** `DiagnosticGridActor` adds the offset to its three readers of the picture: `Placement` (body, shadow, ring, hover and click test, light, sorting), `DrawnOffset` (texts over the head) and `FootAnchor` (camera). The rules read the
   cell: reach, sight, doors, traps, points, scripts. The light a check reads leaves the offset out (`WithoutGlide`), and the save holds the cell only, so after a load he stands in the middle.
-- **Let go** the step ends at once (`AreaGridSession.StopHere`): on the cell he leaves before the half of the way, on the one he enters from there on, whose entry (trap, script) is done. The body runs out within 120 ms, 14 points at most, and
-  stays inside that tile. Ice asks as on arrival; the jump through a window is finished.
+- **Let go** the step ends at once (`AreaGridSession.StopHere`): on the cell he leaves before the half of the way, on the one he enters from there on. A step onto a tile with a trap, a script or a jump point, or into
+  another sector, is finished: those run when a step begins, so one given up would run them again. The body runs out within 120 ms, 14 points at most, and
+  stays inside that tile. Ice asks as on arrival; the jump through a window is finished too. The keyboard walks him to the middle of a tile as before.
 - **The next push** goes on from there: the part of the way that lies behind him already is taken off the step's time (`GoAhead`), the rest is made up for while he walks, never by a way back.
 - **Under way** the body follows the stick's line, not the middles of the tiles: with a steady stick and "Any, gliding" it has no turn at all, with one that is turned at most 22 degrees in a sixtieth of a second. Along the line it still goes faster and
   slower, up to 2 times, because a step to the side covers 80 points in the time of 40 up or down.

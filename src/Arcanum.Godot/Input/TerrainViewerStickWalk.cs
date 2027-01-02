@@ -28,6 +28,9 @@ public partial class TerrainViewerApp
     // Another act of his than a walk, a turn or the waiting of a standing body, or a talk.
     private bool HeroActs(AreaHeroRunsHost? host) => ConversationOpen || HeroLyingDown || _spellGoal is not null || host is { HasMainRun: true, WalkRun: null, TurnRun: null, FidgetRun: null };
 
+    private bool EntryRuns(AreaGridSession grid, CellCoord from, CellCoord to) => AreaTrapsNow()?.StepEndsWalk(WorldCellOf(grid, to)) == true
+        || _mapTransfers is { } maps && (grid.Chart.ToWorld(from), grid.Chart.ToWorld(to)) is var (left, entered) && (maps.EntryActs(left, entered) || AreaMapTransfers.CrossesSector(left, entered));
+
     /// <summary>One frame of the drawn body, after the grid's advance (<see cref="HeroGlide"/>).</summary>
     private void GlideHero()
     {
@@ -67,7 +70,7 @@ public partial class TerrainViewerApp
             var released = HeroRequests.Apply(new ReleaseWalkRequest());
             GD.Print($"ARC-DEV-147 stick released held walk={released.Outcome}");
             // With the option on he stops in the step, on the cell that counts, and not at its end.
-            if (_pad.Glides && !HeroInCombatMode && !HeroActs(host) && host?.WalkRun is null && _worldActor.StopHere() is { } stopped) PublishWorldAdvance(grid, stopped);
+            if (_pad.Glides && !HeroInCombatMode && !HeroActs(host) && host?.WalkRun is null && _worldActor.StopHere((from, to) => EntryRuns(grid, from, to)) is { } stopped) PublishWorldAdvance(grid, stopped);
             return;
         }
         // The stick takes over at once: what the hero was walking to or doing is replaced, as a click replaces it, and a mouse button still down repeats its press no more. Only the use of the door he is pushed at goes on.

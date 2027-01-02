@@ -54,6 +54,9 @@ public sealed class HeroGlide
     /// <summary>Nothing to do as long as no stick leads him: the body stands or walks where the grid has him.</summary>
     public bool Idle => Offset == default && !_led && _slide is null;
 
+    /// <summary>The gamepad's stick led him, and nothing else has moved him or kept him busy since.</summary>
+    public bool LeftByStick => _left;
+
     /// <summary>The body is led and has not moved since it stood.</summary>
     public bool AboutToStart { get; private set; }
 

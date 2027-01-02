@@ -241,12 +241,13 @@ public sealed class AreaGridSession : IGridSession
     }
 
     /// <summary>
-    /// The step under way ends here and now: the actor is settled on the cell that counts, the one it leaves before the half of the way and the one it enters from there on. What its entry did is done; its centre asks as on arrival
-    /// whether the actor slips. Null, and nothing changes: no step under way, or a window jump, which is finished.
+    /// The step under way ends here and now: the actor is settled on the cell that counts, the one it leaves before the half of the way and the one it enters from there on; its centre asks as on arrival
+    /// whether the actor slips. Null, and nothing changes: no step under way, or one that is finished: a window jump, and before the half of the way a step onto a cell where its begin has already run something.
     /// </summary>
-    public GridAdvance? StopHere()
+    /// <param name="acts">Whether the entry of the second cell from the first runs something (a trap, a script, a jump point, another sector): the hosts run it when the step begins, so a step given up would run it again.</param>
+    public GridAdvance? StopHere(Func<CellCoord, CellCoord, bool>? acts = null)
     {
-        if (State.Phase == MovementPhase.Settled || Jumping) return null;
+        if (State.Phase == MovementPhase.Settled || Jumping || State is { Phase: MovementPhase.OutboundBeforeEntry, Segment: { } step } && acts?.Invoke(step.From, step.To) == true) return null;
         var (cell, arriving) = (State.CommittedCell, _arriving);
         if (!Relocate(cell)) return null;
         var slipped = arriving == cell && Slips?.Invoke(cell) == true;
