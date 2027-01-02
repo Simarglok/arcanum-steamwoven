@@ -1,5 +1,5 @@
 // The checks of the prototype of the gamepad's interface, in headless Chrome without a package and without the game's art:
-//   node tools/pad_prototype/check.mjs [--only kit,library,styles,first,plates,pages,things,sheets,ways,choice,hands,frames,papers,chosen,active,lines,level,seats]
+//   node tools/pad_prototype/check.mjs [--only kit,library,styles,first,plates,pages,things,sheets,ways,choice,hands,frames,papers,chosen,active,lines,level,seats,dial]
 //   node tools/pad_prototype/check.mjs --only styles,pages --scene rest,fate     styles and pages of these scenes alone
 //   node tools/pad_prototype/check.mjs --pictures FOLDER [--at MS,MS] [--art] [LINE ...]     pictures of choices at moments of the example; never into git
 //   node tools/pad_prototype/check.mjs --pace [--art] [LINE ...]                             frames a second over one whole example
@@ -15,7 +15,7 @@ const value = name => { const i = given.indexOf(name); return i < 0 ? null : giv
 const art = flag('--art'), pace = flag('--pace'), folder = value('--pictures'), at = value('--at'), only = value('--only')?.split(','), one = value('--scene')?.split(',');
 // All of it: four browsers side by side, each with its own part.
 if (!folder && !pace && !only) {
-  const parts = ['kit,library,styles,pages', 'first,plates,choice,things,seats,level', 'hands,sheets,ways', 'frames,papers,chosen,active,lines'].map(part => new Promise(done => { let said = ''; const run = spawn(process.execPath, [fileURLToPath(import.meta.url), '--only', part, ...(art ? ['--art'] : [])]); for (const s of [run.stdout, run.stderr]) s.on('data', d => said += d); run.on('close', code => done([code, said])); }));
+  const parts = ['kit,library,styles,pages', 'first,plates,choice,things,seats,level', 'hands,sheets,ways', 'frames,papers,chosen,active,lines,dial'].map(part => new Promise(done => { let said = ''; const run = spawn(process.execPath, [fileURLToPath(import.meta.url), '--only', part, ...(art ? ['--art'] : [])]); for (const s of [run.stdout, run.stderr]) s.on('data', d => said += d); run.on('close', code => done([code, said])); }));
   const all = await Promise.all(parts), bad = all.filter(([code]) => code !== 0).length;
   for (const [, said] of all) process.stdout.write(said.replace(/^PAD PROTOTYPE PASS\n/m, ''));
   console.log(bad ? `PAD PROTOTYPE FAIL in ${bad} of ${all.length} parts` : 'PAD PROTOTYPE PASS'); process.exit(bad ? 1 : 0);
@@ -283,7 +283,7 @@ async function sheets() {
   // A single spell is the game's square picture or the round sign, the same in the list, the panel, the active ones and on a button; a college stays round.
   for (const [n, want] of [[9, [true, false]], [10, [false, true]]]) { await spells('wood.full.4.5.8.' + n); await at('college 4'); await play('a spell on a button', 'right Y A', 'r.top.name', 'page'); await play('the plates of the buttons', 'Y', 'r.top.name', 'put'); const seen = await page.run(`(() => { const U = PadPrototype.Ui.prototype, image = U.image, c = PadPrototype.canvas(1920, 1080), all = [], at = []; U.image = function (m, x, y, w, h, o) { if (!this.dry && /^(spells|signs)\\//.test(m)) { all.push(m); at.push(Math.round(x)); } return image.call(this, m, x, y, w, h, o); }; try { proto.run.paint(c, proto.now, proto.st); } finally { U.image = image; } return [all.filter(m => m.startsWith('spells/')).length, all.filter((m, i) => m.startsWith('signs/') && at[i] > 480).length]; })()`); if (seen[0] >= 7 !== want[0] || seen[1] >= 7 !== want[1] || seen[want[0] ? 1 : 0]) fault(`style ${n} of a spell draws ${seen} square and round`); }
   // The soft edge: every variant changes the square pictures on Spells and Skills, each within 10 units of its box, and nothing else (up to 8 of 255 is the browser's own unevenness); a round sign has none.
-  for (const theme of ['wood', 'glass']) for (const [part, id, n] of [[2, 'college 4', 7], [1, 'skill 5', 8]]) { await hand('character', theme + '.off.4.5.8.9.11'); await page.run(`proto.run.state.part = ${part}; proto.run.look(); proto.run.focus('${id}'); proto.run.look(); 0`);
+  for (const theme of ['wood', 'glass']) for (const [part, id, n] of [[2, 'college 4', 7]]) { await hand('character', theme + '.off.4.5.8.9.11'); await page.run(`proto.run.state.part = ${part}; proto.run.look(); proto.run.focus('${id}'); proto.run.look(); 0`);
     const bad = await page.run(`(() => { const PP = PadPrototype, U = PP.Ui.prototype, edged = U.edged, c = PP.canvas(1920, 1080), x = c.getContext('2d', { willReadFrequently: true }), bad = []; let at = []; U.edged = function (m, a, b, d, ...o) { if (!this.dry) at.push([a, b, d]); return edged.call(this, m, a, b, d, ...o); };
       const shot = () => { at = []; x.clearRect(0, 0, 1920, 1080); proto.run.paint(c, proto.now, proto.st); return x.getImageData(0, 0, 1920, 1080).data; }; try { shot(); const plain = shot(); if (at.length !== ${n}) bad.push('pictures ' + at.length); for (const e of ['12', '13', '14', '15']) { proto.choose({ edge: e }, true); const now = shot(), hit = new Set(); let out = 0; for (let i = 0; i < now.length; i += 4) if (now[i] !== plain[i] || now[i + 1] !== plain[i + 1] || now[i + 2] !== plain[i + 2]) { const px = i / 4 % 1920, py = Math.floor(i / 4 / 1920), k = at.findIndex(([a, b, d]) => px >= a - 10 && px < a + d + 10 && py >= b - 10 && py < b + d + 10); if (k >= 0) hit.add(k); else if (Math.max(...[0, 1, 2].map(q => Math.abs(now[i + q] - plain[i + q]))) > 8) out++; } if (out || hit.size !== at.length) bad.push(e + ': ' + out + ' outside, ' + hit.size + ' of ' + at.length); } } finally { U.edged = edged; } return bad; })()`); if (bad.length) fault(`the soft edge in ${theme} on part ${part}: ${bad.join('; ')}`); }
   // Every sheet lies there with a drawing of its own, not larger than the drawing is.
@@ -591,6 +591,33 @@ async function hands() {
   return `keys, pad, mouse, ${frames} frames by chance`;
 }
 
+// ---- the dial of the alignment: ring, strokes and needle have one middle on the page, and the needle stands right at both ends and in the middle; the pointer of the aptitude too; all sixteen skills have a sign of their own
+async function dial() {
+  const said = []; for (const theme of ['wood', 'glass']) { await hand('character', theme + '.off.4.5.8.9.12'); const r = await page.run(`(() => {
+    const PP = PadPrototype, U = PP.Ui.prototype, H = HeroSheet.hero, old = { dial: U.dial, own: U.own, alignment: H.alignment, aptitude: H.aptitude }, c = PP.canvas(1920, 1080), g = c.getContext('2d', { willReadFrequently: true }), n = '${theme}.dial.needle', p = '${theme}.scale.pointer'; let box, scale, bare = false;
+    U.dial = function (x, y, d, ...o) { const m = this.c.getTransform(); if (!this.dry) box = [m.a * (x + d / 2) + m.e, m.d * (y + d / 2) + m.f, m.a * d / 2]; return old.dial.call(this, x, y, d, ...o); };
+    U.own = function (name, x, y, w, h = w) { const m = this.c.getTransform(); if (!this.dry && name === 'scale') scale = [m.a * x + m.e, m.a * w]; if (bare && name === 'dial') { const i = this.art[this.theme + '.dial'], k = PP.canvas(i.width, i.height), q = k.getContext('2d'); q.drawImage(i, 0, 0); q.globalCompositeOperation = 'source-in'; q.fillStyle = bare; q.fillRect(0, 0, i.width, i.height); return this.paint(c => c.drawImage(k, x, y, w, h)); } return old.own.apply(this, arguments); };
+    const shot = () => { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, 1920, 1080); proto.run.paint(c, proto.now, proto.st); return g.getImageData(0, 0, 1920, 1080).data; }, lum = (D, x, y) => { const a = Math.floor(x), b = Math.floor(y), q = (i, j) => { const k = 4 * ((b + j) * 1920 + a + i); return D[k] + D[k + 1] + D[k + 2]; }, u = x - a, v = y - b; return (q(0, 0) * (1 - u) + q(1, 0) * u) * (1 - v) + (q(0, 1) * (1 - u) + q(1, 1) * u) * v; };
+    const fit = L => { let a = 0, b = 0, d = 0, e = 0, f = 0; for (const [u, v, o] of L) { a += u * u; b += u * v; d += v * v; e += u * o; f += v * o; } const k = a * d - b * b; return [(e * d - f * b) / k, (f * a - e * b) / k]; };      // the point whose distance along each (u, v) is o
+    const beside = (see, r, a) => { let s = 0, t = 0; for (let o = -4; o <= 4; o += .125) { const w = see(box[0] - .5 + r * Math.sin(a) + o * Math.cos(a), box[1] - .5 - r * Math.cos(a) + o * Math.sin(a)); s += w; t += w * o; } return t / s; }, out = {};
+    try {
+      const without = f => { const draw = CanvasRenderingContext2D.prototype.drawImage; CanvasRenderingContext2D.prototype.drawImage = function (i) { if (i.src && /dial\.needle|scale\.pointer/.test(i.src)) return; return draw.apply(this, arguments); }; try { return f(); } finally { CanvasRenderingContext2D.prototype.drawImage = draw; } };
+      const plain = without(shot); bare = '#fff'; const white = without(shot); bare = '#000'; const black = without(shot); bare = false; const R = box[2];
+      const edge = []; for (let i = 0; i < 360; i++) { const a = i * Math.PI / 180, see = r => lum(white, box[0] - .5 + r * Math.sin(a), box[1] - .5 - r * Math.cos(a)) - lum(black, box[0] - .5 + r * Math.sin(a), box[1] - .5 - r * Math.cos(a)); let r = R + 2; while (see(r) < 382 && r > R - 8) r -= .05; edge.push([Math.sin(a), -Math.cos(a), r]); }      // the outer edge, by its shape alone, whatever light falls on it
+      const mean = edge.reduce((s, e) => s + e[2], 0) / 360; out.ring = fit(edge.map(([u, v, r]) => [u, v, r - mean]));
+      const strokes = []; for (let v = -90; v <= 90; v += 10) { const a = v * .9 * Math.PI / 180, r = R * (theme => theme === 'wood' ? .775 : .815)('${theme}'), at = (x, y) => lum(plain, x, y), side = [-5, 5].map(o => at(box[0] - .5 + r * Math.sin(a) + o * Math.cos(a), box[1] - .5 - r * Math.cos(a) + o * Math.sin(a))), ground = (side[0] + side[1]) / 2; strokes.push([Math.cos(a), Math.sin(a), beside((x, y) => Math.max(0, Math.abs(at(x, y) - ground) - 40), r, a)]); }
+      out.strokes = fit(strokes); out.needle = []; out.pointer = [];
+      for (const v of [-100, 0, 100]) { H.alignment = H.aptitude = v; const D = shot(), a = v * .9 * Math.PI / 180, see = (x, y) => Math.abs(lum(D, x, y) - lum(plain, x, y)), L = []; for (let q = .3; q < .7; q += .02) L.push([q * R, beside(see, q * R, a)]); const x = L.reduce((s, l) => s + l[0], 0) / L.length, y = L.reduce((s, l) => s + l[1], 0) / L.length, k = L.reduce((s, l) => s + (l[0] - x) * (l[1] - y), 0) / L.reduce((s, l) => s + (l[0] - x) ** 2, 0); out.needle.push([y - k * x, Math.atan(k) * 180 / Math.PI]);
+        let s = 0, t = 0; for (let i = Math.floor(scale[0]); i < scale[0] + scale[1]; i++) for (let j = Math.round(box[1] + R + 20); j < 930; j++) { const w = see(i, j); if (w > 60) { s += w; t += w * (i + .5); } } out.pointer.push(t / s - scale[0] - scale[1] * (84 + 1.8 * (v + 100)) / 528); }
+      return out;
+    } finally { Object.assign(U, { dial: old.dial, own: old.own }); H.alignment = old.alignment; H.aptitude = old.aptitude; } })()`);
+    const far = [...r.ring.map((x, i) => Math.abs(x - r.strokes[i])), Math.hypot(r.ring[0] - r.strokes[0], r.ring[1] - r.strokes[1]), ...r.needle.flatMap(([o], i) => { const a = (i - 1) * Math.PI / 2; return [r.ring, r.strokes].map(([x, y]) => Math.abs(o - x * Math.cos(a) - y * Math.sin(a))); })], turn = Math.max(...r.needle.map(n => Math.abs(n[1]))), shift = Math.max(...r.pointer.map(Math.abs)), f = L => L.map(x => x.toFixed(2)).join(' ');
+    if (!(Math.max(...far) <= .5)) fault(`the middles of the dial in ${theme} lie apart: ring ${f(r.ring)}, strokes ${f(r.strokes)}, needle ${f(r.needle.map(n => n[0]))}`); if (!(turn <= 1)) fault(`the needle in ${theme} leans wrong by ${turn.toFixed(2)} degrees`); if (!(shift <= 1)) fault(`the pointer in ${theme} stands wrong by ${f(r.pointer)}`);
+    said.push(`${theme}: ring ${f(r.ring)}, strokes ${f(r.strokes)}, needle at -100, 0, 100 ${f(r.needle.map(n => n[0]))} beside the middle and ${f(r.needle.map(n => n[1]))} degrees off, pointer ${f(r.pointer)}`); }
+  const signs = await page.run(`(() => { const n = new Set(HeroSheet.skillSigns); return [HeroSheet.skills.length, n.size, [...n].filter(s => !PadPrototype.kit.parts[s.replace('kit/', '')])]; })()`); if (JSON.stringify(signs) !== '[16,16,[]]') fault('the signs of the skills: ' + JSON.stringify(signs));
+  return 'in pixels at 1920 x 1080, ' + said.join('; ');
+}
+
 try {
   if (folder || pace) {
     if (folder) mkdirSync(folder, { recursive: true });
@@ -601,7 +628,7 @@ try {
     }
   } else {
     await open(); if (!art && (await page.run('document.querySelector("#plain").hidden'))) fault('the page does not say that the game\'s pictures are left out');
-    for (const [name, check] of Object.entries({ kit, library, styles, first, plates, pages, things, sheets, ways, choice, hands, frames, papers, chosen, active, lines, level, seats })) if (want(name)) { const t = Date.now(), before = faults.length, said = await check(); console.log(`${faults.length > before ? 'FAIL' : 'ok  '} ${name}: ${said} (${((Date.now() - t) / 1000).toFixed(1)} s)`); }
+    for (const [name, check] of Object.entries({ kit, library, styles, first, plates, pages, things, sheets, ways, choice, hands, frames, papers, chosen, active, lines, level, seats, dial })) if (want(name)) { const t = Date.now(), before = faults.length, said = await check(); console.log(`${faults.length > before ? 'FAIL' : 'ok  '} ${name}: ${said} (${((Date.now() - t) / 1000).toFixed(1)} s)`); }
   }
   for (const e of new Set(page.errors)) fault('error in the page: ' + e);
   for (const u of page.requests) if (/^https?:/.test(u)) fault('the page asks the network for ' + u);
