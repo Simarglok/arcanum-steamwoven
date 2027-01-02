@@ -232,6 +232,27 @@ public sealed class AreaGridSession : IGridSession
         return true;
     }
 
+    /// <summary>The step that has just begun goes on from <paramref name="part"/> of its way further on, because the body stood so far off its tile's middle; what was asked when it began stays. False as for <see cref="Repace"/>.</summary>
+    public bool GoAhead(double part, SimulationTime now)
+    {
+        if (State.Segment is not { } segment || MovementRuntime.Repace(State, segment.Duration, segment.Assessment.Provenance, now, (int)(part * MovementRuntime.PaceParts)) is not { } ahead) return false;
+        State = ahead;
+        return true;
+    }
+
+    /// <summary>
+    /// The step under way ends here and now: the actor is settled on the cell that counts, the one it leaves before the half of the way and the one it enters from there on. What its entry did is done; its centre asks as on arrival
+    /// whether the actor slips. Null, and nothing changes: no step under way, or a window jump, which is finished.
+    /// </summary>
+    public GridAdvance? StopHere()
+    {
+        if (State.Phase == MovementPhase.Settled || Jumping) return null;
+        var (cell, arriving) = (State.CommittedCell, _arriving);
+        if (!Relocate(cell)) return null;
+        var slipped = arriving == cell && Slips?.Invoke(cell) == true;
+        return LastAdvance = new GridAdvance(MovementRuntime.AdvanceTo(State, new(State.Time, [], [])), []) { SlippedOn = slipped ? cell : null };
+    }
+
     /// <summary>
     /// ARC-DEV-287 (MIG13 tail T6): puts the actor on <paramref name="cell"/> at once, settled, with its facing, time, binding and limits kept: the hero a knockback pushed (goal 43 moves a player character through the ordinary
     /// move 0x43E770, which writes the location and the pixel offsets only, no step and no facing, goal-table.md Tail T6). A step under way is dropped and the intent is neutral (the walk's end nodes stop the route); the

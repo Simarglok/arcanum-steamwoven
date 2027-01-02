@@ -415,12 +415,15 @@ public sealed class AreaGameOptionsTests
         var control = AreaOptionTable.Of(AreaOption.StickWay);
         var texts = AreaOptionsTexts.From((_, _) => "game text", "test");
         Assert.AreSame(control, menu.Controls[^2]);
-        CollectionAssert.AreEqual(new[] { "Stick Walks", "8 directions", "Any angle" }, new[] { texts.Label(control), texts.Value(control, 0), texts.Value(control, 1) });
-        Assert.AreEqual((0, false), (Values.Value(AreaOption.StickWay), PadPreferences.Default.AnyAngle));
-        var settings = AreaOptionChange.Plan(AreaGameSettings.Defaults, AreaOption.StickWay, 1).Settings!;
-        Assert.IsTrue(settings.PadPreferences.AnyAngle);
-        Assert.AreEqual(1, (Values with { Controls = settings.Controls }).Value(AreaOption.StickWay));
-        foreach (var bad in new[] { -1, 2 }) Assert.AreEqual(AreaOptionRoute.Refused, AreaOptionChange.Plan(AreaGameSettings.Defaults, AreaOption.StickWay, bad).Route);
+        CollectionAssert.AreEqual(new[] { "Stick Walks", "8 directions", "Any angle", "8 dir., gliding", "Any, gliding" }, Enumerable.Range(0, 4).Select(value => texts.Value(control, value)).Prepend(texts.Label(control)).ToArray());
+        Assert.AreEqual((0, 3, false, false), (Values.Value(AreaOption.StickWay), control.Max, PadPreferences.Default.AnyAngle, PadPreferences.Default.Glides));
+        for (var value = 0; value <= 3; value++)
+        {
+            var settings = AreaOptionChange.Plan(AreaGameSettings.Defaults, AreaOption.StickWay, value).Settings ?? AreaGameSettings.Defaults;
+            Assert.AreEqual((value is 1 or 3, value >= 2), (settings.PadPreferences.AnyAngle, settings.PadPreferences.Glides));
+            Assert.AreEqual(value, (Values with { Controls = settings.Controls }).Value(AreaOption.StickWay));
+        }
+        foreach (var bad in new[] { -1, 4 }) Assert.AreEqual(AreaOptionRoute.Refused, AreaOptionChange.Plan(AreaGameSettings.Defaults, AreaOption.StickWay, bad).Route);
     }
 
     [TestMethod]

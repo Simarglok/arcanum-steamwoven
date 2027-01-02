@@ -25,6 +25,17 @@ public partial class TerrainViewerApp
     /// <summary>The stick requests the table's walk made (a smoke and the diagnostic line read it).</summary>
     internal int StickWalkRequests => _stickRequests;
 
+    // Another act of his than a walk, a turn or the waiting of a standing body, or a talk.
+    private bool HeroActs(AreaHeroRunsHost? host) => ConversationOpen || HeroLyingDown || _spellGoal is not null || host is { HasMainRun: true, WalkRun: null, TurnRun: null, FidgetRun: null };
+
+    /// <summary>One frame of the drawn body, after the grid's advance (<see cref="HeroGlide"/>).</summary>
+    private void GlideHero()
+    {
+        var host = HeroRunsHost();
+        var lead = _worldActor.Glide.LedBy(_pad.Glides, HeroInCombatMode || _areaSession?.QueryCombatRound() is not null, HeroActs(host), _stickHeld && _pad.StickPushed, HeroWalking);
+        if (_worldActor.GlideFrame(lead, _stickWalk?.Course, WorldTime)) HeroAdapter.StepPaced(true);
+    }
+
     private protected HeldStickGround StickGround()
     {
         var grid = (AreaGridSession)_worldActor.Session!;
@@ -45,6 +56,7 @@ public partial class TerrainViewerApp
         var host = HeroRunsHost();
         if (!ReferenceEquals(_stickHost, ObjectMark.Of(host))) { _stickHost = ObjectMark.Of(host); walk.Forget(); _pad.Doors.Release(); }
         var inRound = _areaSession?.QueryCombatRound() is not null;
+        walk.Course.Body = _pad.Glides && !HeroInCombatMode ? _worldActor.BodyFrom(StickDoorPush.StepCell(grid)) : null;
         var onCourse = _pad.KeepsCourse(walk, _worldActor, stick, inRound, ref direction);
         if (direction is not { } d)
         {
@@ -54,6 +66,8 @@ public partial class TerrainViewerApp
             _stickHeld = false;
             var released = HeroRequests.Apply(new ReleaseWalkRequest());
             GD.Print($"ARC-DEV-147 stick released held walk={released.Outcome}");
+            // With the option on he stops in the step, on the cell that counts, and not at its end.
+            if (_pad.Glides && !HeroInCombatMode && !HeroActs(host) && host?.WalkRun is null && _worldActor.StopHere() is { } stopped) PublishWorldAdvance(grid, stopped);
             return;
         }
         // The stick takes over at once: what the hero was walking to or doing is replaced, as a click replaces it, and a mouse button still down repeats its press no more. Only the use of the door he is pushed at goes on.
