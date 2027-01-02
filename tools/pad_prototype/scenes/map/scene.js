@@ -6,7 +6,7 @@ const PP = window.PadPrototype, M = PP.measures, { T, maps, plain } = window.Map
 const POINT = 38, SPOT = 18, SIGN = 28, NAME = 22, CURSOR = 52;
 const legs = (from, L) => L.reduce(([sum, at], p) => [sum + Math.max(Math.abs(p.x - at.x), Math.abs(p.y - at.y)) - 1, p], [0, from])[0], hours = (from, L) => Math.max(0, Math.round(legs(from, L))), say = n => n === 1 ? 'about 1 hour' : `about ${n} hours`;      // an hour for each sector of the longer side; the last step of a leg takes none
 const here = s => s.on[s.part], map = s => maps[s.part], wide = ui => ui.style.page === '2';
-const walks = s => s.part === 1 || s.where === '5', townless = s => s.part === 1 && s.where === '5';
+const walks = s => s.part === 1 || s.where === 'road', townless = s => s.part === 1 && s.where === 'road';
 
 // What the list has, and the marks of the map: one id for both.
 function rows(s) {
@@ -72,12 +72,12 @@ function way(s) {      // how much of the way is planned, and what it takes
 const from = s => here(s).points[here(s).points.length - 1] || here(s).hero;
 
 PP.page({
-  id: 'map', title: 'Map', tab: true, numbers: T, pictures: { game: ['land', 'town'] }, plain, elements: [['page', 'The page'], ['names', 'Names'], ['where', 'Where you are']],
+  id: 'map', title: 'Map', tab: true, numbers: T, pictures: { game: ['land', 'town'] }, plain, elements: [['page', 'The page'], ['names', 'Names']], situations: { road: 'On the road', town: 'In a town' }, formerly: { 5: 'road', 6: 'town' },
   note: 'New against the game: the map over the whole page, the cross from mark to mark, all of it at once on LS, the hours to a place before it is chosen (2), names on the map without a plate (4).',
   steps: [[700, 'down'], [1300, 'down'], [1900, 'down'], [2500, 'A'], [3100, 'down'], [3700, 'down'], [4300, 'A'], [4800, 'X'], [5300, { left: [.8, -.7] }, 700], [6300, 'A'], [7400, 'RS'], [8000, 'A'], [8400, 'B'], [9000, 'Y'], [12600, 'RT'], [13500, 'down'], [14300, 'down']],
   begin: () => ({ part: 0, where: null, cursor: null, back: null, go: null, whole: false, on: maps.map(m => ({ hero: { x: m.hero[0], y: m.hero[1] }, points: [], notes: m.notes.map(n => ({ ...n })), to: null, from: null })) }),
   draw(ui, s) {
-    if (s.where !== ui.style.where) { const first = s.where === null; s.where = ui.style.where; if (!s.go) { s.part = s.where === '6' ? 1 : 0; s.cursor = null; } if (!first) s.on.forEach(q => q.to = null); }
+    if (s.where !== ui.style.situation) { const first = s.where === null; s.where = ui.style.situation; if (!s.go) { s.part = s.where === 'town' ? 1 : 0; s.cursor = null; } if (!first) s.on.forEach(q => q.to = null); }
     ui.layer('page', () => {
       const run = ui.run, big = wide(ui), m = map(s), q = here(s); ui.page(); ui.tabs('map'); ui.parts(maps.map(p => p.title), s.part, i => { if (i !== s.part) turn(run, s, i); });
       const none = townless(s), W = { x: 96, w: 540, h: 110 + 62 * (ui.size - 1) }, R = rows(s), nearest = s.part ? 'here' : 'place Black Root';

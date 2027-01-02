@@ -97,7 +97,7 @@ public partial class ViewerToolsApp
             var (starts, points) = (session.QueryCombatSubturnStarts(), Round()!.ActionPoints);
             if (points > 0)
             {
-                PadTurnRequire(Texts().Contains("Hold: End the turn", StringComparison.Ordinal), $"{look}: the prompt says that LB is held: {State()}");
+                PadTurnRequire(Texts().Contains("Hold: End turn", StringComparison.Ordinal), $"{look}: the prompt says that LB is held: {State()}");
                 // A frame of this stage is a twentieth of a second.
                 await Button(JoyButton.LeftShoulder, true); await Go(10);
                 PadTurnRequire(_pad.Layers.Filled(PadTurnPage.EndRow) is > .4 and < .9, $"{look}: the sign fills: {_pad.Layers.Filled(PadTurnPage.EndRow)}");

@@ -18,7 +18,7 @@ const T = {
 const entries = [['talk', 'Talk'], ['attack', 'Attack'], ['pocket', 'Pick the pocket'], ['trade', 'Trade', 'He sells nothing'], ['look', 'Look at']];
 
 PadPrototype.page({
-  id: 'menu', title: 'Menu of a target', numbers: T, elements: [['focus', 'Focus'], ['rows', 'Rows']],
+  id: 'menu', title: 'Menu of a target', sample: true, numbers: T, elements: [['focus', 'Focus'], ['rows', 'Rows']],
   steps: [[1000, 'down'], [1700, 'down'], [2400, 'up'], [3000, 'A'], [3900, 'left'], [4900, 'B'], [5600, 'B']],      // the example: which button at which millisecond
   begin: () => ({ said: '' }),
   draw(ui, s) {

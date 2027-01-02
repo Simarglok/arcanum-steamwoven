@@ -204,7 +204,7 @@ public static class PadHud
 {
     private const double Left = 96, Right = 1824, Top = 54, Text = 22, Plate = 40, Clock = 48, Gap = 6, Padding = 2 * PadPicture.Padding;
     internal const double Head = 24;
-    private const double VitalWidth = 384, CompanionWidth = 100, CompanionStep = 106, MessageWidth = 470;
+    private const double VitalWidth = 384, CompanionWidth = 100, CompanionStep = 106, MessageWidth = 470, BeforePrompts = 14;
     // The plate of a value: its text keeps 3 and more from the frame above it and from the bed of the bar, and the bed 3 from the frame below. The bar says where the middle of its bed is.
     private const double Vital = 48, VitalText = 6, VitalBar = 34, VitalGap = 6;
     // Lamps and under them the thin line, 4 from the edges of the holder and from each other.
@@ -252,6 +252,14 @@ public static class PadHud
 
     /// <summary>The panel of the turn with its words and the lamps of the points: to the right of health and fatigue, level with their top and bottom (owner, 2027-01-01).</summary>
     public static PadBox TurnAt(PadLook look, PadHudRound? round = null) => ValuesAt(look) with { X = Beside(look), Width = PadPointsLook.Wide(round ?? PadHudRound.Usual, look) };
+
+    /// <summary>Where the line of prompts is free from: as far behind what the HUD has in that line as in the prototype. The strip lies under the line.</summary>
+    public static double PromptsFrom(IEnumerable<PadElement> hud, PadLook look)
+    {
+        ArgumentNullException.ThrowIfNull(look);
+        var (top, bottom) = (PadPicture.PromptLine.Y - look.Raise, PadPicture.PromptLine.Bottom - look.Raise);
+        return hud.Where(element => element.Box.Bottom > top && element.Box.Y < bottom).Select(element => element.Box.Right + BeforePrompts).DefaultIfEmpty(0).Max();
+    }
 
     /// <param name="measure">The widths of the look (<see cref="PadLook.Widths"/>).</param>
     /// <param name="round">The styles of the order and the points with their motion; null: the usual ones at rest.</param>

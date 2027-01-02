@@ -259,9 +259,11 @@ window.FIGHT_MARKS = {
 
   // Health and fatigue: a name, a small number and a bar on a plate of its own, as in the HUD of the game; they never move, in a fight the points stand beside them, `beside` units to the right and as high as both. The colours are the rows of the bars of the original (arts 463 to 466), the same in both themes.
   vitals: { x: 40, y: 634, width: 256, beside: 5, height: 26, gap: 4, pad: 12, text: 15, number: 14, textAt: 9.5, bar: { at: 17.5, side: 8, height: 5, edge: 'brass', edgeWidth: 0.8, edgeOpacity: 0.6 },
-    health: { name: 'Health', now: 22, full: 30, ...PadPrototype.bars.health },
-    fatigue: { name: 'Fatigue', now: 31, full: 36, ...PadPrototype.bars.fatigue } },
+    health: { name: 'Health', now: PadPrototype.hero.health.now, full: PadPrototype.hero.health.most, ...PadPrototype.bars.health },
+    fatigue: { name: 'Fatigue', now: PadPrototype.hero.fatigue.now, full: PadPrototype.hero.fatigue.most, ...PadPrototype.bars.fatigue } },
 
+  // The row of the active spells (library/active.js) stands over the two bars, `over` units above them, as wide as they are.
+  active: { over: 5, height: 38 },
   clock: { day: 'Day 1', time: '15:00', date: '1/1/1885', between: '    \u00b7    ', right: 1240, y: 20, height: 34, text: 18, pad: 16 },   // the date as the clock's tip and the saves write it: no zeros, the order of day and month is the system's
 
   points: {

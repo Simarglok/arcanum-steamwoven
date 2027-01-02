@@ -20,7 +20,7 @@ class PadPrototypeTests(unittest.TestCase):
     def test_the_checks_in_headless_chrome(self):
         node = shutil.which("node")
         self.assertIsNotNone(node, "Node 22 or later is needed")
-        run = subprocess.run([node, str(FOLDER / "check.mjs")], capture_output=True, text=True, timeout=300)
+        run = subprocess.run([node, str(FOLDER / "check.mjs")], capture_output=True, text=True, timeout=480)  # about 50 s on a Mac; GitHub's machine draws without a graphics card and takes five times as long
         self.assertEqual(run.returncode, 0, run.stdout[-4000:] + run.stderr[-2000:])
         self.assertIn("PAD PROTOTYPE PASS", run.stdout)
 
@@ -34,13 +34,18 @@ class PadPrototypeTests(unittest.TestCase):
 
     def test_the_page_names_files_that_are_there_and_no_module(self):
         page = (FOLDER / "index.html").read_text("utf-8")
-        scripts = re.findall(r'<script src="([^"]+)"></script>', page)
-        self.assertEqual(page.count("<script"), len(scripts))
+        listed = re.search(r"for \(const name of \[([^\]]+)\]\)", page)[1]
+        scripts = [name + ".js" for name in re.findall(r"'([^']+)'", listed)]
         folders = dict(re.findall(r"^  ([a-z-]+): '([^']*)',?$", (FOLDER / "scenes.js").read_text("utf-8"), re.M))
         scripts += [f"scenes/{folder}/{file}.js" for folder, files in folders.items() for file in files.split()]
         self.assertEqual(sorted(scripts), sorted(p.relative_to(FOLDER).as_posix() for p in FOLDER.rglob("*.js")))
-        for name in scripts + re.findall(r"url\('([^']+)'\)", page):
+        for name in scripts + re.findall(r"versioned\('([^']+)'\)", page):
             self.assertTrue((FOLDER / name).is_file(), name)
+        # a file asked for without its version would show its older picture from the browser's memory
+        self.assertEqual(page.count("url('"), page.count("url('${versioned("))
+        self.assertNotRegex(page + (FOLDER / "scenes.js").read_text("utf-8"), r'src="(?!\$\{versioned\()')
+        self.assertEqual(len(re.findall(r"\.src = (?!window\.versioned\()", "".join(p.read_text("utf-8") for p in FOLDER.rglob("*.js")))), 0)
+        self.assertEqual(page.count("window.renewal = null;"), 1)
         self.assertNotRegex(page, r"https?:|type=\"module\"")
 
     def test_the_kit_of_the_page_is_that_of_the_game(self):

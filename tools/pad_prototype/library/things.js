@@ -43,8 +43,20 @@ const shapes = {
   bottle: (c, w, h) => { c.fillRect(w * .4, h * .08, w * .2, h * .4); c.beginPath(); c.ellipse(w / 2, h * .66, w * .34, h * .26, 0, 0, 7); c.fill(); }, loaf: (c, w, h) => { c.beginPath(); c.ellipse(w / 2, h / 2, w * .44, h * .28, -.08, 0, 7); c.fill(); c.stroke(); }, paper: (c, w, h) => { c.fillRect(w * .18, h * .08, w * .64, h * .84); c.fillStyle = '#4a4030'; for (let i = 0; i < 5; i++) c.fillRect(w * .26, h * (.22 + i * .12), w * (.48 - i % 2 * .14), 3); },
   key: (c, w, h) => { c.lineWidth = 6; c.beginPath(); c.ellipse(w * .24, h / 2, 9, 9, 0, 0, 7); c.stroke(); c.fillRect(w * .34, h / 2 - 3, w * .54, 6); c.fillRect(w * .74, h / 2, 5, 12); }
 };
+// What loses a piece when it is used, also where it asks for a target first. What stays (to wear, to read, lockpicks, a camera) is none of it.
+PP.spent = thing => !!things[thing] && /^(Use|Throw)$/.test(things[thing].use);
+// What is opened and read: a newspaper, a note, a book, a schematic.
+PP.readable = thing => !!things[thing] && things[thing].use === 'Read';
 // Pictures that several scenes show: a scene says shared: ['things'] and finds them as `things/dagger`. `plain` stands in for all of them.
-PP.shared.things = { names: Object.keys(things), plain: () => Object.fromEntries(Object.entries(things).map(([id, t]) => { const k = canvas(t.w * 61, t.h * 61), c = k.getContext('2d'); c.fillStyle = t.look[1]; c.strokeStyle = t.look[0] === 'bow' || t.look[0] === 'ring' || t.look[0] === 'key' ? t.look[1] : 'rgba(0,0,0,.5)'; c.lineWidth = 2; shapes[t.look[0]](c, k.width, k.height); return [id, k]; })) };
+const simple = (w, h, look) => { const k = canvas(w, h), c = k.getContext('2d'); c.fillStyle = look[1]; c.strokeStyle = look[0] === 'bow' || look[0] === 'ring' || look[0] === 'key' ? look[1] : 'rgba(0,0,0,.5)'; c.lineWidth = 2; shapes[look[0]](c, k.width, k.height); return k; };
+const all = (L, f) => Object.fromEntries(L.map(n => [n, f(n)]));
+PP.shared.things = { names: Object.keys(things), plain: () => all(Object.keys(things), id => simple(things[id].w * 61, things[id].h * 61, things[id].look)) };
+// How a thing looks when it is worn, where the original has a picture of its own for that: arms and armour. What is not among them wears the picture of the bag.
+PP.shared.worn = { names: ['hammer', 'sword', 'dagger', 'fine-dagger', 'staff', 'pistol', 'rifle', 'bow', 'suit', 'leather'], plain: () => all(PP.shared.worn.names, id => simple(300, 480, things[id].look)) };
+// What lies dim in a place of the body where nothing is worn. They are those of the HD interface; the kit gets its own, as the parts place.head, place.neck and so on.
+PP.shared.places = { names: ['head', 'neck', 'hands', 'ring', 'ring2', 'weapon', 'armour', 'shield', 'feet'], plain: () => all(PP.shared.places.names, id => { const [w, h, look] = { head: [2, 2, 'hat'], neck: [2, 1, 'ring'], hands: [2, 2, 'loaf'], ring: [1, 1, 'ring'], ring2: [1, 1, 'ring'], weapon: [3, 4, 'blade'], armour: [4, 5, 'cloth'], shield: [3, 4, 'round'], feet: [2, 2, 'boot'] }[id]; return simple(w * 114, h * 114, [look, '#8f8f8f']); }) };
+// The signs of the sums, in the order of the original's window.
+PP.shared.sums = { names: ['gold', 'arrows', 'bullets', 'charges', 'fuel'], plain: () => all(PP.shared.sums.names, id => simple(90, 60, { gold: ['coins', '#c79a3c'], arrows: ['bow', '#9a7a4a'], bullets: ['coins', '#8d8468'], charges: ['box', '#3e6a46'], fuel: ['bottle', '#a03a2c'] }[id])) };
 
 // The place in which the play screen stands, and who is in it.
 const limb = (c, col, w, ...p) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); p.forEach(([a, b]) => c.lineTo(a, b)); c.stroke(); }, dot = (c, col, x, y, r, q = r) => { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, r, q, 0, 0, 7); c.fill(); };

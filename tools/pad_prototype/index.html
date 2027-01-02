@@ -4,8 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>Prototype of the gamepad's interface</title>
+<script>
+/* Every file of the page is asked for with a version, since a browser keeps an older picture of the same name even over a reload. In the source the version is the moment the page is opened, so nothing here has to be written anew after a change;
+   a copy for the owner has the hash of all its files instead, and says below which state it is: whoever renews it puts { version, at, head } in the place of null. */
+window.renewal = null;
+window.versioned = (v => src => src + '?v=' + v)(window.renewal ? window.renewal.version : Date.now().toString(36));
+document.write(`<style>
+@font-face { font-family: Book; src: url('${versioned('../../assets/fonts/alegreya/Alegreya[wght].ttf')}'); font-weight: 100 900; }
+@font-face { font-family: Letters; src: url('${versioned('../../assets/fonts/metamorphous/Metamorphous-Regular.ttf')}'); }
+</style>`);
+</script>
 <style>
-@font-face { font-family: Book; src: url('../../assets/fonts/alegreya/Alegreya[wght].ttf'); font-weight: 100 900; }
 :root { --gold: #f2d28a; --lit: #ffe9b3; --brass: #a8722a; --cream: #f8ebcf; --dim: #beb8a7; --page: #17100b; --panel: #21150d; --chip: #2c1c11; --on: #f2d28a; --onInk: #1e0f07; --hair: #5a3d1c; }
 :root.glass { --gold: #8ecbf0; --lit: #d9eefa; --brass: #926537; --page: #0b1113; --panel: #0f191d; --chip: #15242a; --on: #8ecbf0; --onInk: #08151c; --hair: #33484f; }
 * { box-sizing: border-box; margin: 0; }
@@ -56,8 +65,9 @@ main { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; }
 body.whole { grid-template-columns: minmax(0, 1fr); } body.whole #list, body.whole #bar { display: none; }
 #back { display: none; position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); opacity: .9; }
 body.whole.idle #back { opacity: 0; } body.whole #back { display: block; }
-#round { position: fixed; right: 10px; bottom: 5px; color: var(--dim); font-size: 13px; pointer-events: none; } body.whole.idle #round { opacity: 0; }
-#help { padding-right: 330px; }
+#foot { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(36%); gap: 2px 24px; align-items: end; }      /* the help and what is new stand beside each other, each in lines of its own */
+#round { color: var(--dim); font-size: 13px; text-align: right; }
+#state { grid-column: 1 / -1; color: var(--dim); font-size: 13px; }
 #bad { position: fixed; inset: 0; display: grid; place-items: center; background: var(--page); font-size: 20px; } #bad[hidden] { display: none; }
 @media (max-width: 1100px) { body { grid-template-columns: 318px minmax(0, 1fr); } }
 </style>
@@ -69,6 +79,7 @@ body.whole.idle #back { opacity: 0; } body.whole #back { display: block; }
   <p id="note" hidden></p>
   <div class="pair"><span>Scene</span><div class="run" id="scenes"></div><span>Set</span><div class="run" id="sets"></div><span>Theme</span><div class="run" id="themes"></div><span>Motion</span><div class="run" id="motions"></div></div>
   <div class="pair" id="sizes" hidden><span>Text</span><div class="run" id="texts"></div><span>Screen</span><div class="run" id="screens"></div></div>
+  <div class="pair" id="situation" hidden><span>Situation</span><div class="run" id="situations"></div></div>
   <div id="rows" style="display:grid;gap:8px"></div>
   <div id="answer"><p>Your choice as one line. Copy it and send it as the answer.</p><input id="line" spellcheck="false" aria-label="The choice as one line"><button class="go" id="copy">Copy</button></div>
 </section>
@@ -84,26 +95,17 @@ body.whole.idle #back { opacity: 0; } body.whole #back { display: block; }
       <span id="what"></span><span id="rate"></span>
     </div>
     <canvas id="time" class="only-loop" aria-label="Time of the example"></canvas>
-    <p id="help"></p>
+    <div id="foot"><p id="help"></p><small id="round"></small><small id="state"></small></div>
   </div>
 </main>
 <button class="go" id="back">Back to the list (F)</button>
-<small id="round"></small>
 <div id="bad" hidden></div>
-<script src="library/registry.js"></script>
-<script src="library/kit.data.js"></script>
-<script src="library/colours.js"></script>
-<script src="library/ui.js"></script>
-<script src="library/pages.js"></script>
-<script src="library/things.js"></script>
-<script src="library/bag.js"></script>
-<script src="library/exchange.js"></script>
-<script src="library/sheet.js"></script>
-<script src="library/world.js"></script>
-<script src="library/typing.js"></script>
-<script src="library/ground.js"></script>
+<script>
+document.querySelector('#state').textContent = window.renewal ? `This copy is of ${window.renewal.at}, state ${window.renewal.head}` : `Opened from the source, ${new Date().toTimeString().slice(0, 5)}`;
+</script>
 <!-- the scenes: how to add one is in docs/ui/console-interface/pad-prototype.md -->
-<script src="scenes.js"></script>
-<script src="library/page.js"></script>
+<script>
+for (const name of ['library/registry', 'library/kit.data', 'library/colours', 'library/ui', 'library/pages', 'library/things', 'library/bag', 'library/exchange', 'library/sheet', 'library/world', 'library/typing', 'library/ground', 'library/active', 'scenes', 'library/page']) document.write(`<script src="${versioned(name + '.js')}"><\/script>`);
+</script>
 </body>
 </html>

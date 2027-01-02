@@ -8,15 +8,18 @@ const other = (D, f) => D.variants && f && f !== D.usual ? f : '';      // the l
 const letter = s => (s.match(/[abc]$/) || [''])[0];
 const strip = ({ name, ...rest }) => rest;
 // What belongs to the scene that is open; enter() sets all of it.
-let scene = null, T, VIEW, L, rows, styles, finishes, shape, st, view = null, free = null, missing = null, kept = null, showKept = false;
+let scene = null, T, VIEW, L, rows, former, styles, finishes, shape, st, view = null, free = null, missing = null, kept = null, showKept = false;
 
-// ---- the choice as one line: scene:theme.motion.style.style..., the styles in the order of scene.elements; for a page also /125 or /150 (size of the text) and /800 (a screen of 1280 x 800) when they are not the usual
-const write = s => '#' + (scene.id === FIRST ? '' : scene.id + ':') + [s.theme, s.motion, ...rows.map(([l]) => s[l])].join('.') + (scene.sizes ? (s.text > 1 ? '/' + Math.round(s.text * 100) : '') + (s.screen === '800' ? '/800' : '') : '');
+// ---- the choice as one line: scene:theme.motion.style.style..., the styles in the order of scene.elements; for a page also /125 or /150 (size of the text) and /800 (a screen of 1280 x 800) when they are not the usual; then @name for a situation of the scene that is not its first one
+const write = s => '#' + (scene.id === FIRST ? '' : scene.id + ':') + [s.theme, s.motion, ...rows.map(([l]) => s[l])].join('.') + (scene.sizes ? (s.text > 1 ? '/' + Math.round(s.text * 100) : '') + (s.screen === '800' ? '/800' : '') : '') + (scene.situations && s.situation !== usual() ? '@' + s.situation : '');
+const usual = () => scene.situations && Object.keys(scene.situations)[0];      // what the game brings about and nobody chooses: few points or many, the road or a town
 function read(line) {
-  const p = named(line) === scene.id && (line.match(shape) || [])[0]; if (!p) return null;
+  const found = named(line) === scene.id && line.match(shape), p = found && found[0]; if (!p) return null; let was = ((found.groups || {}).was || '').slice(1);      // formerly: the numbers by which an old line named the situation, behind its styles
   const [theme, motion, ...v] = p.split('/')[0].split('.'), s = { theme, motion }; if (scene.sizes) { s.text = /\/125/.test(p) ? 1.25 : /\/150/.test(p) ? 1.5 : 1; s.screen = /\/800/.test(p) ? '800' : '1080'; }
+  if (!was && scene.formerly && v.length > rows.length && scene.formerly[v[v.length - 1]]) was = v[v.length - 1];      // in a line without the field that came before it, it stands where that field was
+  const old = was && scene.formerly[was]; if (was && !old) return null; if (was) v.pop(); if (v.length !== rows.length) { const then = former.find(f => f.length === v.length); v.splice(0, v.length, ...rows.map(([l]) => then.includes(l) ? v[then.indexOf(l)] : Object.values(T.sets)[0][l])); }      // an address from the time when more or less could be chosen here: what it does not name is as in the first set
   for (let i = 0; i < rows.length; i++) { const [l] = rows[i], n = parseInt(v[i], 10), D = T[l][n]; if (!D || !styles[l].includes(n + '') || letter(v[i]) && !(D.finishes ? T.finishes : D.variants || {})[letter(v[i])]) return null; s[l] = D.finishes ? n + (letter(v[i]) || 'a') : n + other(D, letter(v[i])); }
-  return s;
+  const at = (line.match(/@(.*)$/) || [])[1] ?? (old || undefined); if (at !== undefined && !(scene.situations && at in scene.situations)) return null; if (scene.situations) s.situation = at || usual(); return s;
 }
 function choose(s, quiet) { st = { ...st, ...s }; for (const [l] of rows) { const m = st[l].match(/^(\d+)([abc])$/); if (m && T[l][m[1]].finishes) finishes[l + m[1]] = m[2]; } show(); if (!quiet) try { history.replaceState(null, '', write(st)); } catch { location.hash = write(st); } }
 
@@ -40,12 +43,13 @@ function pick(l, v) {
   if (focus !== l && !T.loop.focus[l].some(([a, b]) => local >= a && local < b)) setFocus(l);       // nothing of it is to be seen now
 }
 function list() {
-  marks = []; for (const id of ['scenes', 'sets', 'themes', 'motions', 'texts', 'screens', 'rows', 'commands']) $(id).replaceChildren(); $('title').textContent = scene.title; $('round').textContent = [T.round && 'round ' + T.round, PP.fresh && 'new: ' + PP.fresh].filter(Boolean).join(', '); $('sizes').hidden = !scene.sizes;
-  for (const s of PP.scenes) add($('scenes'), chip(s.title, () => PP.visit(s.id, true)), () => s === scene);
+  marks = []; for (const id of ['scenes', 'sets', 'themes', 'motions', 'texts', 'screens', 'situations', 'rows', 'commands']) $(id).replaceChildren(); $('title').textContent = scene.title; $('round').textContent = [T.round && 'round ' + T.round, PP.fresh && 'new: ' + PP.fresh].filter(Boolean).join(', '); $('sizes').hidden = !scene.sizes; $('situation').hidden = !scene.situations;
+  for (const s of PP.scenes) if (!s.sample) add($('scenes'), chip(s.title, () => PP.visit(s.id, true)), () => s === scene);
   for (const s of Object.values(T.sets)) add($('sets'), chip(s.name, () => choose(strip(s))), () => write(st) === write({ ...st, ...strip(s) }));
   for (const k of ['wood', 'glass']) add($('themes'), chip(names[k], () => choose({ theme: k })), () => st.theme === k);
   for (const k of ['full', 'calm', 'off']) add($('motions'), chip(names[k], () => choose({ motion: k })), () => st.motion === k);
   if (scene.sizes) { for (const k of [1, 1.25, 1.5]) add($('texts'), chip(k * 100 + ' %', () => choose({ text: k })), () => st.text === k); for (const [k, n] of [['1080', '1920 \u00d7 1080'], ['800', '1280 \u00d7 800']]) add($('screens'), chip(n, () => { choose({ screen: k }); fit(); }), () => st.screen === k); }
+  for (const [k, n] of Object.entries(scene.situations || {})) add($('situations'), chip(n, () => choose({ situation: k })), () => st.situation === k);
   for (const [l, title] of rows) {
     const row = document.createElement('div'), head = document.createElement('header'), box = document.createElement('div'), abc = document.createElement('div'), name = document.createElement('button');
     row.className = 'row'; box.className = 'run'; abc.className = 'abc'; name.className = 'name'; name.textContent = title; name.title = 'Play only the part of the example that shows it'; name.onclick = e => { setMode('loop'); setFocus(focus === l ? null : l); if (e.detail) name.blur(); };
@@ -72,7 +76,7 @@ const act = a => { a.run(now); if (a.up) a.up(now); show(); }, lift = a => { if 
 class Repeat {              // one step at once, the next after repeatFirst, then every repeatNext
   constructor() { this.dir = null; }
   update(dir, t, step) {
-    if (!dir) { this.dir = null; return; }
+    if (!dir) { if (this.dir && free && free.rest) free.rest(t); this.dir = null; return; }
     if (!this.dir) { this.dir = dir; this.next = t + free.repeat.repeatFirst; step(dir, false); return; }
     this.dir = dir; while (t >= this.next) { this.next += free.repeat.repeatNext; step(dir, true); }
   }
@@ -109,7 +113,8 @@ function pads() {
   for (const a of free.actions) if (a.pad !== undefined) { const i = a.pad, down = b(i); if (down && !held[i]) { a.run(now); show(); } else if (!down && held[i]) lift(a); held[i] = down; }
 }
 // The direction of the cross or the left stick, after the page has said whether the stick is its own.
-const steer = () => padRepeat.update(way && way.stick ? own ? null : way.stick : way, now, stepHand);
+// A scene whose cross does something else than the stick has free.cross.
+const steer = () => { const stick = way && way.stick; padRepeat.update(stick ? own ? null : stick : way, now, !stick && free && free.cross ? (d, again = false) => free.cross(d, now, again) : stepHand); };
 
 // ---- buttons
 const on = (id, f) => $(id).addEventListener('click', e => { f(); show(); if (e.detail) $(id).blur(); });
@@ -136,9 +141,11 @@ function paintTime() {
 }
 
 // ---- frames
+const MOST = 3840;
 function fit() {
-  const r = $('room').getBoundingClientRect(), R = scene && scene.sizes && st.screen === '800' ? 10 / 16 : 9 / 16, w = Math.max(320, Math.floor(Math.min(r.width, r.height / R))), px = Math.min(2560, Math.round(w * (devicePixelRatio || 1))), W = Math.round(px / 16) * 16;
-  stage.style.width = w + 'px'; stage.style.height = Math.round(w * R) + 'px'; if (stage.width !== W || stage.height !== W * R) { stage.width = W; stage.height = W * R; }
+  const r = $('room').getBoundingClientRect(), R = scene && scene.sizes && st.screen === '800' ? 10 / 16 : 9 / 16, w = Math.max(320, Math.floor(Math.min(r.width, r.height / R))), D = devicePixelRatio || 1, W = Math.floor(w * D / 16) * 16, by = Math.ceil(W / MOST);      // the picture has the pixels of the screen, one for one: drawn a little larger or smaller by the browser its thin lines would differ. On a larger screen than MOST one of its pixels is a whole number of the screen's
+  const a = Math.floor(W / by / 16) * 16, b = a * R; stage.style.width = a * by / D + 'px'; stage.style.height = b * by / D + 'px'; if (stage.width !== a || stage.height !== b) { stage.width = a; stage.height = b; }
+  stage.style.translate = 'none'; const at = stage.getBoundingClientRect(), off = q => (Math.round(q * D) - q * D) / D; if (Math.abs(off(at.left)) + Math.abs(off(at.top)) > 1e-3) stage.style.translate = `${off(at.left)}px ${off(at.top)}px`;
 }
 new ResizeObserver(fit).observe($('room'));
 let frames = [], shown = '', parting = null;      // parting: the last picture of the page that was left; it fades over the next one, which has the hand already
@@ -160,15 +167,18 @@ const fail = s => { $('bad').hidden = false; $('bad').textContent = s; };
 // Opens a scene; until its pictures are there the old one goes on. `line`: a choice to begin with; the theme, the motion and the sizes are kept otherwise.
 let turn = 0;
 const go = (...a) => { drop(); const at = turn + 1; enter(...a).catch(e => at === turn && fail(e.message)); };      // a scene that was given up meanwhile says nothing
+const stood = {};
 async function enter(id, line = '', example = true, word) {
   const mine = ++turn, next = sceneOf(id), got = await PP.pictures(next, PLAIN); if (mine !== turn) return;
-  const keep = st && { theme: st.theme, motion: st.motion, text: st.text, screen: st.screen }; scene = next; T = scene.numbers; VIEW = scene.view; L = T.loop.length; rows = scene.elements; missing = got.missing; kept = null; showKept = false; own = false; $('bad').hidden = true; $('keep').textContent = 'Keep to compare';
+  if (st && scene.situations) stood[scene.id] = st.situation;      // who comes back from another scene finds the situation as it was left
+  const keep = st && { theme: st.theme, motion: st.motion, text: st.text, screen: st.screen }; scene = next; T = scene.numbers; VIEW = scene.view; L = T.loop.length; rows = scene.elements; former = (f => f.length && !Array.isArray(f[0]) ? [f] : f)(scene.former || []); missing = got.missing; kept = null; showKept = false; own = false; $('bad').hidden = true; $('keep').textContent = 'Keep to compare';
   if (mode === 'hand' && !example && stage.width) { const picture = PP.canvas(stage.width, stage.height); picture.getContext('2d').drawImage(stage, 0, 0); parting = { picture, at: now }; } else parting = null;
   styles = Object.fromEntries(rows.map(([l]) => [l, Object.keys(T[l]).filter(k => /^\d+$/.test(k))])); finishes = {}; for (const [l] of rows) for (const n of styles[l]) if (T[l][n].finishes) finishes[l + n] = 'a';
-  shape = new RegExp(`(wood|glass)\\.(full|calm|off)((\\.\\d+[abc]?){${rows.length}})${scene.sizes ? '(/125|/150)?(/800)?' : ''}(?![./\\w])`);
+  const old = former.map(f => `(?:\\.\\d+[abc]?){${f.length}}|`).join('');      // the longer line of an earlier time first
+  shape = new RegExp(`(wood|glass)\\.(full|calm|off)(?:${old}(?:\\.\\d+[abc]?){${rows.length}})${scene.formerly ? '(?<was>\\.\\d+)?' : ''}${scene.sizes ? '(/125|/150)?(/800)?' : ''}(?![./\\w])`);
   $('note').hidden = !next.note; $('note').textContent = next.note || '';
   $('plain').hidden = !missing; if (missing) $('plain').textContent = 'A simple scene of our own: the pictures of the game are ' + (missing === 'asked for' ? 'left out on purpose.' : 'not here. ./arcanum pad-prototype brings them.');
-  st = { ...strip(Object.values(T.sets)[0]), ...(keep ? { theme: keep.theme, motion: keep.motion } : {}), ...(scene.sizes ? { text: keep && keep.text || 1, screen: keep && keep.screen || '1080' } : {}) }; if (!scene.sizes && keep) { delete st.text; delete st.screen; }
+  st = { theme: 'wood', motion: 'full', ...strip(Object.values(T.sets)[0]), ...(word && word.resume ? Object.fromEntries(rows.map(([l]) => [l, word.resume.choice[l]])) : {}), ...(keep ? { theme: keep.theme, motion: keep.motion } : {}), ...(scene.sizes ? { text: keep && keep.text || 1, screen: keep && keep.screen || '1080' } : {}) }; if (!scene.sizes && keep) { delete st.text; delete st.screen; } if (scene.situations) st.situation = !example && stood[id] || usual();
   view = scene.open(got.art); free = view.free; local = part = 0; round = 1; focus = null; playing = true; shown = ''; if (example) mode = 'loop'; else { mode = 'hand'; free.start(now, st, word); }
   list(); const s = read(line); choose(s || {}, !s && !keep); fit();
   window.proto = { ...view.inside, view, scene, T, styles, missing, choose, read, write, setMode, setFocus, get mode() { return mode; }, get st() { return st; }, get now() { return now; }, still(t) { mode = 'loop'; playing = false; focus = null; part = 0; local = t; round = 1; show(); paint(); }, size(w) { stage.width = w; stage.height = w * (st.screen === '800' ? 10 : 9) / 16; } };
@@ -176,7 +186,7 @@ async function enter(id, line = '', example = true, word) {
 // A scene goes to another one: false when there is none of that name yet. From a page the hand keeps the lead.
 PP.visit = (id, example = mode === 'loop', word) => { if (!sceneOf(id)) return false; if (scene.id === id) turn++; else go(id, '', example, word); return true; };      // the scene that is open already: one that still loads is given up
 async function open() {
-  await Promise.all([500, 600, 700, 750, 800].map(w => document.fonts.load(w + ' 18px Book'))).catch(() => {}); PP.fontReady();      // without it the page is set in Georgia
+  await Promise.all([500, 600, 700, 750, 800].map(w => document.fonts.load(w + ' 18px Book')).concat(document.fonts.load('30px Letters', 'C\u014a'))).catch(() => {}); PP.fontReady();      // without it the page is set in Georgia
   await enter(sceneOf(named(location.hash)) ? named(location.hash) : FIRST, location.hash); last = performance.now(); requestAnimationFrame(t => { last = t; tick(t); }); window.ready = true;
 }
 open().catch(e => fail(e.message));
