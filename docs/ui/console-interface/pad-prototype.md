@@ -45,7 +45,7 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 | In `library/` | What a scene has from it |
 | --- | --- |
 | `colours.js`, the roles in `registry.js` | Both themes. A scene names a role, never a colour: `text`, `quiet`, `off`, `title`, `frame`; `accent`, `bright`, `onFocus` only for the focus, the chosen thing, the signs of buttons, the one who acts and the plan on the ground; `health`, `fatigue`, `lamp`, `line`, `left`, `taken`, `missing`, `danger`, `good`, which are the same in both themes |
-| `ui.js` | The elements in the measures of the game: `page`, `world`, `panel`, `plate`, `row`, `list`, `tabs`, `parts`, `prompts`, `sign`, `bar`, `lamp`, `bead`, `thing`, `grid`, `scroll`, `divider`, `text`, `lines`, `layer` |
+| `ui.js` | The elements in the measures of the game: `page`, `world`, `panel`, `plate`, `row`, `list`, `tabs`, `parts`, `prompts`, `sign`, `bar`, `lamp`, `bead`, `thing`, `grid`, `scroll`, `divider`, `text`, `lines`, `layer`, `full` (a name in a row, in two lines where the focus is) |
 | `pages.js` | The focus and its way from place to place, layers, held buttons, the finger, the sticks, the example, the eight pages on LB and RB |
 | `things.js` | Some forty things with their cells, prices and numbers (made up), `PP.Bag` (10 x 12 cells), `PP.walk` (the way of the focus from thing to thing, the game's `PadWalk`), and the pictures `things/...` and `world/...` that several scenes show |
 | `bag.js` | `cells`, `details` (the panel of a thing with the comparison), `thingRow`, `slot`, `carried`, and the boxes over a page: `PP.more`, `PP.ask`, `PP.amount`, drawn by `ui.boxes(s)`, handled by `PP.boxes` |
@@ -144,7 +144,7 @@ The values in the scenes are made up; each is of a kind that the game has alread
 | The speaker's line and the answers | P `Pad/PadTalkPage.cs`. The speaker's name is **new** there; what an answer leads to ("his goods", "ends the talk") and which was asked already are **new** |
 | Names, steps, filters | P `Pad/PadNamesPage.cs`; the groups are **new** |
 | Lines of the menu of a target, chances, reasons | P `Pad/PadTargetMenu.cs`, `Pad/PadTargetWords.cs`. Leaving out what cannot be done is **new** |
-| The lines of the menu, the options and their values | `AreaMainMenu`, `AreaGameOptions`. On the pad their own pages are **new**: the game shows the original's windows there. So is what an option does, in words |
+| The lines of the menu, the options and their values | `AreaMainMenu`, `AreaGameOptions`. The line Module, which the game shows without a choice, is left out. On the pad their own pages are **new**: the game shows the original's windows there. So is what an option does, in words |
 | Hero, level, place, both times and picture of a save | `AreaSaveList`; 80 letters in a name. Names that are ready are **new** |
 | Questions | P `Pad/PadQuestionPage.cs`: the focus stands on the harmless answer |
 | Letters of the keyboard | P `Pad/PadTypingPage.cs` |
@@ -223,7 +223,7 @@ They need Node 22 or later and Chrome or Edge, no package, and draw with the sim
 | `plates` | The fight: the plates of a way keep apart, and stand the same whether the example ran to a moment or was set there; the lamps of the points are right in number and state; in the three sizes of the text the points stand beside health and fatigue, clear of the prompts, the near slots and the cell that is pointed at |
 | `pages` | Every page, at 100, 125 and 150 % and on both screens, over its example and after presses by chance: the focus is never lost (a layer over the page with nothing to choose, as the hours that pass, has none), every place can be reached and is large enough for a finger, none lies over another or beyond the screen, no word runs into a place or out of the screen or is under 18 units, B leads out |
 | `things` | 250 bags by chance: nothing over another, nothing lost by sorting or dividing, every thing in reach. In the four scenes of things: moving, dividing, wearing, buying, selling for less, taking all, one attempt at a pocket, and the way from scene to scene |
-| `ways` | The map, a talk, what is near and the menu in play: points, notes, a journey, answers, the menu of a target, an option changed, a save named and saved, and the way between these scenes; the band of every answer lies round its words, and a long name is whole in focus |
+| `ways` | The map, a talk, what is near and the menu in play: points, notes, a journey, answers, the menu of a target, an option changed, a save named and saved, and the way between these scenes; the band of every answer lies round its words, and a long name is whole in focus, a name on the map stands nearest to its own mark, and nobody stands under the words of a talk |
 | `choice` | Every set and lines of older rounds come back the same from the address; a wrong line is refused; a line of another scene opens it |
 | `hands` | Keys, a simulated pad, the mouse, 3,000 frames by chance |
 | all | No error in the console and no call to the network |

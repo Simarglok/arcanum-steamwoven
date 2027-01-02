@@ -165,6 +165,10 @@ class Ui {
   slide(name, by, draw) { const q = this.since(name); if (this.dry || q >= 1) { draw(); return; } this.paint(c => { c.globalAlpha *= mix(.4, 1, q); c.translate((1 - q) * by * PP.motion.slide * 2, 0); draw(); }); }
   // One line that gets smaller, down to the size at 100 %, before it is cut: names that must be read whole.
   whole(s, x, y, w, more = {}) { const z = this.size; while (this.size > 1 && this.wide(s, more.size, more.heavy) > w) this.size = Math.max(1, this.size - .05); this.text(s, x, y, { ...more, w }); this.size = z; }
+  // A name in a row (what `draw` of a row gets): smaller before it is cut, and in two lines where the focus is.
+  full(s, b, w, role = b.role) {
+    const z = this.size; this.size = 1; const L = b.heavy && this.wide(s, 24, true) > w ? this.wrap(s, w, 22, true).slice(0, 2) : null; if (L) L.forEach((l, i) => this.text(l, b.x + 18, b.y + b.h / 2 + (i - (L.length - 1) / 2) * 25, { size: 22, role, heavy: true, w })); this.size = z; if (!L) this.whole(s, b.x + 18, b.y + b.h / 2, w, { role, heavy: b.heavy });
+  }
   // Draws in the largest size of the text, from the chosen one down to `least`, in which it is no higher than `h`. draw gives back its height; so does this.
   fitted(h, draw, least = 1) { const z = this.size, dry = this.dry, log = PP.log, places = this.places; this.dry = true; PP.log = null; this.places = []; while (draw() > h && this.size > least) this.size = Math.max(least, this.size - .05); this.dry = dry; PP.log = log; this.places = places; const used = draw(); this.size = z; return used; }
   // 0 to 1 while the button is held down.
