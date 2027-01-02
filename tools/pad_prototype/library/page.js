@@ -10,13 +10,14 @@ const strip = ({ name, ...rest }) => rest;
 // What belongs to the scene that is open; enter() sets all of it.
 let scene = null, T, VIEW, L, rows, styles, finishes, shape, st, view = null, free = null, missing = null, kept = null, showKept = false;
 
-// ---- the choice as one line: scene:theme.motion.style.style..., the styles in the order of scene.elements; for a page also /125 or /150 (size of the text) and /800 (a screen of 1280 x 800) when they are not the usual
-const write = s => '#' + (scene.id === FIRST ? '' : scene.id + ':') + [s.theme, s.motion, ...rows.map(([l]) => s[l])].join('.') + (scene.sizes ? (s.text > 1 ? '/' + Math.round(s.text * 100) : '') + (s.screen === '800' ? '/800' : '') : '');
+// ---- the choice as one line: scene:theme.motion.style.style..., the styles in the order of scene.elements; for a page also /125 or /150 (size of the text) and /800 (a screen of 1280 x 800) when they are not the usual; then @name for a situation of the scene that is not its first one
+const write = s => '#' + (scene.id === FIRST ? '' : scene.id + ':') + [s.theme, s.motion, ...rows.map(([l]) => s[l])].join('.') + (scene.sizes ? (s.text > 1 ? '/' + Math.round(s.text * 100) : '') + (s.screen === '800' ? '/800' : '') : '') + (scene.situations && s.situation !== usual() ? '@' + s.situation : '');
+const usual = () => scene.situations && Object.keys(scene.situations)[0];      // what the game brings about and nobody chooses: few points or many, the road or a town
 function read(line) {
-  const p = named(line) === scene.id && (line.match(shape) || [])[0]; if (!p) return null;
+  const found = named(line) === scene.id && line.match(shape), p = found && found[0]; if (!p) return null; const old = scene.formerly && found[5] && scene.formerly[found[5].slice(1)]; if (scene.formerly && found[5] && !old) return null;      // formerly: the numbers by which an old line named the situation, behind its styles
   const [theme, motion, ...v] = p.split('/')[0].split('.'), s = { theme, motion }; if (scene.sizes) { s.text = /\/125/.test(p) ? 1.25 : /\/150/.test(p) ? 1.5 : 1; s.screen = /\/800/.test(p) ? '800' : '1080'; }
   for (let i = 0; i < rows.length; i++) { const [l] = rows[i], n = parseInt(v[i], 10), D = T[l][n]; if (!D || !styles[l].includes(n + '') || letter(v[i]) && !(D.finishes ? T.finishes : D.variants || {})[letter(v[i])]) return null; s[l] = D.finishes ? n + (letter(v[i]) || 'a') : n + other(D, letter(v[i])); }
-  return s;
+  const at = (line.match(/@(.*)$/) || [])[1] ?? (old || undefined); if (at !== undefined && !(scene.situations && at in scene.situations)) return null; if (scene.situations) s.situation = at || usual(); return s;
 }
 function choose(s, quiet) { st = { ...st, ...s }; for (const [l] of rows) { const m = st[l].match(/^(\d+)([abc])$/); if (m && T[l][m[1]].finishes) finishes[l + m[1]] = m[2]; } show(); if (!quiet) try { history.replaceState(null, '', write(st)); } catch { location.hash = write(st); } }
 
@@ -40,12 +41,13 @@ function pick(l, v) {
   if (focus !== l && !T.loop.focus[l].some(([a, b]) => local >= a && local < b)) setFocus(l);       // nothing of it is to be seen now
 }
 function list() {
-  marks = []; for (const id of ['scenes', 'sets', 'themes', 'motions', 'texts', 'screens', 'rows', 'commands']) $(id).replaceChildren(); $('title').textContent = scene.title; $('round').textContent = [T.round && 'round ' + T.round, PP.fresh && 'new: ' + PP.fresh].filter(Boolean).join(', '); $('sizes').hidden = !scene.sizes;
+  marks = []; for (const id of ['scenes', 'sets', 'themes', 'motions', 'texts', 'screens', 'situations', 'rows', 'commands']) $(id).replaceChildren(); $('title').textContent = scene.title; $('round').textContent = [T.round && 'round ' + T.round, PP.fresh && 'new: ' + PP.fresh].filter(Boolean).join(', '); $('sizes').hidden = !scene.sizes; $('situation').hidden = !scene.situations;
   for (const s of PP.scenes) add($('scenes'), chip(s.title, () => PP.visit(s.id, true)), () => s === scene);
   for (const s of Object.values(T.sets)) add($('sets'), chip(s.name, () => choose(strip(s))), () => write(st) === write({ ...st, ...strip(s) }));
   for (const k of ['wood', 'glass']) add($('themes'), chip(names[k], () => choose({ theme: k })), () => st.theme === k);
   for (const k of ['full', 'calm', 'off']) add($('motions'), chip(names[k], () => choose({ motion: k })), () => st.motion === k);
   if (scene.sizes) { for (const k of [1, 1.25, 1.5]) add($('texts'), chip(k * 100 + ' %', () => choose({ text: k })), () => st.text === k); for (const [k, n] of [['1080', '1920 \u00d7 1080'], ['800', '1280 \u00d7 800']]) add($('screens'), chip(n, () => { choose({ screen: k }); fit(); }), () => st.screen === k); }
+  for (const [k, n] of Object.entries(scene.situations || {})) add($('situations'), chip(n, () => choose({ situation: k })), () => st.situation === k);
   for (const [l, title] of rows) {
     const row = document.createElement('div'), head = document.createElement('header'), box = document.createElement('div'), abc = document.createElement('div'), name = document.createElement('button');
     row.className = 'row'; box.className = 'run'; abc.className = 'abc'; name.className = 'name'; name.textContent = title; name.title = 'Play only the part of the example that shows it'; name.onclick = e => { setMode('loop'); setFocus(focus === l ? null : l); if (e.detail) name.blur(); };
@@ -165,10 +167,10 @@ async function enter(id, line = '', example = true, word) {
   const keep = st && { theme: st.theme, motion: st.motion, text: st.text, screen: st.screen }; scene = next; T = scene.numbers; VIEW = scene.view; L = T.loop.length; rows = scene.elements; missing = got.missing; kept = null; showKept = false; own = false; $('bad').hidden = true; $('keep').textContent = 'Keep to compare';
   if (mode === 'hand' && !example && stage.width) { const picture = PP.canvas(stage.width, stage.height); picture.getContext('2d').drawImage(stage, 0, 0); parting = { picture, at: now }; } else parting = null;
   styles = Object.fromEntries(rows.map(([l]) => [l, Object.keys(T[l]).filter(k => /^\d+$/.test(k))])); finishes = {}; for (const [l] of rows) for (const n of styles[l]) if (T[l][n].finishes) finishes[l + n] = 'a';
-  shape = new RegExp(`(wood|glass)\\.(full|calm|off)((\\.\\d+[abc]?){${rows.length}})${scene.sizes ? '(/125|/150)?(/800)?' : ''}(?![./\\w])`);
+  shape = new RegExp(`(wood|glass)\\.(full|calm|off)((\\.\\d+[abc]?){${rows.length}})${scene.formerly ? '(\\.\\d+)?' : '()'}${scene.sizes ? '(/125|/150)?(/800)?' : ''}(?![./\\w])`);
   $('note').hidden = !next.note; $('note').textContent = next.note || '';
   $('plain').hidden = !missing; if (missing) $('plain').textContent = 'A simple scene of our own: the pictures of the game are ' + (missing === 'asked for' ? 'left out on purpose.' : 'not here. ./arcanum pad-prototype brings them.');
-  st = { ...strip(Object.values(T.sets)[0]), ...(word && word.resume ? Object.fromEntries(rows.map(([l]) => [l, word.resume.choice[l]])) : {}), ...(keep ? { theme: keep.theme, motion: keep.motion } : {}), ...(scene.sizes ? { text: keep && keep.text || 1, screen: keep && keep.screen || '1080' } : {}) }; if (!scene.sizes && keep) { delete st.text; delete st.screen; }
+  st = { ...strip(Object.values(T.sets)[0]), ...(word && word.resume ? Object.fromEntries(rows.map(([l]) => [l, word.resume.choice[l]])) : {}), ...(keep ? { theme: keep.theme, motion: keep.motion } : {}), ...(scene.sizes ? { text: keep && keep.text || 1, screen: keep && keep.screen || '1080' } : {}) }; if (!scene.sizes && keep) { delete st.text; delete st.screen; } if (scene.situations) st.situation = usual();
   view = scene.open(got.art); free = view.free; local = part = 0; round = 1; focus = null; playing = true; shown = ''; if (example) mode = 'loop'; else { mode = 'hand'; free.start(now, st, word); }
   list(); const s = read(line); choose(s || {}, !s && !keep); fit();
   window.proto = { ...view.inside, view, scene, T, styles, missing, choose, read, write, setMode, setFocus, get mode() { return mode; }, get st() { return st; }, get now() { return now; }, still(t) { mode = 'loop'; playing = false; focus = null; part = 0; local = t; round = 1; show(); paint(); }, size(w) { stage.width = w; stage.height = w * (st.screen === '800' ? 10 : 9) / 16; } };

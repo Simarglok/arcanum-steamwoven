@@ -5,14 +5,13 @@
 const PP = window.PadPrototype, M = PP.measures, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const T = {
   sets: {
-    near: { name: 'Near the original', theme: 'wood', motion: 'full', line: '1', answers: '3', light: '5' },
-    band: { name: 'All on one band', theme: 'glass', motion: 'full', line: '2', answers: '4', light: '5' }
+    near: { name: 'Near the original', theme: 'wood', motion: 'full', line: '1', answers: '3' },
+    band: { name: 'All on one band', theme: 'glass', motion: 'full', line: '2', answers: '4' }
   },
   line: { 1: { name: 'Over the head', motion: { accent: 'a new line comes up out of the ground under it, in 120 ms; it can be read from the first frame' } }, 2: { name: 'On the band, over the answers', motion: { accent: 'the same; the eye stays in one place' } } },
   answers: { 3: { name: 'The words alone', motion: { accent: 'the light slides to the next answer' } }, 4: { name: 'With what they lead to', motion: { accent: 'the same' } } },
-  light: { 5: { name: 'By day' }, 6: { name: 'In bright snow' } },
   text: 26, low: 962, width: 1360, widest: 1728, row: 52, gap: 4, side: 18, wait: 250, widths: [800, 1120, 1440], name: 44, scroll: 14, view: [1010, 1.34], hero: [930, 600], man: [1050, 540],      // wait: no answer for so long after a new line; the option Answers Wait has 0, 250 and 500
-  loop: { length: 16000, parts: [[0, 'The first line'], [3600, 'A short line'], [5600, 'A long one that scrolls'], [10200, 'B: to the last answer'], [12200, 'A bye']], focus: { line: [[300, 3400]], answers: [[300, 3400]], light: [[0, 3400]] } }
+  loop: { length: 16000, parts: [[0, 'The first line'], [3600, 'A short line'], [5600, 'A long one that scrolls'], [10200, 'B: to the last answer'], [12200, 'A bye']], focus: { line: [[300, 3400]], answers: [[300, 3400]] } }
 };
 /* A line with its answers: [words, where it leads, what it does]. bye: ends the talk; trade: leads to his goods; off: cannot be given now */
 const LINES = {
@@ -37,7 +36,7 @@ function places(ui, s) {
 function talk(ui, s) {
   const two = ui.style.line === '2', { L, x, w, top } = places(ui, s), P = T.text, pitch = ui.line(P), fresh = ui.since('line', 120);
   // The world stands as high as it must for five short answers, whatever this line has, so it is still between two lines.
-  const five = T.low - 5 * (Math.max(T.row, pitch * .9 + 14) + T.gap), need = two ? five - T.name * ui.size - 4 * pitch - 28 : five, k = T.view[1], lift = clamp(T.hero[1] + 24 / k - (need - 540) / k - 600, -140, 152), at = ui.ground([T.view[0], 600 + lift, k]), on = ([a, b]) => [at[0] + a * k, at[1] + b * k]; if (ui.style.light === '6') ui.paint(c => { c.globalCompositeOperation = 'screen'; c.fillStyle = '#aeb9c2'; c.fillRect(0, -60, M.width, 1200); });
+  const five = T.low - 5 * (Math.max(T.row, pitch * .9 + 14) + T.gap), need = two ? five - T.name * ui.size - 4 * pitch - 28 : five, k = T.view[1], lift = clamp(T.hero[1] + 24 / k - (need - 540) / k - 600, -140, 152), at = ui.ground([T.view[0], 600 + lift, k]), on = ([a, b]) => [at[0] + a * k, at[1] + b * k]; if (ui.style.situation === 'snow') ui.paint(c => { c.globalCompositeOperation = 'screen'; c.fillStyle = '#aeb9c2'; c.fillRect(0, -60, M.width, 1200); });
   const [mx, my] = on(T.man), [hx, hy] = on(T.hero); ui.figure('man', mx, my, k); ui.figure('hero', hx, hy, k); const head = Math.min(my - 148 * k, hy - 130 * k);
   // what is said: as wide as its longest row, the narrowest of three shapes that stands over the heads
   const most = two ? 4 : Math.max(2, Math.floor((head - 40 - 30 - T.name * ui.size) / pitch)); let rows, W; for (const q of two ? [w / ui.size] : T.widths) { W = Math.min(q * ui.size, T.widest); rows = ui.wrap(LINES[s.at][0], W - (two ? 2 * T.side : 0), P); if (rows.length <= most) break; }
@@ -54,8 +53,8 @@ function talk(ui, s) {
 }
 
 PP.page({
-  id: 'talk', title: 'Talk', numbers: T, pictures: { shared: ['world'] }, elements: [['line', 'What is said'], ['answers', 'Answers'], ['light', 'The light']],
-  note: 'New against the game: the speaker\u2019s name and the half clear grounds (1, 3); line and answers on one band (2); what an answer leads to, and what was asked already is quieter (4). By day and in snow is no look, but a test of the ground under the words.',
+  id: 'talk', title: 'Talk', numbers: T, pictures: { shared: ['world'] }, elements: [['line', 'What is said'], ['answers', 'Answers']], situations: { day: 'By day', snow: 'In bright snow' }, formerly: { 5: 'day', 6: 'snow' },
+  note: 'New against the game: the speaker\u2019s name and the half clear grounds (1, 3); line and answers on one band (2); what an answer leads to, and what was asked already is quieter (4). The snow tests the ground under the words.',
   steps: [[900, 'down'], [1500, 'down'], [2100, 'down'], [2700, 'up'], [3100, 'up'], [3300, 'up'], [3600, 'A'], [4800, 'down'], [5200, 'up'], [5600, 'A'], [6800, { right: [0, 1] }, 1200], [8800, { right: [0, -1] }, 700], [10200, 'B'], [11200, 'up'], [11800, 'A'], [13000, 'down'], [14200, 'B'], [15000, 'A']],
   help: 'Arrows or left stick: the answers. <b>Enter A</b> gives one, <b>Esc B</b> leads to the last. <b>I K</b> or the right stick: on in a long line. <b>M Menu</b>, <b>F</b> full screen.',
   begin: () => ({ at: 'first', n: 1, asked: [], said: 0, most: 0, since: -1e9 }),

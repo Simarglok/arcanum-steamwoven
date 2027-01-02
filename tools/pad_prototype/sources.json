@@ -19,6 +19,10 @@
     "from": "ARC-GPAD-7117/prototype/skills",
     "names": ["prowling", "pick-pocket", "heal", "repair", "pick-locks", "spot-trap", "disarm-traps"]
   },
+  "aptitude": {
+    "from": "ARC-GPAD-7117/prototype/aptitude",
+    "names": ["magick", "technology"]
+  },
   "drawings": {
     "from": "ARC-GPAD-7087/prototype/drawings",
     "names": ["lamp", "paste", "pistol", "smoke", "axe", "vial", "revolver", "knife", "oil", "box", "hushed", "cell"]

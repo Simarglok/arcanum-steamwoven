@@ -20,7 +20,9 @@ H.schemes = ['None, I choose myself', 'Fighter', 'Gunsmith', 'Healer', 'Thief', 
 const NEED = H.need = { skill: [0, 6, 9, 12, 15, 18], craft: [0, 5, 8, 11, 13, 15, 17, 19], will: [0, 6, 9, 12, 15, 18], level: [0, 1, 1, 5, 10, 15] }, LEVEL = H.level = 6, MOD = H.mod = { 0: 2, 3: -1 };      // what the original asks for a step; MOD: what things and blessings do to an attribute
 const MOST = H.most = { stat: 20, pool: 99, skill: 5, craft: 7, college: 5 };
 const now = H.now = (s, i, v = s.v) => v.stat[i] + (MOD[i] || 0), copy = H.copy = v => JSON.parse(JSON.stringify(v)); H.spent = s => s.kept.points - s.v.points;
-H.begin = () => ({ points: 3, pool: [3, 6], stat: [9, 9, 12, 8, 12, 12, 9, 10], skill: [0, 2, 3, 1, 0, 1, 2, 0, 0, 1, 1, 2, 1, 2, 2, 1], craft: [1, 0, 2, 0, 3, 1, 0, 0], college: COLLEGES.map(c => c.known) });
+// What the game may bring: how many points wait to be spent. The original has no end to them.
+H.situations = { few: ['A few points', 3], none: ['No point', 0], one: ['One point', 1], hero: ['A new hero', 5], full: ['A full row', 10], many: ['Forty points', 40] };
+H.begin = (situation = 'few') => ({ points: H.situations[situation][1], pool: [3, 6], stat: [9, 9, 12, 8, 12, 12, 9, 10], skill: [0, 2, 3, 1, 0, 1, 2, 0, 0, 1, 1, 2, 1, 2, 2, 1], craft: [1, 0, 2, 0, 3, 1, 0, 0], college: COLLEGES.map(c => c.known) });
 
 // Why a value cannot stand as it is: null when it can.
 function wrong(s, v, kind, i) {
@@ -52,8 +54,13 @@ H.room = x => Math.min(5, Math.floor(x / 4));      // places for active spells (
 
 // ---- what Spells and Schematics have alike: the column at the left chooses, the list beside it shows, the panel tells
 const M = PP.measures; H.place = { left: { x: 96, w: 384 }, head: 88, x: 504, w: 704, panel: { x: 1248, y: M.top, w: 576, h: 738 } };
-// The points to spend, on all tabs in the same place: what is left is lit, what is spent and not kept is orange.
-H.head = (ui, s) => { const { x, w } = H.place.left, y = M.top, n = H.spent(s), all = Math.min(10, s.v.points + n), r = n ? `${n} not kept` : ''; ui.panel(x, y, w, H.place.head); const a = r ? ui.wide(r) : 0; ui.whole(s.v.points ? H.word(s.v.points) + ' to spend' : 'No points to spend', x + 20, y + 28, w - 52 - Math.min(a, 130), { size: 26, heavy: true }); if (r) ui.whole(r, x + w - 20, y + 28, 130, { align: 'right', role: 'taken', heavy: true }); for (let k = 0; k < all; k++) ui.bead(x + 20 + k * 34, y + 52, k < s.v.points ? 'left' : 'plan', 26); };
+/* The points to spend, on all tabs in the same place: as many lamps as the field is wide, never more; the words tell how many there are. What is free is green from the left, what is spent and not kept orange from the right,
+   and one lamp stays green while a point is free. More free points than green lamps: the last of them goes out and comes back slowly; where nothing may move it has a plus. */
+const LAMP = { d: 26, pitch: 34, side: 20, slow: 2000 };
+H.seats = (free, bought, w) => { const all = Math.floor((w - 2 * LAMP.side + LAMP.pitch - LAMP.d) / LAMP.pitch), plan = Math.min(bought, all - (free ? 1 : 0)), left = Math.min(free, all - plan); return { all, left, plan, more: free > left }; };
+H.head = (ui, s) => { const { x, w } = H.place.left, y = M.top, n = H.spent(s), L = H.seats(s.v.points, n, w), r = n ? `${n} not kept` : ''; ui.panel(x, y, w, H.place.head); const a = r ? ui.wide(r) : 0; ui.whole(s.v.points ? H.word(s.v.points) + ' to spend' : 'No points to spend', x + 20, y + 28, w - 52 - Math.min(a, 130), { size: 26, heavy: true }); if (r) ui.whole(r, x + w - 20, y + 28, 130, { align: 'right', role: 'taken', heavy: true });
+  for (let k = 0; k < L.left + L.plan; k++) { const q = x + LAMP.side + k * LAMP.pitch, t = y + 52, last = L.more && k === L.left - 1; if (!last) { ui.bead(q, t, k < L.left ? 'left' : 'plan', LAMP.d); continue; }
+    if (ui.choice.motion === 'full') { ui.bead(q, t, 'off', LAMP.d); ui.paint(c => { c.globalAlpha *= .5 + .5 * Math.cos(ui.now / LAMP.slow * 2 * Math.PI); ui.bead(q, t, 'left', LAMP.d); }); } else { ui.bead(q, t, 'left', LAMP.d); ui.paint(c => { const m = q + LAMP.d / 2, v = t + LAMP.d / 2; c.fillStyle = ui.role('ground'); c.fillRect(m - 7, v - 2, 14, 4); c.fillRect(m - 2, v - 7, 4, 14); }); } } };
 // A row at the left: a picture, a name, how much of it. bought: how many points of it are not kept.
 H.choice = (ui, id, name, right, { picture = null, here = false, dim = false, bought = 0 } = {}) => ({ id, label: '', marked: here, draw: b => { const m = b.y + b.h / 2, c = b.role === 'onFocus' ? b.role : null, a = picture ? 50 : 6, r = right ? Math.min(ui.wide(right, 24, b.heavy), 130) : 0; if (picture) ui.image(picture, b.x + 8, b.y + 5, 38, b.h - 10, { alpha: dim ? .5 : 1 }); ui.whole(name, b.x + a + 6, m, b.w - a - r - 30, { role: c || (dim ? 'off' : 'text'), heavy: b.heavy }); if (right) ui.whole(right, b.x + b.w - 12, m, 130, { align: 'right', role: c || (bought ? 'taken' : 'quiet'), heavy: b.heavy || bought > 0 }); } });
 // A row in the middle: its picture, its name, the button it lies on, and what can be said of it in few words. say: [words, role]

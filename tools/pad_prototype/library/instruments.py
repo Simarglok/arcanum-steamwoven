@@ -1,6 +1,6 @@
 """The instruments of the character's sheet in `proposed/` (ARC-GPAD-7117): our own drawings after the kinds of the original's window, in the metal of the kit. For each theme:
   dial, dial.needle                             the alignment: a round face with its scale, and the needle that stands upright on it
-  scale, scale.pointer, mark.magick, mark.gear  the aptitude: a lying scale, its pointer, and what stands at its two ends
+  scale, scale.pointer                          the aptitude: a lying scale and its pointer; the signs at its ends are the game's own
   mark.heart, mark.cross                        health and fatigue
   glass, glass.red, glass.plan                  the value of a skill: an empty glass tube, a full one, and one with what is planned
   group.fight, group.thief, group.social, group.tech, sign.plain   a sign for each group of skills, and the stand-in until a line has its own (#7116)
@@ -154,21 +154,6 @@ def gear(s: Sheet, x: float, y: float, r: float, teeth: int = 9) -> np.ndarray:
     return (far <= r * (.80 + .20 * (np.cos(turn * teeth) > -.1))) & (far >= r * .30) & ~((far > r * .44) & (far < r * .60) & (np.cos(turn * 5) < .55))
 
 
-def star(s: Sheet, x: float, y: float, r: float) -> np.ndarray:
-    """The mark of magick: a star of eight rays round an open ring."""
-    turn, far = np.arctan2(s.rows - y, s.columns - x), np.hypot(s.columns - x, s.rows - y)
-    long, short = np.abs(np.cos(2 * turn)) ** 9, np.abs(np.sin(2 * turn)) ** 12
-    return ((far <= r * (.40 + .60 * np.maximum(long, .62 * short))) & (far >= r * .17)) & ~((far > r * .30) & (far < r * .385))
-
-
-def plain_mark(theme: str, shape) -> Image.Image:
-    s = Sheet(80, 80)
-    mask = shape(s)
-    s.lay(ndimage.binary_dilation(mask, iterations=2 * FINE), np.zeros(3) + 6, .8)
-    s.metal(theme, mask, 5, .05)
-    return s.done()
-
-
 def jewel(theme: str, shape, glass: tuple[str, str, str]) -> Image.Image:
     """A piece of coloured glass in a rim of metal."""
     s = Sheet(80, 80)
@@ -248,7 +233,6 @@ def instruments() -> dict[str, Image.Image]:
     made = {}
     for theme in ("wood", "glass"):
         parts = {"dial": dial(theme), "dial.needle": needle(theme), "scale": scale(theme), "scale.pointer": pointer(theme),
-                 "mark.magick": plain_mark(theme, lambda s: star(s, 40, 40, 37)), "mark.gear": plain_mark(theme, lambda s: gear(s, 40, 40, 36)),
                  "mark.heart": jewel(theme, heart, HEART), "mark.cross": jewel(theme, cross, CROSS),
                  "glass": tube(theme, None), "glass.red": tube(theme, RED), "glass.plan": tube(theme, PLAN),
                  "group.fight": medal(theme, swords), "group.thief": medal(theme, half_mask), "group.social": medal(theme, speech), "group.tech": medal(theme, lambda s: gear(s, 44, 44, 27)), "sign.plain": medal(theme)}
