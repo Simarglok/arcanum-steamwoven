@@ -67,9 +67,9 @@ public partial class AreaSaveListPanel : CanvasLayer
     public Func<int, Texture2D?>? PortraitSource { get; set; }
     /// <summary>True while the window shows the original's look.</summary>
     public bool ArtMode => IsOpen && _art.Visible;
+    /// <summary>What the message window tells now, such as why a save failed; null when nothing. The hint at a button under the mouse is none.</summary>
+    internal string? Tells => _message.Log.Shown is { Kind: not AreaMessageKind.Hover } told ? told.Title : null;
     /// <summary>The list in the original's picture, and whether its message window tells something; null without that picture.</summary>
-    /// <summary>What the message window tells now, such as why a save failed; null when nothing.</summary>
-    internal string? Tells => _message.Log.Shown?.Title;
     internal (Control Picture, bool Tells)? StripScreen => ArtMode ? (_art, _message.Log.Shown is not null || _noticeArt.LineCount > 0) : null;
     /// <summary>True while the description field has the keyboard (typed keys go to it, not to the list).</summary>
     public bool TypingDescription => IsOpen && _description.Visible && _description.HasFocus();

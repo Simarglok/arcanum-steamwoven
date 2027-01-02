@@ -47,12 +47,21 @@ internal interface IViewerPadMenuHost
 internal sealed class ViewerPadMenu(IViewerPadMenuHost client, ViewerPad pad) : IPadMenuPort
 {
     public AreaMainMenu? Menu => client.Menu;
-    public AreaSaveList? Saves => client.Saves;
+    public AreaSaveList? Saves
+    {
+        get
+        {
+            if (client.Saves is not { } saves) return null;
+            _last = null; // the list may delete the newest save
+            return saves;
+        }
+    }
+
     public void Run(Func<AreaMenuCommand> step, bool cancels = false) => client.RunMenu(step, cancels);
     public void Run(Func<AreaSaveCommand> step) => client.RunSaves(step);
     public void LeaveSaves() => client.LeaveSaves();
 
-    // Read once for each opening of the menu and of the list; the list may delete the newest save.
+    // Read once for each opening of the menu and of the list.
     private (AreaMainMenu Of, GameSaveEntry? Save)? _last;
     private (AreaSaveList Of, PadSaveNow? Now)? _now;
     private (string Name, DateTime Saved, Texture2D? Picture)? _picture;
@@ -72,7 +81,6 @@ internal sealed class ViewerPadMenu(IViewerPadMenuHost client, ViewerPad pad) : 
         get
         {
             if (Saves is not { } saves) return null;
-            _last = null;
             if (_now is not { } read || !ReferenceEquals(read.Of, saves))
                 _now = read = (saves, pad.Scene.Session is { } session && session.QueryHero() is not null ? PadSaveNow.Of(AreaSaveList.Summary(session, string.Empty, client.SavesAre.Location)) : null);
             return read.Now;

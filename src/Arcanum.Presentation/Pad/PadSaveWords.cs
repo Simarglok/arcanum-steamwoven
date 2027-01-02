@@ -14,8 +14,11 @@ public sealed record PadSaveNow(string Hero, int Level, string Place, string Tim
         return new(summary.HeroName, summary.Level, summary.Location, time, time.Split(' ')[0]);
     }
 
-    /// <summary>Names for a new save that are ready to take.</summary>
-    public IReadOnlyList<string> Names => [.. new[] { string.Create(CultureInfo.InvariantCulture, $"{Hero}, level {Level}"), $"{Hero}, {Date}", Place }.Where(name => name.Length <= AreaSaveList.DescriptionLength).Distinct()];
+    // Two lines of a plate over the keys.
+    private const int Longest = 48;
+
+    /// <summary>Names for a new save that are ready to take; one that is longer than its plate is left out.</summary>
+    public IReadOnlyList<string> Names => [.. new[] { string.Create(CultureInfo.InvariantCulture, $"{Hero}, level {Level}"), $"{Hero}, {Date}", Place }.Where(name => name.Length <= Longest).Distinct()];
 }
 
 /// <summary>What the pages of the pad tell of a save: its picture and its facts.</summary>

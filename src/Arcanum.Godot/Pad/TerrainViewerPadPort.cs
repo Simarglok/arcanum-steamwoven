@@ -176,7 +176,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
         if (_hdPackProblemPanel is { } hd) hd.StandsBack = on;
         if (_heroDeathPanel is { } death) death.QuestionStandsBack = on && !ReportWindowOpen;
         if (_saveListPanel is { } saves) saves.QuestionStandsBack = on && !ReportWindowOpen;
-        if (_mainMenuPanel is { } panel) (panel.QuestionStandsBack, panel.StandsBack) = (on && !ReportWindowOpen, on && !ReportWindowOpen && _mainMenu is { } shown && PadMenuPage.ScreenOf(shown.Window) == PadPages.PlayMenu);
+        if (_mainMenuPanel is { } panel) (panel.QuestionStandsBack, panel.StandsBack) = (on && !ReportWindowOpen, on && _pad.Layers.Layers[0] is PadPlayMenuPage);
         if (_mainMenu is not { } menu || menu.PadInHand == on) return;
         menu.PadInHand = on;
         if (MainMenuOpen) { RenderMainMenu(); if (on) _mainMenuPanel!.LightFocus(); }

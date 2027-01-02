@@ -51,7 +51,9 @@ public sealed class PadTypingPage(params IReadOnlyList<IPadTextField> fields) : 
     private const string Digits = "1234567890-?";
 
     private const string ReadyText = "ready ";
-    private const double ReadyHeight = 60, ReadyRoom = 76;
+    private const double ReadyHeight = 76, ReadyRoom = 92, LowKey = 76;
+    /// <summary>The list of the ready texts: their plates stay as high as one another at every size of the text, so the keys under them keep their rows.</summary>
+    internal const string ReadyList = "ready";
 
     private enum Case { Small, Once, All }
 
@@ -99,19 +101,20 @@ public sealed class PadTypingPage(params IReadOnlyList<IPadTextField> fields) : 
     {
         if (Field is not { } field) return [];
         var ready = field.Ready;
-        var room = ready.Count > 0 ? ReadyRoom : 0;
-        // The box grows by the row of ready texts, most of it upwards.
-        var top = Y - Math.Round(room * .7);
+        // The row of ready texts makes the keys lower, so that all of them stay in sight with the largest letters; the box grows by the rest, most of it upwards.
+        var (room, high) = ready.Count > 0 ? (ReadyRoom, LowKey) : (0, Key);
+        var more = room - 5 * (Key - high);
+        var top = Y - Math.Round(more * .7);
         var elements = new List<PadElement>
         {
-            new("box", PadElementKind.Panel, new(X, top, Width, Height + room)),
+            new("box", PadElementKind.Panel, new(X, top, Width, Height + more)),
             new("title", PadElementKind.Title, new(X + Side, top + 20, Width - 2 * Side - 240, 50), field.Title, 34),
             new("count", PadElementKind.Label, new(X + Width - Side - 230, top + 20, 230, 50), TextSize: 26) { Detail = string.Create(CultureInfo.InvariantCulture, $"{field.Text.Length} of {field.Most}") },
             new("text", PadElementKind.Panel, new(X + Side, top + TextTop, Width - 2 * Side, TextHeight), field.Text.Insert(field.Caret, "|"), KeyText),
         };
         var wide = (Width - 2 * Side - Gap * (ready.Count - 1)) / Math.Max(1, ready.Count);
-        for (var i = 0; i < ready.Count; i++) elements.Add(new(Place(i), PadElementKind.Entry, new(X + Side + i * (wide + Gap), top + TextTop + TextHeight + 16, wide, ReadyHeight), ready[i], 24) { Centred = true });
-        PadBox Box(int row, int column, int columns) => new(X + Side + column * (Key + Gap), top + room + KeysTop + row * (Key + Gap), columns * (Key + Gap) - Gap, Key);
+        for (var i = 0; i < ready.Count; i++) elements.Add(new(Place(i), PadElementKind.Entry, new(X + Side + i * (wide + Gap), top + TextTop + TextHeight + 16, wide, ReadyHeight), ready[i], 24, ReadyList) { Centred = true });
+        PadBox Box(int row, int column, int columns) => new(X + Side + column * (Key + Gap), top + room + KeysTop + row * (high + Gap), columns * (Key + Gap) - Gap, high);
         var at = 0;
         foreach (var (id, letter) in Keys(field))
         {

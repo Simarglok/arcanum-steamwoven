@@ -16,6 +16,7 @@ public sealed class PadTypingPageTests
     {
         public AreaMainMenu? Menu { get; set; }
         public AreaSaveList? Saves { get; set; }
+        public PadSaveNow? Now { get; set; }
         public MapNoteEntry Entry { get; } = new();
         public MapNoteEntry? Note => Entry.IsOpen ? Entry : null;
         public List<string> Done { get; } = [];
@@ -89,8 +90,35 @@ public sealed class PadTypingPageTests
             return new(name, game.Pad, () => string.Join(", ", game.Done) + "|" + game.Saves?.Description + "|" + game.Menu?.Creation?.NameText() + "|" + game.Entry.Text, game.Follow);
         }
         yield return () => { var game = Saving(); return Scene("name of a save", game, () => game.Press(Y)); };
+        // Names of different lengths, the longest a hero can have among them.
+        yield return () => { var game = Saving(); game.Now = LongNames; return Scene("name of a save, ready names", game, () => game.Press(Y)); };
         yield return () => { var game = Naming(); return Scene("name of a hero", game, () => game.Menu!.BeginName()); };
         yield return () => { var game = new Game(); return Scene("note", game, () => game.Entry.Open("old")); };
+    }
+
+    private static readonly PadSaveNow LongNames = new("Wilhelmina Wetherworth", 50, "Tarant", "01.01.1885 09:00", "01.01.1885");
+
+    [TestMethod]
+    public void Ready_names_are_taken_whole_and_leave_the_keys_in_their_rows()
+    {
+        var game = Saving();
+        game.Now = LongNames with { Place = new('x', 49) };
+        game.Press(Y);
+        Assert.AreEqual(2, game.Page.Elements().Count(element => element.List == PadTypingPage.ReadyList), "one that is too long is left out");
+        game.Now = LongNames;
+        foreach (var text in new[] { 1, 1.25, 1.5 })
+        {
+            game.Pad.Stack.Type = () => new(new(text), (words, size, _) => words.Length * size * .45, GlyphFamily.Xbox);
+            var elements = game.Pad.Stack.Elements(game.Page);
+            Assert.AreEqual(1, elements.Where(element => element.List == PadTypingPage.ReadyList).Select(element => element.Box.Height).Distinct().Count(), "the plates are alike at " + text);
+            Assert.IsFalse(elements.Any(element => element.Hidden || element.Kind == PadElementKind.Scroll), "every key in sight at " + text);
+            foreach (var row in Enumerable.Range(0, 4)) Assert.AreEqual(1, Enumerable.Range(0, 12).Select(column => elements.Single(element => element.Id == PadTypingPage.Place(row, column)).Box.Y).Distinct().Count(), $"row {row} at {text}");
+        }
+        game.Pad.Stack.Type = null;
+        game.Pad.Stack.SetFocus("ready 2"); game.Pad.Wait(.3);
+        StringAssert.StartsWith(game.Pad.Prompts, "A Take");
+        game.Press(A);
+        Assert.AreEqual("Tarant", game.Saves!.Description);
     }
 
     [TestMethod]

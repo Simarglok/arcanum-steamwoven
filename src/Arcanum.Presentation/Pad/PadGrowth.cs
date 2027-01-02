@@ -325,6 +325,7 @@ internal sealed class PadGrowth
                 var element = Grown(node.Element!, out var height);
                 // Plates of one list stay alike, as high as the fullest one needs.
                 if (element.Under.Length > 0) height = nodes.Where(other => other.Element is { Under.Length: > 0 } plate && plate.List == element.List).Max(other => PadPlateText.Grown(other.Element!, _type).Height);
+                if (element.List == PadTypingPage.ReadyList) height = nodes.Where(other => other.Element?.List == element.List).Max(other => { Grown(other.Element!, out var high); return high; });
                 // A text to read takes what room is left over it, so what stands below it moves only when it must.
                 bottom = element.Kind == PadElementKind.Reading ? Math.Max(y + height, box.Bottom) : y + Math.Max(height, box.Height);
                 laid.Add((element with { Box = box with { Y = y, Height = (element.Kind == PadElementKind.Reading ? y + height : bottom) - y } }, box));

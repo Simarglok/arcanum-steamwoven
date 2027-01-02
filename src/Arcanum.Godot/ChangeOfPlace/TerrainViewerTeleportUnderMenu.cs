@@ -113,9 +113,10 @@ public partial class TerrainViewerApp
         _saveListThumbnailStale = false;
         if (DisplayServer.GetName() == "headless") { _saveListThumbnail = null; return; }
         var menuShown = _mainMenuPanel?.Visible == true;
-        var listShown = _saveListPanel?.Visible == true;
+        var (listShown, padShown) = (_saveListPanel?.Visible == true, _pad.Canvas is { Visible: true });
         if (menuShown) _mainMenuPanel!.Visible = false;
         if (listShown) _saveListPanel!.Visible = false;
+        if (padShown) _pad.Canvas!.Visible = false; // the pad's page of the saves covers the world
         try
         {
             // ARC-SCRIPT-3642 (gameplay): ForceDraw emits FramePostDraw inside this input handler. Nothing is resumed that matters: the save window is open, so no OpenSaveListAfterDraw waits (it waits only before the
@@ -127,6 +128,7 @@ public partial class TerrainViewerApp
         {
             if (menuShown) _mainMenuPanel!.Visible = true;
             if (listShown) _saveListPanel!.Visible = true;
+            if (padShown) _pad.Canvas!.Visible = true;
         }
         GD.Print($"ARC-SCRIPT-3630 save window preview taken again at the save: {_saveListThumbnail?.Png.Length ?? 0} bytes");
     }
