@@ -15,7 +15,7 @@ public sealed record PadSaveNow(string Hero, int Level, string Place, string Tim
     }
 
     /// <summary>Names for a new save that are ready to take.</summary>
-    public IReadOnlyList<string> Names => [.. new[] { Place, $"{Place}, {Date}", string.Create(CultureInfo.InvariantCulture, $"{Hero}, level {Level}") }.Where(name => name.Length <= AreaSaveList.DescriptionLength).Distinct()];
+    public IReadOnlyList<string> Names => [.. new[] { string.Create(CultureInfo.InvariantCulture, $"{Hero}, level {Level}"), $"{Hero}, {Date}", Place }.Where(name => name.Length <= AreaSaveList.DescriptionLength).Distinct()];
 }
 
 /// <summary>What the pages of the pad tell of a save: its picture and its facts.</summary>
@@ -31,7 +31,7 @@ public static class PadSaveWords
 
     /// <summary>The picture of the save in a box of that size; a save without one leaves it dark.</summary>
     public static PadElement Picture(GameSaveEntry save, double x, double y, double height) =>
-        new("picture", PadElementKind.Face, new(x, y, Math.Round(height * 468 / 300), height)) { Picture = save.HasThumbnail ? PictureOf(save) : null, Colour = PadPicture.Border };
+        new("picture", PadElementKind.Face, new(x, y, Math.Round(height * 468 / 300), height)) { Picture = save.HasThumbnail ? PictureOf(save) : null, Colour = PadPicture.Border, Role = "picture frame" };
 
     public static IEnumerable<PadElement> Facts(GameSaveEntry save, double x, double y, double width)
     {

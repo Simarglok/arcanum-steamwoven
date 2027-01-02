@@ -62,7 +62,7 @@ internal sealed class ViewerPadMenu(IViewerPadMenuHost client, ViewerPad pad) : 
         get
         {
             if (Menu is not { } menu) return null;
-            if (_last is not { } read || !ReferenceEquals(read.Of, menu)) _last = read = (menu, client.SavesAre.Library.Latest());
+            if (_last is not { } read || !ReferenceEquals(read.Of, menu)) _last = read = (menu, client.SavesAre.Library.List().Entries.MaxBy(save => save.SavedAtUtc));
             return read.Save;
         }
     }

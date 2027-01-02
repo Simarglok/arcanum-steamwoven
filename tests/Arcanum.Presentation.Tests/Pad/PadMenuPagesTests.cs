@@ -564,7 +564,7 @@ public sealed class PadMenuPagesTests
         game.Saves.Refresh([], null, clearSelection: true); game.Pad.Wait(.1); game.Pad.Hold(DpadUp, 1);
         Assert.AreEqual("A Save, Y Type a name, B Back", game.Pad.Prompts);
         game.Press(Y);
-        CollectionAssert.AreEqual(new[] { "Tarant", "Tarant, 01.01.1885", "Virgil, level 3" }, new PadSaveName(game).Ready.ToArray());
+        CollectionAssert.AreEqual(new[] { "Virgil, level 3", "Virgil, 01.01.1885", "Tarant" }, new PadSaveName(game).Ready.ToArray());
     }
 
     private static PadBox[] Pills(Game game) => [.. PadPicture.Pills(game.Pad.Stack.Prompts(GlyphFamily.Xbox), Measure, null, game.Pad.Stack.LineFrom, game.Pad.Stack.LineRaise, game.Pad.Stack.LineRoom).Select(pill => pill.Box)];

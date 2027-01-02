@@ -196,7 +196,7 @@ public static class PadPicture
         {
             marks.Add(new(PadMarkKind.Fill, box, Dark));
             if (element.Picture is { } face) marks.Add(new(PadMarkKind.Picture, box, White, Text: face));
-            marks.Add(new(PadMarkKind.Frame, box, kit?.Of(element.Colour) ?? element.Colour, 2));
+            marks.Add(new(PadMarkKind.Frame, box, kit is null ? element.Colour : element.Role == "picture frame" ? kit.Mark("dial.line", Border) : kit.Of(element.Colour), 2));
             return;
         }
         if (element.Kind == PadElementKind.Ring)

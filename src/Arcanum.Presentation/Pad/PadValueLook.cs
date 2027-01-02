@@ -27,7 +27,7 @@ internal static class PadValueLook
         double[] widths = [.. values.All.Select(value => measure(value, size, true) + 2 * Around)];
         if (values.Part is null && widths.Sum() < box.Width - measure(element.Text, size, true) - Between)
         {
-            var x = right - widths.Sum() + Around;
+            var x = right + End - 10 - widths.Sum();
             var from = x;
             for (var i = 0; i < widths.Length; x += widths[i++])
             {
