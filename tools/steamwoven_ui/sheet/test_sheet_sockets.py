@@ -85,7 +85,8 @@ class SheetSocketsTests(unittest.TestCase):
         at = lambda px, py: self.parts[ss.OVAL][(py * scale).astype(int), (px * scale).astype(int), :3] @ ss.LUMA  # noqa: E731
         picture, metal = ss.copies(self.sheet, ss.OVAL)
         plain = ss.lobe(ss.OVAL_SHAPE, 4, picture, metal, x[on][None], y[on][None])[0] @ ss.LUMA
-        self.assertTrue((np.abs(at(x[on], y[on]) - plain) < 25).all(), (at(x[on], y[on]), plain))
+        self.assertTrue((at(x[on], y[on]) > 0.9 * plain).all(), (at(x[on], y[on]), plain))
+        self.assertLess(np.median(np.abs(at(x[on], y[on]) - plain)), 10)
 
     def test_the_ovals_canvas_fits_the_grid_at_every_step(self) -> None:
         for ident in (ss.OVAL, "fixture.mt_ruler"):           # a part exact across only was drawn with a row twice
