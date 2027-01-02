@@ -136,7 +136,7 @@ public sealed class PadStack : IPadLayers
     public string? Held(string layer) => _focus.TryGetValue(layer, out var focus) ? focus.Current : null;
 
     /// <summary>Puts the focus of a layer on an element, at the latest when it is shown next.</summary>
-    public void SetFocus(string layer, string id) { if (_focus.TryGetValue(layer, out var focus)) focus.Set(id); }
+    public void SetFocus(string layer, string id) { if (Layers.LastOrDefault(page => page.Layer.Id == layer) is { } open) FocusOf(open).Set(id); else if (_focus.TryGetValue(layer, out var focus)) focus.Set(id); }
 
     /// <summary>What the game shows now: its screen and the question it asks over it. Another screen takes the pad's own layers of the last one away; a question
     /// leaves them, and always opens on its first focus.</summary>

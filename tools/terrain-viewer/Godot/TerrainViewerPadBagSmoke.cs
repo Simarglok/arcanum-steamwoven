@@ -263,12 +263,12 @@ public partial class ViewerToolsApp
         require(hand() == from, $"{look}: one press each leads back: {from} / {hand()}");
     }
 
-    // The left stick pushed in for some seconds.
-    private async Task PadStickHeldAsync(double seconds, Func<int, Task> frames, Func<Task>? before = null)
+    // A button, the left stick pushed in when none is named, held for some seconds.
+    private async Task PadStickHeldAsync(double seconds, Func<int, Task> frames, Func<Task>? before = null, JoyButton button = JoyButton.LeftStick)
     {
         var (clock, more) = (_pad._controllerClockForSelfTest!, 0.0);
         _pad._controllerClockForSelfTest = () => clock() + more;
-        void Send(bool pressed) => GetViewport().PushInput(new InputEventJoypadButton { ButtonIndex = JoyButton.LeftStick, Pressed = pressed, Device = SimulatedPadId });
+        void Send(bool pressed) => GetViewport().PushInput(new InputEventJoypadButton { ButtonIndex = button, Pressed = pressed, Device = SimulatedPadId });
         Send(true); await frames(2);
         // frames: a tenth of a second of the smoke's own clock for each
         for (; more < seconds; more += .1) await frames(1);

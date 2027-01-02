@@ -123,7 +123,7 @@ internal sealed class ViewerPadSlots(ViewerScene scene, IViewerPadSlotsPort clie
     // A thing by itself, as in the bag; a skill by the icon the original's bar gives it.
     public string PictureOf(HotkeyEntry entry) => entry.Kind switch
     {
-        HotkeyKind.Item => entry.Item!, HotkeyKind.Skill => ViewerPadSpells.IconName(HotkeyBarRules.SkillIcon(entry.Index)), _ => ViewerPadSpells.PictureOf(entry.Index),
+        HotkeyKind.Item => entry.Item!, HotkeyKind.Skill => PadArt.Of(HotkeyBarRules.SkillIcon(entry.Index)), _ => PadArt.Spell(entry.Index),
     };
     public bool Prowls => scene.Session?.IsConcealed(SessionCombatant.Hero) == true;
 }

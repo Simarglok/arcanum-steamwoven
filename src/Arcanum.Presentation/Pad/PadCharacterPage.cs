@@ -27,36 +27,43 @@ public interface IPadCharacterPort : IPadLookPort
     /// <summary>Another companion's sheet can take the place of this one, as by the arrows of the original.</summary>
     bool CanTurn { get; }
     void Turn(bool next);
+    /// <summary>Keeps the points that were given since the sheet opened, as shutting it and opening it again does.</summary>
+    void Keep();
     double Measure(string text, double size, bool heavy);
 }
 
 /// <summary>
-/// The character sheet in three parts: the attributes with what follows from them, the skills, and the crafts with the colleges; a panel explains the line in focus (<see cref="PadCharacterLook"/>). A spends a point, X takes one back down to what stood there when the sheet
-/// opened, Y shows the levelling schemes. The same page shows another person, without a button that changes something, and is the editor of a new character. The floor of the points and their
-/// rules are the session's; only the question before they are kept is the pad's.
+/// The character sheet in four parts: the attributes with what follows from them, the skills (<see cref="PadCharacterLook"/>), the spells (<see cref="PadSpellsTab"/>) and the schematics (<see cref="PadSchematicsTab"/>); a panel explains what has the focus. A spends a point, on the last two
+/// parts where the spell or the sheet itself stands, X takes one back down to what stood there when the sheet opened, Y shows the levelling schemes. The same page shows another person, without a button that changes something, and is the editor of a new character. The floor of the points and
+/// their rules are the session's; only the question before they are kept is the pad's.
 /// </summary>
 /// <param name="finish">Of a new character: goes on (true) or back (false), as the two buttons of the original's editor. Null for the sheet in the game.</param>
-/// <param name="put">Lays a skill on one of the ten buttons; null where that is not asked.</param>
-public sealed class PadCharacterPage(IPadCharacterPort game, PadPageFrame frame, Func<IPadLayers> layers, Action<bool>? finish = null, PadPutPage? put = null) : IPadPage
+/// <param name="put">Lays a skill or a spell on one of the ten buttons; null where that is not asked.</param>
+/// <param name="spells">What the hero does with his spells; null for a new character.</param>
+public sealed class PadCharacterPage(IPadCharacterPort game, PadPageFrame frame, Func<IPadLayers> layers, IPadSchematicsPort schematics, Action<bool>? finish = null, PadPutPage? put = null, IPadSpellsPort? spells = null) : IPadPage
 {
     public const string Add = "add", TakeBack = "take back", ToButton = "to button", Free = "free the button", Schemes = "schemes", Accept = "accept";
-    private const double Left = 96, Width = 1224, Gap = 20, Row = 48, Pitch = 50, HeadingHeight = 56, PanelLeft = Left + Width + 24, Side = 28, TextSize = 24, StepPitch = 35, AcceptHeight = 72, Room = 10;
-    private const int Crafts = 2;
+    public const string Enter = "enter", Cast = "cast", End = "end", EndPlace = "end of a place", OfPlace = "place", Build = "build", SpellToButton = "spell to button", FreeSpell = "free the button of the spell";
+    private const double Left = 96, AcceptHeight = 72, Room = 10;
+    private const int Spells = 2, Schematics = 3;
     private static readonly PadBox AcceptBox = PadCharacterLook.Panel with { Y = PadCharacterLook.Panel.Bottom - AcceptHeight, Height = AcceptHeight };
     // The last lamp of the points goes out and comes back in this time; a bought step fills in the other.
     private const double Blink = 2, Fills = .16;
-    private static readonly double[] TextSizes = [26, 24];
-    private const double Column = (Width - 2 * Gap) / 3;
-    private static readonly string[] PartNames = ["Attributes", "Skills", "Crafts and colleges"];
-    private static readonly PadBox Panel = new(PanelLeft, PadPageFrame.Top, 1824 - PanelLeft, PadPageFrame.Bottom - PadPageFrame.Top);
+    private static readonly string[] PartNames = ["Attributes", "Skills", "Spells", "Schematics"];
 
     private static readonly PromptEntry[] Rows =
     [
-        PadLayer.Row(Add, "Add a point", ControllerButtons.A), PadLayer.Row(TakeBack, "Take back", ControllerButtons.X), PadLayer.Row(ToButton, "To a button", ControllerButtons.X, Free, "free it") with { HeldAfter = PadLayer.LongHold },
-        PadLayer.Row(Schemes, "Schemes", ControllerButtons.Y), PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B),
+        PadLayer.Row(Add, "Add a point", ControllerButtons.A), PadLayer.Row(Enter, "To its spells", ControllerButtons.A), PadLayer.Row(Cast, "Cast", ControllerButtons.A, End, "End the spell") with { HeldAfter = PadLayer.LongHold },
+        PadLayer.Row(OfPlace, "End the spell", ControllerButtons.A, EndPlace, "End the spell") with { HeldAfter = PadLayer.LongHold, HeldToggles = true, FingerHolds = true }, PadLayer.Row(Build, "Build it", ControllerButtons.A),
+        PadLayer.Row(TakeBack, "Take back", ControllerButtons.X), PadLayer.Row(ToButton, "To a button", ControllerButtons.X, Free, "free it") with { HeldAfter = PadLayer.LongHold },
+        PadLayer.Row(SpellToButton, "To a button", ControllerButtons.Y, FreeSpell, "free it") with { HeldAfter = PadLayer.LongHold }, PadLayer.Row(Schemes, "Schemes", ControllerButtons.Y), PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B),
     ];
 
     private PadParts? _parts;
+    private PadSpellsTab? _spells;
+    private PadSchematicsTab? _schematics;
+    // Where the focus came from to the button under the panel.
+    private string? _before;
     private object? _stamp;
     private PadCharacterSheet? _sheet;
     private int _part;
@@ -79,61 +86,40 @@ public sealed class PadCharacterPage(IPadCharacterPort game, PadPageFrame frame,
         }
     }
 
+    private string? Held => layers().Held(Layer.Id);
+    // The button under the panel is no row of a list: what was open stays so.
+    private string? Row() => Held is var held && held == Accept ? null : held;
+    private void Focus(string id) => layers().SetFocus(Layer.Id, id);
+
+    private PadSpellsTab OfSpells => _spells ??= new(game, spells, Row, Focus, () => layers().Filled(OfPlace), put);
+    private PadSchematicsTab OfSheets => _schematics ??= new(schematics, game.Measure, () => game.Look.Text, Row, Focus);
+
     private PadSheetLine? At(string? focus) => Sheet?.Lines.FirstOrDefault(line => line.Id == focus);
 
     public IReadOnlyList<PadElement> Elements()
     {
         if (Sheet is not { } sheet) return [];
-        PadElement[] head = [.. Head(), .. frame.Parts(PartNames, _part)];
-        return [.. head, .. _part == Crafts ? CraftsPart(sheet) : HeroPart(sheet)];
+        return [.. Head(), .. frame.Parts(PartNames, _part), .. Part(sheet)];
     }
 
-    private IEnumerable<PadElement> HeroPart(PadCharacterSheet sheet)
+    private IEnumerable<PadElement> Part(PadCharacterSheet sheet)
     {
-        var held = layers().Held(Layer.Id);
+        var held = Held;
         var look = new PadCharacterLook(game, sheet, held);
         // In sixteen steps, so that the page is not drawn anew in every frame.
         var blink = Math.Round(16 * (.5 + .5 * Math.Cos(_clock / Blink * 2 * Math.PI))) / 16;
-        IEnumerable<PadElement> lines = _part == 0 ? look.Attributes() : look.Skills((_bought.Line, Math.Clamp(_bought.Ago / Fills, 0, 1)), line => EntryOf(line) is { } entry ? put?.PlaceOf(entry) : null);
-        // The lines come first: the first of them has the focus of a page that opens.
-        foreach (var element in lines.Concat(look.Points(blink)).Concat(look.Who(reached: _part == 0))) yield return element;
         // The way on of a new character stands under the panel, which ends higher then and scrolls in itself.
         var panel = finish is null ? PadCharacterLook.Panel : PadCharacterLook.Panel with { Height = PadCharacterLook.Panel.Height - AcceptHeight - Room };
-        if (held != Accept && look.Shown(_part) is { } line) foreach (var element in look.Tells(line, panel)) yield return element;
-        else yield return new("panel", PadElementKind.Panel, panel);
+        // The lines come first: the first of them has the focus of a page that opens.
+        if (_part >= Spells) foreach (var element in (_part == Spells ? OfSpells.Elements(sheet, panel) : OfSheets.Elements(sheet, panel)).Concat(look.Points(blink))) yield return element;
+        else
+        {
+            IEnumerable<PadElement> lines = _part == 0 ? look.Attributes() : look.Skills((_bought.Line, Math.Clamp(_bought.Ago / Fills, 0, 1)), line => EntryOf(line) is { } entry ? put?.PlaceOf(entry) : null);
+            foreach (var element in lines.Concat(look.Points(blink)).Concat(look.Who(reached: _part == 0))) yield return element;
+            if (held != Accept && look.Shown(_part) is { } line) foreach (var element in look.Tells(line, panel)) yield return element;
+            else yield return new("panel", PadElementKind.Panel, panel);
+        }
         if (finish is not null) yield return new(Accept, PadElementKind.Entry, AcceptBox, "Go on", 26) { Centred = true, Settled = true };
-    }
-
-    private List<PadElement> CraftsPart(PadCharacterSheet sheet)
-    {
-        var elements = new List<PadElement>([new("panel", PadElementKind.Panel, Panel)]);
-        var groups = sheet.Groups.Where(group => group.Part == _part).ToArray();
-        var top = new[] { PadPageFrame.Top, PadPageFrame.Top, PadPageFrame.Top };
-        foreach (var (group, number) in groups.Select((group, number) => (group, number)))
-        {
-            var column = group.Column;
-            var x = Left + column * (Column + Gap);
-            elements.Add(new($"heading {number}", PadElementKind.Label, new(x, top[column], Column, HeadingHeight), group.Heading, TextSize) { Role = "heading.quiet" });
-            top[column] += HeadingHeight;
-            foreach (var line in group.Lines)
-            {
-                elements.Add(new(line.Id, PadElementKind.Entry, new(x, top[column], Column, Row), line.Bought > 0 ? $"{line.Name} +{line.Bought}" : line.Name, TextSize, $"column {column}") { Detail = line.Value, Ink = line.Ink, Marked = line.Bought > 0 });
-                top[column] += Pitch;
-            }
-        }
-        var held = layers().Held(Layer.Id);
-        var shown = groups.SelectMany(group => group.Lines).ToArray();
-        elements.AddRange(Explain(sheet, shown.FirstOrDefault(line => line.Id == held) ?? (held == Accept ? null : shown[0])));
-        if ((shown.FirstOrDefault(line => line.Id == held) ?? shown[0]) is { Steps.Count: > 0 } open)
-        {
-            var box = new PadBox(Left, top.Max() + 8, Width, PadPageFrame.Bottom - top.Max() - 8);
-            elements.Add(new("steps", PadElementKind.Panel, box));
-            elements.AddRange(open.Steps.Select((step, i) => new PadElement($"step {i}", PadElementKind.Reading, new(box.X + Side, box.Y + 24 + i * StepPitch, box.Width - 2 * Side, TextSize), step.Name, TextSize)
-            {
-                Detail = step.Needs, Ink = step.Known ? null : PadPicture.Off,
-            }));
-        }
-        return elements;
     }
 
     // The tabs of the pages; over another person's sheet the name between the signs that lead to the next companion.
@@ -144,66 +130,96 @@ public sealed class PadCharacterPage(IPadCharacterPort game, PadPageFrame frame,
         return !game.CanTurn ? [title] : [new("before", PadElementKind.Label, new(Left, 54, 68, 56)) { Button = ControllerButtons.LB }, title, new("after", PadElementKind.Label, new(1756, 54, 68, 56)) { Button = ControllerButtons.RB }];
     }
 
-    // Who it is and how many points are left, then the line in focus: what it does as large as the panel allows, and below it its value, cost and what is missing.
-    private IEnumerable<PadElement> Explain(PadCharacterSheet sheet, PadSheetLine? line)
-    {
-        var view = sheet.View;
-        var (x, y, width) = (Panel.X + Side, Panel.Y + 18, Panel.Width - 2 * Side);
-        string?[] about = [$"Level {view.Level}", view.ShowRaceGender ? game.Texts.RaceName(view.Race) : null, view.ShowRaceGender ? game.Texts.GenderName(view.Gender) : null, view.Age is { } age ? $"{game.Texts.Line(6)} {age}" : null];
-        yield return new("who", PadElementKind.Title, new(x, y, width, 44), view.Name, 34);
-        yield return new("about", PadElementKind.Label, new(x, y + 48, width, 34), string.Join(", ", about.OfType<string>()), TextSize) { Ink = PadPicture.Dim };
-        yield return new("points", PadElementKind.Label, new(x, y + 86, width, 40), game.Person is null ? $"{view.UnspentPoints} point{(view.UnspentPoints == 1 ? "" : "s")} to spend" : $"{game.Texts.Line(0)}: {view.UnspentPoints}", 28) { Marked = true };
-        var bottom = Panel.Bottom - 18;
-        if (finish is not null)
-        {
-            bottom -= AcceptHeight;
-            yield return new(Accept, PadElementKind.Entry, new(x, bottom, width, AcceptHeight), "Go on", 26) { Centred = true };
-            bottom -= 18;
-        }
-        if (line is null) yield break;
-        var facts = string.Join("\n", line.Facts.Select(note => note.Text));
-        var height = facts.Length == 0 ? 0 : PadPicture.TextHeight(facts, width, TextSize, false, game.Measure) + Room;
-        // A long heading takes two lines.
-        var heading = PadPicture.TextHeight(line.Title, width, 34, true, game.Measure) + Room;
-        yield return new("title", PadElementKind.Title, new(x, y + 144, width, heading), line.Title, 34);
-        if (facts.Length > 0) yield return new("facts", PadElementKind.Reading, new(x, bottom - height, width, height), facts, TextSize);
-        var text = new PadBox(x, y + 154 + heading, width, bottom - height - 14 - (y + 154 + heading));
-        var size = TextSizes.FirstOrDefault(size => PadPicture.TextHeight(line.Text, width, size, false, game.Measure) + Room <= text.Height, TextSizes[^1]);
-        if (line.Text.Length > 0) yield return new("text", PadElementKind.Reading, text, line.Text, size);
-    }
-
     public bool Can(string action, string? focus) => Sheet is { } sheet && action switch
     {
-        Add => focus == Accept || At(focus) is { More.Changed: true },
-        TakeBack => At(focus) is { Less.Changed: true },
+        Add => focus == Accept || (_part switch { Spells => PadSpellsTab.Learns(sheet, focus), Schematics => OfSheets.Learns(sheet, focus), _ => At(focus) is { More.Changed: true } }),
+        TakeBack => _part switch { Spells => OfSpells.Returns(sheet, focus), Schematics => OfSheets.Returns(sheet, focus), _ => At(focus) is { Less.Changed: true } },
+        Enter => _part == Spells && OfSpells.Chooses(focus) || _part == Schematics && PadSchematicsTab.Chooses(focus),
+        Cast => _part == Spells && OfSpells.Casts(sheet, focus),
+        End => _part == Spells && !PadSpellsTab.OnPlace(focus) && OfSpells.Ends(focus),
+        EndPlace => _part == Spells && PadSpellsTab.OnPlace(focus) && OfSpells.Ends(focus),
+        OfPlace => false,
+        Build => _part == Schematics && OfSheets.Builds(focus),
+        SpellToButton or FreeSpell => _part == Spells && put is not null && OfSpells.EntryOf(sheet, focus) is { } spell && (action == SpellToButton || put.Frees(spell)),
         // Where nothing was spent now, X is free for the skills that are used by a button.
         ToButton or Free => put is not null && finish is null && game.Hero is not null && At(focus) is { Bought: 0 } line && EntryOf(line) is { } entry && focus != _returned && (action == ToButton || put.Frees(entry)),
-        Schemes => sheet.Schemes is not null,
+        Schemes => _part < Spells && sheet.Schemes is not null,
         PadPageFrame.Before or PadPageFrame.After => game.Person is null || game.CanTurn,
         _ => true,
     };
 
-    public string Word(PromptEntry row, string? focus) => row.Id == Add && focus == Accept ? "Choose" : row.Text;
+    public string Word(PromptEntry row, string? focus)
+    {
+        ArgumentNullException.ThrowIfNull(row);
+        return row.Id switch
+        {
+            Add when focus == Accept => "Choose", Add when _part >= Spells => "Learn \u00b7 1 point", Enter when _part == Schematics => "To its sheets", Build when !OfSheets.CanBuild(focus) => "Why not", _ => row.Text,
+        };
+    }
 
     public void Do(string action, string? focus)
     {
         switch (action)
         {
             case Add when focus == Accept: finish?.Invoke(true); break;
+            case Add or TakeBack when _part >= Spells: Learn(focus, action == Add); break;
             case Add or TakeBack:
                 if (action == TakeBack) _returned = focus;
                 if (At(focus)?.Points is not var (page, row)) break;
                 game.Press(page, row, action == Add);
                 if (action == Add) _bought = (focus, 0);
                 break;
+            case Enter when _part == Spells: if (OfSpells.Next(Elements(), PadDirection.Right, again: false) is { } spell) Focus(spell); break;
+            case Enter: OfSheets.Enter(Elements()); break;
+            case Cast: if (Sheet is { } cast && OfSpells.Cast(focus) is { } press) { if (PadSpellsTab.NotKept(cast, focus) is { } fresh) AskToKeep(fresh, Go); else Leave(Go); void Go() { frame.Leave(); Told(press()); } } break;
+            case End or EndPlace: if (OfSpells.End(focus) is { } ended) frame.Tell($"{ended} ends"); break;
+            case Build: Kept(sheet => OfSheets.NotKept(sheet, focus), () => frame.Tell(OfSheets.Build(focus))); break;
+            case SpellToButton: if (Sheet is { } from && OfSpells.EntryOf(from, focus) is { } laidSpell) Kept(sheet => PadSpellsTab.NotKept(sheet, focus), () => put?.Open(laidSpell)); break;
+            case FreeSpell: if (Sheet is { } of && OfSpells.EntryOf(of, focus) is { } freed) put?.Free(freed); break;
             case ToButton: if (EntryOf(At(focus)) is { } laid) put?.Open(laid, ControllerButtons.X); break;
             case Free: if (EntryOf(At(focus)) is { } lies) put?.Free(lies); break;
             case Schemes: layers().Open(_schemes ??= new("schemes", "Levelling by itself", SchemeRows, layers())); break;
-            case PadPageFrame.PartBefore or PadPageFrame.PartAfter:
-                _part = (_parts ??= new(() => layers().Held(Layer.Id), id => layers().SetFocus(Layer.Id, id))).Turn(_part, action == PadPageFrame.PartBefore ? -1 : 1, PartNames.Length); break;
+            case PadPageFrame.PartBefore or PadPageFrame.PartAfter: Turn(action == PadPageFrame.PartBefore ? -1 : 1); break;
             case PadPageFrame.Before or PadPageFrame.After when game.Person is not null: game.Turn(action == PadPageFrame.After); break;
             default: Leave(() => frame.Do(action)); break;
         }
+    }
+
+    private void Turn(int step) => _part = (_parts ??= new(() => Held, Focus)).Turn(_part, step, PartNames.Length, part => part == Spells && Sheet is { } sheet ? OfSpells.First(sheet) : part == Schematics ? OfSheets.First : null);
+
+    /// <summary>The page opens at the schematics, for what led to them when they were a window of their own.</summary>
+    public void ShowSchematics() { if (_part != Schematics) Turn(Schematics - _part); }
+
+    // A point for the spell or the degree in focus, or the last one of its college or craft back.
+    private void Learn(string? focus, bool spend)
+    {
+        if (Sheet is not { } sheet || (_part == Spells ? OfSpells.Line(sheet, focus) : OfSheets.Line(sheet, focus)) is not { Points: var (page, row) } line) return;
+        var name = _part == Spells ? PadSpellsTab.NameOf(sheet, focus) : OfSheets.NameOf(focus);
+        game.Press(page, row, spend);
+        if (spend && name is not null && At(line.Id) is { } after && after.Bought > line.Bought) frame.Tell($"You learned {name}");
+    }
+
+    private void Told(string? refusal) { if (refusal is { Length: > 0 }) frame.Tell(refusal); }
+
+    // What needs a point that is not kept asks for that first; the page stays open.
+    private void Kept(Func<PadCharacterSheet, string?> fresh, Action go)
+    {
+        if (Sheet is { } sheet && fresh(sheet) is { } name) AskToKeep(name, () => { game.Keep(); go(); }); else go();
+    }
+
+    private void AskToKeep(string name, Action go) => new PadAnswersPage("points", Spent(Sheet?.Spent ?? 1), $"{name} is learned with a point that is not kept yet. Once it is kept it cannot be taken back.", layers(), ("Keep", go), ("Back", null)).Ask(1);
+
+    private static string Spent(int points) => points == 1 ? "Keep the point you spent?" : $"Keep the {points} points you spent?";
+
+    public bool Move(PadDirection direction, bool again)
+    {
+        if (_part < Spells) return false;
+        var elements = Elements();
+        var held = Held;
+        if (finish is not null && held == Accept) { if (direction == PadDirection.Left && (_before ?? elements.FirstOrDefault(element => element.TakesFocus)?.Id) is { } back) Focus(back); return true; }
+        if ((_part == Spells ? OfSpells.Next(elements, direction, again) : OfSheets.Next(elements, direction, again)) is { } to) Focus(to);
+        else if (finish is not null && direction == PadDirection.Right && !again) { _before = held; Focus(Accept); }
+        return true;
     }
 
     private static HotkeyEntry? EntryOf(PadSheetLine? line) => line?.Button is { } button ? HotkeyEntry.ForSkill(button) : null;
@@ -211,7 +227,8 @@ public sealed class PadCharacterPage(IPadCharacterPort game, PadPageFrame frame,
     public void Watch(PadFrame now, double seconds)
     {
         (_clock, _bought.Ago) = ((_clock + seconds) % Blink, _bought.Ago + seconds);
-        if (layers().Held(Layer.Id) != _returned) _returned = null;
+        if (Held != _returned) _returned = null;
+        _schematics?.Watch(seconds);
     }
 
     public bool GoBack()
@@ -229,7 +246,7 @@ public sealed class PadCharacterPage(IPadCharacterPort game, PadPageFrame frame,
         var leave = go;
         go = () => { _returned = null; leave(); };
         if (Sheet is not { Spent: > 0 and var spent }) { go(); return; }
-        new PadAnswersPage("points", spent == 1 ? "Keep the point you spent?" : $"Keep the {spent} points you spent?", "After this page nothing can be taken back.", layers(),
+        new PadAnswersPage("points", Spent(spent), "After this page nothing can be taken back.", layers(),
             ("Keep", go), ("Stay here", null), ("Take back", () => { TakeAllBack(); go(); })).Ask();
     }
 

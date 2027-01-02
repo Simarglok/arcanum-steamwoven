@@ -50,14 +50,14 @@ public partial class ViewerToolsApp
 
         var known = PadSmokeSpell(session, require);
         _spellCollege = known / SpellBookRules.Ranks;
-        await PadGoToAsync(PadTab.Spells, require, press);
+        await PadGoToPartAsync(PadSpellsPart, require, frames, press);
         for (var place = 0; place < PadSlots.All; place++) if (At(place) == HotkeyEntry.ForSpell(known)) session.ClearHotkey(session.Version, place);
         await Go($"spell {known}"); await press(JoyButton.Y);
         await left(1); await frames(30); await press(JoyButton.X); await left(0);
-        require(At(4) == HotkeyEntry.ForSpell(known) && PadPageShown() == PadTab.Spells && layers.Top is PadSpellsPage, $"{look}: LT and X is slot 5: {State()}");
+        require(At(4) == HotkeyEntry.ForSpell(known) && PadPageShown() == PadTab.Character && layers.Top is PadCharacterPage, $"{look}: LT and X is slot 5: {State()}");
         var other = At(1);
         await press(JoyButton.Y); await press(JoyButton.Y);
-        require(At(1) == HotkeyEntry.ForSpell(known) && At(4) == other && layers.Top is PadSpellsPage, $"{look}: with Y it changes places with {other}: {State()}");
+        require(At(1) == HotkeyEntry.ForSpell(known) && At(4) == other && layers.Top is PadCharacterPage, $"{look}: with Y it changes places with {other}: {State()}");
         await press(JoyButton.B);
         require(PadWorldShown() && _spellCasts == casts && _spellTargeting is null && _itemAiming is null, $"{look}: nothing was used meanwhile: {State()}");
         session.ClearHotkey(session.Version, free); // the next look begins without the skill

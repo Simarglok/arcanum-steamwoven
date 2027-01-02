@@ -14,7 +14,7 @@ public sealed class PadTwiceTests
     [
         .. PadBagPageTests.Scenes(), .. PadReadingPageTests.Scenes(), .. PadTypingPageTests.Scenes(), .. PadMenuPagesTests.Scenes(), .. PadTalkPageTests.Scenes(), .. PadWorldPageTests.Scenes(),
         .. PadListTests.Scenes(), .. PadLogbookPageTests.Scenes(), .. PadCharacterPageTests.Scenes(), .. PadChoicePageTests.Scenes(), .. PadTurnPageTests.Scenes(), .. PadNamesPageTests.Scenes(), .. PadFatePageTests.Scenes(), .. PadRestPageTests.Scenes(),
-        .. PadLandMapPageTests.Scenes(), .. PadTownMapPageTests.Scenes(), .. PadSchematicsPageTests.Scenes(), .. PadSpellsPageTests.Scenes(), .. PadSlotsPageTests.Scenes(), .. PadCompanionsPageTests.Scenes(), .. PadPutPageTests.Scenes(),
+        .. PadLandMapPageTests.Scenes(), .. PadTownMapPageTests.Scenes(), .. PadSchematicsTabTests.Scenes(), .. PadSpellsTabTests.Scenes(), .. PadSlotsPageTests.Scenes(), .. PadCompanionsPageTests.Scenes(), .. PadPutPageTests.Scenes(),
         .. PadExchangePageTests.Scenes(), .. PadTradePageTests.Scenes(), .. PadPocketPageTests.Scenes(),
     ];
 

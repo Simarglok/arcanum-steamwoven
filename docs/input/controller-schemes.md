@@ -548,7 +548,7 @@ The places and sizes below do not depend on it. Without the kit, or without one 
 - **The rules are the game's** (`AssignHotkey`, `MoveHotkey`, `ClearHotkey`; `QueryHotkeyRefusal` tells beforehand what `AssignHotkey` would refuse, by the same code, `SessionHotkeyFit`): no worn thing, no gold and no ammunition, one kind of thing on one slot. A thing leaves the grid; what lay on the slot comes back into it. What lies on a slot already changes places with the
   other one, so the pad lays a spell on one slot only, though the mouse can lay it on several.
 - **A refusal says why** beside the prompts, and in the menu of X the entry is grey with the reason. A spell, a skill and the emptying wait for the hero's turn, as the mouse's drag does.
-- **Check:** `PadPutPageTests`, `PadBagPageTests`, `PadSpellsPageTests`, `HotkeyStateTests`; the stage `pad-slots` in both looks and rule modes.
+- **Check:** `PadPutPageTests`, `PadBagPageTests`, `PadSpellsTabTests`, `HotkeyStateTests`; the stage `pad-slots` in both looks and rule modes.
 
 #### The turn (ARC-GPAD-6615)
 
@@ -652,8 +652,8 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 
 #### The pages, the list, the quantity box, the logbook (ARC-GPAD-6603)
 
-- **The frame** (`PadPageFrame`): Inventory, Character, Spells, Schematics, Logbook, Map, Rest, Fate. View opens the last page that was open, LB and RB go round through all eight ([six names](#the-look-of-the-pages-arc-gpad-7031) in the row), View and B lead back to the world. Which page is open is told by the interface's mode stack; the frame remembers the last one and,
-  since the pane of spells is no mode, that the pad opened it as a page. A pane opened with the mouse is no page.
+- **The frame** (`PadPageFrame`): Inventory, Character, Logbook, Map, Rest, Fate. View opens the last page that was open, LB and RB go round through all six, View and B lead back to the world. Which page is open is told by the interface's mode stack; the frame remembers the last one.
+  The spells and the schematics are [tabs of the character](#the-tabs-spells-and-schematics-arc-gpad-7147); the pane of spells opened with the mouse is no page.
 - **Opening** goes through the function of the bar button or key (`ViewerPadPages.Open`), so refusals, sounds and scripts are the game's. A page that refuses is told beside the prompts for five seconds (in the world behind the values of the HUD), in the words of the game's own message where it posts one, and the frame goes on to the next. When all others refuse, the page that was open is opened again (when it now refuses too, the world is left with the notice). In the turn of another no page opens and the open one stays, as with the keys; the quantity box then takes no press either. The map waits
   for the hero to end the step, as with its key: the world stands there until it opens by itself.
 - **A page that is not built** shows the original's window; the prompt line names LB, RB, View and B. **A page is built** by one entry in `ViewerPadPages.Pages`: its layer comes from `PadPageFrame.Layer`, its two lines of tabs from `PadPageFrame.Elements`, LT and RT from `PadParts`, which keeps the focus of each part. The signs of these
@@ -668,11 +668,9 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 - **The rest** (`PadRestPage`, ARC-GPAD-6622): the lengths of the game's window (`AreaRestRules`), eight, or seven where the hero can only wait, with the hour now and at the end (`AreaRestRules.HoursOf`, by the end tests of a step; until morning from 7 on is a whole day). It foretells no health; "until healed" has no hour. A presses the button of
   the length. From then on only B acts, as "Stop" (LB, RB and View do nothing in the dark): it closes the window, which stops the rest. This page does not stop the world by itself (`StopsWorld` is off); the open window does, until a rest runs. While the screen goes dark the page goes to black, not clear, so the original's window under it is not seen. The refusals (a town without a bed, a fight, the script of a bed) are the game's and are told by the frame, or in the world by the messages.
 - **The fate points** (`PadFatePage`, ARC-GPAD-6622): the twelve kinds with the game's line and a text of the pad's own, the points left and what waits. A presses the button of the kind (`FateWindow.Press`): it calls or takes back; without a point only what waits can act. Before the healing, which has no way back, the pad asks (`PadQuestionPage`), with the focus on "Not now".
-- **The schematics** (`PadSchematicsPage`, ARC-GPAD-6619): the part "Can be built" and one for each of the eight crafts, each sheet with its picture, learned or found, and its state, which is that of the game's button (`AssemblyButton`): can be built, part missing, skill too low (the skill comes first, as in the game). `AreaSchematics.Book` reads all sheets at once by the
-  function that makes a page of the window. The sheet in focus tells its two parts with how many of them the builder has that would serve (`SchematicAssemblyRules.Count`: not worn, broken or changed, ammunition by its units), what comes out, the skill, who builds, and the game's word on it. A opens the window at that sheet and presses its button (`AssembleSheet`): it builds at once, or the game's
-  refusal is told beside the prompts. The builder is not chosen; when a talk or a script opened the window for an NPC, the page shows the sheets, parts and name of that one. A record of the data that does not read has no row (the window shows an empty sheet).
+- **The schematics** (ARC-GPAD-6619) are [a tab of the character](#the-tabs-spells-and-schematics-arc-gpad-7147); when a talk or a script opened the window for an NPC, `PadSchematicsPage` shows the same with the sheets, the parts and the name of that one.
 - **NOT READY:** the game keeps no lines of a talk that were said before, so the logbook does not hold them and the talk has no button for them.
-- **Check:** the stage `pad` goes through the pages in both rule modes, with HD on and off; `PadPageFrameTests`, `PadListTests`, `PadLogbookPageTests`, `PadRestPageTests`, `PadFatePageTests`, `PadSchematicsPageTests`; in the stage also that no text of the installed schematics is cut and, with `ARC_HD_PACK`, that the pictures of the schematics are the pack's.
+- **Check:** the stage `pad` goes through the pages in both rule modes, with HD on and off; `PadPageFrameTests`, `PadListTests`, `PadLogbookPageTests`, `PadRestPageTests`, `PadFatePageTests`, `PadSchematicsTabTests`; in the stage also that no text of the installed schematics is cut and, with `ARC_HD_PACK`, that the pictures of the schematics are the pack's.
 
 #### The look of the pages (ARC-GPAD-7031)
 
@@ -712,7 +710,7 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 
 #### The character (ARC-GPAD-6618)
 
-- **The page** (`PadCharacterPage`) has three parts on LT and RT: Attributes, Skills, and crafts with colleges, which gives way to the tabs Spells and Schematics with [#7147](https://github.com/Simarglok/arcanum-steamwoven/issues/7147).
+- **The page** (`PadCharacterPage`) has four parts on LT and RT: Attributes, Skills, [Spells and Schematics](#the-tabs-spells-and-schematics-arc-gpad-7147).
   Who the hero is, the points and the panel that explains the line in focus stand on the first two alike: the game's own text of the pointer, the value, what the next step brings or costs and, before any press, what is missing.
 - **How it looks** (`PadCharacterLook`, ARC-GPAD-7034): as the [prototype](../ui/console-interface/pad-prototype.md) has it, with the parts of `style/sheets.json`. An attribute has its two letters, a skill its sign and a glass tube of five steps, one for a point, red as far as it is kept and orange where it is not (`PadInstruments`).
   While an attribute has the focus, the values that follow from it are lit and say what they become with one point more (`PadAttributeWords`, by the rules of the game); the panel names the skills that lean on it, the level they can reach and what opens next.
@@ -721,12 +719,30 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 - **The lines** (`PadCharacterSheet`) are built from the pages of the original's sheet (`AreaStatsPage`, `AreaSkillsPage`, `AreaTechPage`, `AreaSpellsPage`). What a step would answer comes from `GameSessionOwner.QueryHeroPoint`, which runs the rules of `SpendHeroPoint` and `RefundHeroPoint` and changes nothing; the words of a refusal are those of `AreaSheetRefusals`.
   A stat changed by an effect has its colour and its own value in brackets.
 - **A and X** press the + and the − of the original's window (`ViewerPadCharacter`). The floor of X is the session's (`OpenHeroEditor`); one step back at a skill can return several points. Neither is offered where the rules refuse it.
-- **Leaving** by B, View, LB or RB with points spent asks (`PadAnswersPage`): keep, stay here, take back. It is the pad's question alone: a sheet closed with the mouse, a key or by the game keeps the points silently, and under the game menu the sheet stays open. "Take back" gives back every step the rules allow until none is left.
+- **Leaving** by B, View, LB or RB with points spent asks (`PadAnswersPage`): keep, stay here, take back. It is asked once for all the points that were given since the page opened, on whichever part. It is the pad's question alone: a sheet closed with the mouse, a key or by the game keeps the points silently, and under the game menu the sheet stays open. "Take back" gives back every step the rules allow until none is left.
 - **Y** lists the levelling schemes; a choice buys nothing now.
 - **Another person's sheet**, a companion's or one from a talk or a spell, is the same page to look at, with the name in the place of the tabs. LB and RB lead to the next companion, as the arrows of the original.
 - **A new character:** the editor in the main menu is the same page over the draft (`PadPages.NewCharacter`), with "Go on" in the panel for the original's Accept. B goes back and asks first when points were given, since the way back drops the character. The windows before it keep the original's picture ([the way from the start](#from-the-start-to-the-end-arc-gpad-6624)).
 - **A skill on a button:** X on prowling, pick pocket, disarm traps and repair, where nothing was spent on it now, opens [the choice of the button](#a-spell-a-thing-or-a-skill-on-a-button-arc-gpad-6613). Its sign stands on the line then, and X held for a moment frees the button again. Where X has just taken a point back it does nothing more until the focus has moved. The draft of a new character and another person's sheet have none.
 - **Check:** the stage `pad` in both rule modes, with HD on and off, with two companions and the editor; `PadCharacterPageTests`, `PadCharacterLookTests`, `PadKitTests`.
+
+#### The tabs Spells and Schematics (ARC-GPAD-7147)
+
+Built on the pages of ARC-GPAD-6612 and ARC-GPAD-6619, as the scene Character of the [prototype](../ui/console-interface/pad-prototype.md) has them (styles 4.5.8.9.12). Everything that led to those pages leads to the tabs.
+
+- **Both alike** (`PadChoiceColumn`, `PadStory`): under the lamps of the points a column of rows chooses, the list beside it shows what the row holds, the panel tells what has the focus. Left leads to the column, right to the list; up and down stay on their side. In a larger text a row whose state has no place beside the name has it below and is higher; the lists go with the focus.
+- **Learning** stands where the thing stands. The next spell of a college, or the next sheet of a craft, has "Learn · 1 point" in green, or in red what is missing; A spends the point through the same button of the original's sheet as before, X takes the last one back, and what is not kept has the colour of the points. Another person's sheet only tells, a new character only learns.
+- **A point that is not kept** is asked about before the thing it bought is used: to cast, to build, to lay on a button. The focus stands on "Back" then. A cast closes the page, so it asks about the other points too, as leaving does.
+- **The spells** (`PadSpellsTab`): "All known", the thing in hand with spells of its own, and the sixteen colleges. The pictures are the game's own, square, a shade around them in the focus. Known or not comes from `AreaSpellsPage`. The college is the one the pane of spells remembers and the save keeps (ARC-MAGIC-5785): the focus that comes to another one chooses it, as a press on its button does; what the mouse chose meanwhile stays.
+  - **A** casts: the page closes first, then the press goes the pane's way (`PressPaneSpell`, the weapon's `ActivateItemSlot`), so the last action, the refusals and the choice of a target are the game's. A spell for a thing opens the bag through `OpenInventoryForSpell`. When the game refuses without a message of its own, the pad tells why beside the prompts.
+  - **The active spells** stand in five places at the foot, those that the intelligence does not open yet with a lock, with what they take in a minute. Only A held for a second ends one (`StopMaintainSlot`), there or on the spell's own row; a finger has to hold the sign too. One whose end was asked already is dim. In the turn of another nothing is cast, ended or chosen.
+  - **Y** lays a known spell on [a button](#a-spell-a-thing-or-a-skill-on-a-button-arc-gpad-6613), held it frees the button; its sign stands on the row.
+  - **What it does and takes now** (ARC-GPAD-6920, ARC-GPAD-6922): harm or healing first, then the effects and the creature it brings, then what the cast and each upkeep take, all by the hero's stats of this moment (`SpellAmountText`, [how each is counted and what each spell tells](../world/spell-amounts.md)), also for a spell not learned and one the held thing casts, which takes charges.
+    A number that follows his aptitude stands with the most it can become: "15 (max 40)". Under the Original rules it tells only the cost and upkeep of the original's own window.
+- **The schematics** (`PadSchematicsTab`): "Can be built", the eight crafts and the found sheets. `AreaSchematics.Book` reads all sheets at once by the function that makes a page of the window, those no degree has taught yet too. The state is that of the game's button (`AssemblyButton`): ready, part missing, skill too low (the skill comes first, as in the game).
+  - **The panel** shows the game's own drawing of the sheet as ink on ruled paper (`PadDrawing`, made while the game runs by `ViewerPadDrawings`), the text, the two parts with how many of them the builder has that would serve (`SchematicAssemblyRules.Count`: not worn, broken or changed, ammunition by its units), what comes out and the skill. Where a text is long the paper is smaller.
+  - **A** presses the button of the game's window at that sheet (`AssembleSheet`) without opening it over the page: it builds at once, or the game's refusal is told beside the prompts. A record of the data that does not read has no row (the window shows an empty sheet).
+- **Check:** the stage `pad` plays both in both rule modes with HD on and off; `PadSpellsTabTests` and `PadSchematicsTabTests` without Godot, one of them with `DAT_ROOT` over every installed name and explanation of the spells.
 
 #### The exchange screen (ARC-GPAD-6606)
 
@@ -780,18 +796,6 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 - **Look:** the map is never seen in another look first. It opens when its data, its pictures and, in a town, the map of the town are read or cannot be read, from a talk as from the button, and with the mouse too.
   A window the game itself opens in the course of a frame (this map, or trade, a person's sheet, schematics and the services after a talk) has the pad's page in the same frame.
 - **Check:** `PadLandMapPageTests`; the stage `pad-map` plays an encounter, a stop, an arrival and a teleport on the installed land (`--env ARC_PAD_MAP_CAPTURE=PREFIX` saves pictures).
-
-#### The page of spells (ARC-GPAD-6612)
-
-- **What stands there** (`PadSpellsPage`): the sixteen colleges as a list, the five spells of the chosen one beside it with the pane's own icons, below them the kept-up spells and, when the hero holds a weapon with spells of its own, those with its charges; at the right the explanation of what has the focus, in the game's own text.
-- **Known and not** come from `AreaSpellsPage.Build`, whose cost is the one of `AreaSpellCasting.Known`: a known spell tells its cost and "kept up"; one that is not learned is dim, and the explanation says that it is learned on the page Character, with the level and the willpower it asks.
-- **The college** is the one the pane of spells remembers and the save keeps (ARC-MAGIC-5785). The focus that comes to a college chooses it, as a press on its button does; what the mouse chose meanwhile stays. Up and down beside the colleges stop at the first and the last row, so they never lead into them.
-- **A** casts: the page closes first, then the press goes the pane's way (`PressPaneSpell`, the weapon's `ActivateItemSlot`), so the last action, the refusals and the choice of a target are the game's. A spell for a thing opens the bag through `OpenInventoryForSpell`. A spell that is kept up can be cast again, on somebody else, as in the pane.
-  When the game refuses without a message of its own, the pad tells why beside the prompts.
-- **A on a kept-up spell** ends it (`StopMaintainSlot`, the click on its place of the bar) and asks nothing. The heading tells how many of the open places are taken; one whose end was asked already is dim.
-- **In the turn of another** nothing is cast, ended or chosen, as on the bar.
-- **What it does and takes now** (ARC-GPAD-6920, ARC-GPAD-6922): the explanation tells harm or healing first, then the effects and the creature it brings, then what the cast and each upkeep take, all by the hero's stats of this moment (`SpellAmountText`, [how each is counted and what each spell tells](../world/spell-amounts.md)), also for a spell not learned and one the held thing casts, which takes charges. A number that follows his aptitude stands with the most it can become: "15 (max 40)". The page asks each time it is drawn. Under the Original rules it tells only the cost and upkeep of the original's own window.
-- **Check:** the stage `pad` plays it in both rule modes with HD on and off; `PadSpellsPageTests` without Godot, one of them with `DAT_ROOT` over every installed name and explanation.
 
 #### The map of the town, and the notes (ARC-GPAD-6621)
 

@@ -3,8 +3,8 @@ using Arcanum.World;
 
 namespace Arcanum.Presentation.Pad;
 
-/// <summary>The pages of the pad in the order LB and RB go through them. Spells and schematics stand under the tab of the character (<see cref="PadPageFrame.TabNames"/>).</summary>
-public enum PadTab { Inventory, Character, Spells, Schematics, Logbook, Map, Rest, Fate }
+/// <summary>The pages of the pad in the order LB and RB go through them. Spells and schematics are parts of the character (<see cref="PadCharacterPage"/>).</summary>
+public enum PadTab { Inventory, Character, Logbook, Map, Rest, Fate }
 
 /// <summary>What became of the wish to open a page.</summary>
 public enum PadOpening
@@ -25,8 +25,6 @@ public interface IPadPagesPort
     void Close(PadTab tab);
     /// <summary>Why no page can be opened now, whichever it is, such as the turn of another; null when one can.</summary>
     string? Refusal { get; }
-    /// <summary>The pane of spells is shown. It is no mode of the interface, so the frame asks.</summary>
-    bool SpellsShown { get; }
     /// <summary>A running clock.</summary>
     double Seconds { get; }
     double Measure(string text, double size, bool heavy);
@@ -47,20 +45,19 @@ public sealed class PadPageFrame(IPadPagesPort game)
     /// <summary>Where the parts of a page and the page itself begin; the line of prompts is below <see cref="Bottom"/>.</summary>
     public const double PartsTop = 130, Top = 208, Bottom = 946;
     private const double Left = 96, Width = 1728, TabsTop = 54, TabHeight = 56, SignWidth = 68, NoticeSeconds = 5;
-    private const int PageCount = 8;
-    private static readonly PadTab[] Upper = [PadTab.Inventory, PadTab.Character, PadTab.Logbook, PadTab.Map, PadTab.Rest, PadTab.Fate];
+    private static readonly string[] TabNames = Enum.GetNames<PadTab>();
+    private static readonly int PageCount = TabNames.Length;
     /// <summary>The role of the line between two names.</summary>
     public const string Divider = "divider";
     private const double DividerWidth = 9, DividerShorter = 12;
 
     private static readonly string[] Screens =
     [
-        PadPages.Of(InterfaceMode.Inventory), PadPages.Of(InterfaceMode.Character), PadPages.Spells, PadPages.Of(InterfaceMode.Schematic), PadPages.Of(InterfaceMode.Logbook),
+        PadPages.Of(InterfaceMode.Inventory), PadPages.Of(InterfaceMode.Character), PadPages.Of(InterfaceMode.Logbook),
         PadPages.Of(InterfaceMode.WorldMap), PadPages.Of(InterfaceMode.Sleep), PadPages.Fate,
     ];
 
     private PadTab _last;
-    private bool _spells;
     private string _notice = string.Empty;
     private double _until;
 
@@ -90,11 +87,9 @@ public sealed class PadPageFrame(IPadPagesPort game)
     /// <summary>What the last page that refused said, for some seconds; null when nothing.</summary>
     public string? Notice => _notice.Length > 0 && game.Seconds < _until ? _notice : null;
 
-    /// <summary>The screen the pad shows for the one of the game. The pane of spells lies in the world, so only the frame knows that it is a page now; any window over it ends that.</summary>
+    /// <summary>The screen of the game; one that is a page is the last one from now on.</summary>
     public string Screen(string screen)
     {
-        _spells &= game.SpellsShown && screen is PadLayer.World or PadPages.Menu or PadPages.Saves or PadPages.OutsidePanel;
-        if (_spells && screen == PadLayer.World) screen = PadPages.Spells;
         if (TabOf(screen) is { } tab) _last = tab;
         return screen;
     }
@@ -106,7 +101,7 @@ public sealed class PadPageFrame(IPadPagesPort game)
     public void Return(PadTab tab) { if (!Refused()) Go(tab, 1, 1); }
 
     /// <summary>View and B on a page: back to the world.</summary>
-    public void Leave() => Shut(_last);
+    public void Leave() => game.Close(_last);
 
     /// <summary>The action leaves the page: a button of the frame, or a finger on a tab.</summary>
     public static bool Leads(string action) { ArgumentNullException.ThrowIfNull(action); return action is Before or After or Close || action.StartsWith(Tab, StringComparison.Ordinal); }
@@ -130,7 +125,7 @@ public sealed class PadPageFrame(IPadPagesPort game)
     {
         // Asked before the page is closed: it could not be opened again either.
         if (Refused()) return;
-        Shut(_last);
+        game.Close(_last);
         // When every other page refuses, the last try is the page that was open.
         Go(Next(_last, step), step, PageCount);
     }
@@ -140,7 +135,7 @@ public sealed class PadPageFrame(IPadPagesPort game)
     {
         if (tab == _last || Refused()) return;
         var before = _last;
-        Shut(before);
+        game.Close(before);
         if (Go(tab, 1, 1)) return;
         var why = _notice;
         Go(before, 1, 1);
@@ -148,12 +143,6 @@ public sealed class PadPageFrame(IPadPagesPort game)
     }
 
     private static PadTab Next(PadTab tab, int step) => (PadTab)(((int)tab + step + PageCount) % PageCount);
-
-    private void Shut(PadTab tab)
-    {
-        if (tab == PadTab.Spells) _spells = false;
-        game.Close(tab);
-    }
 
     private bool Go(PadTab tab, int step, int tries)
     {
@@ -164,10 +153,9 @@ public sealed class PadPageFrame(IPadPagesPort game)
             if (opening == PadOpening.Refused) { refusals.Add($"{tab}: {(why.Length > 0 ? why : "cannot be opened now")}"); continue; }
             if (why.Length > 0) refusals.Add($"{tab}: {why}");
             _last = tab;
-            _spells = tab == PadTab.Spells && opening == PadOpening.Opened;
             break;
         }
-        // No more than the line can hold; with eight refusals the first two tell enough.
+        // No more than the line can hold; with six refusals the first two tell enough.
         Tell(string.Join(" · ", refusals.Take(2)));
         return tries > 0;
     }
@@ -191,22 +179,9 @@ public sealed class PadPageFrame(IPadPagesPort game)
         return [.. Tabs(tab), .. parts.Count == 0 ? [] : Parts(parts, part)];
     }
 
-    // Until they are parts of the character's page (#7034), the spells and the schematics are pages of their own under its tab, which then has their name.
-    private static PadTab HeadOf(PadTab tab) => tab is PadTab.Spells or PadTab.Schematics ? PadTab.Character : tab;
-
-    /// <summary>The names of the six tabs while this page is open, and which of them is the open one.</summary>
-    public static (IReadOnlyList<string> Names, int Open) TabNames(PadTab tab) => ([.. Upper.Select(page => (page == HeadOf(tab) ? tab : page).ToString())], Array.IndexOf(Upper, HeadOf(tab)));
-
     /// <summary>The line of the tabs alone.</summary>
-    public IEnumerable<PadElement> Tabs(PadTab tab)
-    {
-        var (names, open) = TabNames(tab);
-        // The tab of the three has the width of the longest name, so no tab moves when one of the others is open.
-        double Wide(string text, double size, bool heavy) => HeadOf(Enum.Parse<PadTab>(text)) == PadTab.Character
-            ? Enum.GetValues<PadTab>().Where(page => HeadOf(page) == PadTab.Character).Max(page => game.Measure(page.ToString(), size, heavy)) : game.Measure(text, size, heavy);
-        return Strip("tab", new(Left, TabsTop, Width, TabHeight), names, open, ControllerButtons.LB, ControllerButtons.RB, PromptTrigger.None, PromptTrigger.None, Wide)
-            .Select((element, i) => i == 0 || i > Upper.Length ? element : element with { Tap = new(Action: Tab + (int)Upper[i - 1]) });
-    }
+    public IEnumerable<PadElement> Tabs(PadTab tab) => Strip("tab", new(Left, TabsTop, Width, TabHeight), TabNames, (int)tab, ControllerButtons.LB, ControllerButtons.RB, PromptTrigger.None, PromptTrigger.None, game.Measure)
+        .Select((element, i) => i == 0 || i > PageCount ? element : element with { Tap = new(Action: Tab + (i - 1)) });
 
     /// <summary>The line of the parts alone.</summary>
     public IEnumerable<PadElement> Parts(IReadOnlyList<string> parts, int part) => Strip("part", new(Left, PartsTop, Width, TabHeight), parts, part, ControllerButtons.None, ControllerButtons.None, PromptTrigger.Left, PromptTrigger.Right, game.Measure);
@@ -255,11 +230,12 @@ public sealed class PadParts(Func<string?> held, Action<string> focus)
     private readonly Dictionary<int, string> _held = [];
 
     /// <summary>The part <paramref name="step"/> after one of <paramref name="count"/>, round at the ends. Its focus is where it was left.</summary>
-    public int Turn(int from, int step, int count)
+    /// <param name="first">Where the focus goes in a part that was not open yet; null: to what is nearest.</param>
+    public int Turn(int from, int step, int count, Func<int, string?>? first = null)
     {
         if (held() is { } now) _held[from] = now;
         var to = (from + step + count) % count;
-        if (_held.TryGetValue(to, out var then)) focus(then);
+        if ((_held.TryGetValue(to, out var then) ? then : first?.Invoke(to)) is { } id) focus(id);
         return to;
     }
 }

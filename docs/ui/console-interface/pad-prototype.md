@@ -231,7 +231,7 @@ The values in the scenes are made up; each is of a kind that the game has alread
 | What follows from an attribute, without things and spells and with them | `CharacterStatRules.DerivedBase` of the value with and without its effects; the split is **new** as words |
 | Every value, cost and refusal on the page Character, "bought now", "can be taken back" | P `Pad/PadCharacterSheet.cs` over `GameSessionOwner.QueryHeroPoint`; the questions are those of `PadCharacterPage` |
 | What one more point gives | The value after the step is in `PointChange` (M `Character/CharacterPointRules.cs`). What follows is **new** as a table, its numbers are not: `CharacterStatRules.DerivedBase`, the level an attribute allows a skill (`SkillRules`), a craft and a college (`AutoLevelRules`), places for kept-up spells (`MaintainBarRules`) |
-| Cost, effect and upkeep of a spell; "active", "not learned", "acts by itself" | P `Magic/SpellAmountText.cs`, `Pad/PadSpellsPage.cs` |
+| Cost, effect and upkeep of a spell; "active", "not learned", "acts by itself" | P `Magic/SpellAmountText.cs`, `Pad/PadSpellsTab.cs` |
 | Places for active spells, free and closed | M `Magic/MaintainBarRules.cs`: five, as many open as a quarter of the intelligence |
 | The fatigue of a minute | **New**: the sum of the upkeeps, each with its period (`SpellAmountForecast`) |
 | Parts, skill and state of a schematic | `AreaSchematicsBook`, `AssemblyButton`; "ready", "gives 2" and the missing part by its name in the list are **new** words for them (the panel of today names the part too) |

@@ -233,7 +233,7 @@ internal sealed partial class PadCanvas : CanvasLayer
                     if (_pictures[picture++] is not { } thing) break;
                     var place = Within(mark.Row is { } row ? PadSoftEdge.Seat(On(row), row.Height, _place.Scale) : On(mark.Box), thing.GetSize());
                     Things.Draw(_view, thing, place, colour);
-                    if (mark.Row is not null) PadSoftEdge.Draw(_view, place, _place.Scale, colour.A, mark.Lit);
+                    if (mark is { Row: not null, Round: false }) PadSoftEdge.Draw(_view, place, _place.Scale, colour.A, mark.Lit);
                     break;
                 case PadMarkKind.Tail:
                     var tail = On(mark.Box);

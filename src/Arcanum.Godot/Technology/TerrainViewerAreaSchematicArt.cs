@@ -38,8 +38,19 @@ public partial class TerrainViewerApp
     /// <summary>Gives the window's panel the original look once its art has read; nothing before that (or when it did not read): the diagnostic layout.</summary>
     private void AttachSchematicArt(AreaSchematicsPanel panel)
     {
-        if (AdoptSchematicArt() is not { Ready: true } content) return;
-        if (_schematicArtLook is null)
+        if (SchematicFrames() is not { } look) return;
+        if (!ReferenceEquals(panel, _schematicArtPanel))
+        {
+            _schematicArtPanel = panel;
+            panel.ArtView.SetArt(look, _schematicArtLook!.Value.Fonts);
+        }
+        SetSchematicTexts(panel);
+    }
+
+    /// <summary>The pictures of the window by their art, made once; null until the art has read, and when it did not.</summary>
+    private Dictionary<int, Texture2D[]>? SchematicFrames()
+    {
+        if (_schematicArtLook is null && AdoptSchematicArt() is { Ready: true } content)
         {
             var art = content.Art;
             var frames = AreaSchematicWindowLayout.ArtNumbers.Concat(art.Keys).Distinct()
@@ -51,12 +62,7 @@ public partial class TerrainViewerApp
             _schematicArtLook = (frames, new(Font(AreaSchematicWindowLayout.NameFontArt), Font(AreaSchematicWindowLayout.DescriptionFontArt),
                 Font(AreaSchematicWindowLayout.GlyphFontArt), Font(AreaSchematicWindowLayout.SlotGlyphFontArt)));
         }
-        if (!ReferenceEquals(panel, _schematicArtPanel))
-        {
-            _schematicArtPanel = panel;
-            panel.ArtView.SetArt(_schematicArtLook.Value.Frames, _schematicArtLook.Value.Fonts);
-        }
-        SetSchematicTexts(panel);
+        return _schematicArtLook?.Frames;
     }
 
     /// <summary>The window's hooks into the app, set once when its panel is made (the panel outlives a module change).</summary>
@@ -91,7 +97,7 @@ public partial class TerrainViewerApp
     {
         if (_schematicPictures.TryGetValue(prototype, out var known)) return known;
         Texture2D? texture = null;
-        if (_schematicData?.Data?.Kind(prototype) is { } kind && InventoryItemIcons() is { } icons && icons.InventoryFrame(kind, null).Frame is { } frame)
+        if ((_schematicData?.Data?.Kind(prototype) ?? PrototypeItems()?.Item(prototype)?.Kind) is { } kind && InventoryItemIcons() is { } icons && icons.InventoryFrame(kind, null).Frame is { } frame)
             texture = ItemPictures.Texture(frame, premultipliedAlpha: true);
         _schematicPictures[prototype] = texture;
         return texture;

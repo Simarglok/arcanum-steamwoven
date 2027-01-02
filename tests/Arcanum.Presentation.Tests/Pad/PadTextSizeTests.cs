@@ -141,6 +141,16 @@ public sealed class PadTextSizeTests
         Assert.IsGreaterThan(0, found);
     }
 
+    // Rows with a long text under them in one column, as a page of any kind may have them.
+    private static PadScene RowsOverText()
+    {
+        var page = new TestPage(new PadLayer("rows over a text", PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B)) { CoversWorld = true },
+            [.. Enumerable.Range(0, 6).Select(i => new PadElement($"row {i}", PadElementKind.Entry, new(100, 180 + i * 68, 600, 60), $"Row {i}", 24, "rows")), new("text", PadElementKind.Reading, new(100, 600, 600, 340), string.Join(' ', Enumerable.Range(0, 60).Select(i => $"word{i}")), 24)]);
+        var stack = new PadStack(new PadPages(screen => new PadOriginalPage(screen), new TestPage(new PadLayer(PadLayer.World))));
+        stack.Open(page);
+        return new("rows over a text", new PadDriver(stack), () => "", () => { });
+    }
+
     // The stick may leave the focus to read a text; any direction brings it back, and a layer opened again starts at its focus.
     [TestMethod]
     public void A_direction_and_a_new_look_at_the_layer_bring_the_focus_back()
@@ -148,7 +158,7 @@ public sealed class PadTextSizeTests
         var (left, opened) = (0, 0);
         TestLook.With(new(1.5, false), () =>
         {
-            foreach (var open in Scenes()) foreach (var again in new[] { false, true })
+            foreach (var open in Scenes().Append(RowsOverText)) foreach (var again in new[] { false, true })
             {
                 var scene = open();
                 var (stack, page) = (scene.Pad.Stack, scene.Pad.Stack.Top);

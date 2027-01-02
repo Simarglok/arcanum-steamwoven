@@ -14,7 +14,7 @@ public sealed class PadEmptySlotsClock
     // A frame that took longer, such as the first one of a game, takes no more of the time than this.
     private const double LongestFrame = .25;
 
-    private static readonly string[] Changing = [PadPages.Of(InterfaceMode.Inventory), PadPages.BagChoice, PadPages.Of(InterfaceMode.Character), PadPages.Spells, PadPutPage.Id, PadPages.Of(InterfaceMode.Barter), PadPages.Belongings];
+    private static readonly string[] Changing = [PadPages.Of(InterfaceMode.Inventory), PadPages.BagChoice, PadPages.Of(InterfaceMode.Character), PadPutPage.Id, PadPages.Of(InterfaceMode.Barter), PadPages.Belongings];
 
     private readonly string?[] _names = new string?[PadSlots.All];
     private object? _game;

@@ -9,10 +9,6 @@ using Arcanum.World;
 
 namespace Arcanum.Presentation.Pad;
 
-/// <summary>One step of a craft or a college: a degree or a spell.</summary>
-/// <param name="Needs">What it asks for, or that it is known.</param>
-public sealed record PadSheetStep(string Name, string Needs, bool Known);
-
 /// <summary>A line of the panel beside the lines: words, or a name with its value.</summary>
 /// <param name="Then">What the value becomes with one point more.</param>
 /// <param name="Strong">It heads what stands below it.</param>
@@ -37,7 +33,6 @@ public sealed record PadSheetLine(string Id, string Name, string Value, string T
     public string Under { get; init; } = string.Empty;
     /// <summary>Its points now and how many there can be.</summary>
     public (int Now, int Most) Filled { get; init; }
-    public IReadOnlyList<PadSheetStep> Steps { get; init; } = [];
     public PadColour? Ink { get; init; }
     /// <summary>The button of the skill pane that uses this skill.</summary>
     public SkillBarButton? Button { get; init; }
@@ -92,8 +87,8 @@ public sealed class PadCharacterSheet
             .. SkillGroups.Select((name, group) => new PadSheetGroup(1, group, name, [.. skills.Rows.Skip(group * AreaSkillsPage.RowsPerGroup).Take(AreaSkillsPage.RowsPerGroup).Select(Skill)])),
             new(0, 2, _texts.Line(7), [.. view.Secondary.Select((value, i) => Plain($"derived {i}", _texts.DerivedName(i), PadAttributeWords.Shown(i, value.Value), 118 + i) with { Under = $"It follows from {Called(PadAttributeWords.Sources[i])}", Facts = Origin(i) })]),
             new(0, 3, _texts.Line(8), [.. view.Resistances.Select((value, i) => Plain($"resistance {i}", _texts.Line(12 + i), $"{value.Value} %", 127 + i) with { Under = "Resistance" })]),
-            new(2, 0, "Crafts", [.. crafts.Rows.Select(Craft)]),
-            .. new[] { 0, 1 }.Select(half => new PadSheetGroup(2, 1 + half, "Colleges of magick", [.. Enumerable.Range(half * 8, 8).Select(College).OfType<PadSheetLine>()])),
+            new(2, 0, "", [.. Enumerable.Range(0, AreaSpellsPage.Colleges).Select(College).OfType<PadSheetLine>()]),
+            new(3, 0, "", [.. crafts.Rows.Select(Craft)]),
         ];
     }
 
@@ -121,7 +116,13 @@ public sealed class PadCharacterSheet
         return game.Hero is { } hero ? new(game, hero.View, hero.Stats, hero.Skills, hero.Crafts, hero.Schemes, hero.FloorPoints) { Progress = hero.Progress } : null;
     }
 
-    private string Called(CharacterStat stat) => Hint(AreaCharacterSheetArtLayout.RowHint(Stats.Rows.First(row => row.Stat == stat).Index), stat.ToString()).Title;
+    /// <summary>The line with this id, which there is.</summary>
+    public PadSheetLine Line(string id) => Lines.First(line => line.Id == id);
+
+    /// <summary>What an attribute is worth now, with what things and spells do to it.</summary>
+    public int Now(CharacterStat stat) => Stats.Rows.First(row => row.Stat == stat).Effective;
+
+    public string Called(CharacterStat stat) => Hint(AreaCharacterSheetArtLayout.RowHint(Stats.Rows.First(row => row.Stat == stat).Index), stat.ToString()).Title;
 
     // Where a value comes from that follows from an attribute, without and with what things and spells do to it.
     private IReadOnlyList<PadSheetNote> Origin(int derived)
@@ -172,25 +173,19 @@ public sealed class PadCharacterSheet
     private PadSheetLine Craft(AreaTechRow row)
     {
         const int most = TechDegreeRules.MaxDegree;
-        var (name, next) = (_texts.TechDisciplineName(row.Discipline), row.Degree < most ? _texts.TechDegreeDescription(row.Discipline, row.Degree + 1) : string.Empty);
-        var minimum = _texts.Interface(17, "Minimum IN");
-        return Points(new($"craft {row.Discipline}", name, $"{row.Degree} of {most}", name, Join(_texts.TechDisciplineDescription(row.Discipline), next))
-        {
-            Steps = [.. Enumerable.Range(1, most).Select(degree => new PadSheetStep(string.Join(": ", new[] { _texts.TechDegreeName(degree), _texts.SchematicName(row.Discipline, degree) }.OfType<string>()),
-                degree <= row.Degree ? "known" : $"{minimum}: {AutoLevelRules.DegreeMinimumIntelligence(degree)}", degree <= row.Degree))],
-        }, AreaSheetPage.Tech, row.Discipline, row.Degree - row.FloorDegree, row.Degree < most ? 1 : 0, null, new PadSheetNote($"{_texts.TechDegreeName(row.Degree)}{(row.CountingDegree < row.Degree ? "; counts as " + _texts.TechDegreeName(row.CountingDegree) : "")}"));
+        var name = _texts.TechDisciplineName(row.Discipline);
+        return Points(new($"craft {row.Discipline}", name, $"{row.Degree} of {most}", name, _texts.TechDisciplineDescription(row.Discipline).Trim()),
+            AreaSheetPage.Tech, row.Discipline, row.Degree - row.FloorDegree, row.Degree < most ? 1 : 0, new("Degree", $"{row.Degree}", $"{row.Degree + 1}"),
+            new PadSheetNote($"{_texts.TechDegreeName(row.Degree)}{(row.CountingDegree < row.Degree ? "; counts as " + _texts.TechDegreeName(row.CountingDegree) : "")}"));
     }
 
     private PadSheetLine? College(int college)
     {
         if (_game.College(college) is not { } page) return null;
         _colleges.Add(page);
-        var (tab, willpower) = (page.Colleges[college], _texts.Interface(AreaGameBarTexts.WillpowerLabel, "Minimum WP"));
-        return Points(new($"college {college}", tab.Name, $"{page.Rank} of {AreaSpellsPage.Ranks}", tab.Name, Join(tab.Description, page.NextSpell is { } next ? $"{next.Name}: {next.Description}" : null))
-        {
-            Steps = [.. page.Spells.Select(spell => new PadSheetStep(spell.Name,
-                spell.State == AreaSpellState.Known ? "known" : $"{_texts.Line(1)}: {spell.MinimumLevel}, {willpower}: {spell.MinimumWillpower}", spell.State == AreaSpellState.Known))],
-        }, AreaSheetPage.Spell, college, page.Rank - page.FloorRank, page.Rank < AreaSpellsPage.Ranks ? 1 : 0, null, new PadSheetNote(tab.Mastered ? "Mastered" : ""));
+        var tab = page.Colleges[college];
+        return Points(new($"college {college}", tab.Name, $"{page.Rank} of {AreaSpellsPage.Ranks}", tab.Name, tab.Description?.Trim() ?? string.Empty),
+            AreaSheetPage.Spell, college, page.Rank - page.FloorRank, page.Rank < AreaSpellsPage.Ranks ? 1 : 0, new("Spells", $"{page.Rank}", $"{page.Rank + 1}"), new PadSheetNote(tab.Mastered ? "Mastered" : ""));
     }
 
     private PadSheetLine Plain(string id, string name, string value, int hint) => Hint(hint, name) is var (title, text) ? new(id, name, value, title, text) : throw new InvalidOperationException();
@@ -201,8 +196,8 @@ public sealed class PadCharacterSheet
         AreaSheetPage.Stat => AreaStatsPage.Track(row), AreaSheetPage.Skill => AreaSkillsPage.Track(row), AreaSheetPage.Tech => (AdvancementTrack.TechDiscipline, row), _ => (AdvancementTrack.College, row),
     };
 
-    // A cost of 0 says that the line has no step more. Next: what one point more brings; null where the steps tell it.
-    private PadSheetLine Points(PadSheetLine line, AreaSheetPage page, int row, int bought, int cost, PadSheetNote? next, params PadSheetNote[] facts)
+    // A cost of 0 says that the line has no step more. Next: what one point more brings.
+    private PadSheetLine Points(PadSheetLine line, AreaSheetPage page, int row, int bought, int cost, PadSheetNote next, params PadSheetNote[] facts)
     {
         facts = [.. facts.Where(fact => fact.Text.Length > 0)];
         var (track, index) = TrackOf(page, row);
@@ -219,7 +214,7 @@ public sealed class PadCharacterSheet
             Points = (page, row), Bought = Math.Max(0, bought), More = more, Less = less,
             Facts =
             [
-                .. facts, .. most ? [] : next is null || cost != 1 ? [new($"The next step costs {cost} point{(cost == 1 ? "" : "s")}")] : next.Then is null ? [next] : new PadSheetNote[] { new("With one point more", Strong: true), next },
+                .. facts, .. most ? [] : cost != 1 ? [new($"The next step costs {cost} point{(cost == 1 ? "" : "s")}")] : next.Then is null ? [next] : new PadSheetNote[] { new("With one point more", Strong: true), next },
                 .. new PadSheetNote?[]
                 {
                     missing is null ? null : new(missing, Ink: PadPicture.Red), bought <= 0 ? null : new(holds is null ? $"+{bought} now, can be taken back" : $"+{bought} now", Ink: PadPicture.Taken, Strong: true), holds is null ? null : new(holds, Ink: PadPicture.Red),
@@ -243,5 +238,4 @@ public sealed class PadCharacterSheet
         [var title, var text] => (title.Trim(), text.Trim()), [var text] => (name, text.Trim()), _ => (name, string.Empty)
     };
 
-    private static string Join(params string?[] texts) => string.Join("\n", texts.Where(text => !string.IsNullOrWhiteSpace(text)).Select(text => text!.Trim()));
 }

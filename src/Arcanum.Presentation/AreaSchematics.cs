@@ -4,6 +4,7 @@ using Arcanum.Data.Content;
 using Arcanum.Data.Messages;
 using Arcanum.Data.Technology;
 using Arcanum.Session;
+using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Technology;
 using Arcanum.World;
 
@@ -32,7 +33,9 @@ public sealed record AreaSchematicsView(AreaSchematicTab Tab, int Discipline, st
 
 /// <summary>Every sheet the crafter has, by discipline, in each the learned before the found, as the window's tabs hold them; with the names of the
 /// disciplines and the crafter's expertise in each. A record that does not read has no sheet here.</summary>
-public sealed record AreaSchematicsBook(IReadOnlyList<string> Disciplines, IReadOnlyList<int> Expertise, IReadOnlyList<AreaSchematicsView> Sheets);
+/// <param name="Degrees">The crafter's stored degree in each discipline.</param>
+/// <param name="Taught">What every degree of every discipline teaches, known or not: the page of a sheet is its degree less one.</param>
+public sealed record AreaSchematicsBook(IReadOnlyList<string> Disciplines, IReadOnlyList<int> Expertise, IReadOnlyList<AreaSchematicsView> Sheets, IReadOnlyList<int> Degrees, IReadOnlyList<AreaSchematicsView> Taught);
 
 public sealed record AreaSchematicsBuild(AreaSchematicRefusal Refusal, AreaSchematicsView? View);
 
@@ -151,7 +154,11 @@ public static class AreaSchematics
                 for (var page = 0; page < records.Count; page++)
                     if (Sheet(session, data, tab, discipline, page, records.Count, records[page], technology[discipline].Expertise, items, profile, crafter).View is { Placeholder: false } view) sheets.Add(view);
             }
-        return new([.. Enumerable.Range(0, Disciplines).Select(discipline => DisciplineName(data, discipline, profile))], [.. technology.Select(known => known.Expertise)], sheets);
+        var all = data.Catalog.Tabs([.. Enumerable.Repeat(TechDegreeRules.MaxDegree, Disciplines)], [], crafterIsPc: crafter is null, data.Discipline).Learned;
+        // What is known already is not read twice.
+        var taught = Enumerable.Range(0, Disciplines).SelectMany(discipline => all[discipline].Select((number, page) => sheets.Find(sheet => sheet.Tab == AreaSchematicTab.Learned && sheet.Discipline == discipline && sheet.Page == page)
+            ?? Sheet(session, data, AreaSchematicTab.Learned, discipline, page, all[discipline].Count, number, technology[discipline].Expertise, items, profile, crafter).View)).OfType<AreaSchematicsView>().Where(sheet => !sheet.Placeholder);
+        return new([.. Enumerable.Range(0, Disciplines).Select(discipline => DisciplineName(data, discipline, profile))], [.. technology.Select(known => known.Expertise)], sheets, [.. technology.Select(known => known.Degree)], [.. taught]);
     }
 
     private static string DisciplineName(AreaSchematicData data, int discipline, MesTextProfile profile) =>

@@ -92,7 +92,7 @@ internal sealed class PadGrowth
             // The room between the head and the page is used up first.
             var free = page.Layer.CoversWorld ? PadPageFrame.Top - 8 : 0;
             foreach (var element in top) { _out.Add(element.Now); down = Math.Max(down, element.Now.Box.Bottom - Math.Max(free, element.Usual.Bottom)); }
-            foreach (var column in Columns(rest.Except(head))) Column(column, down, focus, page.Layer.CoversWorld);
+            foreach (var column in Columns(rest.Except(head))) Column(column, down, focus, page.Layer.CoversWorld, [.. elements.Where(element => element.Settled)]);
         }
         _out.AddRange(Sized([.. elements.Where(Fixed)], page.Layer.CoversWorld, _type));
     }
@@ -141,8 +141,8 @@ internal sealed class PadGrowth
     private static double Top(IEnumerable<PadElement> elements) => elements.Where(element => !element.Hidden).Min(element => element.Box.Y);
     private static double Bottom(IEnumerable<PadElement> elements) => elements.Where(element => !element.Hidden).Max(element => element.Box.Bottom);
 
-    // A column of a page: its own plate stays, and what is below a long list stays under it.
-    private void Column(List<PadElement> column, double down, string? focus, bool covers)
+    // A column of a page: its own plate stays, what is below a long list stays under it, and it ends over what keeps its place there.
+    private void Column(List<PadElement> column, double down, string? focus, bool covers, IReadOnlyList<PadElement> settled)
     {
         var plate = column.FirstOrDefault(panel => IsPlate(panel) && column.All(element => element.Hidden || ReferenceEquals(element, panel) || PadPicture.Holds(panel.Box, element.Box)));
         List<PadElement> inside = [.. column.Where(element => !ReferenceEquals(element, plate))];
@@ -152,6 +152,7 @@ internal sealed class PadGrowth
         PadElement[] below = [.. inside.Where(element => !element.Hidden && element.Box.Y >= foot)];
         inside.RemoveAll(below.Contains);
         var (top, bottom) = (Top(inside) + down, plate is null ? PadPageFrame.Bottom : Math.Max(PadPageFrame.Bottom, plate.Box.Bottom));
+        if (plate is not null && settled.Where(element => element.Box.Y >= plate.Box.Bottom && element.Box.X < plate.Box.Right && plate.Box.X < element.Box.Right).Select(element => (double?)element.Box.Y).Min() is { } floor) bottom = Math.Max(plate.Box.Bottom, Math.Min(bottom, floor - Beside));
         if (below.Length > 0)
         {
             var feet = Flow(below);

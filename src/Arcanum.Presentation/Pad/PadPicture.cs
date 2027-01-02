@@ -25,6 +25,8 @@ public sealed record PadMark(PadMarkKind Kind, PadBox Box, PadColour Colour, dou
     public PadBox? Seen { get; init; }
     /// <summary>The row a picture stands at the head of: as far from its upper, lower and left edge in whole pixels of the screen (<see cref="PadPicture.Seat"/>), with a soft dark edge; null: it stands in its box.</summary>
     public PadBox? Row { get; init; }
+    /// <summary>The picture in its row has a shape of its own and gets no edge.</summary>
+    public bool Round { get; init; }
     /// <summary>The picture lies on the focus, where its edge is half as dark and a shade goes on softly into the metal.</summary>
     public bool Lit { get; init; }
     /// <summary>The triangle points to the right.</summary>
@@ -268,8 +270,8 @@ public static class PadPicture
         // It begins inside the lower border, so the plate and its tail are one shape.
         if (element.Tail is { } tail) marks.Add(new(PadMarkKind.Tail, new(tail - 22, box.Bottom - 2, 44, Tail), Plate));
         if (on && !dressed) marks.Add(new(PadMarkKind.Frame, Around(box, outside), element.Grey ? Off : Light, FocusLine));
-        if (!HasText(element) && !HasSign(element) && element.Picture is null) return;
-        var (ink, second) = kit is not null ? PadDress.Inks(kit, element, on) : on ? (Dark, Dark) : element.Grey ? (Off, Off) : (element.Ink ?? Light, element.ValueInk ?? element.Ink ?? Dim);
+        if (!HasText(element) && !HasSign(element) && element.Picture is null && element.Head == PadHead.None) return;
+        var (ink, second) = kit is not null ? PadDress.Inks(kit, element, on) : on ? (Dark, Dark) : element.Grey ? (Off, element.ValueInk ?? Off) : (element.Ink ?? Light, element.ValueInk ?? element.Ink ?? Dim);
         var edge = on && !element.Grey ? kit?.Edge : null;
         var (left, right) = Room(element, plated, family, measure);
         if (element.SignOnPicture) SlotHead(marks, element, on, ink, family, measure, kit);
@@ -285,7 +287,7 @@ public static class PadPicture
         else if (element is { Square: true, Picture.Length: > 0 })
         {
             var (gap, side) = Seat(box.Height);
-            marks.Add(new(PadMarkKind.Picture, new(box.X + gap, box.Y + gap, side, side), element.Grey ? Paled : White, Text: element.Picture) { Row = box, Lit = on });
+            marks.Add(new(PadMarkKind.Picture, new(box.X + gap, box.Y + gap, side, side), element.Grey ? Paled : White, Text: element.Picture) { Row = box, Lit = on, Round = element.Round });
         }
         else if (!element.SignOnPicture && element.Picture is { Length: > 0 } picture) marks.Add(new(PadMarkKind.Picture, new(left - PictureWidth - 14, box.Y + Margin, PictureWidth, box.Height - 2 * Margin), White, Text: picture));
         var (size, heavy, across) = (element.TextSize, on || element.Heavy, box.CentreY - element.Lift);
@@ -358,6 +360,11 @@ public static class PadPicture
         switch (element.Head)
         {
             case PadHead.Open: marks.Add(new(PadMarkKind.Tail, new(x - 9, y - 6, 18, 14), ink)); return;
+            case PadHead.Locked:
+                x = element.Box.CentreX;
+                marks.Add(new(PadMarkKind.Frame, new(x - 7, y - 13, 14, 18), ink, 3, Radius: 7));
+                marks.Add(new(PadMarkKind.Fill, new(x - 11, y - 2, 22, 16), ink, Radius: 3));
+                return;
             case PadHead.Folded: marks.Add(new(PadMarkKind.Tail, new(x - 6, y - 9, 14, 18), ink) { Turned = true }); return;
         }
         var (place, on) = (new PadBox(element.Box.X + Padding, y - TickSize / 2, TickSize, TickSize), element.Head == PadHead.On);
@@ -391,6 +398,8 @@ public static class PadPicture
         var detail = element.Detail.Length == 0 ? 0 : measure(element.Detail, size, heavy || element.ValueInk is not null);
         if (element.Then is { Length: > 0 } then) detail += ThenGap + measure(then, size, true);
         if (detail > right - left || size > element.Box.Height) return false;
+        if (element.DetailBelow && element.Detail.Length > 0)
+            return element.Text.Split((char[])[' ', '\n']).All(word => measure(word, size, heavy) <= right - left) && HeightOf(Lines(element.Text, right - left, size, heavy, int.MaxValue, measure).Count + 1, size) <= element.Box.Height - 2 * Margin;
         if (element.Text.Length == 0) return true;
         var room = right - left - (detail > 0 ? detail + DetailGap : 0);
         return room > 0 && element.Text.Split((char[])[' ', '\n']).All(word => measure(word, size, heavy) <= room)

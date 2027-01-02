@@ -27,7 +27,7 @@ public sealed class PadCharacterPageTests
         Mes("{7}{Derived}{8}{Resists}{17}{No higher}{18}{Too few points}{21}{Skill is full}{28}{A skill leans on it}{33}{Raise dexterity}{106}{Health\nHow much you can take.}{109}{Strength\nHow hard you hit.}{118}{Load\nWhat you can carry.}{128}{Magick shield\nAgainst spells.}"),
         null, null, gameSchemeNames: Mes("{0}{By hand}{50}{Brawler}"), userSchemeNames: Mes("{1}{My own}"));
 
-    private static GameSessionOwner Hero(int points = 5, int stats = 8, int level = 1)
+    internal static GameSessionOwner Hero(int points = 5, int stats = 8, int level = 1)
     {
         var hero = new SessionHeroDefinition(16089, CharacterRace.HalfElf, CharacterGender.Male, [.. Enumerable.Repeat(stats, 8), 0, 0], level, points, 0, null, null, 385, []);
         var load = new AreaHeroLoad(AreaHeroStatus.Ready, AreaStartingHero.Find("half-elf-male")!, hero, 2352, 0, null, "synthetic");
@@ -35,7 +35,7 @@ public sealed class PadCharacterPageTests
     }
 
     // The client's part with the presses of the original's window. The window closes and opens as TerrainViewerApp does it: the editor of the session with it.
-    private sealed class Sheet : IPadCharacterPort
+    internal sealed class Sheet : IPadCharacterPort
     {
         public PadPageFrameTests.Game Game { get; } = new();
         public GameSessionOwner Session { get; init; } = Hero();
@@ -59,11 +59,12 @@ public sealed class PadCharacterPageTests
             {
                 AreaSheetPage.Stat => Editor?.PressStat(row, spend).Changed ?? (spend ? AreaStatsPage.Spend(Session, row) : AreaStatsPage.Refund(Session, row)).Changed,
                 AreaSheetPage.Skill => Editor?.PressSkill(row, spend).Changed ?? (spend ? AreaSkillsPage.Spend(Session, row) : AreaSkillsPage.Refund(Session, row)).Changed,
-                AreaSheetPage.Tech => (spend ? AreaTechPage.Spend(Session, row) : AreaTechPage.Refund(Session, row)).Changed,
-                _ => (spend ? AreaSpellsPage.Learn(Session, row, Spells) : AreaSpellsPage.Unlearn(Session, row, Spells)).Changed,
+                AreaSheetPage.Tech => Editor is not null ? Editor.PressTech(row, spend).Disposition == GameSessionDisposition.Changed : (spend ? AreaTechPage.Spend(Session, row) : AreaTechPage.Refund(Session, row)).Changed,
+                _ => Editor?.PressSpell(row, spend, Spells).Changed ?? (spend ? AreaSpellsPage.Learn(Session, row, Spells) : AreaSpellsPage.Unlearn(Session, row, Spells)).Changed,
             };
             Assert.IsTrue(changed, "the page asks for nothing the game refuses: " + Orders[^1]);
         }
+        public void Keep() { Orders.Add("keep"); Session.CloseHeroEditor(); Session.OpenHeroEditor(); }
         public void Choose(int scheme) { Orders.Add("scheme " + scheme); AreaSchemesPage.Choose(Session, scheme); }
         public bool CanTurn => Person is not null;
         public void Turn(bool next) => Orders.Add(next ? "next person" : "person before");
@@ -78,32 +79,33 @@ public sealed class PadCharacterPageTests
         }
     }
 
-    private sealed record Play(Sheet Sheet, PadCharacterPage Page, PadStack Stack, PadPageFrame Frame, PadDriver Pad, List<string> Told)
+    internal sealed record Play(Sheet Sheet, PadCharacterPage Page, PadStack Stack, PadPageFrame Frame, PadDriver Pad, List<string> Told)
     {
         public Play Press(params ControllerButtons[] buttons) { foreach (var button in buttons) { Pad.Press(button); Sheet.Follow(Stack, Frame); } Pad.Wait(.02); return this; }
-        public Play Go(string id) { for (var i = 0; i < 2 && Page.Elements().All(element => element.Id != id); i++) Part(); Stack.SetFocus(id); Pad.Wait(.02); Assert.AreEqual(id, Stack.Focus); return this; }
+        public Play Go(string id) { for (var i = 0; i < 3 && Page.Elements().All(element => element.Id != id); i++) Part(); Stack.SetFocus(id); Pad.Wait(.02); Assert.AreEqual(id, Stack.Focus); return this; }
         public Play Part() { Pad.Triggers(0, 1).Wait(.05).Triggers(0, 0).Wait(.05); return this; }
         public PadElement The(string id) => Stack.Top.Elements().Single(element => element.Id == id);
         /// <summary>What was given to a line and is not kept, as the line says it.</summary>
         public string Bought(string id) => Stack.Top.Elements().SingleOrDefault(element => element.Id == id + " bought")?.Text ?? "";
-        public string Facts => string.Join(" | ", Stack.Top.Elements().Where(element => element.Id == "facts" || element.Role != "rule" && element.Id.StartsWith("fact ", StringComparison.Ordinal)).Select(element => element.Detail.Length == 0 ? element.Text : $"{element.Text} {element.Detail}")).Replace("\n", " | ", StringComparison.Ordinal);
+        public string Facts => string.Join(" | ", Stack.Top.Elements().Where(element => element.Role != "rule" && element.Id.StartsWith("fact ", StringComparison.Ordinal)).Select(element => element.Detail.Length == 0 ? element.Text : $"{element.Text} {element.Detail}")).Replace("\n", " | ", StringComparison.Ordinal);
         public int Points => Sheet.Session.QueryHeroExperience()!.UnspentPoints;
     }
 
-    private static Play Open(Sheet? sheet = null, PadPutPageTests.Bar? bar = null)
+    internal static Play Open(Sheet? sheet = null, PadPutPageTests.Bar? bar = null, IPadSpellsPort? spells = null, IPadSchematicsPort? schematics = null)
     {
         sheet ??= new Sheet();
+        schematics ??= new PadSchematicsTabTests.Workshop(() => sheet.Session) { Builds = sheet.Editor is null && sheet.Person is null };
         var (frame, told) = (new PadPageFrame(sheet.Game), new List<string>());
         PadStack stack = null!;
         Action<bool>? finish = sheet.Editor is null ? null : on => { told.Add(on ? "on" : "back"); sheet.Game.Window = PadPages.OutsidePanel; };
-        var page = new PadCharacterPage(sheet, frame, () => stack, finish, bar is null ? null : new(bar, () => stack, () => PadHoldMode.Hold));
-        stack = new(PadOriginalPage.Pages(() => { }, frame, page)) { OpenPages = frame.Open, Menu = () => told.Add("menu") };
+        var page = new PadCharacterPage(sheet, frame, () => stack, schematics, finish, bar is null ? null : new(bar, () => stack, () => PadHoldMode.Hold), spells);
+        stack = new(PadOriginalPage.Pages(() => { }, frame, page)) { OpenPages = frame.Open, Notice = () => frame.Notice, Menu = () => told.Add("menu") };
         sheet.Game.Window = sheet.Screen;
         sheet.Follow(stack, frame);
         return new(sheet, page, stack, frame, new PadDriver(stack).Wait(.05), told);
     }
 
-    private static Sheet NewHero()
+    internal static Sheet NewHero()
     {
         var (creation, hero) = AreaNewCharacterTests.ElfWoman();
         var draft = AreaNewCharacterTests.Session(hero);
@@ -117,7 +119,9 @@ public sealed class PadCharacterPageTests
         static PadScene Scene(string name, Play play) => new(name, play.Pad, () => string.Join(", ", [.. play.Sheet.Orders, .. play.Told]), () => play.Sheet.Follow(play.Stack, play.Frame));
         yield return () => Scene("character", Open());
         yield return () => Scene("skills", Open().Part());
-        yield return () => Scene("crafts and colleges", Open().Part().Part());
+        yield return () => Scene("spells of a new character", Open(NewHero()).Part().Part());
+        yield return () => Scene("schematics of a new character", Open(NewHero()).Part().Part().Part());
+        yield return () => Scene("spells of another person", Open(new() { Person = Person() }).Part().Part());
         yield return () => Scene("keep the points", Open().Press(A, B));
         yield return () => Scene("schemes", Open().Press(Y));
         yield return () => Scene("new character", Open(NewHero()));
@@ -130,18 +134,20 @@ public sealed class PadCharacterPageTests
         foreach (var open in new[] { Open(), Open(NewHero()), Open(new() { Person = Person() }) })
         {
             var ids = new List<string>();
-            for (var part = 0; part < 3; part++)
+            for (var part = 0; part < 4; part++)
             {
                 Assert.AreEqual("", string.Join("\n", PadLayerCheck.Faults(open.Page)));
                 ids.AddRange(open.Page.Elements().Where(element => element.List is not null).Select(element => element.Id));
-                foreach (var id in open.Page.Elements().Where(element => element.List is not null).Select(element => element.Id).ToArray())
+                // On the last two parts the rows at the left choose what stands beside them, so only these stay.
+                foreach (var id in open.Page.Elements().Where(element => element.List is not null && (part < 2 || element.List is "colleges" or "crafts")).Select(element => element.Id).ToArray())
                 {
                     open.Stack.SetFocus(id); open.Pad.Wait(.02);
                     Assert.AreEqual(id, open.Stack.Focus, "every line can have the focus");
                 }
                 open.Part();
             }
-            Assert.HasCount(10 + 3 + 16 + 8 + 5 + 8 + 16, ids);
+            Assert.HasCount(10 + 3 + 16 + 8 + 5, ids.Where(id => id.Split(' ')[0] is "stat" or "experience" or "alignment" or "aptitude" or "skill" or "derived" or "resistance"));
+            Assert.HasCount(8 + 16, ids.Where(id => id.Split(' ')[0] is "craft" or "college"));
             Assert.HasCount(ids.Count, ids.Distinct());
         }
     }
@@ -171,8 +177,9 @@ public sealed class PadCharacterPageTests
         play.Press(X, X, X, X);
         Assert.AreEqual((5, ""), (play.Points, play.Bought("stat 2")));
         Assert.AreEqual("+Stat 2, +Stat 2, -Stat 2, -Stat 2", string.Join(", ", play.Sheet.Orders));
-        foreach (var id in new[] { "stat 0", "skill 1", "college 3" }) play.Go(id).Press(A, X);
-        Assert.AreEqual(5, play.Points, "a pool, a skill and a spell");
+        foreach (var id in new[] { "stat 0", "skill 1" }) play.Go(id).Press(A, X);
+        play.Go("college 3").Go("spell 15").Press(A, X).Go("craft 2").Go("sheet 14").Press(A, X);
+        Assert.AreEqual((5, 12), (play.Points, play.Sheet.Orders.Count), "a pool, a skill, a spell and a degree");
     }
 
     [TestMethod]
@@ -192,7 +199,7 @@ public sealed class PadCharacterPageTests
             Assert.IsTrue(play.Sheet.Open && play.Stack.Top == play.Page && play.Points == 4, "Stay here");
             play.Press(way, A);
             Assert.AreEqual((4, false), (play.Points, play.Sheet.Session.HeroEditorOpen), $"{way}: Keep");
-            Assert.AreEqual(way is B or View ? PadLayer.World : PadPageFrame.ScreenOf(way == LB ? PadTab.Inventory : PadTab.Spells), way == RB ? PadPages.Spells : play.Sheet.Game.Window, $"{way} goes where it leads");
+            Assert.AreEqual(way is B or View ? PadLayer.World : PadPageFrame.ScreenOf(way == LB ? PadTab.Inventory : PadTab.Logbook), play.Sheet.Game.Window, $"{way} goes where it leads");
         }
         // The question opens on Keep, also after another answer was given last.
         var again = Open().Go("stat 2").Press(A, B, DpadRight, DpadRight);
@@ -206,8 +213,7 @@ public sealed class PadCharacterPageTests
     {
         var play = Open(new() { Session = Hero(points: 20) });
         play.Go("stat 4").Press(A, A, A, A).Go("skill 1").Press(A, A, A).Go("stat 6").Press(A, A);
-        for (var i = 0; i < 2 && play.Go("craft 0").Pad.Prompts.Contains("A Add", StringComparison.Ordinal); i++) play.Press(A);
-        play.Go("college 5").Press(A);
+        play.Go("college 5").Go("spell 25").Press(A).Go("craft 0").Go("sheet 0").Press(A);
         var spent = 20 - play.Points;
         Assert.IsGreaterThan(9, spent);
         play.Press(B);
@@ -273,12 +279,13 @@ public sealed class PadCharacterPageTests
     [TestMethod]
     public void A_full_line_names_no_next_step_also_without_a_point_to_spend()
     {
-        foreach (var (id, words) in new[] { ("skill 1", "Skill is full"), ("college 5", "This is the most there is"), ("craft 0", "This is the most there is") })
+        foreach (var (id, words) in new[] { ("skill 1", "Skill is full"), ("college 5", "This is the most there is"), ("craft 1", "This is the most there is") })
             foreach (var left in new[] { 0, 3 })
             {
-                var steps = id == "craft 0" ? 7 : 5;
+                var steps = id == "craft 1" ? 7 : 5;
                 var play = Open(new() { Session = Hero(steps + left, stats: 20, level: 50) }).Go(id);
-                for (var i = 0; i < steps; i++) play.Press(A);
+                for (var i = 0; i < steps; i++) { if (id != "skill 1") play.Go(id == "craft 1" ? $"sheet {7 + i}" : $"spell {25 + i}"); play.Press(A); }
+                play.Go(id);
                 Assert.AreEqual(left, play.Points, id);
                 StringAssert.Contains(play.Facts, words, $"{id}, {left} points left");
                 Assert.DoesNotContain("next step", play.Facts, $"{id}, {left} points left");
@@ -433,12 +440,44 @@ public sealed class PadCharacterPageTests
     }
 
     [TestMethod]
-    public void Each_part_keeps_its_focus()
+    public void The_page_has_four_parts_and_each_keeps_its_focus()
     {
-        var play = Open().Go("skill 9").Part().Go("college 12").Part().Part();
+        var play = Open().Go("skill 9").Part().Go("college 12").Part().Part().Part();
         Assert.AreEqual("skill 9", play.Stack.Focus);
         Assert.AreEqual("college 12", play.Part().Stack.Focus);
-        Assert.HasCount(5, play.Stack.Top.Elements().Where(element => element.Id.StartsWith("step", StringComparison.Ordinal) && element.Kind == PadElementKind.Reading));
+        foreach (var sheet in new[] { new Sheet(), NewHero(), new Sheet { Person = Person() } })
+            CollectionAssert.AreEqual(new[] { "Attributes", "Skills", "Spells", "Schematics" }, Open(sheet).Page.Elements().Where(element => element.Strip == "part" && element.Text.Length > 0).Select(element => element.Text).ToArray(), "the crafts and the colleges have no part of their own any more");
+    }
+
+    [TestMethod]
+    public void The_question_counts_the_points_of_every_part_once_and_one_answer_takes_all_of_them_back()
+    {
+        var play = Open().Go("stat 2").Press(A).Go("skill 1").Press(A).Go("college 3").Go("spell 15").Press(A).Go("craft 2").Go("sheet 14").Press(A, B);
+        Assert.AreEqual("Keep the 4 points you spent?", play.The("title").Text);
+        play.Press(DpadRight, DpadRight, A);
+        Assert.AreEqual((5, false), (play.Points, play.Sheet.Open));
+        play = Open().Go("college 3").Go("spell 15").Press(A, RB);
+        Assert.AreEqual("Keep the point you spent?", play.The("title").Text);
+        play.Press(A);
+        Assert.AreEqual((PadPageFrame.ScreenOf(PadTab.Logbook), 1), (play.Sheet.Game.Window, play.Sheet.Session.QueryHero()!.Advancement.Colleges[3]), "asked once, and then the page leads on");
+    }
+
+    [TestMethod]
+    public void A_new_character_learns_a_spell_and_a_degree_goes_on_from_there_and_has_nothing_to_cast_or_build()
+    {
+        var play = Open(NewHero(), new PadPutPageTests.Bar()).Go("college 3").Go("spell 15");
+        Assert.AreEqual("A Learn · 1 point, B Back", play.Pad.Prompts);
+        play.Press(A);
+        Assert.AreEqual("X Take back, B Back", play.Pad.Prompts);
+        play.Press(DpadRight);
+        Assert.AreEqual(PadCharacterPage.Accept, play.Stack.Focus);
+        play.Press(DpadLeft);
+        Assert.AreEqual("spell 15", play.Stack.Focus);
+        play.Part().Press(DpadRight, A);
+        Assert.AreEqual("sheet 0", play.Stack.Focus);
+        Assert.HasCount(2, play.Sheet.Editor!.Creation.Presses);
+        Assert.IsFalse(play.Page.Elements().Any(element => element.Id is PadSchematicsTab.Ready or PadSchematicsTab.Found or "active head"));
+        Assert.AreEqual("X Take back, B Back", play.Pad.Prompts);
     }
 
     /// <summary>Opt-in (<c>DAT_ROOT</c>, the game folder): each installed text of the sheet stands whole in the panel and each row holds its name and value. Only counts and sizes are compared.</summary>
@@ -452,7 +491,8 @@ public sealed class PadCharacterPageTests
         var spells = Arcanum.Data.Magic.SpellData.Open(stack, Arcanum.Data.Magic.SpellRecordMode.LikeOriginal, DataFixProfile.Steamwoven).Data!;
         var play = Open(new() { Texts = AreaCharacterSheetTexts.Load(stack), SkillTexts = skills, Spells = spells });
         var (faults, lines, longest) = (new List<string>(), 0, 0);
-        for (var part = 0; part < 3; part++, play.Part())
+        // The spells and the schematics have checks of their own.
+        for (var part = 0; part < 2; part++, play.Part())
         {
             string[] ids = [.. play.Page.Elements().Where(element => element.List is not null).Select(element => element.Id)];
             var last = ids[^1];
@@ -475,7 +515,7 @@ public sealed class PadCharacterPageTests
             }
         }
         Console.WriteLine($"lines={lines} longest={longest} faults={faults.Count}");
-        Assert.AreEqual(66, lines);
+        Assert.AreEqual(42, lines);
         Assert.AreEqual("", string.Join("\n", faults.Distinct().Take(20)));
     }
 }

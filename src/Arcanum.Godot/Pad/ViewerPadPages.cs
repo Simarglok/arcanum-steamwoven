@@ -16,10 +16,6 @@ internal interface IViewerPadPagesHost : IViewerPadLandMapHost, IViewerPadSchema
 {
     /// <summary>A press on a window's button of the bar: it opens the window by the function its key uses, and closes an open one.</summary>
     void PressButton(AreaBarButton button);
-    /// <summary>The key of the spells: shows their pane or hides it.</summary>
-    void PressSpells(bool open);
-    string? SpellsRefusal { get; }
-    bool SpellsShown { get; }
     /// <summary>What the last press on the bar was refused for; it begins with the name of the button.</summary>
     string? BarNotice { get; }
     bool WindowOpen(InterfaceMode mode);
@@ -90,7 +86,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
         _service = new(client, Frame) { Seconds = () => Seconds };
         _pocket = new(client, Frame) { Seconds = () => Seconds };
         _fate = new(this, Frame, () => _pad.Layers.Held(PadPageFrame.ScreenOf(PadTab.Fate)));
-        _schematics = new(client, Measure);
+        _schematics = new(client);
     }
 
     internal void PartOf(ViewerPad pad) => _pad = pad;
@@ -115,27 +111,31 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
     /// <inheritdoc cref="IViewerPadSpellsHost.InterfacePicture"/>
     internal Texture2D? InterfacePicture(int art) => _client.InterfacePicture(art);
 
+    /// <inheritdoc cref="IViewerPadSchematicsHost.SchematicArt"/>
+    internal Texture2D? SchematicArt(int art) => _client.SchematicArt(art);
+
     public ViewerPadLandMap LandMap { get; }
 
     public ViewerPadTownMap TownMap { get; }
 
     /// <summary>The picture of a thing or the icon of a spell for the canvas.</summary>
-    public Texture2D? Picture(string item) => ViewerPadSpells.IconOf(item) is { } icon ? _client.InterfacePicture(icon)
-        : PadSchematicsPage.PrototypeOf(item) is { } prototype ? _client.PrototypePicture(prototype) : _client.ItemPicture(item);
+    public Texture2D? Picture(string item) => PadArt.Read(item) is { } icon ? _client.InterfacePicture(icon) : PadArt.ReadDrawing(item) is not null ? null
+        : PadArt.ReadPrototype(item) is { } prototype ? _client.PrototypePicture(prototype) : _client.ItemPicture(item);
 
     public IReadOnlyList<IPadPage> Pages
     {
         get
         {
-            var (rest, schematics) = (PadPageFrame.ScreenOf(PadTab.Rest), PadPageFrame.ScreenOf(PadTab.Schematics));
+            var rest = PadPageFrame.ScreenOf(PadTab.Rest);
             var editor = new ViewerPadCharacter(_client, () => _pad.Look, Measure, creation: true);
+            var sheet = new PadCharacterPage(new ViewerPadCharacter(_client, () => _pad.Look, Measure, creation: false), Frame, () => _pad.Layers, _schematics, put: _pad.Put, spells: new ViewerPadSpells(_pad.Scene, _client));
             return
             [
                 new PadLogbookPage(this, Frame, () => _pad.Layers),
                 new PadBagPage(_bag, Frame, choice: false, () => _pad.Layers, _pad.Put, () => _pad.Controllers.Settings.Preferences.Holds),
                 new PadBagPage(_bag, Frame, choice: true, () => _pad.Layers),
-                new PadCharacterPage(new ViewerPadCharacter(_client, () => _pad.Look, Measure, creation: false), Frame, () => _pad.Layers, put: _pad.Put),
-                new PadCharacterPage(editor, Frame, () => _pad.Layers, editor.Finish),
+                sheet,
+                new PadCharacterPage(editor, Frame, () => _pad.Layers, new ViewerPadSchematics(_client, () => editor.Draft), editor.Finish),
                 new PadExchangePage(_search, Frame, companions: false, () => _pad.Layers),
                 new PadExchangePage(_belongings, Frame, companions: true, () => _pad.Layers),
                 new PadTradePage(_trade, Frame, shop: false, () => _pad.Layers),
@@ -148,10 +148,20 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
                 _fate,
                 new PadLandMapPage(LandMap, Frame, () => _pad.Layers, Measure, () => _pad.Look),
                 new PadTownMapPage(TownMap, Frame, () => _pad.Layers, Measure, () => _pad.Look),
-                new PadSchematicsPage(_schematics, Frame, () => _pad.Layers.Held(schematics), id => _pad.Layers.SetFocus(schematics, id)),
-                new PadSpellsPage(new ViewerPadSpells(_pad.Scene, _client, Measure), Frame, () => _pad.Layers.Held(PadPages.Spells), id => _pad.Layers.SetFocus(id), _pad.Put),
+                new PadSchematicsPage(_schematics, Measure, () => _pad.Layers, () => _pad.Look, Frame, () => _schematics.NpcBuilder, () => ToSchematics(sheet), ShutSchematics),
             ];
         }
+    }
+
+    private void ShutSchematics() { if (_client.WindowOpen(InterfaceMode.Schematic)) _client.PressButton(AreaBarButton.Schematics); }
+
+    // The hero's own window of the schematics, opened by a key or a script, is the tab of his page here.
+    private void ToSchematics(PadCharacterPage sheet)
+    {
+        if (!_client.WindowOpen(InterfaceMode.Schematic)) return;
+        ShutSchematics();
+        Frame.Return(PadTab.Character);
+        if (IsOpen(PadTab.Character)) sheet.ShowSchematics();
     }
 
     /// <summary>The quantity box while the game asks how many; else null.</summary>
@@ -163,10 +173,10 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
     public (PadOpening Opening, string Why) Open(PadTab tab)
     {
         if (IsOpen(tab)) return (PadOpening.Opened, string.Empty);
-        var (log, notice) = (_client.MessageLog, (string?)null);
+        var log = _client.MessageLog;
         var before = log.LastPosted;
-        if (ButtonOf(tab) is { } button) { _client.PressButton(button); notice = _client.BarNotice; }
-        else if ((notice = _client.SpellsRefusal) is null) _client.PressSpells(open: true);
+        _client.PressButton(ButtonOf(tab));
+        var notice = _client.BarNotice;
         if (IsOpen(tab)) return (PadOpening.Opened, string.Empty);
         if (tab == PadTab.Map && _client.MapComes) return (PadOpening.Waits, _client.MapIsRead ? "it is still being read and opens by itself" : string.Empty);
         return (PadOpening.Refused, log.LastPosted is { } told && !ReferenceEquals(told, before) ? told.Title : _client.HeroDown is { Dead: true } ? "the hero is dead" : _client.HeroDown.Unconscious ? "the hero is unconscious"
@@ -175,26 +185,24 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
 
     public void Close(PadTab tab)
     {
-        if (!IsOpen(tab)) return;
-        if (ButtonOf(tab) is { } button) _client.PressButton(button); else _client.PressSpells(open: false);
+        if (IsOpen(tab)) _client.PressButton(ButtonOf(tab));
     }
 
-    // The button of the bar for a page; the spells have only a toggle there, so they go by their key.
-    private static AreaBarButton? ButtonOf(PadTab tab) => tab switch
+    // The button of the bar for a page.
+    private static AreaBarButton ButtonOf(PadTab tab) => tab switch
     {
-        PadTab.Inventory => AreaBarButton.Inventory, PadTab.Character => AreaBarButton.Character, PadTab.Schematics => AreaBarButton.Schematics, PadTab.Logbook => AreaBarButton.Logbook,
-        PadTab.Map => AreaBarButton.Map, PadTab.Rest => AreaBarButton.Sleep, PadTab.Fate => AreaBarButton.FatePoints, _ => null
+        PadTab.Inventory => AreaBarButton.Inventory, PadTab.Character => AreaBarButton.Character, PadTab.Logbook => AreaBarButton.Logbook,
+        PadTab.Map => AreaBarButton.Map, PadTab.Rest => AreaBarButton.Sleep, _ => AreaBarButton.FatePoints
     };
 
     private bool IsOpen(PadTab tab) => tab switch
     {
-        PadTab.Inventory => _client.WindowOpen(InterfaceMode.Inventory), PadTab.Character => _client.WindowOpen(InterfaceMode.Character), PadTab.Schematics => _client.WindowOpen(InterfaceMode.Schematic),
+        PadTab.Inventory => _client.WindowOpen(InterfaceMode.Inventory), PadTab.Character => _client.WindowOpen(InterfaceMode.Character),
         PadTab.Logbook => _client.WindowOpen(InterfaceMode.Logbook), PadTab.Map => _client.WindowOpen(InterfaceMode.WorldMap), PadTab.Rest => _client.WindowOpen(InterfaceMode.Sleep),
-        PadTab.Spells => _client.SpellsShown, _ => _client.FateOpen,
+        _ => _client.FateOpen,
     };
 
     public string? Refusal => _client.AnotherHasTheTurn ? "No page opens in the turn of another" : null;
-    public bool SpellsShown => _client.SpellsShown;
 
     public AreaLogbookView? View => _client.Logbook;
     public void Choose(AreaLogbookTab tab) => _client.ChooseLogbookTab(tab);

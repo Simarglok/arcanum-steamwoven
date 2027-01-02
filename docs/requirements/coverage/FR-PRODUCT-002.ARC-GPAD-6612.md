@@ -1,6 +1,6 @@
 # [FR-PRODUCT-002](FR-PRODUCT-002.md), ARC-GPAD-6612
 
-With a pad in hand the hero's spells are looked through, cast and ended, and those of the held weapon cast, without a pointer ([how it is built](../../input/controller-schemes.md#the-page-of-spells-arc-gpad-6612)). Played by a simulated pad in `PadSpellsPageTests` and, on original data in both rule modes with HD on and off, in the smoke stage `pad`.
+With a pad in hand the hero's spells are looked through, cast and ended, and those of the held weapon cast, without a pointer ([how it is built](../../input/controller-schemes.md#the-tabs-spells-and-schematics-arc-gpad-7147)). Played by a simulated pad in `PadSpellsTabTests` and, on original data in both rule modes with HD on and off, in the smoke stage `pad`.
 
 ## Left
 

@@ -1,5 +1,7 @@
 ## ARC-GPAD-6612 — the page of spells (2026-12-30)
 
+The page is a tab of Character since [ARC-GPAD-7147](ARC-GPAD-7147.md), whose check takes the place of this one.
+
 Options, Controls, Controls: Pad Interface. Load a game with a mage and press a pad button.
 
 | # | Step | Expected | Status |

@@ -14,13 +14,11 @@ public sealed class PadPageFrameTests
     internal sealed class Game : IPadPagesPort
     {
         public string Window = PadLayer.World;
-        public bool Pane;
         public Dictionary<PadTab, string> Refuses { get; } = [];
         public HashSet<PadTab> Waits { get; } = [];
         public List<string> Asked { get; } = [];
         public double Seconds { get; set; }
         public string? Refusal { get; set; }
-        public bool SpellsShown => Pane;
 
         public (PadOpening Opening, string Why) Open(PadTab tab)
         {
@@ -28,14 +26,14 @@ public sealed class PadPageFrameTests
             Asked.Add("open " + tab);
             if (Refuses.TryGetValue(tab, out var why)) return (PadOpening.Refused, why);
             if (Waits.Contains(tab)) return (PadOpening.Waits, "");
-            if (tab == PadTab.Spells) Pane = true; else Window = PadPageFrame.ScreenOf(tab);
+            Window = PadPageFrame.ScreenOf(tab);
             return (PadOpening.Opened, "");
         }
 
         public void Close(PadTab tab)
         {
             Asked.Add("close " + tab);
-            if (tab == PadTab.Spells) Pane = false; else if (Window == PadPageFrame.ScreenOf(tab)) Window = PadLayer.World;
+            if (Window == PadPageFrame.ScreenOf(tab)) Window = PadLayer.World;
         }
 
         public double Measure(string text, double size, bool heavy) => text.Length * size * (heavy ? .55 : .5) * TestLook.Now.Text;
@@ -67,7 +65,7 @@ public sealed class PadPageFrameTests
     }
 
     [TestMethod]
-    public void Six_tabs_stand_in_the_upper_row_and_the_spells_and_the_schematics_under_that_of_the_character()
+    public void Six_tabs_stand_in_the_upper_row_and_none_moves()
     {
         var frame = new PadPageFrame(new Game());
         PadElement[] Names(PadTab tab) => [.. frame.Tabs(tab).Where(element => element.Text.Length > 0)];
@@ -79,7 +77,6 @@ public sealed class PadPageFrameTests
             Assert.AreEqual(tab.ToString(), names.Single(name => name.Marked).Text);
             CollectionAssert.AreEqual(usual.Select(name => name.Box).ToArray(), names.Select(name => name.Box).ToArray(), "no tab moves");
         }
-        Assert.AreEqual("Character", usual.Single(name => name.Tap == Names(PadTab.Schematics)[1].Tap).Text, "a finger on the tab of the spells leads to the character");
     }
 
     // The owner's words of 2027-01-01 (#6629): a thin upright line between the tabs in both rows, a little shorter than they are, none beside the chosen one and none at the signs.
@@ -159,7 +156,7 @@ public sealed class PadPageFrameTests
     [TestMethod]
     public void The_tabs_stand_in_the_order_of_the_prototype_and_each_has_a_screen()
     {
-        Assert.AreEqual("Inventory, Character, Spells, Schematics, Logbook, Map, Rest, Fate", string.Join(", ", Tabs));
+        Assert.AreEqual("Inventory, Character, Logbook, Map, Rest, Fate", string.Join(", ", Tabs));
         foreach (var tab in Tabs) Assert.AreEqual(tab, PadPageFrame.TabOf(PadPageFrame.ScreenOf(tab)));
         Assert.AreEqual(Tabs.Length, Tabs.Select(PadPageFrame.ScreenOf).Distinct().Count());
         foreach (var other in new[] { PadLayer.World, PadPages.Menu, PadPages.Saves, PadPages.OutsidePanel, PadPages.Of(InterfaceMode.Loot), PadPages.Of(InterfaceMode.Dialog) }) Assert.IsNull(PadPageFrame.TabOf(other));
@@ -172,14 +169,13 @@ public sealed class PadPageFrameTests
     {
         foreach (var from in Tabs)
             foreach (var to in Tabs)
-                foreach (var (button, step) in new[] { (RB, 1), (LB, 7) })
+                foreach (var (button, step) in new[] { (RB, 1), (LB, Tabs.Length - 1) })
                 {
                     var play = new Play(built ? Tabs : []);
                     play.GoTo(from);
                     for (var at = (int)from; at != (int)to; at = (at + step) % Tabs.Length) play.Press(button);
                     Assert.AreEqual(to, play.Page, $"{from} to {to} by {button}");
-                    Assert.AreEqual(to != PadTab.Spells, play.Game.Window == PadPageFrame.ScreenOf(to), "the window of the page is the only one open");
-                    Assert.AreEqual(to == PadTab.Spells, play.Game.Pane);
+                    Assert.AreEqual(PadPageFrame.ScreenOf(to), play.Game.Window, "the window of the page is the only one open");
                 }
     }
 
@@ -193,7 +189,7 @@ public sealed class PadPageFrameTests
             var play = new Play(built ? Tabs : []);
             play.GoTo(tab);
             play.Press(View);
-            Assert.AreEqual((PadLayer.World, PadLayer.World, false), (play.Stack.Top.Layer.Id, play.Game.Window, play.Game.Pane), $"{tab} was left");
+            Assert.AreEqual((PadLayer.World, PadLayer.World), (play.Stack.Top.Layer.Id, play.Game.Window), $"{tab} was left");
             play.Press(View);
             Assert.AreEqual(tab, play.Page);
         }
@@ -202,13 +198,13 @@ public sealed class PadPageFrameTests
     [TestMethod]
     public void B_leaves_a_page_of_the_pad_and_what_does_not_hear_it_itself()
     {
-        foreach (var (tab, built) in Tabs.Select(tab => (tab, true)).Concat([(PadTab.Spells, false), (PadTab.Fate, false)]))
+        foreach (var (tab, built) in Tabs.Select(tab => (tab, true)).Concat([(PadTab.Fate, false)]))
         {
             var play = new Play(built ? Tabs : []);
             play.GoTo(tab);
             Assert.AreEqual(!built, play.Stack.TakesBack);
             play.Press(B);
-            Assert.AreEqual((PadLayer.World, false), (play.Stack.Top.Layer.Id, play.Game.Pane), $"{tab}");
+            Assert.AreEqual(PadLayer.World, play.Stack.Top.Layer.Id, $"{tab}");
         }
     }
 
@@ -227,10 +223,10 @@ public sealed class PadPageFrameTests
     {
         var play = new Play(Tabs);
         play.Game.Refuses[PadTab.Character] = "the sheet is wet";
-        play.Game.Refuses[PadTab.Spells] = "";
+        play.Game.Refuses[PadTab.Logbook] = "";
         play.Press(View); play.Press(RB);
-        Assert.AreEqual(PadTab.Schematics, play.Page);
-        Assert.AreEqual("Character: the sheet is wet · Spells: cannot be opened now", play.Stack.Notice!());
+        Assert.AreEqual(PadTab.Map, play.Page);
+        Assert.AreEqual("Character: the sheet is wet · Logbook: cannot be opened now", play.Stack.Notice!());
         play.Press(LB);
         Assert.AreEqual(PadTab.Inventory, play.Page, "and past them the other way");
         play.Game.Seconds += 10;
@@ -279,7 +275,7 @@ public sealed class PadPageFrameTests
         var play = new Play(Tabs);
         play.Game.Waits.Add(PadTab.Map);
         play.Press(View);
-        for (var i = 0; i < 5; i++) play.Press(RB);
+        for (var i = 0; i < 3; i++) play.Press(RB);
         Assert.AreEqual(PadLayer.World, play.Stack.Top.Layer.Id);
         Assert.AreEqual("open Map", play.Game.Asked[^1]);
         Assert.IsNull(play.Stack.Notice!());
@@ -300,30 +296,17 @@ public sealed class PadPageFrameTests
             play.Press(RB); play.Press(View);
             Assert.HasCount(asked, play.Game.Asked, "the buttons of the frame are not those of the other window");
             play.Game.Window = PadLayer.World; play.Follow();
-            Assert.AreEqual(PadLayer.World, play.Stack.Top.Layer.Id, $"{tab}: also when the pane of spells is still there");
+            Assert.AreEqual(PadLayer.World, play.Stack.Top.Layer.Id, $"{tab}");
         }
     }
 
     [TestMethod]
-    public void A_page_a_key_opened_is_the_last_one_too_and_the_pane_of_spells_alone_is_no_page()
+    public void A_page_a_key_opened_is_the_last_one_too()
     {
         var play = new Play(Tabs);
         play.Game.Window = PadPageFrame.ScreenOf(PadTab.Rest); play.Follow();
         play.Game.Window = PadLayer.World; play.Follow();
         Assert.AreEqual(PadTab.Rest, play.Frame.Last);
-        play.Game.Pane = true; play.Follow();
-        Assert.AreEqual(PadLayer.World, play.Stack.Top.Layer.Id, "who opened the pane with the mouse walks on with it");
-    }
-
-    [TestMethod]
-    public void The_menu_over_a_page_leads_back_to_it()
-    {
-        var play = new Play(Tabs);
-        play.Press(View); play.Press(RB); play.Press(RB);
-        Assert.AreEqual(PadTab.Spells, play.Page);
-        play.Game.Window = PadPages.Menu; play.Follow();
-        play.Game.Window = PadLayer.World; play.Follow();
-        Assert.AreEqual(PadTab.Spells, play.Page);
     }
 
     [TestMethod]
@@ -334,7 +317,7 @@ public sealed class PadPageFrameTests
         play.Stack.Changed(); play.Follow(); play.Rest();
         Assert.AreEqual((PadTab.Character, "a"), (play.Page, play.Stack.Focus));
         play.Press(RB);
-        Assert.AreEqual(PadTab.Spells, play.Page);
+        Assert.AreEqual(PadTab.Logbook, play.Page);
     }
 
     [TestMethod]
@@ -367,5 +350,7 @@ public sealed class PadPageFrameTests
         held = "c0";
         Assert.AreEqual(1, parts.Turn(2, -1, 3));
         Assert.AreEqual("b1", set[^1]);
+        Assert.AreEqual(3, parts.Turn(1, 2, 4, part => $"first of {part}"));
+        Assert.AreEqual("first of 3", set[^1], "a part that was not open yet begins where the page says");
     }
 }

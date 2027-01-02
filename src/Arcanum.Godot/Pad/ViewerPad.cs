@@ -90,7 +90,7 @@ internal sealed class ViewerPad
         _typing = new([.. _menu.Fields, new PadNoteText(client)]);
         _pages.PartOf(this);
         (Hud.Marks, Hud.Sees, Hud.Faces, Hud.Parts) = (() => client.FightMarks, who => who.IsHero || hud.Accompanies(who) || hud.KeyOf(who) is { } key && _world.Sees(key), hud.FacesIn(_world), _parts);
-        _sheet = new(scene, pages.InterfacePicture, hud.FacesIn(_world));
+        _sheet = new(scene, pages.InterfacePicture, hud.FacesIn(_world), new(pages.SchematicArt));
         Hud.Picture = name => PadFaces.Read(name) is null ? _pages.Picture(name) : Hud.Faces!.Picture(name);
         _world.PartOf(this);
         Put = new(new ViewerPadPut(scene, client, choice.Client, _bar, this), () => Layers!, () => Controllers.Settings.Preferences.Holds);

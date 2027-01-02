@@ -100,7 +100,12 @@ public enum PadElementKind
 }
 
 /// <summary>What stands at the left end of an entry instead of a picture: the mark of a group of rows that is open or folded, or a box that is ticked or not.</summary>
-public enum PadHead { None, Open, Folded, Off, On }
+public enum PadHead
+{
+    None, Open, Folded, Off, On,
+    /// <summary>A small lock in the middle of an element without words: a place that is not open yet.</summary>
+    Locked,
+}
 
 /// <summary>What a finger on an element does where that is neither the focus and A nor the button whose sign it shows: one of the three.</summary>
 /// <param name="Element">The finger is on this element of the layer, whose mark or name it touched.</param>
@@ -158,6 +163,8 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public string? Picture { get; init; }
     /// <summary>The picture is a square, as that of a spell or a skill: it stands at the head of the row as far from its upper, lower and left edge, wholly inside the line of the focus, and has a very soft edge (<see cref="PadPicture.Seat"/>).</summary>
     public bool Square { get; init; }
+    /// <summary>What stands there as a <see cref="Square"/> has a shape of its own, as the round sign of a college: it gets no edge.</summary>
+    public bool Round { get; init; }
     /// <summary>What stands before the text in place of a picture.</summary>
     public PadHead Head { get; init; }
     /// <summary>The picture fills the left end of the box and the sign of the button stands on a corner of it, as on a slot. The room of the picture is kept without one.</summary>

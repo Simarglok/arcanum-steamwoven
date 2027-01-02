@@ -47,7 +47,7 @@ public sealed class PadEmptySlotsTests
         screen.Runs("the first game on a pad");
         screen.Game = new();
         screen.Runs("a game that was loaded");
-        foreach (var page in new[] { PadPages.Of(InterfaceMode.Inventory), PadPages.Of(InterfaceMode.Character), PadPages.Spells, PadPages.Of(InterfaceMode.Barter) })
+        foreach (var page in new[] { PadPages.Of(InterfaceMode.Inventory), PadPages.Of(InterfaceMode.Character), PadPages.Of(InterfaceMode.Barter) })
         {
             screen.Shows = page; screen.Wait(20); screen.Shows = PadLayer.World;
             screen.Runs("back from " + page);
@@ -106,7 +106,7 @@ public sealed class PadEmptySlotsTests
     {
         var screen = new Screen { Choice = PadEmptySlots.Never };
         Assert.AreEqual(0, screen.Wait(.01), "a game begins");
-        screen.Shows = PadPages.Spells; screen.Wait(1); screen.Shows = PadLayer.World; screen.Slots[0] = PadSlot.Nothing;
+        screen.Shows = PadPages.Of(InterfaceMode.Character); screen.Wait(1); screen.Shows = PadLayer.World; screen.Slots[0] = PadSlot.Nothing;
         Assert.AreEqual(0, screen.Wait(.01), "nor after a page or a change");
         screen.Clock.Ask();
         screen.Runs("a press in Never");

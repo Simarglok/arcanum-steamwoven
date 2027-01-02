@@ -19,8 +19,8 @@ public sealed class PadAnswersPage(string name, string title, string text, IPadL
     /// <summary>The element of an answer.</summary>
     public static string Answer(int index) => $"answer {index}";
 
-    /// <summary>Lays the question over the page, always with the focus on its first answer.</summary>
-    public void Ask() { layers.Open(this); layers.SetFocus(Layer.Id, Answer(0)); }
+    /// <summary>Lays the question over the page, always with the focus on this answer.</summary>
+    public void Ask(int first = 0) { layers.Open(this); layers.SetFocus(Layer.Id, Answer(first)); }
 
     public IReadOnlyList<PadElement> Elements()
     {

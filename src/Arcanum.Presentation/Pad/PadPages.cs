@@ -29,8 +29,8 @@ public sealed class PadPages
     /// <summary>The panels that are no mode of the interface and no page. What B does differs between them, so no prompt names it.</summary>
     public const string OutsidePanel = "panel";
 
-    /// <summary>The pages the game knows no mode for: the Fate Points window, and the pane of spells while the pad opened it as a page.</summary>
-    public const string Fate = "fate", Spells = "spells";
+    /// <summary>The page the game knows no mode for: the Fate Points window.</summary>
+    public const string Fate = "fate";
 
     /// <summary>The bag while a spell or an item waits for a thing in it.</summary>
     public const string BagChoice = "bag choice";
@@ -82,7 +82,7 @@ public sealed class PadOriginalPage(string screen, Func<bool>? canLeave = null, 
 {
     public PadLayer Layer { get; } = new(screen, frame is null ? [] : PadPageFrame.Rows)
     {
-        OriginalWindow = true, StickMovesFocus = false, MenuActs = screen != PadPages.OutsidePanel, StopsWorld = screen == PadPages.Spells,
+        OriginalWindow = true, StickMovesFocus = false, MenuActs = screen != PadPages.OutsidePanel,
         // The choice of a target lies in the world; the pages of the frame need the original's strips or cover the world.
         ShowsHud = leave is not null && frame is null,
     };
@@ -98,8 +98,8 @@ public sealed class PadOriginalPage(string screen, Func<bool>? canLeave = null, 
     public static PadPages Pages(Action leaveChoice, PadPageFrame? frame, params IEnumerable<IPadPage> pages)
     {
         string[] choices = [.. new[] { InterfaceMode.SpellTarget, InterfaceMode.SkillTarget, InterfaceMode.ItemTarget, InterfaceMode.FollowerOrder }.Select(PadPages.Of)];
-        // The Fate Points window and the pane of spells do not hear B themselves.
+        // The Fate Points window does not hear B itself.
         return new(screen => new PadOriginalPage(screen, screen == PadPages.OutsidePanel ? () => false : null,
-            choices.Contains(screen) ? leaveChoice : screen is PadPages.Fate or PadPages.Spells ? frame is null ? null : frame.Leave : null, PadPageFrame.TabOf(screen) is null ? null : frame), pages);
+            choices.Contains(screen) ? leaveChoice : screen == PadPages.Fate ? frame is null ? null : frame.Leave : null, PadPageFrame.TabOf(screen) is null ? null : frame), pages);
     }
 }

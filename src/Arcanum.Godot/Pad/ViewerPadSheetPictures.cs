@@ -4,10 +4,10 @@ using Godot;
 
 namespace Arcanum.TerrainViewer;
 
-/// <summary>The pictures of the character's page that are neither of the kit nor of a thing: who the sheet is of, and the signs of magick and technology (<see cref="PadAptitude"/>).</summary>
+/// <summary>The pictures of the character's page that are neither of the kit nor of a thing: who the sheet is of, the signs of magick and technology (<see cref="PadAptitude"/>), and the drawing of a schematic.</summary>
 /// <param name="button">The picture of an interface art by its number.</param>
 /// <param name="faces">Its own, so that a fight clears none of them.</param>
-internal sealed class ViewerPadSheetPictures(ViewerScene scene, Func<int, Texture2D?> button, ViewerPadFaces faces)
+internal sealed class ViewerPadSheetPictures(ViewerScene scene, Func<int, Texture2D?> button, ViewerPadFaces faces, ViewerPadDrawings drawings)
 {
     // The signs are drawn no larger than this at 1920 × 1080.
     private const int SignUnits = 60;
@@ -31,6 +31,7 @@ internal sealed class ViewerPadSheetPictures(ViewerScene scene, Func<int, Textur
             faces.Step(now, scale);
             return faces.Picture(name);
         }
+        if (drawings.Picture(name, scale) is { } drawing) return drawing;
         if (PadAptitude.ArtOf(name) is not { } art || button(art) is not { } plate) return null;
         var (pixels, source) = (Math.Max(1, (int)Math.Round(SignUnits * scale)), (plate as HdInterfaceTexture)?.DrawnSource() ?? plate);
         if (_signs.TryGetValue(name, out var known) && ReferenceEquals(known.Of, source) && known.Pixels == pixels) return known.Made;
@@ -41,7 +42,7 @@ internal sealed class ViewerPadSheetPictures(ViewerScene scene, Func<int, Textur
         return made;
     }
 
-    private static (byte[] Rgba, int Width, int Height)? PixelsOf(Texture2D button)
+    internal static (byte[] Rgba, int Width, int Height)? PixelsOf(Texture2D button)
     {
         if (button is HdInterfaceTexture own) return own.DrawnPixels();
         if (button.GetImage() is not { } read) return null;

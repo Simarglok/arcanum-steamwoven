@@ -169,36 +169,47 @@ public partial class TerrainViewerApp
     /// list and puts the products into it (SW7); the viewer has no NPC weight or room model, so its insert check accepts.</summary>
     private protected void AssembleSchematic()
     {
-        if (!SchematicsOpen || _schematicsPanel!.View is not { Placeholder: false } view || _schematicData?.Data is not { } data) return;
+        if (!SchematicsOpen || _schematicsPanel!.View is not { Placeholder: false } view || _schematicData?.Data is null) return;
         if (view.Button != AssemblyButton.CanAssemble) { ShowSchematicMessage(view.ButtonText); Render(); return; }
-        if (data.Catalog.Read(view.Record).Record is not { } record) return;
+        if (Assemble(view, _schematicCrafter)) SyncAreaSchematics(force: true);
+    }
+
+    private bool Assemble(AreaSchematicsView view, SessionNpcCrafter? npc)
+    {
+        if (_schematicData?.Data is not { } data || data.Catalog.Read(view.Record).Record is not { } record) return false;
         // ARC-WORLD-085: the products have their prototypes' weight (not saved, so attached before each assembly). ARC-SCRIPT-4040: the schematic data first, any other prototype from the module's, so the session's source is not narrowed
         // to the schematics' prototypes for what it makes later.
         _areaSession!.AttachItemWeights(prototype => data.WeightOf(prototype) ?? PrototypeItems()?.Item(prototype)?.Weight);
-        var result = _schematicCrafter is { } crafter
+        var result = npc is { } crafter
             ? _areaSession!.AssembleSchematicForNpc(_areaSession.Version, crafter, record, SchematicItems, data.Facts, data.Kind, AreaInventoryHost.DiagnosticInsertCheck,
                 data.AmmoOf)
             : _areaSession!.AssembleSchematic(_areaSession.Version, record, SchematicItems, data.Facts, data.Kind,
                 _inventoryHost?.InsertCheck ?? AreaInventoryHost.DiagnosticInsertCheck, data.AmmoOf);
         if (result.Disposition == GameSessionDisposition.Changed)
         {
-            ShowSchematicMessage(AreaSchematics.CompletedText(data, AreaHoverIndex.TextProfile) + AreaSchematics.OnGroundText(result, _schematicCrafter is not null));
+            ShowSchematicMessage(AreaSchematics.CompletedText(data, AreaHoverIndex.TextProfile) + AreaSchematics.OnGroundText(result, npc is not null));
             SchematicSound(AreaSchematics.CompletedSound(view.Discipline), "schematics assembled");
             GD.Print($"ARC-TECHNOLOGY-005 assembled crafter={view.Crafter ?? "hero"} record={view.Record} made={string.Join(",", result.Made)} ground={string.Join(",", result.OnGround)} consumed={string.Join(",", result.Consumed)}");
         }
         else
         {
-            ShowSchematicMessage("not assembled: " + AreaSchematics.Refused(result, _schematicCrafter is not null));
+            ShowSchematicMessage("not assembled: " + AreaSchematics.Refused(result, npc is not null));
             GD.Print($"ARC-TECHNOLOGY-005 assembly refused={result.Failure}");
         }
-        SyncAreaSchematics(force: true);
+        return true;
     }
 
-    /// <summary>Opens the window at a sheet and presses its assemble button.</summary>
-    /// <returns>What the window says to that; null when the sheet is not there any more.</returns>
+    /// <summary>Opens the window at a sheet and presses its assemble button; with the hero's character sheet open, where the gamepad builds, the same without the window.</summary>
+    /// <returns>What the game says to that; null when the sheet is not there any more.</returns>
     private string? AssembleSheet(AreaSchematicsView sheet)
     {
-        if (!SchematicsOpen) return null;
+        if (!SchematicsOpen)
+        {
+            if (!SheetOpen || _sheetNpc is not null) return null;
+            _schematicMessage = null;
+            if (sheet.Button != AssemblyButton.CanAssemble) ShowSchematicMessage(sheet.ButtonText); else Assemble(sheet, null);
+            return _schematicMessage;
+        }
         (_schematicTab, _schematicTabState[(int)sheet.Tab], _schematicMessage) = (sheet.Tab, (sheet.Discipline, sheet.Page), null);
         Render();
         if (_schematicsPanel!.View is { } shown && shown.Record == sheet.Record) AssembleSchematic();

@@ -29,7 +29,7 @@ public partial class ViewerToolsApp
         {
             // The line may stand on another part of the page.
             // frames: counts the parts of the page, not time
-            for (var i = 0; i < 2 && layers.Top.Elements().All(element => element.Id != id); i++) await PadTriggerAsync(JoyAxis.TriggerRight, frames);
+            for (var i = 0; i < 3 && layers.Top.Elements().All(element => element.Id != id); i++) await PadTriggerAsync(JoyAxis.TriggerRight, frames);
             layers.SetFocus(id); await frames(2);
             require(layers.Focus == id, $"{look}: the focus is on {id}: {layers.Focus}");
         }
@@ -42,9 +42,10 @@ public partial class ViewerToolsApp
         await Go("stat 2");
         for (var i = 0; i < view.Secondary.Count; i++) require(The($"derived {i}").Detail == PadAttributeWords.Shown(i, view.Secondary[i].Value), $"{look}: {view.Secondary[i].Label} is the window's");
         for (var i = 0; i < view.Resistances.Count; i++) require(The($"resistance {i}").Detail == $"{view.Resistances[i].Value} %", $"{look}: {view.Resistances[i].Label} is the window's");
-        for (var part = 0; part < 3; part++)
+        for (var part = 0; part < 4; part++)
         {
-            foreach (var id in layers.Top.Elements().Where(element => element.List is not null).Select(element => element.Id).ToArray()) { await Go(id); Uncut(); }
+            // The rows of the last two parts change with the focus, which their own checks go through.
+            foreach (var id in layers.Top.Elements().Where(element => element.List is not null && (part < PadSpellsPart || element.Id.StartsWith("college ", StringComparison.Ordinal) || element.Id.StartsWith("craft ", StringComparison.Ordinal))).Select(element => element.Id).ToArray()) { await Go(id); Uncut(); }
             await PadTriggerAsync(JoyAxis.TriggerRight, frames);
         }
 
@@ -127,8 +128,9 @@ public partial class ViewerToolsApp
             await press(JoyButton.LeftStick);
             require(layers.Top is PadCharacterPage && The("head").Text == _sheetNpc!.View.Name && !session.HeroEditorOpen, $"the sheet of a companion is the same page: {StackText()}");
             // frames: counts the parts of the page, not time
-            for (var i = 0; i < 2 && layers.Top.Elements().All(element => element.Id != "stat 2"); i++) await PadTriggerAsync(JoyAxis.TriggerRight, frames);
+            for (var i = 0; i < 3 && layers.Top.Elements().All(element => element.Id != "stat 2"); i++) await PadTriggerAsync(JoyAxis.TriggerRight, frames);
             if (save is not null) await save("character-companion");
+            if (save is not null) { await PadTriggerAsync(JoyAxis.TriggerRight, frames); await PadTriggerAsync(JoyAxis.TriggerRight, frames); await frames(2); await save("character-companion-spells"); }
             await press(JoyButton.A); await press(JoyButton.X);
             require(_sheetNpc?.Entity == joined[0] && layers.Top is PadCharacterPage, "A and X change nothing there");
             await press(JoyButton.RightShoulder);
@@ -148,7 +150,25 @@ public partial class ViewerToolsApp
             var creation = _mainMenu!.Creation!;
             layers.SetFocus("stat 2"); await frames(2); await press(JoyButton.A);
             require(creation.Presses.Count == 1 && _mainMenu.Editor!.Draft.QueryHeroExperience()!.UnspentPoints == 4 && _editorPanel!._statsView is { UnspentPoints: 4 } && The("stat 2").Marked, $"A spends on the draft: {creation.Presses.Count}");
+            require(_pad.Canvas!.Marks.Any(mark => mark.Kind == PadMarkKind.Picture && PadFaces.Read(mark.Text) is not null && _pad.Canvas.Picture(mark.Text) is not null), "the new character has his portrait");
             if (save is not null) await save("character-new");
+            // A spell and a degree are learned where they stand, and both are in the presses of the draft.
+            foreach (var (part, row) in new[] { (PadSpellsPart, "college 3"), (PadSchematicsPart, "craft 0") })
+            {
+                // frames: counts the parts of the page, not time
+                for (var i = 0; i < 3 && layers.Top.Elements().All(element => element.Id != row); i++) await PadTriggerAsync(JoyAxis.TriggerRight, frames);
+                layers.SetFocus(row); await frames(2);
+                var (left, learns) = (_mainMenu.Editor!.Draft.QueryHeroExperience()!.UnspentPoints, layers.Top.Elements().FirstOrDefault(element => element.Detail.StartsWith("Learn", StringComparison.Ordinal)));
+                require(layers.Top.Elements().Any(element => element.List is not null && element.Grey && element.Id.Split(' ')[0] is "spell" or "sheet"), $"the part {part} of the editor has what can be learned: {StackText()}");
+                if (save is not null) await save(part == PadSpellsPart ? "character-new-spells" : "character-new-schematics");
+                if (learns is null) continue;
+                layers.SetFocus(learns.Id); await frames(2); await press(JoyButton.A);
+                require(_mainMenu.Editor.Draft.QueryHeroExperience()!.UnspentPoints == left - 1, $"A learns {learns.Text} for the draft");
+                await press(JoyButton.X);
+                require(_mainMenu.Editor.Draft.QueryHeroExperience()!.UnspentPoints == left && creation.Presses.Count >= 1, "X takes it back");
+            }
+            // frames: counts the parts of the page, not time
+            for (var i = 0; i < 3 && layers.Top.Elements().All(element => element.Id != "stat 2"); i++) await PadTriggerAsync(JoyAxis.TriggerRight, frames);
             layers.SetFocus(PadCharacterPage.Accept); await frames(2); await press(JoyButton.A);
             require(_mainMenu.Window == AreaMenuWindow.Shop, $"Go on opens the shop: {_mainMenu.Window} {_mainMenu.Notice}");
             MainMenuCommand(() => { _mainMenu!.Back(); return AreaMenuCommand.Nothing; }); await frames(2);
@@ -203,13 +223,13 @@ public partial class ViewerToolsApp
         async Task Go(string id) { _pad.Layers.SetFocus(id); await frames(2); }
         await mouse(); await frames(2); await save("character-mouse"); await press(JoyButton.LeftStick);
         // frames: counts the parts of the page, not time
-        for (var i = 0; i < 2 && _pad.Layers.Top.Elements().All(element => element.Id != "stat 4"); i++) await PadTriggerAsync(JoyAxis.TriggerRight, frames);
+        for (var i = 0; i < 3 && _pad.Layers.Top.Elements().All(element => element.Id != "stat 4"); i++) await PadTriggerAsync(JoyAxis.TriggerRight, frames);
         await Go("stat 4"); await press(JoyButton.A); await save("character");
         await Go("stat 2"); await save("character-strength");
         await PadTriggerAsync(JoyAxis.TriggerRight, frames);
         await Go("skill 2"); await press(JoyButton.A); await frames(12); await save("character-skills");
         await PadTriggerAsync(JoyAxis.TriggerRight, frames);
-        await Go("college 4"); await save("character-crafts");
+        await Go("college 4"); await save("character-spells");
         await press(JoyButton.B); await save("character-question");
         await press(JoyButton.DpadRight); await press(JoyButton.DpadRight); await press(JoyButton.A);
         await PadGoToAsync(PadTab.Character, require, press);

@@ -430,8 +430,8 @@ public sealed class PadHudTests
             stack.Follow(PadPages.Of(mode));
             Assert.AreEqual(shows, stack.ShowsHud, mode.ToString());
         }
-        // The pane of spells lies in the strip, and the Fate Points window is one of the original's.
-        foreach (var screen in new[] { PadPages.Spells, PadPages.Fate, PadPages.OutsidePanel })
+        // The Fate Points window is one of the original's.
+        foreach (var screen in new[] { PadPages.Fate, PadPages.OutsidePanel })
         {
             stack.Follow(screen);
             Assert.IsFalse(stack.ShowsHud, screen);
@@ -443,7 +443,6 @@ public sealed class PadHudTests
         public (PadOpening Opening, string Why) Open(PadTab tab) => (PadOpening.Refused, string.Empty);
         public void Close(PadTab tab) { }
         public string? Refusal => null;
-        public bool SpellsShown => false;
         public double Seconds => 0;
         public double Measure(string text, double size, bool heavy) => 0;
     }

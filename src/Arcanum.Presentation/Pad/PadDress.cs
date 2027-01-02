@@ -101,7 +101,7 @@ internal static class PadDress
         if (element.Role is { } role) { var told = kit.Ink(role + (on ? ".focus" : "") + (grey ? ".grey" : "")); return (told, on || grey || element.ValueInk is not { } worth ? told : Of(kit, worth)); }
         if (element.Strip is not null && !grey) { var name = kit.Ink(element.Marked ? "tab.marked" : "tab"); return (name, name); }
         if (on) { var held = kit.Ink(grey ? "focus.off" : "focus"); return (held, held); }
-        if (grey) return (kit.Ink("off"), kit.Ink("off"));
+        if (grey) return (kit.Ink("off"), element.ValueInk is { } told ? Of(kit, told) : kit.Ink("off"));
         if (element.ValueInk is { } value) return (own ?? kit.Ink("text"), Of(kit, value));
         var ink = element.Kind == PadElementKind.Title && own is null ? kit.Ink("title") : element.Marked ? kit.Ink("marked") : own ?? kit.Ink("text");
         return (ink, own is null ? kit.Ink("dim") : ink);

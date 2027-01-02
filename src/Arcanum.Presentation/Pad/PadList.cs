@@ -12,13 +12,19 @@ public sealed record PadListRow(string Id, string Text)
     public string? Picture { get; init; }
     /// <summary>The picture is a square with a soft edge, as that of a spell (<see cref="PadElement.Square"/>).</summary>
     public bool Square { get; init; }
+    /// <inheritdoc cref="PadElement.Round"/>
+    public bool Round { get; init; }
     /// <summary>What stands before the name in place of a picture: the mark of a group, or a tick.</summary>
     public PadHead Head { get; init; }
     /// <summary>How far the row is moved in, as one of a group under its heading.</summary>
     public double Indent { get; init; }
     /// <summary>The height where it is not that of the list.</summary>
     public double? Height { get; init; }
+    /// <inheritdoc cref="PadElement.DetailBelow"/>
+    public bool DetailBelow { get; init; }
     public PadColour? Ink { get; init; }
+    /// <inheritdoc cref="PadElement.ValueInk"/>
+    public PadColour? ValueInk { get; init; }
     public bool Struck { get; init; }
 }
 
@@ -74,7 +80,7 @@ public sealed class PadList(string name, PadBox box, string empty, Func<string?>
             var row = rows[i];
             elements.Add(new(row.Id, PadElementKind.Entry, new(box.X + row.Indent, box.Y + from[i] - from[_top], box.Width - row.Indent, row.Height ?? height), row.Text, TextSize, name)
             {
-                Detail = row.Detail, Grey = row.Grey, Picture = row.Picture, Square = row.Square, Head = row.Head, Ink = row.Ink, Struck = row.Struck, Hidden = i < _top || i >= until, Marked = held < 0 && row.Id == Chosen,
+                Detail = row.Detail, DetailBelow = row.DetailBelow, Grey = row.Grey, Picture = row.Picture, Square = row.Square, Round = row.Round, Head = row.Head, Ink = row.Ink, ValueInk = row.ValueInk, Struck = row.Struck, Hidden = i < _top || i >= until, Marked = held < 0 && row.Id == Chosen,
             });
         }
         if (last > 0)

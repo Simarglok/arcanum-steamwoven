@@ -1,5 +1,5 @@
 {
- "layers": ["mode Character", "new character", "answers points", "schemes"],
+ "layers": ["mode Character", "mode Schematic", "new character", "answers points", "schemes"],
  "parts": {
   "skill.bow": ["skill.bow"],
   "skill.dodge": ["skill.dodge"],

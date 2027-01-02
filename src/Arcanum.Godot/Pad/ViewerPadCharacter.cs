@@ -25,6 +25,8 @@ internal interface IViewerPadSheetHost : IViewerPadMenuHost
     void PressSheet(AreaSheetPage page, int row, bool spend);
     void PressSheetScheme(int scheme);
     bool SheetTurns(bool next, bool press);
+    /// <summary>Takes a new floor for the points of the hero, as shutting the sheet and opening it again does.</summary>
+    void KeepSheetPoints();
     /// <summary>The main menu, also while a window of its own hides it.</summary>
     AreaMainMenu? AnyMenu { get; }
 }
@@ -40,8 +42,10 @@ internal sealed class ViewerPadCharacter(IViewerPadSheetHost client, Func<PadLoo
     public PointChange? Point(AdvancementTrack track, int index, bool spend) => Person is not null ? null : creation ? Editor?.Draft.QueryHeroPoint(track, index, spend) : client.SheetPoint(track, index, spend);
     public AreaNpcSheetPages? Person => creation ? null : client.SheetPerson;
     public PadLook Look => look();
-    /// <summary>A new character has none here yet: his portrait is chosen in the editor of the original.</summary>
-    public string? Portrait => creation ? null : ViewerPadFaces.NameOf(Person is { } person ? SessionCombatant.Critter(person.Entity) : SessionCombatant.Hero);
+    /// <summary>The draft of the new character; null while his editor is closed.</summary>
+    internal GameSessionOwner? Draft => Editor?.Draft;
+    /// <summary>A new character has the portrait that was chosen for him, and no body yet.</summary>
+    public string? Portrait => creation ? Draft?.QueryHero() is { Portrait: > 0 and var portrait } ? ViewerPadFaces.NameOf(portrait) : null : ViewerPadFaces.NameOf(Person is { } person ? SessionCombatant.Critter(person.Entity) : SessionCombatant.Hero);
     public AreaCharacterSheetTexts Texts => client.SheetTexts;
     public AreaSpellsPageView? College(int college) => !creation ? client.SheetCollege(college) : Editor is { } editor ? AreaSpellsPage.Build(editor.Draft, client.SheetSpells?.Data, college) : null;
 
@@ -64,6 +68,7 @@ internal sealed class ViewerPadCharacter(IViewerPadSheetHost client, Func<PadLoo
 
     public bool CanTurn => Person is not null && client.SheetTurns(next: true, press: false);
     public void Turn(bool next) => client.SheetTurns(next, press: true);
+    public void Keep() { if (!creation) client.KeepSheetPoints(); }
     public double Measure(string text, double size, bool heavy) => measure(text, size, heavy);
 
     /// <summary>The two buttons of the editor: on to the shop, or back to the choice of the name.</summary>

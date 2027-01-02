@@ -219,27 +219,12 @@ internal sealed class PadCharacterLook(IPadCharacterPort game, PadCharacterSheet
             {
                 var line = groups[n].Lines[k];
                 var box = new PadBox(x, y + head + k * pitch, Line, high);
-                foreach (var element in Row(line, box, PadRowSign.Kit("skill." + SkillSigns[4 * n + k]), "skills", 13)) yield return element;
+                var row = Row(line, box, PadRowSign.Kit("skill." + SkillSigns[4 * n + k]), "skills", 13).Single();
+                yield return row;
                 var words = 10 + 54 + 12;
                 foreach (var element in PadInstruments.Tube(line.Id, new(x + words, box.Y + 44, Line - words - 14, 20), line.Filled.Most, line.Filled.Now - line.Bought, line.Bought, fresh.Line == line.Id ? fresh.Part : 1)) yield return element;
-                if (place(line) is { } at) foreach (var element in Button(line, box, at)) yield return element;
+                if (place(line) is { } at) foreach (var element in PadChoiceColumn.Signs(row, at, 76, box.Y + 4, game.Measure)) yield return element;
             }
-        }
-    }
-
-    // The sign of the button a skill lies on, between its name and its value.
-    private IEnumerable<PadElement> Button(PadSheetLine line, PadBox box, int place)
-    {
-        var (thumb, signs) = (PadSlots.ThumbOf(place), new List<(ControllerButtons Button, PromptTrigger Trigger, double Wide)>());
-        double Wide(ControllerButtons button, PromptTrigger trigger) => PadPicture.SignWidth(button, trigger, GlyphFamily.Xbox, game.Measure);
-        if (place >= PadSlots.Near) signs.Add((ControllerButtons.None, PromptTrigger.Left, Wide(ControllerButtons.None, PromptTrigger.Left)));
-        signs.Add((thumb.Button, thumb.Trigger, Wide(thumb.Button, thumb.Trigger)));
-        var at = box.Right - PadPicture.Padding - game.Measure(line.Value, Text, true) - PadPicture.DetailGap - signs.Sum(sign => sign.Wide + 4);
-        if (at < box.X + 76 + game.Measure(line.Name, Text, true) + PadPicture.DetailGap) yield break;
-        foreach (var ((button, trigger, wide), i) in signs.Select((sign, i) => (sign, i)))
-        {
-            yield return new($"{line.Id} button {i}", PadElementKind.Label, new(at, box.Y + 4, wide, 40)) { Settled = true, On = line.Id, Button = button, Trigger = trigger, Inset = 0, Tap = new(Element: line.Id) };
-            at += wide + 4;
         }
     }
 
@@ -247,47 +232,14 @@ internal sealed class PadCharacterLook(IPadCharacterPort game, PadCharacterSheet
 
     public IEnumerable<PadElement> Tells(PadSheetLine line, PadBox panel)
     {
-        yield return new("panel", PadElementKind.Panel, panel);
-        var (x, y, width) = (panel.X + Inside, panel.Y + 32, panel.Width - 2 * Inside);
-        var (index, sign) = (line.Points is var (page, row) ? page == AreaSheetPage.Stat ? row - 2 : row : -1, line.Id.Split(' ')[0]);
-        var emblem = (sign, index) switch { ("skill", _) => "skill." + SkillSigns[index], ("stat", -2) => "heart", ("stat", -1) => "cross", _ => null };
-        var two = sign == "stat" && index >= 0 ? TwoLetters[index] : null;
-        var aside = emblem is null && two is null ? 0 : 76;
-        if (emblem is not null) yield return new("sign", PadElementKind.Label, new(x - 10, y - 10, 82, 82)) { Picture = PadRowSign.Kit(emblem) };
-        if (two is not null) yield return new("sign", PadElementKind.Label, new(x - 6, y, 74, 62)) { Picture = PadRowSign.Letters(two, large: true) };
-        var high = PadPicture.TextHeight(line.Title, width - aside, Title, true, game.Measure) + Room;
-        yield return new("title", PadElementKind.Title, new(x + aside, y, width - aside, high), line.Title, Title);
-        var under = y + high;
-        if (line.Under.Length > 0)
-        {
-            var wide = PadPicture.TextHeight(line.Under, width - aside, Text, false, game.Measure) + Room;
-            yield return new("under", PadElementKind.Label, new(x + aside, under, width - aside, wide), line.Under, Text) { Ink = PadPicture.Dim };
-            under += wide;
-        }
-        y = Math.Max(under, aside > 0 ? y + 62 : 0) + 12;
-        if (line.Text.Length > 0)
-        {
-            high = PadPicture.TextHeight(line.Text, width, Reading, false, game.Measure) + Room;
-            yield return new("text", PadElementKind.Reading, new(x, y, width, high), line.Text, Reading);
-            y += high + 10;
-        }
+        var story = new PadStory(panel, game.Measure);
+        var (index, kind) = (line.Points is var (page, row) ? page == AreaSheetPage.Stat ? row - 2 : row : -1, line.Id.Split(' ')[0]);
+        var emblem = (kind, index) switch { ("skill", _) => "skill." + SkillSigns[index], ("stat", -2) => "heart", ("stat", -1) => "cross", _ => null };
+        PadElement Sign(PadBox box, string picture) => new("sign", PadElementKind.Label, box) { Picture = picture };
+        story.Head(emblem is not null ? Sign(default, PadRowSign.Kit(emblem)) : kind == "stat" && index >= 0 ? Sign(new(story.X - 6, story.Y, 74, 62), PadRowSign.Letters(TwoLetters[index], large: true)) : null, line.Title, line.Under);
+        story.Read(line.Text);
         var moves = PadAttributeWords.Of(sheet, line);
-        IReadOnlyList<PadSheetNote> notes = [.. moves, .. line.Facts];
-        for (var i = 0; i < notes.Count; i++)
-        {
-            var note = notes[i];
-            // What begins with a strong line is a group of its own, and so is what a point does, after what the attribute moves.
-            if ((note.Strong || i == moves.Count) && i > 0) y += Room;
-            if (note.Detail.Length > 0)
-            {
-                yield return new($"fact {i}", PadElementKind.Label, new(x, y, width, 34), note.Text, Text) { Detail = note.Detail, Then = note.Then, Ink = PadPicture.Dim, ValueInk = PadPicture.Light };
-                yield return new($"fact {i} rule", PadElementKind.Label, new(x, y + 34, width, 6)) { Role = "rule" };
-                y += 44;
-                continue;
-            }
-            high = PadPicture.TextHeight(note.Text, width, Text, note.Strong, game.Measure) + Room;
-            yield return new($"fact {i}", PadElementKind.Label, new(x, y, width, high), note.Text, Text) { Strong = note.Strong, Ink = note.Ink };
-            y += high;
-        }
+        story.Notes([.. moves, .. line.Facts], moves.Count);
+        return story.Elements;
     }
 }

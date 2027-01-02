@@ -64,7 +64,6 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     void IViewerPadPagesHost.TurnCompanion(bool next) { BarterCycle(next ? 1 : 0); TakeDialogBarter(); }
     (IAreaQuantityHost Host, AreaQuantityMove Move)? IViewerPadPagesHost.AskingPile => _interfaceWindows.Stack.Current == InterfaceMode.QuantityPicker && (!MainMenuOpen || _barterInShop) && !SaveListOpen && !ReportWindowOpen
         && AskingQuantityHost is { Quantity: not null } host && _quantityMove is { } move ? (host, move) : null;
-    bool IViewerPadPagesHost.SpellsShown => _spellPane is { Shown: true };
     AreaReadingPanel? IViewerPadPagesHost.Reading => _readingPanel;
     AreaLogbookView? IViewerPadPagesHost.Logbook => LogbookOpen ? _logbookPanel?._view : null;
     void IViewerPadPagesHost.KeepLogbook(LogbookLook look) => SaveGameSettings(_gameSettings with { PadPreferences = _gameSettings.PadPreferences with { Logbook = look } });
@@ -113,16 +112,20 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     (AreaSleepPanel Window, AreaRestFlow Flow, ClockSnapshot Clock)? IViewerPadPagesHost.Rest => SleepOpen && _sleepPanel is { } window && _areaSession is { } session ? (window, RestFlow, session.QueryClockSnapshot()) : null;
     FateWindow IViewerPadPagesHost.Fate => _fate;
     Texture2D? IViewerPadPagesHost.ItemPicture(string item) => InventoryItemArt(item);
-    (ObjectMark Session, long Revision, AreaSchematicData? Data, SessionNpcCrafter? Crafter)? IViewerPadSchematicsHost.Schematics => SchematicsOpen && _areaSession is { } session ? (ObjectMark.Of(session), session.Version.Revision, _schematicData?.Data, _schematicCrafter) : null;
-    AreaSchematicsBook? IViewerPadSchematicsHost.ReadSchematics() => AreaSchematics.Book(_areaSession!, _schematicData?.Data, SchematicItems, AreaHoverIndex.TextProfile, _schematicCrafter);
+    (ObjectMark Session, long Revision, AreaSchematicData? Data, string? Npc, bool Window)? IViewerPadSchematicsHost.Schematics => (SchematicsOpen || SheetOpen) && _areaSession is { } session
+        ? (ObjectMark.Of(session), session.Version.Revision, _schematicData?.Data, SchematicsOpen ? _schematicCrafter?.Npc : _sheetNpc?.Entity, SchematicsOpen) : null;
+    AreaSchematicData? IViewerPadSchematicsHost.SchematicData => _schematicData?.Data;
+    AreaSchematicsBook? IViewerPadSchematicsHost.ReadSchematics() => SchematicsOpen ? PadSchematicsBook(_areaSession!, _schematicCrafter) : _sheetNpc is not { } person ? PadSchematicsBook(_areaSession!) : AreaNpcCrafter(person.Entity) is { } crafter ? PadSchematicsBook(_areaSession!, crafter) : null;
+    AreaSchematicsBook? IViewerPadSchematicsHost.ReadSchematics(GameSessionOwner draft) => PadSchematicsBook(draft);
+    private AreaSchematicsBook? PadSchematicsBook(GameSessionOwner session, SessionNpcCrafter? crafter = null) => AreaSchematics.Book(session, _schematicData?.Data, SchematicItems, AreaHoverIndex.TextProfile, crafter);
+    Texture2D? IViewerPadSchematicsHost.SchematicArt(int art) => SchematicFrames() is { } frames && frames.TryGetValue(art, out var of) ? of[0] : null;
     string IViewerPadSchematicsHost.ItemName(int description) => AreaSchematics.Name(description, _hoverNames?.Catalog);
     string IViewerPadSchematicsHost.NpcName(string npc) => ParticipantName(SessionCombatant.Critter(npc));
     Texture2D? IViewerPadSchematicsHost.PrototypePicture(int prototype) => SchematicPicture(prototype);
     string? IViewerPadSchematicsHost.Assemble(AreaSchematicsView sheet) => AssembleSheet(sheet);
 
     void IViewerPadPagesHost.PressButton(AreaBarButton button) => RunBarButton(button, new([], button, false));
-    void IViewerPadPagesHost.PressSpells(bool open) => TurnSpellPane(open);
-    string? IViewerPadPagesHost.SpellsRefusal => AreaGameBarRules.SpellsRefusal(SpellMapActive && _areaSession?.QueryHero() is not null, BarSurfaces());
+    void IViewerPadSheetHost.KeepSheetPoints() { if (PadSheetSession is { } session && _sheetNpc is null) { session.CloseHeroEditor(); session.OpenHeroEditor(); _sheetStamp = null; SyncAreaSheet(); } }
     string? IViewerPadPagesHost.BarNotice => _gameBarNotice;
     bool IViewerPadPagesHost.WindowOpen(InterfaceMode mode) => WindowOpen(mode);
     bool IViewerPadPagesHost.FateOpen => FateOpen;
@@ -239,6 +242,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     AreaClockDateOrder IViewerPadHudPort.DateOrder => ClockDateOrder;
     Texture2D? IViewerPadFacesPort.PortraitOf(SessionCombatant who) => (who.IsHero ? _areaSession?.QueryHero()?.Portrait : _areaCompanions?.Companions.FirstOrDefault(one => one.Entity == who.Entity) is { } companion ? ShownPortrait(companion.Speaker.Row) : null)
         is > 0 and var portrait ? HolderPortraitTexture(portrait) : null;
+    Texture2D? IViewerPadFacesPort.Portrait(int number) => HolderPortraitTexture(number);
     bool IViewerPadFacesPort.Accompanies(SessionCombatant who) => who.Entity is { } npc && _areaCompanions?.Companions.Any(one => one.Entity == npc) == true;
     BodyFigure? IViewerPadFacesPort.StandingOf(SessionCombatant who) => ViewerPadFaces.Standing(who.Entity is { } npc && _readyArea is { } area && BodyVisualOf(area, npc) is { } visual ? BodyMovesOf(area, visual).Stand : null);
     AreaObjectKey? IViewerPadFacesPort.KeyOf(SessionCombatant who) => who.Entity is { } npc ? KnownObjects()?.Critter(npc)?.Key : null;

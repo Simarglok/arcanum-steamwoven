@@ -1,4 +1,3 @@
-using System.Globalization;
 using Arcanum.Data.Magic;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
@@ -39,32 +38,10 @@ internal interface IViewerPadSpellsHost
     Texture2D? InterfacePicture(int art);
 }
 
-/// <summary>The spells of the hero for the pad's page. Every order goes the way of a press in the pane of spells, the weapon's pane or the bar of kept-up spells.</summary>
-internal sealed class ViewerPadSpells(ViewerScene scene, IViewerPadSpellsHost client, PadMeasure measure) : IPadSpellsPort
+/// <summary>The spells of the hero for the tab Spells of the pad's page Character. Every order goes the way of a press in the pane of spells, the weapon's pane or the bar of kept-up spells.</summary>
+internal sealed class ViewerPadSpells(ViewerScene scene, IViewerPadSpellsHost client) : IPadSpellsPort
 {
-    private const string Icon = "spell icon ";
-    /// <summary>The name of a picture of the interface by its number, as <see cref="IconOf"/> reads it.</summary>
-    public static string IconName(int art) => Icon + art.ToString(CultureInfo.InvariantCulture);
-    // The pane shows no spell that is technological, and only a spell of magic takes a place among the kept-up ones.
-    public static string PictureOf(int spell) => IconName(MagickWeaponPaneRules.SpellIcon(spell, technological: false));
-
-    private ((ObjectMark, GameSessionVersion, GameRules, int SpellCollege, SpellData? SpellData) For, AreaSpellsPageView? Book)? _book;
-
-    /// <summary>The number of the interface picture a name of this class stands for; null for the name of a thing.</summary>
-    public static int? IconOf(string picture) => picture.StartsWith(Icon, StringComparison.Ordinal) ? int.Parse(picture.AsSpan(Icon.Length), CultureInfo.InvariantCulture) : null;
-
-    // Asked several times a frame, and it changes only with the session and the rules, whose change moves no version.
-    public AreaSpellsPageView? Book
-    {
-        get
-        {
-            if (scene.Session is not { } session) return null;
-            var stamp = (ObjectMark.Of(session), session.Version, session.Rules, client.SpellCollege, client.SpellData);
-            if (_book is not { } known || !known.For.Equals(stamp)) _book = known = (stamp, AreaSpellsPage.Build(session, stamp.SpellData, stamp.SpellCollege));
-            return known.Book;
-        }
-    }
-
+    public int College => client.SpellCollege;
     public void Choose(int college) => client.SpellCollege = college;
 
     public IReadOnlyList<PadKeptSpell> Kept
@@ -74,19 +51,18 @@ internal sealed class ViewerPadSpells(ViewerScene scene, IViewerPadSpellsHost cl
             if (scene.Session is not { } session) return [];
             var runs = session.QuerySpellRuns();
             return [.. session.QueryMaintainBar().Slots.Where(slot => slot.State != MaintainSlotState.Empty && runs[slot.Run] is not null)
-                .Select(slot => (slot, runs[slot.Run]!.Spell)).Select(kept => new PadKeptSpell(kept.slot.Run, kept.Spell, Name(kept.Spell), kept.slot.State == MaintainSlotState.Stopping, Picture(kept.Spell)))];
+                .Select(slot => (slot, runs[slot.Run]!.Spell)).Select(kept => new PadKeptSpell(kept.slot.Run, kept.Spell, Name(kept.Spell), kept.slot.State == MaintainSlotState.Stopping, PadArt.Spell(kept.Spell)))];
         }
     }
 
     public int Places => scene.Session?.QueryMaintainBarOpenSlots() ?? 0;
 
     public PadHeldSpells? Held => client.HeldSpells is { ButtonShown: true } pane
-        ? new(client.ItemName(pane.Item), pane.Gauge, [.. pane.Buttons.Select(button => new PadHeldSpell(button.Slot, button.Spell, button.Name, button.Activates, Picture(button.Spell)))]) : null;
+        ? new(client.ItemName(pane.Item), pane.Gauge, [.. pane.Buttons.Select(button => new PadHeldSpell(button.Slot, button.Spell, button.Name, button.Activates, PadArt.Spell(button.Spell)))], pane.Item) : null;
 
     public string? Description(int spell) => spell is >= 0 and < SpellRecord.CollegeSpells ? client.SpellData?.Texts.Description(spell) : null;
     public SpellAmountForecast? Amounts(int spell, bool held) => !held ? client.SpellCaster?.ForecastAmounts(spell) : client.HeldSpells is { } pane ? client.SpellCaster?.ForecastAmounts(spell, pane.Item) : null;
     public string? Creature(int prototype) => client.CreatureName(prototype);
-    public string Picture(int spell) => PictureOf(spell);
     private string Name(int spell) => AreaSpellsPage.SpellName(client.SpellData, spell);
 
     public int CastPoints => TurnBasedRules.CastSpellCost;
@@ -108,6 +84,4 @@ internal sealed class ViewerPadSpells(ViewerScene scene, IViewerPadSpellsHost cl
     }
 
     public HotkeyEntry? HeldEntry(int slot) => client.HeldSpells is { } pane && pane.Buttons.FirstOrDefault(button => button.Slot == slot) is { } button ? HotkeyEntry.ForItemSpell(pane.Item, button.Spell) : null;
-
-    public double Measure(string text, double size, bool heavy) => measure(text, size, heavy);
 }

@@ -38,10 +38,10 @@ public partial class ViewerToolsApp
                         if (button == JoyButton.RightShoulder) await PadPageLooksAsync(look, require, frames);
                         var at = PadPageShown()!.Value;
                         await press(button);
-                        var next = PadTabs[((int)at + (button == JoyButton.RightShoulder ? 1 : 7)) % PadTabs.Length];
+                        var next = PadTabs[((int)at + (button == JoyButton.RightShoulder ? 1 : PadTabs.Length - 1)) % PadTabs.Length];
                         require(PadPageShown() == next, $"{look}: {button} leads from {at} to {next}: {PadPageShown()} {StackText()} '{_pad.Layers.Notice?.Invoke()}'");
                     }
-                    require(PadPageShown() == first, $"{look}: eight presses lead round");
+                    require(PadPageShown() == first, $"{look}: as many presses as there are pages lead round");
                     await press(JoyButton.Back);
                     require(PadWorldShown(), $"{look}: View leaves the pages: {StackText()}");
                 }
@@ -119,14 +119,14 @@ public partial class ViewerToolsApp
         var tab = PadPageShown()!.Value;
         var open = new Dictionary<PadTab, bool>
         {
-            [PadTab.Inventory] = InventoryOpen, [PadTab.Character] = SheetOpen, [PadTab.Spells] = _spellPane is { Shown: true }, [PadTab.Schematics] = SchematicsOpen,
+            [PadTab.Inventory] = InventoryOpen, [PadTab.Character] = SheetOpen,
             [PadTab.Logbook] = LogbookOpen, [PadTab.Map] = WorldMapOpen, [PadTab.Rest] = SleepOpen, [PadTab.Fate] = FateOpen,
         };
         require(open.Where(entry => entry.Value).Select(entry => entry.Key).SequenceEqual([tab]), $"{look}: the window of {tab} alone is open: {StackText()}");
         require(drawn() == PadDraws(tab), $"{look}: {tab} is {(PadDraws(tab) ? "drawn by the pad" : "the original's window")}");
     }
 
-    private bool PadDraws(PadTab tab) => tab is PadTab.Inventory or PadTab.Character or PadTab.Schematics or PadTab.Spells or PadTab.Logbook or PadTab.Map or PadTab.Rest or PadTab.Fate;
+    private bool PadDraws(PadTab tab) => tab is PadTab.Inventory or PadTab.Character or PadTab.Logbook or PadTab.Map or PadTab.Rest or PadTab.Fate;
 
     private async Task PadGoToAsync(PadTab tab, Action<bool, string> require, Func<JoyButton, Task> press)
     {
@@ -134,6 +134,19 @@ public partial class ViewerToolsApp
         // frames: one press for each page at most, not a wait
         for (var i = 0; i < PadTabs.Length && PadPageShown() != tab; i++) await press(JoyButton.RightShoulder);
         require(PadPageShown() == tab, $"the page {tab} is open: {StackText()}");
+    }
+
+    // The parts of the page Character, by their place in its line.
+    private const int PadSkillsPart = 1, PadSpellsPart = 2, PadSchematicsPart = 3;
+
+    private async Task PadGoToPartAsync(int part, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press)
+    {
+        await PadGoToAsync(PadTab.Character, require, press);
+        bool Open() => _pad.Layers.Top.Elements().Any(element => element.Marked && element.Id == $"part {part}");
+        // frames: one press for each part at most, not a wait
+        for (var i = 0; i <= PadSchematicsPart && !Open(); i++) await PadTriggerAsync(JoyAxis.TriggerRight, frames);
+        require(Open(), $"the part {part} of the page Character is open: {StackText()}");
+        await frames(2);
     }
 
     private async Task PadLogbookAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<Task> shift, Func<bool> drawn)
@@ -258,16 +271,15 @@ public partial class ViewerToolsApp
     private async Task PadScriptWindowAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press)
     {
         if (SteamwovenReading() is not { } document) { require(false, "a document to read"); return; }
-        foreach (var tab in new[] { PadTab.Logbook, PadTab.Spells })
+        foreach (var tab in new[] { PadTab.Logbook, PadTab.Character })
         {
             await PadGoToAsync(tab, require, press);
             OpenReading(document, "pad", replaceWindows: true); await frames(2);
-            require(ReadingOpen && !LogbookOpen && PadPageShown() is null, $"the book of a script takes the place of {tab}: {StackText()}");
+            require(ReadingOpen && !LogbookOpen && !SheetOpen && PadPageShown() is null, $"the book of a script takes the place of {tab}: {StackText()}");
             await press(JoyButton.RightShoulder);
             require(ReadingOpen, "RB does not leave the book of a script");
             await press(JoyButton.B);
             require(!AnyWindowOpen && _pad.Layers.Top.Layer.Id == PadLayer.World, $"after it comes the world: {StackText()}");
-            if (_spellPane is { Shown: true }) _spellPane.HidePane();
         }
     }
 

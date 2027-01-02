@@ -25,7 +25,7 @@ public sealed class PadCharacterLookTests
         foreach (var size in new[] { 1, 1.25, 1.5 })
             TestLook.With(new(size, false), () =>
             {
-                for (var part = 0; part < 3; part++)
+                for (var part = 0; part < 4; part++)
                 {
                     var stack = Part(part).Stack;
                     stack.Type = () => new(new(size, false), PadTextSizeTests.Measure, GlyphFamily.Xbox);
@@ -47,7 +47,7 @@ public sealed class PadCharacterLookTests
                     }
                 }
             });
-        Assert.IsGreaterThan(20, headings);
+        Assert.IsGreaterThan(15, headings);
     }
 
     [TestMethod]

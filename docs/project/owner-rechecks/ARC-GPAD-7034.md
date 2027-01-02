@@ -1,6 +1,6 @@
 ## ARC-GPAD-7034 — the character with the gamepad: attributes and skills (2027-01-02)
 
-With the gamepad in hand, the hero with at least two points to spend. Crafts and colleges keep a plainer page until #7147.
+With the gamepad in hand, the hero with at least two points to spend.
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |

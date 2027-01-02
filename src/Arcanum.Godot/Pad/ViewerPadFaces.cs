@@ -1,3 +1,4 @@
+using System.Globalization;
 using Arcanum.Data.Area;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
@@ -11,6 +12,8 @@ internal interface IViewerPadFacesPort
 {
     /// <summary>The portrait the game shows of the hero or of a companion; null for everybody else and where there is none.</summary>
     Texture2D? PortraitOf(SessionCombatant who);
+    /// <summary>A portrait by its number.</summary>
+    Texture2D? Portrait(int number);
     /// <summary>He goes with the hero: the HUD shows his frame, so the order hides nothing of him.</summary>
     bool Accompanies(SessionCombatant who);
     /// <summary>The creature as it stands, always turned the same way; null where its body has no such frame or the map is not ready.</summary>
@@ -25,7 +28,7 @@ internal interface IViewerPadFacesPort
 /// </summary>
 internal sealed class ViewerPadFaces(IViewerPadFacesPort client, ViewerPadWorld world)
 {
-    private const string Hero = "hero", Npc = "npc ";
+    private const string Hero = "hero", Npc = "npc ", Number = "portrait ";
     // A portrait or a body may be read later, so one without a picture is looked for again after so many seconds.
     private const double LookAgain = .5;
 
@@ -35,6 +38,9 @@ internal sealed class ViewerPadFaces(IViewerPadFacesPort client, ViewerPadWorld 
     private double _now, _scale = 1;
 
     internal static string NameOf(SessionCombatant who) => PadFaces.Of(who.IsHero ? Hero : Npc + who.Entity);
+
+    /// <summary>The picture of nobody in the game yet: the portrait with this number.</summary>
+    internal static string NameOf(int portrait) => PadFaces.Of(Number + portrait.ToString(CultureInfo.InvariantCulture));
 
     // To the left and a little to the player: the head of a man and the whole of a beast are best told from there.
     private const int Turned = 5;
@@ -62,6 +68,12 @@ internal sealed class ViewerPadFaces(IViewerPadFacesPort client, ViewerPadWorld 
         var same = made.Pixels == pixels && made.Theme == theme;
         if (same && (made.Portrait || Math.Abs(_now - made.At) < LookAgain)) return made.Texture;
         (made.At, made.Pixels, made.Theme) = (_now, pixels, theme);
+        if (asked.Who.StartsWith(Number, StringComparison.Ordinal))
+        {
+            made.Texture = client.Portrait(int.Parse(asked.Who.AsSpan(Number.Length), CultureInfo.InvariantCulture));
+            made.Portrait = made.Texture is not null;
+            return made.Texture;
+        }
         var who = asked.Who == Hero ? SessionCombatant.Hero : SessionCombatant.Critter(asked.Who[Npc.Length..]);
         if (client.PortraitOf(who) is { } portrait) { (made.Texture, made.Portrait) = (portrait, true); return portrait; }
         if (same && made.Texture is not null) return made.Texture;
