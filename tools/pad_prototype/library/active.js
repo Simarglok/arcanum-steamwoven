@@ -53,14 +53,14 @@ U.activeCost = function (s, x, y, { align = 'left', size = 22, w = 0 } = {}) { i
 
 /* One place: the picture of its spell in a frame, or a hollow. held: how far the button that ends it is held.
    A.look says which picture a place has: a round sign of the college, with the rank as strokes on the lower edge, or a square picture, which has the strokes in itself; the place, its frame, the focus and the hold take the same form. `draw` is the one function that lays the picture, for the row and for the plate. */
-const LOOKS = { round: { part: .84, rank: true, draw: (ui, k, x, y, d) => ui.image(k.sign, x, y, d, d) }, square: { part: .9, rank: false, draw: (ui, k, x, y, d) => ui.image(PP.spellPicture(k.n).name, x, y, d, d) } };
+const LOOKS = { round: { part: .84, rank: true, draw: (ui, k, x, y, d) => ui.image(k.sign, x, y, d, d) }, square: { part: 1, rank: false, bare: true, draw: (ui, k, x, y, d) => ui.spell(k.n, x, y, d) } };
 A.looks = LOOKS; Object.defineProperty(A, 'look', { get: () => PP.spellPicture(0).square ? 'square' : 'round' });      // the one choice for all pictures of a spell
 function seat(ui, x, y, d, k, { focus = false, warns = false, held = 0 } = {}) {
   const L = LOOKS[A.look], X = x + d / 2, Y = y + d / 2, r = d / 2 - 1.5, form = (c, q) => { c.beginPath(); if (A.look === 'round') c.arc(X, Y, q, -Math.PI / 2, Math.PI * 1.5); else { c.moveTo(X, Y - q); for (const [a, b] of [[q, -q], [q, q], [-q, q], [-q, -q]]) c.lineTo(X + a, Y + b); c.closePath(); } }, round = q => A.look === 'round' ? 2 * Math.PI * q : 8 * q;
   const line = (q, role, w, alpha = 1, part = 1) => ui.paint(c => { c.globalAlpha *= alpha; c.strokeStyle = ui.role(role); c.lineWidth = w; if (part < 1) c.setLineDash([round(q) * part, round(q)]); form(c, q); c.stroke(); });
   ui.paint(c => { if (!k) c.globalAlpha *= .85; c.fillStyle = ui.role('well'); form(c, r); c.fill(); });
-  if (k) { const n = (d - 3) * L.part; L.draw(ui, k, X - n / 2, Y - n / 2, n); } else ui.paint(c => { form(c, r); c.clip(); c.strokeStyle = '#000'; c.lineWidth = 5; c.translate(0, 2); form(c, r); c.stroke(); });      // a shadow at its upper edge: it is hollow
-  if (k && warns) line(r, 'line', 3.5, pulse(ui)); else line(r, 'frame', k ? 2 : 1.5, k ? 1 : .8);
+  if (k) { const n = L.bare ? d : (d - 3) * L.part; L.draw(ui, k, X - n / 2, Y - n / 2, n); } else ui.paint(c => { form(c, r); c.clip(); c.strokeStyle = '#000'; c.lineWidth = 5; c.translate(0, 2); form(c, r); c.stroke(); });      // a shadow at its upper edge: it is hollow
+  if (k && warns) line(r, 'line', 3.5, pulse(ui)); else if (!k || !L.bare) line(r, 'frame', k ? 2 : 1.5, k ? 1 : .8);
   if (k && L.rank) ui.paint(c => { const g = d / 48, n = k.r + 1, w = 6 * g, high = 12 * g, all = n * w + 4 * g, a = X - all / 2, b = y + d - high * .75; c.fillStyle = ui.role('well'); c.strokeStyle = ui.role('frame'); c.lineWidth = 1; c.beginPath(); c.roundRect(a, b, all, high, 3 * g); c.fill(); c.stroke(); c.fillStyle = ui.role('text'); for (let i = 0; i < n; i++) c.fillRect(a + 3.5 * g + i * w, b + 2.5 * g, 3 * g, high - 5 * g); });      // its rank: one to five strokes
   if (focus) { ui.paint(c => { c.shadowColor = ui.role('accent'); c.shadowBlur = 10 * c.getTransform().a; c.strokeStyle = ui.role('accent'); c.lineWidth = 4; form(c, r + 3.5); c.stroke(); }); if (held > 0) line(r + 3.5, 'bright', 7, 1, held); }
 }
