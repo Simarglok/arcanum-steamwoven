@@ -194,8 +194,8 @@ internal sealed class PadGrowth
         if (foot.Length > 0) _out.AddRange(under.Select(element => Down(element.Now, y + height - (plate.Box.Bottom - Bottom(foot)) - under.Max(last => last.Now.Box.Bottom))));
     }
 
-    // Where the bar of a column stands that scrolls: in a panel between its frame and the text.
-    private static double Bar(List<PadElement> column, PadElement? plate) => column.FirstOrDefault(element => element.Kind == PadElementKind.Scroll)?.Box.X ?? (plate is null ? column.Max(element => element.Box.Right) + PadList.ScrollGap : plate.Box.Right - 3 * BarWidth);
+    // Where the bar of a column stands that scrolls: in a panel between its frame and the text, else beside the column, but never in the margin the player keeps free.
+    private double Bar(List<PadElement> column, PadElement? plate) => column.FirstOrDefault(element => element.Kind == PadElementKind.Scroll)?.Box.X ?? (plate is null ? Math.Min(column.Max(element => element.Box.Right) + PadList.ScrollGap, PadPicture.Width - _type.Look.Side - BarWidth) : plate.Box.Right - 3 * BarWidth);
 
     private static PadElement Down(PadElement element, double by) => element with { Box = element.Box with { Y = element.Box.Y + by } };
 
