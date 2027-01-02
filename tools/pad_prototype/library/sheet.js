@@ -50,22 +50,27 @@ U.story = function (box, draw, { foot = null, side = 30, top = 24, least = 1, ba
 // Title and the quiet line under it, as every panel begins; sign: a picture before them.
 U.heading = function (title, under, x, y, w, { sign = null, role = 'title' } = {}) { const d = sign ? 76 : 0; if (sign) this.image(sign, x, y, 62, 62); const end = this.lines(title, x + d, y, w - d, { size: M.title, heavy: true, role, most: 2 }); return Math.max(under ? this.lines(under, x + d, end, w - d, { role: 'quiet' }) : end, sign ? y + 66 : 0) + 10; };
 
-// ---- a spell or a skill on one of the ten buttons: the plates the page Inventory has for things. what: { name, note, sign }
+// Another part of a page: each keeps its own focus (PadParts of the game). first: where the focus goes in a part that was not open yet; without it, to the nearest place.
+PP.part = (run, s, to, by, first = null) => { s.foci = s.foci || {}; s.foci[s.part] = run.focused; s.part = to; s.by = by; run.changed('part'); const id = s.foci[to] || first; if (id) run.focus(id, true); };
+
+// ---- a spell or a skill on one of the ten buttons: the plates the page Inventory has for things. what: { key, name, note, sign }; key tells a learned spell from the same one of a thing
 const BUTTONS = ['X', 'Y', 'RB', 'RT', 'X', 'Y', 'RB', 'RT', 'A', 'B'], SPOTS = [[0, 1], [1, 0], [0, 0], [2, 0], [0, 1], [1, 0], [0, 0], [2, 0], [1, 1], [2, 1]], nameOf = i => (i < 4 ? '' : 'LT and ') + BUTTONS[i];
-const lies = s => s.slots.findIndex(b => b && b.name === s.put.what.name);
-PP.put = (run, s, what) => { s.slots = s.slots || PP.slots(); s.put = { what, far: false }; const at = lies(s), free = s.slots.findIndex(b => !b); run.open('put', 'slot ' + (at >= 0 ? at : free >= 0 ? free : 0)); };
+const lies = s => s.slots.findIndex(b => b && b.key === s.put.what.key);
+PP.put = (run, s, what) => { s.slots = s.slots || PP.slots(); s.put = { what, far: false, down: false }; const at = lies(s), free = s.slots.findIndex(b => !b); run.open('put', 'slot ' + (at >= 0 ? at : free >= 0 ? free : 0)); };
 U.putBox = function (s) {
   this.layer('put', () => {
     const P = s.put, X = 64, W = 1792, h = this.slotHeight(), top = 250 - 40 * (this.size - 1), high = 232 + 2 * h + 14 + 28, at = lies(s), far = X + W - 24 - 840; this.panel(X, top, W, high); this.whole('Put on a button: ' + P.what.name, 960, top + 48, W - 60, { size: M.title, heavy: true, align: 'center', role: 'title' });
     this.whole(at >= 0 ? `It lies on ${nameOf(at)} now and changes places with what lies on the button you choose.` : 'What lay on the button before gives way.', 960, top + 102, W - 60, { align: 'center', role: 'quiet' });
-    this.text('Straight on the button', X + 24, top + 164, { size: 26, heavy: !P.far, role: P.far ? 'quiet' : 'text' }); this.place('six', far, top + 138, 480, 52, { aside: true, button: 'LT' }); const g = this.sign('LT', far, top + 164); this.text(P.far ? 'one of these now' : 'and one of these', far + g + 12, top + 164, { size: 26, heavy: P.far, role: P.far ? 'text' : 'quiet' });
+    this.text('Straight on the button', X + 24, top + 164, { size: 26, heavy: !P.far, role: P.far ? 'quiet' : 'text' }); this.place('six', far, top + 138, 480, 52, { aside: true, button: 'LT' }); const g = this.sign('LT', far, top + 164); this.text(P.far ? P.down ? 'held: one of these' : 'one of these now' : 'and one of these', far + g + 12, top + 164, { size: 26, heavy: P.far, role: P.far ? 'text' : 'quiet' });
     s.slots.forEach((b, i) => { const [a, r] = SPOTS[i], x = (i < 4 ? X + 24 : far) + a * 282, y = top + 214 + r * (h + 20) + (a === 1 ? 14 : 0), side = Math.min(h, 100); this.slot('slot ' + i, x, y, BUTTONS[i], b, { h, marked: i === at }); if (b && b.sign) this.image(b.sign, x + 18, y + (h - side) / 2 + 20, side - 32, side - 32); });
-    const i = +this.level.focus.split(' ')[1]; this.prompts([['A', i === at ? 'Leave it here' : 'Put it here'], ['B', 'Back'], ['LT', P.far ? 'Back to the four' : 'Six more'], ['RS', 'Empty it', { off: !s.slots[i] }]]);
+    const i = +this.level.focus.split(' ')[1]; this.prompts(P.far ? [['LT', 'Back to the four']] : [['A', i === at ? 'Leave it here' : 'Put it here'], ['B', 'Back'], ['LT', 'Six more'], ['RS', 'Empty it', { off: !s.slots[i] }]]);
   });
 };
 // Asked first in the press of a scene, as PP.boxes: true when the plates took the button.
 PP.putting = (run, b, s) => {
   if (!run.is('put')) return false; const P = s.put, here = +run.focused.split(' ')[1], place = BUTTONS.findIndex((x, i) => x === b && i >= 4 === P.far), lay = i => { const was = lies(s), now = { ...P.what, count: 0 }; if (was >= 0) s.slots[was] = s.slots[i]; s.slots[i] = now; run.close(); run.tell(`${now.name} is on ${nameOf(i)}.`); };
-  if (b === 'LT') P.far = !P.far; else if (P.far ? place >= 0 : place >= 0 && b !== 'A' && b !== 'B') lay(place); else if (b === 'A') lay(here); else if (b === 'RS') { if (s.slots[here]) { run.tell(`${s.slots[here].name} is off ${nameOf(here)}.`); s.slots[here] = null; } } else return false; return true;
+  if (b === 'LT') P.far = P.down = !P.far; else if (P.far ? place >= 0 : place >= 0 && b !== 'A' && b !== 'B') lay(place); else if (b === 'A') lay(here); else if (b === 'RS') { if (!P.far && s.slots[here]) { run.tell(`${s.slots[here].name} is off ${nameOf(here)}.`); s.slots[here] = null; } } else return false; return true;
 };
+// LT let go: after a tap the six stay for one press, after holding the four are back, and A and B are what they were.
+PP.putLeft = (run, b, s, { held }) => { const P = s.put; if (b === 'LT' && P && P.down) { P.down = false; if (held >= 300) P.far = false; } };
 })();

@@ -25,7 +25,6 @@ const PARTS = [
   ['Messages', [['', 'You feel the blessing of the sea: Salt in the Blood.', 'blessing'], ['', 'Game saved.'], ['', 'You are missing a part: Gears.'], ['', 'The word of the ferryman lies on you.', 'curse'], ['', 'Welcome to level 6.']]]
 ].map(([name, L], p) => ({ name, entries: L.map(([date, text, kind, word], i) => { const q = p === 1 ? Q[kind] : K[kind] || ['', 'text']; return { id: i, date, text, kind, say: word || q[0], role: q[1], struck: !!q[2] }; }) }));
 const open = (s, e) => !s.hide || !s.two || s.part !== 1 || !e.struck, shown = s => PARTS[s.part].entries.filter(e => open(s, e));
-const turn = (run, s, to, by) => { s.part = to; s.by = by; run.changed('part'); };
 
 PP.page({
   id: 'logbook', title: 'Logbook', tab: true, numbers: T, elements: [['rows', 'The rows'], ['entry', 'The open entry']], first: 'part1 0',
@@ -34,7 +33,7 @@ PP.page({
   begin: () => ({ part: 1, by: 1, hide: false }),
   draw(ui, s) {
     ui.layer('page', () => {
-      const two = s.two = ui.style.rows === '2', L = shown(s); ui.page(); ui.tabs('logbook'); ui.parts(PARTS.map(p => p.name), s.part, i => { if (i !== s.part) turn(ui.run, s, i, i > s.part ? 1 : -1); });
+      const two = s.two = ui.style.rows === '2', L = shown(s); ui.page(); ui.tabs('logbook'); ui.parts(PARTS.map(p => p.name), s.part, i => { if (i !== s.part) PP.part(ui.run, s, i, i > s.part ? 1 : -1); });
       let at; ui.slide('part', s.by, () => { at = ui.list('part' + s.part, 96, M.top, T.w, 738, L.map(e => ({ id: e.id, label: e.text, right: two ? '' : e.say, strike: e.struck, ...(two ? { draw: b => pair(ui, b, e) } : { draw: b => one(ui, b, e) }), ...(two ? {} : { right: '' }) })), { empty: 'Nothing yet', pitch: two ? T.pitch : 68 }); });
       const id = (ui.level.focus || '').split(' ')[1], e = L.find(q => String(q.id) === id) || (at.chosen && L.find(q => q.id === at.chosen.id)) || L[0], paper = ui.style.entry === '4', P = T.panel;
       if (e && paper) { ui.paper(P.x, P.y, P.w, P.h); ui.story(P, (x, y, w) => entry(ui, e, x, y, w, true), { bare: true, side: 48, top: 40 }); } else if (e) ui.story(P, (x, y, w) => entry(ui, e, x, y, w, false)); else ui.panel(P.x, P.y, P.w, P.h);
@@ -43,7 +42,7 @@ PP.page({
     ui.layer('large', () => { const e = s.large; if (!e) return; const size = 34, w = 1100, L = ui.wrap(e.text, w - 120, size), h = 246 + L.length * ui.line(size), y = Math.max(40, Math.round((1000 - h) / 2)); ui.panel(410, y, w, h); ui.whole([e.date, e.say].filter(Boolean).join(', ') || PARTS[s.part].name, 960, y + 64, w - 120, { size: 28, heavy: true, align: 'center', role: e.role === 'text' ? 'title' : e.role }); const end = ui.lines(e.text, 470, y + 120, w - 120, { size }); ui.row('ok', 810, end + 30, 300, 'Close', { h: 72, center: true, size: 26 }); ui.prompts([['A', 'Close'], ['B', 'Back']]); });
   },
   press(run, b, s) {
-    if (run.is('large')) { if (b === 'A') run.close(); return b !== 'B'; } const n = PARTS.length, by = b === 'RT' ? 1 : -1; if (b === 'LT' || b === 'RT') { turn(run, s, (s.part + by + n) % n, by); return true; }
+    if (run.is('large')) { if (b === 'A') run.close(); return b !== 'B'; } const n = PARTS.length, by = b === 'RT' ? 1 : -1; if (b === 'LT' || b === 'RT') { PP.part(run, s, (s.part + by + n) % n, by); return true; }
     if (!s.two) return b === 'A'; if (b === 'X') { if (s.part === 1) { s.hide = !s.hide; run.tell(s.hide ? 'Only what is open' : 'All quests'); } return true; } if (b === 'A') { const e = PARTS[s.part].entries[+run.focused.split(' ')[1]]; if (e) { s.large = e; run.open('large', 'ok'); } return true; } return false;
   }
 });
