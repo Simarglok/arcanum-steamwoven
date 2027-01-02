@@ -40,7 +40,7 @@ public interface IPadCharacterPort : IPadLookPort
 public sealed class PadCharacterPage(IPadCharacterPort game, PadPageFrame frame, Func<IPadLayers> layers, Action<bool>? finish = null, PadPutPage? put = null) : IPadPage
 {
     public const string Add = "add", TakeBack = "take back", ToButton = "to button", Free = "free the button", Schemes = "schemes", Accept = "accept";
-    private const double Left = 96, Width = 1224, Gap = 20, Row = 48, Pitch = 50, HeadingHeight = 56, HeadingAir = 16, PanelLeft = Left + Width + 24, Side = 28, TextSize = 24, StepPitch = 35, AcceptHeight = 72, Room = 10;
+    private const double Left = 96, Width = 1224, Gap = 20, Row = 48, Pitch = 50, HeadingHeight = 56, PanelLeft = Left + Width + 24, Side = 28, TextSize = 24, StepPitch = 35, AcceptHeight = 72, Room = 10;
     private const int Crafts = 2;
     private static readonly PadBox AcceptBox = PadCharacterLook.Panel with { Y = PadCharacterLook.Panel.Bottom - AcceptHeight, Height = AcceptHeight };
     // The last lamp of the points goes out and comes back in this time; a bought step fills in the other.
@@ -113,8 +113,6 @@ public sealed class PadCharacterPage(IPadCharacterPort game, PadPageFrame frame,
         {
             var column = group.Column;
             var x = Left + column * (Column + Gap);
-            // The frame of the focus on the line over a heading cuts nothing of it.
-            if (top[column] > PadPageFrame.Top) top[column] += HeadingAir;
             elements.Add(new($"heading {number}", PadElementKind.Label, new(x, top[column], Column, HeadingHeight), group.Heading, TextSize) { Role = "heading.quiet" });
             top[column] += HeadingHeight;
             foreach (var line in group.Lines)
