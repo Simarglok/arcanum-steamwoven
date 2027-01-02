@@ -21,6 +21,23 @@ public partial class ViewerToolsApp
         public void Dispose() { }
     }
 
+    // The prompts as they are drawn cover neither of the round buttons of the picture, nor the mark of the focus round them, and stand inside the frame where they stand in the message window.
+    private void PromptsOffButtons(Control picture, Action<bool, string> require, string what)
+    {
+        var (scale, left, top) = PadPicture.Place(GetViewport().GetVisibleRect().Size.X, GetViewport().GetVisibleRect().Size.Y);
+        var at = picture.GetGlobalTransformWithCanvas();
+        Rect2 Drawn(float x, float y, float width, float height) => at * new Rect2(x, y, width, height);
+        var prompts = _pad.Canvas!.Marks.Where(mark => mark.Kind == PadMarkKind.Fill || mark.Part?.Name == "prompt")
+            .Select(mark => new Rect2((float)(left + mark.Box.X * scale), (float)(top + mark.Box.Y * scale), (float)(mark.Box.Width * scale), (float)(mark.Box.Height * scale))).ToArray();
+        require(prompts.Length > 0, $"{what}: the prompts are drawn");
+        require(_pad.Canvas.Marks.Any(mark => mark.Part?.Name == "prompt"), $"{what}: the prompts are drawn in the chosen theme");
+        foreach (var (name, button) in new[] { ("Back", Drawn(55, 483, 84, 84)), ("Accept", Drawn(660, 483, 84, 84)) })
+            require(!prompts.Any(prompt => prompt.Intersects(button)), $"{what}: no prompt covers {name} at {button}: {string.Join(" ", prompts)}");
+        var window = Drawn(205, 500, 390, 92);
+        require(!prompts.Any(prompt => prompt.Intersects(window)) || prompts.All(window.Encloses), $"{what}: the prompts stand in the message window {window} or beside it: {string.Join(" ", prompts)}");
+        GD.Print($"prompts off the buttons: {what}, {(prompts.All(window.Encloses) ? "in the message window" : "in their line")}, {prompts.Length}");
+    }
+
     // The light of the new character's window: a trembling pointer over another row's button leaves it on the row in focus, the mouse in hand takes it.
     private async Task NewCharacterLightAsync(AreaNewCharacterArtView art, Action<bool, string> require, Func<int, Task> frames, Action<double> wait, Func<Task> takePad, Func<string, Task> picture)
     {
@@ -142,7 +159,7 @@ public partial class ViewerToolsApp
             _saveLibraryForSelfTest = new(saves);
             (_controllerClockForSelfTest, _worldFocusSimulationForSelfTest, _worldFocused) = (() => clock, true, true);
             SelectSimulatedPadForSelfTest();
-            _gameSettings = AreaGameSettings.Defaults with { HdInterface = System.Environment.GetEnvironmentVariable("ARC_PAD_START_HD") == "1" };
+            _gameSettings = AreaGameSettings.Defaults with { HdInterface = System.Environment.GetEnvironmentVariable("ARC_PAD_START_HD") == "1", PadPreferences = PadLookForCaptures(PadPreferences.Default) };
             ConfigureControllers(); SyncInterfaceHd();
             if (System.Environment.GetEnvironmentVariable("ARC_PAD_START_SIZE")?.Split('x').Select(int.Parse).ToArray() is [var wide, var high])
                 (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize) = (Window.ContentScaleModeEnum.Viewport, Window.ContentScaleAspectEnum.Ignore, new(wide, high));
@@ -205,6 +222,7 @@ public partial class ViewerToolsApp
             await Press(JoyButton.A); Shows(AreaMenuWindow.PickCharacter, "A Start, B Back");
             await Press(JoyButton.DpadRight, JoyButton.DpadRight, JoyButton.DpadLeft);
             Require(_mainMenu!.Hero == 1, "right and left go through the heroes: " + _mainMenu.Hero);
+            PromptsOffButtons(_mainMenuPanel!._premadeArt, Require, "the ready heroes");
             await Picture("ready-heroes");
             await Press(JoyButton.B, JoyButton.DpadDown, JoyButton.A);
             await Until(() => _mainMenu!.Window == AreaMenuWindow.NewCharacter, "the window of a new character");
@@ -229,7 +247,16 @@ public partial class ViewerToolsApp
                 var place = (float)art.ScreenPointForSelfTest(x, y).Y;
                 Require(place >= last, $"{row} at {place} stands under the row before at {last}");
                 last = place;
+                PromptsOffButtons(art, Require, "the row " + row);
                 await Picture("row-" + row);
+                if (row == AreaNewCharacterRow.Accept)
+                {
+                    // Without a name the game says so in the message window; the prompts stand under the words.
+                    await Press(JoyButton.A);
+                    Require(_mainMenu!.Window == AreaMenuWindow.NewCharacter && _mainMenuPanel.StripScreen is { Tells: true }, "without a name the window tells it: " + State());
+                    PromptsOffButtons(art, Require, "the missing name");
+                    await Picture("no-name");
+                }
                 await Press(JoyButton.DpadDown);
             }
             Require(art.Marked == AreaNewCharacterArtLayout.Rows[0], "and round to the top: " + State());

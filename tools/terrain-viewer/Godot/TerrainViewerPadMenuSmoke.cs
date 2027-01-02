@@ -142,6 +142,8 @@ public partial class ViewerToolsApp
                 await Until(() => SaveListOpen, $"{look}: the list to save is open");
                 await Presses(JoyButton.DpadUp, JoyButton.DpadUp);
                 require(_saveList!.Selected == 0 && _saveList.Description.Length == 0, $"{look}: the row of the new save is reached");
+                PromptsOffButtons(_saveListPanel!._art, require, $"{look}, the new save");
+                await Picture($"{(hd ? "hd" : "original")}-{rules}-saves-new");
                 await press(JoyButton.A);
                 require(!SaveListOpen && _mainMenu is null && saves.List().Entries.Count == before + 1, $"{look}: a save without a name is made: {_quickSaveStatus}");
 
@@ -151,6 +153,8 @@ public partial class ViewerToolsApp
                 // frames: counts presses, one row of the list each, not time
                 for (var i = 0; i < saves.List().Entries.Count && _saveList!.SelectedEntry is not { IsAuto: false }; i++) await press(JoyButton.DpadDown);
                 var chosen = _saveList!.SelectedEntry!;
+                PromptsOffButtons(_saveListPanel!._art, require, $"{look}, a save");
+                await Picture($"{(hd ? "hd" : "original")}-{rules}-saves");
                 await press(JoyButton.A);
                 require(_saveList.Prompt == AreaSavePrompt.ConfirmOverwrite && PadQuestionDrawn("Overwrite") && PadQuestionDrawn("Keep it"), $"{look}: the question is the pad's layer");
                 require(_saveListPanel!._dialog.Modulate.A == 0, $"{look}: the original's box is not seen under it");

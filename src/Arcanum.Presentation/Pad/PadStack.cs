@@ -79,6 +79,9 @@ public sealed class PadStack : IPadLayers
     /// <summary>How much higher than usual the line of prompts stands, over the strip of the HUD.</summary>
     public double LineRaise { get; set; }
 
+    /// <summary>Where the prompts stand instead of that line (<see cref="IPadPage.LineRoom"/>); null: there.</summary>
+    public PadBox? LineRoom => Top.LineRoom(PadPicture.PromptLine with { Y = PadPicture.PromptLine.Y - LineRaise });
+
     /// <summary>For so many seconds after an A that gave an order, or after which another layer or window came on top, a further press of A does nothing, on no layer and in no window of the
     /// original's below. A page whose A is meant to be pressed in quick succession says so (<see cref="IPadPage.Quick"/>). No option of the player changes it: Answers Wait is the talk's own time, and there the longer of the two
     /// counts for a second A.</summary>
