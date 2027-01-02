@@ -53,7 +53,7 @@ U.activeCost = function (s, x, y, { align = 'left', size = 22, w = 0 } = {}) { i
 
 /* One place: the picture of its spell in a frame, or a hollow. held: how far the button that ends it is held.
    A.look says which picture a place has: a round sign of the college, with the rank as strokes on the lower edge, or a square picture, which has the strokes in itself; the place, its frame, the focus and the hold take the same form. `draw` is the one function that lays the picture, for the row and for the plate. */
-const LOOKS = { round: { part: .84, rank: true, draw: (ui, k, x, y, d) => ui.image(k.sign, x, y, d, d) }, square: { part: .9, rank: false, draw: (ui, k, x, y, d) => ui.image(PP.spellPicture(k.n).name, x, y, d, d) } };
+const LOOKS = { round: { part: .84, rank: true, draw: (ui, k, x, y, d) => ui.image(k.sign, x, y, d, d) }, square: { part: 1, rank: false, draw: (ui, k, x, y, d) => ui.spell(k.n, x, y, d) } };
 A.looks = LOOKS; Object.defineProperty(A, 'look', { get: () => PP.spellPicture(0).square ? 'square' : 'round' });      // the one choice for all pictures of a spell
 function seat(ui, x, y, d, k, { focus = false, warns = false, held = 0 } = {}) {
   const L = LOOKS[A.look], X = x + d / 2, Y = y + d / 2, r = d / 2 - 1.5, form = (c, q) => { c.beginPath(); if (A.look === 'round') c.arc(X, Y, q, -Math.PI / 2, Math.PI * 1.5); else { c.moveTo(X, Y - q); for (const [a, b] of [[q, -q], [q, q], [-q, q], [-q, -q]]) c.lineTo(X + a, Y + b); c.closePath(); } }, round = q => A.look === 'round' ? 2 * Math.PI * q : 8 * q;
