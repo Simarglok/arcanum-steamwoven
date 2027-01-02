@@ -1,4 +1,4 @@
-/* The library, part 8: what the pages of words and numbers share (character, spells, schematics, rest, fate, logbook, reading): facts in rows, steps that are bought, the panel of what is open, signs and drawings, paper,
+/* The library, part 8: what the pages of words and numbers share (character, rest, fate, logbook, reading): facts in rows, steps that are bought, the panel of what is open, signs and drawings, paper,
    the plates that take a spell or a skill on a button. The signs and drawings of the game are brought by ./arcanum pad-prototype; without them simple ones are drawn here. */
 (() => {
 'use strict';
@@ -9,6 +9,8 @@ const SIGNS = { travel: '#5d4a86', insight: '#4a4438', air: '#2f7d86', earth: '#
   herbs: '#4b3f9a', chemistry: '#96302a', electricity: '#a07a24', explosives: '#7a2c26', guns: '#5a5654', machines: '#3b4a78', smithing: '#5f6164', cures: '#2f6468' };
 PP.shared.signs = { names: Object.keys(SIGNS), plain: () => Object.fromEntries(Object.entries(SIGNS).map(([n, col], i) => { const k = canvas(84, 84), c = k.getContext('2d'); c.translate(42, 42); c.fillStyle = '#8a6a34'; c.beginPath(); c.arc(0, 0, 40, 0, 7); c.fill(); c.fillStyle = col; c.beginPath(); c.arc(0, 0, 32, 0, 7); c.fill();
   c.strokeStyle = 'rgba(0,0,0,.7)'; c.lineWidth = 5; c.beginPath(); for (let q = 0; q <= 3 + i % 5; q++) { const a = q * (2 + i % 3) * Math.PI * 2 / (3 + i % 5); c.lineTo(18 * Math.sin(a), -18 * Math.cos(a)); } c.stroke(); return [n, k]; })) };
+// The skills that the game's own pane has a picture for.
+PP.shared.skills = { names: ['prowling', 'pick-pocket', 'heal', 'repair', 'pick-locks', 'spot-trap', 'disarm-traps'], plain: () => Object.fromEntries(PP.shared.skills.names.map((n, i) => { const k = canvas(64, 64), c = k.getContext('2d'); c.fillStyle = '#2b2b2b'; c.fillRect(0, 0, 64, 64); c.strokeStyle = '#8a8a8a'; c.lineWidth = 3; c.strokeRect(2, 2, 60, 60); c.fillStyle = '#c8ccd0'; c.beginPath(); for (let q = 0; q < 3 + i; q++) c.lineTo(32 + 20 * Math.sin(q * 2.2), 32 - 20 * Math.cos(q * 2.2)); c.fill(); return [n, k]; })) };
 PP.shared.drawings = { names: ['lamp', 'paste', 'pistol', 'smoke', 'axe', 'vial', 'revolver', 'knife', 'oil', 'box', 'hushed', 'cell'], plain: () => Object.fromEntries(PP.shared.drawings.names.map((n, i) => { const k = canvas(640, 488), c = k.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, 640, 488); c.strokeStyle = '#6a4412'; c.lineWidth = 6; c.strokeRect(170, 110, 300, 268);
   c.beginPath(); for (let q = 0; q < 4 + i % 4; q++) { c.moveTo(320, 244); c.lineTo(320 + 220 * Math.cos(q + i), 244 + 180 * Math.sin(q + i)); } c.stroke(); c.beginPath(); c.arc(320, 244, 60 + 6 * i, 0, 7); c.stroke(); return [n, k]; })) };
 PP.shared.faces = { names: ['face-hero'], plain: () => { const k = canvas(160, 160), c = k.getContext('2d'); c.fillStyle = '#7d8790'; c.fillRect(0, 0, 160, 160); c.fillStyle = '#2a2420'; c.fillRect(20, 122, 120, 38); c.fillStyle = '#c29a78'; c.beginPath(); c.ellipse(80, 78, 36, 48, 0, 0, 7); c.fill(); c.fillStyle = '#4a3420'; c.fillRect(42, 24, 76, 24); return { 'face-hero': k }; } };
@@ -42,6 +44,15 @@ U.becomes = function (x, y, w, rows) { for (const [name, now, then] of rows) { c
   this.text(now, x + w - a - 46, m(), { align: 'right', role: 'quiet' }); this.paint(c => { const q = x + w - a - 23, k = m(); c.fillStyle = this.role('quiet'); c.beginPath(); c.moveTo(q - 6, k - 7); c.lineTo(q + 7, k); c.lineTo(q - 6, k + 7); c.fill(); }); this.text(then, x + w, m(), { heavy: true, align: 'right' }); y += p; this.rule(x, y, w); y += 3; } return y; };
 /* Steps of a skill, a craft or a college in the width w: had, bought now and not kept yet (the colour of what will be taken, and higher), not there. next: the one that would come shows as an outline; bed: a dark ground under them, for the row in focus. */
 U.steps = function (x, middle, w, n, had, now = 0, { next = false, fresh = 1, bed = false } = {}) { const gap = 5, one = (w - gap * (n - 1)) / n; if (bed) this.paint(c => { c.globalAlpha *= .82; c.fillStyle = this.role('ground'); c.fillRect(x - 9, middle - 15, w + 18, 30); }); for (let i = 0; i < n; i++) { const a = x + i * (one + gap), plan = i >= had && i < had + now, h = plan ? 16 : 10, last = plan && i === had + now - 1; this.bar(a, middle - h / 2, one, i < had ? 1 : plan ? (last ? fresh : 1) : 0, plan ? 'taken' : 'text', h); if (next && i === had + now) this.paint(c => { c.strokeStyle = this.role('taken'); c.lineWidth = 2; c.strokeRect(a + 1, middle - 7, one - 2, 14); }); } };
+/* The instruments of the character's sheet, from library/proposed. own: a part of the theme as a picture in a box. */
+U.own = function (name, x, y, w, h = w, alpha = 1) { this.image(this.theme + '.' + name, x, y, w, h, { alpha }); };
+// A glass tube of n steps: red so far as it is had, orange where a step is bought and not kept. fresh: how far the last one has filled.
+U.tube = function (x, middle, w, n, had, now = 0, { h = 18, fresh = 1 } = {}) { const i = k => this.art[this.theme + '.' + k], y = middle - h / 2, edge = 7, one = (w - 2 * edge) / n, lay = (name, a, b) => { if (b > a) this.paint(c => { c.beginPath(); c.rect(x + a, y, b - a, h); c.clip(); const P = i(name); PP.lay(c, P, [0, 16, P.width - 16, P.width], [0, P.height], [x, x + 8, x + w - 8, x + w], [y, y + h]); }); };
+  lay('glass', 0, w); const to = edge + one * had; if (had) lay('glass.red', edge - 1, to); if (now) lay('glass.plan', had ? to : edge - 1, to + one * (now - 1 + fresh)); this.paint(c => { c.fillStyle = this.role('ground'); c.globalAlpha *= .75; for (let k = 1; k < n; k++) c.fillRect(x + edge + one * k - 1, y + 3, 2, h - 6); }); };
+// The alignment, -100 to 100: a round dial of the width d with its needle, and the number in its window.
+U.dial = function (x, y, d, value, say) { this.own('dial', x, y, d); const k = d / 300, N = this.art[this.theme + '.dial.needle']; this.paint(c => { c.translate(x + d / 2, y + 170 * k); c.rotate(value / 100 * 65 * Math.PI / 180); if (N) c.drawImage(N, -20 * k, -100 * k, 40 * k, 200 * k); }); const z = this.size; this.size = Math.min(z, 1); this.text(say, x + d / 2, y + 225 * k, { size: Math.max(18, 30 * k), heavy: true, align: 'center' }); this.size = z; };
+// The aptitude, -100 (technology, the gear) to 100 (magick, the star): a lying scale with its pointer.
+U.scale = function (x, y, w, value) { const side = 38, long = w - 2 * side - 12, h = long * 56 / 480, a = x + side + 6, t = y + (side - h) / 2; this.own('mark.gear', x, y, side); this.own('mark.magick', x + w - side, y, side); this.own('scale', a, t, long, h); const k = long / 480; this.own('scale.pointer', a + (240 + 216 * value / 100) * k - 11, t - 9, 22, 27); return side; };
 /* The panel of what is open. draw(x, y, w) says where it ends; the words get smaller before they run out of the panel. foot(x, y, w): what stands at the lower edge, gives back where it ends. */
 U.story = function (box, draw, { foot = null, side = 30, top = 24, least = 1, bare = false } = {}) {
   if (!bare) this.panel(box.x, box.y, box.w, box.h); const x = box.x + side, w = box.w - 2 * side, high = box.h - top - 22;
@@ -55,6 +66,16 @@ PP.part = (run, s, to, by, first = null) => { s.foci = s.foci || {}; s.foci[s.pa
 
 // ---- a spell or a skill on one of the ten buttons: the plates the page Inventory has for things. what: { key, name, note, sign }; key tells a learned spell from the same one of a thing
 const BUTTONS = ['X', 'Y', 'RB', 'RT', 'X', 'Y', 'RB', 'RT', 'A', 'B'], SPOTS = [[0, 1], [1, 0], [0, 0], [2, 0], [0, 1], [1, 0], [0, 0], [2, 0], [1, 1], [2, 1]], nameOf = i => (i < 4 ? '' : 'LT and ') + BUTTONS[i];
+/* What lies on a button shows its sign. PP.buttonOf gives the signs of a button by its place among the ten: LT before the six more. */
+PP.buttonOf = i => i < 0 ? [] : i < 4 ? [BUTTONS[i]] : ['LT', BUTTONS[i]];
+U.keysWide = function (i, k = 1) { return PP.buttonOf(i).reduce((w, b) => w + (this.signWidth(b) + 4) * k, 0); };
+U.keys = function (i, x, middle, k = 1) { for (const b of PP.buttonOf(i)) { const w = this.signWidth(b) * k; this.paint(c => { c.translate(x, middle); c.scale(k, k); this.sign(b, 0, 0); }); x += w + 4 * k; } };
+/* One button that puts on a button when it is pressed and frees that button when it is held for a second. place: where it lies now, or -1; then it acts at the press. The scene asks PP.held and PP.left in its hold and release, and PP.grips in long. */
+PP.grip = (run, s, b, place, put, free) => { s.grip = null; if (place < 0) put(); else s.grip = { b, put, free }; };
+PP.grips = (b, s) => s.grip && s.grip.b === b ? PP.motion.long : 0;
+PP.held = (b, s) => { const g = s.grip; if (!g || g.b !== b) return false; s.grip = null; g.free(); return true; };
+PP.left = (b, s) => { const g = s.grip; if (!g || g.b !== b) return false; s.grip = null; g.put(); return true; };
+PP.buttonName = i => nameOf(i);
 const lies = s => s.slots.findIndex(b => b && b.key === s.put.what.key);
 PP.put = (run, s, what, opener) => { s.slots = s.slots || PP.slots(); s.put = { what, far: false, down: false, opener, at: run.now }; const at = lies(s), free = s.slots.findIndex(b => !b); run.open('put', 'slot ' + (at >= 0 ? at : free >= 0 ? free : 0)); };
 U.putBox = function (s) {
