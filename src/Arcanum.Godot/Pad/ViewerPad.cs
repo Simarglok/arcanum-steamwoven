@@ -28,8 +28,8 @@ internal interface IViewerPadPort : IViewerPadMenuHost, IPadWorldHost, IPadNoteP
     string Screen { get; }
     /// <summary>The window of the open talk.</summary>
     AreaConversationPanel? Talk { get; }
-    /// <summary>The place over the head of the one who speaks in the open talk, in pixels of the view.</summary>
-    Vector2? TalkSpeaker { get; }
+    /// <summary>What the map calls the one who speaks in the open talk; null without a name.</summary>
+    string? TalkName { get; }
     /// <summary>Where the hero and the one who speaks in the open talk stand, in pixels of the view; null when they are not both on the shown map.</summary>
     (Vector2 Hero, Vector2 Speaker)? TalkFeet { get; }
     /// <summary>How far the picture of the world stands higher than the view says, in pixels, and how far it can.</summary>
@@ -71,6 +71,7 @@ internal sealed class ViewerPad
     private readonly PadWorldPage _worldPage;
     private readonly PadTypingPage _typing;
     private readonly ViewerPadTalk _talk;
+    internal ViewerPadTalk Talk => _talk;
     internal readonly ViewerPadChoice _choice;
     private readonly PadChoicePage _choicePage;
     private readonly PadNamesPage _names;
@@ -78,6 +79,8 @@ internal sealed class ViewerPad
     private readonly PadSlotsPage _slots;
     private readonly PadTurnPage _turnPage;
     private readonly PadCompanionsPage _companionsPage;
+    internal readonly ViewerPadActiveSpells _activeSpells;
+    private readonly PadActiveSpellsPage _activePage;
 
     public ViewerPad(ViewerScene scene, IViewerPadPort client, ViewerPadWorld world, ViewerPadChoiceAsks choice, ViewerPadHud hud, ViewerPadPages pages)
     {
@@ -90,10 +93,13 @@ internal sealed class ViewerPad
         _typing = new([.. _menu.Fields, new PadNoteText(client)]);
         _pages.PartOf(this);
         (Hud.Marks, Hud.Sees, Hud.Faces, Hud.Parts) = (() => client.FightMarks, who => who.IsHero || hud.Accompanies(who) || hud.KeyOf(who) is { } key && _world.Sees(key), hud.FacesIn(_world), _parts);
+        _sheet = new(scene, pages.InterfacePicture, hud.FacesIn(_world));
         Hud.Picture = name => PadFaces.Read(name) is null ? _pages.Picture(name) : Hud.Faces!.Picture(name);
         _world.PartOf(this);
         Put = new(new ViewerPadPut(scene, client, choice.Client, _bar, this), () => Layers!, () => Controllers.Settings.Preferences.Holds);
-        _worldPage = new(_world, client, _gait, () => Controllers.Settings.Preferences.Gait, _slots);
+        Papers = new(scene, choice.Client, this, world);
+        _activePage = new(_activeSpells = new(scene, choice.Client, this, pages, () => client.FightMarks), () => Layers!);
+        _worldPage = new(_world, client, _gait, () => Controllers.Settings.Preferences.Gait, _slots, _activePage);
         _names = new(_world, _worldPage, () => Layers!.Held(PadNamesPage.Id), id => Layers!.SetFocus(id), () => Layers!.Close(PadNamesPage.Id));
         _turnPage = new(Turn, _world, client, _worldPage, _slots);
         Layers = new(PadOriginalPage.Pages(() => _client.LeaveChoice(), _pages.Frame, [_worldPage, _turnPage, _choicePage, new PadTalkPage(_talk = new(this, client), id => Layers!.SetFocus(id), () => Layers!.Held(PadPages.Of(InterfaceMode.Dialog))), .. _menu.Pages, .. _pages.Pages]))
@@ -137,6 +143,9 @@ internal sealed class ViewerPad
 
     /// <summary>Those who follow the hero, and the orders to them.</summary>
     internal ViewerPadCompanions Companions { get; }
+
+    /// <summary>The written things that come to the hero.</summary>
+    internal ViewerPadPapers Papers { get; }
 
     /// <summary>The layers of the pad's interface.</summary>
     public PadStack Layers { get; }
@@ -212,6 +221,7 @@ internal sealed class ViewerPad
 
     // The kit both canvases draw with: one theme at the size of the window.
     private readonly PadKitPictures _parts = new();
+    private readonly ViewerPadSheetPictures _sheet;
 
     /// <summary>The game takes the whole window, never a 4:3 picture: the layers play, and have for as long as <see cref="PadWindow.Settles"/>.</summary>
     public bool WholeWindow => _window.Whole;
@@ -323,6 +333,7 @@ internal sealed class ViewerPad
         _client.PadPlays(Plays);
         // Set before a talk opens too, so with the pad in hand it is never seen in the original's window first. Behind a screen without a layer that window stands there.
         if (_client.Talk is { } talk) talk.StandsBack = Plays && (!talk.IsOpen || Layers.Layers[0] is PadTalkPage);
+        _pages.StandBack(Plays, Layers.Layers[0]);
         if (_pages.Reading is { } document) document.StandsBack = Plays && (!document.IsOpen || Layers.Layers[0] is PadReadingPage { ShowsPicture: false });
         if (controllers.PauseChanged(PadPauseHeld && !_client.WorldMenuPause) is { } paused) _client.RecordPadPause(paused);
         // A press of this frame may have chosen another one.
@@ -401,17 +412,18 @@ internal sealed class ViewerPad
     /// <summary>The world has moved in this frame: the target in it is read, and its name stands where the target is drawn now.</summary>
     internal void FollowWorld(double seconds)
     {
+        Papers.Step(seconds);
         FollowLateWindow();
         var world = Plays && Layers.Layers[0] == _worldPage;
         var turn = Plays && InTurn;
         _world.Update(world || turn, InWorld, (_now.Buttons & ControllerButtons.A) != 0, ControllerNow, seconds, turn);
         Turn.Update(turn, ControllerNow);
         // Another one's turn, or the hero acts: what was open for an order goes.
-        if (turn && !Turn.Acts) { _world.Ask(null); OpenTargetMenu(false); Layers.Close(PadNamesPage.Id); }
+        if (turn && !Turn.Acts) { _world.Ask(null); OpenTargetMenu(false); Layers.Close(PadNamesPage.Id); Layers.Close(PadActiveSpellsPage.Id); }
         if (Layers.Top == _worldPage.Question && !_worldPage.Question.Asked) _world.Ask(null);
         if (TargetMenuOpen && _world.Target is null) OpenTargetMenu(false);
         // With the mouse or a key in hand the player goes on without them.
-        if (!Plays) { Layers.Close(PadNamesPage.Id); Layers.Close(PadSlotsPage.Id); Layers.Close(PadCompanionsPage.Id); }
+        if (!Plays) { Layers.Close(PadNamesPage.Id); Layers.Close(PadSlotsPage.Id); Layers.Close(PadCompanionsPage.Id); Layers.Close(PadActiveSpellsPage.Id); }
         if (!_choice.Opens) _bar.ChoiceClosed();
         var choice = Plays && Layers.Layers[0] == _choicePage;
         _choice.Update(choice, ControllerNow);
@@ -441,7 +453,7 @@ internal sealed class ViewerPad
     internal void LeaveMap(bool windowMove)
     {
         if (windowMove) { _world.WindowMoved(); _choice.WindowMoved(); Turn.WindowMoved(); return; }
-        _world.Ask(null); OpenTargetMenu(false); Layers.Close(PadNamesPage.Id); Layers.Close(PadCompanionsPage.Id); _world.Clear(); Turn.Clear(); _choice.Close();
+        _world.Ask(null); OpenTargetMenu(false); Layers.Close(PadNamesPage.Id); Layers.Close(PadCompanionsPage.Id); Layers.Close(PadActiveSpellsPage.Id); _world.Clear(); Turn.Clear(); _choice.Close();
     }
 
     /// <summary>The question before an attack is open.</summary>
@@ -527,7 +539,7 @@ internal sealed class ViewerPad
 
     internal PadCanvas EnsureCanvas()
     {
-        if (Canvas is null) _client.AddLayer(Canvas = new() { Parts = _parts, Picture = name => Turn.Marks.Picture(name) ?? _pages.Picture(name), Land = _pages.TownMap.Draw });
+        if (Canvas is null) _client.AddLayer(Canvas = new() { Parts = _parts, Picture = name => Turn.Marks.Picture(name) ?? _sheet.Picture(name, ControllerNow, PadPicture.Place(_client.ViewSize.X, _client.ViewSize.Y).Scale) ?? _pages.Picture(name), Land = _pages.TownMap.Draw });
         return Canvas;
     }
 
@@ -539,11 +551,13 @@ internal sealed class ViewerPad
         Canvas?.InGame(Arcanum.World.ObjectMark.Of(_scene.Session));
         var near = Plays && (Layers.Top == _worldPage || Layers.Top == _turnPage);
         if (Plays) _bar.Empty.Step(Controllers.Settings.Preferences.EmptySlots, _scene.Session is { } session ? Arcanum.World.ObjectMark.Of(session) : null, _bar.Slots, Layers.Screen, Layers.Top.Layer.Id, near && _bar.NearShown && Hud.Stands, ControllerNow);
+        if (Plays) _activeSpells.Step(near && Hud.Stands, Layers.IsOpen(PadActiveSpellsPage.Id));
         Hud.Sync(Plays, Layers, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke(), near ? NearSlots() : [], _bar.Empty.Strength, Controllers.PadFamily, Look,
-            Turn.Lamps is { Cue: null } own && _choice.View is not null ? own with { Takes = _choice.Points, Way = _choice.Way, Act = _choice.Act } : Turn.Lamps);
+            Turn.Lamps is { Cue: null } own && _choice.View is not null ? own with { Takes = _choice.Points, Way = _choice.Way, Act = _choice.Act } : Turn.Lamps,
+            _activeSpells.Active, near && _world.Holds && Layers.Top.Can(PadWorldPage.Active, null));
         _talk.LiftWorld(Plays, shows && Layers.Layers[0] is PadTalkPage);
         (Layers.LineFrom, Layers.LineRaise) = (Hud.LineEnd(Look), Hud.Stands ? Look.Raise : 0);
-        if (shows) { EnsureCanvas().Below = Hud.Stands ? Hud.Canvas : null; Canvas!.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1); }
+        if (shows) { EnsureCanvas().Below = Hud.Stands ? Hud.Canvas : null; Canvas!.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null && !Layers.IsOpen(PadRestPassing.Id) ? 1 - _client.RestCover : 1); }
         else Canvas?.Clear();
         var choosing = Layers.Layers[0] == _choicePage;
         Turn.Marks.Show(!shows ? null : choosing ? _choice.View?.Marks : Layers.Layers.Contains(_turnPage) ? Turn.View?.Marks : null, shows && (choosing ? _choice.View?.Marks is not null : Layers.Layers.Contains(_turnPage)),

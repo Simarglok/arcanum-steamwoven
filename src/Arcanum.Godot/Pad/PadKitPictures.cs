@@ -111,7 +111,26 @@ internal sealed class PadKitPictures
         }
         static PadBox Box(Rect2 rect) => new(rect.Position.X, rect.Position.Y, rect.Size.X, rect.Size.Y);
         static Rect2 Rect(PadBox box) => new((float)box.X, (float)box.Y, (float)box.Width, (float)box.Height);
-        foreach (var (from, to) in PadPartPieces.Lay(part, Box(place), scale, texture.GetWidth(), texture.GetHeight(), seen is { } only ? Box(only) : null))
-            canvas.DrawTextureRectRegion(texture, Rect(to), Rect(from), new Color(1, 1, 1, strength), clipUV: true);
+        var (box, shown) = (Box(place), seen is { } only ? Box(only) : (PadBox?)null);
+        // A tinted part is a picture of its own.
+        var hair = mark.Colour == PadPicture.White && Kit?.Hair(part.Name) is { } thin && PadHairlines.Fits(thin, box, scale) ? thin : null;
+        if (hair is not null && mark.Ground is { } ground)
+        {
+            var line = hair.Pixels(scale);
+            var (x, y, right, bottom) = (box.X + line, box.Y + line, box.Right - line, box.Bottom - line);
+            if (shown is { } seenBox) (x, y, right, bottom) = (Math.Max(x, seenBox.X), Math.Max(y, seenBox.Y), Math.Min(right, seenBox.Right), Math.Min(bottom, seenBox.Bottom));
+            if (right > x && bottom > y) canvas.DrawRect(Rect(new(x, y, right - x, bottom - y)), Color.Color8(ground.R, ground.G, ground.B));
+        }
+        else if (hair is null or { Own: > 0, Fade: 0 })
+            foreach (var (from, to) in PadPartPieces.Lay(part, box, scale, texture.GetWidth(), texture.GetHeight(), shown, hair))
+                canvas.DrawTextureRectRegion(texture, Rect(to), Rect(from), new Color(1, 1, 1, strength), clipUV: true);
+        if (hair is null) return;
+        Color Of(PadColour colour) => Color.Color8(colour.R, colour.G, colour.B, colour.A) with { A = colour.A / 255f * strength };
+        foreach (var (at, top, bottom) in PadHairlines.Lay(hair, box, scale, shown))
+        {
+            var rect = Rect(at);
+            if (top == bottom) { canvas.DrawRect(rect, Of(top)); continue; }
+            canvas.DrawPolygon([rect.Position, new(rect.End.X, rect.Position.Y), rect.End, new(rect.Position.X, rect.End.Y)], [Of(top), Of(top), Of(bottom), Of(bottom)]);
+        }
     }
 }

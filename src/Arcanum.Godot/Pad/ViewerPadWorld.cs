@@ -363,6 +363,13 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         _pad.OpenNames(_thing?.Key);
     }
 
+    public bool Paper => _thing is { } thing && Written(thing.Key) && _answer.Goal == Arcanum.Simulation.Goals.HeroClickGoal.Pickup;
+    private bool Written(AreaObjectKey key) => _index is not null && _index.Contains(key) && _index.Row(key).Type == (int)Arcanum.Session.SessionItemType.Written;
+    public void WillRead() => _pad.Papers.WillRead();
+    public bool Holds => _pad.Controllers.Settings.Preferences.Holds == PadHoldMode.Hold;
+    public string? Given => _pad.Papers.Given;
+    public void ReadGiven() => _pad.Papers.ReadGiven();
+
     public bool HasCompanions => _pad.Companions.Any;
     public void OpenCompanions() => _pad.OpenCompanions(null);
 
@@ -413,6 +420,7 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     {
         // The world may have changed since the word was drawn: then the press does nothing and the new word shows.
         _wordFor = null;
+        _pad.Papers.Pressed(_thing is { } meant && Written(meant.Key));
         if (_thing is not { } thing) return;
         if (order == PadTargetOrder.Orders) { if (_pad.Companions.EntityOf(thing.Key) is { } who) _pad.OpenCompanions(who); return; }
         if (OnlyChooses && _pad.Turn.MenuOf(thing, asSeen: false).Refuses(order) is not null)
@@ -453,7 +461,7 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     /// <summary>The same after the target of this frame was read: what was read of it goes too.</summary>
     internal void LetGo() { Drop(); (Target, Word, _thing, _wordFor, _told) = (null, default, null, null, null); }
 
-    public void StopHero() => client.StopHero();
+    public void StopHero() { _pad.Papers.Stopped(); client.StopHero(); }
 
     // The near things, and the one a finger chose farther away.
     private IReadOnlyList<PadNearThing> WithFar(IReadOnlyList<PadNearThing> near)

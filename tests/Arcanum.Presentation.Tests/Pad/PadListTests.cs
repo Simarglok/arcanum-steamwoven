@@ -57,6 +57,27 @@ public sealed class PadListTests
     }
 
     [TestMethod]
+    public void Rows_of_other_heights_and_moved_in_scroll_whole_and_the_bar_tells_where()
+    {
+        var (page, pad) = Open(0);
+        page.Rows.AddRange(Enumerable.Range(0, 14).Select(i => new PadListRow("row " + i, "Thing " + i) { Height = i % 4 == 0 ? 72 : i % 4 == 1 ? 110 : null, Indent = i % 4 == 0 ? 0 : 28 }));
+        pad.Wait(.05);
+        for (var way = 0; way < 2; way++) for (var i = 0; i < 14; i++)
+        {
+            pad.Press(way == 0 ? DpadDown : DpadUp);
+            var elements = page.Elements().Where(element => element.List == "things").ToArray();
+            var (seen, bar) = (elements.Where(element => !element.Hidden).ToArray(), page.Elements().Single(element => element.Kind == PadElementKind.Scroll));
+            Assert.Contains(page.Stack.Focus!, page.InSight);
+            Assert.AreEqual((200d, true), (seen[0].Box.Y, seen[^1].Box.Bottom <= 200 + 5 * 68 - 8));
+            foreach (var (above, below) in elements.Zip(elements.Skip(1))) Assert.AreEqual(8, below.Box.Y - above.Box.Bottom, .001);
+            Assert.IsTrue(elements.All(element => element.Box.Right == 696), "they end level");
+            Assert.IsTrue(bar.Thumb.Y >= bar.Box.Y - .001 && bar.Thumb.Bottom <= bar.Box.Bottom + .001);
+            if (elements[^1].Hidden == false) Assert.AreEqual(bar.Box.Bottom, bar.Thumb.Bottom, .001, "at its end");
+        }
+        Assert.IsEmpty(PadLayerCheck.Faults(page));
+    }
+
+    [TestMethod]
     public void It_goes_round_by_a_press_and_stops_at_the_end_while_the_direction_is_held()
     {
         var (page, pad) = Open(12);
@@ -113,6 +134,7 @@ public sealed class PadListTests
         Assert.AreEqual("Thing 7,Thing 8,Thing 9,Thing 10,Thing 11", string.Join(",", marks.Where(mark => mark.Kind == PadMarkKind.Text && mark.Text.StartsWith("Thing", StringComparison.Ordinal)).Select(mark => mark.Text).Order(Comparer<string>.Create((a, b) => a.Length != b.Length ? a.Length - b.Length : string.CompareOrdinal(a, b)))));
         var bar = page.Elements().Single(element => element.Kind == PadElementKind.Scroll);
         Assert.AreEqual(bar.Box.Bottom, bar.Thumb.Bottom, .01);
+        Assert.AreEqual(page.Elements().First(element => element.List == "things").Box.Right + 12, bar.Box.X, "clear of the frame of the focus");
         Assert.IsTrue(Open(5).Page.Elements().All(element => element.Kind != PadElementKind.Scroll), "a list that is wholly in sight has none");
     }
 

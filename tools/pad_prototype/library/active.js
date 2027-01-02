@@ -48,8 +48,8 @@ const empty = (ui, a) => { const o = PP.options.empty; if (o === 1) return 1; if
 // The height the row takes over health now, with the space below it. It goes with the empty places when there is nothing else in it.
 U.activeHigh = function (s, w = T.width * this.size) { const a = s.spells; if (!a.room) return 0; const q = a.list.length || this.run.is('active') ? 1 : empty(this, a); return q * (side(this, w) + T.over); };
 const side = (ui, w) => Math.min(w / T.width * T.side, 56 * ui.size), pulse = ui => A.pulse(ui.choice.motion, ui.now);
-// What is kept up costs so much: words for the side of the fatigue's number, orange when it will not last.
-U.activeCost = function (s, x, y, { align = 'left', size = 22, w = 0 } = {}) { if (!s.spells.list.length) return; const warns = low(s); this.paint(c => { if (warns) c.globalAlpha *= pulse(this); this.text(A.cost(s), x, y, { size, align, w, role: warns ? 'line' : 'quiet', heavy: warns }); }); if (this.dry) this.text(A.cost(s), x, y, { size, align, w }); };
+// What is kept up costs so much: words for the side of the fatigue's number, orange when it will not last. They stay bright: only the frames of the spells pulse.
+U.activeCost = function (s, x, y, { align = 'left', size = 22, w = 0 } = {}) { if (!s.spells.list.length) return; const warns = low(s); this.text(A.cost(s), x, y, { size, align, w, role: warns ? 'warning' : 'quiet', heavy: warns }); };
 
 /* One place: the picture of its spell in a frame, or a hollow. held: how far the button that ends it is held.
    A.look says which picture a place has: a round sign of the college, with the rank as strokes on the lower edge, or a square picture, which has the strokes in itself; the place, its frame, the focus and the hold take the same form. `draw` is the one function that lays the picture, for the row and for the plate. */
@@ -71,13 +71,13 @@ U.actives = function (s, x, foot, w = T.width * this.size) {
     const { on: here } = on ? this.place('active ' + r.run, X, y, d, d, { list: 'active' }) : this.place('spell ' + r.run, X, y, d, d, { aside: true, press: () => A.open(this.run, s, r.run) }); seat(this, X, y, d, k, { focus: on && here, warns, held: on ? this.held('X') || (here ? this.held('A') : 0) : 0 }); }
   if (on || !a.list.length || !this.run.is('page') || this.may === false) return; let u = x + (Math.max(a.room, 1) - 1) * step + d + 12; const h = Math.min(d, 48), m = foot - d / 2;
   const say = 'Hold: active spells', wide = this.signWidth('Ddown') + this.wide(say, 22) + 30; this.place('active spells', u, m - h / 2, wide, h, { aside: true, button: 'down', hold: true }); this.plate(u, m - h / 2, wide, h); if (this.held('down') > 0) this.part('held', u, m - h / 2, Math.max(30, wide * this.held('down')), h); this.sign('Ddown', u + 8, m); this.text(say, u + 16 + this.signWidth('Ddown'), m, { size: 22 }); u += wide + 6;
-  if (warns && this.choice.motion !== 'full') { const t = 'fatigue for ' + time(left(s)), z = this.wide(t, 22, true) + 28; this.plate(u, m - h / 2, z, h); this.text(t, u + z / 2, m, { size: 22, heavy: true, align: 'center', role: 'line' }); }
+  if (warns && this.choice.motion !== 'full') { const t = 'fatigue for ' + time(left(s)), z = this.wide(t, 22, true) + 28; this.plate(u, m - h / 2, z, h); this.text(t, u + z / 2, m, { size: 22, heavy: true, align: 'center', role: 'warning' }); }
 };
 // The layer over the world: the row with the focus, and beside it the plate of the spell in it, so that nothing of what stands over the row is covered.
 U.activeLayer = function (s) {
   this.layer('active', p => {
     const a = s.spells, at = a.at, r = a.list.find(q => 'active ' + q.run === this.level.focus) || a.list[0]; if (!at || !r) return; this.paint(c => { c.translate(0, -(1 - p) * PP.motion.slide * (this.choice.motion === 'full' ? 1 : 0)); this.actives(s, at.x, at.foot, at.w); }); if (this.dry) this.actives(s, at.x, at.foot, at.w);
-    const k = PP.spell(r.n), W = Math.min(T.plate * this.size, 620), x = at.x + at.w + 22, n = a.list.length, rows = [...k.does, ['Costs', `${k.keep[0]} fatigue each ${k.keep[1]} s`], ...(n > 1 ? [[n === 2 ? 'Both together' : `All ${n} together`, `${Math.round(rate(s))} a minute`]] : []), ['Your fatigue lasts', time(left(s)), low(s) ? 'line' : 'text']];
+    const k = PP.spell(r.n), W = Math.min(T.plate * this.size, 620), x = at.x + at.w + 22, n = a.list.length, rows = [...k.does, ['Costs', `${k.keep[0]} fatigue each ${k.keep[1]} s`], ...(n > 1 ? [[n === 2 ? 'Both together' : `All ${n} together`, `${Math.round(rate(s))} a minute`]] : []), ['Your fatigue lasts', time(left(s)), low(s) ? 'warning' : 'text']];
     const draw = y => { const d = 46; this.spell(k.n, x + 20, y, d); this.whole(k.name, x + 82, y + d / 2, W - 102, { heavy: true, role: 'title' }); return this.facts(x + 20, y + d + 8, W - 40, rows, { size: 22 }); };
     const dry = this.dry, log = PP.log; this.dry = true; PP.log = null; const H = draw(0) + 30; this.dry = dry; PP.log = log; const y = at.foot - H; this.plate(x, y, W, H); draw(y + 16);
     this.prompts([['A', 'Hold: end the spell', { hold: true, held: this.held('A'), lit: this.nudged() }], ['X', 'Hold: end all', { hold: true, held: this.held('X') }], ['B', 'Back']]);

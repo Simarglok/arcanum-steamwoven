@@ -21,9 +21,10 @@ internal sealed partial class PadCanvas : CanvasLayer
     // What lies on the ground and under everything this canvas and those above it draw.
     private readonly Control _ground = new() { Name = "PadGround", MouseFilter = Control.MouseFilterEnum.Ignore };
     private PadMark[] _lies = [];
-    private readonly Control _view = new() { Name = "PadView", MouseFilter = Control.MouseFilterEnum.Ignore, TextureFilter = CanvasItem.TextureFilterEnum.Linear };
+    internal readonly Control _view = new() { Name = "PadView", MouseFilter = Control.MouseFilterEnum.Ignore, TextureFilter = CanvasItem.TextureFilterEnum.Linear };
     private readonly Dictionary<(string Text, int Size, bool Heavy), float> _widths = [];
     private Font _plain = null!, _firm = null!, _heavy = null!;
+    private Font? _lettered;
     // The top of a tall letter over the base line and the height down to the bottom of a hanging one, as parts of the em.
     private double _tall, _letters;
     private (double Scale, double X, double Y) _place;
@@ -214,16 +215,39 @@ internal sealed partial class PadCanvas : CanvasLayer
                 case PadMarkKind.Cover: _view.DrawRect(new(Vector2.Zero, _size), colour); break;
                 case PadMarkKind.Fill: Box(On(mark.Box), colour, null, 0, mark.Radius); break;
                 case PadMarkKind.Frame: Box(On(mark.Box), null, colour, Line(mark.Size), mark.Radius); break;
-                case PadMarkKind.Dashes: Dashes(On(mark.Box), colour, Line(mark.Size)); break;
+                case PadMarkKind.Part when mark.Turn != 0:
+                    var turned = On(mark.Box);
+                    var foot = new Vector2(turned.GetCenter().X, turned.End.Y);
+                    _view.DrawSetTransformMatrix(new Transform2D(Mathf.DegToRad((float)mark.Turn), foot) * new Transform2D(0, -foot));
+                    Parts?.Draw(_view, mark, turned, null, _place.Scale, strength);
+                    _view.DrawSetTransformMatrix(Transform2D.Identity);
+                    break;
                 case PadMarkKind.Part: Parts?.Draw(_view, mark, mark.Box == default ? new(Vector2.Zero, _size) : On(mark.Box), mark.Seen is { } seen ? On(seen) : null, _place.Scale, strength); break;
+                case PadMarkKind.Text when mark.Lettered: Letters(mark, colour); break;
                 case PadMarkKind.Text:
                     if (mark.Edge is { } edge) Text(mark.Text, On(mark.Box).Position + new Vector2(0, Line(1)), mark.Size, Face(mark), Of(edge) with { A = edge.A / 255f * strength });
                     Text(mark.Text, On(mark.Box).Position, mark.Size, Face(mark), colour);
                     break;
                 case PadMarkKind.Sign: Sign(mark, colour); break;
-                case PadMarkKind.Picture: if (_pictures[picture++] is { } thing) Things.Draw(_view, thing, Within(On(mark.Box), thing.GetSize()), colour); break;
-                case PadMarkKind.Tail: var tail = On(mark.Box); _view.DrawColoredPolygon([tail.Position, new(tail.End.X, tail.Position.Y), new(tail.GetCenter().X, tail.End.Y)], colour); break;
+                case PadMarkKind.Picture:
+                    if (_pictures[picture++] is not { } thing) break;
+                    var place = Within(mark.Row is { } row ? PadSoftEdge.Seat(On(row), row.Height, _place.Scale) : On(mark.Box), thing.GetSize(), mark.Natural * _place.Scale);
+                    Things.Draw(_view, thing, place, colour);
+                    if (mark.Row is not null) PadSoftEdge.Draw(_view, place, _place.Scale, colour.A, mark.Lit);
+                    break;
+                case PadMarkKind.Tail:
+                    var tail = On(mark.Box);
+                    Vector2[] corners = mark.Raised ? [new(tail.GetCenter().X, tail.Position.Y), tail.End, new(tail.Position.X, tail.End.Y)]
+                        : mark.Turned ? [tail.Position, new(tail.End.X, tail.GetCenter().Y), new(tail.Position.X, tail.End.Y)] : [tail.Position, new(tail.End.X, tail.Position.Y), new(tail.GetCenter().X, tail.End.Y)];
+                    _view.DrawColoredPolygon(corners, colour);
+                    // A filled shape has steps at its slanting sides; a soft line over them takes them away.
+                    if (colour.A >= 1) _view.DrawPolyline([.. corners, corners[0]], colour, 1, true);
+                    break;
                 case PadMarkKind.Land: Land(_view, On(mark.Box), mark.Source, _place.Scale * mark.Box.Width / mark.Source.Width); break;
+                case PadMarkKind.Arc:
+                    var (middle, radius) = (new Vector2((float)(_place.X + mark.Box.CentreX * _place.Scale), (float)(_place.Y + mark.Box.CentreY * _place.Scale)), Length(mark.Box.Width / 2));
+                    _view.DrawArc(middle, radius, (float)mark.From, (float)(mark.From + mark.Sweep), Math.Max(12, (int)(Math.Abs(mark.Sweep) * radius / 3)), colour, Math.Max(1, Length(mark.Size)), true);
+                    break;
                 case PadMarkKind.Line:
                     var from = new Vector2((float)(_place.X + mark.Box.X * _place.Scale), (float)(_place.Y + mark.Box.Y * _place.Scale));
                     _view.DrawLine(from, from + new Vector2(Length(mark.Box.Width), Length(mark.Box.Height)), colour, Line(mark.Size), true);
@@ -247,10 +271,10 @@ internal sealed partial class PadCanvas : CanvasLayer
         }
     }
 
-    // As large as the box allows, in the middle of it, with its own proportions.
-    private static Rect2 Within(Rect2 box, Vector2 size)
+    // As large as the box allows, or so many pixels of the screen for one of its own at the most, in the middle of the box, with its own proportions.
+    private static Rect2 Within(Rect2 box, Vector2 size, double most)
     {
-        var fitted = size * Math.Min(box.Size.X / size.X, box.Size.Y / size.Y);
+        var fitted = size * Math.Min(most > 0 ? (float)most : float.MaxValue, Math.Min(box.Size.X / size.X, box.Size.Y / size.Y));
         return new((box.Position + (box.Size - fitted) / 2).Round(), fitted);
     }
 
@@ -284,19 +308,20 @@ internal sealed partial class PadCanvas : CanvasLayer
         _ground.DrawPolyline(points, colour, Math.Max(1.5f, Length(mark.Size)), true);
     }
 
-    private void Dashes(Rect2 box, Color colour, int width)
-    {
-        var (from, to, dash) = (box.Position + Vector2.One * width / 2, box.End - Vector2.One * width / 2, Length(10));
-        foreach (var (a, b) in new[] { (from, new Vector2(to.X, from.Y)), (new(to.X, from.Y), to), (to, new(from.X, to.Y)), (new(from.X, to.Y), from) })
-            _view.DrawDashedLine(a, b, colour, width, dash);
-    }
-
     private Font Face(PadMark mark) => mark.Firm ? _firm : mark.Heavy ? _heavy : _plain;
 
     private void Text(string text, Vector2 at, double size, Font face, Color colour)
     {
         var pixels = FontSize(size);
         _view.DrawString(face, new(at.X, (float)Math.Round(at.Y + _tall * pixels)), text, HorizontalAlignment.Left, -1, pixels, colour);
+    }
+
+    // In the middle of their box, by the height of their capitals.
+    private void Letters(PadMark mark, Color colour)
+    {
+        var (box, pixels, face) = (On(mark.Box), Math.Max(1, (int)Math.Round(mark.Size * _place.Scale)), _lettered ??= PadFont.OfTheSheet() ?? _heavy);
+        var width = face.GetStringSize(mark.Text, HorizontalAlignment.Left, -1, pixels).X;
+        _view.DrawString(face, new((float)Math.Round(box.GetCenter().X - width / 2), (float)Math.Round(box.GetCenter().Y + .36 * pixels)), mark.Text, HorizontalAlignment.Left, -1, pixels, colour);
     }
 
     private void Sign(PadMark mark, Color colour)

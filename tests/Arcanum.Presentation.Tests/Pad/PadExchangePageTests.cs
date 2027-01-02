@@ -37,17 +37,19 @@ public sealed class PadExchangePageTests
             Contents = Contents, Gold = 12, Grid = Mine, Doll = [new(EquipmentSlot.Helmet, "cap", "cap"), new(EquipmentSlot.Weapon, null, null)], BodyDoll = [new(EquipmentSlot.Helmet, "helmet", "helmet")],
         };
         public AreaInventoryTexts Texts { get; } = AreaInventoryTexts.Project("test");
-        public SessionItemType? TypeOf(string item) => SessionItemType.Generic;
+        public HashSet<string> Papers { get; } = [];
+        public SessionItemType? TypeOf(string item) => Papers.Contains(item) ? SessionItemType.Written : SessionItemType.Generic;
         public AreaItemDescription? Describe(string item, bool focused) => new(null, Article + item, AreaMessageColour.White) { Lines = new(Weight: "Weight: 40 stone") };
         public void LookAway() { }
+        public double Measure(string text, double size, bool heavy) => text.Length * size * .5;
         public AreaExchangeForecast? Forecast(string item, bool take) => Refused.TryGetValue((item, take), out var why) ? new(why) : !take ? new(SessionInsertVerdict.Accepted)
             : item == "coins" ? new(SessionInsertVerdict.Accepted, Joins: true) : new(SessionInsertVerdict.Accepted, new InventoryGridItem(57, 2, 3));
         public IReadOnlyList<EquipmentSlot> WearSlots(string item) => item == "helmet" ? [EquipmentSlot.Helmet] : item == "axe" ? [EquipmentSlot.Weapon] : [];
         public void Order(PadExchangeOrder order, string item, Func<AreaInventoryView, AreaMoveAnswers, string> words, EquipmentSlot? slot = null)
         {
             Orders.Add($"{order} {item} {slot}".Trim());
-            if (order is PadExchangeOrder.Take or PadExchangeOrder.Wear) Theirs.RemoveAll(thing => thing.Entity == item);
-            if (order == PadExchangeOrder.Take) Mine.Add(new(item, 57, 2, 3, item));
+            if (order is PadExchangeOrder.Take or PadExchangeOrder.TakeAndRead or PadExchangeOrder.Wear) Theirs.RemoveAll(thing => thing.Entity == item);
+            if (order is PadExchangeOrder.Take or PadExchangeOrder.TakeAndRead) Mine.Add(new(item, 57, 2, 3, item));
             if (order == PadExchangeOrder.Give) { Mine.RemoveAll(thing => thing.Entity == item); Theirs.Add((item, 0)); }
             if (order == PadExchangeOrder.TakeAll) Theirs.RemoveAll(thing => !Refused.ContainsKey((thing.Entity, true)));
             Frame.Tell(words(View!, Answers));
@@ -90,7 +92,8 @@ public sealed class PadExchangePageTests
 
     private static void Side(PadDriver pad, bool mine) => pad.Triggers(mine ? 0 : 1, mine ? 1 : 0).Wait(.05).Triggers(0, 0).Wait(.05);
     private static PadElement The(IPadPage page, string id) => page.Elements().Single(element => element.Id == id);
-    private static void Go(PadStack stack, PadDriver pad, string id) { stack.SetFocus(id); pad.Wait(.05); Assert.AreEqual(id, stack.Focus); }
+    // In the window only one side stands there.
+    private static void Go(PadStack stack, PadDriver pad, string id) { if (!stack.Top.Elements().Any(element => element.Id == id)) Side(pad, id.StartsWith("mine ", StringComparison.Ordinal)); stack.SetFocus(id); pad.Wait(.05); Assert.AreEqual(id, stack.Focus); }
 
     [TestMethod]
     public void Every_state_of_the_screen_is_read_and_reached()
@@ -103,9 +106,9 @@ public sealed class PadExchangePageTests
     [TestMethod]
     public void Left_stands_a_list_with_pictures_and_right_the_cells_of_the_bag()
     {
-        var (game, page, stack, _, _) = Open();
+        var (game, page, stack, _, _) = Open(companions: true);
         Assert.AreEqual("theirs axe", stack.Focus);
-        CollectionAssert.AreEqual(new[] { "The axe|axe|", "The coins, 40|coins|", "The helmet|helmet|worn", "The anvil|anvil|too heavy" },
+        CollectionAssert.AreEqual(new[] { "The axe|axe|", "The coins, 40|coins|", "The helmet|worn:helmet|worn", "The anvil|anvil|too heavy" },
             page.Elements().Where(element => element.Id.StartsWith("theirs ", StringComparison.Ordinal)).Select(element => $"{element.Text}|{element.Picture}|{element.Detail}").ToArray());
         var grid = The(page, "grid");
         Assert.AreEqual((10, 12), grid.Cells);
@@ -115,12 +118,79 @@ public sealed class PadExchangePageTests
             Assert.AreEqual((thing.Slot % 10, thing.Slot / 10), ((int)((box.X - grid.Box.X) / (grid.Box.Width / 10)), (int)((box.Y - grid.Box.Y) / (grid.Box.Height / 12))), thing.Entity);
         }
         Assert.AreEqual("30", The(page, "mine arrows").Text);
+        // Eleven rows end level with the cells and the panel.
+        var (_, full, _, _, _) = Open(companions: true, set: made => made.Theirs.AddRange(Enumerable.Range(1, 20).Select(i => ($"thing {i}", 0))));
+        var rows = full.Elements().Where(element => element.List == "theirs" && !element.Hidden).ToArray();
+        Assert.AreEqual((11, true), (rows.Length, Math.Abs(rows[^1].Box.Bottom - grid.Box.Bottom) < .01));
+    }
+
+    [TestMethod]
+    public void A_search_is_a_window_over_the_world_with_one_side_at_a_time()
+    {
+        var (game, page, stack, pad, _) = Open();
+        Assert.IsTrue(stack is { OverWorld: true, StopsWorld: true }, "the world is seen and stands still");
+        string Rows() => string.Join(", ", page.Elements().Where(element => element.List is not null).Select(element => $"{element.Text}/{element.Detail}"));
+        Assert.AreEqual(("The axe/, The coins, 40/, The helmet/worn, The anvil/too heavy", "What lies in it"), (Rows(), The(page, "side").Text));
+        Assert.IsFalse(page.Elements().Any(element => element.Id is "grid" or "title" or "sum gold"));
+        pad.Press(DpadDown, DpadRight);
+        Assert.AreEqual(("mine sword", "The sword/, The arrows, 30/, The ring/", "What you carry"), (stack.Focus, Rows(), The(page, "side").Text));
+        Assert.IsTrue(The(page, "my name").Marked && !The(page, "their name").Marked);
+        pad.Press(DpadRight);
+        Assert.AreEqual("mine sword", stack.Focus, "there is no third side");
+        pad.Press(DpadDown).Hold(DpadLeft, 1);
+        Assert.AreEqual("theirs coins", stack.Focus, "one push is one step, and each side keeps its focus");
+        Side(pad, mine: true);
+        Assert.AreEqual("mine arrows", stack.Focus);
+        pad.Hold(DpadDown, 2);
+        Assert.AreEqual("mine ring", stack.Focus, "a held direction stops at the end");
+        game.Mine.Clear(); pad.Wait(.05);
+        Assert.AreEqual(("mine nothing", "Your bag is empty/"), (stack.Focus, Rows()));
+        pad.Press(DpadLeft);
+        Assert.AreEqual("theirs coins", stack.Focus);
+        pad.Press(DpadRight);
+        Assert.AreEqual("mine nothing", stack.Focus, "the empty side is a side too");
+    }
+
+    [TestMethod]
+    public void A_paper_is_left_alone_when_the_focus_goes_on_while_A_is_held()
+    {
+        foreach (var on in new[] { false, true })
+        {
+            var (game, _, stack, pad, _) = Open(set: made => made.Papers.UnionWith(["axe", "coins"]));
+            pad.Down(A).Wait(.2).Press(DpadDown);
+            Assert.AreEqual("theirs coins", stack.Focus);
+            pad.Wait(on ? 1 : .05).Up(A).Wait(.5);
+            Assert.AreEqual(string.Empty, string.Join("|", game.Orders), "neither is the other one taken nor is it read");
+        }
+    }
+
+    [TestMethod]
+    public void A_held_on_a_paper_takes_and_reads_it()
+    {
+        var (game, _, stack, pad, _) = Open(set: made => made.Papers.UnionWith(["axe", "anvil", "ring"]));
+        Assert.AreEqual("and read", stack.Prompts(GlyphFamily.Xbox)[0].HeldText);
+        pad.Hold(A, .8);
+        Assert.AreEqual("TakeAndRead axe", string.Join("|", game.Orders));
+        foreach (var id in new[] { "theirs coins", "theirs anvil" })
+        {
+            Go(stack, pad, id);
+            Assert.IsNull(stack.Prompts(GlyphFamily.Xbox)[0].HeldText, id + " is no paper, or cannot be taken");
+        }
+        Go(stack, pad, "theirs anvil");
+        pad.Hold(View, .8);
+        CollectionAssert.AreEqual(new[] { "Take|True", "Take and read|True" }, stack.Top.Elements().Where(element => element.List is not null).Select(element => $"{element.Text}|{element.Grey}").ToArray(), "View held is the menu");
+        pad.Press(B);
+        Side(pad, mine: true); Go(stack, pad, "mine ring");
+        Assert.IsNull(stack.Prompts(GlyphFamily.Xbox)[0].HeldText, "one's own is put in");
+        // A companion's papers stay where the window of trade has them.
+        var (_, _, over, _, _) = Open(companions: true, set: made => made.Papers.Add("axe"));
+        Assert.IsNull(over.Prompts(GlyphFamily.Xbox)[0].HeldText);
     }
 
     [TestMethod]
     public void Triggers_and_directions_change_the_side_and_each_keeps_its_focus()
     {
-        var (_, _, stack, pad, _) = Open();
+        var (_, _, stack, pad, _) = Open(companions: true);
         pad.Press(DpadDown);
         Assert.AreEqual("theirs coins", stack.Focus);
         Side(pad, mine: true);
@@ -161,13 +231,13 @@ public sealed class PadExchangePageTests
         Assert.AreEqual("Take axe|Give ring", string.Join("|", game.Orders));
         Assert.AreEqual("mine axe", stack.Focus, "the thing nearest to where the ring lay");
         foreach (var _ in game.Mine.ToArray()) pad.Press(A);
-        Assert.AreEqual((0, "theirs coins"), (game.Mine.Count, stack.Focus), "an empty bag hands the focus over");
+        Assert.AreEqual((0, "mine nothing"), (game.Mine.Count, stack.Focus), "an empty side says so");
     }
 
     [TestMethod]
     public void The_free_place_is_outlined_and_the_reason_stands_in_words()
     {
-        var (game, page, stack, pad, _) = Open();
+        var (game, page, stack, pad, _) = Open(companions: true);
         var (room, grid) = (The(page, PadExchangePage.Room), The(page, "grid").Box);
         Assert.AreEqual((7, 5, 2, 3), ((int)((room.Box.X - grid.X) / 61), (int)((room.Box.Y - grid.Y) / 61), (int)Math.Round(room.Box.Width / 61), (int)Math.Round(room.Box.Height / 61)));
         Assert.AreEqual((true, false, "There is room in your bag"), (room.Marked, room.TakesFocus, The(page, PadExchangePage.Answer).Text));
@@ -177,7 +247,7 @@ public sealed class PadExchangePageTests
         Assert.AreEqual((0, "Too heavy: you cannot carry that much more"), (page.Elements().Count(element => element.Id == PadExchangePage.Room), The(page, PadExchangePage.Answer).Text));
         pad.Press(A);
         Assert.IsEmpty(game.Orders, "what cannot go gets no press");
-        Assert.AreEqual("X More, Y Take all, B Back", pad.Prompts);
+        Assert.AreEqual("X More, B Back", pad.Prompts);
         game.Refused[("anvil", true)] = SessionInsertVerdict.NoRoom;
         Assert.AreEqual("No free place in your bag is large enough", The(page, PadExchangePage.Answer).Text, "free cells that do not do are no full bag");
         game.Mine.Add(new("crate", 60, 10, 12, "crate"));
@@ -254,7 +324,7 @@ public sealed class PadExchangePageTests
     {
         var (game, page, stack, pad, _) = Open();
         Go(stack, pad, "theirs helmet");
-        Assert.IsTrue(page.Elements().Any(element => element.Text == "Worn: The cap"), "beside it stands what is worn there");
+        Assert.IsTrue(page.Elements().Any(element => element.Text == "Against The cap, which you wear"), "beside it stands what is worn there");
         pad.Press(X);
         CollectionAssert.AreEqual(new[] { "Take|", "Wear at once|for The cap" }, stack.Top.Elements().Where(element => element.List is not null).Select(element => $"{element.Text}|{element.Detail}").ToArray());
         pad.Press(DpadDown, A);
@@ -301,7 +371,7 @@ public sealed class PadExchangePageTests
     public void A_look_into_a_container_moves_nothing()
     {
         var (game, page, stack, pad, _) = Open(set: game => game.Contents = true);
-        Assert.AreEqual(("B Back", "Contents"), (pad.Prompts, The(page, "title").Text));
+        Assert.AreEqual(("B Back", "What lies in it"), (pad.Prompts, page.Elements().Single(element => element.Id == "side").Text));
         Assert.IsFalse(page.Elements().Any(element => element.Id == PadExchangePage.Room || element.TakesFocus && element.Grey));
         pad.Press(A, X, Y);
         Go(stack, pad, "mine sword");

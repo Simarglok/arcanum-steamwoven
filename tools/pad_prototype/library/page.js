@@ -186,7 +186,7 @@ async function enter(id, line = '', example = true, word) {
 // A scene goes to another one: false when there is none of that name yet. From a page the hand keeps the lead.
 PP.visit = (id, example = mode === 'loop', word) => { if (!sceneOf(id)) return false; if (scene.id === id) turn++; else go(id, '', example, word); return true; };      // the scene that is open already: one that still loads is given up
 async function open() {
-  await Promise.all([500, 600, 700, 750, 800].map(w => document.fonts.load(w + ' 18px Book')).concat(document.fonts.load('30px Letters', 'C\u014a'))).catch(() => {}); PP.fontReady();      // without it the page is set in Georgia
+  await Promise.all([500, 600, 700, 750, 800].map(w => document.fonts.load(w + ' 18px Book')).concat(document.fonts.load('30px Letters', 'C\u014a'), Object.values(PP.faces).map(f => document.fonts.load(`${f.weight || 400} 30px '${f.font}'`)))).catch(() => {}); PP.fontReady();      // without it the page is set in Georgia
   await enter(sceneOf(named(location.hash)) ? named(location.hash) : FIRST, location.hash); last = performance.now(); requestAnimationFrame(t => { last = t; tick(t); }); window.ready = true;
 }
 open().catch(e => fail(e.message));

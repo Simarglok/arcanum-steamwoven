@@ -25,15 +25,15 @@ public sealed class PadPocketPage(IPadPocketPort pocket, PadPageFrame frame, Fun
 {
     public const string Chance = "chance", Noticed = "noticed", Ask = "ask pocket";
 
-    private const double LineHeight = 38;
+    private const double LineHeight = 36, ScaleHeight = 54;
 
     private static PadLayer OwnLayer() => new(PadPages.Of(InterfaceMode.Steal),
         [
             PadLayer.Row(Main, "Try to take", ControllerButtons.A), PadLayer.Row(More, "More", ControllerButtons.X), PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B),
-            PadLayer.Row(Theirs, "Their side", PromptTrigger.Left), PadLayer.Row(Mine, "Your side", PromptTrigger.Right),
+            PadLayer.Row(Theirs, "Their side", PromptTrigger.Left), PadLayer.Row(Mine, "Your side", PromptTrigger.Right), HeldMore,
         ])
     {
-        CoversWorld = true, Unnamed = [Theirs, Mine],
+        Unnamed = [Theirs, Mine],
     };
 
     private static PickPocketDirection Way(bool mine) => mine ? PickPocketDirection.Plant : PickPocketDirection.Steal;
@@ -42,6 +42,7 @@ public sealed class PadPocketPage(IPadPocketPort pocket, PadPageFrame frame, Fun
     protected override string Nothing => "Nothing to take";
     // A stolen thing goes into the bag, wherever it is let go.
     protected override bool WearsAtOnce => false;
+    protected override bool ReadsPapers => false;
     protected override (string Title, string Theirs, string Mine) Names(AreaInventoryView view) => ("Pick a pocket", "What can be taken", "What you can plant");
 
     public override bool Can(string action, string? focus) => action switch
@@ -69,10 +70,19 @@ public sealed class PadPocketPage(IPadPocketPort pocket, PadPageFrame frame, Fun
     protected override IEnumerable<PadElement> Terms(AreaInventoryView view, string item, bool mine, PadBox room)
     {
         if (pocket.Chance(item, Way(mine)) is not { Chance: { } chance } told) yield break;
-        var (x, width, top) = (room.X + 24, room.Width - 48, room.Bottom - 2 * LineHeight - 6);
-        yield return new(Chance, PadElementKind.Label, new(x, top, width, LineHeight), "Chance: " + PadChance.Of(chance), 28) { Marked = true };
-        if (told.Noticed is { } noticed) yield return new(Noticed, PadElementKind.Label, new(x, top + LineHeight, width, LineHeight), "To be noticed: " + PadChance.Of(noticed), Text);
+        var scales = new List<(string Id, string Word, ActionChance Chance, PadColour Colour)> { (Chance, "It works", chance, PadPicture.Green) };
+        if (told.Noticed is { } noticed) scales.Add((Noticed, "You are noticed", noticed, PadPicture.Red));
+        var top = room.Bottom - scales.Count * ScaleHeight - 6;
+        foreach (var (id, word, of, colour) in scales)
+        {
+            yield return new(id, PadElementKind.Label, new(room.X, top, room.Width, LineHeight), word, Text) { Detail = PadChance.Of(of), Role = PadThingPanel.Figure };
+            yield return new(id + " scale", PadElementKind.Gauge, new(room.X, top + LineHeight, room.Width, 10)) { Part = PartOf(of), Colour = colour };
+            top += ScaleHeight;
+        }
     }
+
+    // A word without a number fills the scale or leaves it empty.
+    private static double PartOf(ActionChance chance) => chance.Word switch { ActionChanceWord.Percent => Math.Clamp((chance.Percent ?? 0) / 100d, 0, 1), ActionChanceWord.TooHard or ActionChanceWord.Never => 0, _ => 1 };
 
     protected override (string Words, bool Good) Answers(string item, bool mine, AreaExchangeForecast? forecast)
     {

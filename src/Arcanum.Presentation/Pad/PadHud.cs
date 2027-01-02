@@ -1,3 +1,4 @@
+using Arcanum.Input;
 using Arcanum.Presentation.Hud;
 using Arcanum.Session;
 using Arcanum.Simulation.Character;
@@ -37,8 +38,10 @@ public sealed record PadHudFacts(AreaLife Life, FateState Fate, BarCounter3 Coun
     public int OrderMore { get; init; }
     /// <summary>The first one of the order has the turn.</summary>
     public bool OrderActs { get; init; } = true;
-    /// <summary>The names of the spells that are kept up, in the order of their places.</summary>
-    public IReadOnlyList<string> Spells { get; init; } = [];
+    /// <summary>The spells that are kept up; null for a hero who knows none that can be.</summary>
+    public PadActiveSpells? Active { get; init; }
+    /// <summary>The D-pad held leads to them now.</summary>
+    public bool LeadsToActive { get; init; }
     /// <summary>What the lit buttons of the original top strip say is new.</summary>
     public IReadOnlyList<string> News { get; init; } = [];
     public IReadOnlyList<PadHudCompanion> Companions { get; init; } = [];
@@ -54,21 +57,18 @@ public sealed record PadHudFacts(AreaLife Life, FateState Fate, BarCounter3 Coun
 
     /// <summary>Reads the running game; null without a hero.</summary>
     /// <param name="name">The name of somebody in the round.</param>
-    /// <param name="spell">The name of a spell by its number.</param>
     /// <param name="order">The order of day, month and year on this machine.</param>
     /// <param name="sees">The player sees this one; null: everybody.</param>
     /// <param name="picture">The name of the picture of somebody in the round.</param>
     public static PadHudFacts? Read(GameSessionOwner session, BarCounter3 counter, AreaBarLights lights, IReadOnlyList<PadHudCompanion> companions,
-        Func<SessionCombatant, string> name, Func<int, string> spell, AreaClockDateOrder order = AreaClockDateOrder.MonthDayYear,
+        Func<SessionCombatant, string> name, AreaClockDateOrder order = AreaClockDateOrder.MonthDayYear,
         Func<SessionCombatant, bool>? sees = null, Func<SessionCombatant, string?>? picture = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(lights);
         ArgumentNullException.ThrowIfNull(name);
-        ArgumentNullException.ThrowIfNull(spell);
         if (session.QueryHeroLife() is not { } life) return null;
         var round = session.QueryCombatRound();
-        var runs = session.QuerySpellRuns();
         var clock = session.QueryClockSnapshot();
         IReadOnlyList<SessionCombatant> all = round?.Participants ?? [];
         var hero = all.Select((who, at) => (who, at)).Where(one => one.who.IsHero).Select(one => one.at).DefaultIfEmpty(-1).First();
@@ -82,8 +82,6 @@ public sealed record PadHudFacts(AreaLife Life, FateState Fate, BarCounter3 Coun
             Points = round is { Actor.IsHero: true } ? round.ActionPoints : null,
             Acting = round is not { Actor.IsHero: false } ? null : acts ? name(all[places[0]]) : string.Empty,
             Order = hidden ? [] : [.. places.Take(PadOrderLook.Shown).Select(at => Turn(all[at]))], OrderMore = hidden ? 0 : Math.Max(0, places.Count - PadOrderLook.Shown), OrderActs = acts,
-            Spells = [.. AreaMaintainBarLayout.Looks(session.QueryMaintainBar(), session.QueryMaintainBarOpenSlots(), run => runs[run]?.Spell)
-                .Where(look => look.Kind == AreaMaintainSlotKind.Run).Select(look => spell(look.Spell))],
             News = NewsOf(lights),
             Companions = companions,
             Progress = session.QueryHeroExperience()?.Progress,
@@ -198,6 +196,7 @@ public sealed class PadHudMessages
 /// <summary>
 /// The HUD of the pad as elements: small plates at the edges, the middle stays free. At the left below the values of the hero, over them the companions; at the
 /// right above the clock and what holds now; at the left above the messages. Whatever a colour tells stands there as a word or a number too.
+/// The spells that are kept up have their row right over health (<see cref="PadActiveRow"/>), and what stands there else goes up by it.
 /// Under all of it the way to the next level lies along the lower edge. At the right below stand the slots (<see cref="PadSlots"/>). The order of the turns stands in the middle above or as a board at the left, the points beside health and fatigue.
 /// </summary>
 public static class PadHud
@@ -207,13 +206,13 @@ public static class PadHud
     private const double VitalWidth = 384, CompanionWidth = 100, CompanionStep = 106, MessageWidth = 470, BeforePrompts = 14;
     // The plate of a value: its text keeps 3 and more from the frame above it and from the bed of the bar, and the bed 3 from the frame below. The bar says where the middle of its bed is.
     private const double Vital = 48, VitalText = 6, VitalBar = 34, VitalGap = 6;
-    // Lamps and under them the thin line, 4 from the edges of the holder and from each other.
-    private const double StripHeight = 30, HolderSide = 12, HolderEdge = 4, LampHigh = 12, LampGap = 6, LineHigh = 6;
+    // Ten lamps that stand apart, as far as in the prototype, and under them the thin line.
+    private const double StripHeight = 30, LampEdge = 4, LampHigh = 12, LampGap = 33, LineHigh = 6;
     private const int InARow = 9, Lamps = 10;
 
     public static readonly PadColour Health = new(0xfe, 0x1a, 0x1a), Fatigue = new(0x21, 0x1d, 0xfe), Poison = new(0x86, 0xc4, 0x52), Lamp = new(0xff, 0x10, 0x10), LampLine = new(0xff, 0x6a, 0x06);
 
-    /// <summary>Where the way to the next level lies, its holder with the lamps and the line in it: under the prompts, as far from the edge as the player wants.</summary>
+    /// <summary>Where the way to the next level lies, its lamps and the line under them: under the prompts, as far from the edge as the player wants.</summary>
     public static PadBox Strip(PadLook look) { ArgumentNullException.ThrowIfNull(look); return new(Left, PadPicture.Height - look.Edge - StripHeight, Right - Left, StripHeight); }
 
     /// <summary>What the counter beside the weapon counts, by its icon in the original strip.</summary>
@@ -250,6 +249,13 @@ public static class PadHud
         return new(Left, PadPicture.PromptLine.Bottom - high - look.Raise, VitalWidth, high);
     }
 
+    /// <summary>The highest place a line of companions has over the values, the row of the spells and the counter: what stands over them there keeps its place whoever follows.</summary>
+    internal static double CompanionsTop(PadLook look)
+    {
+        ArgumentNullException.ThrowIfNull(look);
+        return ValuesAt(look).Y - PadActiveRow.High(look) - Gap - Math.Max(Plate, Text * look.Text + 14) - Gap - (114 + 3 * Text * (look.Text - 1));
+    }
+
     /// <summary>The panel of the turn with its words and the lamps of the points: to the right of health and fatigue, level with their top and bottom (owner, 2027-01-01).</summary>
     public static PadBox TurnAt(PadLook look, PadHudRound? round = null) => ValuesAt(look) with { X = Beside(look), Width = PadPointsLook.Wide(round ?? PadHudRound.Usual, look) };
 
@@ -263,7 +269,7 @@ public static class PadHud
 
     /// <param name="measure">The widths of the look (<see cref="PadLook.Widths"/>).</param>
     /// <param name="round">The styles of the order and the points with their motion; null: the usual ones at rest.</param>
-    public static IReadOnlyList<PadElement> Elements(PadHudFacts facts, IReadOnlyList<string> messages, PadMeasure measure, PadLook? look = null, PadHudRound? round = null)
+    public static IReadOnlyList<PadElement> Elements(PadHudFacts facts, IReadOnlyList<string> messages, PadMeasure measure, PadLook? look = null, PadHudRound? round = null, GlyphFamily family = GlyphFamily.Xbox)
     {
         look ??= PadLook.Usual;
         round ??= PadHudRound.Usual;
@@ -283,7 +289,14 @@ public static class PadHud
         var low = lowest - Vital - VitalGap - add;
         Value("fatigue", "Fatigue", lowest, life.Fatigue, life.MaxFatigue, Fatigue, false);
         Value("health", "Health", low, life.Health, life.MaxHealth, life.Poisoned ? Poison : Health, true);
-        var counter = Label("stock", $"{Stock(facts.Counter)} {facts.Counter.Value}", Left, low - Gap - plate);
+        var over = low;
+        if (facts.Active is { } active)
+        {
+            if (active.Spells.Count > 0 && active.AMinute > 0) Cost(active);
+            elements.AddRange(PadActiveRow.Elements(active, look, measure, family, facts.LeadsToActive));
+            if (active.Stands) over -= PadActiveRow.High(look);
+        }
+        var counter = Label("stock", $"{Stock(facts.Counter)} {facts.Counter.Value}", Left, over - Gap - plate);
         elements.Add(counter);
         if (life.Poisoned) elements.Add(Label("poison", $"Poison {life.Poison}", counter.Box.Right + Gap, counter.Box.Y));
         if (facts.Tells.Count > 0)
@@ -306,7 +319,6 @@ public static class PadHud
         var y = Top + Clock + Gap;
         RightLine([.. facts.Fights ? ["Combat"] : Array.Empty<string>(), .. facts.Prowls ? ["Prowling"] : Array.Empty<string>()], "sign");
         if (facts.News.Count > 0) RightLine(["New: " + string.Join(", ", facts.News)], "news");
-        for (var i = 0; i < facts.Spells.Count; i++) RightLine(["Kept up: " + facts.Spells[i]], "spell " + i);
 
         if (facts.Points is not null || facts.Acting is not null) elements.AddRange(PadPointsLook.Elements(facts, round, TurnAt(look, round), measure, look));
 
@@ -332,11 +344,23 @@ public static class PadHud
         void Way(int progress)
         {
             var ((whole, rest), place) = (AreaExperienceStripLayout.Split(progress), Strip(look));
-            elements.Add(new("experience", PadElementKind.Panel, place) { Role = "strip" });
-            var wide = (place.Width - 2 * HolderSide + LampGap) / Lamps;
+            var wide = (place.Width + LampGap) / Lamps;
             for (var i = 0; i < Lamps; i++)
-                elements.Add(Gauge("experience lamp " + (i + 1), new(place.X + HolderSide + i * wide, place.Y + HolderEdge, wide - LampGap, LampHigh), i < whole ? 1 : 0, 1, Lamp) with { Role = "strip.lamp" });
-            elements.Add(Gauge("experience line", new(place.X + HolderSide, place.Bottom - HolderEdge - LineHigh, place.Width - 2 * HolderSide, LineHigh), rest, 100, LampLine) with { Role = "strip.line" });
+                elements.Add(Gauge("experience lamp " + (i + 1), new(place.X + i * wide, place.Y + LampEdge, wide - LampGap, LampHigh), i < whole ? 1 : 0, 1, Lamp) with { Role = "strip.lamp" });
+            elements.Add(Gauge("experience line", new(place.X, place.Bottom - LampEdge - LineHigh, place.Width, LineHigh), rest, 100, LampLine) with { Role = "strip.line" });
+        }
+
+        // What is kept up takes its cost from the fatigue, so that stands beside its number. In a round the panel of the points stands there, and the cost in the plate itself.
+        void Cost(PadActiveSpells active)
+        {
+            // The words stay bright: only the frames of the spells pulse.
+            var (ink, cost) = (active.Low ? PadActiveRow.WarnsInWords : PadPicture.Dim, PadActiveSpells.CostOf(active.AMinute));
+            if (facts.Points is null && facts.Acting is null) { elements.Add(Label("active cost", cost, Beside(look), lowest, height: Vital + add) with { Ink = ink, Centred = true }); return; }
+            var (from, to) = (Left + 24 + Math.Ceiling(measure("Fatigue", Text, true)), Left + VitalWidth - 24 - Math.Ceiling(measure($"{life.Fatigue} of {life.MaxFatigue}", Text, true)));
+            if (measure(cost, Text, false) + 4 > to - from) cost = PadActiveSpells.CostOf(active.AMinute, brief: true);
+            // Even at the smallest size the letters may have: the number alone.
+            if (measure(cost, Text, false) / larger + 4 > to - from) cost = cost[..cost.IndexOf('/', StringComparison.Ordinal)];
+            elements.Add(new("active cost", PadElementKind.Label, new(from, lowest + VitalText, to - from, 24 + add), cost, Text) { Ink = ink, Centred = true });
         }
 
         // The number stands over its column, so the column is only its picture.

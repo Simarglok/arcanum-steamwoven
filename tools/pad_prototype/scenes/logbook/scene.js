@@ -7,7 +7,7 @@ const T = {
   rows: { 1: { name: 'One line each', motion: { accent: 'the frame slides to the next line; a part slides in from its side' } }, 2: { name: 'Two lines, with the day', motion: { accent: 'the same' } } },
   entry: { 3: { name: 'On a plate' }, 4: { name: 'On paper' } },
   w: 800, panel: { x: 936, y: M.top, w: 888, h: 738 }, high: 116, pitch: 124,
-  heading: 60, inset: 28, filter: { x: 560, w: 800, row: 68 },
+  large: { x: 410, w: 1100, side: 60 }, heading: 60, inset: 28, filter: { x: 560, w: 800, row: 68 },
   loop: { length: 20000, parts: [[0, 'The quests in groups'], [3700, 'Folding a group'], [5300, 'The order'], [7700, 'The filter'], [10900, 'The other parts'], [17300, 'An entry in full']], focus: { rows: [[0, 3400]], entry: [[0, 3400]] } }
 };
 // state: what the colour tells, in a word. said: heard of; open: taken or reached; done, lost: struck through
@@ -51,7 +51,7 @@ PP.page({
       const two = s.two = ui.style.rows === '2', L = shown(s), quests = s.part === QUESTS, grouped = quests && s.looks.groups; ui.page(); ui.tabs('logbook'); ui.parts(PARTS.map(p => p.name), s.part, i => { if (i !== s.part) PP.part(ui.run, s, i, i > s.part ? 1 : -1); });
       let at; ui.slide('part', s.by, () => { at = ui.list(ID(s), 96, M.top, T.w, 738, L.map(q => q.e ? { id: idOf(q), label: '', dx: grouped ? T.inset : 0, draw: b => (two ? pair : one)(ui, b, q.e) } : { id: idOf(q), label: '', h: T.heading, draw: b => heading(ui, b, q, s) }), { empty: quests && left(s) ? 'The filter leaves nothing' : 'Nothing yet', pitch: two ? T.pitch : 68 }); });
       const q = standing(s, ui.level.focus) || (at.chosen && standing(s, ID(s) + ' ' + at.chosen.id)) || L[0], e = q && q.e, paper = ui.style.entry === '4', P = T.panel, g = q && !e && GROUPS[q.g], tell = (x, y, w, on) => e ? entry(ui, e, x, y, w, on, quests) : g ? ui.lines(g[3], x, ui.lines(`${g[1]}, ${q.n}`, x, y, w, { size: 28, heavy: true, role: on ? 'ink' : 'title' }) + 10, w, { size: 28, role: on ? 'ink' : 'text' }) : y;
-      if (q && paper) { ui.paper(P.x, P.y, P.w, P.h); ui.story(P, (x, y, w) => tell(x, y, w, true), { bare: true, side: 48, top: 40 }); } else if (q) ui.story(P, (x, y, w) => tell(x, y, w, false)); else ui.panel(P.x, P.y, P.w, P.h);
+      if (paper) { const B = ui.journal(P.x, P.y, P.w, P.h, (s.part + 1) / (PARTS.length + 1)); if (q) ui.story(B, (x, y, w) => tell(x, y, w, true), { bare: true, side: 56, top: 44 }); } else if (q) ui.story(P, (x, y, w) => tell(x, y, w, false)); else ui.panel(P.x, P.y, P.w, P.h);
       const off = s.looks.off.length, order = s.looks.order[s.part]; if (ui.run.is('page')) ui.prompts([...(g ? [['A', s.looks.folded.includes(g[0]) ? 'Unfold' : 'Fold']] : two || quests ? [['A', 'Read it large', { off: !e }]] : []), ...(quests ? [['X', off ? `Filter: ${GROUPS.length - off} of ${GROUPS.length}` : 'Filter']] : []), ...(order !== undefined ? [['Y', 'Sort: ' + ORDERS[order][0]]] : []), ['B', 'Back']]);
     });
     ui.layer('filter', () => {
@@ -60,7 +60,10 @@ PP.page({
       GROUPS.forEach((g, i) => tick('tick ' + g[0], y + 100 + i * F.row, !s.looks.off.includes(g[0]), g[1], PARTS[QUESTS].entries.filter(e => groupOf(e) === i).length)); ui.rule(x, y + 100 + n * F.row + 2, w); tick('tick groups', y + 100 + n * F.row + 14, s.looks.groups, 'In groups');
       ui.text(gone ? `${gone} ${gone === 1 ? 'quest is' : 'quests are'} not shown` : 'All quests are shown', F.x + F.w / 2, y + h - 16 - low / 2, { align: 'center', role: 'quiet', w }); ui.prompts([['A', 'Change'], ['B', 'Close']]);
     });
-    ui.layer('large', () => { const e = s.large; if (!e) return; const size = 34, w = 1100, L = ui.wrap(e.text, w - 120, size), h = 246 + L.length * ui.line(size), y = Math.max(40, Math.round((1000 - h) / 2)); ui.panel(410, y, w, h); ui.whole([e.date, e.say].filter(Boolean).join(', ') || PARTS[s.part].name, 960, y + 64, w - 120, { size: 28, heavy: true, align: 'center', role: e.role === 'text' ? 'title' : e.role }); const end = ui.lines(e.text, 470, y + 120, w - 120, { size }); ui.row('ok', 810, end + 30, 300, 'Close', { h: 72, center: true, size: 26 }); ui.prompts([['A', 'Close'], ['B', 'Back']]); });
+    ui.layer('large', () => {
+      const e = s.large, Z = T.large; if (!e) return; const paper = ui.style.entry === '4', size = 34, w = Z.w - 2 * Z.side, L = ui.wrap(e.text, w, size), text = L.length * ui.line(size), h = (paper ? 190 : 246) + text, y = Math.max(40, Math.round(((paper ? 900 : 1000) - h) / 2)), mid = Z.x + Z.w / 2; if (paper) ui.paper(Z.x, y, Z.w, h); else ui.panel(Z.x, y, Z.w, h);
+      ui.whole([e.date, e.say].filter(Boolean).join(', ') || PARTS[s.part].name, mid, y + 64, w, { size: 28, heavy: true, align: 'center', role: paper ? 'ink' : e.role === 'text' ? 'title' : e.role }); const end = ui.lines(e.text, mid - w / 2, y + 120, w, { size, role: paper ? 'ink' : 'text' }), at = paper ? y + h + 14 : end + 30; if (paper) ui.plate(810, at, 300, 72); ui.row('ok', 810, at, 300, 'Close', { h: 72, center: true, size: 26 }); ui.prompts([['A', 'Close'], ['B', 'Back']]);
+    });
   },
   press(run, b, s) {
     if (run.is('large')) { if (b === 'A') run.close(); return b !== 'B'; }

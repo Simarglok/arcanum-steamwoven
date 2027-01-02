@@ -90,16 +90,32 @@ public sealed class PadPreferencesTests
     }
 
     [TestMethod]
+    public void An_open_talk_holds_no_time_and_what_opens_over_it_or_in_its_place_does()
+    {
+        var foundation = new ControllerFoundation(_ => default, settings: Scheme(ControlChoice.Gamepad));
+        foundation.Observe(DeviceSignal.PadButton(1, 4)); foundation.Update(1.3);
+        bool Holds(InterfaceMode top, bool menu = false, bool question = false) =>
+            foundation.HoldsPause(AreaPadPause.Surfaces(top, true, menu, false) | (question ? PadPauseSurface.Radial : PadPauseSurface.None), inRound: false);
+        Assert.IsFalse(Holds(InterfaceMode.Dialog), "the talk alone");
+        Assert.IsTrue(Holds(InterfaceMode.Dialog, menu: true), "the game menu over the talk");
+        Assert.IsTrue(Holds(InterfaceMode.Dialog, question: true), "a question of the pad over the talk, which is a layer that stops the world");
+        Assert.IsTrue(Holds(InterfaceMode.QuantityPicker), "the amount asked over a window");
+        foreach (var window in Enum.GetValues<InterfaceMode>().Where(mode => InterfaceModes.IsWindow(mode) && mode != InterfaceMode.Dialog))
+            Assert.IsTrue(Holds(window), window.ToString());
+    }
+
+    [TestMethod]
     public void The_interface_modes_name_the_surface_and_a_window_that_waits_for_the_world_does_not_count()
     {
         foreach (var mode in Enum.GetValues<InterfaceMode>())
         {
             var pick = mode is InterfaceMode.SpellTarget or InterfaceMode.SkillTarget or InterfaceMode.ItemTarget or InterfaceMode.FollowerOrder;
-            Assert.AreEqual(pick ? PadPauseSurface.TargetPick : PadPauseSurface.None, AreaPadPause.Surfaces(mode, false, false), mode.ToString());
-            Assert.IsTrue(AreaPadPause.Surfaces(mode, true, false).HasFlag(PadPauseSurface.Window));
-            Assert.AreEqual(PadPauseSurface.None, AreaPadPause.Surfaces(mode, true, true));
-            Assert.AreEqual(PadPauseSurface.TargetPick, AreaPadPause.Surfaces(mode, false, false, thingInHand: true), "a thing to throw waits for its place");
-            Assert.AreEqual(PadPauseSurface.None, AreaPadPause.Surfaces(mode, false, true, thingInHand: true));
+            Assert.AreEqual(pick ? PadPauseSurface.TargetPick : PadPauseSurface.None, AreaPadPause.Surfaces(mode, false, false, false), mode.ToString());
+            Assert.AreEqual(mode != InterfaceMode.Dialog, AreaPadPause.Surfaces(mode, true, false, false).HasFlag(PadPauseSurface.Window), $"{mode}: every window but the talk");
+            Assert.IsTrue(AreaPadPause.Surfaces(mode, true, true, false).HasFlag(PadPauseSurface.Window), $"{mode}: the menu or the Fate window over it");
+            Assert.AreEqual(PadPauseSurface.None, AreaPadPause.Surfaces(mode, true, true, true));
+            Assert.AreEqual(PadPauseSurface.TargetPick, AreaPadPause.Surfaces(mode, false, false, false, thingInHand: true), "a thing to throw waits for its place");
+            Assert.AreEqual(PadPauseSurface.None, AreaPadPause.Surfaces(mode, false, false, true, thingInHand: true));
         }
     }
 

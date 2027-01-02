@@ -18,10 +18,14 @@ public static class PadPartPieces
     /// <param name="scale">The pixels of the screen for one unit.</param>
     /// <param name="width">The size of the picture of the part, which was made for this scale or, for the moment after the window changed, for another one.</param>
     /// <param name="seen">Only what lies in here is drawn; null: all.</param>
-    public static IReadOnlyList<PadPiece> Lay(PadPart part, PadBox place, double scale, int width, int height, PadBox? seen = null)
+    /// <param name="hair">The line of the part is laid by itself (<see cref="PadHairlines"/>): the picture comes without its own one and lies inside of it.</param>
+    public static IReadOnlyList<PadPiece> Lay(PadPart part, PadBox place, double scale, int width, int height, PadBox? seen = null, PadHair? hair = null)
     {
         ArgumentNullException.ThrowIfNull(part);
         if (width <= 0 || height <= 0) return [];
+        // How much of the picture goes at a side, and how far the line reaches there.
+        (int Own, int Line) Gone(char side) => hair?.Has(side) == true ? ((int)Math.Ceiling(hair.Own * scale - .01), hair.Pixels(scale)) : (0, 0);
+        var (l, r, t, b) = (Gone('l'), Gone('r'), Gone('t'), Gone('b'));
         var (wide, high, beyond) = (Size(part.Width, scale), Size(part.Height, scale), Math.Round(part.Out * scale));
         int Cut(double side) => (int)Math.Round((side + part.Out) * scale);
         var (left, top, right, bottom) = (place.X - beyond, place.Y - beyond, place.Right + beyond, place.Bottom + beyond);
@@ -30,11 +34,11 @@ public static class PadPartPieces
         Span[] One(double from, int size) => [new(0, size, from, from + size)];
         var across = part.Stretch switch
         {
-            PadStretch.Fixed or PadStretch.Upright => One(x, wide), PadStretch.Fit => [new(0, wide, place.X, place.Right)], PadStretch.Tile => Side(left, right, wide), _ => Along(left, right, Cut(part.Cut.Left), Cut(part.Cut.Right), wide),
+            PadStretch.Fixed or PadStretch.Upright => One(x, wide), PadStretch.Fit => [new(l.Own, wide - r.Own, place.X + l.Line, place.Right - r.Line)], PadStretch.Tile => Side(left, right, wide), _ => Along(left + l.Line, right - r.Line, Cut(part.Cut.Left) - l.Own, Cut(part.Cut.Right) - r.Own, wide - l.Own - r.Own, l.Own),
         };
         var down = part.Stretch switch
         {
-            PadStretch.Fixed or PadStretch.Three => One(y, high), PadStretch.Fit => [new(0, high, place.Y, place.Bottom)], PadStretch.Tile => Side(top, bottom, high), _ => Along(top, bottom, Cut(part.Cut.Top), Cut(part.Cut.Bottom), high),
+            PadStretch.Fixed or PadStretch.Three => One(y, high), PadStretch.Fit => [new(t.Own, high - b.Own, place.Y + t.Line, place.Bottom - b.Line)], PadStretch.Tile => Side(top, bottom, high), _ => Along(top + t.Line, bottom - b.Line, Cut(part.Cut.Top) - t.Own, Cut(part.Cut.Bottom) - b.Own, high - t.Own - b.Own, t.Own),
         };
         // The picture of another scale has the same pieces.
         var (byX, byY) = ((double)width / wide, (double)height / high);
@@ -67,24 +71,25 @@ public static class PadPartPieces
         return [.. spans];
     }
 
-    private static Span[] Along(double start, double end, int first, int last, int size)
+    // Corners keep their size, what is between them is repeated. So many pixels of the picture are left out before the first.
+    private static Span[] Along(double start, double end, int first, int last, int size, int skip = 0)
     {
         var (room, middle) = (end - start - first - last, size - first - last);
         // No room for both corners: each gives up its inner side.
         if (room < 0)
         {
             var half = Math.Round((end - start) * first / (first + last));
-            return [new(0, half, start, start + half), new(size - (end - start - half), size, start + half, end)];
+            return [new(skip, skip + half, start, start + half), new(skip + size - (end - start - half), skip + size, start + half, end)];
         }
         var spans = new List<Span>();
-        if (first > 0) spans.Add(new(0, first, start, start + first));
+        if (first > 0) spans.Add(new(skip, skip + first, start, start + first));
         if (room > 0 && middle > 0)
         {
             var times = room < middle ? 1 : (int)Math.Round(room / middle);
             var until = first + Math.Min(room, middle);
-            for (var i = 0; i < times; i++) spans.Add(new(first, until, start + first + Math.Round(room * i / times), start + first + Math.Round(room * (i + 1) / times)));
+            for (var i = 0; i < times; i++) spans.Add(new(skip + first, skip + until, start + first + Math.Round(room * i / times), start + first + Math.Round(room * (i + 1) / times)));
         }
-        if (last > 0) spans.Add(new(size - last, size, end - last, end));
+        if (last > 0) spans.Add(new(skip + size - last, skip + size, end - last, end));
         return [.. spans];
     }
 }

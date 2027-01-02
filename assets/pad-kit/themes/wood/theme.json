@@ -6,24 +6,46 @@
   "off": "#a8957a",
   "title": "#f8ebcf",
   "marked": "#f2d28a",
+  "tab": "#beb8a7",
+  "tab.marked": "#ffe9b3",
   "focus": "#1c0f04",
   "focus.off": "#f3e4c6",
   "count": "#f8ebcf",
   "sign": "#1e0f07",
   "sign.grey": "#d3c097",
-  "speaker": "#f8ebcf",
+  "speaker": "#f2d28a",
   "speech": "#f8ebcf",
   "answer": "#f8ebcf",
+  "answer.asked": "#beb8a7",
+  "answer.asked.focus": "#ffe9b3",
+  "answer.detail": "#beb8a7",
+  "answer.detail.grey": "#a8957a",
   "answer.focus": "#ffe9b3",
   "answer.grey": "#a8957a",
   "heading": "#f8ebcf",
-  "answer.focus.grey": "#cdb27c"
+  "answer.focus.grey": "#cdb27c",
+  "heading.quiet": "#beb8a7",
+  "line": "#beb8a7",
+  "line.lit": "#f8ebcf",
+  "line.focus": "#1c0f04",
+  "letters": "#cfd2d2"
  },
  "colours": {
   "ground": "#f2d28a",
   "ring": "#f2d28a",
+  "dial.line": "#a8722a",
+  "dial.ground": "#190c03",
   "#9cc4ff": "#a9ccff",
   "#c4c4c4": "#beb8a7"
  },
- "cut": "#fff2c4"
+ "cut": "#fff2c4",
+ "hair": {
+  "row": { "line": 1.5, "own": 2, "colour": ["#c79a5c", 0.43] },
+  "grey": { "line": 1.5, "own": 2, "colour": ["#a88a62", 0.24] },
+  "hollow": { "line": 1.5, "own": 1.5, "colour": ["#b08a55", 0.68], "under": ["#080808", 1] },
+  "cell": { "line": 0.75, "own": 1.5, "colour": ["#8d6a38", 0.8], "under": ["#080808", 1] },
+  "thing": { "line": 1.5, "own": 2, "colour": ["#b88f4e", 1] },
+  "edge": { "line": 1.5, "own": 0, "colour": ["#bd9451", 1] },
+  "divider": { "line": 1.2, "colour": ["#a9803f", 0.9], "beside": ["#050201", 0.7], "fade": 8 }
+ }
 }

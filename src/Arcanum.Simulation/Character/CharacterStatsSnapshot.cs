@@ -27,6 +27,16 @@ public sealed class CharacterStatsSnapshot
     }
 
     public static string RulesId => CharacterStatRules.RulesId;
+
+    /// <summary>What a derived stat becomes when the attribute it follows from goes from one value to another, within the range of the race; for a page that tells what one point more brings.</summary>
+    /// <param name="shown">The derived stat now, effects included.</param>
+    public static int DerivedAfter(CharacterRace race, CharacterStat derived, int shown, int from, int to)
+    {
+        var (range, change) = (CharacterStatRules.Range(race, derived), Base(to) - Base(from));
+        return Math.Clamp(shown + change, Math.Min(shown, range.Minimum), Math.Max(shown, range.Maximum));
+        int Base(int value) => CharacterStatRules.DerivedBase(derived, _ => Math.Max(1, value), default);
+    }
+
     public long Revision { get; }
     public CharacterRace Race { get; }
     public CharacterGender Gender { get; }

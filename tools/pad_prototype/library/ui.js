@@ -17,9 +17,12 @@ PP.veil = 0.62;       // how dark a layer makes what lies under it, as the plate
 const styles = () => PP.kit.style;
 let letters = 0;      // the height from the top of a tall letter to the bottom of a hanging one, in parts of the em: a size of the game counts that height
 const probe = PP.canvas(1, 1).getContext('2d');
-const face = (size, heavy) => `${heavy ? 750 : 500} ${(size / (letters || 1)).toFixed(2)}px Book, Georgia, serif`;
+// The letters of a writing that lies on paper: PP.faces (library/paper.js) names them, and `heavy` may be such a name instead of true. grow: how much larger they are than those of the interface at the same size, so that small letters are as high. What a font lacks comes from that of the interface.
+PP.faces = {};
+const face = (size, heavy) => { const f = PP.faces[heavy], z = size / (letters || 1); return f ? `${f.weight || 400} ${(z * (f.grow || 1)).toFixed(2)}px '${f.font}', Book, Georgia, serif` : `${heavy ? 750 : 500} ${z.toFixed(2)}px Book, Georgia, serif`; };
+const kerning = heavy => PP.faces[heavy] && PP.faces[heavy].kerning || 'auto';
 const measured = new Map();
-const width = (s, size, heavy) => { const k = size + (heavy ? 'h' : '') + s; let w = measured.get(k); if (w === undefined) { probe.font = face(size, heavy); probe.fontVariantNumeric = 'lining-nums'; w = probe.measureText(s).width; if (measured.size > 20000) measured.clear(); measured.set(k, w); } return w; };
+const width = (s, size, heavy) => { const k = size + (heavy === true ? 'h' : heavy ? heavy + '\n' : '') + s; let w = measured.get(k); if (w === undefined) { probe.font = face(size, heavy); probe.fontVariantNumeric = 'lining-nums'; probe.fontKerning = kerning(heavy); w = probe.measureText(s).width; if (measured.size > 20000) measured.clear(); measured.set(k, w); } return w; };
 PP.fontReady = () => { probe.font = '500 200px Book, Georgia, serif'; const d = probe.measureText('d'), p = probe.measureText('p'); letters = (d.actualBoundingBoxAscent + p.actualBoundingBoxDescent) / 200; measured.clear(); };
 
 /* Lays the pieces of a picture beside each other on whole pixels of the canvas, as the game does (PadPartPieces, PadCanvas): a and b are the cuts in the picture across and down, u and v where they come to lie, in units.
@@ -98,8 +101,8 @@ class Ui {
   line(size = M.row.text) { return size * this.size * M.pitch; }      // how high one line of a text is
   // `y` is the middle of the line. align: left, center, right. w: the width it must keep to (cut with an ellipsis).
   text(s, x, y, { size = M.row.text, role = 'text', heavy = false, align = 'left', w = 0, strike = false } = {}) {
-    if (w) s = this.short(s, w, size, heavy); if (PP.log) PP.log.push({ s: String(s), x: align === 'right' ? x - this.wide(s, size, heavy) : align === 'center' ? x - this.wide(s, size, heavy) / 2 : x, y, w: this.wide(s, size, heavy), size, role, layer: this.level && this.level.name }); if (this.dry) return; const c = this.c, z = size * this.size;
-    c.font = face(z, heavy); c.fontVariantNumeric = 'lining-nums'; c.textAlign = align; c.textBaseline = 'alphabetic'; c.fillStyle = this.role(role); c.fillText(s, x, y + z * .33 / (letters || 1));
+    if (w) s = this.short(s, w, size, heavy); if (PP.log) PP.log.push({ s: String(s), x: align === 'right' ? x - this.wide(s, size, heavy) : align === 'center' ? x - this.wide(s, size, heavy) / 2 : x, y, w: this.wide(s, size, heavy), size, role, face: PP.faces[heavy] ? heavy : '', layer: this.level && this.level.name }); if (this.dry) return; const c = this.c, z = size * this.size;
+    c.font = face(z, heavy); c.fontVariantNumeric = 'lining-nums'; c.fontKerning = kerning(heavy); c.textAlign = align; c.textBaseline = 'alphabetic'; c.fillStyle = this.role(role); c.fillText(s, x, y + z * .33 / (letters || 1));
     if (strike) { const q = this.wide(s, size, heavy), a = align === 'right' ? x - q : align === 'center' ? x - q / 2 : x; c.fillRect(a, y, q, 2); }
   }
   // Lines under each other from the top `y`; gives back where the next thing can stand. most: how many lines are shown.

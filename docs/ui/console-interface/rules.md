@@ -85,7 +85,7 @@ An entry never changes its place by itself. A set of more than 8 becomes a page 
 **Sources say:** only the signs of the device in hand; mouse and keyboard signs only while they are used [R, [handheld programme](https://docs.xbox.com/build/gdk-and-engines/handheld/handheld-guidelines-and-testcases.md), [Steam Deck](https://partner.steamgames.com/doc/steamdeck/compat)]. The game can be played at once with the pad alone, with no
 setting to change, and text can be entered with an on-screen keyboard [R, handheld programme].
 
-**We propose** [O]: one line of prompts at the bottom of every screen, always in the same place and order: A, X, Y, B. At most five, each a sign and one or two words. A prompt that has no effect now is not shown. A world target carries its own prompt beside its name.
+**We propose** [O]: one line of prompts at the bottom of every screen, always in the same place and order: A, X, Y, B. At most five, each a sign and one or two words; the hold that puts the bag in order stands before them as a sixth (the owner's prototype, 2027-01-02). A prompt that has no effect now is not shown. A world target carries its own prompt beside its name.
 B always goes back one step, A always does the main thing, LB and RB always change the screen or tab, Menu always opens the game's menu.
 
 ## Holds, chords and sticks
@@ -97,7 +97,7 @@ sticks, or a stick and the D-pad, at once. Sticks can be set by at least ± 50 %
 
 - No action needs two inputs at once. A second row of shortcuts behind a held trigger (6 + 6 in Diablo II) is allowed only if one press can also keep the row open.
 - A hold is at most 0.5 s, shows its progress and has another way. It serves what must not happen by accident: end the turn, drop, sell all.
-  Two exceptions, 1 s (`PadLayer.LongHold`): LB at the end of a turn with points left, and the button that puts the bag in order (the owner, 2026-12-30: «Завершение хода нужно не через диалог подтверждения, а через удержание 1 секунду. И сортировку в инвентаре снизить удержание до 1 секунды», [#6785](https://github.com/Simarglok/arcanum-steamwoven/issues/6785); before it 1.5 s for the bag, [#6605](https://github.com/Simarglok/arcanum-steamwoven/issues/6605)). Another one needs the owner's word.
+  Two exceptions, 1 s (`PadLayer.LongHold`): LB at the end of a turn with points left, and the button that puts the bag in order (the owner, 2026-12-30: «Завершение хода нужно не через диалог подтверждения, а через удержание 1 секунду. И сортировку в инвентаре снизить удержание до 1 секунды», [#6785](https://github.com/Simarglok/arcanum-steamwoven/issues/6785); before it 1.5 s for the bag, [#6605](https://github.com/Simarglok/arcanum-steamwoven/issues/6605)). The [prototype](pad-prototype.md) the owner looked at on 2027-01-02 holds 1 s as well where a hold ends active spells or takes a thing or a skill off its button (rounds 8 and 9), and so does the game. Another one needs the owner's word.
 - Moving the camera is never needed while walking: the view follows the hero.
 - After a new line of dialogue the answers take no press for 250 ms, and only a press that began after that counts. No source gives a number; the prototype has to test it.
 - **Two quick presses of A are one.** After an A that gave an order, or after which another layer or window came on top, a further A does nothing for 250 ms, on no layer and in no window of the original's below. The layers hold this for every page (`PadStack.QuietAfterA`; no option changes it, Answers Wait is the talk's own time), so a new page

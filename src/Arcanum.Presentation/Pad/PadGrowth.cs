@@ -47,8 +47,8 @@ internal sealed class PadGrowth
         var plated = PadPicture.Plated(covers, elements, element);
         var size = element.TextSize * type.Look.Text;
         if (element.Kind == PadElementKind.Spot) size = Math.Max(element.TextSize, Math.Min(size, element.Box.Height - 8));
-        else while (size > element.TextSize && !PadPicture.Fits(element with { TextSize = size, Larger = type.Look.Text }, plated, type.Family, type.Measure)) size = Math.Max(element.TextSize, size - 1);
-        return element with { TextSize = size, Larger = type.Look.Text };
+        else while (size > element.TextSize && !PadPicture.Fits(element with { TextSize = size, DetailSize = element.DetailSize * type.Look.Text, Larger = type.Look.Text }, plated, type.Family, type.Measure)) size = Math.Max(element.TextSize, size - 1);
+        return element with { TextSize = size, DetailSize = element.DetailSize * type.Look.Text, Larger = type.Look.Text };
     });
 
     /// <summary>The right stick, or a finger on the line under the text, moves the texts that do not fit. Rows alone go with the focus.</summary>
@@ -79,7 +79,7 @@ internal sealed class PadGrowth
     {
         var land = elements.FirstOrDefault(element => element.Kind == PadElementKind.Land);
         // What lies on a map or on the ground keeps its place.
-        bool Fixed(PadElement element) => element.Kind is PadElementKind.Ring or PadElementKind.Ground or PadElementKind.Line or PadElementKind.Spot or PadElementKind.Cursor or PadElementKind.Land
+        bool Fixed(PadElement element) => element.Settled || element.Kind is PadElementKind.Ring or PadElementKind.Ground or PadElementKind.Line or PadElementKind.Spot or PadElementKind.Cursor or PadElementKind.Land
             || land is not null && PadPlate.Meet(land.Box, element.Box);
         var rest = Strips(elements.Where(element => !Fixed(element)));
         var plate = rest.FirstOrDefault(panel => IsPlate(panel) && rest.All(element => element.Hidden || ReferenceEquals(element, panel) || PadPicture.Holds(panel.Box, element.Box)));
@@ -113,23 +113,27 @@ internal sealed class PadGrowth
             for (var i = 0; i < names.Length; i++)
             {
                 var width = Wide(names[i]) + free;
-                all[all.IndexOf(names[i])] = names[i] with { Box = names[i].Box with { X = x, Width = width }, TextSize = size };
-                x += width + (i + 1 < names.Length ? names[i + 1].Box.X - names[i].Box.Right : 0);
+                var at = all.IndexOf(names[i]);
+                all[at] = names[i] with { Box = names[i].Box with { X = x, Width = width }, TextSize = size };
+                (names[i], x) = (all[at], x + width + (i + 1 < names.Length ? names[i + 1].Box.X - names[i].Box.Right : 0));
             }
+            // The lines between the names go with them.
+            if (all.RemoveAll(element => element.Strip == strip.Key && element.Role == PadPageFrame.Divider) > 0) all.AddRange(PadPageFrame.Dividers(strip.Key!, names));
         }
         return all;
     }
 
-    // What stands side by side with a gap scrolls apart.
+    // What stands side by side with a gap scrolls apart. The bar of a list belongs to it and takes nothing from the gap.
     private static List<List<PadElement>> Columns(IEnumerable<PadElement> elements)
     {
         var columns = new List<List<PadElement>>();
         var right = double.NegativeInfinity;
         foreach (var element in elements.OrderBy(element => element.Box.X))
         {
-            if (element.Box.X > right + Beside) columns.Add([]);
+            var bar = element.Kind == PadElementKind.Scroll && columns.Count > 0;
+            if (!bar && element.Box.X > right + Beside) columns.Add([]);
             columns[^1].Add(element);
-            right = Math.Max(right, element.Box.Right);
+            if (!bar) right = Math.Max(right, element.Box.Right);
         }
         return columns;
     }
@@ -190,8 +194,8 @@ internal sealed class PadGrowth
         if (foot.Length > 0) _out.AddRange(under.Select(element => Down(element.Now, y + height - (plate.Box.Bottom - Bottom(foot)) - under.Max(last => last.Now.Box.Bottom))));
     }
 
-    // Where the bar of a column stands that scrolls.
-    private static double Bar(List<PadElement> column, PadElement? plate) => column.FirstOrDefault(element => element.Kind == PadElementKind.Scroll)?.Box.X ?? (plate is null ? column.Max(element => element.Box.Right) + BarWidth : plate.Box.Right - 2 * BarWidth);
+    // Where the bar of a column stands that scrolls: in a panel between its frame and the text, else beside the column, but never in the margin the player keeps free.
+    private double Bar(List<PadElement> column, PadElement? plate) => column.FirstOrDefault(element => element.Kind == PadElementKind.Scroll)?.Box.X ?? (plate is null ? Math.Min(column.Max(element => element.Box.Right) + PadList.ScrollGap, PadPicture.Width - _type.Look.Side - BarWidth) : plate.Box.Right - 3 * BarWidth);
 
     private static PadElement Down(PadElement element, double by) => element with { Box = element.Box with { Y = element.Box.Y + by } };
 
@@ -209,6 +213,8 @@ internal sealed class PadGrowth
         var line = MoreText * _type.Look.Text + 14;
         if (held is null || !rows) bottom -= line;
         var said = new HashCode();
+        // In letters of another size a text begins anew.
+        said.Add(_type.Look);
         foreach (var (element, _) in laid) said.Add(element.Text);
         var (now, before) = (said.ToHashCode(), _parts.GetValueOrDefault(key));
         var (view, most) = (bottom - top, need - (bottom - top));
@@ -223,12 +229,16 @@ internal sealed class PadGrowth
         }
         _parts[key] = new(offset, most, view, held is not null && rows, now);
         _seen.Add(key);
-        foreach (var element in laid.SelectMany(element => Lines(Down(element.Now, top - from - offset))))
+        PadElement[] shown = [.. laid.SelectMany(element => Lines(Down(element.Now, top - from - offset)))];
+        bool Whole(PadBox box) => box.Y >= top - 1 && box.Bottom <= bottom + 1;
+        // The edge of a panel none of whose words is in sight would look like an empty field.
+        bool Empty(PadElement panel) { var held = shown.Where(element => !ReferenceEquals(element, panel) && PadPicture.Holds(panel.Box, element.Box)).ToArray(); return held.Length > 0 && !held.Any(element => Whole(element.Box)); }
+        foreach (var element in shown)
         {
             var box = element.Box;
-            if (box.Y >= top - 1 && box.Bottom <= bottom + 1) { _out.Add(element); continue; }
+            if (Whole(box)) { _out.Add(element); continue; }
             var seen = box with { Y = Math.Max(top, box.Y), Height = Math.Min(bottom, box.Bottom) - Math.Max(top, box.Y) };
-            if (IsPlate(element) && seen.Height > 0) _out.Add(element with { Box = seen });
+            if (IsPlate(element) && seen.Height > 0) { if (!Empty(element)) _out.Add(element with { Box = seen }); }
             else if (element.Kind == PadElementKind.Grid && seen.Height > 0) _out.Add(element with { Box = seen, WholeGrid = box });
             else
             {
@@ -272,8 +282,8 @@ internal sealed class PadGrowth
         foreach (var rows in elements.Where(element => element.List is not null).GroupBy(element => element.List).Where(list => list.Any(row => row.Hidden)))
         {
             PadElement[] all = [.. rows];
-            var (first, pitch) = (Top(all), all[1].Box.Y - all[0].Box.Y);
-            nodes.Add(new(null, all[0].Box with { Y = first, Height = Bottom(all) - first }, [.. all.Select((row, i) => row with { Hidden = false, Box = row.Box with { Y = first + i * pitch } }).Select(row => new Node(row, row.Box, []))]));
+            var (first, from) = (Top(all), all[0].Box.Y);
+            nodes.Add(new(null, PadBox.Around([.. all.Select(row => row.Box)]) with { Y = first, Height = Bottom(all) - first }, [.. all.Select(row => row with { Hidden = false, Box = row.Box with { Y = first + row.Box.Y - from } }).Select(row => new Node(row, row.Box, []))]));
             taken.UnionWith(all.Select(row => row.Id));
         }
         PadElement[] single = [.. elements.Where(element => element.Kind != PadElementKind.Scroll && !taken.Contains(element.Id))];
@@ -313,6 +323,8 @@ internal sealed class PadGrowth
             else
             {
                 var element = Grown(node.Element!, out var height);
+                // Plates of one list stay alike, as high as the fullest one needs.
+                if (element.Under.Length > 0) height = nodes.Where(other => other.Element is { Under.Length: > 0 } plate && plate.List == element.List).Max(other => PadPlateText.Grown(other.Element!, _type).Height);
                 // A text to read takes what room is left over it, so what stands below it moves only when it must.
                 bottom = element.Kind == PadElementKind.Reading ? Math.Max(y + height, box.Bottom) : y + Math.Max(height, box.Height);
                 laid.Add((element with { Box = box with { Y = y, Height = (element.Kind == PadElementKind.Reading ? y + height : bottom) - y } }, box));
@@ -327,10 +339,12 @@ internal sealed class PadGrowth
     private PadElement Grown(PadElement element, out double height)
     {
         height = element.Box.Height;
+        if (element.FitsPlace) return Sized([element], true, _type).First();
         if (element.TextSize == 0 || element.Strip is not null || element.Kind is not (PadElementKind.Label or PadElementKind.Entry or PadElementKind.Reading or PadElementKind.Title or PadElementKind.Panel))
-            return element with { TextSize = element.Strip is not null ? element.TextSize : element.TextSize * _type.Look.Text, Larger = _type.Look.Text };
-        var (size, heavy, plated) = (element.TextSize * _type.Look.Text, element.Heavy || element.Kind == PadElementKind.Entry, element.Kind is PadElementKind.Entry or PadElementKind.Panel);
-        var larger = element with { Larger = _type.Look.Text };
+            return element with { TextSize = element.Strip is not null ? element.TextSize : element.TextSize * _type.Look.Text, DetailSize = element.DetailSize * _type.Look.Text, Larger = _type.Look.Text };
+        var (size, heavy, plated) = (element.TextSize * _type.Look.Text, element.Heavy || element.Kind == PadElementKind.Entry || element.Role == PadThingPanel.Figure, element.Kind is PadElementKind.Entry or PadElementKind.Panel);
+        if (element.Under.Length > 0) { var (plate, high) = PadPlateText.Grown(element, _type); height = high; return plate; }
+        var larger = element with { DetailSize = element.DetailSize * _type.Look.Text, Larger = _type.Look.Text };
         var (left, right) = PadPicture.Room(larger, plated, _type.Family, _type.Measure);
         var width = right - left;
         double Longest(string text) => text.Split((char[])[' ', '\n']).Max(word => _type.Measure(word, size, heavy));

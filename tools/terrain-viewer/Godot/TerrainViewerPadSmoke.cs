@@ -14,7 +14,7 @@ public partial class ViewerToolsApp
     /// <summary>
     /// The stage "pad" (--hero, the main map): the gamepad interface with a simulated pad, whose button and stick events go the way of a real one. B leads back once out of each window the original draws and out of a choice of a target;
     /// the eight pages are gone through both ways, with the logbook and the quantity box in the pad's own picture; a talk is played by its own layer in both rule modes, with HD on and off. A sample layer is drawn on the canvas, hides the open window behind it, goes when a mouse or a key is in hand, leaves the window as it was, and comes back with its focus.
-    /// The window is <see cref="PadWholeWindowAsync"/>'s. Another scheme gets no canvas. ARC_PAD_CAPTURE=PREFIX (with a window) saves the canvas at 1920 x 1080 and 1280 x 800.
+    /// The window is <see cref="PadWholeWindowAsync"/>'s. Another scheme gets no canvas. ARC_PAD_CAPTURE=PREFIX (with a window) saves the canvas at 1920 x 1080 and 1280 x 800, and the logbook in a window of an odd size too; ARC_PAD_CAPTURE_ONLY=rest takes the rest and the fate points alone, in all three, and the stage ends red by its own word.
     /// </summary>
     private async Task RunPadStageAsync()
     {
@@ -56,6 +56,12 @@ public partial class ViewerToolsApp
             _gameSettings = settings with { Control = ControlChoice.Gamepad, PadPreferences = PadPreferences.Default }; ConfigureControllers();
             await Press(JoyButton.LeftStick);
             Require(PromptStripForSelfTest.Length == 0 && Drawn() && _pad.Layers.Top is PadWorldPage, $"the world has its layer: '{PromptStripForSelfTest}'");
+            // Pictures alone are quick and check nothing, so the stage never passes by them.
+            if (System.Environment.GetEnvironmentVariable("ARC_PAD_CAPTURE_ONLY") is { Length: > 0 } alone && System.Environment.GetEnvironmentVariable("ARC_PAD_CAPTURE") is { Length: > 0 } quick)
+            {
+                await PadCapturesAsync(quick, Frames, Press, Mouse, Shift, Require);
+                Require(false, $"the pictures of '{alone}' are saved, and nothing was checked");
+            }
             await PadSticksAsync(Require, Frames, Press, async seconds => { for (var i = 0; i < seconds / .2; i++) { clock += .2; await Frames(1); } });
             var seen = await PadWindowsAsync(Require, Frames, Press);
             await PadTalkAsync(Require, Frames, Press, Mouse, Shift, Drawn);
@@ -284,7 +290,8 @@ public partial class ViewerToolsApp
         _gameSettings = settings; ConfigureControllers();
         try
         {
-            foreach (var size in new[] { new Vector2I(1920, 1080), new Vector2I(1280, 800) })
+            var odd = new Vector2I(1987, 1118);
+            foreach (var size in new[] { new Vector2I(1920, 1080), new Vector2I(1280, 800), odd })
             {
                 await HdScreenAsync(panel, frames, require, size, HdScreen.Full);
                 var name = $"{size.X}x{size.Y}";
@@ -299,6 +306,8 @@ public partial class ViewerToolsApp
                     var path = System.IO.Path.GetFullPath($"{prefix}-{name}-{part}.png");
                     require(image.SavePng(path) == Error.Ok, "saved " + path);
                 }
+                if (System.Environment.GetEnvironmentVariable("ARC_PAD_CAPTURE_ONLY") == "rest") { await PadRestFateCapturesAsync(require, frames, press, mouse, Save); continue; }
+                if (size == odd) { await PadLogbookCapturesAsync(require, frames, press, mouse, Save); continue; }
                 foreach (var (part, pages) in new (string, PadSamplePage[])[] { ("list", [PadSamplePage.List([.. PadThings(require)])]), ("question", [PadSamplePage.List(), PadSamplePage.Question()]), ("world", [PadSamplePage.OverWorld()]) })
                 {
                     foreach (var page in pages) _pad.Layers.Open(page);

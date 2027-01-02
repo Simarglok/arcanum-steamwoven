@@ -19,7 +19,7 @@ Every file is asked for with a version in its address (`versioned` in `index.htm
 - **The pictures of the game** (frames, figures, portraits) are never in git. The command copies those that `sources.json` names from the image archive of the main checkout into the ignored `local/pad-prototype/art/` of its own
   checkout; `./arcanum tidy` takes them away again. Without them the page draws a simple scene of our own and says so above the list. `index.html?plain` shows that scene on purpose.
 - **Plates, frames and signs** are the files of the [kit](look.md) in `assets/pad-kit`, laid as the game lays them; the font is that of `assets/fonts`. Parts that are tried here before the kit has them (the red tubes of the experience, the
-  round lamps of the points and their brass rod, the gold and the blue lamp) lie in `library/proposed/`, drawn by `library/lamps.py` and, for the sheet of the character, `library/instruments.py`; the kit takes them over with [#7084](https://github.com/Simarglok/arcanum-steamwoven/issues/7084).
+  round lamps of the points and their brass rod, the gold and the blue lamp) lie in `library/proposed/`, drawn by `library/lamps.py`; the kit takes them over with [#7084](https://github.com/Simarglok/arcanum-steamwoven/issues/7084).
 - **A choice is one line**, for example `#wood.full.21.6c.25.1a.33.35.36.38`: theme, motion, then a style for each element in the order of the list. It stands in the address and at the foot of the list. A line of another scene begins with its name:
   `#menu:glass.calm.2.4`, and may end with the size of the text and the small screen, `/150/800`, and with a situation, `@town`. Lines of the rounds before this page mean the same as then, so a style keeps its number for good (one exception: since round 4 a bare 37 is 37b).
 
@@ -51,7 +51,8 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 | `things.js` | Some forty things with their cells, prices and numbers (made up), `PP.Bag` (10 x 12 cells), `PP.walk` (the way of the focus from thing to thing, the game's `PadWalk`), and the pictures `things/...` and `world/...` that several scenes show |
 | `bag.js` | `cells`, `details` (the panel of a thing with the comparison), `thingRow`, `slot`, `sums` (gold, ammunition, charges and fuel as signs with numbers), `carried` (the sums with the load and the speed), and the boxes over a page: `PP.more`, `PP.ask`, `PP.amount`, drawn by `ui.boxes(s)`, handled by `PP.boxes` |
 | `exchange.js` | `PP.exchange`: the screen on which things change hands. Trade and search are it with other words |
-| `sheet.js` | For pages of words and numbers: `facts` (a name and its value in a row), `becomes` (now and then), `steps` (a skill, craft or college as bars), `story` (the panel of what is open, with words that fit), `heading`, `paper`, `image`; the sixteen colleges, the eight crafts and their signs; `PP.put` with `ui.putBox(s)` and `PP.putting` (a spell or a skill on one of the ten buttons, as the bag has it for things); the pictures `signs/...`, `drawings/...`, `faces/...` |
+| `sheet.js` | For pages of words and numbers: `facts` (a name and its value in a row), `becomes` (now and then), `steps` (a skill, craft or college as bars), `story` (the panel of what is open, with words that fit), `heading`, `image`; the sixteen colleges, the eight crafts and their signs; `PP.put` with `ui.putBox(s)` and `PP.putting` (a spell or a skill on one of the ten buttons, as the bag has it for things); the pictures `signs/...`, `drawings/...`, `faces/...` |
+| `paper.js` | Paper of the kit: `ui.paper` (a loose sheet), `ui.journal` (one page of a journal, gives back where its words may stand), `ui.turned` (an open book or a pile of sheets whose pages turn over), `PP.turn` (a press turns one), and the numbers of all of it in `PP.book`. Words on it have the role `ink` |
 | `world.js` | The world behind a page (`ui.ground`, the picture alone; the play screen's piece of it with its people is `PP.ground`), the people and things that stand in it (`figure`, drawn by us) and words with an edge, for a map (`inked`) on a soft shade of its ground (`shade`) |
 | `typing.js` | The keyboard of the pad: `PP.type` opens it, `ui.typing(s)` draws it, `PP.typed` and `PP.typedHeld` are its hands |
 | `ground.js` | `PP.ground`: the piece of the world with the hero, the chest, the trader, the body and papers, drawn for the play screen and behind the window of search |
@@ -87,9 +88,9 @@ Every scene opens with what the owner chose on 2027-01-02 ([#7071](https://githu
 | `fate` | The kinds | 1: twelve lines | 2: twelve plates with a round lamp, green when it waits |
 | | The points | 3: a number | 4: a lamp for each, dark when it is given to what waits |
 | `logbook` | The rows | 1: one line | 2: two lines with the day; here A reads the entries of every part large |
-| | The open entry | 3: on the plate | 4: on paper |
+| | The open entry | 3: on the plate | 4: on a page of a journal |
 | `reading` | The sheet | 1: one that scrolls | 2: two pages that turn |
-| | The ground | 3: the plate | 4: paper |
+| | The ground | 3: the plate | 4: paper, each kind of writing in its own build |
 | `map` | The page | 1: the list beside the map | 2: the map over the whole page, the cross goes from mark to mark, LS shows all of it |
 | | Names | 3: on plates | 4: written on the map |
 | `talk` | The line | 1: over the head of who speaks | 2: on one band with the answers |
@@ -117,7 +118,7 @@ Not in the game today and only tried here: dividing a pile inside the bag, and e
 
 ### Round 8: a paper, what is used up, the body ([#7114](https://github.com/Simarglok/arcanum-steamwoven/issues/7114))
 
-The owner's remarks of 2027-01-02. In every variant of the scenes, not in the game yet.
+The owner's remarks of 2027-01-02. In every variant of the scenes. In the game: on the play screen and in the turn the paper on the ground, View held, the paper just received and [the active spells](../../input/controller-schemes.md#the-active-spells-arc-gpad-7119) ([#7119](https://github.com/Simarglok/arcanum-steamwoven/issues/7119)), and the bag, trade and searching ([#7033](https://github.com/Simarglok/arcanum-steamwoven/issues/7033)); the rest not yet.
 
 - **A held on a paper reads it**, wherever it lies: on the ground (`play`), among the names (`nearby`), in a chest, on a body or in a pocket (`search`). A let go takes it. It is taken by the rules of the game first; when that is refused nothing opens and the reason is told. B closes the sheet and leads back to where the paper was, with the state and the focus of that page (`run.read(thing, say)` and `run.resume`). In the bag A reads at the press, as today. In trade nothing is read.
 - **More is on View held**, on everything in the focus and in all these scenes. On the play screen X, Y, RB and RT are slots, LT, LB and both pressed sticks have their work, and a held B would drop the target first; View held is the only hold that is free in all of them. So View opens the bag, or closes it, when it is let go, as long as something is in the focus. X stays More in the lists, and A held stays More on the play screen for what is no paper.
@@ -141,11 +142,11 @@ The looks of the same day, after the owner had chosen ([words](https://github.co
 
 #### The active spells
 
-Owner, 2027-01-02: the places for spells that are kept up have to be seen in play, at least those that are open and those in use, for they cost fatigue all the time; one must reach them fast, to read and to end them. In `play` and in the fight, from the same code; not in the game yet, whose HUD writes "Kept up: ..." at the right above.
+Owner, 2027-01-02: the places for spells that are kept up have to be seen in play, at least those that are open and those in use, for they cost fatigue all the time; one must reach them fast, to read and to end them. In `play` and in the fight, from the same code; in the game since [#7119](https://github.com/Simarglok/arcanum-steamwoven/issues/7119).
 
 - **The row** stands right above Health and Fatigue and is as wide as they are. It has as many places as the hero's intelligence opens, one for each 4 and five at most; closed ones stand only on the tab Spells. A used one shows the picture of its spell with its rank, an open one is a hollow. What all cost in a minute stands beside the number of the fatigue, in the fight inside its plate, as the points stand beside it there. Gold and the companions stand higher by the row.
 - **No noise.** Open places follow the option Empty Slots: Briefly (3 s and half a second of fading, as the game's slots: after the play screen comes back and after a spell ended), Always, Never. A used place is always seen, and the open ones come back with the layer. Who knows no spell that can be kept up has no row. The ten slots of the prototype do not follow the option.
-- **The warning.** When the fatigue left lasts less than 30 s, the frames and the cost pulse slowly in orange. With Calm and Off they are orange and still, and "fatigue for 20 s" stands beside the row.
+- **The warning.** When the fatigue left lasts less than 30 s, the frames and the cost turn orange and the frames pulse slowly; the words stay bright, at least 4.5:1 at every moment. With Calm and Off the frames are still, and "fatigue for 20 s" stands beside the row.
 - **The cross down** pressed is Companions, now when it is let go; held for 0.45 s it leads to the active spells, and the world waits as Pad Pause says. A scene names in `cross` the directions that have a hold. In the world nothing else lies on that hold. On the hero's turn the game has Aim lower on the press; it gets the same release, so the hold is free there too (`PadTurnPage.PartDown`, `PadWorldPage.Companions`: `HeldId` with `AtRelease`). On the turn of another one it leads nowhere.
 - **In the layer** left and right go from spell to spell. The plate beside the row says what the spell does, what it costs, what all cost together and how long the fatigue lasts; it stands at the right, so that gold and the companions stay in sight. A held for a second ends the spell, X held for a second ends all, B leads back; after the last one the layer closes. Ending costs no points of a turn. The prompt "Hold: active spells" stands beside the row, not among the prompts, where the fight has no room; it is there while a spell is active.
 - **The mouse**: a click on a place opens the layer with that spell in the focus; a click on a prompt there does what its hold does.
@@ -200,9 +201,51 @@ What the tab Numbers told, and where it stands now:
 
 **What the game must do for a companion and a new character.** The same tabs. Of a companion they are to look at: no lamps, no A to learn, no X; A builds nothing and casts nothing, his own spells and sheets are only told, and the head shows his name. For a new character they are to learn only: the lamps, A to learn and X to take back; nothing is cast, built or put on a button, the active spells and the found sheets are left out, and what is not kept is asked about when the editor is left. Neither has LB and RB, as today.
 
+### Round 10: paper and a page that turns over ([#7118](https://github.com/Simarglok/arcanum-steamwoven/issues/7118))
+
+The owner's remarks of 2027-01-02: the paper was too weak, its edges should be those of a journal, and a page should turn over and not slide. Not in the game yet.
+
+- **Paper.** One rough rag paper with a matte grain and fibres and no lines of its own, warm for brass and wood, cooler and darker for dark glass. The entry of the logbook (4) is the right page of a journal, with the spine at its left, the stack of page edges at its right and a narrow rim of the cloth cover. The drawing of a schematic and an entry that is read large lie on a loose sheet with cut edges.
+- **Every kind of writing keeps the build it has in the original** (the owner, 2027-01-02: notes and newspapers are no books). The row Situation of `reading` shows them; each thing that is read from elsewhere opens as what it is. The kinds are those of `WrittenSubtype`, a schematic goes to the schematics. Only the book has the two ways of the sheet, one page that scrolls (1) and two that turn (2).
+
+| Kind | Art | Its build here |
+| --- | --- | --- |
+| Book | 477 | Open, two pages, spine, stacks of page edges, cloth cover |
+| Note | 489 | One narrow upright sheet with uneven edges |
+| Newspaper | 487 | One wide sheet with the fold at its foot and three sheets inside; double rules, two boxes, the name, the line with the price; the headline over the first two columns, the news one under the other down four. Larger letters make three or two columns |
+| Old newspaper | 817 | The same, older: the upper edge torn, brown clouds and a tide line, light enough for the ink |
+| Telegram | 491 | A narrow sheet with two folds; its head with two frames, a round mark of our own, the office and a rule. In the original the name lies over the mark; here it stands under it, or the ink would not reach 7 to 1 |
+| Picture | its own | The picture as large as it goes, on nothing of ours |
+| Plaque | 633 | Dark stone in both themes, a carved border at both sides, light letters, no paper |
+
+- **Every kind has the letters it has in the original**, in free fonts ([which and why](writing-fonts.md); the owner, 2027-01-02, who accepted the paper, the kinds and the turning page at the same time).
+- **Loose sheets with more than one page** lie on each other. The upper one is taken at its lower right corner, which bends, drawn off to the right and put under the others, in 600 ms; back the same way. A plaque has nothing under it, so its words fade over in 120 ms.
+- **The ink** keeps at least 7 to 1 to the paper wherever words stand; `leaves` measures it in both themes, on both screens and at 100 and 150 %.
+- **The stacks** at both sides of the book grow and shrink with the place in it; what they leave free shows the cover. In the logbook the place is that of the part.
+- **The turning page** (`reading` 2.4). It lifts at its outer edge, bends, goes over the spine and comes down in 600 ms. Its back shows the next text, and its shade runs over the page below. The state of the page changes at the press. A second press lets the page in the air fall in at most 170 ms and turns the next one at once; the other direction brings the same page back from where it is. Calm: the new pages fade in over 120 ms, nothing bends. Off: at once. Two pages on the plate (2.3) slide as before.
+- **Close** stands under the paper, not on it.
+
+**How it goes into the game.** The places inside each kind are in `scenes/reading/kinds.js`, the outlines and the movement in `library/paper.js`.
+
+| Piece | In Godot |
+| --- | --- |
+| `paper`, `book.cloth` | Tiles, laid like bricks as `page` and `ground` are (`PadPartPieces`) |
+| `book.stack.left`, `book.stack.right` | Tiles of 46 x 900 units in a box as wide as the stack is thick and never higher than 900, so only one row of them is laid |
+| `book.light.left`, `book.light.right` | Light and shade of a page that lies open, stretched to the page (`fit`), over the paper and under the words |
+| `book.rim`, `paper.cut`, `book.band` | The round edge of the cover and its shadow, the cut edges of a loose sheet and its shadow (both `nine`), the head band of the spine (`fixed`) |
+| `paper.old` | The marks of the years, stretched over the old newspaper under its words |
+| `stone`, `stone.rim`, `stone.band` | The plaque: a tile, its edge with a groove (`nine`), the carved border (`fit`, 64 units wide) |
+
+- A page with its words is drawn once into a `SubViewport` of its own size (the prototype: `ui.pictured`). Six are kept ready: the open pair and its two neighbours. Each is drawn anew only when the text, its size, the theme or the screen changes.
+- The turning page is a `Polygon2D` or an `ArrayMesh` of about a hundred upright strips, 8 units each, over the two textures front and back. `PP.bent` gives x and height of each edge from one number, how far the page is over; the height makes a strip larger by `away / (away - z)` round the middle of the page. The slope of the strip chooses front or back and its light, as a vertex colour. No 3D scene and no physics are needed.
+- The strips are drawn from the spine outwards. With two pages in the air the first one lies above at the right of the spine, the second one at the left, so both halves are clipped and drawn in opposite order.
+- A loose sheet is a `Polygon2D` whose outline is made from numbers (`outline`: the same seed gives the same edge), textured with the tile `paper`; folds and the round foot are gradients over it, rules, frames and columns are lines. Its bent corner is a cut of two corners and a triangle over them.
+- The model of the page owns the turns (`PP.turn`: page, start, duration, from, to), the screen only draws them. Buttons never wait for one.
+- Needed beside the kit: the role `ink` as an ink of both themes (`themes/<theme>/theme.json`); the kit has none yet.
+
 ### Round 11: the signs of the skills, the dial and the ruler ([#7116](https://github.com/Simarglok/arcanum-steamwoven/issues/7116))
 
-These parts lie in the kit already (`assets/pad-kit`, drawn by [`tools/pad_kit/instruments.py`](../../../tools/pad_kit/instruments.py)); the game does not show them before the owner has chosen the look.
+These parts lie in the kit already (`assets/pad-kit`, drawn by [`tools/pad_kit/instruments.py`](../../../tools/pad_kit/instruments.py)); the game shows them on the page Character since [#7034](https://github.com/Simarglok/arcanum-steamwoven/issues/7034), with the heart, the cross and the glass tube of `tools/pad_kit/jewels.py`.
 
 - **Sixteen signs in one hand**, `skill.<name>`: a thing of metal, wood or cloth on a dark ground in a thin ring of brass, as round as the signs of crafts and colleges. What the game has a picture for shows the same thing: cross, padlock, hand with a coin, hammer and spanner, mask, jaws of a trap. Spot Trap has a magnifying glass, so it is not taken for Disarm Traps. One list, `HeroSheet.skillSigns`, serves the rows, the panel, the plates of the buttons and the slots on them; a name `kit/<part>` in `ui.image` is a part of the theme. The signs need no soft edge.
 - **The four groups**, `group.<name>`: raised brass of one weight and one size. The gear has nine teeth, one of them upright, and a round hole, as the gear of the aptitude.
@@ -223,8 +266,8 @@ The values in the scenes are made up; each is of a kind that the game has alread
 | Chance to win a stake | `StakeChance`, asked by G `Pad/ViewerPadTrade.cs`; hidden under the Original rules |
 | "He", "his" | The sex of the person (stat 26, as `AreaNpcSheet` reads it). Without one the name stands there: "Purse of NAME" |
 | Room, "it joins", too heavy | `AreaExchangeForecast` |
-| Lines of a thing and of the worn one | `AreaItemWindowLines.Build`. The **change** (style 6) is **new**: the game has the numbers in `AreaItemWindowInput`, the difference is not computed anywhere yet. For damage the scene takes the middle of the range |
-| Gold, ammunition, weight, load, speed, damage and armour | `PadThingPanel.Carried`: `QueryHeroCarry`, `SessionDollRatings` |
+| Lines of a thing and of the worn one | `AreaItemWindowLines.Build`. The **change** (style 6) is **new**: the game has the numbers in `AreaItemWindowInput`, the difference is in `AreaItemFigures` and `PadThingPanel`. For damage the scene takes the middle of the range |
+| Gold, ammunition, weight, load, speed, damage and armour | `PadSums`: `QueryHeroCarry`, `SessionDollRatings` |
 | Level, reaction, "Dead", "Unlocked" at a target | `AreaHoverWindow` |
 | Health, fatigue, companions, fate, time, the way to the next level, count and cost at a slot | `PadHudFacts`, `PadSlots.Of` |
 | Alignment and aptitude of the dial and the scale | The sheet's own values, `PadCharacterSheet` (P `Pad/PadCharacterSheet.cs`); their pictures are **new** there |
@@ -242,9 +285,9 @@ The values in the scenes are made up; each is of a kind that the game has alread
 | Health and fatigue while the rest passes | `PadHudFacts`; **new** on this page. They heal by `LifeRules.RestHeal`, twice in a bed |
 | Fate points, "waits", "at once", "needs a fate point" | `FateState`, `FateRules` (M `Character/FateRules.cs`), `PadFatePage`. Points given to what waits are **new**: the number of the armed kinds |
 | Date, state, colour and line of an entry | `AreaLogbookEntry`, `AreaLogbook`, `PadLogbookPage`. Hiding and reading large are **new** |
-| Pages of a text | P `Pad/PadReadingPage.cs`; two pages at once are **new** |
+| Pages of a text | P `Pad/PadReadingPage.cs`; two pages at once and turning them over are **new** |
 | Places, notes, points and the hours of a way | P `Pad/PadLandMapPage.cs`, `Pad/PadTownMapPage.cs`, `Pad/PadMapNotes.cs`: 30 points on the land, 6 in a town, 49 letters in a note. The hours **to a place before it is chosen**, the whole map at once and the cross from mark to mark are **new** |
-| The speaker's line and the answers | P `Pad/PadTalkPage.cs`. The speaker's name is **new** there; what an answer leads to ("his goods", "ends the talk") and which was asked already are **new** |
+| The speaker's line and the answers | P `Pad/PadTalkPage.cs`. The speaker's name, what an answer leads to and which was asked already are there since ARC-GPAD-7032, the last two with the option Answers |
 | Names, steps, filters | P `Pad/PadNamesPage.cs`; the groups are **new** |
 | Lines of the menu of a target, chances, reasons | P `Pad/PadTargetMenu.cs`, `Pad/PadTargetWords.cs`. Leaving out what cannot be done is **new** |
 | The lines of the menu, the options and their values | `AreaMainMenu`, `AreaGameOptions`. The line Module, which the game shows without a choice, is left out. On the pad their own pages are **new**: the game shows the original's windows there. So is what an option does, in words |
@@ -314,7 +357,7 @@ When the line of a scene gets longer or shorter, the scene names the elements it
 
 ```sh
 node tools/pad_prototype/check.mjs                                                   # all, about ten seconds
-node tools/pad_prototype/check.mjs --only styles                                     # kit, library, styles, first, plates, pages, things, sheets, ways, choice, hands, frames, papers, chosen, active, lines, level or seats
+node tools/pad_prototype/check.mjs --only styles                                     # kit, library, styles, first, plates, pages, things, sheets, ways, choice, hands, frames, papers, chosen, active, lines, level, seats or leaves
 node tools/pad_prototype/check.mjs --only styles,pages --scene rest,fate            # the same of some scenes alone
 node tools/pad_prototype/check.mjs --art --pictures FOLDER --at 7400 '#menu:wood.full.1.3'    # pictures of choices at moments; never into git
 node tools/pad_prototype/check.mjs --pace                                            # frames a second, by hand on a quiet machine
@@ -340,5 +383,6 @@ They need Node 22 or later and Chrome or Edge, no package, and draw with the sim
 | `lines` | At five sizes of the window (1280, 1733, 1920, 1987 and 2560 wide), density 1 and 2, a pixel of the picture is a whole number of the screen's. At six widths of the picture every frame of a kind in the character, the bag, trade and resting has lines of one thickness, and of one strength within 5 %, on all its sides; sides that another frame covers or nearly touches are left out |
 | `level` | The bag, trade, searching and a pocket at 100, 125 and 150 % and on both screens: panels, lists, cells and the fields under the feet have one lower edge, and the spaces under the feet are equal |
 | `papers` | A held takes and reads in `play`, `nearby` and `search`, B leads back with the focus and the choice kept, a refusal opens nothing, View held is More in all of them; A or View held does nothing when the focus moves meanwhile; the sheet has the name of the thing; the situation in play is the same after reading and after the bag; the plate of a paper just received covers nothing in 800 pictures and goes by itself; what is used up wants A held; every place of the page is reached from every other |
+| `leaves` | Ink on paper has 7 to 1 wherever words stand; each of the seven kinds has its own build and its own letters in both themes, on both screens and in three sizes, only the book has a spine, and no word leaves its sheet; the turns of a book and of loose sheets: on, back, a second press and a change of the direction in the air, no flat flap and no page through the book, 600 ms in Full, 120 in Calm, none in Off; on a Mac a picture of the turn takes at most 4 ms |
 
 Not held by them: how the motion feels, and a real pad. That is what the page is for.

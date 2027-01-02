@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Arcanum.Data.Area;
+using Arcanum.Data.Written;
 using Arcanum.Input;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Steamwoven;
@@ -297,6 +298,21 @@ public partial class ViewerToolsApp
             await Press(JoyButton.A);
             for (var i = 0; i < 400 && AreaInventoryTargetOf(lying) is not null; i++) AreaSmokeFrame();
             Require(AreaInventoryTargetOf(lying) is null, "A took the thing: " + _inventoryStatus);
+            SyncAreaInventory(); PublishWorldSelection(); await Frames(2);
+
+            // A letter on the ground: A held takes and reads it, and its plate says so.
+            var letter = await PadGiveWrittenAsync(WrittenSubtype.Note, Require, Frames);
+            Require(inventory.GridMoveItem(session, letter, _areaKitGridMove) is { } letterFacts
+                && session.DropHeroItem(session.Version, letter, letterFacts, inventory.ItemScripts(session), ItemTriggersNow()) is { Disposition: GameSessionDisposition.Changed, DeclinedBy: null }, "the hero drops the letter");
+            SyncAreaInventory(); PublishWorldSelection();
+            Require(await Choose(_groundOnly.SingleOrDefault(pair => pair.Value.Entity == letter).Key), "the letter on the ground is named by the pad");
+            Require(Texts().Contains("Take, hold: Read") && Texts().Any(text => text.EndsWith(PadTargetPlate.TakeAndRead, StringComparison.Ordinal)), "the prompt and the plate tell of both: " + string.Join(" | ", Texts()));
+            if (!string.IsNullOrEmpty(capture)) { await Frames(20); await Picture("paper"); }
+            await Send(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true, Device = pad }); await Frames(40); await Send(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = false, Device = pad });
+            for (long until = 0; !ReadingOpen && SmokeWaiting(ref until);) { AreaSmokeFrame(); await Frames(1); }
+            Require(ReadingOpen && !session.QueryPlacedItems().Any(placed => placed.Entity == letter), "A held took the letter and reads it: " + _inventoryStatus);
+            await Press(JoyButton.B); await Frames(4);
+            Require(!ReadingOpen && _pad.Layers.Top is PadWorldPage && !_pad.Layers.Top.Elements().Any(element => element.Id == "given"), "after it comes the world, without a plate for what he took himself: " + _pad.Layers.Top.Layer.Id);
             SyncAreaInventory(); PublishWorldSelection(); await Frames(2);
             Require(world.Target?.Key != lying, "what was taken is no target any more");
             Settle();

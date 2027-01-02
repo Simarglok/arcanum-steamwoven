@@ -31,18 +31,19 @@ public sealed class PadTradePage(IPadTradePort trade, PadPageFrame frame, bool s
 {
     public const string Start = "start", Price = "price", Said = "said", Ask = "ask trade";
 
-    private const double PriceSize = 28, PriceHeight = 38, SaidHeight = 150;
+    private const double PriceSize = 28;
 
     private static PadLayer LayerOf(bool shop) => new(shop ? PadPages.Shop : PadPages.Of(InterfaceMode.Barter),
         [
             PadLayer.Row(Main, "Buy", ControllerButtons.A), PadLayer.Row(More, "More", ControllerButtons.X), .. shop ? [PadLayer.Row(Start, "Start the game", ControllerButtons.Y)] : Array.Empty<PromptEntry>(),
-            PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B), PadLayer.Row(Theirs, "Their side", PromptTrigger.Left), PadLayer.Row(Mine, "Your side", PromptTrigger.Right),
+            PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B), PadLayer.Row(Theirs, "Their side", PromptTrigger.Left), PadLayer.Row(Mine, "Your side", PromptTrigger.Right), HeldMore,
         ])
     {
         CoversWorld = true, StopsWorld = true, MenuActs = !shop, Unnamed = [Theirs, Mine],
     };
 
     protected override bool WearsOnEmptyPlace => true;
+    protected override bool ReadsPapers => false;
 
     protected override string MoveWord(bool mine) => mine ? "Sell" : "Buy";
 
@@ -93,9 +94,15 @@ public sealed class PadTradePage(IPadTradePort trade, PadPageFrame frame, bool s
 
     protected override IEnumerable<PadElement> Terms(AreaInventoryView view, string item, bool mine, PadBox room)
     {
-        var (x, width, top) = (room.X + 24, room.Width - 48, room.Bottom - SaidHeight);
-        yield return new(Price, PadElementKind.Label, new(x, top - PriceHeight, width, PriceHeight), PriceOf(item, mine), PriceSize) { Marked = true };
-        yield return new(Said, PadElementKind.Reading, new(x, top, width, SaidHeight - 6), trade.Words, Text);
+        var (price, words, top) = (PriceOf(item, mine), trade.Words, room.Bottom);
+        if (words.Length > 0)
+        {
+            var high = PadPicture.TextHeight(words, room.Width, Text, false, trade.Measure) + 8;
+            top -= high;
+            yield return new(Said, PadElementKind.Reading, new(room.X, top, room.Width, high), words, Text) { Ink = PadPicture.Dim };
+        }
+        var tall = PadPicture.TextHeight(price, room.Width, PriceSize, true, trade.Measure) + 10;
+        yield return new(Price, PadElementKind.Label, new(room.X, top - tall, room.Width, tall), price, PriceSize) { Strong = true };
     }
 
     private string PriceOf(string item, bool mine)

@@ -28,8 +28,8 @@ public sealed class PadBagMovePage(IPadBagPort bag, AreaGridItem thing, string n
         if (Now(out var other) is not { } now) { layers.Close(Layer.Id); return []; }
         return
         [
-            new(Room, PadElementKind.Label, PadBagPage.ButtonRow, other is null ? "It fits here" : "In the way: " + (bag.Describe(other.Entity, focused: false)?.Name ?? other.Name), 24) { Centred = true, Grey = other is not null },
-            new(InHand, PadElementKind.Thing, PadBagPage.BoxOf(now with { Slot = _slot })) { TakesFocus = true, Picture = thing.Entity, Text = Count(now), TextSize = PadBagPage.Small, Grey = other is not null },
+            new(Room, PadElementKind.Label, PadBagPage.FootLine, other is null ? "It fits here" : "In the way: " + (bag.Describe(other.Entity, focused: false)?.Name ?? other.Name), 24) { OnPlate = true, Strong = true, Ink = other is null ? null : PadPicture.Red },
+            new(InHand, PadElementKind.Thing, PadBagPage.BoxOf(now with { Slot = _slot })) { TakesFocus = true, Role = InHand, Picture = thing.Entity, Text = Count(now), TextSize = PadBagPage.Small, Grey = other is not null },
         ];
     }
 

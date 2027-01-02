@@ -122,16 +122,16 @@ public sealed class PadSpellsPage(IPadSpellsPort spells, PadPageFrame frame, Fun
             .Select(element => element.Kind == PadElementKind.Entry ? element with { Right = first, Marked = element.Id == college && element.Id != now } : element));
         elements.AddRange(_book.Elements([.. book.Spells.Select(row => new PadListRow(Spell + row.Spell, row.Name)
         {
-            Picture = spells.Picture(row.Spell), Grey = row.State != AreaSpellState.Known,
+            Picture = spells.Picture(row.Spell), Square = true, Grey = row.State != AreaSpellState.Known,
             Detail = row.State != AreaSpellState.Known ? "not learned" : string.Join(" · ", new[] { kept.Any(run => run.Spell == row.Spell) ? "kept up" : null, row.Cost is { } cost ? $"{cost} fatigue" : null }.OfType<string>()),
         })]).Select(element => element with { Left = college, Marked = false, Up = element.Id == first ? first : null }));
         elements.Add(Heading("kept head", LowerTop, $"Kept up now: {kept.Count} of {spells.Places}", string.Empty));
-        elements.AddRange(_kept.Elements([.. kept.Select(run => new PadListRow(Kept + run.Run, run.Name) { Picture = run.Picture, Grey = run.Ending, Detail = run.Ending ? "ending" : string.Empty })])
+        elements.AddRange(_kept.Elements([.. kept.Select(run => new PadListRow(Kept + run.Run, run.Name) { Picture = run.Picture, Square = true, Grey = run.Ending, Detail = run.Ending ? "ending" : string.Empty })])
             .Select(element => element with { Left = college, Marked = false, Down = element.Id == lastKept ? firstHeld ?? last : null }));
         if (thing is not null)
         {
             elements.Add(Heading("held head", LowerTop + Head + _shares.Kept * Pitch, thing.Name, thing.Charges));
-            elements.AddRange(_held.Elements([.. thing.Spells.Select(row => new PadListRow(Held + row.Slot, row.Name) { Picture = row.Picture, Grey = !row.Activates, Detail = row.Activates ? string.Empty : "acts by itself" })])
+            elements.AddRange(_held.Elements([.. thing.Spells.Select(row => new PadListRow(Held + row.Slot, row.Name) { Picture = row.Picture, Square = true, Grey = !row.Activates, Detail = row.Activates ? string.Empty : "acts by itself" })])
                 .Select(element => element with { Left = college, Marked = false, Up = element.Id == firstHeld ? lastKept : null, Down = element.Id == last ? last : null }));
         }
         elements.Add(new("panel", PadElementKind.Panel, Panel));

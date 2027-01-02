@@ -23,6 +23,11 @@ public sealed class PadWorldPageTests
         public PadTargetWord Word { get; set; } = new("Talk", true);
         public bool HasOthers { get; set; }
         public bool HeroWalks { get; set; }
+        public bool Paper { get; set; }
+        public void WillRead() => Done.Add("will read");
+        public bool Holds { get; set; } = true;
+        public string? Given { get; set; }
+        public void ReadGiven() { Done.Add("read " + Given); Given = null; }
         public bool HasNear { get; set; }
         public bool NamesStand { get; set; }
         public Action? Names { get; set; }
@@ -107,6 +112,85 @@ public sealed class PadWorldPageTests
             if (asked) { port.Focus(PadTargetOrder.Attack); pad.Press(ControllerButtons.A); pad.Wait(.5); }
             return new(name, pad, () => string.Join(", ", port.Done), () => { });
         }
+    }
+
+    private static (Port Port, PadDriver Pad) WithPages()
+    {
+        var port = new Port();
+        port.Page = new PadWorldPage(port, port, new PadGait(), () => PadGaitChoice.Tilt);
+        port.Stack = new PadStack(PadOriginalPage.Pages(() => { }, null, port.Page)) { Menu = () => port.Done.Add("game menu"), OpenPages = () => port.Done.Add("pages") };
+        return (port, new PadDriver(port.Stack).Wait(.1));
+    }
+
+    [TestMethod]
+    public void A_held_on_a_paper_takes_and_reads_it_and_let_go_takes_it()
+    {
+        var (port, pad) = WithPages();
+        (port.Paper, port.Word) = (true, new("Take", true));
+        StringAssert.StartsWith(pad.Prompts, "A Take, B Drop target, View");
+        Assert.AreEqual("Take, hold: Read|Drop target|Hold: More", string.Join('|', PadPicture.Pills(pad.Stack.Prompts(GlyphFamily.Xbox), port.Measure).Select(pill => pill.Words)));
+        Assert.AreEqual(PadTargetPlate.TakeAndRead, port.Page!.Elements().Single(element => element.Id == "hold").Text, "its plate tells it too");
+        pad.Press(ControllerButtons.A);
+        Held(pad.Wait(.3));
+        CollectionAssert.AreEqual(new[] { "press", "will read", "press" }, port.Done);
+        Assert.IsFalse(port.MenuOpen);
+        pad.Hold(ControllerButtons.View, .6);
+        Assert.IsTrue(port.MenuOpen, "its menu is on View held");
+        // With Hold: Toggle there is no such hold, and the plate promises none.
+        port.Holds = false;
+        pad.Stack.Close(port.Page.Menu.Layer.Id);
+        Assert.IsTrue(port.Page.Elements().Any(element => element.Id == "name") && !port.Page.Elements().Any(element => element.Id == "hold"));
+        // One that cannot be taken is not read either.
+        (port, pad) = WithPages();
+        (port.Paper, port.Word) = (true, new("too far", false));
+        Held(pad);
+        Assert.IsTrue(port.MenuOpen && port.Done.Count == 0);
+    }
+
+    [TestMethod]
+    public void View_held_opens_the_menu_of_every_target_and_let_go_the_pages()
+    {
+        var (port, pad) = WithPages();
+        pad.Down(ControllerButtons.View).Wait(.1);
+        Assert.IsEmpty(port.Done, "it waits for the release");
+        pad.Up(ControllerButtons.View).Wait(.05);
+        CollectionAssert.AreEqual(new[] { "pages" }, port.Done);
+        pad.Hold(ControllerButtons.View, .6);
+        Assert.AreEqual((true, 1), (port.MenuOpen, port.Done.Count), "and lets no page open");
+        Assert.IsFalse(port.Page!.Layer.Rows.Entries.Single(row => row.Id == PadWorldPage.MoreToo + " row") is { Quiet: false }, "no prompt tells of it: A held does the same");
+        (port, pad) = WithPages();
+        port.Target = null;
+        pad.Down(ControllerButtons.View).Wait(.02);
+        CollectionAssert.AreEqual(new[] { "pages" }, port.Done, "without a target the press counts at once");
+    }
+
+    [TestMethod]
+    public void Menu_held_reads_what_the_hero_was_given_and_its_plate_stands_free()
+    {
+        foreach (var look in new[] { PadLook.Usual, new PadLook(1.25), new PadLook(1.5), new PadLook(1.5, true) }) TestLook.With(look, () =>
+        {
+            var (port, pad) = WithPages();
+            pad.Press(ControllerButtons.Menu);
+            CollectionAssert.AreEqual(new[] { "game menu" }, port.Done);
+            port.Given = "A letter from Mr. Pettibone";
+            port.KeepInView = [new(900, 440, 120, 170), new(96, 54, 470, 150), new(1474, 54, 350, 100), new(700, 54, 300, 60)];
+            var elements = port.Page!.Elements();
+            var plate = elements.Single(element => element.Id == "given").Box;
+            Assert.IsTrue(port.KeepInView.Concat(elements.Where(element => !element.Id.StartsWith("given", StringComparison.Ordinal)).Select(element => element.Box)).All(box => !PadPlate.Meet(box, plate)), $"{look}: {plate}");
+            Assert.IsTrue(elements.Where(element => element.Id.StartsWith("given ", StringComparison.Ordinal)).All(element => PadPicture.Holds(plate, element.Box) && PadPicture.Fits(element, false, GlyphFamily.Xbox, port.Measure)), $"{look}");
+            port.KeepInView = [.. port.KeepInView, new(96, 900, 200, 100)];
+            Assert.AreEqual(plate, port.Page.Elements().Single(element => element.Id == "given").Box, "it stays where it is free");
+            pad.Press(ControllerButtons.Menu);
+            Assert.AreEqual(("game menu", 2), (port.Done[^1], port.Done.Count));
+            pad.Hold(ControllerButtons.Menu, .6);
+            Assert.AreEqual(("read A letter from Mr. Pettibone", 3), (port.Done[^1], port.Done.Count));
+            Assert.IsFalse(port.Page.Elements().Any(element => element.Id.StartsWith("given", StringComparison.Ordinal)));
+            (port.Given, port.KeepInView) = (string.Empty, []);
+            Assert.AreEqual("You received a paper|Hold: read", string.Join('|', port.Page.Elements().Where(element => element.Id.StartsWith("given ", StringComparison.Ordinal)).Select(element => element.Text)), "a paper without a name");
+            port.Given = "A letter";
+            port.KeepInView = [new(0, 0, 1920, 1080)];
+            Assert.IsFalse(port.Page.Elements().Any(element => element.Id.StartsWith("given", StringComparison.Ordinal)), "without a free place it is not shown");
+        });
     }
 
     // A acts when it is let go, so a page may open under the finger; and what was pressed on the page does nothing in the world.

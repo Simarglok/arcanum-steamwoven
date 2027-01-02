@@ -319,7 +319,7 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost, IPadEx
     /// <summary>ARC-UI-054: the round view shows the game view around the holder (IW33) while the original look is up.</summary>
     internal bool RoundViewShown => _roundView.Visible;
 
-    private void UpdateRoundView() => _roundView.Update(_area, IsOpen && ArtMode ? HolderView?.Invoke() : null);
+    private void UpdateRoundView() => _roundView.Update(_area, IsOpen && ArtMode && !_standsBack ? HolderView?.Invoke() : null);
 
     public void Open(AreaInventoryView view, string? message = null)
     {
@@ -558,8 +558,12 @@ public partial class AreaInventoryPanel : CanvasLayer, IAreaQuantityHost, IPadEx
         _lookToggle.Text = "Original look";
         _panel.AddThemeStyleboxOverride("panel", art ? _originalStyle : _diagnosticStyle);
         // ARC-UI-3136: the diagnostic look (Godot's default font) is developer-only; the original look carries the art grid and stays.
-        _panel.Modulate = art || AreaFallbackLook.Allowed ? Colors.White : new Color(1, 1, 1, 0);
+        _panel.Modulate = !_standsBack && (art || AreaFallbackLook.Allowed) ? Colors.White : new Color(1, 1, 1, 0);
     }
+
+    /// <summary>The gamepad's own window stands over the world, so this one is open but not drawn.</summary>
+    internal bool StandsBack { set { if (_standsBack != value) { _standsBack = value; ApplyLook(); UpdateRoundView(); } } }
+    private bool _standsBack;
 
     private List<Button> Focusable()
     {

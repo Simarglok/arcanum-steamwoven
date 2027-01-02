@@ -148,16 +148,18 @@ public sealed class AreaItemIcons : IDisposable
         }
         // ARC-UI-108: the lines after the name (0x554F10, OH12–OH18), when the local PC is known (the original describes nothing without one).
         AreaItemLines? lines = null;
+        AreaItemFigures? figures = null;
         if (window is not null)
         {
             var (units, charges, condition) = EntityState(window, fields);
-            lines = AreaItemWindowLines.Build(new(fields, facts.Identified, window.Viewer)
+            var input = new AreaItemWindowInput(fields, facts.Identified, window.Viewer)
             {
                 EffectsText = EffectsText(item.EffectsDescription), Units = units, GoldQuantity = window.GoldCoins ?? item.GoldQuantity, Charges = charges, Condition = condition,
                 RingKeys = window is { Session: { } keeper, Entity: { Length: > 0 } ring } ? keeper.QueryRingKeys(ring).Count : 0,
-            }, window.Texts.Text, AmmoName);
+            };
+            (lines, figures) = (AreaItemWindowLines.Build(input, window.Texts.Text, AmmoName), AreaItemFigures.Of(input));
         }
-        return new(HotkeyBarRules.ItemTypeIcon(facts), name ?? fallbackName, colour) { Lines = lines };
+        return new(HotkeyBarRules.ItemTypeIcon(facts), name ?? fallbackName, colour) { Lines = lines, Figures = figures };
     }
 
     // The facts the session keeps of the item's own state (an ammunition stack's units, the charges left, the condition now).

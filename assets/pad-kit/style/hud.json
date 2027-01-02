@@ -1,5 +1,5 @@
 {
- "layers": ["world", "slots"],
+ "layers": ["world", "slots", "active"],
  "parts": {
   "fill": ["fill"],
   "fill.off": ["fill.off"],

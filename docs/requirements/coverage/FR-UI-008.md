@@ -18,7 +18,7 @@ The menu text in HD is sharper with ARC-UI-145 (the filter and the font tracing 
 
 Over a dialog, the world map or a barter Escape opens the original's short menu (window 4, ARC-DEV-111).
 
-ARC-GPAD-1375: while the gamepad interface plays, an open window, target pick or radial raises the same pause outside a turn-based round ([rules](../../input/controller-schemes.md#pause-holds-and-sticks-arc-gpad-1375)); with the mouse and keyboard only the Esc menu pauses.
+ARC-GPAD-1375: while the gamepad interface plays, an open window (not a talk, ARC-GPAD-7129), target pick or radial raises the same pause outside a turn-based round ([rules](../../input/controller-schemes.md#pause-holds-and-sticks-arc-gpad-1375)); with the mouse and keyboard only the Esc menu pauses.
 
 Evidence: smoke stage `menu`, `AreaMainMenuTests`.
 

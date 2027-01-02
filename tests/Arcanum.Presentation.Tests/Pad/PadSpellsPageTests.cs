@@ -96,6 +96,24 @@ public sealed class PadSpellsPageTests
         public string[] List(string name) => [.. Page.Elements().Where(element => element.List == name).Select(row => $"{row.Text}/{row.Detail}{(row.Grey ? " grey" : "")}")];
     }
 
+    // The bar of the colleges stands nearly at the spells; the two still scroll apart.
+    [TestMethod]
+    public void With_larger_text_the_colleges_scroll_and_the_spells_beside_them_stay()
+    {
+        foreach (var size in new[] { 1.25, 1.5 }) TestLook.With(new(size, false), () =>
+        {
+            var pad = Scenes().First()().Pad;
+            var stack = pad.Stack;
+            stack.Type = () => new(new(size, false), PadTextSizeTests.Measure, Arcanum.Input.GlyphFamily.Xbox);
+            PadElement[] On(int college) { stack.SetFocus("college " + college); pad.Wait(.02); return [.. stack.Elements(stack.Top)]; }
+            static PadBox[] Spells(PadElement[] page) => [.. page.Where(element => element.List == "spells" && !element.Hidden).Select(element => element.Box)];
+            var (first, last) = (On(0), On(SpellBookRules.Colleges - 1));
+            Assert.IsNotEmpty(Spells(first));
+            CollectionAssert.AreEqual(Spells(first), Spells(last));
+            Assert.IsTrue(first.Single(element => element.Id == "college 0").Hidden != last.Single(element => element.Id == "college 0").Hidden, "the colleges scrolled");
+        });
+    }
+
     /// <summary>The page as it opens, for the rule of two quick presses.</summary>
     internal static IEnumerable<Func<PadScene>> Scenes()
     {

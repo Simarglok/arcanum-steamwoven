@@ -138,6 +138,10 @@ public sealed class AreaHoverIndex
         return entity;
     }
 
+    /// <summary>What the map calls a person, for a place that names them without the pointer: as <see cref="Name"/>, also where the index does not hold them; null without a real name.</summary>
+    public static string? Known(AreaObjectRecord? row, AreaHoverIndex? index, ObjectDescriptionCatalog? catalog, Func<string, SessionReaction?> record) =>
+        row is null ? null : (index is not null && index.Contains(row.Key) ? index.Name(row.Key) : Text(row, catalog, RecognitionFrom(row, record))) is { } name && !name.StartsWith('[') ? name : null;
+
     /// <summary>The hero's recognition of an NPC row from the session (ARC-DEV-172): recognized when the NPC's reaction record
     /// holds a remembered slot for the hero (<c>SessionReaction.MetBefore</c>); any other row is not recognized (the examine
     /// function reads recognition for NPCs only).</summary>

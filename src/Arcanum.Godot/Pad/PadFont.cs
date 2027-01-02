@@ -11,6 +11,10 @@ internal sealed record PadFont(Font Plain, Font Firm, Font Heavy, double Tall, d
 {
     private const int Weight = 500, FirmWeight = 600, HeavyWeight = 750, Probe = 200;
 
+    /// <summary>Metamorphous, which stands for the letters of the original's sheet; null when it was not read.</summary>
+    internal static Font? OfTheSheet() => AreaHdTextFont.ReadFile("metamorphous", "Metamorphous-Regular.ttf", "metamorphous-regular.bin") is not { } data ? null
+        : new FontFile { Data = data, Antialiasing = TextServer.FontAntialiasing.Gray, Hinting = TextServer.Hinting.Light, SubpixelPositioning = TextServer.SubpixelPositioning.Auto, AllowSystemFallback = false };
+
     /// <param name="behind">The font that draws a letter this one has not, as in the name of a folder; null: such a letter is not drawn.</param>
     internal static PadFont Read(Font? behind = null)
     {

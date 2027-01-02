@@ -1,4 +1,5 @@
 using Arcanum.Input;
+using Arcanum.Presentation.Hud;
 using Arcanum.Simulation.Character;
 
 namespace Arcanum.Presentation.Pad;
@@ -14,18 +15,22 @@ public interface IPadFatePort
     void PressFate(FateKind kind);
     /// <summary>Lays the question before the healing over the page, or takes it away.</summary>
     void AskHealing(bool open);
+    double Measure(string text, double size, bool heavy);
 }
 
 /// <summary>
-/// The fate points: the twelve kinds of the game's window, what each does, the points that are left and what waits. A calls a kind and takes it back. The healing
+/// The fate points: the twelve kinds of the game's window, what each does, a lamp for each point, dark when it is given to what waits, and what that is. A calls a kind and takes it back. The healing
 /// acts at once and has no way back, so the pad asks first; that is no rule of the game.
 /// </summary>
 public sealed class PadFatePage(IPadFatePort port, PadPageFrame frame, Func<string?> held) : IPadPage
 {
     public const string Choose = "choose";
     private const string Kind = "fate ";
-    private const double ListWidth = 700, PanelLeft = 96 + ListWidth + 40, Side = 32, TitleSize = 34, TextSize = 28, Row = 56;
-    private static readonly PadBox Panel = new(PanelLeft, PadPageFrame.PartsTop, 1824 - PanelLeft, 640);
+    private const double Top = 134, ListWidth = 700, PanelLeft = 96 + ListWidth + 40, Side = 30, TitleSize = 34, TextSize = 28, QuietSize = 24, Lamp = 34, LampStep = 42;
+    // Twelve rows end level with the panel.
+    private const double RowHigh = 59.5;
+    private const int MostLamps = 12;
+    private static readonly PadBox Panel = new(PanelLeft, Top, 1824 - PanelLeft, PadPageFrame.Bottom - Top);
 
     // What the rules do with an armed kind (docs/world/fate-points-runtime.md). The save against magick only gives the margin 10 (MG13): it is no sure save.
     private static readonly string[] Tells =
@@ -44,7 +49,7 @@ public sealed class PadFatePage(IPadFatePort port, PadPageFrame frame, Func<stri
         "Your next attempt to disarm a trap is a critical success.",
     ];
 
-    private readonly PadList _list = new("fates", new(96, PadPageFrame.PartsTop, ListWidth, PadPageFrame.Bottom - PadPageFrame.PartsTop), "No fates", held);
+    private readonly PadList _list = new("fates", new(96, Top, ListWidth, PadPageFrame.Bottom - Top), "No fates", held, RowHigh);
 
     public PadLayer Layer { get; } = PadPageFrame.Layer(PadTab.Fate, parts: false, PadLayer.Row(Choose, "Call", ControllerButtons.A), PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B));
 
@@ -66,18 +71,33 @@ public sealed class PadFatePage(IPadFatePort port, PadPageFrame frame, Func<stri
         })]);
         var open = Of(_list.Chosen) ?? kinds[0];
         var waiting = kinds.Where(kind => FateRules.IsArmed(fate, kind)).Select(port.FateName).ToArray();
-        var (x, width) = (Panel.X + Side, Panel.Width - 2 * Side);
-        return
-        [
-            .. frame.Elements(PadTab.Fate, [], 0), .. rows,
-            new("panel", PadElementKind.Panel, Panel),
-            new("open title", PadElementKind.Title, new(x, Panel.Y + 24, width, 48), port.FateName(open), TitleSize),
-            new("open text", PadElementKind.Reading, new(x, Panel.Y + 96, width, 130), Tells[(int)open], TextSize),
-            new("points", PadElementKind.Label, new(x, Panel.Y + 250, width, Row), "Fate points left", TextSize) { Detail = fate.Points.ToString(System.Globalization.CultureInfo.InvariantCulture) },
-            new("state", PadElementKind.Label, new(x, Panel.Y + 250 + Row, width, Row), "This one", TextSize)
-                { Detail = FateRules.IsArmed(fate, open) ? "waits for its moment" : fate.Points == 0 ? "needs a fate point" : open == FateKind.FullHeal ? "acts at once" : "not called" },
-            new("waiting", PadElementKind.Reading, new(x, Panel.Y + 250 + 2 * Row + 16, width, 246), "Waiting: " + (waiting.Length == 0 ? "nothing" : string.Join(", ", waiting)), TextSize),
-        ];
+        var (x, width, y) = (Panel.X + Side, Panel.Width - 2 * Side, Panel.Y + 24);
+        var elements = new List<PadElement>([.. frame.Elements(PadTab.Fate, [], 0), .. rows, new("panel", PadElementKind.Panel, Panel)]);
+        Words("open title", port.FateName(open), TitleSize, heavy: true);
+        y += 10;
+        Words("open text", Tells[(int)open], TextSize);
+        y += 20;
+        Words("points", string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Fate points left: {fate.Points}"), TextSize, heavy: true);
+        y += 6;
+        // A lamp for each point the hero has or gave away.
+        var lamps = Enumerable.Range(0, Math.Min(MostLamps, fate.Points + waiting.Length)).Select(i => i < fate.Points ? ActionPointLamp.Left : ActionPointLamp.Off).ToArray();
+        elements.AddRange(PadTurnLamps.Lit(lamps, i => new(x + i * LampStep, y, Lamp, Lamp), "lamp.large", 1, default, .5));
+        if (lamps.Length > 0) y += Lamp + 8;
+        Words("given", waiting.Length == 0 ? "None is given away" : $"{waiting.Length} given to what waits", QuietSize, ink: PadPicture.Dim);
+        y += 14;
+        elements.AddRange(PadFacts.Row("state", "This one", FateRules.IsArmed(fate, open) ? "waits for its moment" : fate.Points == 0 ? "needs a fate point" : open == FateKind.FullHeal ? "acts at once" : "not called",
+            x, y, width, TextSize, FateRules.IsArmed(fate, open) ? PadPicture.Blue : fate.Points == 0 ? PadPicture.Red : null));
+        y += TextSize * PadPicture.LinePitch + 2 + 3 + 14;
+        Words("waiting", "Waiting: " + (waiting.Length == 0 ? "nothing" : string.Join(", ", waiting)), TextSize);
+        return elements;
+
+        // A text, as high as it is, and what follows under it.
+        void Words(string id, string text, double size, bool heavy = false, PadColour? ink = null)
+        {
+            var (high, pitch) = (PadPicture.TextHeight(text, width, size, heavy, port.Measure), size * PadPicture.LinePitch);
+            elements.Add(new(id, PadElementKind.Reading, new(x, y + (pitch - size) / 2, width, high > size ? high + 2 * PadPicture.Margin + .5 : high), text, size) { Strong = heavy, Ink = ink });
+            y += high + pitch - size;
+        }
     }
 
     public bool Can(string action, string? focus) => port.Fate is { } fate && (action != Choose || Of(focus) is { } kind && Acts(fate, kind));

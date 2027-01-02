@@ -41,7 +41,9 @@ public partial class ViewerToolsApp
             require(Now() == before + AreaRestRules.StepGameMs, $"{look}: an hour passed: {Now() - before} ms");
             if (stops)
             {
-                require(PadElementOf("end").Detail == end, $"{look}: the end stands while the hours pass: {PadElementOf("end").Detail} for {end}");
+                require(layers.Top is PadRestPassing && drawn() && PadElementOf("hours").Text == "1 of 24 hours", $"{look}: the passing hours lie over the page: {PadElementOf("hours").Text}");
+                require(layers.Layers[0].Elements().Single(element => element.Id == "end").Detail == end, $"{look}: the end stands while the hours pass");
+                require(_pad.Canvas!._view.Modulate == Colors.White, $"{look}: the clock is seen while the world is dark");
                 await press(JoyButton.B);
                 await PadRestTimeAsync(frames, 10 * AreaRestRun.StepGapMs);
                 require(Now() == before + AreaRestRules.StepGameMs, $"{look}: B stopped it, no other hour passes");
@@ -94,8 +96,13 @@ public partial class ViewerToolsApp
         await PadGoToAsync(PadTab.Rest, require, press);
         await save("rest");
         await mouse(); await save("rest-mouse"); await press(JoyButton.LeftStick);
+        _pad.Layers.SetFocus("length 5"); await frames(2);
+        await save("rest-morning");
+        _pad.Layers.SetFocus("length 3"); await frames(2);
         await press(JoyButton.A); await PadRestTimeAsync(frames, AreaRestFade.DurationMs / 2);
-        await save("rest-half-dark");
+        await save("rest-begins");
+        await PadRestTimeAsync(frames, AreaRestFade.DurationMs / 2); await PadRestTimeAsync(frames, AreaRestRun.StepGapMs); await PadRestTimeAsync(frames, AreaRestRun.StepGapMs);
+        await save("rest-passing");
         await press(JoyButton.B); await PadRestTimeAsync(frames, AreaRestFade.DurationMs); await PadRestTimeAsync(frames, 100);
         while (session.QueryHeroFate()!.Value.Points < 3) require(session.GrantHeroFatePoint(session.Version).Disposition == GameSessionDisposition.Changed, "a fate point");
         await PadGoToAsync(PadTab.Fate, require, press);

@@ -95,7 +95,16 @@ public enum PadElementKind
     Face,
     /// <summary>A box in one colour (<see cref="PadElement.Colour"/>).</summary>
     Block,
+    /// <summary>The clock of a day without its words (<see cref="PadElement.Dial"/>).</summary>
+    Dial,
+    /// <summary>A picture alone, as large as its box allows, without a ground or a frame; grey: dim.</summary>
+    Picture,
+    /// <summary>A picture alone, as large as its box allows, on what lies under it.</summary>
+    Art,
 }
+
+/// <summary>What stands at the left end of an entry instead of a picture: the mark of a group of rows that is open or folded, or a box that is ticked or not.</summary>
+public enum PadHead { None, Open, Folded, Off, On }
 
 /// <summary>What a finger on an element does where that is neither the focus and A nor the button whose sign it shows: one of the three.</summary>
 /// <param name="Element">The finger is on this element of the layer, whose mark or name it touched.</param>
@@ -133,8 +142,10 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     /// <summary>It stands on a plate of its page also where that moves under it, and never gets one of its own.</summary>
     public bool OnPlate { get; init; }
 
-    /// <summary>A second text at the right edge, in the same size: a price, a number, a key word.</summary>
+    /// <summary>A second text at the right edge: a price, a number, a key word.</summary>
     public string Detail { get; init; } = string.Empty;
+    /// <summary>The size of the second text where it only adds to the first: it is never heavy then. 0: it is as large and as heavy as the first.</summary>
+    public double DetailSize { get; init; }
     /// <summary>The button whose sign stands before the text, such as LB at a row of tabs or A at a thing in the world.</summary>
     public ControllerButtons Button { get; init; }
     /// <summary>The same for a trigger.</summary>
@@ -151,6 +162,18 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public bool Marked { get; init; }
     /// <summary>The thing whose own picture stands before the text; empty: room for a picture is kept, null: none.</summary>
     public string? Picture { get; init; }
+    /// <summary>The picture is a square, as that of a spell or a skill: it stands at the head of the row as far from its upper, lower and left edge, wholly inside the line of the focus, and has a very soft edge (<see cref="PadPicture.Seat"/>).</summary>
+    public bool Square { get; init; }
+    /// <summary>The picture of a thing stands at the head of the row in a place so many units wide, as far from the upper, lower and left edge as a square one; 0: in the usual place.</summary>
+    public double Seat { get; init; }
+    /// <summary>The picture is drawn at its own size, so many units for one of its pixels, where its box has the room; 0: as large as the box allows.</summary>
+    public double Natural { get; init; }
+    /// <summary>The picture is only the shape of what could lie there.</summary>
+    public bool Faint { get; init; }
+    /// <summary>The text grows no further than its place allows, and the place does not grow: a number in its field.</summary>
+    public bool FitsPlace { get; init; }
+    /// <summary>What stands before the text in place of a picture.</summary>
+    public PadHead Head { get; init; }
     /// <summary>The picture fills the left end of the box and the sign of the button stands on a corner of it, as on a slot. The room of the picture is kept without one.</summary>
     public bool SignOnPicture { get; init; }
     /// <summary>How many columns and rows a <see cref="PadElementKind.Grid"/> has.</summary>
@@ -161,7 +184,7 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public PadBox Thumb { get; init; }
     /// <summary>The part of the map a <see cref="PadElementKind.Land"/> shows, in pixels of the original's picture.</summary>
     public PadBox Source { get; init; }
-    /// <summary>The plate points down here, at the one who speaks: the place on the x axis.</summary>
+    /// <summary>The spot is the hero's mark, a wedge that points down here: the place on the x axis.</summary>
     public double? Tail { get; init; }
 
     /// <summary>How full a gauge is, 0 to 1, and in which colour; of an entry how far its held button is.</summary>
@@ -172,13 +195,35 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public double Larger { get; init; } = 1;
     /// <summary>The second text stands under the first, since both do not fit in one line.</summary>
     public bool DetailBelow { get; init; }
+    /// <summary>A quiet text in smaller letters under the heavy one of a plate, which then stands at its top, as the hour a rest ends under its length (<see cref="PadPlateText"/>).</summary>
+    public string Under { get; init; } = string.Empty;
+    public double UnderSize { get; init; }
+    /// <summary>What a <see cref="PadElementKind.Dial"/> shows.</summary>
+    public PadDial Dial { get; init; }
     /// <summary>The line of names it is one of, such as the tabs, which share their width.</summary>
     public string? Strip { get; init; }
     /// <summary>What it is where elements that are drawn alike mean different things, by the names of the style of the kit (docs/ui/console-interface/look.md, parts for every element).</summary>
     public string? Role { get; init; }
-    internal bool Heavy => Kind == PadElementKind.Title || Marked || Role == "heading" || Firm;
+    /// <summary>The text is heavy though it is no title, as the day over an entry of the logbook.</summary>
+    public bool Strong { get; init; }
+    internal bool Heavy => Strong || Kind == PadElementKind.Title || Marked || Role is "heading" or "speaker" || Head is PadHead.Open or PadHead.Folded || Firm;
     /// <summary>The words of the bars and of the turn, read at a glance on a small screen: a weight between the two others, as in the accepted prototype. They are measured as heavy, so they fit.</summary>
     internal bool Firm => Role == "value";
+
+    /// <summary>The page has given it its place at every size of the text: nothing moves or scrolls it, and its text is as large as its box allows (<see cref="PadGrowth.Sized"/>).</summary>
+    public bool Settled { get; init; }
+    /// <summary>It lies on this element, such as the bar in a row, and is drawn over it in focus too.</summary>
+    public string? On { get; init; }
+    /// <summary>How much higher than the middle of its box the text stands, over what lies in the lower part.</summary>
+    public double Lift { get; init; }
+    /// <summary>How far its texts stay from its sides; null: as far as on every plate.</summary>
+    public double? Inset { get; init; }
+    /// <summary>The second text is a value: heavy, in this colour. The first one keeps its own ink when the element is marked.</summary>
+    public PadColour? ValueInk { get; init; }
+    /// <summary>What the second text becomes with one point more: it stands behind an arrow.</summary>
+    public string? Then { get; init; }
+    /// <summary>How far its part is turned around the middle of its lower edge, in degrees.</summary>
+    public double Turn { get; init; }
 
     /// <summary>What a finger does here; null: the focus and A on what takes the focus, else the button whose sign stands here.</summary>
     public PadTap? Tap { get; init; }
@@ -242,6 +287,9 @@ public interface IPadPage
 
     /// <summary>The page makes room for larger text itself, as what stands at a place in the world does; every other one is laid out anew by the layers (<see cref="PadGrowth"/>).</summary>
     bool FitsText => false;
+
+    /// <summary>What the right stick does now, told before the prompts; null: nothing that has to be told.</summary>
+    string? StickWord => null;
 
     /// <summary>B was pressed: true when the page went back by itself (closed its window, asked first). Otherwise the stack takes the layer away.</summary>
     bool GoBack() => false;

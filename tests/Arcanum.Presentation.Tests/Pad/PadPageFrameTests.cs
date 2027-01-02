@@ -67,6 +67,53 @@ public sealed class PadPageFrameTests
     }
 
     [TestMethod]
+    public void Six_tabs_stand_in_the_upper_row_and_the_spells_and_the_schematics_under_that_of_the_character()
+    {
+        var frame = new PadPageFrame(new Game());
+        PadElement[] Names(PadTab tab) => [.. frame.Tabs(tab).Where(element => element.Text.Length > 0)];
+        var usual = Names(PadTab.Inventory);
+        Assert.AreEqual("Inventory,Character,Logbook,Map,Rest,Fate", string.Join(",", usual.Select(name => name.Text)));
+        foreach (var tab in Enum.GetValues<PadTab>())
+        {
+            var names = Names(tab);
+            Assert.AreEqual(tab.ToString(), names.Single(name => name.Marked).Text);
+            CollectionAssert.AreEqual(usual.Select(name => name.Box).ToArray(), names.Select(name => name.Box).ToArray(), "no tab moves");
+        }
+        Assert.AreEqual("Character", usual.Single(name => name.Tap == Names(PadTab.Schematics)[1].Tap).Text, "a finger on the tab of the spells leads to the character");
+    }
+
+    // The owner's words of 2027-01-01 (#6629): a thin upright line between the tabs in both rows, a little shorter than they are, none beside the chosen one and none at the signs.
+    [TestMethod]
+    public void A_line_parts_two_names_at_every_size_of_the_text_in_a_row_of_any_length()
+    {
+        string[] words = ["Rumors and notes", "Quests", "Reputations", "Keys", "A", "Kills and injuries", "Background", "Messages", "Of a name that is long"];
+        foreach (var look in from size in new[] { 1, 1.25, 1.5 } from television in new[] { false, true } select new PadLook(size, television)) TestLook.With(look, () =>
+        {
+            for (var count = 1; count <= words.Length; count++) for (var open = 0; open < count; open++) foreach (var second in new[] { false, true })
+            {
+                var frame = new PadPageFrame(new Game());
+                var page = new TestPage(new("page") { CoversWorld = true }, second ? [.. frame.Elements(PadTab.Map, words[..count], open)] : [.. frame.Names([.. words[..count].Select((word, i) => (word, i % 3 == 2))], open)]);
+                var stack = new PadStack(new PadPages(screen => new PadOriginalPage(screen))) { Type = () => new(look, PadTextSizeTests.Measure, GlyphFamily.Xbox) };
+                stack.Open(page);
+                foreach (var row in stack.Elements(page).GroupBy(element => element.Strip))
+                {
+                    PadElement[] names = [.. row.Where(element => element.Text.Length > 0).OrderBy(element => element.Box.X)], lines = [.. row.Where(element => element.Role == PadPageFrame.Divider).OrderBy(element => element.Box.X)];
+                    var what = $"{look}, {count} names, {row.Key} {open}";
+                    var wanted = names.Zip(names.Skip(1)).Where(pair => !pair.First.Marked && !pair.Second.Marked).ToArray();
+                    Assert.HasCount(wanted.Length, lines, what);
+                    Assert.AreEqual(names.Length, names.Count(name => !name.Marked) + 1, what);
+                    foreach (var ((left, right), line) in wanted.Zip(lines))
+                    {
+                        Assert.AreEqual((left.Box.Right + right.Box.X) / 2, line.Box.CentreX, .01, what + ": in the middle of the gap");
+                        Assert.AreEqual((left.Box.Y + 12, left.Box.Bottom - 12), (line.Box.Y, line.Box.Bottom), what + ": 12 shorter above and below");
+                        Assert.IsTrue(line.Tap is null && !line.TakesFocus, what + ": it takes neither the focus nor a finger");
+                    }
+                }
+            }
+        });
+    }
+
+    [TestMethod]
     public void A_finger_on_a_name_is_as_many_presses_as_it_is_away_without_those_that_do_not_open()
     {
         var frame = new PadPageFrame(new Game());
@@ -300,7 +347,7 @@ public sealed class PadPageFrameTests
         Assert.AreEqual("LB,RB", string.Join(",", strip.Where(element => element.Button != None).Select(element => element.Button)));
         Assert.AreEqual("Left,Right", string.Join(",", strip.Where(element => element.Trigger != PromptTrigger.None).Select(element => element.Trigger)));
         Assert.AreEqual("Map,Town", string.Join(",", strip.Where(element => element.Marked).Select(element => element.Text)));
-        Assert.IsTrue(strip.All(element => !element.TakesFocus && element.Box.X >= 96 && element.Box.Right <= 1824.01 && element.Box.Height >= 48));
+        Assert.IsTrue(strip.All(element => !element.TakesFocus && element.Box.X >= 96 && element.Box.Right <= 1824.01 && (element.Box.Height >= 48 || element.Role == PadPageFrame.Divider)));
         var original = new Play();
         original.Press(View);
         Assert.AreEqual("Back,Previous page,Next page,Close", string.Join(",", original.Stack.Prompts(GlyphFamily.Xbox).Select(prompt => prompt.Text)), "the original's window has no tabs, so there the prompts name them");

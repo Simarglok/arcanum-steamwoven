@@ -1,6 +1,7 @@
 using Arcanum.Data.Messages;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Pad;
+using Arcanum.Session;
 using Arcanum.Simulation.Character;
 using Arcanum.World;
 
@@ -29,7 +30,7 @@ internal interface IViewerPadSheetHost : IViewerPadMenuHost
 }
 
 /// <summary>The open character sheet for its page on the pad: the hero's or another person's, or the draft in the editor of a new character. Every order goes the way of a click.</summary>
-internal sealed class ViewerPadCharacter(IViewerPadSheetHost client, PadMeasure measure, bool creation) : IPadCharacterPort
+internal sealed class ViewerPadCharacter(IViewerPadSheetHost client, Func<PadLook> look, PadMeasure measure, bool creation) : IPadCharacterPort
 {
     private AreaCreationEditor? Editor => creation && client.AnyMenu is { Window: AreaMenuWindow.CharacterEditor, QuitPending: false, Editor: { Disposed: false } editor } ? editor : null;
     private object? Revision => !creation ? client.SheetStamp : Editor is { } editor ? PadHeroPages.StampOf(editor.Draft) : null;
@@ -38,6 +39,9 @@ internal sealed class ViewerPadCharacter(IViewerPadSheetHost client, PadMeasure 
     public PadHeroPages? Hero => Person is not null ? null : !creation ? client.SheetPages : Editor is { } editor ? PadHeroPages.Of(editor.Draft, Texts, client.SheetSkillTexts, AreaWornIdentity.Marked(editor.Draft)) : null;
     public PointChange? Point(AdvancementTrack track, int index, bool spend) => Person is not null ? null : creation ? Editor?.Draft.QueryHeroPoint(track, index, spend) : client.SheetPoint(track, index, spend);
     public AreaNpcSheetPages? Person => creation ? null : client.SheetPerson;
+    public PadLook Look => look();
+    /// <summary>A new character has none here yet: his portrait is chosen in the editor of the original.</summary>
+    public string? Portrait => creation ? null : ViewerPadFaces.NameOf(Person is { } person ? SessionCombatant.Critter(person.Entity) : SessionCombatant.Hero);
     public AreaCharacterSheetTexts Texts => client.SheetTexts;
     public AreaSpellsPageView? College(int college) => !creation ? client.SheetCollege(college) : Editor is { } editor ? AreaSpellsPage.Build(editor.Draft, client.SheetSpells?.Data, college) : null;
 

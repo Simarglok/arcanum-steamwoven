@@ -1,3 +1,4 @@
+using Arcanum.Input;
 using Arcanum.Presentation.Scenario;
 using Arcanum.Scripting.Dialog;
 using Arcanum.Scripting.GlobalFlags;
@@ -8,6 +9,7 @@ using Arcanum.Simulation.Character;
 using Arcanum.Simulation.Combat;
 using Arcanum.Simulation.Movement;
 using Arcanum.World;
+using GamepadLab.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Arcanum.Presentation.Tests;
@@ -106,6 +108,73 @@ public sealed class QuestScenarioWordToVirgilRealDataTests
         Assert.AreEqual((1715, 1), s.Now);
         Assert.IsTrue(s.World.WaitUntil(() => s.Distance <= 6, 600), $"he stands {s.Distance} tiles off");
         Assert.AreEqual((1715, 1), s.Now, "his talk stayed open on the way");
+    }
+
+    // The pad is in hand with its interface, and the pause is the client's own rule over the kit's one window, the talk.
+    private static Func<bool> PadPause(QuestWorld world, Func<bool> menuOpen)
+    {
+        var pad = new ControllerFoundation(_ => default, settings: new(ControlChoice.Gamepad));
+        pad.Observe(DeviceSignal.PadButton(1, 4)); pad.Update(1.3);
+        Assert.IsTrue(pad.HoldsPause(PadPauseSurface.Window, inRound: false), "the pad is in hand and its pause is on");
+        return () => pad.HoldsPause(AreaPadPause.Surfaces(world.Dialog.ConversationOpen ? InterfaceMode.Dialog : InterfaceMode.Game, world.Dialog.ConversationOpen, menuOpen(), worldGoesOn: false), inRound: false);
+    }
+
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(RuleMode.Steamwoven, 5)]
+    [DataRow(RuleMode.Steamwoven, 11)]
+    [DataRow(RuleMode.Steamwoven, 20)]
+    [DataRow(RuleMode.Original, 5)]
+    [DataRow(RuleMode.Original, 11)]
+    [DataRow(RuleMode.Original, 20)]
+    public void With_the_pad_in_hand_virgil_walks_up_while_the_agent_s_talk_is_open_and_stands_under_the_menu(RuleMode mode, int behind)
+    {
+        if (Root() is not { } root) return;
+        var menu = false;
+        using var s = new Scene(root, mode, behind);
+        s.Behind(behind);
+        int FromHero() { var at = s.World.CellOf(s.Companion)!.Value; return Math.Max(Math.Abs(at.X - s.World.HeroCell.X), Math.Abs(at.Y - s.World.HeroCell.Y)); }
+        Assert.AreEqual(behind, FromHero());
+        var agent = s.World.CellOf(s.World.EntityOf(Agent));
+        s.World.PauseHeld = PadPause(s.World, () => menu);
+        menu = true;
+        var stood = s.World.CellOf(s.Companion);
+        s.World.Frames(100);
+        Assert.AreEqual(stood, s.World.CellOf(s.Companion), "the menu over the talk stops him");
+        menu = false;
+        Assert.IsTrue(s.World.WaitUntil(() => FromHero() <= 3, 600), $"he stands {FromHero()} tiles from the hero");
+        Assert.AreEqual((Agent, 1), s.Now, "the talk stayed open on his way");
+        Assert.AreEqual(agent, s.World.CellOf(s.World.EntityOf(Agent)), "the partner of the talk stays");
+        s.HandOver();
+        Assert.AreEqual((1715, 1), s.Now, "he is near now and takes the word, in the original too");
+    }
+
+    [TestMethod, TestCategory("RealData")]
+    [DataRow(RuleMode.Steamwoven, true)]
+    [DataRow(RuleMode.Steamwoven, false)]
+    [DataRow(RuleMode.Original, true)]
+    [DataRow(RuleMode.Original, false)]
+    public void A_blow_or_a_fight_ends_the_talk_with_the_pad_in_the_same_frame_as_with_the_mouse(RuleMode mode, bool blow)
+    {
+        if (Root() is not { } root) return;
+        var ends = new List<(int Frames, CellCoord? Agent, CellCoord? Virgil)>();
+        foreach (var pad in new[] { false, true })
+        {
+            using var s = new Scene(root, mode, 5);
+            if (pad) s.World.PauseHeld = PadPause(s.World, () => false);
+            var agent = s.World.EntityOf(Agent);
+            s.World.Frames(100);
+            Assert.AreEqual((Agent, 1), s.Now, "in peace the talk stays open");
+            var (session, from) = (s.World.Session, s.World.FrameCount);
+            if (blow) s.World.Ai.SpellAttacked(agent, AiSchedulerRules.Pc);
+            else Assert.AreEqual(GameSessionDisposition.Changed, session.SetDangerState(session.Version, new SessionDangerRequest
+            {
+                Entity = agent, State = DangerState.CombatFocus, Target = SessionCombatant.Hero,
+                Reaction = new SessionDangerReaction(new(50, CharacterRace.Human, false, false), new(CharacterRace.Human, 0, 0, [], [], [], false), 0),
+            }).Disposition);
+            Assert.IsTrue(s.World.WaitUntil(() => !s.World.Dialog.ConversationOpen, 600), $"the fight ended no talk, pad {pad}");
+            ends.Add((s.World.FrameCount - from, s.World.CellOf(agent), s.World.CellOf(s.Companion)));
+        }
+        Assert.AreEqual(ends[0], ends[1]);
     }
 
     [TestMethod, TestCategory("RealData")]

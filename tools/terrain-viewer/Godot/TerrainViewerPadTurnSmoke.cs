@@ -191,6 +191,8 @@ public partial class ViewerToolsApp
                 SyncAreaInventory();
                 ResetAreaRoofs(); PublishWorldSelection(); _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
                 await Go(4);
+                // A spell he keeps up goes with him into the fight; the cast takes no points here.
+                if (Round() is null) await PadActiveCastAsync(look, PadTurnRequire, Go, () => Go(1));
                 // Under the Steamwoven rules a foe in sight may have begun the round himself.
                 if (Round() is null)
                 {
@@ -200,6 +202,14 @@ public partial class ViewerToolsApp
                 }
                 await MyTurn(look);
                 PadTurnRequire(Round() is not null, $"{look}: a round runs: {State()}");
+                if (session.QueryMaintainBar().Slots.Any(slot => slot.State == Arcanum.Simulation.Magic.MaintainSlotState.Shown))
+                {
+                    await Go(10); await Picture(look.Replace(' ', '-').ToLowerInvariant() + "-0-active");
+                    var unspent = Round()!.ActionPoints;
+                    await PadActiveAsync(look, PadTurnRequire, Go, () => Go(1), Button, all: false);
+                    PadTurnRequire(Mine() && Round()!.ActionPoints == unspent, $"{look}: to end a spell takes no points: {State()}");
+                    done.Add(look + " active spells");
+                }
                 // The order of the turns: by rule mode.
                 PadTurnRequire(_pad.Hud.Elements.Any(element => element.Id == "order 1") == (by == RuleMode.Steamwoven), $"{look}: the order of the turns: {PadHudTexts}");
                 // The reach grows over some frames and holds.
@@ -403,7 +413,7 @@ public partial class ViewerToolsApp
                     await Press(JoyButton.X);
                     PadTurnRequire(_pad.Layers.Top.Elements().Single(element => element.Id == "do " + PadBagPage.ThrowWord) is { Grey: true, Detail: PadTurnWords.FewPoints }, $"{look}: the menu says why there is no throw: {State()}");
                     await Picture($"{by}-{(fast ? "fast" : "normal")}-7-no-throw".ToLowerInvariant());
-                    await Press(JoyButton.B); await Press(JoyButton.A);
+                    await Press(JoyButton.B); await PadHeldAsync(JoyButton.A, .5, Go);
                     PadTurnRequire(InventoryOpen && _gameCursorItem is null && Texts().Contains(PadTurnWords.FewPoints, StringComparison.Ordinal), $"{look}: A says it too: {State()}");
                     EndInventory(); await Go(4);
                     // From a slot the choice opens, and there A throws nothing.

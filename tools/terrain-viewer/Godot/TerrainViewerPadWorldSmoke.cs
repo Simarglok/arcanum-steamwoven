@@ -34,7 +34,12 @@ public partial class ViewerToolsApp
         Apart("calm"); await picture("world-calm");
 
         // A held while View opens a page, let go on the page, and one pressed there and let go in the world.
-        await Hold(JoyButton.A, true); await press(JoyButton.Back);
+        // View acts when it is let go and A held has an action of its own, so the three follow one another at once.
+        foreach (var (button, down) in new[] { (JoyButton.A, true), (JoyButton.Back, true), (JoyButton.Back, false) })
+        {
+            GetViewport().PushInput(new InputEventJoypadButton { ButtonIndex = button, Pressed = down, Device = SimulatedPadId });
+            await frames(2);
+        }
         require(PadPageShown() is not null && world.Target is null && !_pad.Hud.Stands, $"View opens a page, and target and HUD go: {StackText()}");
         await Hold(JoyButton.A, false);
         await PadGoToAsync(PadTab.Logbook, require, press); await picture("page");

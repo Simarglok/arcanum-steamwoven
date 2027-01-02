@@ -97,8 +97,8 @@ public partial class ViewerToolsApp
         if (!InventoryOpen) StartPickPocket(victim);
         await press(JoyButton.LeftStick);
         require(layers.Top is PadPocketPage && _pad.Canvas is { Visible: true }, $"{look}: the pocket has its page: {StackText()} {_inventoryStatus}");
-        async Task Go(string id) { layers.SetFocus(id); await frames(2); require(layers.Focus == id, $"{look}: the focus is on {id}: {layers.Focus}"); }
-        string? Text(string id) => layers.Top.Elements().FirstOrDefault(element => element.Id == id)?.Text;
+        async Task Go(string id) { await PadSideAsync(id, frames); layers.SetFocus(id); await frames(2); require(layers.Focus == id, $"{look}: the focus is on {id}: {layers.Focus}"); }
+        string? Told(string id) => layers.Top.Elements().FirstOrDefault(element => element.Id == id)?.Detail;
         string Sides() => PadSides(victim);
         bool Has(string holder) => session.QueryHolderItems(holder)!.Any(held => held.Entity == item);
 
@@ -137,12 +137,12 @@ public partial class ViewerToolsApp
 
         await Go("theirs " + item);
         require(layers.Prompts(Arcanum.Input.GlyphFamily.Xbox).All(prompt => prompt.Text != "Take all"), $"{look}: there is no Take all");
-        var chance = ((IPadPocketPort)new ViewerPadPocket(this, new ViewerPadPages(this).Frame) { Seconds = () => 0 }).Chance(item, PickPocketDirection.Steal);
-        require(mode == RuleMode.Original ? chance is null && Text(PadPocketPage.Chance) is null
-            : chance is { Chance: { } told, Noticed: { } noticed } && Text(PadPocketPage.Chance) == "Chance: " + PadChance.Of(told) && Text(PadPocketPage.Noticed) == "To be noticed: " + PadChance.Of(noticed),
-            $"{look}: the chances stand there where the rules tell them: '{Text(PadPocketPage.Chance)}' '{Text(PadPocketPage.Noticed)}'");
+        var chance = ((IPadPocketPort)new ViewerPadPocket(this, new ViewerPadPages(this).Frame) { Seconds = () => 0, Letters = (text, size, heavy) => text.Length * size * .5 }).Chance(item, PickPocketDirection.Steal);
+        require(mode == RuleMode.Original ? chance is null && Told(PadPocketPage.Chance) is null
+            : chance is { Chance: { } told, Noticed: { } noticed } && Told(PadPocketPage.Chance) == PadChance.Of(told) && Told(PadPocketPage.Noticed) == PadChance.Of(noticed),
+            $"{look}: the chances stand there where the rules tell them: '{Told(PadPocketPage.Chance)}' '{Told(PadPocketPage.Noticed)}'");
         PadPocketFated(require); await frames(1);
-        require(mode == RuleMode.Original || Text(PadPocketPage.Chance) == "Chance: sure, takes the fate point", $"{look}: an armed fate point is told: '{Text(PadPocketPage.Chance)}'");
+        require(mode == RuleMode.Original || Told(PadPocketPage.Chance) == "sure, takes the fate point", $"{look}: an armed fate point is told: '{Told(PadPocketPage.Chance)}'");
         var start = Sides();
         await Try("theirs " + item);
         require(!Has(victim) && _lastPickPocket is { Result: { Moved: 1, Noticed: false } } && layers.Notice!()?.StartsWith("Nobody noticed: you took ", StringComparison.Ordinal) == true, $"{look}: taken by the pad: '{layers.Notice!()}' {_inventoryStatus}");
@@ -189,7 +189,7 @@ public partial class ViewerToolsApp
         }
         async Task Start(string focus)
         {
-            layers.SetFocus(focus); await frames(2);
+            await PadSideAsync(focus, frames); layers.SetFocus(focus); await frames(2);
             _lastPickPocket = null;
             await press(JoyButton.A); layers.SetFocus(PadQuestionPage.First); await frames(1); await press(JoyButton.A);
             require(!InventoryOpen && _pickPocketTrying, "the attempt started: " + _inventoryStatus);
@@ -250,6 +250,7 @@ public partial class ViewerToolsApp
             await frames(2);
             require(layers.Top is PadPocketPage, "the pocket opens again: " + _inventoryStatus);
             var theirs = layers.Top.Elements().FirstOrDefault(element => element.TakesFocus && !element.Grey && element.Id.StartsWith("theirs ", StringComparison.Ordinal) && element.Picture is not null);
+            if (theirs is null) await PadTriggerAsync(JoyAxis.TriggerRight, frames);
             var id = theirs?.Id ?? layers.Top.Elements().First(element => element.TakesFocus && !element.Grey && element.Id.StartsWith("mine ", StringComparison.Ordinal)).Id;
             layers.SetFocus(id); await frames(2);
             _lastPickPocket = null;

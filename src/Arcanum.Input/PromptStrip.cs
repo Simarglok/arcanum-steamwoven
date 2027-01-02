@@ -25,6 +25,8 @@ public sealed record PromptEntry(string Id, PromptContext Context, string Text, 
     public bool HeldToggles { get; init; }
     /// <summary>A finger on the sign has to stay there as long as the button has to be held. Without this mark a tap gives the held action.</summary>
     public bool FingerHolds { get; init; }
+    /// <summary>It stands before the others in the line of prompts and is not one of the five: what is always there and has nothing to do with the focus.</summary>
+    public bool Leads { get; init; }
     public bool HasPadInput => Button != ControllerButtons.None || Trigger != PromptTrigger.None;
     public bool SameInput(PromptEntry other) => Button == other.Button && Trigger == other.Trigger;
 }

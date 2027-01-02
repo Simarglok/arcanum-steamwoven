@@ -67,6 +67,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     bool IViewerPadPagesHost.SpellsShown => _spellPane is { Shown: true };
     AreaReadingPanel? IViewerPadPagesHost.Reading => _readingPanel;
     AreaLogbookView? IViewerPadPagesHost.Logbook => LogbookOpen ? _logbookPanel?._view : null;
+    void IViewerPadPagesHost.KeepLogbook(LogbookLook look) => SaveGameSettings(_gameSettings with { PadPreferences = _gameSettings.PadPreferences with { Logbook = look } });
     void IViewerPadPagesHost.ChooseLogbookTab(AreaLogbookTab tab) => SelectLogbookTab(tab);
     private GameSessionOwner? PadSheetSession => SheetOpen ? _areaSession : null;
     object? IViewerPadSheetHost.SheetStamp => PadSheetSession is { } session ? PadHeroPages.StampOf(session) : null;
@@ -104,14 +105,15 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     bool IViewerPadSpellsHost.PressHeldSpell(string item, int slot) => ActivateItemSlot(item, slot);
     void IViewerPadSpellsHost.EndKeptUp(int slot) { _maintainBar.Stop(slot, "pad"); RefreshAreaStatus(); }
     string? IViewerPadSpellsHost.SpellNotice => _spellNotice;
-    Texture2D? IViewerPadSpellsHost.InterfacePicture(int art) { ReadHotkeyArt(); return First(Art(art)); }
+    Texture2D? IViewerPadSpellsHost.InterfacePicture(int art) { ReadHotkeyArt(); return First(Art(art) ?? SheetArtLookOfModule()?.Frames.GetValueOrDefault(art)); }
     AreaInventoryPanel? IViewerPadPagesHost.Bag => _inventoryPanel;
     ViewerHeroItems IViewerPadPagesHost.HeroItems => _heroItems;
     ViewerPocket IViewerPadPagesHost.Pocket => new(_areaSession?.Chances, _pickPocketVictim, _pickPocketTrying, _lastPickPocket is { } last ? new(last.Result, last.Item, last.Plant) : null, InTurnBasedRound);
     SessionPickPocketVictim? IViewerPadPagesHost.PocketVictim(string npc) => AreaAiHostNow() is { } ai ? AreaPickPocket.Victim(ai, npc) : null;
-    (AreaSleepPanel Window, AreaRestFlow Flow, ClockSnapshot Clock)? IViewerPadPagesHost.Rest => SleepOpen && _sleepPanel is { } window && _areaSession is { } session ? (window, RestFlow, session.QueryClockSnapshot()) : null;
+    (AreaSleepPanel Window, AreaRestFlow Flow, Func<ClockSnapshot?> Clock, AreaLife Life, long NowMs)? IViewerPadPagesHost.Rest => SleepOpen && _sleepPanel is { } window && _areaSession is { } session ? (window, RestFlow, () => ReferenceEquals(_areaSession, session) ? session.QueryClockSnapshot() : null, session.QueryHeroLife() is { } life ? AreaLife.From(life) : default, _clockHostMs) : null;
     FateWindow IViewerPadPagesHost.Fate => _fate;
-    Texture2D? IViewerPadPagesHost.ItemPicture(string item) => InventoryItemArt(item);
+    Texture2D? IViewerPadPagesHost.ItemPicture(string item, bool worn) => InventoryItemArt(item, worn);
+    AreaItemIcons? IViewerPadPagesHost.ItemIcons => InventoryItemIcons();
     (ObjectMark Session, long Revision, AreaSchematicData? Data, SessionNpcCrafter? Crafter)? IViewerPadSchematicsHost.Schematics => SchematicsOpen && _areaSession is { } session ? (ObjectMark.Of(session), session.Version.Revision, _schematicData?.Data, _schematicCrafter) : null;
     AreaSchematicsBook? IViewerPadSchematicsHost.ReadSchematics() => AreaSchematics.Book(_areaSession!, _schematicData?.Data, SchematicItems, AreaHoverIndex.TextProfile, _schematicCrafter);
     string IViewerPadSchematicsHost.ItemName(int description) => AreaSchematics.Name(description, _hoverNames?.Catalog);
@@ -184,7 +186,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     void IViewerPadMenuHost.LightMenuFocus() { if (MainMenuOpen) _mainMenuPanel?.LightFocus(); }
 
     AreaConversationPanel? IViewerPadPort.Talk => _conversationPanel;
-    Vector2? IViewerPadPort.TalkSpeaker => DialogBubbleOwner() is { } speaker && TextAnchor(speaker) is { } at ? at - new Vector2(0, TextBubbleRules.OverHead * AreaGameBarPanel.ScreenScale(GetViewport().GetVisibleRect().Size)) : null;
+    string? IViewerPadPort.TalkName => AreaHoverIndex.Known(_conversationSpeaker?.Row, _conversationSpeaker is null ? null : HoverIndex(), _hoverNames?.Catalog, entity => _areaSession?.QueryReactionRecord(entity));
     (Vector2 Hero, Vector2 Speaker)? IViewerPadPort.TalkFeet => DialogBubbleOwner() is { } speaker && TextAnchor(speaker) is { } at && TextAnchor(HeroFloater) is { } hero ? (hero, at) : null;
     double IViewerPadPort.WorldLift { get => _camera?.Lift ?? 0; set => _camera?.SetLift(value); }
     double IViewerPadPort.WorldLiftRoom => _camera?.LiftRoom(WorldViewport) ?? 0;
@@ -199,7 +201,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     void IPadWorldHost.Prowl() => UseSkillPane(SkillBarButton.Prowling);
     void IPadWorldHost.CentreView() { if (OrderInputOpen && _areaSession?.QueryHero() is not null) CentreGameViewOnHolder(); }
     void IPadWorldHost.NextZoom() { if (_camera is { } camera && ViewerPadWorld.NextZoom(camera, WorldViewport, SteamwovenWorldZoomActive ? SteamwovenWorldScale() : null) is { } zoom) SetPreferredWorldZoom(zoom); }
-    PadPauseSurface IViewerPadPort.PauseSurfaces => AreaPadPause.Surfaces(_interfaceWindows.Stack.Current, AnyWindowOpen || MainMenuOpen || FateOpen,
+    PadPauseSurface IViewerPadPort.PauseSurfaces => AreaPadPause.Surfaces(_interfaceWindows.Stack.Current, AnyWindowOpen, MainMenuOpen || FateOpen,
         worldGoesOn: _restFlow?.Run is { Pending: true } || WorldMapTravelling || HeroDeathCovering || _spellTargeting is not null && CastPlays,
         thingInHand: _pad._choice.Throws);
     bool IViewerPadPort.InTurnBasedRound => InTurnBasedRound;
@@ -242,14 +244,13 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     BodyFigure? IViewerPadFacesPort.StandingOf(SessionCombatant who) => ViewerPadFaces.Standing(who.Entity is { } npc && _readyArea is { } area && BodyVisualOf(area, npc) is { } visual ? BodyMovesOf(area, visual).Stand : null);
     AreaObjectKey? IViewerPadFacesPort.KeyOf(SessionCombatant who) => who.Entity is { } npc ? KnownObjects()?.Critter(npc)?.Key : null;
     string IViewerPadHudPort.CombatantName(SessionCombatant who) => ParticipantName(who);
-    string IViewerPadHudPort.SpellName(int spell) { AdoptSpellData(); return AreaSpellsPage.SpellName(_spellData?.Data, spell); }
 
     // Where the running press goes when no pointer makes it.
     private ViewerPressAim? _pressAim;
     private CellCoord? PressedCell(Vector2 screen) => _pressAim is { } aim ? aim.Cell
         : _canvas is { } canvas && canvas.GetGlobalTransformWithCanvas().AffineInverse() * screen is var chart ? AreaCellPicking.Pick(new(chart.X, chart.Y)) : null;
     void IViewerPadChoicePort.PressAim(ViewerPressAim aim) { _pressAim = aim; try { WorldRouteClick(default); } finally { _pressAim = null; } }
-    string IViewerPadChoicePort.SpellName(int spell) => ((IViewerPadHudPort)this).SpellName(spell);
+    string IViewerPadChoicePort.SpellName(int spell) { AdoptSpellData(); return AreaSpellsPage.SpellName(_spellData?.Data, spell); }
     void IViewerPadChoicePort.CancelTargetModes(string why) => CancelTargetModes(why);
     bool IViewerPadChoicePort.AnyWindowOpen => AnyWindowOpen;
     bool IViewerPadChoicePort.CastPlays => CastPlays;

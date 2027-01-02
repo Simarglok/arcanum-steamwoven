@@ -1,5 +1,8 @@
+using Arcanum.Input;
+using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
 using Arcanum.Scripting.Dialog;
+using Godot;
 
 namespace Arcanum.TerrainViewer;
 
@@ -13,37 +16,48 @@ internal sealed class ViewerPadTalk(ViewerPad pad, IViewerPadPort client) : IPad
     public double Seconds => pad.ControllerNow;
     public double AnswersWait => client.Controls.Preferences.AnswersWaitSeconds;
 
-    public (double X, double Y)? Speaker
+    public bool AnswersLead => client.Controls.Preferences.Answers == PadAnswers.Leads;
+
+    public string? Name => client.TalkName;
+    public (double X, double Y)? Speaker => Units(Heads?.Speaker);
+    public (double X, double Y)? Hero => Units(Heads?.Hero);
+
+    /// <summary>The places over the heads of the two, in pixels of the view; null when they are not both on the shown map.</summary>
+    internal (Vector2 Speaker, Vector2 Hero)? Heads
     {
         get
         {
-            if (client.TalkSpeaker is not { } at) return null;
-            var view = client.ViewSize;
-            var (scale, x, y) = PadPicture.Place(view.X, view.Y);
-            return (Math.Round((at.X - x) / scale), Math.Round((at.Y - y) / scale));
+            if (client.TalkFeet is not var (hero, speaker)) return null;
+            var over = new Vector2(0, TextBubbleRules.OverHead * AreaGameBarPanel.ScreenScale(client.ViewSize));
+            return (speaker - over, hero - over);
         }
     }
 
-    // Units a second: the world glides to its place and back, and does not jump.
-    private const double LiftSpeed = 700;
-    private double _lifted;
+    // Where the head will be once the world stands at its height, so that the line does not wander with it.
+    private (double, double)? Units(Vector2? head)
+    {
+        if (head is not { } at) return null;
+        var (scale, x, y) = PadPicture.Place(client.ViewSize.X, client.ViewSize.Y);
+        return (Math.Round((at.X - x) / scale), Math.Round((at.Y - _glide.ToGo - y) / scale));
+    }
+
+    private readonly PadTalkGlide _glide = new();
+
+    /// <summary>The world has not come to its height yet.</summary>
+    internal bool Gliding => _glide.ToGo != 0;
 
     /// <summary>Once a frame: the world stands higher while the pad shows a talk (<see cref="PadTalkPage.Lift"/>), and at once as before when another device is in hand.</summary>
     public void LiftWorld(bool plays, bool talks)
     {
         var (now, was) = (pad.ControllerNow, client.WorldLift);
-        var seconds = Math.Clamp(now - _lifted, 0, .1);
-        _lifted = now;
-        if (!talks && was == 0) return;
-        if (!plays) { client.WorldLift = 0; return; }
+        if (!talks && was == 0) { _glide.Rest(now); return; }
+        if (!plays) { _glide.Rest(now); client.WorldLift = 0; return; }
         var (scale, _, y) = PadPicture.Place(client.ViewSize.X, client.ViewSize.Y);
         var wanted = 0d;
-        if (talks && client.TalkFeet is var (hero, speaker) && client.TalkSpeaker is { } head)
-            wanted = Math.Round(scale * PadTalkPage.Lift((Math.Max(hero.Y, speaker.Y) + was - y) / scale, (head.Y + was - y) / scale, client.WorldLiftRoom / scale, Look));
-        // The places are read from the lifted picture, so the last pixel may waver.
-        if (wanted > 0 && Math.Abs(wanted - was) <= 1) return;
-        var step = Math.Max(1, Math.Round(LiftSpeed * scale * seconds));
-        client.WorldLift = was < wanted ? Math.Min(wanted, was + step) : Math.Max(wanted, was - step);
+        if (talks && client.TalkFeet is var (hero, speaker) && Heads is var (head, other))
+            wanted = Math.Round(scale * PadTalkPage.Lift((Math.Max(hero.Y, speaker.Y) + was - y) / scale, (Math.Min(head.Y, other.Y) + was - y) / scale, client.WorldLiftRoom / scale, Look));
+        client.WorldLift = _glide.Go(now, was, wanted, scale);
+        if (!talks) _glide.Rest(now);
     }
 
     public double Measure(string text, double size, bool heavy) => pad.Measure(text, size, heavy);

@@ -14,7 +14,7 @@ to move a row. All reasons are our conclusions [O]; where one rests on another g
 
 - **One frame.** LB and RB change the screen, B goes one step back, the prompts stand in one place, the focus is remembered.
 - **One window at a time** is a rule of the [mode stack](../../architecture/interface-modes.md): only a target choice, the quantity box and an order to a follower lie over another. The frame changes the window; it does not open two.
-- **Time.** By the original's rule only the game menu with its save and load lists stops time ([clocks §3.4](../../architecture/clocks-frame.md)); every other window lets the world run. With the pad's interface the option Pad Pause stops it under windows, wheels and target choices
+- **Time.** By the original's rule only the game menu with its save and load lists stops time ([clocks §3.4](../../architecture/clocks-frame.md)); every other window lets the world run. With the pad's interface the option Pad Pause stops it under windows, wheels and target choices, but not under a talk
   ([#1375](https://github.com/Simarglok/arcanum-steamwoven/issues/1375)). A round of turn-based combat stops the game's time by itself.
 - **Text.** At 1920 × 1080 the usual font of the kept windows has a nominal 21.6 px; the exceptions are named in the row ([rules](rules.md#text)).
 - **Both rule modes, HD on and off.** The pad's screens show the state and send the same commands. Where a rule differs by mode the rule answers, not the screen ([rule modes](../../world/rule-modes.md)).
@@ -25,7 +25,7 @@ to move a row. All reasons are our conclusions [O]; where one rests on another g
 | --- | --- | --- | --- | --- |
 | **+** Launcher | Game folder, Steam copy, HD, monitor, settings; opens before the packaged game when needed or with Shift held | None | **Keep** | Lists and buttons, but it takes no pad input at all today, so a handheld player cannot pass it. The handheld programme wants play with the pad alone [R], and Baldur's Gate 3 is blamed for this fault on the ROG Ally [R] |
 | Main menu, game menu | Text buttons | The game menu stops time | **Keep** | A vertical list of large words is already a pad's screen |
-| Options | Pages Game (9 lines), Video (5), Sound (4, with Evidence Log), Controls (8) and Gamepad (8: Pad Text, Pad Margin, Walk and Run, Answers Wait, Near Slots, Empty Slots, Stick Walks, Theme) | Values are saved with the settings; the rule mode is one line | **Keep** | Lists and sliders. Left and right are missing for the pad today |
+| Options | Pages Game (9 lines), Video (6, with Pad Margin), Sound (4, with Evidence Log), Controls (8) and Gamepad (8: Pad Text, Walk and Run, Answers Wait, Answers, Near Slots, Empty Slots, Stick Walks, Theme) | Values are saved with the settings; the rule mode is one line | **Keep** | Lists and sliders. Left and right are missing for the pad today |
 | Save and load | 11 rows shown, picture, description, delete | Time stands; the description is typed | **Keep** | A list. Needs an on-screen keyboard, or a name made by the game when nothing is typed |
 | Yes/no box; also the quit question and the notice of an unusable HD pack | Text, accept, cancel | Holds all input | **Keep** | Two answers: A and B, focus locked in the box |
 | **+** New character: ready heroes, name and portrait, editor | Portrait, arrows, typed name; then the character sheet | Points and backgrounds as the original gives them | **Keep** the first two; the editor goes with the character sheet | Few elements. The name needs an on-screen keyboard |
