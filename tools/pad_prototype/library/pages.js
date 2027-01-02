@@ -64,7 +64,7 @@ class Run {
   // How long a button has to be held here: the scene may ask for more where something is lost by it.
   long(b) { return this.page.long && this.page.long(this, b, this.state) || PP.motion.hold; }
   // A button that was not pressed here, or was dropped, is not let go here either.
-  release(b, now) { this.now = now; if (this.down[b] === undefined) return; const held = now - this.down[b], was = this.done[b]; delete this.down[b]; delete this.done[b]; delete this.home[b]; if (this.page.release) { this.page.release(this, b, this.state, { held, was }); this.look(); } }
+  release(b, now) { this.now = now; if (this.down[b] === undefined) return; const held = now - this.down[b], was = this.done[b], here = this.home[b] === this.top; delete this.down[b]; delete this.done[b]; delete this.home[b]; if (this.page.release) { this.page.release(this, b, this.state, { held, was, here }); this.look(); } }
   // The page lost the hand: what is held is forgotten, without its hold and without its release. Only LT, which shifts the buttons as long as it is held, is let go as after a hold: else A and B would stay shifted.
   drop() { const LT = this.down.LT, was = this.done.LT; this.down = {}; this.done = {}; this.home = {}; if (LT !== undefined && this.page.release) { this.page.release(this, 'LT', this.state, { held: Math.max(this.long('LT'), this.now - LT), was }); this.look(); } }
   update(now, sticks, ms) {

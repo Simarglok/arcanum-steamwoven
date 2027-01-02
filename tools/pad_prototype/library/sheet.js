@@ -74,7 +74,7 @@ U.keys = function (i, x, middle, k = 1) { for (const b of PP.buttonOf(i)) { cons
 PP.grip = (run, s, b, place, put, free) => { s.grip = null; if (place < 0) put(); else s.grip = { b, put, free }; };
 PP.grips = (b, s) => s.grip && s.grip.b === b ? PP.motion.long : 0;
 PP.held = (b, s) => { const g = s.grip; if (!g || g.b !== b) return false; s.grip = null; g.free(); return true; };
-PP.left = (b, s) => { const g = s.grip; if (!g || g.b !== b) return false; s.grip = null; g.put(); return true; };
+PP.left = (b, s, here) => { const g = s.grip; if (!g || g.b !== b) return false; s.grip = null; if (here) g.put(); return true; };      // here: the layer in which it was pressed is still the uppermost
 PP.buttonName = i => nameOf(i);
 const lies = s => s.slots.findIndex(b => b && b.key === s.put.what.key);
 PP.put = (run, s, what, opener) => { s.slots = s.slots || PP.slots(); s.put = { what, far: false, down: false, opener, at: run.now }; const at = lies(s), free = s.slots.findIndex(b => !b); run.open('put', 'slot ' + (at >= 0 ? at : free >= 0 ? free : 0)); };

@@ -121,7 +121,7 @@ PP.page({
   long: (run, b, s) => PP.grips(b, s),
   hold(run, b, s) { if (PP.held(b, s)) return; if (b === 'LS' && run.is('page') && !s.lift) sort(run, s); if (s.armed !== b) return; s.armed = null; const q = at(s, run.focused); if (q && b === 'View') more(run, s, q); else if (q) main(run, s, q)[1](); },
   // LT let go after a while leads back to the four, a tap keeps the six.
-  release(run, b, s, { held }) { if (PP.left(b, s)) return; if (s.armed === b && b !== 'LT') { s.armed = null; if (b === 'A') run.changed('nudge'); else run.leave(); return; } if (b === 'LT' && s.put.down) { s.put.down = false; if (held >= 300) s.put.far = false; } },
+  release(run, b, s, { held, here }) { if (PP.left(b, s, here)) return; if (s.armed === b && b !== 'LT') { s.armed = null; if (b === 'A') run.changed('nudge'); else run.leave(); return; } if (b === 'LT' && s.put.down) { s.put.down = false; if (held >= 300) s.put.far = false; } },
   // A finger on a cell brings the thing in hand there.
   touch(run, x, y, s) { const l = s.lift; if (!l) return; const a = Math.round((x - T.cells) / C - things[l.thing].w / 2), b = Math.round((y - M.top) / C - things[l.thing].h / 2); if (x < T.cells || x > T.cells + W * C || y < M.top || y > M.top + H * C) return; l.from = [l.x, l.y]; l.x = Math.max(0, Math.min(W - things[l.thing].w, a)); l.y = Math.max(0, Math.min(H - things[l.thing].h, b)); run.changed('hand'); }
 });

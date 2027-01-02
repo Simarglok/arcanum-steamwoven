@@ -71,6 +71,6 @@ function press(run, b, s) {
 }
 // A held ends an active spell, from its place and from the list; pressed short it casts the one in the list once more, and in its place only says so.
 const hold = (run, b, s) => { const e = s.end; if (b !== 'A' || !e) return; s.end = null; finish(run, s, e.run); };
-const release = (run, b, s) => { const e = s.end; if (b !== 'A' || !e) return; s.end = null; e.tap(); };
+const release = (run, b, s, here) => { const e = s.end; if (b !== 'A' || !e) return; s.end = null; if (here) e.tap(); };
 H.spells = { draw, press, hold, release, long: (run, b, s) => b === 'A' && s.end ? PP.motion.long : 0, next: (places, from, dir, again, run) => H.next(places, from, dir, again, run, 'college', ['spell', 'held'], 'active') };
 })();

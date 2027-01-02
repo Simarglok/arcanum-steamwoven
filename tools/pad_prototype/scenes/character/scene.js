@@ -15,7 +15,7 @@ const T = {
 const TABS = ['Attributes', 'Skills', 'Spells', 'Schematics', 'Numbers'], at = (n, kind) => Array.from({ length: n }, (_, i) => [kind, i]), ROWS = { 0: [...at(2, 'pool'), ...at(8, 'stat')], 1: at(16, 'skill'), 4: [...at(4, 'about'), ...at(8, 'derived'), ...at(5, 'resist')] };
 const parse = id => { const [kind, i] = (id || '').split(' ').slice(-2); return [kind, +i]; }, own = s => s.part === 2 ? H.spells : s.part === 3 ? H.sheets : null;
 const first = p => ({ 2: 'college all', 3: 'craft ready' })[p] || (p === 1 ? 'skill 0' : 'line ' + ROWS[p][0].join(' ')); let last = 0;      // the tab the page was left on
-const go = (run, s, to, by) => { PP.part(run, s, to, by, first(to)); if (run.live) last = to; };
+const go = (run, s, to, by) => { PP.part(run, s, to, by, first(to)); s.grip = s.end = null; if (run.live) last = to; };
 
 // What a line says of itself: name, value, title, what it does, its steps.
 function line(s, kind, i) {
@@ -51,7 +51,7 @@ PP.page({
   next: (places, from, dir, again, run) => { const O = run.layers.length === 1 && own(run.state); return O ? O.next(places, from, dir, again, run) : PP.next(places, from, dir, again); },
   long: (run, b, s) => PP.grips(b, s) || H.spells.long(run, b, s),
   hold(run, b, s) { if (!PP.held(b, s)) H.spells.hold(run, b, s); },
-  release(run, b, s, more) { if (!PP.left(b, s)) H.spells.release(run, b, s); PP.putLeft(run, b, s, more); },
+  release(run, b, s, more) { if (!PP.left(b, s, more.here)) H.spells.release(run, b, s, more.here); PP.putLeft(run, b, s, more); },
   press(run, b, s) {
     if (PP.boxes(run, b, s) || PP.putting(run, b, s)) return true; if (run.is('keep')) { if (b !== 'A') return false; const to = run.focused; run.close(); if (to === 'stay') return true; if (to === 'undo') s.v = H.copy(s.kept); else s.kept = H.copy(s.v); s.go(); return true; } if (run.layers.length > 1) return false;
     if (b === 'LT' || b === 'RT') { const n = TABS.length, by = b === 'RT' ? 1 : -1; go(run, s, (s.part + by + n) % n, by); return true; } const n = PP.pages.length; if (b === 'LB' || b === 'RB') { H.keep(run, s, () => run.turn((1 + (b === 'RB' ? 1 : n - 1)) % n)); return true; } if (b === 'B' || b === 'View') { H.keep(run, s, () => run.leave()); return true; }
