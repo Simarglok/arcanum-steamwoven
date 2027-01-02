@@ -18,7 +18,7 @@ Open the printed `tools/pad_prototype/index.html` by a double click, in Safari o
 - **The pictures of the game** (frames, figures, portraits) are never in git. The command copies those that `sources.json` names from the image archive of the main checkout into the ignored `local/pad-prototype/art/` of its own
   checkout; `./arcanum tidy` takes them away again. Without them the page draws a simple scene of our own and says so above the list. `index.html?plain` shows that scene on purpose.
 - **Plates, frames and signs** are the files of the [kit](look.md) in `assets/pad-kit`, laid as the game lays them; the font is that of `assets/fonts`. Parts that are tried here before the kit has them (the red tubes of the experience, the
-  round lamps of the points and their brass rod, the gold and the blue lamp) lie in `library/proposed/`, drawn by `library/lamps.py`; the kit takes them over with [#7084](https://github.com/Simarglok/arcanum-steamwoven/issues/7084).
+  round lamps of the points and their brass rod, the gold and the blue lamp) lie in `library/proposed/`, drawn by `library/lamps.py` and, for the sheet of the character, `library/instruments.py`; the kit takes them over with [#7084](https://github.com/Simarglok/arcanum-steamwoven/issues/7084).
 - **A choice is one line**, for example `#wood.full.21.6c.25.1a.33.35.36.38`: theme, motion, then a style for each element in the order of the list. It stands in the address and at the foot of the list. A line of another scene begins with its name:
   `#menu:glass.calm.2.4`, and may end with the size of the text and the small screen: `/150/800`. Lines of the rounds before this page mean the same as then, so a style keeps its number for good (one exception: since round 4 a bare 37 is 37b).
 
@@ -35,7 +35,7 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 | `scenes/menu/` | The menu of a target: the small example of a page |
 | `scenes/play/` | The play screen ([#7085](https://github.com/Simarglok/arcanum-steamwoven/issues/7085)): `world.js` its numbers and who stands where, `hud.js` what stands over the world, `scene.js` the hands. It leads to the three below, and they lead back |
 | `scenes/bag/`, `scenes/trade/`, `scenes/search/` | The page Inventory with moving, dividing, sorting and putting on a button; trade; a chest, a body and a pocket (#7085) |
-| `scenes/character/`, `scenes/spells/`, `scenes/schematics/`, `scenes/rest/`, `scenes/fate/`, `scenes/logbook/`, `scenes/reading/` | The pages of words and numbers ([#7087](https://github.com/Simarglok/arcanum-steamwoven/issues/7087)): the sheet with its points, the spells and what is kept up, what can be built, rest and waiting, fate, the eight parts of the logbook, and a long text, which Read in the bag opens |
+| `scenes/character/`, `scenes/rest/`, `scenes/fate/`, `scenes/logbook/`, `scenes/reading/` | The pages of words and numbers ([#7087](https://github.com/Simarglok/arcanum-steamwoven/issues/7087)): the character with its five tabs ([#7117](https://github.com/Simarglok/arcanum-steamwoven/issues/7117): `rules.js` the points, `spells.js`, `sheets.js`, `scene.js` the page with the other three), rest and waiting, fate, the eight parts of the logbook, and a long text, which Read in the bag opens |
 | `scenes/map/` | The page Map ([#7086](https://github.com/Simarglok/arcanum-steamwoven/issues/7086)): `land.js` the land and a town with places, notes and the hours of a way, `scene.js` the hands |
 | `scenes/talk/`, `scenes/nearby/`, `scenes/system/` | A talk; the names and the list of what is near with the menu of a target; the menu in play with options, saves, questions and typing a name (#7086) |
 | `sources.json`, `prepare.py` | Which pictures of the game a scene needs, and the command |
@@ -46,7 +46,7 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 | --- | --- |
 | `colours.js`, the roles in `registry.js` | Both themes. A scene names a role, never a colour: `text`, `quiet`, `off`, `title`, `frame`; `accent`, `bright`, `onFocus` only for the focus, the chosen thing, the signs of buttons, the one who acts and the plan on the ground; `health`, `fatigue`, `lamp`, `line`, `left`, `taken`, `missing`, `danger`, `good`, which are the same in both themes |
 | `ui.js` | The elements in the measures of the game: `page`, `world`, `panel`, `plate`, `row`, `list`, `tabs`, `parts`, `prompts`, `sign`, `bar`, `lamp`, `bead`, `thing`, `grid`, `scroll`, `divider`, `text`, `lines`, `layer`, `full` (a name in a row, in two lines where the focus is) |
-| `pages.js` | The focus and its way from place to place, layers, held buttons, the finger, the sticks, the example, the eight pages on LB and RB |
+| `pages.js` | The focus and its way from place to place, layers, held buttons, the finger, the sticks, the example, the six pages on LB and RB |
 | `things.js` | Some forty things with their cells, prices and numbers (made up), `PP.Bag` (10 x 12 cells), `PP.walk` (the way of the focus from thing to thing, the game's `PadWalk`), and the pictures `things/...` and `world/...` that several scenes show |
 | `bag.js` | `cells`, `details` (the panel of a thing with the comparison), `thingRow`, `slot`, `sums` (gold, ammunition, charges and fuel as signs with numbers), `carried` (the sums with the load and the speed), and the boxes over a page: `PP.more`, `PP.ask`, `PP.amount`, drawn by `ui.boxes(s)`, handled by `PP.boxes` |
 | `exchange.js` | `PP.exchange`: the screen on which things change hands. Trade and search are it with other words |
@@ -61,7 +61,7 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 
 ## What can be compared
 
-The first set of each scene is the game of today, the second the other way. Every choice can be mixed; the line names it.
+The first set of each scene is the game of today, the second the other way (`character`, where the pages are ordered anew, begins with the new one). Every choice can be mixed; the line names it.
 
 | Scene | Choice | As in the game | The other way |
 | --- | --- | --- | --- |
@@ -76,18 +76,15 @@ The first set of each scene is the game of today, the second the other way. Ever
 | `search` | Where it stands | 1: a page of its own | 2: a window over the world, one side at a time; the camera makes room for the two beside it |
 | | The chance | 3: in words | 4: two scales |
 | | Comparison | 5, 6 as in the bag | |
-| `character` | The page | 1: everything in columns, two parts | 2: one subject at a time, steps as bars, the hero beside them |
-| | A point | 3: its cost in words | 4: before and after, and what follows |
-| `spells` | The spells | 1: college by college | 2: all known spells in one list |
-| | Kept up | 3: a list | 4: five places, with the fatigue of a minute |
-| `schematics` | The list | 1: each with its state | 2: what is missing, by name |
-| | The sheet | 3: in words | 4: the drawing, and two parts that become one thing |
+| `character` | A point | 3: its cost in words | 4: before and after, and what follows |
+| | A skill | 6: five bars | 5: a glass tube filled with red, as in the original's window |
+| | A schematic | 7: in words | 8: the drawing, and two parts that become one thing |
 | `rest` | The choice | 1: eight lines | 2: a clock of the day and eight plates with their hour |
 | | While it passes | 3: in the dark | 4: the clock runs, health and fatigue are seen |
 | | Where you are | 5: on the ground, 6: in a bed, 7: in a town, where one only waits. No look, but the three cases of the game | |
 | `fate` | The kinds | 1: twelve lines | 2: twelve plates with a round lamp, green when it waits |
 | | The points | 3: a number | 4: a lamp for each, dark when it is given to what waits |
-| `logbook` | The rows | 1: one line | 2: two lines with the day; A reads it large, X hides the quests that are done |
+| `logbook` | The rows | 1: one line | 2: two lines with the day; here A reads the entries of every part large |
 | | The open entry | 3: on the plate | 4: on paper |
 | `reading` | The sheet | 1: one that scrolls | 2: two pages that turn |
 | | The ground | 3: the plate | 4: paper |
@@ -119,6 +116,37 @@ The owner's remarks of 2027-01-02. In both sets of every scene, not in the game 
 - **What is used up is used by A held** in the bag (potion, food, salve, bandages, scroll, grenade): `PP.spent`. Pressed short it uses nothing, and the prompt lights up once. In More the line acts at once, and the slots of the play screen stay on the press. In the game the option Pad Holds (Toggle) holds for all of these, as for every held row.
 - **The body** has the places of the original's window in cells as large as those of the bag. What is worn stands at its own size; arms and armour have the original's worn picture (the set `paper` of [item-pictures.tsv](../item-pictures.tsv)), the rest has none of its own. Where nothing is worn lies a dim shape, and the panel tells the name of the place. Those shapes are of the HD interface and come from the archive only: the kit gets its own, as the parts `place.head`, `place.neck`, `place.hands`, `place.ring`, `place.ring2`, `place.weapon`, `place.armour`, `place.shield` and `place.feet`.
 - **The sums** are the original's signs with their number, in its order; a kind of which there is none is dim. Gold has room for seven digits. They are the same in the bag, in trade and in searching.
+- **The quests** stand in four groups by their state, which is all the game knows of a quest's kind: Active (the achieved ones first), Heard of, Completed, Failed. A on a heading folds the group; at first the last two are folded, and an empty group is not shown. Y goes round the orders inside the groups (newest, oldest, by name), also for the rumours and the messages. X opens the filter: a mark at each group, and whether there are groups at all. A on a quest reads it large. The text of a quest that is over is struck through in the list only.
+  Order, filter and folds are kept while one plays. In the game they belong to the player's own settings, beside the other lines of `PadPreferences`, and to no save.
+
+### Round 9: the character ([#7117](https://github.com/Simarglok/arcanum-steamwoven/issues/7117))
+
+The owner's remarks of 2027-01-02: the sheet lacked the portrait and the original's pictures, and Crafts and Colleges told the same as Spells and Schematics. Not in the game yet.
+
+- **Pages** (LB, RB): Inventory, Character, Logbook, Map, Rest, Fate. **Tabs of Character** (LT, RT): Attributes, Skills, Spells, Schematics, Numbers. Character opens on the tab it was left on; another scene opens a tab with `run.go('character', { tab: 'Spells' })`, or one college with `{ college: 4 }`.
+- **Spells.** At the left all known spells, the thing in hand, the sixteen colleges; the focus there chooses. In the middle the spells of the chosen row, those not learned too. A casts a known one and learns the next one of a college; what cannot be learned says why in its row. X takes the point back.
+- **Schematics.** At the left what can be built now, the eight crafts and the found sheets. In the middle what each of the seven degrees teaches; the panel shows the next one with its parts before it is bought. A builds, or learns the next degree.
+- **Points.** Their lamps stand in the same place on every tab. One that is not kept yet is orange everywhere. Going from tab to tab asks nothing, leaving the page asks once about all. Casting, building and putting on a button ask first when the spell or the degree itself is not kept; the focus stands on Back.
+- **Active spells** have their five places under the lists, with what each costs to go on and the sum of a minute. A held for a second ends one, there and in its row of the list; pressed short it casts the one in the list once more, and in its place it only says what the hold does.
+- **What lies on a button** shows the sign of that button in its row, in a cell of the bag small in its corner, with LT before it for the six more. Y opens the plates as before, now when it is let go; Y held for a second frees the button. For a skill it is X, as Y opens the schemes there. One code for all: `PP.grip` with `PP.grips`, `PP.held` and `PP.left`, and `ui.keys`. In the bag the sign stands at a thing of whose kind some lie on a button, and freeing brings those back.
+- **Instruments**, drawn by us for both themes: a dial for the alignment, a scale from technology (the gear) to magick (the star) for the aptitude, a heart and a cross, the glass tube of a skill, a sign for each group of skills. Seven skills have the picture of the game's own skill pane; the prowling mask is `skl_conceal`, both traps are `skl_traps`. An attribute and the other skills have an empty ring until their own signs come ([#7116](https://github.com/Simarglok/arcanum-steamwoven/issues/7116)).
+- **Gone:** the variants "All in columns" (four columns leave no place for the portrait), "College by college", "All known spells", "In a list" and "Each with its state". Old lines of these scenes are not read any more.
+
+What Crafts and Colleges told, and where it stands now:
+
+| It told | Now |
+| --- | --- |
+| A craft or a college with its sign, "3 of 7", "2 of 5" | The row at the left |
+| What the craft or the college is | The panel, when the focus is on that row |
+| Its steps as bars, those not kept in orange | The same panel, under the name |
+| The names of its seven degrees or five spells | The list in the middle and the same panel |
+| Known, bought now | The same panel; in the middle a known one tells its cost or its state, a bought one is orange or says so |
+| The Intelligence a degree asks for; the level and Willpower of a spell | At the end of each row not learned, and in the panel |
+| Why the next step cannot be bought | The next row, in red, and the panel |
+| What one point more brings | The panel: now and then, and the name of what can be learned |
+| What holds a step that was bought | The panel, "Held:", and the word beside the prompts |
+
+**What the game must do for a companion and a new character.** The same tabs. Of a companion they are to look at: no lamps, no A to learn, no X; A builds nothing and casts nothing, his own spells and sheets are only told, and the head shows his name. For a new character they are to learn only: the lamps, A to learn and X to take back; nothing is cast, built or put on a button, the active spells and the found sheets are left out, and what is not kept is asked about when the editor is left. Neither has LB and RB, as today.
 
 ### Where the game has each number
 
@@ -137,10 +165,11 @@ The values in the scenes are made up; each is of a kind that the game has alread
 | Gold, ammunition, weight, load, speed, damage and armour | `PadThingPanel.Carried`: `QueryHeroCarry`, `SessionDollRatings` |
 | Level, reaction, "Dead", "Unlocked" at a target | `AreaHoverWindow` |
 | Health, fatigue, companions, fate, time, the way to the next level, count and cost at a slot | `PadHudFacts`, `PadSlots.Of` |
+| Alignment and aptitude of the dial and the scale | The sheet's own values, `PadCharacterSheet` (P `Pad/PadCharacterSheet.cs`); their pictures are **new** there |
 | Every value, cost and refusal on the page Character, "bought now", "can be taken back" | P `Pad/PadCharacterSheet.cs` over `GameSessionOwner.QueryHeroPoint`; the questions are those of `PadCharacterPage` |
 | What one more point gives | The value after the step is in `PointChange` (M `Character/CharacterPointRules.cs`). What follows is **new** as a table, its numbers are not: `CharacterStatRules.DerivedBase`, the level an attribute allows a skill (`SkillRules`), a craft and a college (`AutoLevelRules`), places for kept-up spells (`MaintainBarRules`) |
-| Cost, effect and upkeep of a spell; "kept up", "not learned", "acts by itself" | P `Magic/SpellAmountText.cs`, `Pad/PadSpellsPage.cs` |
-| Places for what is kept up, free and closed | M `Magic/MaintainBarRules.cs`: five, as many open as a quarter of the intelligence |
+| Cost, effect and upkeep of a spell; "active", "not learned", "acts by itself" | P `Magic/SpellAmountText.cs`, `Pad/PadSpellsPage.cs` |
+| Places for active spells, free and closed | M `Magic/MaintainBarRules.cs`: five, as many open as a quarter of the intelligence |
 | The fatigue of a minute | **New**: the sum of the upkeeps, each with its period (`SpellAmountForecast`) |
 | Parts, skill and state of a schematic | `AreaSchematicsBook`, `AssemblyButton`; "ready", "gives 2" and the missing part by its name in the list are **new** words for them (the panel of today names the part too) |
 | The drawing of a schematic | The original's own, in the HD pack; **new** on the pad's page |
@@ -166,7 +195,7 @@ The values in the scenes are made up; each is of a kind that the game has alread
 
 ```js
 PadPrototype.page({
-  id: 'menu', title: 'Menu of a target', tab: false,      // tab: true for one of the eight pages: LB, RB and View then work by themselves
+  id: 'menu', title: 'Menu of a target', tab: false,      // tab: true for one of the six pages: LB, RB and View then work by themselves
   numbers: T,                                             // sets, a table for each element, loop: { length, parts, focus }
   elements: [['focus', 'Focus'], ['rows', 'Rows']],       // what has styles to compare, in the order of the line
   steps: [[1000, 'down'], [3000, 'A'], [4200, 'X', 600]], // the example: a button at a millisecond, the last one held for 600 ms; [5000, { right: [.5, 0] }, 400] leans a stick
