@@ -33,7 +33,7 @@ import tempfile
 from typing import Callable, Mapping, Sequence
 import xml.etree.ElementTree as ElementTree
 
-from . import launch, log_watchdog, package, run_queue, viewer_tests
+from . import launch, log_watchdog, package, run_queue, smoke_history, viewer_tests
 
 STEP = "data-checks"
 PREFIX = "DATA-CHECKS "
@@ -187,6 +187,14 @@ def area_jobs(root: Path = REPO) -> list[Job]:
             found.setdefault(str(Path(*path.relative_to(root).parts[:2])), []).append(path.stem)
     return [Job(project, tuple(classes), "TestCategory=RealData&(" + "|".join(f"FullyQualifiedName~.{name}." for name in classes) + ")")
             for project, classes in found.items()]
+
+
+def needed(files: Sequence[str], root: Path = REPO) -> bool:
+    """ARC-DEV-7088: whether a diff changes one of the checks itself. That a changed rule is covered by a check no list of files says: who
+    writes the change decides that (the skill arc-checks)."""
+    changed = {Path(name).stem for name in files if name.startswith("tests/") and name.endswith("Tests.cs")}
+    return KNOWN.name in {Path(name).name for name in files} or bool(changed) and bool(
+        changed & {*classes(root), *(name for job in area_jobs(root) for name in job.classes)})
 
 
 def area_environment(root: Path) -> tuple[dict[str, str], list[str]]:
@@ -432,7 +440,16 @@ def execute(runner: Callable[..., int] = run_queue.run, say: Callable[[str], Non
 
 
 def run(_: argparse.Namespace) -> int:
-    return execute()
+    """The whole run, written into the journal of finished steps with the files it started on, so the list of tasks knows it (ARC-DEV-7088)."""
+    before, logs = smoke_history.work_tree(), []
+    code = execute(lambda *arguments, **options: run_queue.run(*arguments, **options, log_sink=logs.append))
+    try:  # a record must never change the result
+        record = smoke_history.entry_of(STEP, "dotnet", (), code, logs[-1] if logs else None, tree=lambda: before)
+        if record is not None:
+            smoke_history.append({**record, "custom": False})
+    except Exception as error:  # noqa: BLE001
+        print(f"{PREFIX}note: the run was not recorded: {error}", flush=True)
+    return code
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
