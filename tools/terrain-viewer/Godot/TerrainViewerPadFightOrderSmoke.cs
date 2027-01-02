@@ -11,7 +11,7 @@ public partial class ViewerToolsApp
     /// A part of the stage "pad-turn": everybody the hero sees stands in the order of the turns with a picture of his own, one he does not see is not there and nothing tells of him, and the panel of the points says what the plan takes.
     /// With ARC_PAD_TURN_CAPTURE it saves every style of the order and of the points with twelve long names, at rest, in the middle of its motion and in another's turn.
     /// </summary>
-    /// <param name="step">One frame that is so many seconds long for the pad, in place of a twentieth.</param>
+    /// <param name="step">So many seconds pass for the pad, and it has shown that moment: the clock stands still for one more frame, as the HUD follows in the frame after.</param>
     private async Task PadFightOrderAsync(string look, Func<int, Task> go, Func<double, Task> step, Func<string, Task> picture, bool capture)
     {
         var (hud, settings, sees) = (_pad.Hud, _launcherSettings, _pad.Hud.Sees);
@@ -31,6 +31,17 @@ public partial class ViewerToolsApp
             hud.Sees = sees;
             await go(8);
             PadTurnRequire(Of("order 2 name") is not null, $"{look}: he is seen again: {PadHudTexts}");
+            // Somebody is not seen because the camera looks elsewhere: then only the hero's own sight counts.
+            ((IViewerPadTurnPort)this).MoveView(new(6000, 0));
+            await go(4);
+            foreach (var who in round.Participants.Where(who => !who.IsHero))
+            {
+                var (key, hero) = (((IViewerPadFacesPort)this).KeyOf(who), _aiHost?.HeroSees(who.Entity!));
+                PadTurnRequire(key is not { } body || !_canvas!.AreaBodyOpen(body), $"{look}: {who.Entity} is out of the view");
+                PadTurnRequire(!sees(who) || hero == true, $"{look}: {who.Entity} stands in the order from far away, and the hero sees him: {hero}");
+            }
+            ((IPadWorldHost)this).CentreView();
+            await go(8);
             // The accent of a new turn runs and ends by itself, in every style.
             foreach (var style in new[] { "36", "36b", "37", "37a" })
             {
@@ -76,12 +87,17 @@ public partial class ViewerToolsApp
             _launcherSettings = _launcherSettings with { FightMarks = FightMarksChoice.Workshop.With(FightMark.Order, order).With(FightMark.Points, points) };
             PadHudFacts Mine(PadHudFacts facts) => facts with { Points = 16, Most = 16, Takes = 0, Way = 0, Acting = null, Order = From(0), OrderMore = 8, OrderActs = true };
             var style = $"{order}-{points}";
+            // The lamps that were left before the plan changed still burn, and only then.
+            void Accent(bool runs, string when) => PadTurnRequire(runs == hud.Elements.Any(element => element.Id.EndsWith(" before", StringComparison.Ordinal)), $"{style} {when}: the accent of the lamps");
             await Shown(facts => Mine(facts) with { Takes = 12, Way = 7, Act = "Strike" }, .5, .5, .5, .5);
+            Accent(false, "rest");
             await picture($"order-{style}-rest");
             await Shown(Mine, .5, .5);
             await Shown(facts => Mine(facts) with { Takes = 12, Way = 7, Act = "Strike" }, .01, .025);
+            Accent(points != "39", "plan-moving");
             await picture($"order-{style}-plan-moving");
             await Shown(facts => Mine(facts) with { Takes = 18, Way = 14, Act = "Strike" }, .5, .5);
+            Accent(false, "short");
             await picture($"order-{style}-short");
             PadHudFacts Other(PadHudFacts facts) => Mine(facts) with { Points = null, Acting = names[2], Cue = 2, Order = From(2) };
             await Shown(Other, .01, .03);

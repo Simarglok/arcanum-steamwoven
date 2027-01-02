@@ -52,6 +52,8 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
     private readonly PadHudRoundTracks _round = new();
     private PadHudFacts? _facts;
     private bool _ordered;
+    // The game the pictures of the fighters were made in.
+    private ObjectMark? _pictured;
     private double _seconds, _asideUntil = double.NegativeInfinity;
     private (object? Session, long Revision, long Minute, int Lights, IReadOnlyList<string> Messages, long Asked, Vector2 View, IReadOnlyList<PadElement> Slots, GlyphFamily Family, PadLook Look, int Parts, string Told, PadTurnLamps? Lamps, FightMarksChoice Marks)? _stamp;
 
@@ -138,7 +140,9 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
             if (changed && _facts is not null && FactsForSelfTest is { } other) _facts = other(_facts);
             var facts = _facts;
             // The pictures of the last fight go before those of this one are made.
-            if (!_ordered && facts is { Order.Count: > 0 }) Faces?.Clear();
+            // So do those of another game: a load may lead from one fight into the next.
+            var game = stamp.Item1;
+            if (facts is { Order.Count: > 0 } && (!_ordered || _pictured != game)) { Faces?.Clear(); _pictured = game; }
             _ordered = facts is { Order.Count: > 0 };
             var round = _round.Step(facts, marks, PadKitFiles.Theme, seconds * 1000);
             // What burns of the strip is drawn by its light, which moves.

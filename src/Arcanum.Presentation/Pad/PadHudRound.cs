@@ -27,6 +27,10 @@ public sealed record PadPointsShown(PadTurnLamps Lamps)
 /// <summary>Who is in the order of the turns.</summary>
 public static class PadFightOrder
 {
+    /// <summary>Somebody counts as seen only where that is known: he stands open on the screen, or the hero's own sight reaches him. Where the camera is tells nothing of one behind a wall.</summary>
+    /// <param name="hero">The hero's own sight; null: it cannot be told, as of one that prowls.</param>
+    public static bool Sees(bool open, bool? hero) => open || hero == true;
+
     /// <summary>
     /// The order as the hero knows it. One he does not see is not in it, and nothing says so: while that one acts, the last one before him whom the hero sees keeps the turn, in place of the hero, who would be told that he may act, the next one he sees.
     /// With nobody seen but the hero he stands there alone and has no turn.

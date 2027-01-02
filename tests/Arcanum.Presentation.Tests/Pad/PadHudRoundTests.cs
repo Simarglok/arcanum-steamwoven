@@ -50,6 +50,14 @@ public sealed class PadHudRoundTests
     }
 
     [TestMethod]
+    public void Only_who_stands_open_on_the_screen_or_in_the_hero_s_sight_is_seen()
+    {
+        Assert.IsTrue(PadFightOrder.Sees(true, false) && PadFightOrder.Sees(true, null) && PadFightOrder.Sees(false, true));
+        Assert.IsFalse(PadFightOrder.Sees(false, false), "behind a wall, wherever the camera is");
+        Assert.IsFalse(PadFightOrder.Sees(false, null), "nobody knows, as of one that prowls");
+    }
+
+    [TestMethod]
     public void A_running_round_is_read_with_those_the_player_sees_and_the_option_hides_the_order()
     {
         using var session = Arcanum.World.Tests.ConversationSessionFixture.CreateWithHero();
