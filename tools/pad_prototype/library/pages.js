@@ -25,9 +25,10 @@ PP.next = (places, from, dir, again = false) => {
 };
 
 // One going of a page: its state and what the library keeps beside it. The example has one, the free hand another.
+const AIMED = ['A', 'X', 'Y', 'View'];
 class Run {
   constructor(page, art, live) { Object.assign(this, { page, art, live }); this.clear(0); }
-  clear(now) { Object.assign(this, { now, state: null, lists: {}, changes: {}, down: {}, done: {}, home: {}, layers: [], left: null, said: null, places: [], choice: null }); }
+  clear(now) { Object.assign(this, { now, state: null, lists: {}, changes: {}, down: {}, done: {}, home: {}, aim: {}, layers: [], left: null, said: null, places: [], choice: null }); }
   begin(now, choice) { this.clear(now); this.choice = choice; this.state = this.page.begin(this); this.layers = [{ name: this.page.layer || 'page', focus: null, since: -1e9, opened: now, from: null }]; this.look(); if (this.page.first) { this.focus(this.page.first, true); this.look(); } }
   get top() { return this.layers[this.layers.length - 1]; }
   get focused() { return this.top.focus; }
@@ -52,13 +53,15 @@ class Run {
   look() {
     const old = this.places, ui = new PP.Ui(null, this.art, this.choice, this, this.now); this.page.draw(ui, this.state); this.places = ui.places; const L = this.top, here = this.standing();
     if (here.length && !here.some(p => p.id === L.focus)) { const was = old.find(p => p.layer === L.name && p.id === L.focus); let to = here[0]; if (was) { const far = p => Math.hypot(p.x - was.x, p.y - was.y) + (p.list === was.list && p.field === was.field ? 0 : 4000); to = here.reduce((a, b) => far(b) < far(a) ? b : a); } L.focus = to.id; L.from = null; L.since = -1e9; const again = new PP.Ui(null, this.art, this.choice, this, this.now); this.page.draw(again, this.state); this.places = again.places; }
+    // A, X, Y and View held act on what has the focus: once it goes elsewhere, or what had it is gone, the hold is off and letting go does nothing either, not even when the focus comes back.
+    for (const b of AIMED) if (this.down[b] !== undefined && this.home[b]) { if (!(b in this.aim)) this.aim[b] = L.focus; else if (this.aim[b] !== L.focus && !this.done[b]) this.home[b] = null; }
   }
   standing() { return this.places.filter(p => p.layer === this.top.name && !p.aside); }
   place(id = this.focused) { return this.places.find(p => p.layer === this.top.name && p.id === id) || null; }
 
   // again: a direction that is held and repeats. One that the page names in `cross` is a button like the others while only the page is open: it has a hold and a release, and does not repeat.
   press(b, now, again = false) {
-    this.now = now; if (again && this.down[b] !== undefined) return; if (!DIRS[b] || !again && this.page.cross && this.page.cross.includes(b) && this.layers.length === 1) { this.down[b] = now; this.done[b] = false; this.home[b] = this.top; }
+    this.now = now; if (again && this.down[b] !== undefined) return; if (!DIRS[b] || !again && this.page.cross && this.page.cross.includes(b) && this.layers.length === 1) { this.down[b] = now; this.done[b] = false; this.home[b] = this.top; delete this.aim[b]; }
     const at = this.place(), did = this.page.press && this.page.press(this, b, this.state, again);
     if (!did) { if (DIRS[b]) { const to = at && (this.page.next || PP.next)(this.standing(), at, b, again, this); if (to) this.focus(to.id); } else if (b === 'A') { if (at && at.press && !at.off) at.press(); } else if (b === 'B') this.close(); else if (this.page.tab && this.layers.length === 1) { const n = PP.pages.length, i = PP.pages.findIndex(p => p.scene === this.page.id); if (b === 'LB') this.turn((i + n - 1) % n); else if (b === 'RB') this.turn((i + 1) % n); else if (b === 'View') this.leave(); } }
     this.look();

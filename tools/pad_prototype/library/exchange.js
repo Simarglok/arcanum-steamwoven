@@ -42,7 +42,7 @@ PP.exchange = K => {
   const does = (run, s, item, mine, act) => { const why = K.why(s, item, mine); if (why) run.tell(K.answer(s, item, mine)[0]); else act(run, s, item, mine); };
   // A on a paper waits until it is let go, since held it reads. View held opens all that can be done, as everywhere.
   function hold(run, b, s) { const item = at(s, run.focused), mine = isMine(run.focused); if (run.layers.length > 1 || !item || s.armed !== b) return; s.armed = null; if (b === 'A') does(run, s, item, mine, K.read); else more(run, s, item, mine); }
-  function release(run, b, s) { const item = at(s, run.focused); if (s.armed !== b) return; s.armed = null; if (b === 'A' && item && run.layers.length === 1) does(run, s, item, isMine(run.focused), K.act); }
+  function release(run, b, s, { here }) { const item = at(s, run.focused); if (s.armed !== b) return; s.armed = null; if (b === 'A' && here && item && run.layers.length === 1) does(run, s, item, isMine(run.focused), K.act); }
   function press(run, b, s, again) {
     if (PP.boxes(run, b, s)) return true; if (run.layers.length > 1) return false; const id = run.focused, item = at(s, id), mine = isMine(id);
     if (b === 'LT' || b === 'RT') { const own = b === 'RT'; if (own !== mine) { run.changed('side'); (own ? toMine : toTheirs)(run, s); } return true; }
