@@ -33,6 +33,8 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 | `scenes/<name>/` | One folder for each scene. It uses the library and no other scene |
 | `scenes/fight/` | The marks of a fight: `marks.js` every number, `turn.js` the example turn, `draw.js` the drawing, `plain.js` our own pictures, `scene.js` what joins them to the page |
 | `scenes/menu/` | The menu of a target: the small example of a page |
+| `scenes/play/` | The play screen ([#7085](https://github.com/Simarglok/arcanum-steamwoven/issues/7085)): `world.js` its numbers and who stands where, `hud.js` what stands over the world, `scene.js` the hands. It leads to the three below, and they lead back |
+| `scenes/bag/`, `scenes/trade/`, `scenes/search/` | The page Inventory with moving, dividing, sorting and putting on a button; trade; a chest, a body and a pocket (#7085) |
 | `sources.json`, `prepare.py` | Which pictures of the game a scene needs, and the command |
 | `check.mjs`, `browser.mjs` | The checks, and the driver of Chrome |
 | `grey/` | The [grey prototype](prototype.md) of all pages, until each has its scene |
@@ -42,10 +44,52 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 | `colours.js`, the roles in `registry.js` | Both themes. A scene names a role, never a colour: `text`, `quiet`, `off`, `title`, `frame`; `accent`, `bright`, `onFocus` only for the focus, the chosen thing, the signs of buttons, the one who acts and the plan on the ground; `health`, `fatigue`, `lamp`, `line`, `left`, `taken`, `missing`, `danger`, `good`, which are the same in both themes |
 | `ui.js` | The elements in the measures of the game: `page`, `world`, `panel`, `plate`, `row`, `list`, `tabs`, `parts`, `prompts`, `sign`, `bar`, `lamp`, `bead`, `thing`, `grid`, `scroll`, `divider`, `text`, `lines`, `layer` |
 | `pages.js` | The focus and its way from place to place, layers, held buttons, the finger, the sticks, the example, the eight pages on LB and RB |
+| `things.js` | Some forty things with their cells, prices and numbers (made up), `PP.Bag` (10 x 12 cells), `PP.walk` (the way of the focus from thing to thing, the game's `PadWalk`), and the pictures `things/...` and `world/...` that several scenes show |
+| `bag.js` | `cells`, `details` (the panel of a thing with the comparison), `thingRow`, `slot`, `carried`, and the boxes over a page: `PP.more`, `PP.ask`, `PP.amount`, drawn by `ui.boxes(s)`, handled by `PP.boxes` |
+| `exchange.js` | `PP.exchange`: the screen on which things change hands. Trade and search are it with other words |
+| `ground.js` | `PP.ground`: the piece of the world with the hero, the chest, the trader and the body, drawn for the play screen and behind the window of search |
 | `page.js` | The list at the left, the line of choice, the time line, keys and pad |
 | `kit.data.js` | How the parts of the kit stretch and which a kind has: made from `assets/pad-kit` by the command, never by hand. When the kit changes, run the command and commit it |
 
 **Numbers.** `marks.js` with `library/colours.js` is the one table of the marks of a fight, with no logic in it; the game takes its names and values over. That both stay equal is held by a test once the game has its table ([#7083](https://github.com/Simarglok/arcanum-steamwoven/issues/7083)).
+
+## What can be compared
+
+The first set of each scene is the game of today, the second the other way. Every choice can be mixed; the line names it.
+
+| Scene | Choice | As in the game | The other way |
+| --- | --- | --- | --- |
+| `play` | Slots | 1: names beside the pictures | 2: pictures alone, names come with LT |
+| | The target | 3: the plate over him | 4: one plate that stays below |
+| `bag` | The page | 1: body and cells | 2: a list of names beside the cells, the body as its last part |
+| | A thing in hand | 3: framed in its cells | 4: lifted, with the cells lit |
+| | Comparison | 5: two columns | 6: one column with what changes |
+| `trade` | The two sides | 1: his list, your cells | 2: two lists, prices on both |
+| | Price | 3: in words | 4: both purses before and after |
+| | Comparison | 5, 6 as in the bag | |
+| `search` | Where it stands | 1: a page of its own | 2: a window over the world, one side at a time; the camera makes room for the two beside it |
+| | The chance | 3: in words | 4: two scales |
+| | Comparison | 5, 6 as in the bag | |
+
+Not in the game today and only tried here: dividing a pile inside the bag, and everything under "the other way"; each scene says so above its list. Each scene begins anew, so what was bought is not in the bag of the next one; the fight has its own scene, and a throw or a spell from a slot only says that it would ask for a target.
+
+### Where the game has each number
+
+The values in the scenes are made up; each is of a kind that the game has already. G, W, S, M: `src/Arcanum.Godot`, `World`, `Session`, `Simulation`.
+
+| Shown | The game's own |
+| --- | --- |
+| Chance to take or plant, chance to be noticed, each for the thing in focus, also a worn one | `ActionChances.PickPocket` (S `Skills/ActionChances.cs`) over `ActionChanceRules.OfPocket`. Nothing is told before the hero sees into the pocket, so the menu on the play screen has no chance, and never under the Original rules |
+| How much one attempt moves: 100 coins, 20 of ammunition | `PickPocketRules.Amount` |
+| Price, also of a worn thing; "not for sale" | The quote in `AreaBarterView` (W `Items/AreaBarter.cs`), by `TradeRules.Price` |
+| Both purses | `AreaBarterView.HeroGold` and `MerchantGold`. **After** the trade is **new**: a difference with the price, or with `TradeRules.SalePayment` where the purse is too small; the session moves the same sums |
+| Chance to win a stake | `StakeChance`, asked by G `Pad/ViewerPadTrade.cs`; hidden under the Original rules |
+| "He", "his" | The sex of the person (stat 26, as `AreaNpcSheet` reads it). Without one the name stands there: "Purse of NAME" |
+| Room, "it joins", too heavy | `AreaExchangeForecast` |
+| Lines of a thing and of the worn one | `AreaItemWindowLines.Build`. The **change** (style 6) is **new**: the game has the numbers in `AreaItemWindowInput`, the difference is not computed anywhere yet. For damage the scene takes the middle of the range |
+| Gold, ammunition, weight, load, speed, damage and armour | `PadThingPanel.Carried`: `QueryHeroCarry`, `SessionDollRatings` |
+| Level, reaction, "Dead", "Unlocked" at a target | `AreaHoverWindow` |
+| Health, fatigue, companions, fate, time, the way to the next level, count and cost at a slot | `PadHudFacts`, `PadSlots.Of` |
 
 ## Adding a page of the interface
 
@@ -73,9 +117,12 @@ PadPrototype.page({
 - **Layers.** `run.open('sure', 'no')` opens a layer with the focus on `no`, `run.close()` leaves it; each keeps its focus. Opening and leaving move by themselves; no button waits for it.
 - **Words.** Give `text`, `row` and `lines` the width they have. `ui.size` is the chosen size of the text and `ui.line()` the height of a line: what stands under several lines asks `lines` where they end.
 - `run.tell('...')` says something beside the prompts, `run.changed('name')` with `ui.since('name')` starts a short movement of the scene's own, `PadPrototype.visit('bag')` goes to another scene and is false when there is none yet.
+- **Another way of the focus** is `next(places, from, dir, again, run)` of the scene: it gives back a place or null. `press` hears as its last word whether a direction is held.
+- **From scene to scene.** `run.go('search', { kind: 'body' })` opens one with a word for its `enter(run, word, state)`; `run.leave({ say })` goes back to the play screen and tells it something. The page that was left fades over the new one, which has the hand at once. `tells: true`: the scene shows `run.said` itself.
+- **Long names.** `ui.whole` makes one line smaller before it is cut, `ui.fitted` a block of lines before it runs out of its box; neither goes under the size at 100 %, a panel of a thing not under 90 %.
 - **Elsewhere alike.** A new element that a second scene needs goes into `ui.js`, in a small PR of its own.
 
-A scene that is no page, as the fight, calls `PadPrototype.add` with a drawing and hands of its own: see `scenes/fight/scene.js`. Pictures of the game are named in `pictures.game` and in `sources.json`, and `plain()` gives a canvas of the same size for each, drawn by code. Our own lie in the scene's folder (`pictures.own`).
+A scene that is no page, as the fight, calls `PadPrototype.add` with a drawing and hands of its own: see `scenes/fight/scene.js`. Pictures of the game are named in `pictures.game` (those of one scene) or come by `pictures.shared` (`things`, `world`), all in `sources.json`, and `plain()` gives a canvas of the same size for each, drawn by code. Our own lie in the scene's folder (`pictures.own`).
 No `import` and no `fetch`: a page opened as a file may do neither.
 
 ## Adding a style
@@ -115,6 +162,7 @@ They need Node 22 or later and Chrome or Edge, no package, and draw with the sim
 | `first` | The fight: on the first frame after a move at least 70 % of a mark's pixels are there, nearly nothing of the old place is left, and price, chance and rest are right in 600 moves |
 | `plates` | The fight: the plates of a way keep apart, and stand the same whether the example ran to a moment or was set there; the lamps of the points are right in number and state; in the three sizes of the text the points stand beside health and fatigue, clear of the prompts, the near slots and the cell that is pointed at |
 | `pages` | Every page, at 100, 125 and 150 % and on both screens, over its example and after presses by chance: the focus is never lost, every place can be reached and is large enough for a finger, none lies over another or beyond the screen, no word runs into a place or out of the screen or is under 18 units, B leads out |
+| `things` | 250 bags by chance: nothing over another, nothing lost by sorting or dividing, every thing in reach. In the four scenes: moving, dividing, wearing, buying, selling for less, taking all, one attempt at a pocket, and the way from scene to scene |
 | `choice` | Every set and lines of older rounds come back the same from the address; a wrong line is refused; a line of another scene opens it |
 | `hands` | Keys, a simulated pad, the mouse, 3,000 frames by chance |
 | all | No error in the console and no call to the network |

@@ -20,7 +20,7 @@ The owner accepted this page for its handling. Its look was never one: the [prot
 | --- | --- | --- |
 | The fight: reach, way, target, area, order, points | `fight`, done | [#7081](https://github.com/Simarglok/arcanum-steamwoven/issues/7081) |
 | Menu of the target | `menu`, the example of the library; the whole of it with [#7086](https://github.com/Simarglok/arcanum-steamwoven/issues/7086) | #7081, #7086 |
-| World, HUD and slots; bag; trade; loot and stealing | `play`, `bag`, `trade`, `search` | [#7085](https://github.com/Simarglok/arcanum-steamwoven/issues/7085) |
+| World, HUD and slots; bag; trade; loot and stealing | `play`, `bag`, `trade`, `search`, [done](pad-prototype.md#what-can-be-compared) | [#7085](https://github.com/Simarglok/arcanum-steamwoven/issues/7085) |
 | Character, spells, schematics, logbook and reading, rest, fate | `character`, `spells`, `schematics`, `logbook`, `rest`, `fate` | [#7087](https://github.com/Simarglok/arcanum-steamwoven/issues/7087) |
 | Maps; talk; game menu, options, saves, questions; names and list of what is near | `map`, `talk`, `system`, `nearby` | #7086 |
 

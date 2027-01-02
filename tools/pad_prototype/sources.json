@@ -2,5 +2,13 @@
   "fight": {
     "from": "ARC-GPAD-7030/prototype/art",
     "names": ["face-hero", "face-virgil", "ground", "hero", "man", "wolf", "front-palm", "front-bush", "front-bush2", "front-bush3", "front-bush4", "front-bush5", "front-bush6", "front-tree", "front-bush7", "front-bush8"]
+  },
+  "things": {
+    "from": "ARC-GPAD-7085/prototype/things",
+    "names": ["dagger", "fine-dagger", "sword", "staff", "hammer", "pistol", "rifle", "bow", "bullets", "arrows", "suit", "leather", "hat", "helmet", "boots", "gloves", "shield", "ring", "gem-ring", "necklace", "salve", "bandages", "red-potion", "blue-potion", "bread", "wine", "note", "newspaper", "book", "scroll", "schematic", "key", "lockpicks", "gold", "watch", "spring", "steel", "gears", "pouch", "rope", "lantern", "kerosene", "grenade", "compass", "charges", "camera"]
+  },
+  "world": {
+    "from": "ARC-GPAD-7030/prototype/art",
+    "names": ["ground", "hero", "man"]
   }
 }

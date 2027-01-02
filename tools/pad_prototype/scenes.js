@@ -4,13 +4,13 @@ PadPrototype.folders = {
   fight: 'marks turn draw plain scene',
   menu: 'scene',
   // #7085: the play screen with its HUD and slots
-  play: '',
+  play: 'world hud scene',
   // the bag
-  bag: '',
+  bag: 'scene',
   // trade
-  trade: '',
+  trade: 'scene',
   // searching a body or a chest, picking a pocket
-  search: '',
+  search: 'scene',
   // #7087: the character
   character: '',
   // spells
@@ -32,4 +32,6 @@ PadPrototype.folders = {
   // the list Nearby
   nearby: ''
 };
+// What the foot of the page names as new since the owner last looked.
+PadPrototype.fresh = 'play screen, bag, trade, searching';
 for (const [folder, files] of Object.entries(PadPrototype.folders)) for (const file of files.split(' ')) if (file) document.write(`<script src="scenes/${folder}/${file}.js"><\/script>`);
