@@ -462,10 +462,10 @@ public sealed class PadKitTests
                 var marks = PadPicture.Draw(stack, GlyphFamily.Xbox, PadHoldMode.Hold, Measure, kit);
                 // The line through a finished entry is two high.
                 Assert.IsFalse(marks.Any(mark => mark.Kind is PadMarkKind.Frame || mark.Kind == PadMarkKind.Fill && mark.Box.Height != 2), $"{theme} {look} {scene.Name}");
-                CollectionAssert.IsSubsetOf(stack.Top.Layer.CoversWorld ? new[] { "page", "held", "divider", "focus", "panel" } : ["panel", "focus"], Parts(marks), $"{theme} {look} {scene.Name}");
+                CollectionAssert.IsSubsetOf(stack.Top.Layer.Id == PadPages.Of(Arcanum.World.InterfaceMode.Book) ? new[] { "panel", "focus" } : ["page", "held", "divider", "focus", "panel"], Parts(marks), $"{theme} {look} {scene.Name}");
             }
         });
-        CollectionAssert.AreEquivalent(new[] { PadPageFrame.ScreenOf(PadTab.Logbook), PadPages.Of(Arcanum.World.InterfaceMode.Book) }, seen.ToArray());
+        CollectionAssert.AreEquivalent(new[] { PadPageFrame.ScreenOf(PadTab.Logbook), "logbook filter", "logbook entry", PadPages.Of(Arcanum.World.InterfaceMode.Book) }, seen.ToArray());
     }
 
     // The ground of a page is wider than a screen of 16:9, and below itself it stands moved along, so nothing is seen twice side by side or over itself.

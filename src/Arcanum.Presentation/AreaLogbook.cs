@@ -24,7 +24,11 @@ public enum AreaLogbookStyle { Plain, Struck, Active, Completed, Failed, Blessin
 /// <summary>One logbook entry: the quest or rumor number, the game time, the date line as the original composes it (with
 /// the project's month names), the quest state label (null for a rumor), the text (empty when the data has none) and the
 /// style.</summary>
-public sealed record AreaLogbookEntry(int Number, long TimestampMs, string Date, string? State, string Text, AreaLogbookStyle Style);
+public sealed record AreaLogbookEntry(int Number, long TimestampMs, string Date, string? State, string Text, AreaLogbookStyle Style)
+{
+    /// <summary>A quest whose goal is reached and that only waits to be told; its colour is that of an accepted one.</summary>
+    public bool Achieved { get; init; }
+}
 
 /// <summary>A tab of the logbook. <see cref="LowIntelligence"/> says the hero reads the low-intelligence texts;
 /// <see cref="Note"/> names what is missing (no hero, no texts, an undecodable text).</summary>
@@ -132,7 +136,7 @@ public static class AreaLogbook
                 rumor.Quelled ? AreaLogbookStyle.Struck : AreaLogbookStyle.Plain)).ToArray(),
             AreaLogbookTab.Quests => session.QueryQuestLog().Select(quest => new AreaLogbookEntry(quest.Quest, quest.TimestampMs,
                 Date(quest.TimestampMs, startYear, useMonths), State(quest.State), Text(texts?.QuestDescription(quest.Quest, intelligence)),
-                Style(quest.State))).ToArray(),
+                Style(quest.State)) { Achieved = quest.State == SessionQuestState.Achieved }).ToArray(),
             // ARC-UI-079 (LB18): the PC's reputations in stored order, each a date line over the reputation's logbook name (message of
             // gamereplog.mes; no text for a missing one).
             AreaLogbookTab.Reputation => session.QueryReputations().Select(reputation => new AreaLogbookEntry(reputation.Reputation, reputation.TimestampMs,

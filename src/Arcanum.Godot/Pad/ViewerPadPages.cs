@@ -1,3 +1,4 @@
+using Arcanum.Input;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Pad;
@@ -33,6 +34,8 @@ internal interface IViewerPadPagesHost : IViewerPadLandMapHost, IViewerPadSchema
     /// <summary>The part of the open logbook; null while it is closed.</summary>
     AreaLogbookView? Logbook { get; }
     void ChooseLogbookTab(AreaLogbookTab tab);
+    /// <summary>Keeps how the player looks at the logbook, among the settings.</summary>
+    void KeepLogbook(LogbookLook look);
     /// <summary>The open window of the rest, what it runs, and the clock of the game; null while it is closed.</summary>
     (AreaSleepPanel Window, AreaRestFlow Flow, ClockSnapshot Clock)? Rest { get; }
     FateWindow Fate { get; }
@@ -121,11 +124,11 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
     {
         get
         {
-            var (logbook, rest, schematics) = (PadPageFrame.ScreenOf(PadTab.Logbook), PadPageFrame.ScreenOf(PadTab.Rest), PadPageFrame.ScreenOf(PadTab.Schematics));
+            var (rest, schematics) = (PadPageFrame.ScreenOf(PadTab.Rest), PadPageFrame.ScreenOf(PadTab.Schematics));
             var editor = new ViewerPadCharacter(_client, Measure, creation: true);
             return
             [
-                new PadLogbookPage(this, Frame, () => _pad.Layers.Held(logbook), id => _pad.Layers.SetFocus(logbook, id)),
+                new PadLogbookPage(this, Frame, () => _pad.Layers),
                 new PadBagPage(_bag, Frame, choice: false, () => _pad.Layers, _pad.Put, () => _pad.Controllers.Settings.Preferences.Holds),
                 new PadBagPage(_bag, Frame, choice: true, () => _pad.Layers),
                 new PadCharacterPage(new ViewerPadCharacter(_client, Measure, creation: false), Frame, () => _pad.Layers, put: _pad.Put),
@@ -192,6 +195,8 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
 
     public AreaLogbookView? View => _client.Logbook;
     public void Choose(AreaLogbookTab tab) => _client.ChooseLogbookTab(tab);
+    public LogbookLook Kept => _pad.Controllers.Settings.Preferences.Logbook;
+    public void Keep(LogbookLook look) => _client.KeepLogbook(look);
     public IReadOnlyList<AreaMessageEntry> Messages => _client.MessageLog.History;
     public int MessagesKept => _client.MessageLog.Kept;
 

@@ -1,5 +1,5 @@
 {
- "layers": ["mode Logbook", "mode Book"],
+ "layers": ["mode Logbook", "logbook filter", "logbook entry", "mode Book"],
  "parts": {
   "page": ["page"],
   "tab": ["held"],

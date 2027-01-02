@@ -183,7 +183,9 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public string? Strip { get; init; }
     /// <summary>What it is where elements that are drawn alike mean different things, by the names of the style of the kit (docs/ui/console-interface/look.md, parts for every element).</summary>
     public string? Role { get; init; }
-    internal bool Heavy => Kind == PadElementKind.Title || Marked || Role == "heading" || Head is PadHead.Open or PadHead.Folded || Firm;
+    /// <summary>The text is heavy though it is no title, as the day over an entry of the logbook.</summary>
+    public bool Strong { get; init; }
+    internal bool Heavy => Strong || Kind == PadElementKind.Title || Marked || Role == "heading" || Head is PadHead.Open or PadHead.Folded || Firm;
     /// <summary>The words of the bars and of the turn, read at a glance on a small screen: a weight between the two others, as in the accepted prototype. They are measured as heavy, so they fit.</summary>
     internal bool Firm => Role == "value";
 

@@ -80,8 +80,12 @@ public static class ViewerSettingsConfig
     public const string PadPauseLine = "pad pause", PadHoldsLine = "pad holds", PadGaitLine = "pad gait", AnswersWaitLine = "answers wait", NearSlotsLine = "near slots", EmptySlotsLine = "empty slots", PadTextLine = "pad text", PadMarginLine = "pad margin", StickWayLine = "stick way", StickGlideLine = "stick glide", PadThemeLine = "pad theme", LeftDeadzoneLine = "left stick deadzone", LeftSensitivityLine = "left stick sensitivity",
         RightDeadzoneLine = "right stick deadzone", RightSensitivityLine = "right stick sensitivity";
 
+    /// <summary>How the player looks at the logbook with the pad: the orders <c>newest</c>, <c>oldest</c> or <c>name</c>, whether the quests stand in groups, 0 or 1, and the groups that are folded and left out, each a sum of 1 active, 2 heard of, 4 completed and 8 failed.</summary>
+    public const string LogbookRumorsLine = "logbook rumors order", LogbookQuestsLine = "logbook quests order", LogbookMessagesLine = "logbook messages order", LogbookGroupsLine = "logbook groups", LogbookFoldedLine = "logbook groups folded",
+        LogbookLeftOutLine = "logbook groups left out";
+
     private static readonly string[] GameLines = [Difficulty, TurnBased, FastTurnBased, CombatModeChosen, AutoAttack, TextFloaters, FloatSpeed, CombatTaunts, ViolenceFilter, Brightness, TextDuration, AutoSwitch, FollowerSkills, Hd, HdInterface, HdScreenLine, WorldZoom, StripGlow, GlowStrength, GlowLamps, GlowHealth, GlowFatigue, GlowSmooth, StripAnimation, StripLiquid, StripBoiling, StripLampFlicker, StripCurrent, GroundLight, ObjectLight, PeopleLight, HdPack, HdPackPath, ControlsLine, PromptStyleLine,
-        PadPauseLine, PadHoldsLine, PadGaitLine, AnswersWaitLine, NearSlotsLine, EmptySlotsLine, PadTextLine, PadMarginLine, StickWayLine, StickGlideLine, PadThemeLine, LeftDeadzoneLine, LeftSensitivityLine, RightDeadzoneLine, RightSensitivityLine];
+        PadPauseLine, PadHoldsLine, PadGaitLine, AnswersWaitLine, NearSlotsLine, EmptySlotsLine, PadTextLine, PadMarginLine, StickWayLine, StickGlideLine, PadThemeLine, LogbookRumorsLine, LogbookQuestsLine, LogbookMessagesLine, LogbookGroupsLine, LogbookFoldedLine, LogbookLeftOutLine, LeftDeadzoneLine, LeftSensitivityLine, RightDeadzoneLine, RightSensitivityLine];
     private static readonly string[] AudioLines = [EffectsVolume, VoiceVolume, MusicVolume];
 
     private static int? Int(ArcanumConfigRead read, string name, int minimum, int maximum)
@@ -155,6 +159,12 @@ public static class ViewerSettingsConfig
                 AnyAngle = Flag(read, StickWayLine) ?? defaults.PadPreferences.AnyAngle,
                 Glides = Flag(read, StickGlideLine) ?? defaults.PadPreferences.Glides,
                 Theme = Choice(read, PadThemeLine, defaults.PadPreferences.Theme),
+                Logbook = new()
+                {
+                    Rumors = Choice(read, LogbookRumorsLine, LogbookLook.Default.Rumors), Quests = Choice(read, LogbookQuestsLine, LogbookLook.Default.Quests), Messages = Choice(read, LogbookMessagesLine, LogbookLook.Default.Messages),
+                    Grouped = Flag(read, LogbookGroupsLine) ?? LogbookLook.Default.Grouped,
+                    Folded = (LogbookGroups?)Int(read, LogbookFoldedLine, 0, (int)LogbookGroups.All) ?? LogbookLook.Default.Folded, LeftOut = (LogbookGroups?)Int(read, LogbookLeftOutLine, 0, (int)LogbookGroups.All) ?? LogbookLook.Default.LeftOut,
+                },
                 LeftStick = Stick(read, LeftDeadzoneLine, LeftSensitivityLine),
                 RightStick = Stick(read, RightDeadzoneLine, RightSensitivityLine),
             },
@@ -208,6 +218,8 @@ public static class ViewerSettingsConfig
             new(HdPack, HdPackSourceResolver.ModeName(settings.HdPackSource)), new(HdPackPath, path),
             new(CombatModeChosen, Flag(settings.CombatModeChosen)), new(ControlsLine, Choice(settings.Controls.Choice)), new(PromptStyleLine, Choice(settings.Controls.Prompts)),
             new(PadPauseLine, Flag(pad.PauseRealTime)), new(PadHoldsLine, Choice(pad.Holds)), new(PadGaitLine, Choice(pad.Gait)), new(AnswersWaitLine, Choice(pad.AnswersWait)), new(NearSlotsLine, Choice(pad.NearSlots)), new(EmptySlotsLine, Choice(pad.EmptySlots)), new(PadTextLine, Choice(pad.TextSize)), new(PadMarginLine, Choice(pad.Margin)), new(StickWayLine, Flag(pad.AnyAngle)), new(StickGlideLine, Flag(pad.Glides)), new(PadThemeLine, Choice(pad.Theme)),
+            new(LogbookRumorsLine, Choice(pad.Logbook.Rumors)), new(LogbookQuestsLine, Choice(pad.Logbook.Quests)), new(LogbookMessagesLine, Choice(pad.Logbook.Messages)),
+            new(LogbookGroupsLine, Flag(pad.Logbook.Grouped)), new(LogbookFoldedLine, Number((int)pad.Logbook.Folded)), new(LogbookLeftOutLine, Number((int)pad.Logbook.LeftOut)),
             new(LeftDeadzoneLine, Number(pad.LeftStick.Deadzone)), new(LeftSensitivityLine, Number(pad.LeftStick.Sensitivity)),
             new(RightDeadzoneLine, Number(pad.RightStick.Deadzone)), new(RightSensitivityLine, Number(pad.RightStick.Sensitivity)),
         ];

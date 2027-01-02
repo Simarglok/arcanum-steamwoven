@@ -137,6 +137,9 @@ public partial class ViewerToolsApp
 
     private async Task PadLogbookAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<Task> shift, Func<bool> drawn)
     {
+        var settings = _gameSettings;
+        // Every group is unfolded, so each quest has its row.
+        _gameSettings = settings with { PadPreferences = settings.PadPreferences with { Logbook = LogbookLook.Default with { Folded = LogbookGroups.None } } }; ConfigureControllers();
         await PadGoToAsync(PadTab.Logbook, require, press);
         for (var part = 0; part <= PadLogbookPage.Messages; part++)
         {
@@ -144,7 +147,7 @@ public partial class ViewerToolsApp
             {
                 var view = _logbookPanel!._view!;
                 var texts = view.Entries.Where(entry => AreaLogbook.Line(entry).Trim().Length > 0).Count();
-                var rows = _pad.Layers.Top.Elements().Count(element => element.List == view.Tab.ToString() && !element.Grey);
+                var rows = _pad.Layers.Top.Elements().Count(element => element.List == view.Tab.ToString() && !element.Grey && element.Head == PadHead.None);
                 require(rows == texts, $"{look}: the page shows the {texts} entries of {view.Tab}: {rows}");
             }
             else require(_pad.Layers.Top.Elements().Count(element => element.List == "message" && !element.Grey) == _messageLog.Count, $"{look}: the page shows the {_messageLog.Count} messages");
@@ -155,8 +158,17 @@ public partial class ViewerToolsApp
             require(!drawn() && LogbookOpen && _logbookPanel!.Visible, $"{look}: with the mouse or a key the original's book stands there");
             await press(JoyButton.LeftStick);
             require(drawn() && layers.Focus == focus && canvas.Marks.SequenceEqual(marks), $"{look}: with the pad the page is back as it was");
+            if (part == (int)AreaLogbookTab.Quests)
+            {
+                await press(JoyButton.Y);
+                require(_gameSettings.PadPreferences.Logbook.Quests == LogbookOrder.Oldest && _pad.Layers.Notice?.Invoke() == "Oldest first", $"{look}: Y sorts the quests and the settings keep it: {_gameSettings.PadPreferences.Logbook}");
+                await press(JoyButton.X); await press(JoyButton.A); await press(JoyButton.B);
+                require(_gameSettings.PadPreferences.Logbook.LeftOut == LogbookGroups.Active && layers.Top is PadLogbookPage && LogbookOpen, $"{look}: the filter leaves a group out: {_gameSettings.PadPreferences.Logbook}");
+                _pad.Tell(string.Empty);
+            }
             await PadTriggerAsync(JoyAxis.TriggerRight, frames);
         }
+        _gameSettings = settings; ConfigureControllers(); await frames(1);
         require(_logbookTab == AreaLogbookTab.Rumors && _pad.Layers.Top.Elements().Last(element => element.Marked).Id == "part 0", $"{look}: after the messages come the rumors again");
         await press(JoyButton.B);
         require(PadWorldShown(), $"{look}: B leaves the logbook: {StackText()}");
@@ -275,7 +287,7 @@ public partial class ViewerToolsApp
         _logbookPanel!.Render(new(AreaLogbookTab.Quests,
         [
             Entry(1, "mentioned", AreaLogbookStyle.Plain, "The harbour master has lost a crate and will not say what was in it."), Entry(2, "accepted", AreaLogbookStyle.Active, "Find the clerk who signed for the crate. He was last seen with a red umbrella near the rope works, and he owes money to three people there."),
-            Entry(3, "achieved", AreaLogbookStyle.Active, "Tell the widow that her boat was found."), Entry(4, "completed", AreaLogbookStyle.Completed, "Carry the lamp up to the lighthouse before the fog comes in."),
+            Entry(3, "achieved", AreaLogbookStyle.Active, "Tell the widow that her boat was found.") with { Achieved = true }, Entry(4, "completed", AreaLogbookStyle.Completed, "Carry the lamp up to the lighthouse before the fog comes in."),
             Entry(5, "completed by someone else", AreaLogbookStyle.Failed, "Mend the pump in the lower yard."), Entry(6, "botched", AreaLogbookStyle.Failed, "Keep the letter dry."),
             .. Enumerable.Range(7, 9).Select(i => Entry(i, "accepted", AreaLogbookStyle.Active, $"Errand number {i} for the harbour, with a name that is a little too long for one row")),
         ], false, null, Title: _logbookPanel._view!.Title, TabHints: _logbookPanel._view.TabHints));
@@ -284,6 +296,9 @@ public partial class ViewerToolsApp
         await press(JoyButton.LeftStick);
         await press(JoyButton.DpadDown);
         await save("logbook");
+        await press(JoyButton.DpadUp); await save("logbook-group");
+        await press(JoyButton.DpadDown); await press(JoyButton.A); await save("logbook-large"); await press(JoyButton.B);
+        await press(JoyButton.X); await press(JoyButton.DpadDown); await save("logbook-filter"); await press(JoyButton.B);
         await Part(PadLogbookPage.Messages);
         await save("logbook-messages");
         await press(JoyButton.Back);
