@@ -1,7 +1,7 @@
 /* The scene `play`: the world with its HUD and the ten slots. The left stick walks, the nearest one is named and A does what the plate says: it leads to the scenes trade and search; View opens the bag. What each button does is the game's of today (PadWorldPage, PadSlotsPage). */
 (() => {
 'use strict';
-const PP = window.PadPrototype, { T, people, place, draw } = window.PlayWorld, Hud = window.PlayHud, M = PP.measures, ids = Object.keys(people);
+const PP = window.PadPrototype, { T, people } = window.PlayWorld, { place, draw } = PP.ground, Hud = window.PlayHud, M = PP.measures, ids = Object.keys(people);
 const far = (s, id) => Math.hypot(people[id].x - s.x, (people[id].y - s.y) * 1.6), nearest = s => ids.filter(id => far(s, id) < T.reach).sort((a, b) => far(s, a) - far(s, b))[0] || null, other = (run, scene, title) => { if (!run.go(scene)) run.tell(run.live ? title + ' has no scene yet' : 'To ' + title); };
 const message = (s, text) => { s.messages = [...s.messages.filter(m => m !== text), text].slice(-3); };
 function reach(run, s, id) { const p = people[id]; if (s.fights && p.living) { run.tell('The fight has a scene of its own: Marks of a fight'); return; } if (!run.go(...p.to)) run.tell(`${p.act}: ${p.name}`); }
@@ -30,7 +30,7 @@ PP.page({
 
   draw(ui, s) {
     ui.layer('page', () => {
-      const focus = ui.level.focus, chosen = people[focus] ? focus : null; draw(ui, s); const [x, y, k] = place(s, s.x, s.y); ui.place('ground', x - 30, y - 130 * k, 60, 130 * k, { over: true, aside: !!chosen });
+      const focus = ui.level.focus, chosen = people[focus] ? focus : null; draw(ui, s, people); const [x, y, k] = place(s, s.x, s.y); ui.place('ground', x - 30, y - 130 * k, 60, 130 * k, { over: true, aside: !!chosen });
       for (const id of ids) { const p = people[id], [a, b] = place(s, p.x, p.y), w = Math.max(48, p.w * k), h = Math.max(48, p.h * k), seen = a > M.left && a < T.right && b > 60 && b < M.bottom; ui.place(id, a - w / 2, b - h, w, h, { over: true, hidden: !seen, aside: !seen && id !== chosen }); }
       Hud.signs(ui, s); Hud.values(ui, s); Hud.strip(ui, s); if (chosen && !s.six && ui.run.is('page')) Hud.target(ui, s, chosen); Hud.slots(ui, s); if (!ui.run.is('page') || s.six) return;
       ui.prompts([...(chosen ? [['A', 'Hold: more', { held: ui.held('A') }], ['B', s.goal ? 'Stop' : 'Drop target']] : [['Dright', 'Next']]), ['LB', s.fights ? 'End combat' : 'Combat'], ['Dup', 'Nearby'], ['Ddown', 'Companions']], M.inner - 280 * ui.size - 24);
@@ -58,7 +58,7 @@ PP.page({
     if (run.layers.length > 1) return false; const lean = Math.hypot(...left), q = ms / 1000; let moved = false; const step = (dx, dy, speed) => { s.x = Math.max(330, Math.min(1500, s.x + dx * speed * q)); s.y = Math.max(380, Math.min(960, s.y + dy * speed * q * .62)); if (Math.abs(dx) > .1) s.left = dx < 0; moved = true; };
     if (lean > .2) { s.goal = null; step(left[0] / lean, left[1] / lean, s.prowls ? T.walk * .6 : lean > .95 ? T.run : T.walk); }
     else if (s.goal) { const p = people[s.goal], dx = p.x - s.x, dy = (p.y + 24 - s.y) / .62, d = Math.hypot(dx, dy); if (far(s, s.goal) <= T.near || d < 8) { const id = s.goal; s.goal = null; reach(run, s, id); run.look(); } else step(dx / d, dy / d, T.run); }
-    if (Math.hypot(...right) > .2) { s.view = window.PlayWorld.view({ ...s, view: s.view.map((v, i) => v + right[i] * 700 * q) }); moved = true; } else if (moved) s.view = s.view.map(v => v * Math.pow(.02, q));
+    if (Math.hypot(...right) > .2) { s.view = PP.ground.view({ ...s, view: s.view.map((v, i) => v + right[i] * 700 * q) }); moved = true; } else if (moved) s.view = s.view.map(v => v * Math.pow(.02, q));
     if (moved && lean > .2) { const id = nearest(s); if (id !== s.dropped) s.dropped = null; const to = id && id !== s.dropped ? id : null; if (to && run.focused !== to) run.focus(to); else if (!to && people[run.focused] && far(s, run.focused) > T.reach * 1.25) run.focus('ground'); } if (moved) run.look(); return lean > .2;
   }
 });

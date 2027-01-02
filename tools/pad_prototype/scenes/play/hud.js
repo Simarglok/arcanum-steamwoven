@@ -1,7 +1,7 @@
 /* The scene `play`, part 2: what stands over the world, at the places of the game (PadHud, PadSlots, PadTargetPlate): values and companions below at the left, messages above them at the top, the clock and what holds now at the right above, the slots under the thumb, the way to the next level along the edge. */
 (() => {
 'use strict';
-const PP = window.PadPrototype, { T, people, place } = window.PlayWorld, M = PP.measures, LEFT = M.left, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const PP = window.PadPrototype, { T, people } = window.PlayWorld, { place } = PP.ground, M = PP.measures, LEFT = M.left, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const BUTTONS = ['X', 'Y', 'RB', 'RT', 'X', 'Y', 'RB', 'RT', 'A', 'B'], SPOTS = [[0, 1], [1, 0], [0, 0], [2, 0], [0, 1], [1, 0], [0, 0], [2, 0], [1, 1], [2, 1]];
 
 // A plate as wide as its words; gives back its width. from: its left edge, or its right edge with right: true

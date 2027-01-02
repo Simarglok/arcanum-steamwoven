@@ -33,7 +33,7 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 | `scenes/<name>/` | One folder for each scene. It uses the library and no other scene |
 | `scenes/fight/` | The marks of a fight: `marks.js` every number, `turn.js` the example turn, `draw.js` the drawing, `plain.js` our own pictures, `scene.js` what joins them to the page |
 | `scenes/menu/` | The menu of a target: the small example of a page |
-| `scenes/play/` | The play screen ([#7085](https://github.com/Simarglok/arcanum-steamwoven/issues/7085)): `world.js` who stands where, `hud.js` what stands over the world, `scene.js` the hands. It leads to the three below, and they lead back |
+| `scenes/play/` | The play screen ([#7085](https://github.com/Simarglok/arcanum-steamwoven/issues/7085)): `world.js` its numbers and who stands where, `hud.js` what stands over the world, `scene.js` the hands. It leads to the three below, and they lead back |
 | `scenes/bag/`, `scenes/trade/`, `scenes/search/` | The page Inventory with moving, dividing, sorting and putting on a button; trade; a chest, a body and a pocket (#7085) |
 | `scenes/character/`, `scenes/spells/`, `scenes/schematics/`, `scenes/rest/`, `scenes/fate/`, `scenes/logbook/`, `scenes/reading/` | The pages of words and numbers ([#7087](https://github.com/Simarglok/arcanum-steamwoven/issues/7087)): the sheet with its points, the spells and what is kept up, what can be built, rest and waiting, fate, the eight parts of the logbook, and a long text, which Read in the bag opens |
 | `sources.json`, `prepare.py` | Which pictures of the game a scene needs, and the command |
@@ -49,6 +49,7 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 | `bag.js` | `cells`, `details` (the panel of a thing with the comparison), `thingRow`, `slot`, `carried`, and the boxes over a page: `PP.more`, `PP.ask`, `PP.amount`, drawn by `ui.boxes(s)`, handled by `PP.boxes` |
 | `exchange.js` | `PP.exchange`: the screen on which things change hands. Trade and search are it with other words |
 | `sheet.js` | For pages of words and numbers: `facts` (a name and its value in a row), `becomes` (now and then), `steps` (a skill, craft or college as bars), `story` (the panel of what is open, with words that fit), `heading`, `paper`, `image`; the sixteen colleges, the eight crafts and their signs; `PP.put` with `ui.putBox(s)` and `PP.putting` (a spell or a skill on one of the ten buttons, as the bag has it for things); the pictures `signs/...`, `drawings/...`, `faces/...` |
+| `ground.js` | `PP.ground`: the piece of the world with the hero, the chest, the trader and the body, drawn for the play screen and behind the window of search |
 | `page.js` | The list at the left, the line of choice, the time line, keys and pad |
 | `kit.data.js` | How the parts of the kit stretch and which a kind has: made from `assets/pad-kit` by the command, never by hand. When the kit changes, run the command and commit it |
 
@@ -145,7 +146,7 @@ PadPrototype.page({
 
 - **Units** are those of 1920 x 1080, as in the game. At 1280 x 800 the same picture has 60 units more above and below.
 - **The focus.** Every element with a name (`row`, `list`, `thing`, or `ui.place` for one of your own) is a place. A direction goes to the place the game would choose (`PadFocus`): the nearest one ahead, a step aside counts more; a list in one line goes round at its end unless the direction is held, and a row that is scrolled away is reached only from its own list. A calls the place's `press`, B closes the layer. `press` comes first and may do it otherwise. A place that goes hands the focus to the nearest one.
-- **Held buttons.** `hold` comes only in the layer in which the button was pressed, `release` only after a `press`. When the page loses the hand (another window, the example, a pad that goes, another scene) what is held is forgotten without either.
+- **Held buttons.** `hold` comes only in the layer in which the button was pressed, `release` only after a `press`. When the page loses the hand (another window, the example, a pad that goes, another scene) what is held is forgotten without either; only LT, which shifts the buttons while it is held, is let go as after a hold.
 - **Layers.** `run.open('sure', 'no')` opens a layer with the focus on `no`, `run.close()` leaves it; each keeps its focus. Opening and leaving move by themselves; no button waits for it.
 - **Words.** Give `text`, `row` and `lines` the width they have. `ui.size` is the chosen size of the text and `ui.line()` the height of a line: what stands under several lines asks `lines` where they end.
 - `run.tell('...')` says something beside the prompts, `run.changed('name')` with `ui.since('name')` starts a short movement of the scene's own, `PadPrototype.visit('bag')` goes to another scene and is false when there is none yet.
