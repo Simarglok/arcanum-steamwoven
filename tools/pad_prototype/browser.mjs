@@ -129,7 +129,7 @@ export async function launch({ width = 1920, height = 1080, pad = true, flags = 
           await new Promise(done => real(t => { steps.at = t; done(); }));
         }
         const steps = window.frameSteps, end = proto.now + ${ms}, met = () => !!(${code});
-        while (!met() && proto.now < end) { steps.at += 1000 / 60; for (const f of steps.next.splice(0)) f(steps.at); await 0; }
+        for (let left = ${Math.ceil(ms * 0.06) + 60}; !met() && proto.now < end; left--) { if (!steps.next.length || !left) throw new Error('the page ' + (left ? 'asks for no more frames' : 'has frames, but its time stands still')); steps.at += 1000 / 60; for (const f of steps.next.splice(0)) f(steps.at); await 0; }
         return met();
       })()`);
       if (!met && code !== 'false') throw new Error(`In ${ms} ms of the page's time never true: ${code}`);

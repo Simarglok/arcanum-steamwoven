@@ -22,7 +22,7 @@ public partial class ViewerToolsApp
         public void Dispose() { var ending = _end; _end = null; ending?.Invoke(); }
     }
 
-    /// <summary>Makes a creature (28464, the snapping twig's) within three tiles of the hero, as a script does, and gives it to the AI host, so that it has a sheet and stands in a round. No frame runs meanwhile.</summary>
+    /// <summary>Makes a creature (28464, the snapping twig's) within three tiles of the hero, as a script does, and gives it to the AI host, so that it has a sheet and stands in a round. The AI host runs until its end: a check that lets frames go by meanwhile lets the map's creatures act.</summary>
     private SmokeCritter MakeCritterForSmoke(GameSessionOwner session, Action<bool, string> require)
     {
         const int prototype = 28464;
@@ -34,7 +34,8 @@ public partial class ViewerToolsApp
         string? entity = null;
         void End()
         {
-            if (entity is not null) session.DestroyCreatedObject(session.Version, entity);
+            if (entity is not null && session.DestroyCreatedObject(session.Version, entity) is { Disposition: not GameSessionDisposition.Changed } kept)
+                GD.Print($"ARC-DEV-7099 smoke creature {entity} FAIL: it stays on the map for the later stages: {kept.Failure}");
             _aiForSmoke = aiBefore;
             if (!aiBefore) { RetireAiHost(); _aiHostStamp = null; }
         }
