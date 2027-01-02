@@ -137,7 +137,7 @@ public sealed record PadWriting(PadWritingKind Kind, PadBox Box, IReadOnlyList<I
             for (var i = 0; i < rows.Length; i++)
             {
                 printed.Add(Rule(frame.X + 6, frame.Y + head + i * pitch, frame.Width - 12, 1.2));
-                printed.Add(Text(form(rows[i]), frame.X + 12, frame.Y + head + (i + .5) * pitch + 1, words, PadLetter.News, measure, 0, frame.Width - 20));
+                printed.Add(Text(form(rows[i]), frame.X + 12, frame.Y + head + (i + .5) * pitch + 1, words, PadLetter.News, measure, 0, frame.Width - 28));
             }
         }
         for (var i = 0; i < 2; i++) printed.Add(Text(form(5 + i), box.CentreX, box.Y + 106 + i * 34, 32, PadLetter.Office, measure, .5, right.X - left.Right - 16));
@@ -176,10 +176,23 @@ public sealed record PadWriting(PadWritingKind Kind, PadBox Box, IReadOnlyList<I
         var y = Start();
         void Next() { if (++column == columns) { (column, page) = (0, page + 1); pages.Add([]); } y = Start(); }
         double Left() => x + column * (width + gap);
-        for (var i = 0; i < body.Count; i++)
+        foreach (var part in body) Lay(part);
+        // Old news fill what is left of the last page, as many as stand there whole.
+        foreach (var filler in text.Fillers)
         {
-            var part = body[i];
-            if (part.Text.Length == 0) { if (y > Start()) y += pitch * .4; continue; }
+            var (at, number, marks) = ((page, column, y), pages.Count, pages[page].Count);
+            if (y > Start()) Lay(new(string.Empty));
+            foreach (var part in filler) Lay(part);
+            if (pages.Count == number) continue;
+            pages.RemoveRange(number, pages.Count - number);
+            (page, column, y) = at;
+            pages[page].RemoveRange(marks, pages[page].Count - marks);
+            break;
+        }
+
+        void Lay(PadReadingPart part)
+        {
+            if (part.Text.Length == 0) { if (y > Start()) y += pitch * .4; return; }
             var lines = Broken([part], part.Centred ? width - 20 : width, size, measure);
             if (y + (part.Heads ? lines.Count * pitch + 32 + 3 * pitch : pitch) > room && y > Start()) Next();
             if (part.Heads) { pages[page].Add(Rule(Left() + width * .2, box.Y + top + y + 4, width * .6, 1.6)); y += 12; }
@@ -189,7 +202,7 @@ public sealed record PadWriting(PadWritingKind Kind, PadBox Box, IReadOnlyList<I
                 pages[page].Add(Text(words.Text, part.Centred ? Left() + width / 2 : Left(), box.Y + top + y + pitch / 2, size, part.Letter, measure, part.Centred ? .5 : 0) with { Strength = part.Picture ? .8 : 1 });
                 y += pitch;
             }
-            if (part.Heads) { y += 4; pages[page].Add(Rule(Left() + width * .2, box.Y + top + y + 4, width * .6, 1.6)); y += 16; }
+            if (part.Heads) { y += 4; pages[page].Add(Rule(Left() + width * .2, box.Y + top + y + 4, width * .6, 1.6)); y += 16 - pitch * .4; }
         }
         if (pages.Count > 1 && pages[^1].Count == 0) pages.RemoveAt(pages.Count - 1);
         string Head(int place) => text.Header.ElementAtOrDefault(place) ?? string.Empty;

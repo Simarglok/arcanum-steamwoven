@@ -25,12 +25,12 @@ public static class PadLetters
     public static AreaHdFontFile MarckScript { get; } = new("marckscript", "MarckScript-Regular.ttf", "marckscript-regular.bin");
     public static AreaHdFontFile Smythe { get; } = new("smythe", "Smythe-Regular.ttf", "smythe-regular.bin");
 
-    /// <summary>The fonts of the writings; the letters of the interface are not among them.</summary>
+    /// <summary>The fonts of the writings; the letters of the interface are not among them. Two are heavier than in the prototype (540), as a browser draws thicker strokes.</summary>
     public static IReadOnlyDictionary<PadLetter, PadLetterFont> Fonts { get; } = new Dictionary<PadLetter, PadLetterFont>
     {
         [PadLetter.Book] = new(AreaHdFontPlaces.FellDoublePica, Grow: 1.06), [PadLetter.Title] = new(ManufacturingConsent, Grow: 1.32), [PadLetter.Hand] = new(MarckScript, Grow: 1.22, Lead: 1.03, Kerned: false),
-        [PadLetter.News] = new(AreaHdFontPlaces.EbGaramond, 540, 1.04), [PadLetter.Headline] = new(Anton), [PadLetter.Narrow] = new(LeagueGothic, Grow: 1.2), [PadLetter.Masthead] = new(Gelasio, 400),
-        [PadLetter.OldMasthead] = new(Smythe, Grow: 1.16), [PadLetter.Wire] = new(CourierPrime, Grow: 1.15), [PadLetter.Office] = new(Besley, 900), [PadLetter.Stone] = new(AreaHdFontPlaces.EbGaramond, 540, 1.12),
+        [PadLetter.News] = new(AreaHdFontPlaces.EbGaramond, 590, 1.04), [PadLetter.Headline] = new(Anton), [PadLetter.Narrow] = new(LeagueGothic, Grow: 1.2), [PadLetter.Masthead] = new(Gelasio, 400),
+        [PadLetter.OldMasthead] = new(Smythe, Grow: 1.16), [PadLetter.Wire] = new(CourierPrime, Grow: 1.15), [PadLetter.Office] = new(Besley, 900), [PadLetter.Stone] = new(AreaHdFontPlaces.EbGaramond, 620, 1.12),
     };
 
     /// <summary>The letters for a font the markup names; <paramref name="usual"/> for one that has none of its own here, and for none.</summary>

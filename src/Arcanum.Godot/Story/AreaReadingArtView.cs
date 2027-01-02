@@ -35,8 +35,6 @@ public partial class AreaReadingArtView : Control
 
     public bool ArtSet => _faces.Count > 0 && _art.Count > 0;
     public int SpreadIndex => _spread;
-    /// <summary>How many of a newspaper's filler messages its columns had room for.</summary>
-    internal int Fillers { get; private set; }
     public int Spreads => _view?.Subtype == WrittenSubtype.Book ? Math.Max(1, (_pages.Count + 1) / 2) : 1;
     public bool HasPrevious => _view?.Subtype == WrittenSubtype.Book && _spread > 0;
     public bool HasNext => _view?.Subtype == WrittenSubtype.Book && 2 * _spread + 2 < _pages.Count;
@@ -164,7 +162,6 @@ public partial class AreaReadingArtView : Control
         AreaArtFont FontOf(int number) => Face(number).Font;
         if (document.Subtype == WrittenSubtype.Book) { _pages = AreaReadingFlow.BookPages(document.Body, FontOf); _single = []; }
         else { _pages = []; _single = AreaReadingFlow.Single(document, FontOf); }
-        Fillers = document.Subtype == WrittenSubtype.Newspaper ? AreaReadingFlow.NewspaperFillers(document, FontOf) : 0;
     }
 
     /// <summary>The font art a line of font <paramref name="number"/> is drawn with (<see cref="AreaReadingText.ShownFont"/> at the current screen factor, when that font read), else the font itself.</summary>

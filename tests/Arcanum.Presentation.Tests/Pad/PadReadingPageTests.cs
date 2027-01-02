@@ -26,7 +26,6 @@ public sealed class PadReadingPageTests
         public object? Opened { get; private set; }
         public string Title { get; private set; } = "";
         public bool FromBag { get; private set; }
-        public int Fillers { get; set; } = 2;
         public bool CanTurn(int by) => Spread.At + by >= 0 && Spread.At + by < Spread.Count;
         public void Turn(int by) { Turned.Add(by); Spread.At += by; }
         public void Close() => Game.Window = PadLayer.World;
@@ -337,13 +336,17 @@ public sealed class PadReadingPageTests
         foreach (var old in new[] { false, true })
         {
             AreaReadingMessage[] header = [Say("EXTRA!", font: 485), Say("[ THE HERALD ]", font: 484), Say("EXTRA!"), Say("Price 1 Coin"), Say("All of it true"), Say("Price 1 Coin")];
-            var play = new Play().Read(new(WrittenSubtype.Newspaper, old ? 817 : 487, old, header, [Say("COW FOUND!", true, 490), Say("It was in the barn.", font: 483)], [Say("_ WEATHER _", true, 492), Say("Rain.", font: 483), Say("_ LOST _", true, 492)], ""), "Newspaper");
+            var play = new Play().Read(new(WrittenSubtype.Newspaper, old ? 817 : 487, old, header, [Say("COW FOUND!", true, 490), Say("It was in the barn.", font: 483)], [Say("_ WEATHER _", true, 492), Say("Rain.", font: 483)], ""), "Newspaper");
             Assert.AreEqual(old ? PadWritingKind.OldNewspaper : PadWritingKind.Newspaper, play.Sheet.Writing.Kind);
             CollectionAssert.AreEqual(new[] { "THE HERALD", "EXTRA!", "EXTRA!", "Price 1 Coin", "All of it true", "Price 1 Coin", "COW FOUND!", "It was in the barn.", "WEATHER", "Rain." }, play.Lines);
             PadLetter Of(string text) => play.Sheet.Open.First(mark => mark.Text == text).Letter;
             Assert.AreEqual((old ? PadLetter.OldMasthead : PadLetter.Masthead, PadLetter.Headline, PadLetter.News, PadLetter.Narrow), (Of("THE HERALD"), Of("COW FOUND!"), Of("Rain."), Of("WEATHER")));
-            play.Desk.Fillers = 3;
-            Assert.AreEqual("LOST", play.Lines[^1], "the picture was laid out anew with more room");
+            // Fillers stand on the last page alone, each once and whole, and never make one more.
+            AreaReadingMessage[] fillers = [.. Enumerable.Range(1, 40).SelectMany(i => new[] { Say($"_ NEWS {i} _", true, 492), Say($"The news number {i}. " + string.Join(' ', Enumerable.Repeat("word", 30)), font: 483) })];
+            var writing = play.Read(new(WrittenSubtype.Newspaper, old ? 817 : 487, old, header, [Say("COW FOUND!", true, 490), Say("It was in the barn.", font: 483)], [.. fillers, .. fillers], ""), "Newspaper").Sheet.Writing;
+            Assert.AreEqual(1, writing.Count);
+            Assert.IsTrue(play.Lines.Count(line => line.StartsWith("NEWS", StringComparison.Ordinal)) is > 4 and < 40);
+            Assert.AreEqual(play.Lines.Count(line => line.StartsWith("NEWS", StringComparison.Ordinal)) * 30, play.Lines.Sum(line => line.Split(' ').Count(word => word == "word")));
         }
     }
 
@@ -361,7 +364,7 @@ public sealed class PadReadingPageTests
     [TestMethod]
     public void Drawings_among_the_letters_are_named_and_the_place_of_the_words_is_not_kept()
     {
-        var text = PadReadingText.Of(Book(Say("\n\n\nTHE MINES\n\n\n", true), Say("5", true, PadReadingText.BookDrawings), Say("\tIt is dark\x92s end.\n")), 0);
+        var text = PadReadingText.Of(Book(Say("\n\n\nTHE MINES\n\n\n", true), Say("5", true, PadReadingText.BookDrawings), Say("\tIt is dark\x92s end.\n")));
         CollectionAssert.AreEqual(new[] { "THE MINES", "", PadReadingText.DrawingHere, "", "\u00a0\u00a0\u00a0\u00a0It is dark\u2019s end." }, text.Parts.Select(part => part.Text).ToArray());
         Assert.IsTrue(text.Parts[0].Heads && text.Parts[2].Picture);
     }
@@ -399,6 +402,14 @@ public sealed class PadReadingPageTests
             var box = PadWriting.BoxOf(kind);
             var outline = PadPaper.Outline(kind, box);
             CollectionAssert.AreEqual(outline.ToArray(), PadPaper.Outline(kind, box).ToArray());
+            // The engine fills only an outline that does not cross itself.
+            static double Turn((double X, double Y) a, (double X, double Y) b, (double X, double Y) c) => (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+            for (var i = 0; i < outline.Count; i++) for (var j = i + 2; j < outline.Count; j++)
+            {
+                if (i == 0 && j == outline.Count - 1) continue;
+                var (a, b, c, d) = (outline[i], outline[i + 1], outline[j], outline[(j + 1) % outline.Count]);
+                Assert.IsFalse(Turn(a, b, c) * Turn(a, b, d) < 0 && Turn(c, d, a) * Turn(c, d, b) < 0, $"{kind}: {i} and {j} cross");
+            }
             // The words begin 48 units inside.
             Assert.IsTrue(outline.All(point => Math.Min(Math.Min(Math.Abs(point.X - box.X), Math.Abs(point.X - box.Right)), Math.Min(Math.Abs(point.Y - box.Y), Math.Abs(point.Y - box.Bottom))) <= 36), kind.ToString());
         }
@@ -460,7 +471,7 @@ public sealed class PadReadingPageTests
                 foreach (var grown in new[] { 1, 1.25, 1.5 })
                 {
                     var where = $"{kind} {start} at {grown}";
-                    var text = PadReadingText.Of(art, 12);
+                    var text = PadReadingText.Of(art);
                     if (kind == WrittenSubtype.Picture) { if (text.Kind != PadWritingKind.Picture) faults.Add(where); continue; }
                     var writing = PadWriting.Of(text, "The name of a thing that is rather long", grown, (words, size, _) => words.Length * size * .5);
                     var marks = writing.Pages.SelectMany(page => page).ToArray();

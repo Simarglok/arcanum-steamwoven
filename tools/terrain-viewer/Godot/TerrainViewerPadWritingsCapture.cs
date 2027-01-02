@@ -1,7 +1,9 @@
 using Arcanum.Data.Messages;
 using Arcanum.Data.Written;
 using Arcanum.Input;
+using Arcanum.Presentation;
 using Arcanum.Presentation.Pad;
+using Arcanum.Presentation.Steamwoven;
 using Arcanum.World;
 using Godot;
 
@@ -17,6 +19,10 @@ public partial class ViewerToolsApp
         var (panel, settings, suspended, window) = (_gameBarPanel!, _gameSettings, SteamwovenHud.Suspended, GetWindow());
         var (mode, aspect, content, factor) = (window.ContentScaleMode, window.ContentScaleAspect, window.ContentScaleSize, window.ContentScaleFactor);
         for (long until = 0; (_readingData is null || AdoptReadingArt() is null) && SmokeWaiting(ref until);) { AdoptReadingData(); await frames(1); }
+        // The news after the headline come from the same invented file, and nothing of the test stands behind the sheets.
+        var (read, hud) = (_readingData, _hud?.Visible ?? false);
+        _readingData = new(AreaReadingDataStatus.Ready, new(texts, _readingData!.Data!.Prototypes), "invented");
+        if (_hud is not null) _hud.Visible = false;
         try
         {
             foreach (var (size, text) in new[] { (new Vector2I(1920, 1080), PadTextSize.Normal), (new(1280, 800), PadTextSize.Normal), (new(1280, 800), PadTextSize.Largest) })
@@ -38,14 +44,18 @@ public partial class ViewerToolsApp
                         await press(JoyButton.LeftStick); await frames(4);
                         require(ReadingOpen && PadSheetShown() is not null, $"{name}: {part} is open: {StackText()}");
                         await Save(part);
-                        if (text == PadTextSize.Normal && part is "book" or "newspaper" && PadSheetShown()!.Writing.Count > 1) await PadTurnCaptureAsync(name + " " + part, size.X == 1920, frames, pass, moment => Save($"{part}-turn{moment}"));
+                        // A page of a book; and a loose sheet where larger letters make the newspaper two of them.
+                        if (part == (text == PadTextSize.Normal ? "book" : "newspaper")) await PadTurnCaptureAsync(name + " " + part, size.X == 1920 || part == "newspaper", frames, pass, moment => Save($"{part}-turn{moment}"));
                         await press(JoyButton.B);
                     }
+                    // The picture itself is the game's: it stays in the archive of the owner.
+                    OpenReading(texts.Read((int)WrittenSubtype.Picture, UnsheetedPictureArt, false, null), "picture"); await frames(3);
+                    await press(JoyButton.LeftStick); await frames(2); await Save("picture"); await press(JoyButton.B);
                     await PadLogbookCapturesAsync(require, frames, press, mouse, part => part is "logbook" or "logbook-large" ? Save(part) : Task.CompletedTask);
                 }
             GD.Print("ARC-GPAD-6639 native-smoke pad PASS writings captured");
         }
-        finally { await RestoreHdScreenAsync(panel, frames, settings, suspended, mode, aspect, content, factor); }
+        finally { _readingData = read; if (_hud is not null) _hud.Visible = hud; await RestoreHdScreenAsync(panel, frames, settings, suspended, mode, aspect, content, factor); }
     }
 
     // Six moments of one turn, then a whole one at 60 pictures a second with its time: our own part, and that of the whole picture beside it at rest.

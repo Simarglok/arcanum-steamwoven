@@ -151,10 +151,13 @@ public static class PadPaper
         if (saw > 0) for (var x = 0d; x < box.Width; x += saw) { points.Add((box.X + x, box.Y + 3)); points.Add((box.X + x + saw / 2, box.Y)); }
         else if (rough[0] > 20) Torn(box.Width, rough[0], Above);
         else Side(box.Width, rough[0], Above);
-        Side(box.Height, rough[1], (part, deep) => points.Add((box.Right - deep + lean * part * part, box.Y + part * box.Height)));
-        Side(box.Width, rough[2], (part, deep) => points.Add((box.Right - part * box.Width + lean * Math.Pow(1 - part, 4), box.Bottom - deep)));
-        Side(box.Height, rough[3], (part, deep) => points.Add((box.X + deep, box.Bottom - part * box.Height)));
-        // Two neighbours in one place would leave the outline without an inside.
-        return [.. points.Where((point, i) => i == 0 || Math.Abs(point.X - points[i - 1].X) + Math.Abs(point.Y - points[i - 1].Y) > .01)];
+        // Each side begins behind the end of the one before it, so the outline never crosses itself at a corner.
+        var (start, end) = (points[0], points[^1]);
+        Side(box.Height, rough[1], (part, deep) => { if (box.Y + part * box.Height > end.Y + 1) points.Add((box.Right - deep + lean * part * part, box.Y + part * box.Height)); });
+        end = points[^1];
+        Side(box.Width, rough[2], (part, deep) => { if (box.Right - part * box.Width + lean * Math.Pow(1 - part, 4) is var x && x < end.X - 1) points.Add((x, box.Bottom - deep)); });
+        end = points[^1];
+        Side(box.Height, rough[3], (part, deep) => { if (box.Bottom - part * box.Height is var y && y < end.Y - 1 && y > start.Y + 1) points.Add((box.X + deep, y)); });
+        return points;
     }
 }

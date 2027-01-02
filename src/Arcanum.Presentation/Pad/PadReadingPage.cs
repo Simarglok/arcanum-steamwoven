@@ -15,8 +15,6 @@ public interface IPadReadingPort : IPadLookPort
     string Title { get; }
     /// <summary>The hero's own bag was open, and the game closed it for the document. A thing read from a quick slot or beside a chest leads back to the world.</summary>
     bool FromBag { get; }
-    /// <summary>How many filler messages the original's picture of a newspaper has room for.</summary>
-    int Fillers { get; }
     /// <summary>Whether the original's picture has a page before (−1) or after (1) the open one.</summary>
     bool CanTurn(int by);
     void Turn(int by);
@@ -51,7 +49,7 @@ public sealed class PadReadingPage(IPadReadingPort reading, Action toBag) : IPad
     private PadReadingText _text = PadReadingText.Empty;
     private PadWriting? _writing;
     private bool _original;
-    private (int Fillers, double Text, double Width) _setFor;
+    private (double Text, double Width) _setFor;
     private int _page;
     private IReadOnlyList<PadLeaf> _turns = [];
 
@@ -121,10 +119,10 @@ public sealed class PadReadingPage(IPadReadingPort reading, Action toBag) : IPad
     private void Follow()
     {
         if (reading.View is not { } view) return;
-        var (again, now) = (ReferenceEquals(_opened, reading.Opened), (reading.Fillers, reading.Look.Text, reading.Measure("The quick brown fox", 100, PadLetter.Interface)));
+        var (again, now) = (ReferenceEquals(_opened, reading.Opened), (reading.Look.Text, reading.Measure("The quick brown fox", 100, PadLetter.Interface)));
         if (again && _setFor == now) return;
         if (!again) (_original, _page, _writing) = (false, 0, null);
-        if (!again || _setFor.Fillers != now.Fillers) _text = view.Art is { } document ? PadReadingText.Of(document, reading.Fillers) : PadReadingText.Empty;
+        if (!again) _text = view.Art is { } document ? PadReadingText.Of(document) : PadReadingText.Empty;
         var share = _writing is { Count: > 1 } old ? _page / (double)old.Count : 0;
         (_opened, _setFor, _turns) = (reading.Opened, now, []);
         _writing = _text.Kind == PadWritingKind.Picture ? reading.PictureOf(view.Art!.BackgroundArt) is { } picture ? new(_text.Kind, PadWriting.BoxOf(_text.Kind), [[]], picture) : null

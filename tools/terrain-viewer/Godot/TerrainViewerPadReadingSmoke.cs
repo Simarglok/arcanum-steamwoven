@@ -157,21 +157,20 @@ public partial class ViewerToolsApp
         finally { session.ClearHotkey(session.Version, slot); }
     }
 
-    // What a script opens: a newspaper with the fillers the picture has room for, and a picture without text. After it comes the world.
+    // What a script opens: a newspaper with old news in the rest of its columns, and a picture without text. After it comes the world.
     private async Task PadScriptReadingAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<bool> drawn)
     {
         var texts = _readingData!.Data!.Texts;
         var paper = Enumerable.Range(10, 290).Select(line => _areaSession!.QueryWrittenDocument(new((int)WrittenSubtype.Newspaper, line * 10), texts)).First(document => document is { Readable: true, Body.Count: 2 or 3 });
         OpenReading(paper, "pad", replaceWindows: true); await frames(2);
         RequirePadSheet(look, require, drawn);
-        require(PadSheetShown() is { Writing.Kind: PadWritingKind.Newspaper } news && news.Open.Any(mark => mark.Letter == PadLetter.Masthead), $"{look}: the newspaper has its name");
-        require(_readingPanel!.ArtView.Fillers > 0, $"{look}: the columns have room for fillers: {_readingPanel.ArtView.Fillers}");
+        require(PadSheetShown() is { Writing: { Kind: PadWritingKind.Newspaper, Count: 1 } } news && news.Open.Any(mark => mark.Letter == PadLetter.Masthead), $"{look}: the newspaper has its name, and its fillers make no page of their own");
         await press(JoyButton.A);
         require(PadWorldShown(), $"{look}: after what a script opened comes the world: {StackText()}");
         OpenReading(_areaSession!.QueryWrittenDocument(new((int)WrittenSubtype.Picture, UnsheetedPictureArt), texts), "pad", replaceWindows: true); await frames(2);
-        require(ReadingOpen && drawn() && PadSheetShown()?.Writing.Picture is { } picture && _pad.Canvas!.Picture(picture) is not null && _readingPanel.StandsBack, $"{look}: a picture is shown alone, as large as it goes");
+        require(ReadingOpen && drawn() && PadSheetShown()?.Writing.Picture is { } picture && _pad.Canvas!.Picture(picture) is not null && _readingPanel!.StandsBack, $"{look}: a picture is shown alone, as large as it goes");
         await press(JoyButton.X); await frames(1);
-        require(_pad.Layers.Top is PadReadingPage { ShowsPicture: true } && !_readingPanel.StandsBack, $"{look}: X shows the original's window of it");
+        require(_pad.Layers.Top is PadReadingPage { ShowsPicture: true } && !_readingPanel!.StandsBack, $"{look}: X shows the original's window of it");
         await press(JoyButton.B);
         require(PadWorldShown(), $"{look}: B closes it: {StackText()}");
     }

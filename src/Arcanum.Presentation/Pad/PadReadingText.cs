@@ -24,6 +24,10 @@ public sealed record PadReadingPart(string Text, bool Centred = false, PadLetter
 /// <param name="Headline">The first news of a newspaper, over its first two columns.</param>
 public sealed record PadReadingText(PadWritingKind Kind, IReadOnlyList<string> Header, IReadOnlyList<PadReadingPart> Headline, IReadOnlyList<PadReadingPart> Parts)
 {
+    /// <summary>The old news the original fills the free rest of a newspaper's columns with, each with its heading and each once, in its order.</summary>
+    public IReadOnlyList<IReadOnlyList<PadReadingPart>> Fillers { get; init; } = [];
+
+
     /// <summary>The fonts whose signs are drawings: those of the books and of the newspaper.</summary>
     public const int BookDrawings = 744, NewsDrawings = 488;
     public const string DrawingHere = "(a drawing)";
@@ -42,8 +46,7 @@ public sealed record PadReadingText(PadWritingKind Kind, IReadOnlyList<string> H
         };
     }
 
-    /// <param name="fillers">How many of a newspaper's filler messages the original's picture has room for.</param>
-    public static PadReadingText Of(AreaReadingArtDocument document, int fillers)
+    public static PadReadingText Of(AreaReadingArtDocument document)
     {
         var kind = KindOf(document);
         string[] header = [.. document.Header.Select(line => Decode(line.Text).Trim(' ', '[', ']', '\n', '\t'))];
@@ -52,7 +55,7 @@ public sealed record PadReadingText(PadWritingKind Kind, IReadOnlyList<string> H
             PadWritingKind.Note => new(kind, [], [], Tidy(Lines(Decode(document.Joined), PadLetter.Hand))),
             PadWritingKind.Telegram => new(kind, header, [], Tidy(Lines(Decode(document.Joined), PadLetter.Wire))),
             PadWritingKind.Newspaper or PadWritingKind.OldNewspaper => new(kind, header, Tidy(document.Body.Take(1).SelectMany(message => NewsParts(message, PadLetter.Headline))),
-                Tidy([.. document.Body.Skip(1).Concat(document.Fillers.Take(fillers)).SelectMany(message => NewsParts(message, PadLetter.News))])),
+                Tidy([.. document.Body.Skip(1).SelectMany(message => NewsParts(message, PadLetter.News))])) { Fillers = FillersOf(document.Fillers) },
             PadWritingKind.Picture => Empty with { Kind = kind },
             PadWritingKind.Plaque => new(kind, [], [], Tidy(document.Body.SelectMany(message => Told(message with { Centred = true }, message.Text, PadLetter.Stone)))),
             _ => new(kind, [], [], Tidy(document.Body.SelectMany(message => Told(message, message.Text, PadLetter.Book)))),
@@ -61,6 +64,14 @@ public sealed record PadReadingText(PadWritingKind Kind, IReadOnlyList<string> H
 
     // A heading of the newspaper stands between two lines, which its font has for the underscore; a free line parts the news.
     private static IEnumerable<PadReadingPart> NewsParts(AreaReadingMessage message, PadLetter usual) => Told(message, message.Centred ? message.Text.Trim(' ', '_', '\n') : message.Text, usual).Prepend(Free);
+
+    private static List<IReadOnlyList<PadReadingPart>> FillersOf(IReadOnlyList<AreaReadingMessage> messages)
+    {
+        var (groups, seen) = (new List<List<AreaReadingMessage>>(), new HashSet<AreaReadingMessage>());
+        // They begin anew after the last one.
+        foreach (var message in messages.TakeWhile(seen.Add)) if (message.Centred || groups.Count == 0) groups.Add([message]); else groups[^1].Add(message);
+        return [.. groups.Select(group => Tidy(group.SelectMany(message => NewsParts(message, PadLetter.News))))];
+    }
 
     private static IEnumerable<PadReadingPart> Told(AreaReadingMessage message, string text, PadLetter usual)
     {

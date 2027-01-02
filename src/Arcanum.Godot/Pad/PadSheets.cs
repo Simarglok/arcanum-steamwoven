@@ -99,7 +99,7 @@ internal sealed class PadSheets(PadCanvas canvas)
         Vector2[] outline = [.. PadPaper.Outline(kind, box).Select(point => Pixel(point.X, point.Y) - corner)];
         Vector2[] round = [.. outline, outline[0]];
         // The torn edge of the old paper lies deeper than a straight shadow would.
-        var top = kind == PadWritingKind.OldNewspaper ? 14 : 2;
+        var top = kind == PadWritingKind.OldNewspaper ? 26 : 2;
         Layer(view, corner, [], under =>
         {
             var shadow = new StyleBoxFlat { BgColor = new(0, 0, 0, .6f), ShadowColor = new(0, 0, 0, .34f), ShadowSize = (int)Math.Round(18 * scale), ShadowOffset = new Vector2(3, 6) * scale };
