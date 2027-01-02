@@ -554,7 +554,7 @@ What the four covered windows' own background arts (and, ARC-UI-3038, the save a
 | | The five count signs (gold, arrows, bullets, charges, fuel), left of the count pits | 690, 68, 38, 115 | required (owner decision 2026-11-21: the numbers mean nothing without them) |
 | | Drop and use box wells (the boxes themselves are drawn) | 703, 344 and 703, 290, 80 × 43 | decor |
 | Character sheet, main page (22) | Name and info box: figured brass frame with curls round a black field | 119, 9, 360, 87 (the kit part, ARC-UI-3321, with its curls and shadow: box 106, 2, 390, 102) | required |
-| | Eight stat ovals, r = 0..3 | 172 and 315, 111 + 40r, 70, 31 (the kit part, ARC-UI-3321, with its sockets and shadow: boxes 167 and 310, 105 + 40r, 80, 44) | required |
+| | Eight stat ovals, r = 0..3 | 172 and 315, 111 + 40r, 70, 31 (the kit part, ARC-UI-3321, with its sockets and shadow: boxes 167 and 310, 105 + 40r, 80, 45) | required |
 | | Stat labels ST CN DX BE, IN WP PE CH (baked text; the sheet writes them in its font) | 131 and 263, 115 + 40r | required |
 | | Health disc with its red heart and fatigue disc with its blue cross (the numbers are the sheet's) | 411, 127, 76, 56 and 411, 197, 76, 56 (discs 449, 155 and 449, 225, r 24; the kit parts, ARC-UI-3321, with their sockets and shadow: boxes 405, 122, 87, 68 and 405, 192, 87, 67) | required |
 | | Alignment dial: brass ring, parchment face with ticks, the letters E and G, the evil and good signs at its ends, the number pit (the needle art 254 is the sheet's; over the kit its frames are the part `fixture.align_needle`, ARC-UI-3321) | 6, 131, 100, 100 (hub 56, 181; pit 43, 200, 29, 15; the kit part, ARC-UI-3321, with its shadow: box 3, 128, 109, 111) | required |

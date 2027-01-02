@@ -1719,6 +1719,31 @@ public sealed class SteamwovenKitTests
         throw new System.IO.FileNotFoundException("tools/steamwoven_ui/kit.json not found above " + AppContext.BaseDirectory);
     }
 
+    /// <summary>ARC-UI-7121: no part of the kit is drawn point sampled while its baked rows are not the device's rows: a part exact across only repeated or dropped a row, a tear across its picture. The parts that do not fit the grid in
+    /// height are named, so that a new one is seen: they are drawn linear.</summary>
+    [TestMethod]
+    public void NoPartExactAcrossOnlyIsDrawnPointSampled()
+    {
+        var across = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var part in KitManifest().GetProperty("parts").EnumerateArray())
+        {
+            var id = part.GetProperty("id").GetString()!;
+            if (SteamwovenKitTable.PartUnits(id) is not { } units) continue;
+            var size = part.GetProperty("size");
+            if (size.ValueKind != System.Text.Json.JsonValueKind.Array) continue;
+            foreach (var step in Enum.GetValues<Arcanum.Presentation.Steamwoven.SteamwovenStep>())
+            {
+                var baked = (Width: Arcanum.Presentation.Steamwoven.SteamwovenGrid.BakedLength(size[0].GetInt32(), step), Height: Arcanum.Presentation.Steamwoven.SteamwovenGrid.BakedLength(size[1].GetInt32(), step));
+                var ratio = Arcanum.Presentation.Steamwoven.SteamwovenGrid.StepScale(step);
+                var scale = 3.6f * ratio.Numerator / ratio.Denominator;
+                if (MathF.Abs(units.Width * scale - baked.Width) > 0.01f || MathF.Abs(units.Height * scale - baked.Height) <= 0.01f) continue;
+                across.Add(id);
+                Assert.IsFalse(Arcanum.Presentation.Steamwoven.SteamwovenGrid.IsExactDraw(baked, (units.Width, units.Height), scale), $"{id} at {step}");
+            }
+        }
+        CollectionAssert.AreEqual(new[] { "fixture.doll_pit", "fixture.mt_ruler", "fixture.name_pit", "fixture.sheet_name_box", "glyph.cvr_shield" }, across.ToArray(), string.Join(", ", across));
+    }
+
     /// <summary>ARC-UI-3098: the runtime's fixture table is the manifest's: the same ids, each at the master size of its unit size on the 6 px grid.</summary>
     [TestMethod]
     public void The_fixture_table_is_the_manifest_s_fixtures_at_the_size_of_their_place()

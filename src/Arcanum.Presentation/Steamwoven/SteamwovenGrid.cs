@@ -68,6 +68,7 @@ public static class SteamwovenGrid
         return checked((int)(masterLength * scale.Numerator / scale.Denominator));
     }
 
-    /// <summary>ARC-UI-3146 (SWI-LAY-5): a draw is exact when the baked pixels are the device pixels: a part of <paramref name="bakedWidth"/> px laid <paramref name="drawnWidth"/> canvas units wide under a canvas scale of <paramref name="canvasScale"/> covers that many device pixels (within 0.01 px). Exact draws are sampled nearest, any other linear.</summary>
-    public static bool IsExactDraw(int bakedWidth, float drawnWidth, float canvasScale) => MathF.Abs(drawnWidth * canvasScale - bakedWidth) <= 0.01f;
+    /// <summary>ARC-UI-3146 (SWI-LAY-5): a draw is exact when the baked pixels are the device pixels: a part of <paramref name="baked"/> px laid <paramref name="drawn"/> canvas units wide and high under a canvas scale of <paramref name="canvasScale"/> covers that many device pixels (within 0.01 px) both ways: a part exact across only would repeat or drop whole rows (ARC-UI-7121). Exact draws are sampled nearest, any other linear.</summary>
+    public static bool IsExactDraw((int Width, int Height) baked, (float Width, float Height) drawn, float canvasScale) =>
+        MathF.Abs(drawn.Width * canvasScale - baked.Width) <= 0.01f && MathF.Abs(drawn.Height * canvasScale - baked.Height) <= 0.01f;
 }

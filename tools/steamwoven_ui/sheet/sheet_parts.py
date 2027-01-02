@@ -89,7 +89,7 @@ PARTS: tuple[SolidPart, ...] = (
               "the name and info box: the figured brass frame with its curls and the black field, cut from the old HD frame (ARC-UI-3321)"),
     SolidPart("fixture.sheet_derived_box", 10, 270, 488, 128, (200, 330), (),
               "the derived-stats and resistance box: the figured brass frame with its curls, the black field and the divider, cut from the old HD frame (ARC-UI-3321)"),
-    SolidPart("fixture.stat_oval", 167, 105, 80, 44, (207, 127), (),
+    SolidPart("fixture.stat_oval", 167, 105, 80, 45, (207, 127), (),
               "the brass oval round a stat number with its two sockets and the dark green pit, drawn eight times; made by sheet_sockets.py (ARC-UI-5989)", OVAL_SOCKETS),
     SolidPart("fixture.align_dial", 3, 128, 109, 111, (56, 190), ((28, 146, 90, 170),),
               "the alignment dial: brass bezel, paper face with its ticks and the two end glyphs, the hub with its screw, the brass lower plate, the number pit; no needle, no E&G (ARC-UI-3321)"),
