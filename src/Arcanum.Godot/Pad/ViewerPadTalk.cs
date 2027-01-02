@@ -1,3 +1,4 @@
+using Arcanum.Input;
 using Arcanum.Presentation.Pad;
 using Arcanum.Scripting.Dialog;
 using Godot;
@@ -14,6 +15,8 @@ internal sealed class ViewerPadTalk(ViewerPad pad, IViewerPadPort client) : IPad
     public double Seconds => pad.ControllerNow;
     public double AnswersWait => client.Controls.Preferences.AnswersWaitSeconds;
 
+    public bool AnswersLead => client.Controls.Preferences.Answers == PadAnswers.Leads;
+
     public string? Name => client.TalkName;
     public (double X, double Y)? Speaker => Units(client.TalkHeads?.Speaker);
     public (double X, double Y)? Hero => Units(client.TalkHeads?.Hero);
@@ -23,30 +26,26 @@ internal sealed class ViewerPadTalk(ViewerPad pad, IViewerPadPort client) : IPad
     {
         if (head is not { } at) return null;
         var (scale, x, y) = PadPicture.Place(client.ViewSize.X, client.ViewSize.Y);
-        return (Math.Round((at.X - x) / scale), Math.Round((at.Y - _toGo - y) / scale));
+        return (Math.Round((at.X - x) / scale), Math.Round((at.Y - _glide.ToGo - y) / scale));
     }
 
-    // Units a second: the world glides to its place and back, and does not jump.
-    private const double LiftSpeed = 700;
-    private double _lifted, _toGo;
+    private readonly PadTalkGlide _glide = new();
+
+    /// <summary>The world has not come to its height yet.</summary>
+    internal bool Gliding => _glide.ToGo != 0;
 
     /// <summary>Once a frame: the world stands higher while the pad shows a talk (<see cref="PadTalkPage.Lift"/>), and at once as before when another device is in hand.</summary>
     public void LiftWorld(bool plays, bool talks)
     {
         var (now, was) = (pad.ControllerNow, client.WorldLift);
-        var seconds = Math.Clamp(now - _lifted, 0, .1);
-        (_lifted, _toGo) = (now, 0);
-        if (!talks && was == 0) return;
-        if (!plays) { client.WorldLift = 0; return; }
+        if (!talks && was == 0) { _glide.Rest(now); return; }
+        if (!plays) { _glide.Rest(now); client.WorldLift = 0; return; }
         var (scale, _, y) = PadPicture.Place(client.ViewSize.X, client.ViewSize.Y);
         var wanted = 0d;
         if (talks && client.TalkFeet is var (hero, speaker) && client.TalkHeads is { Speaker: var head, Hero: var other })
             wanted = Math.Round(scale * PadTalkPage.Lift((Math.Max(hero.Y, speaker.Y) + was - y) / scale, (Math.Min(head.Y, other?.Y ?? head.Y) + was - y) / scale, client.WorldLiftRoom / scale, Look));
-        // The places are read from the lifted picture, so the last pixel may waver.
-        if (wanted > 0 && Math.Abs(wanted - was) <= 1) return;
-        var step = Math.Max(1, Math.Round(LiftSpeed * scale * seconds));
-        client.WorldLift = was < wanted ? Math.Min(wanted, was + step) : Math.Max(wanted, was - step);
-        if (talks) _toGo = wanted - client.WorldLift;
+        client.WorldLift = _glide.Go(now, was, wanted, scale);
+        if (!talks) _glide.Rest(now);
     }
 
     public double Measure(string text, double size, bool heavy) => pad.Measure(text, size, heavy);

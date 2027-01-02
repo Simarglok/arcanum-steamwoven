@@ -25,6 +25,8 @@ public interface IPadTalkPort : IPadLookPort
     double Seconds { get; }
     /// <summary>For so many seconds after a new line, and after a menu or a question over the talk closed, no answer is taken.</summary>
     double AnswersWait { get; }
+    /// <summary>Beside an answer stands what it leads to, and what was asked already is quieter.</summary>
+    bool AnswersLead { get; }
     double Measure(string text, double size, bool heavy);
     void Choose(int number);
     void Leave();
@@ -32,7 +34,7 @@ public interface IPadTalkPort : IPadLookPort
 
 /// <summary>
 /// The talk: the line over the heads of the two on a soft dark ground, with the name of the speaker over it, and the answers on one band along the lower edge. Nothing has a frame. The conversation is the game's; no answer says what it needs or costs, since the original does
-/// not either. Only an answer ends a talk, so B moves the focus to the one that ends it and A gives it.
+/// not either; what it leads to stands beside it only when the player wants that (<see cref="IPadTalkPort.AnswersLead"/>). Only an answer ends a talk, so B moves the focus to the one that ends it and A gives it.
 /// </summary>
 /// <param name="focus">Puts the focus of the layer on an element.</param>
 /// <param name="held">The element that has it, for answers that do not all fit.</param>
@@ -41,6 +43,9 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
     public const string Answer = "answer";
     private const double TextSize = 26, Bottom = 962, ScrollWidth = 8, ScrollSpeed = 14, Tilt = .25, Gap = 4, LowestAnswer = 52, WithoutSpeaker = 90;
     // The row of the name, and how far the soft ground reaches over what is said: its edge fades out, so the text stands inside of it, without a name as far as the edge goes.
+    private const double LeadSize = 22;
+    // A new line comes up out of the ground under it; it can be read from the first frame.
+    private const double RiseSeconds = .12, RiseFrom = .55, RiseBy = 8;
     private const double NameRow = 44, GroundSide = 60, GroundOver = 32, GroundOverBare = 48, GroundUnder = 30, Air = 10, RowPadding = 26;
     // The band begins this far over the first answer and is as good as clear in its first units, where feet may stand. It reaches over the edges of the 1920 × 1080, as the view may be wider or higher.
     private const double BandOver = 78, BandClear = 20, BandBeyondSide = 960, BandBeyondBottom = 360;
@@ -52,6 +57,8 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
     private static readonly (double Line, double Answers)[] Widths = [(800, 1360), (1120, 1540), (1440, Widest)];
     // Half as wide as somebody stands.
     private const double Body = 40;
+    // What the bar of a long line takes at its right.
+    private const double BarRoom = 3 * ScrollWidth;
 
     private double Top => TopOf(talk.Look);
     private static double TopOf(PadLook look) => look.Television ? look.Edge : 40;
@@ -65,8 +72,11 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
     private object? _line;
     private IReadOnlyList<DialogOption>? _answers;
     private int _lines;
-    private double _since;
-    private (object? Line, IReadOnlyList<DialogOption> Answers, (double, double)? Speaker, (double, double)? Hero, string? Name, bool CanLeave, double Width, PadLook Look, string? Held, int Said) _laidOutFor;
+    private double _since, _came = double.NegativeInfinity;
+    // What was asked in this talk, by the place in the talk and the answer there.
+    private Guid _talk;
+    private readonly HashSet<(DialogNodeId, DialogResponseId)> _asked = [];
+    private (object? Line, IReadOnlyList<DialogOption> Answers, (double, double)? Speaker, (double, double)? Hero, string? Name, bool CanLeave, double Width, PadLook Look, string? Held, int Said, bool Leads, double Risen) _laidOutFor;
     private IReadOnlyList<PadElement> _elements = [];
 
     public PadLayer Layer { get; } = new(PadPages.Of(InterfaceMode.Dialog),
@@ -76,13 +86,20 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
     {
         Follow();
         var text = Text;
+        // The shape of a line is chosen anew for another size of the text.
+        if (talk.Look != _laidOutFor.Look) _wider = 0;
         // The width of the text changes with the size of the view, and the layout with it.
-        var now = (_line, talk.Answers, talk.Speaker, talk.Hero, talk.Name, talk.CanLeave, talk.Measure(text.Length > 0 ? text : Answer, TextSize, false), talk.Look, _most > 0 || _first >= 0 ? held?.Invoke() : null, (int)_said);
+        var now = (_line, talk.Answers, talk.Speaker, talk.Hero, talk.Name, talk.CanLeave, talk.Measure(text.Length > 0 ? text : Answer, TextSize, false), talk.Look, _most > 0 || _first >= 0 ? held?.Invoke() : null, (int)_said, talk.AnswersLead, Risen);
         if (_elements.Count == 0 || now != _laidOutFor) (_laidOutFor, _elements) = (now, LayOut(text));
         return _elements;
     }
 
     public bool FitsText => true;
+
+    /// <summary>How far a new line has come up, 0 to 1.</summary>
+    private double Risen => 1 - Math.Pow(1 - Math.Clamp((talk.Seconds - _came) / RiseSeconds, 0, 1), 3);
+
+    public string? StickWord => _most > 0 ? "Read on" : null;
 
     /// <summary>The right stick goes on in a line that is longer than its place.</summary>
     public void Watch(PadFrame frame, double seconds) { if (Math.Abs(frame.RightStick.Y) > Tilt) _said = Math.Clamp(_said + frame.RightStick.Y * ScrollSpeed * seconds, 0, _most); }
@@ -97,7 +114,11 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
     public void Do(string action, string? focus)
     {
         if (focus == Close) talk.Leave();
-        else if (Find(focus) is { } answer) talk.Choose(answer.Number);
+        else if (Find(focus) is { } answer)
+        {
+            if (talk.Line is { } line && IsAsked(answer)) _asked.Add((line.Node, answer.ResponseId));
+            talk.Choose(answer.Number);
+        }
     }
 
     // The press that closed what lay over the talk is often one of two.
@@ -139,11 +160,40 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
         return open.LastOrDefault(answer => answer.Transition is DialogOptionTransition.Exit or DialogOptionTransition.ScriptLine or DialogOptionTransition.FinalLine) ?? open.LastOrDefault();
     }
 
+    // Inside a service, such as the list of a trainer, the same answer is another order each time.
+    private static bool IsAsked(DialogOption answer) => answer is { TextKind: not DialogOptionTextKind.Fallback, Transition: not (DialogOptionTransition.TrainerStep or DialogOptionTransition.RumorStep or DialogOptionTransition.HealerStep
+        or DialogOptionTransition.DirectionsStep or DialogOptionTransition.NewspaperStep) };
+
+    /// <summary>What an answer leads to, as far as the talk says it: an answer that leads to more talk has no word, and may still end it in the end.</summary>
+    public static string LeadsTo(DialogOption answer)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+        return answer.Block is not null ? "not now" : answer.Transition switch
+        {
+            DialogOptionTransition.Exit or DialogOptionTransition.ScriptLine or DialogOptionTransition.FinalLine => "ends the talk",
+            DialogOptionTransition.Barter => "trade",
+            DialogOptionTransition.WorldMap => "the map",
+            DialogOptionTransition.Trainer or DialogOptionTransition.ExpertTeacher => "training",
+            DialogOptionTransition.Healer => "healing",
+            DialogOptionTransition.Schematics => "schematics",
+            DialogOptionTransition.NpcSheet => "the character",
+            DialogOptionTransition.ItemIdentify => "identifying",
+            DialogOptionTransition.ItemRepair => "repairs",
+            DialogOptionTransition.Rumor => "a rumor",
+            DialogOptionTransition.Directions => "directions",
+            DialogOptionTransition.Newspaper => "newspapers",
+            _ => string.Empty
+        };
+    }
+
     private void Follow()
     {
         var line = (object?)talk.Line ?? talk.Notice;
         var answers = talk.Answers;
         if (ReferenceEquals(line, _line) && ReferenceEquals(answers, _answers)) return;
+        // The first line of a talk stands there at once.
+        if (answers.Count > 0 && answers[0].Token.Conversation is var now && now != _talk) { (_talk, _came) = (now, double.NegativeInfinity); _asked.Clear(); }
+        else if (_line is not null && !ReferenceEquals(line, _line)) _came = talk.Seconds;
         (_line, _answers, _since) = (line, answers, talk.Seconds);
         _lines++;
         (_said, _most, _first, _wider) = (0, 0, -1, 0);
@@ -151,8 +201,9 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
 
     private IReadOnlyList<PadElement> LayOut(string text)
     {
-        var rows = talk.Answers.Select(answer => (Id: Id(answer), Text: AreaConversationText.OptionText(answer, numbered: false), Grey: answer.Block is not null)).ToList();
-        if (talk.CanLeave) rows.Add((Close, "Close", false));
+        var rows = talk.Answers.Select(answer => new Given(Id(answer), AreaConversationText.OptionText(answer, numbered: false), answer.Block is not null, talk.AnswersLead ? LeadsTo(answer) : string.Empty,
+            talk.AnswersLead && talk.Line is { } line && _asked.Contains((line.Node, answer.ResponseId)))).ToList();
+        if (talk.CanLeave) rows.Add(new(Close, "Close", false, string.Empty, false));
         var said = text.Length == 0 ? default : Free(text);
         foreach (var pair in Widths)
         {
@@ -187,7 +238,9 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
         return [];
     }
 
-    private PadElement Row((string Id, string Text, bool Grey) row, PadBox box) => new(row.Id, PadElementKind.Entry, box, row.Text, TextSize, List) { Grey = row.Grey, Role = "answer" };
+    private readonly record struct Given(string Id, string Text, bool Grey, string Leads, bool Asked);
+
+    private PadElement Row(Given row, PadBox box) => new(row.Id, PadElementKind.Entry, box, row.Text, TextSize, List) { Grey = row.Grey, Detail = row.Leads, DetailSize = LeadSize, Role = row.Asked ? "answer.asked" : "answer" };
 
     private static PadElement Band(double top) => new("band", PadElementKind.Panel, new(-BandBeyondSide, top - BandOver, PadPicture.Width + 2 * BandBeyondSide, PadPicture.Height + BandBeyondBottom - top + BandOver)) { Role = "band" };
 
@@ -198,7 +251,7 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
 
     private Said Broken(string text, double width)
     {
-        var most = Math.Min(width * talk.Look.Text, Widest);
+        var most = Math.Min(width * talk.Look.Text, Math.Min(Widest, PadPicture.Width - 2 * Side - BarRoom));
         var rows = PadPicture.Lines(text, most, TextSize, false, int.MaxValue, talk.Measure);
         var wide = Math.Max(rows.Max(row => talk.Measure(row, TextSize, false)), NameHeight > 0 ? talk.Measure(talk.Name!, TextSize, true) : 0);
         return new(rows, width, Math.Min(most, Math.Ceiling(wide) + 2), NameHeight + PadPicture.HeightOf(rows.Count, TextSize) * talk.Look.Text + Air);
@@ -217,7 +270,7 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
         return lowest;
     }
 
-    private double Left(Said said) => Math.Clamp((talk.Speaker?.X ?? PadPicture.Width / 2) - said.Wide / 2, Side, PadPicture.Width - Side - said.Wide);
+    private double Left(Said said, double bar = 0) => Math.Clamp((talk.Speaker?.X ?? PadPicture.Width / 2) - said.Wide / 2, Side, PadPicture.Width - Side - bar - said.Wide);
 
     // The higher one of the heads that would stand under the ground of the line.
     private double Head(double left, double wide)
@@ -227,10 +280,10 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
     }
 
     // The answer in focus is written heavy, which is wider.
-    private double[] Heights(List<(string Id, string Text, bool Grey)> rows, double width) => [.. rows.Select(row => Math.Max(LowestAnswer, PadPicture.TextHeight(row.Text, width - 2 * PadPicture.Padding, TextSize, true, talk.Measure) * talk.Look.Text + RowPadding))];
+    private double[] Heights(List<Given> rows, double width) => [.. rows.Select(row => Math.Max(LowestAnswer, PadPicture.TextHeight(row.Text, width - 2 * PadPicture.Padding - (row.Leads.Length > 0 ? talk.Measure(row.Leads, LeadSize, false) + PadPicture.DetailGap : 0), TextSize, true, talk.Measure) * talk.Look.Text + RowPadding))];
 
     // As many answers as there is room for, by the focus, with a bar beside them. The bar makes them narrower, so one may take a row more than without it.
-    private List<PadElement> Scrolled(Said said, List<(string Id, string Text, bool Grey)> rows, double width, double top)
+    private List<PadElement> Scrolled(Said said, List<Given> rows, double width, double top)
     {
         var narrower = width - 2 * ScrollWidth;
         var heights = Heights(rows, narrower);
@@ -252,17 +305,19 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
     // Over the heads, as far as the edges and the answers let it.
     private IEnumerable<PadElement> Line(Said said, double lowest)
     {
-        var left = Left(said);
+        var (size, rows) = (TextSize * talk.Look.Text, said.Rows);
+        var fits = Math.Max(1, (int)((said.Height - NameHeight - Air + size * (PadPicture.LinePitch - 1) + .5) / (size * PadPicture.LinePitch)));
+        _most = Math.Max(0, rows.Count - fits);
+        var left = Left(said, _most > 0 ? BarRoom : 0);
         var y = Math.Clamp(talk.Speaker is null ? WithoutSpeaker : Head(left, said.Wide) - GroundUnder - said.Height, Top, Math.Max(Top, lowest));
         var over = NameHeight > 0 ? GroundOver : GroundOverBare;
         yield return new("line ground", PadElementKind.Panel, new(left - GroundSide, y - over, said.Wide + 2 * GroundSide, said.Height + over + GroundUnder)) { Role = "speech ground" };
-        if (NameHeight > 0) yield return new("speaker", PadElementKind.Label, new(left, y, said.Wide, NameHeight), talk.Name!, TextSize) { Centred = true, Role = "speaker" };
+        var (risen, strength) = (Risen, RiseFrom + (1 - RiseFrom) * Risen);
+        y += (1 - risen) * RiseBy;
+        if (NameHeight > 0) yield return new("speaker", PadElementKind.Label, new(left, y, said.Wide, NameHeight), talk.Name!, TextSize) { Centred = true, Role = "speaker", Strength = strength };
         var box = new PadBox(left, y + NameHeight, said.Wide, said.Height - NameHeight);
-        var (size, rows) = (TextSize * talk.Look.Text, said.Rows);
-        var fits = Math.Max(1, (int)((box.Height - Air + size * (PadPicture.LinePitch - 1) + .5) / (size * PadPicture.LinePitch)));
-        _most = Math.Max(0, rows.Count - fits);
         var text = _most > 0 ? string.Join('\n', rows.Skip((int)_said).Take(fits)) : Text;
-        yield return new("line", PadElementKind.Reading, box, text, TextSize) { Centred = true, Role = "speech" };
+        yield return new("line", PadElementKind.Reading, box, text, TextSize) { Centred = true, Role = "speech", Strength = strength };
         if (_most == 0) yield break;
         var track = new PadBox(box.Right + 2 * ScrollWidth, box.Y, ScrollWidth, box.Height - Air);
         yield return new("line scroll", PadElementKind.Scroll, track) { Thumb = track with { Y = track.Y + track.Height * (int)_said / rows.Count, Height = track.Height * fits / rows.Count } };

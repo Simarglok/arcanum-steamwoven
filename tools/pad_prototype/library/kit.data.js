@@ -156,6 +156,8 @@ PadPrototype.kit = {
     "speech ground": ["speech"],
     "band": ["band"],
     "answer": [],
+    "answer.asked": [],
+    "answer.asked.focus": ["answer.focus"],
     "answer.focus": ["answer.focus"],
     "answer.grey": ["answer.off"],
     "answer.focus.grey": ["answer.focus.off"],

@@ -73,6 +73,7 @@ internal sealed class ViewerPad
     private readonly PadWorldPage _worldPage;
     private readonly PadTypingPage _typing;
     private readonly ViewerPadTalk _talk;
+    internal ViewerPadTalk Talk => _talk;
     internal readonly ViewerPadChoice _choice;
     private readonly PadChoicePage _choicePage;
     private readonly PadNamesPage _names;

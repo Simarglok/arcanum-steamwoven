@@ -8,6 +8,9 @@ public enum PadHoldMode { Hold, Toggle }
 /// <summary>How long after a new line of a talk its answers take no press of the pad, so that a second press meant for the last line gives none.</summary>
 public enum PadAnswersWait { Off, Quarter, Half }
 
+/// <summary>What stands beside the answers of a talk: nothing, or what an answer leads to, and what was asked already is quieter.</summary>
+public enum PadAnswers { Words, Leads }
+
 /// <summary>How the left stick chooses between walking and running: a light push walks and a full one runs, or a press of the stick changes it.</summary>
 public enum PadGaitChoice { Tilt, Switch }
 
@@ -57,6 +60,7 @@ public sealed record PadPreferences(bool PauseRealTime = true, PadHoldMode Holds
 
     public PadAnswersWait AnswersWait { get; init; } = PadAnswersWait.Quarter;
     public double AnswersWaitSeconds => AnswersWait switch { PadAnswersWait.Off => 0, PadAnswersWait.Half => .5, _ => .25 };
+    public PadAnswers Answers { get; init; } = PadAnswers.Words;
     public PadGaitChoice Gait { get; init; } = PadGaitChoice.Tilt;
     /// <summary>The hero goes where the stick points, by a mix of steps, and not along the nearest of eight directions.</summary>
     public bool AnyAngle { get; init; }
@@ -74,6 +78,7 @@ public sealed record PadPreferences(bool PauseRealTime = true, PadHoldMode Holds
     {
         Holds = Enum.IsDefined(Holds) ? Holds : PadHoldMode.Hold,
         AnswersWait = Enum.IsDefined(AnswersWait) ? AnswersWait : PadAnswersWait.Quarter,
+        Answers = Enum.IsDefined(Answers) ? Answers : PadAnswers.Words,
         Gait = Enum.IsDefined(Gait) ? Gait : PadGaitChoice.Tilt,
         NearSlots = Enum.IsDefined(NearSlots) ? NearSlots : PadNearSlots.Always,
         EmptySlots = Enum.IsDefined(EmptySlots) ? EmptySlots : PadEmptySlots.Briefly,

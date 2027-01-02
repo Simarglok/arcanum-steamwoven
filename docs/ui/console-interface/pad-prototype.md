@@ -235,7 +235,7 @@ The values in the scenes are made up; each is of a kind that the game has alread
 | Date, state, colour and line of an entry | `AreaLogbookEntry`, `AreaLogbook`, `PadLogbookPage`. Hiding and reading large are **new** |
 | Pages of a text | P `Pad/PadReadingPage.cs`; two pages at once are **new** |
 | Places, notes, points and the hours of a way | P `Pad/PadLandMapPage.cs`, `Pad/PadTownMapPage.cs`, `Pad/PadMapNotes.cs`: 30 points on the land, 6 in a town, 49 letters in a note. The hours **to a place before it is chosen**, the whole map at once and the cross from mark to mark are **new** |
-| The speaker's line and the answers | P `Pad/PadTalkPage.cs`. The speaker's name is **new** there; what an answer leads to ("his goods", "ends the talk") and which was asked already are **new** |
+| The speaker's line and the answers | P `Pad/PadTalkPage.cs`. The speaker's name, what an answer leads to and which was asked already are there since ARC-GPAD-7032, the last two with the option Answers |
 | Names, steps, filters | P `Pad/PadNamesPage.cs`; the groups are **new** |
 | Lines of the menu of a target, chances, reasons | P `Pad/PadTargetMenu.cs`, `Pad/PadTargetWords.cs`. Leaving out what cannot be done is **new** |
 | The lines of the menu, the options and their values | `AreaMainMenu`, `AreaGameOptions`. The line Module, which the game shows without a choice, is left out. On the pad their own pages are **new**: the game shows the original's windows there. So is what an option does, in words |

@@ -63,7 +63,7 @@ things get a **role**, which the layer names and the style knows: `heading`, `sp
 | Prompt | lower edge | usual, its button held (0 to 1, from the left) | `prompt`, `prompt.held`, and a sign | 110 to 340 × 48 |
 | Notice | beside the prompts, 1 or 2 lines, with larger text to 4 | one | `plate` | to 800 × 48 to 80; at 125 % to 1000 × 168, at 150 % to 1200 × 192 |
 | `speech ground` | talk | usual | `speech` | as wide as the longest row of the line and 120 more, to 920 × 215 for three rows |
-| `band`, `answer` | talk | usual, focus, off, off in focus | `band`, `answer.focus`, `answer.off`, `answer.focus.off` | whole width; 1360 × 52 and higher |
+| `band`, `answer` | talk | usual, asked already (role `answer.asked`, an ink alone), focus, off, off in focus; a second text of 22 (`PadElement.DetailSize`) has the ink `answer.detail` | `band`, `answer.focus`, `answer.off`, `answer.focus.off` | whole width; 1360 × 52 and higher |
 | `Ring`, `Ground`, `Reach`, `Line`, `Spot`, `Cursor` | target, way and reach of a turn, maps | as today | none: drawn by code in the `ground` and `ring` colours of the theme | by the world |
 | `Land` | maps | one | none: the game's own map | by the page |
 
@@ -250,7 +250,7 @@ Thirty-five parts each, on the same places. All seven screens (calm play, a roun
 the signs of the buttons, the one who acts, and the rings and the plan on the ground; the frame round the line in focus in the options and in the window of a new character follows the theme too. In both themes alike words, numbers, names and headings are cream (`#f8ebcf`), second texts grey (`#beb8a7`), frames brass, health red (`#fe1a1a`) and fatigue blue (`#211dfe`).
 The lamps have the colours of the game in both themes. The roles come from round 5 of the fight's prototype ([#7030](https://github.com/Simarglok/arcanum-steamwoven/issues/7030)).
 
-**In both:** light from the upper left. The line of a talk lies over the heads on a soft dark ground, with the name of the speaker in cream; the answers lie on one
+**In both:** light from the upper left. The line of a talk lies over the heads on a soft dark ground, with the name of the speaker in the accent colour (#7032); the answers lie on one
 half-transparent band, and the chosen one has the accent colour and a thin mark at the left. What is off has dull signs and weak frames.
 
 **Colours with a meaning are the same in both themes** (owner, 2027-01-01): health is red, fatigue blue; the lamps of the experience burn red with a light core and the line under them is orange with a light middle, as in the original's strip (arts 772 to 782).
@@ -287,10 +287,12 @@ The demands are those of the [rules](rules.md#contrast): 4.5, for talk and books
 | Sign of a button | 4.5 | 5.3 | 11.8 |
 | Sign that is off | 3 | 5.6 | 6.3 |
 | Line of a talk | 7 | 9.6 | 10.9 |
-| Name of the speaker | 4.5 | 10.4 | 11.9 |
+| Name of the speaker | 4.5 | 8.4 | 8.0 |
 | Answer | 7 | 10.4 | 12.9 |
+| Answer that was asked | 4.5 | 6.2 | 7.7 |
+| What an answer leads to | 4.5 | 4.8 | 6.0 |
 | Answer that is off | 3 | 4.2 | 4.2 |
-| Off and in focus, answer | 3 | 5.1 | 4.7 |
+| Off and in focus, answer | 3 | 5.3 | 4.9 |
 | Count of a thing that does not fit | 3 | 5.0 | 4.1 |
 | Name over a thing | 4.5 | 7.5 | 7.6 |
 | Count on a thing | 4.5 | 12.4 | 12.6 |

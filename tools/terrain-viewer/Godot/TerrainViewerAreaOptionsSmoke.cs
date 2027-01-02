@@ -246,7 +246,7 @@ public partial class ViewerToolsApp
                 && _gameSettingsStore?.Load().Prompts == Arcanum.Input.PromptStyle.PlayStation, "the prompt style changed and is saved: " + Controls()[1]);
             // The page Gamepad: a size of the text changes at once and is saved.
             Key(Godot.Key.P, 'p');
-            Require(_mainMenu!.Page == AreaOptionsPage.Gamepad && Controls().SequenceEqual(["Pad Text: 100 %", "Pad Margin: Screen", "Walk and Run: By tilt", "Answers Wait: 1/4 second", "Near Slots: Always", "Empty Slots: Briefly", "Stick Walks: 8 directions", "Theme: Brass and Wood"]),
+            Require(_mainMenu!.Page == AreaOptionsPage.Gamepad && Controls().SequenceEqual(["Pad Text: 100 %", "Walk and Run: By tilt", "Answers Wait: 1/4 second", "Answers: The words alone", "Near Slots: Always", "Empty Slots: Briefly", "Stick Walks: 8 directions", "Theme: Brass and Wood"]),
                 "the page Gamepad holds its eight lines: " + string.Join("|", Controls()));
             if (System.Environment.GetEnvironmentVariable("ARC_AREA_OPTIONS_CAPTURE") is { Length: > 0 } gamepadCapture)
             {
@@ -255,12 +255,18 @@ public partial class ViewerToolsApp
                 var path = System.IO.Path.ChangeExtension(gamepadCapture, null) + "-gamepad" + System.IO.Path.GetExtension(gamepadCapture);
                 Require(image.SavePng(path) == Error.Ok, "the page Gamepad's capture saved to " + path);
             }
-            panel.ChangeForSelfTest(0, 1); panel.ChangeForSelfTest(1, 1);
-            Require(Controls()[0] == "Pad Text: 125 %" && Controls()[1] == "Pad Margin: Television" && _pad.Look == new Arcanum.Presentation.Pad.PadLook(1.25, true)
+            panel.ChangeForSelfTest(3, 1);
+            Require(Controls()[3] == "Answers: Where they lead" && _gameSettingsStore?.Load().PadPreferences.Answers == Arcanum.Input.PadAnswers.Leads, "the look of the answers changed and is saved: " + Controls()[3]);
+            panel.ChangeForSelfTest(3, 1);
+            // The margin stands on the page Video, since this one is full.
+            panel.ChangeForSelfTest(0, 1);
+            Key(Godot.Key.V, 'v'); panel.ChangeForSelfTest(5, 1);
+            Require(Controls()[5] == "Pad Margin: Television" && _pad.Look == _pad.Look == new Arcanum.Presentation.Pad.PadLook(1.25, true)
                 && _gameSettingsStore?.Load().PadPreferences is { TextSize: Arcanum.Input.PadTextSize.Larger, Margin: Arcanum.Input.PadMargin.Television },
                 "the size and the margin act at once and are saved: " + _pad.Look);
-            panel.ChangeForSelfTest(0, -1); panel.ChangeForSelfTest(1, 1);
-            Require(_pad.Look == Arcanum.Presentation.Pad.PadLook.Usual, "and back: " + _pad.Look);
+            panel.ChangeForSelfTest(5, 1);
+            Key(Godot.Key.P, 'p'); panel.ChangeForSelfTest(0, -1);
+            Require(Controls()[0] == "Pad Text: 100 %" && _pad.Look == Arcanum.Presentation.Pad.PadLook.Usual, "and back: " + _pad.Look);
             await PadThemeOverThePageAsync(panel, Controls, Frames, Require);
             // ARC-UI-1737 (OH1): the Brightness slider is the Video page's first line; the pixels are checked below, on the Sound page (the Video page redraws its own slider).
             Key(Godot.Key.V, 'v');

@@ -31,6 +31,7 @@ public sealed class PadTalkPageTests
         public (double X, double Y)? Speaker { get; set; }
         public double Seconds => Driver?.Seconds ?? 0;
         public double AnswersWait { get; set; } = .25;
+        public bool AnswersLead { get; set; }
         // Wider than the font of the game is, so what fits here fits there.
         public double Measure(string text, double size, bool heavy) => Font is { } font ? font(text, size * TestLook.Now.Text, heavy) : text.Length * size * (heavy ? .53 : .5) * TestLook.Now.Text;
         /// <summary>Another font, asked at the size the text is drawn in.</summary>
@@ -45,7 +46,11 @@ public sealed class PadTalkPageTests
             Offer(answers);
         }
 
-        public void Offer(params (string Text, DialogOptionTransition Leads)[] answers) => Answers = [.. answers.Select((answer, i) => new DialogOption(i + 1, new(i), i, DialogOptionTextKind.Record, answer.Text, null, answer.Leads, null, null, default, null))];
+        public Guid Conversation { get; private set; }
+        /// <summary>The same words as another talk.</summary>
+        public void Converse() { Conversation = Guid.NewGuid(); Answers = [.. Answers.Select(answer => answer with { Token = new(Conversation, 0, 0, answer.ResponseId) })]; }
+
+        public void Offer(params (string Text, DialogOptionTransition Leads)[] answers) => Answers = [.. answers.Select((answer, i) => new DialogOption(i + 1, new(i), i, DialogOptionTextKind.Record, answer.Text, null, answer.Leads, null, null, new(Conversation, 0, 0, new(i)), null))];
 
         public void Block(int number) => Answers = [.. Answers.Select(answer => answer.Number == number ? answer with { Block = new(DialogOptionBlockKind.UnsupportedOperation) } : answer)];
         public string? Focused => Driver.Stack.Top.Elements().FirstOrDefault(element => element.Id == Driver.Stack.Focus)?.Text;
@@ -70,6 +75,14 @@ public sealed class PadTalkPageTests
             var talk = Open("You are standing on my rope.", Three);
             talk.Driver.Wait(.5);
             return new("talk", talk.Driver, () => string.Join(", ", talk.Chosen) + "|" + talk.Left, () => { });
+        };
+        yield return () =>
+        {
+            var talk = Open("You are standing on my rope.", Three);
+            talk.AnswersLead = true;
+            talk.Block(1);
+            talk.Driver.Wait(.5);
+            return new("talk that tells where it leads", talk.Driver, () => string.Join(", ", talk.Chosen), () => { });
         };
     }
 
@@ -359,6 +372,112 @@ public sealed class PadTalkPageTests
     });
 
     [TestMethod]
+    public void What_an_answer_leads_to_stands_beside_it_and_what_was_asked_is_quieter_only_when_the_player_wants_it()
+    {
+        foreach (var theme in PadThemes.All)
+        {
+            var kit = PadKitTests.Kit(theme);
+            var talk = Open("One.", [.. Three, ("Not today.", Trainer)]);
+            talk.Block(4);
+            talk.Driver.Wait(1);
+            PadMark[] Words() => [.. PadPicture.Draw(talk.Driver.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, talk.Measure, kit).Where(mark => mark.Kind == PadMarkKind.Text)];
+            PadMark One(string text) => Words().Single(mark => mark.Text == text);
+            Assert.IsTrue(Given(talk).All(answer => answer.Detail.Length == 0 && answer.Role == "answer"));
+            talk.Driver.Press(A);
+            CollectionAssert.AreEqual(new[] { 1 }, talk.Chosen);
+            talk.Driver.Wait(.3).Press(DpadDown);
+            Assert.AreEqual(kit.Ink("answer"), One("Who are you?").Colour, "asked, but the option is off");
+
+            talk.AnswersLead = true;
+            CollectionAssert.AreEqual(new[] { "", "ends the talk", "trade", "not now" }, Given(talk).Select(answer => answer.Detail).ToArray());
+            Assert.AreEqual(kit.Ink("dim"), One("Who are you?").Colour, "asked already");
+            Assert.AreEqual(kit.Ink("answer"), One("Show me your goods.").Colour);
+            Assert.IsTrue(One("ends the talk") is { Heavy: false, Size: 22 } held && held.Colour == kit.Ink("dim"), "quiet in focus too");
+            Assert.AreEqual(kit.Ink("off"), One("not now").Colour);
+            talk.Driver.Press(DpadUp);
+            Assert.AreEqual(kit.Ink("answer.focus"), One("Who are you?").Colour, "the one in focus is as bright as any");
+
+            talk.Say("Two.", Three);
+            Assert.AreEqual(kit.Ink("answer"), One("Good evening.").Colour);
+            talk.Converse();
+            Assert.IsTrue(Given(talk).All(answer => answer.Role == "answer"), "another talk begins anew");
+        }
+    }
+
+    [TestMethod]
+    public void A_new_line_comes_up_within_a_moment_and_the_first_one_of_a_talk_stands_there()
+    {
+        var talk = Open("One.", Three);
+        talk.Name = "Captain";
+        Assert.AreEqual(1, At(talk, "line").Strength);
+        var rests = At(talk, "line").Box.Y;
+        talk.Say("Two.", Three);
+        var (ground, comes) = (At(talk, "line ground"), At(talk, "line"));
+        Assert.IsTrue(comes is { Strength: .55 } && At(talk, "speaker").Strength == .55 && comes.Box.Y == rests + 8 && ground.Strength == 1, $"{comes}");
+        Assert.IsTrue(PadPicture.Draw(talk.Driver.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, talk.Measure).Single(mark => mark.Text == "Two.").Strength == .55, "the canvas is told");
+        talk.Driver.Wait(.05);
+        Assert.IsTrue(At(talk, "line") is var half && half.Strength is > .55 and < 1 && half.Box.Y < comes.Box.Y);
+        talk.Driver.Wait(.1);
+        Assert.AreEqual((1d, rests), (At(talk, "line").Strength, At(talk, "line").Box.Y));
+        talk.Offer(Three[1..]);
+        Assert.AreEqual(1, At(talk, "line").Strength, "other answers to the same line");
+        talk.Converse();
+        talk.Say("Three.", Three);
+        Assert.AreEqual(1, At(talk, "line").Strength, "another talk");
+    }
+
+    [TestMethod]
+    [DataRow(1d, false), DataRow(1d, true), DataRow(1.5, false), DataRow(1.5, true)]
+    public void A_line_that_goes_on_tells_it_and_its_bar_stays_out_of_the_margin(double size, bool television) => TestLook.With(new(size, television), () =>
+    {
+        var talk = Open("One.", Three);
+        Assert.IsFalse(talk.Driver.Prompts.Contains("Read on", StringComparison.Ordinal));
+        talk.Say(string.Concat(Enumerable.Repeat("I have heard of a stranger who walked away from the wreck in the mountains. ", 60)).Trim(), Three);
+        foreach (var x in new[] { 20d, 960, 1900 })
+        {
+            talk.Speaker = (x, 500);
+            var (bar, line) = (At(talk, "line scroll").Box, At(talk, "line").Box);
+            Assert.IsTrue(line.X >= talk.Look.Side && bar.X >= line.Right && bar.Right <= PadPicture.Width - talk.Look.Side, $"{line} {bar}");
+        }
+        talk.Driver.Wait(.3);
+        Assert.AreEqual("RS Read on, A Answer, B To the last answer", talk.Driver.Prompts);
+    });
+
+    [TestMethod]
+    public void A_line_takes_its_shape_anew_when_the_size_of_the_text_changes()
+    {
+        var talk = Open("One.", Three);
+        talk.Say(string.Concat(Enumerable.Repeat("That is either bad manners or an opening offer. ", 7)).Trim(), Three);
+        (talk.Name, talk.Speaker, talk.Hero) = ("Captain", (900, 420), (1000, 460));
+        var usual = At(talk, "line ground").Box;
+        TestLook.With(new(1.5, false), () => Assert.IsGreaterThan(usual.Width * 1.5, At(talk, "line ground").Box.Width, "larger text needs wider rows over the head"));
+        Assert.AreEqual(usual, At(talk, "line ground").Box, "and the usual one has its own shape back");
+    }
+
+    [TestMethod]
+    [DataRow(1d), DataRow(2 / 3d), DataRow(2d)]
+    public void The_line_stands_still_while_the_world_goes_up_behind_it_and_back(double scale)
+    {
+        // Pixels: the head is 500 down the view before the world moves, and it has to go 180 up.
+        var (glide, at, moved, places) = (new PadTalkGlide(), 0d, 0, new HashSet<double>());
+        glide.Rest(1);
+        for (var frame = 1; frame <= 120; frame++)
+        {
+            var before = at;
+            at = glide.Go(1 + frame / 60d, at, 180, scale);
+            if (at != before) moved++;
+            Assert.IsLessThanOrEqualTo(Math.Ceiling(PadTalkGlide.Speed * scale / 60) + .01, at - before);
+            places.Add(500 - at - glide.ToGo);
+        }
+        Assert.IsTrue(moved > 5 && at == 180 && glide.ToGo == 0, $"{moved} frames to {at}");
+        CollectionAssert.AreEqual(new[] { 320d }, places.ToArray(), "one place for the line in every frame");
+        Assert.AreEqual(180, glide.Go(4, at, 181, scale), "the last pixel may waver");
+        Assert.IsTrue(glide.Go(5, at, 0, scale) is > 0 and < 180 && glide.ToGo < 0, "a long frame is no jump");
+        glide.Rest(6);
+        Assert.AreEqual(0, glide.ToGo);
+    }
+
+    [TestMethod]
     public void The_talk_keeps_the_sizes_of_the_rules()
     {
         var talk = Open("You are standing on my rope.", Three);
@@ -378,7 +497,8 @@ public sealed class PadTalkPageTests
         talk.Name = "A stranger with a long description";
         void Check(string where, string line, List<string> answers)
         {
-            talk.Say(line, [.. answers.OrderByDescending(text => text.Length).Take(5).Select(text => (text, Direct))]);
+            talk.AnswersLead = lines % 2 == 1;
+            talk.Say(line, [.. answers.OrderByDescending(text => text.Length).Take(5).Select(text => (text, lines % 2 == 1 ? Exit : Direct))]);
             (lines, longest, answer) = (lines + 1, Math.Max(longest, line.Length), Math.Max(answer, answers.Select(text => text.Length).DefaultIfEmpty().Max()));
             var elements = talk.Driver.Stack.Top.Elements();
             var marks = PadPicture.Draw(talk.Driver.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, talk.Measure);
@@ -387,6 +507,7 @@ public sealed class PadTalkPageTests
             // One line of an unhappy voice is a single word of a hundred letters, which stays smaller.
             if (line.Split(' ').Max(word => word.Length) < 80) PadTextSizeTests.Larger(talk.Driver, where, faults, everyFocus: true);
         }
+        // Half of them with what the answers lead to beside them, which makes them narrower.
         foreach (var key in stack.Keys().Where(key => key.EndsWith(".dlg", StringComparison.Ordinal)))
         {
             var (line, where, answers) = ((string?)null, "", new List<string>());

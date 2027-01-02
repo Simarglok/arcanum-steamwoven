@@ -31,9 +31,9 @@ public sealed class AreaGameOptionsTests
     {
         Assert.AreEqual(16, AreaOptionTable.All.Count(c => !c.Project), "the original's 16 controls");
         CollectionAssert.AreEqual(new int?[] { 100, 101, 102, 103, 104, 105, 106, 107, null }, AreaOptionTable.Page(AreaOptionsPage.Game).Select(c => c.LabelMessage).ToArray(), "OP2, then the rule mode (the HD lines are the launcher screen's since ARC-UI-146)");
-        CollectionAssert.AreEqual(new int?[] { 200, 201, 202, 203, 204 }, AreaOptionTable.Page(AreaOptionsPage.Video).Select(c => c.LabelMessage).ToArray());
+        CollectionAssert.AreEqual(new int?[] { 200, 201, 202, 203, 204, null }, AreaOptionTable.Page(AreaOptionsPage.Video).Select(c => c.LabelMessage).ToArray());
         CollectionAssert.AreEqual(new int?[] { 300, 301, 302, null }, AreaOptionTable.Page(AreaOptionsPage.Sound).Select(c => c.LabelMessage).ToArray());
-        CollectionAssert.AreEqual(new[] { AreaOption.Rules, AreaOption.ControlScheme, AreaOption.PromptStyle, AreaOption.EvidenceLog, AreaOption.PadPause, AreaOption.PadHolds, AreaOption.LeftDeadzone, AreaOption.LeftSensitivity, AreaOption.RightDeadzone, AreaOption.RightSensitivity, AreaOption.PadGait, AreaOption.AnswersWait, AreaOption.NearSlots, AreaOption.PadText, AreaOption.PadMargin, AreaOption.EmptySlots, AreaOption.StickWay, AreaOption.PadTheme }, AreaOptionTable.All.Where(c => c.Project).Select(c => c.Option).ToArray(), "the project controls");
+        CollectionAssert.AreEqual(new[] { AreaOption.Rules, AreaOption.ControlScheme, AreaOption.PromptStyle, AreaOption.EvidenceLog, AreaOption.PadPause, AreaOption.PadHolds, AreaOption.LeftDeadzone, AreaOption.LeftSensitivity, AreaOption.RightDeadzone, AreaOption.RightSensitivity, AreaOption.PadGait, AreaOption.AnswersWait, AreaOption.NearSlots, AreaOption.PadText, AreaOption.PadMargin, AreaOption.EmptySlots, AreaOption.StickWay, AreaOption.PadTheme, AreaOption.PadAnswers }, AreaOptionTable.All.Where(c => c.Project).Select(c => c.Option).ToArray(), "the project controls");
         Assert.AreEqual(0, AreaOptionTable.Of(AreaOption.EvidenceLog).Default, "ARC-GPAD-1376: the evidence log is off by default");
         Assert.AreEqual(1 + AreaOptionTable.TestTaskCount, AreaOptionTable.Of(AreaOption.EvidenceLog).Limit, "ARC-UI-1797: Off, On, Task 1 to 8 in one line");
         Assert.AreEqual(AreaOptionTable.TextDurationDefault, AreaOptionTable.Of(AreaOption.TextDuration).Default, "ARC-UI-1797: the original's text duration default");
@@ -62,7 +62,7 @@ public sealed class AreaGameOptionsTests
             {
                 AreaOption.Difficulty, AreaOption.ViolenceFilter, AreaOption.DefaultCombatMode, AreaOption.AutoAttack, AreaOption.AutoSwitchWeapons, AreaOption.AlwaysRun, AreaOption.FollowerSkills, AreaOption.Brightness, AreaOption.TextDuration, AreaOption.Floats, AreaOption.FloatSpeed, AreaOption.CombatTaunts,
                 AreaOption.Effects, AreaOption.Voice, AreaOption.Music, AreaOption.Rules, AreaOption.ControlScheme, AreaOption.PromptStyle, AreaOption.EvidenceLog,
-                AreaOption.PadPause, AreaOption.PadHolds, AreaOption.LeftDeadzone, AreaOption.LeftSensitivity, AreaOption.RightDeadzone, AreaOption.RightSensitivity, AreaOption.PadGait, AreaOption.AnswersWait, AreaOption.NearSlots, AreaOption.PadText, AreaOption.PadMargin, AreaOption.EmptySlots, AreaOption.StickWay, AreaOption.PadTheme,
+                AreaOption.PadPause, AreaOption.PadHolds, AreaOption.LeftDeadzone, AreaOption.LeftSensitivity, AreaOption.RightDeadzone, AreaOption.RightSensitivity, AreaOption.PadGait, AreaOption.AnswersWait, AreaOption.NearSlots, AreaOption.PadText, AreaOption.PadMargin, AreaOption.EmptySlots, AreaOption.StickWay, AreaOption.PadTheme, AreaOption.PadAnswers,
             },
             AreaOptionTable.All.Where(c => c.Shown).Select(c => c.Option).ToArray(), "only the controls with a function are shown");
         Assert.IsTrue(AreaOptionTable.Offered(AreaOptionsPage.Video), "ARC-UI-021: the floating text's two controls");
@@ -133,7 +133,7 @@ public sealed class AreaGameOptionsTests
         var menu = Options();
         menu.Type('v');
         Assert.AreEqual(AreaOptionsPage.Video, menu.Page, "ARC-UI-021: the Video page");
-        CollectionAssert.AreEqual(new[] { AreaOption.Brightness, AreaOption.TextDuration, AreaOption.Floats, AreaOption.FloatSpeed, AreaOption.CombatTaunts }, menu.Controls.Select(c => c.Option).ToArray());
+        CollectionAssert.AreEqual(new[] { AreaOption.Brightness, AreaOption.TextDuration, AreaOption.Floats, AreaOption.FloatSpeed, AreaOption.CombatTaunts, AreaOption.PadMargin }, menu.Controls.Select(c => c.Option).ToArray());
         Assert.AreEqual(0, menu.HiddenNotes.Count, "ARC-UI-1797: Text Duration is shown, so no control of the Video page is hidden");
         Assert.AreEqual(new AreaMenuCommand(AreaMenuCommandKind.ChangeOption, Option: AreaOption.TextDuration, Value: 7), menu.Change(1, 1), "Text Duration's first step from the default 6");
         Assert.AreEqual("6/10", menu.OptionsTexts.Value(AreaOptionTable.Of(AreaOption.TextDuration), 6));
@@ -301,7 +301,7 @@ public sealed class AreaGameOptionsTests
         menu.Type('p');
         var control = AreaOptionTable.Of(AreaOption.AnswersWait);
         var texts = AreaOptionsTexts.From((_, _) => "game text", "test");
-        Assert.AreSame(control, menu.Controls[3]);
+        Assert.AreSame(control, menu.Controls[2]);
         Assert.AreEqual("Answers Wait", texts.Label(control));
         CollectionAssert.AreEqual(new[] { "Off", "1/4 second", "1/2 second" }, Enumerable.Range(0, 3).Select(value => texts.Value(control, value)).ToArray());
         Assert.AreEqual(1, Values.Value(AreaOption.AnswersWait));
@@ -315,13 +315,14 @@ public sealed class AreaGameOptionsTests
     }
 
     [TestMethod]
-    public void The_page_gamepad_begins_with_the_size_of_the_text_and_the_margin()
+    public void The_page_gamepad_begins_with_the_size_of_the_text_and_the_margin_is_a_line_of_the_page_video()
     {
         var menu = Options(AreaMenuWindow.InPlay);
         menu.Type('p');
         Assert.AreEqual(AreaOptionsPage.Gamepad, menu.Page);
         Assert.AreEqual("Gamepad", AreaMainMenuTexts.From(_ => "game text", "test").Text(AreaMainMenuTexts.GamepadPage), "the game's file does not name the project's page");
-        CollectionAssert.AreEqual(new[] { AreaOption.PadText, AreaOption.PadMargin, AreaOption.PadGait, AreaOption.AnswersWait, AreaOption.NearSlots, AreaOption.EmptySlots, AreaOption.StickWay, AreaOption.PadTheme }, menu.Controls.Select(c => c.Option).ToArray());
+        CollectionAssert.AreEqual(new[] { AreaOption.PadText, AreaOption.PadGait, AreaOption.AnswersWait, AreaOption.PadAnswers, AreaOption.NearSlots, AreaOption.EmptySlots, AreaOption.StickWay, AreaOption.PadTheme }, menu.Controls.Select(c => c.Option).ToArray());
+        Assert.AreEqual(AreaOption.PadMargin, AreaOptionTable.Page(AreaOptionsPage.Video)[^1].Option);
         var texts = AreaOptionsTexts.From((_, _) => "game text", "test");
         var (text, margin) = (AreaOptionTable.Of(AreaOption.PadText), AreaOptionTable.Of(AreaOption.PadMargin));
         CollectionAssert.AreEqual(new[] { "Pad Text", "100 %", "125 %", "150 %" }, new[] { texts.Label(text), texts.Value(text, 0), texts.Value(text, 1), texts.Value(text, 2) });
@@ -339,6 +340,23 @@ public sealed class AreaGameOptionsTests
         }
         var chosen = AreaOptionChange.Plan(AreaOptionChange.Plan(AreaGameSettings.Defaults, AreaOption.PadText, 2).Settings!, AreaOption.PadMargin, 1).Settings!.PadPreferences;
         Assert.AreEqual((PadTextSize.Largest, PadMargin.Television), (chosen.TextSize, chosen.Margin));
+    }
+
+    [TestMethod]
+    public void The_look_of_the_answers_is_the_line_after_their_wait_and_shows_the_words_alone_at_first()
+    {
+        var menu = Options(AreaMenuWindow.InPlay);
+        menu.Type('p');
+        var (control, texts) = (AreaOptionTable.Of(AreaOption.PadAnswers), AreaOptionsTexts.From((_, _) => "game text", "test"));
+        Assert.AreSame(control, menu.Controls[menu.Controls.ToList().FindIndex(wait => wait.Option == AreaOption.AnswersWait) + 1]);
+        CollectionAssert.AreEqual(new[] { "Answers", "The words alone", "Where they lead" }, Enumerable.Range(0, 2).Select(value => texts.Value(control, value)).Prepend(texts.Label(control)).ToArray());
+        Assert.AreEqual((0, 0), (control.Default, Values.Value(AreaOption.PadAnswers)));
+        foreach (var choice in Enum.GetValues<PadAnswers>())
+        {
+            var settings = AreaOptionChange.Plan(AreaGameSettings.Defaults, AreaOption.PadAnswers, (int)choice).Settings!;
+            Assert.AreEqual((choice, (int?)choice), (settings.PadPreferences.Answers, (Values with { Controls = settings.Controls }).Value(AreaOption.PadAnswers)));
+        }
+        foreach (var bad in new[] { -1, 2 }) Assert.AreEqual(AreaOptionRoute.Refused, AreaOptionChange.Plan(AreaGameSettings.Defaults, AreaOption.PadAnswers, bad).Route);
     }
 
     [TestMethod]

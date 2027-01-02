@@ -32,6 +32,7 @@ public sealed class PadTextSizeTests
         var before = PadPicture.DrawHud([.. ground, .. usual.Where(element => !element.Hidden)], Measure).Count(mark => mark.Kind == PadMarkKind.Text && mark.Text.EndsWith('…'));
         if (drawn.Where(mark => mark.Text.EndsWith('…')).ToArray() is var cut && cut.Length > before) yield return "cut: " + string.Join(" | ", cut.Select(mark => mark.Text));
         foreach (var mark in drawn.Where(mark => mark.Box.X < look.Side || mark.Box.Y < look.Edge || mark.Box.Right > PadPicture.Width - look.Side || mark.Box.Bottom > PadPicture.Height - look.Edge)) yield return $"over the edge: '{mark.Text}' {mark.Box}";
+        foreach (var bar in shown.Where(element => element.Kind == PadElementKind.Scroll && (element.Box.X < look.Side || element.Box.Right > PadPicture.Width - look.Side))) yield return $"'{bar.Id}' lies over the edge";
         for (var i = 0; i < drawn.Length; i++)
             for (var j = i + 1; j < drawn.Length; j++)
                 if (Cross(drawn[i].Box, drawn[j].Box) && covers) yield return $"'{drawn[i].Text}' lies over '{drawn[j].Text}'";
