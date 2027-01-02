@@ -26,7 +26,7 @@ public sealed class PadTypingPageTests
         {
             var name = new PadSaveName(this);
             Page = new(name, new PadHeroName(this), new PadNoteText(this));
-            Pad = new(new PadStack(PadOriginalPage.Pages(() => { }, null, new PadMenuPage(this), new PadSavesPage(this, name))) { Menu = () => Done.Add("menu") });
+            Pad = new(new PadStack(PadOriginalPage.Pages(() => { }, null, new PadMenuPage(this), new PadSavesPage(this, name, () => Pad!.Stack))) { Menu = () => Done.Add("menu") });
             Pad.Wait(0);
         }
 

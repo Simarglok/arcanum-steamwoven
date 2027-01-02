@@ -136,12 +136,24 @@ public sealed class AreaMainMenu
         set
         {
             if (_padInHand == value) return;
+            // Nothing was chosen yet: the pad begins at its own line, the first.
+            if (value && !_chosen && Window == AreaMenuWindow.InPlay) { (_padInHand, Focus) = (true, 0); return; }
             var focused = Focus >= 0 && Focus < Shown.Count ? Shown[Focus].Message : (int?)null;
             _padInHand = value;
             if (Window != AreaMenuWindow.InPlay || focused is null) return;
             var at = Shown.TakeWhile(button => button.Message != focused).Count();
             Focus = at < Shown.Count ? at : 0;
         }
+    }
+
+    private bool _chosen;
+
+    /// <summary>Puts the focus on a shown button, in the options window on a control or, after them, a button.</summary>
+    public void FocusOn(int index)
+    {
+        if (QuitPending) return;
+        if (Window == AreaMenuWindow.Options) { if (index >= 0 && index < Controls.Count + Shown.Count) OptionsFocus = index; }
+        else if (index >= 0 && index < Rows) (Focus, _chosen) = (index, true);
     }
 
     private IEnumerable<AreaMenuButton> QuickSaveLine => _padInHand ? [new(AreaMainMenuTexts.QuickSaveLine, AreaMenuRole.QuickSave)] : [];
@@ -178,7 +190,7 @@ public sealed class AreaMainMenu
         ],
         AreaMenuWindow.InPlay =>
         [
-            new(30, AreaMenuRole.SaveGame), .. QuickSaveLine, new(31, AreaMenuRole.LoadGame), new(32, AreaMenuRole.Open, AreaMenuWindow.Options),
+            .. QuickSaveLine, new(30, AreaMenuRole.SaveGame), new(31, AreaMenuRole.LoadGame), new(32, AreaMenuRole.Open, AreaMenuWindow.Options),
             new(33, AreaMenuRole.Quit), new(34, AreaMenuRole.Continue),
         ],
         AreaMenuWindow.InPlayLimited => [new(70, AreaMenuRole.Open, AreaMenuWindow.Options), new(71, AreaMenuRole.Quit), new(72, AreaMenuRole.Continue)],
@@ -381,7 +393,7 @@ public sealed class AreaMainMenu
         }
         var count = Rows;
         if (count == 0 || direction == 0) return;
-        Focus = Focus < 0 ? 0 : ((Focus + Math.Sign(direction)) % count + count) % count;
+        (Focus, _chosen) = (Focus < 0 ? 0 : ((Focus + Math.Sign(direction)) % count + count) % count, true);
     }
 
     // The rows the focus goes over outside the options.

@@ -118,7 +118,7 @@ public partial class ViewerToolsApp
     // The list to save, on the row of the new save.
     private async Task PadSaveListAsync(Func<int, Task> frames, Func<JoyButton, Task> press, Action<bool, string> require)
     {
-        await press(JoyButton.Start); await press(JoyButton.A);
+        await press(JoyButton.Start); await press(JoyButton.DpadDown); await press(JoyButton.A);
         for (long until = 0; !SaveListOpen && SmokeWaiting(ref until);) await frames(1);
         require(SaveListOpen, "the list to save is open");
         SaveListCommand(() => { _saveList!.Select(0); return AreaSaveCommand.Nothing; }); await frames(2);
@@ -183,7 +183,7 @@ public partial class ViewerToolsApp
         try
         {
             _saveLibraryForSelfTest = new(folder);
-            SaveGame(null, "Before the bridge", null, "pad smoke ");
+            SaveGame(null, "Before the bridge", CaptureSaveThumbnail(), "pad smoke ");
             await PadSaveListAsync(frames, press, require);
             await Shot("saves"); await press(JoyButton.Y); Type("Tarant"); await Shot("save-latin");
             _pad.Layers.Top.Do(PadTypingPage.Press, PadTypingPage.Alphabet); Type(" мост"); await Shot("save-cyrillic");

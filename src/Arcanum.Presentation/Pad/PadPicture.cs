@@ -114,9 +114,15 @@ public static class PadPicture
             else if (page.Layer.StopsWorld) marks.Add(new(PadMarkKind.Cover, default, i > from && layers[from].Layer.CoversWorld ? Veil : Shade));
             var elements = stack.Elements(page);
             var focus = stack.FocusOn(page);
+            void One(PadElement element, bool focused, bool on, bool plated)
+            {
+                var first = marks.Count;
+                Element(marks, element, focused, on, plated, family, measure, dress, Free(element));
+                for (var at = first; element.Strength < 1 && at < marks.Count; at++) marks[at] = marks[at] with { Strength = element.Strength };
+            }
             // The focus is drawn last, so its frame lies over the neighbours.
-            foreach (var element in elements) if (element.Id != focus && !element.Hidden) Element(marks, element, false, false, Plated(page.Layer.CoversWorld, elements, element), family, measure, dress, Free(element));
-            if (elements.FirstOrDefault(element => element.Id == focus) is { Hidden: false } held) Element(marks, held, true, ReferenceEquals(page, stack.Top), true, family, measure, dress, Free(held));
+            foreach (var element in elements) if (element.Id != focus && !element.Hidden) One(element, false, false, Plated(page.Layer.CoversWorld, elements, element));
+            if (elements.FirstOrDefault(element => element.Id == focus) is { Hidden: false } held) One(held, true, ReferenceEquals(page, stack.Top), true);
             bool Free(PadElement element) => dress is not null && !page.Layer.CoversWorld && OnOwnPlate(elements, element);
         }
         var top = Of(kit, stack.Top.Layer.Id);
@@ -190,7 +196,7 @@ public static class PadPicture
         {
             marks.Add(new(PadMarkKind.Fill, box, Dark));
             if (element.Picture is { } face) marks.Add(new(PadMarkKind.Picture, box, White, Text: face));
-            marks.Add(new(PadMarkKind.Frame, box, element.Colour, 2));
+            marks.Add(new(PadMarkKind.Frame, box, kit?.Of(element.Colour) ?? element.Colour, 2));
             return;
         }
         if (element.Kind == PadElementKind.Ring)
@@ -258,6 +264,7 @@ public static class PadPicture
             marks.Add(new(PadMarkKind.Picture, new(box.X + gap, box.Y + gap, side, side), element.Grey ? Paled : White, Text: element.Picture) { Row = box, Lit = on });
         }
         else if (!element.SignOnPicture && element.Picture is { Length: > 0 } picture) marks.Add(new(PadMarkKind.Picture, new(left - PictureWidth - 14, box.Y + Margin, PictureWidth, box.Height - 2 * Margin), White, Text: picture));
+        if (element.Values is { } values) right = PadValueLook.Draw(marks, element, values, on, ink, second, measure, kit) - DetailGap;
         var (size, heavy) = (element.TextSize, on || element.Heavy);
         var pitch = size * LinePitch;
         var most = Math.Max(1, (int)((box.Height - 2 * Margin + pitch - size) / pitch));

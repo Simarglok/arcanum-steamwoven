@@ -24,6 +24,9 @@ public interface IPadTextField
     void Clear();
     /// <summary>What the end of the typing is called: "Done", or "Save" where it saves.</summary>
     string DoneWord { get; }
+    /// <summary>Whole texts that are ready to take in place of what is typed.</summary>
+    IReadOnlyList<string> Ready => [];
+    void Take(string text) { }
     /// <summary>Ends the typing as Enter does.</summary>
     void Done();
     /// <summary>One step back, as the field is left without Enter.</summary>
@@ -46,6 +49,9 @@ public sealed class PadTypingPage(params IReadOnlyList<IPadTextField> fields) : 
         new("Русский", ["йцукенгшщзхъ", "фывапролджэё", "ячсмитьбю.,!"]),
     ];
     private const string Digits = "1234567890-?";
+
+    private const string ReadyText = "ready ";
+    private const double ReadyHeight = 60, ReadyRoom = 76;
 
     private enum Case { Small, Once, All }
 
@@ -92,13 +98,20 @@ public sealed class PadTypingPage(params IReadOnlyList<IPadTextField> fields) : 
     public IReadOnlyList<PadElement> Elements()
     {
         if (Field is not { } field) return [];
+        var ready = field.Ready;
+        var room = ready.Count > 0 ? ReadyRoom : 0;
+        // The box grows by the row of ready texts, most of it upwards.
+        var top = Y - Math.Round(room * .7);
         var elements = new List<PadElement>
         {
-            new("box", PadElementKind.Panel, new(X, Y, Width, Height)),
-            new("title", PadElementKind.Title, new(X + Side, Y + 20, Width - 2 * Side - 240, 50), field.Title, 34),
-            new("count", PadElementKind.Label, new(X + Width - Side - 230, Y + 20, 230, 50), TextSize: 26) { Detail = string.Create(CultureInfo.InvariantCulture, $"{field.Text.Length} of {field.Most}") },
-            new("text", PadElementKind.Panel, new(X + Side, Y + TextTop, Width - 2 * Side, TextHeight), field.Text.Insert(field.Caret, "|"), KeyText),
+            new("box", PadElementKind.Panel, new(X, top, Width, Height + room)),
+            new("title", PadElementKind.Title, new(X + Side, top + 20, Width - 2 * Side - 240, 50), field.Title, 34),
+            new("count", PadElementKind.Label, new(X + Width - Side - 230, top + 20, 230, 50), TextSize: 26) { Detail = string.Create(CultureInfo.InvariantCulture, $"{field.Text.Length} of {field.Most}") },
+            new("text", PadElementKind.Panel, new(X + Side, top + TextTop, Width - 2 * Side, TextHeight), field.Text.Insert(field.Caret, "|"), KeyText),
         };
+        var wide = (Width - 2 * Side - Gap * (ready.Count - 1)) / Math.Max(1, ready.Count);
+        for (var i = 0; i < ready.Count; i++) elements.Add(new(Place(i), PadElementKind.Entry, new(X + Side + i * (wide + Gap), top + TextTop + TextHeight + 16, wide, ReadyHeight), ready[i], 24) { Centred = true });
+        PadBox Box(int row, int column, int columns) => new(X + Side + column * (Key + Gap), top + room + KeysTop + row * (Key + Gap), columns * (Key + Gap) - Gap, Key);
         var at = 0;
         foreach (var (id, letter) in Keys(field))
         {
@@ -117,17 +130,18 @@ public sealed class PadTypingPage(params IReadOnlyList<IPadTextField> fields) : 
         return elements;
     }
 
-    private static PadBox Box(int row, int column, int columns) => new(X + Side + column * (Key + Gap), Y + KeysTop + row * (Key + Gap), columns * (Key + Gap) - Gap, Key);
+    private static string Place(int ready) => string.Create(CultureInfo.InvariantCulture, $"{ReadyText}{ready}");
+    private static string? Taken(IPadTextField field, string? id) => field.Ready.Where((_, i) => Place(i) == id).FirstOrDefault();
 
     public bool Can(string action, string? focus) => Field is { } field && action switch
     {
-        Press => focus switch { Capitals or Alphabet or Done => true, Delete => field.Caret > 0, _ => Letter(field, focus) is { } letter && !field.Full && field.Takes(letter) },
+        Press => focus switch { Capitals or Alphabet or Done => true, Delete => field.Caret > 0, _ when Taken(field, focus) is not null => true, _ => Letter(field, focus) is { } letter && !field.Full && field.Takes(letter) },
         Delete => field.Caret > 0, Clear => field.Text.Length > 0, Space => !field.Full, _ => true
     };
 
     public string Word(PromptEntry row, string? focus) => row.Id switch
     {
-        Press when focus is Capitals or Alphabet or Done or Delete => "Choose", Done => Field?.DoneWord ?? row.Text, _ => row.Text
+        Press when focus is Capitals or Alphabet or Done or Delete => "Choose", Press when focus?.StartsWith(ReadyText, StringComparison.Ordinal) == true => "Take", Done => Field?.DoneWord ?? row.Text, _ => row.Text
     };
 
     public bool Quick(string action, string? focus) => action == Press && focus != Done;
@@ -142,6 +156,7 @@ public sealed class PadTypingPage(params IReadOnlyList<IPadTextField> fields) : 
             case Delete: field.Delete(); Begin(); break;
             case Clear: field.Clear(); Begin(); break;
             case Done: field.Done(); break;
+            case var id when Taken(field, id) is { } text: field.Take(text); _case = Case.Small; break;
             case var key when Letter(field, key) is { } letter:
                 field.Type(letter);
                 if (_case == Case.Once && char.IsLetter(letter)) _case = Case.Small;

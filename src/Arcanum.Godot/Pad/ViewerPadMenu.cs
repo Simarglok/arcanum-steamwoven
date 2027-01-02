@@ -1,5 +1,7 @@
 using Arcanum.Presentation;
 using Arcanum.Presentation.Pad;
+using Arcanum.Session;
+using Arcanum.World;
 using Godot;
 
 namespace Arcanum.TerrainViewer;
@@ -12,6 +14,10 @@ internal interface IViewerPadMenuHost
     AreaSaveList? Saves { get; }
     /// <summary>The picture of the window with the two strips that shows now, and whether its message window tells something; null for any other one.</summary>
     (Control Picture, bool Tells)? StripScreen { get; }
+    /// <summary>The saves on the disk, what a save made now would call its place, and what the window of the saves tells.</summary>
+    (GameSaveLibrary Library, string Location, string? Tells) SavesAre { get; }
+    /// <summary>The screen that stands behind the menu.</summary>
+    string BehindMenu { get; }
     void RunMenu(Func<AreaMenuCommand> step, bool cancels = false);
     void RunSaves(Func<AreaSaveCommand> step);
     void LeaveSaves();
@@ -37,13 +43,59 @@ internal interface IViewerPadMenuHost
 }
 
 /// <summary>The game menu, the list of saves and the game's questions for their pages on the pad. Every order goes the way of a key or a click.</summary>
-internal sealed class ViewerPadMenu(IViewerPadMenuHost client) : IPadMenuPort
+/// <param name="pad">Its layers, its clock and its fonts.</param>
+internal sealed class ViewerPadMenu(IViewerPadMenuHost client, ViewerPad pad) : IPadMenuPort
 {
     public AreaMainMenu? Menu => client.Menu;
     public AreaSaveList? Saves => client.Saves;
     public void Run(Func<AreaMenuCommand> step, bool cancels = false) => client.RunMenu(step, cancels);
     public void Run(Func<AreaSaveCommand> step) => client.RunSaves(step);
     public void LeaveSaves() => client.LeaveSaves();
+
+    // Read once for each opening of the menu and of the list; the list may delete the newest save.
+    private (AreaMainMenu Of, GameSaveEntry? Save)? _last;
+    private (AreaSaveList Of, PadSaveNow? Now)? _now;
+    private (string Name, DateTime Saved, Texture2D? Picture)? _picture;
+
+    public GameSaveEntry? LastSave
+    {
+        get
+        {
+            if (Menu is not { } menu) return null;
+            if (_last is not { } read || !ReferenceEquals(read.Of, menu)) _last = read = (menu, client.SavesAre.Library.Latest());
+            return read.Save;
+        }
+    }
+
+    public PadSaveNow? Now
+    {
+        get
+        {
+            if (Saves is not { } saves) return null;
+            _last = null;
+            if (_now is not { } read || !ReferenceEquals(read.Of, saves))
+                _now = read = (saves, pad.Scene.Session is { } session && session.QueryHero() is not null ? PadSaveNow.Of(AreaSaveList.Summary(session, string.Empty, client.SavesAre.Location)) : null);
+            return read.Now;
+        }
+    }
+
+    public string? SavesTell => client.SavesAre.Tells;
+    // A talk stands back from the pad by itself.
+    public bool WindowBehind => client.BehindMenu is not (PadLayer.World or PadPages.Choice) && client.BehindMenu != PadPages.Of(InterfaceMode.Dialog) || pad._pages.SpellsShown;
+    public double Seconds => pad.ControllerNow;
+    public bool Moves => pad._pages.Moves;
+
+    /// <summary>The picture of a save for the canvas, the last one kept; null for the name of anything else.</summary>
+    public Texture2D? Picture(string name)
+    {
+        if (PadSaveWords.SaveOf(name) is not { } save) return null;
+        var saved = (Saves?.SelectedEntry ?? LastSave)?.SavedAtUtc ?? default;
+        if (_picture is { } kept && kept.Name == save && kept.Saved == saved) return kept.Picture;
+        using var image = new Image();
+        var read = client.SavesAre.Library.ReadThumbnail(save) is { } png && image.LoadPngFromBuffer(png) == Error.Ok && !image.IsEmpty() ? ImageTexture.CreateFromImage(image) : null;
+        _picture = (save, saved, read);
+        return read;
+    }
 
     public PadStripScreen? Strips
     {
@@ -61,7 +113,7 @@ internal sealed class ViewerPadMenu(IViewerPadMenuHost client) : IPadMenuPort
     private PadSaveName SaveName => _saveName ??= new(this);
     private PadSaveName? _saveName;
 
-    public IReadOnlyList<IPadPage> Pages => [new PadMenuPage(this), new PadSavesPage(this, SaveName),
+    public IReadOnlyList<IPadPage> Pages => [new PadMenuPage(this), new PadPlayMenuPage(this, () => pad.Layers), new PadOptionsPage(this, () => pad.Layers, pad.Measure), new PadSavesPage(this, SaveName, () => pad.Layers),
         new PadShowPage(PadPages.Movie, "Skip", null, () => client.MovieRuns, _ => client.EndMovie()), new PadShowPage(PadPages.Slides, "Next", "Leave", () => client.SlideRuns, client.EndSlide)];
 
     private PadQuestionPage[]? _questions;

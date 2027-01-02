@@ -13,6 +13,8 @@ public partial class ViewerToolsApp
     private int PadMenuFocus => _mainMenu!.Shown[_mainMenu.Focus].Message;
     private bool PadQuestionDrawn(string text) => _pad.Canvas is { Visible: true, Layer: > 22 } canvas && canvas.Marks.Any(mark => mark.Kind == PadMarkKind.Text && mark.Text == text);
 
+    private bool PadWritten(string text) => _pad.Canvas is { Visible: true } canvas && canvas.Marks.Any(mark => mark.Kind == PadMarkKind.Text && mark.Text == text);
+
     /// <summary>
     /// The part of the stage "pad" for the menus: the Menu button opens the game menu over the world and over a window, the short one over the map, the trade and a talk, and closes it; the options change and
     /// turn their pages; the quick save, a save without a name, writing over, deleting and loading a save; the game's questions as one layer. In both rule modes, with HD on and off, on saves of its own.
@@ -61,7 +63,7 @@ public partial class ViewerToolsApp
 
                 await press(JoyButton.Start);
                 require(MainMenuOpen && !PaletteOpen && PadMenuLines.Length == 6, $"{look}: the Menu button opens the menu, not the palette: {StackText()}");
-                require(_mainMenuPanel!._art._labels.Count == 6 && _pad.Canvas is { Visible: true } && !_pad.Canvas.Marks.Any(mark => mark.Kind == PadMarkKind.Cover), $"{look}: the menu keeps its picture, with the pad's line and prompts");
+                require(_mainMenuPanel!.StandsBack && _mainMenuPanel._art.Modulate.A == 0 && PadMenuFocus == AreaMainMenuTexts.QuickSaveLine && PadWritten("Quick Save") && _pad.Layers.Top is PadPlayMenuPage { Layer.CoversWorld: false }, $"{look}: the menu is a page of the pad over the shaded world and begins at the quick save, with the pad's line and prompts");
                 await Lit($"{look}: the menu opened", $"{(hd ? "hd" : "original")}-{rules}-pad");
                 Places($"{look}, the pad's six", 118);
                 await Presses(JoyButton.DpadDown, JoyButton.DpadDown);
@@ -69,7 +71,7 @@ public partial class ViewerToolsApp
                 await mouse();
                 await Picture($"{(hd ? "hd" : "original")}-{rules}-mouse");
                 Places($"{look}, the mouse's five", 143);
-                require(MainMenuOpen && PadMenuLines.Length == 5 && _mainMenuPanel._art._labels.Count == 5 && _pad.Canvas is not { Visible: true }, $"{look}: with the mouse the menu has the original's lines");
+                require(!_mainMenuPanel._art.Modulate.A.Equals(0f) && MainMenuOpen && PadMenuLines.Length == 5 && _mainMenuPanel._art._labels.Count == 5 && _pad.Canvas is not { Visible: true }, $"{look}: with the mouse the menu has the original's lines");
                 require(PadMenuFocus == line, $"{look}: with the mouse the focus is on the same line: {PadMenuFocus} for {line}");
                 await press(JoyButton.LeftStick);
                 require(PadMenuLines.Length == 6, $"{look}: with the pad the line is back");
@@ -94,7 +96,7 @@ public partial class ViewerToolsApp
                     require(_mainMenu.OptionsFocus == i && options.MarkedControl is { } mark && (mark.X, mark.Y) == (x - 5, y - 5), $"{look}: the mark is round the control {i}: {options.MarkedControl}");
                     await press(JoyButton.DpadDown);
                 }
-                require(options.MarkedControl is null && options._hovered == 0, $"{look}: under the controls the label is lit alone: {options.MarkedControl}");
+                require(options.MarkedControl is null && _mainMenu.OptionsFocus == _mainMenu.Controls.Count + _mainMenu.Shown.Count - 1, $"{look}: under the controls is Done: {_mainMenu.OptionsFocus}");
                 await press(JoyButton.DpadUp);
                 await Picture($"{(hd ? "hd" : "original")}-{rules}-options-pad");
                 await mouse();
@@ -113,7 +115,7 @@ public partial class ViewerToolsApp
                 await Lit($"{look}: back from the options");
 
                 // The line of the quick save, then a new save without a name.
-                await Presses(JoyButton.DpadUp, JoyButton.DpadUp, JoyButton.A);
+                await Presses(JoyButton.DpadUp, JoyButton.DpadUp, JoyButton.DpadUp, JoyButton.A);
                 await Until(() => _mainMenu is null && saves.List().Entries.Any(entry => entry.IsAuto), $"{look}: the quick save is made and the menu ended: {_quickSaveStatus}");
                 // The line closes a target cursor over the world before it saves, as F7 does (R6914-6).
                 System.IO.File.Delete(saves.AutoSlot.Path);
@@ -138,22 +140,21 @@ public partial class ViewerToolsApp
                 await Until(() => _mainMenu is null && saves.AutoSlot.Exists, $"{look}: the quick save over the sheet is made: {_quickSaveStatus}");
                 require(!SheetOpen && StackText() == "Game", $"{look}: the quick save closed the sheet: {StackText()}");
                 var before = saves.List().Entries.Count;
-                await Presses(JoyButton.Start, JoyButton.A);
+                await Presses(JoyButton.Start, JoyButton.DpadDown, JoyButton.A);
                 await Until(() => SaveListOpen, $"{look}: the list to save is open");
                 await Presses(JoyButton.DpadUp, JoyButton.DpadUp);
                 require(_saveList!.Selected == 0 && _saveList.Description.Length == 0, $"{look}: the row of the new save is reached");
-                PromptsOffButtons(_saveListPanel!._art, require, $"{look}, the new save");
                 await Picture($"{(hd ? "hd" : "original")}-{rules}-saves-new");
                 await press(JoyButton.A);
                 require(!SaveListOpen && _mainMenu is null && saves.List().Entries.Count == before + 1, $"{look}: a save without a name is made: {_quickSaveStatus}");
 
                 // Writing over it and deleting it ask first.
-                await Presses(JoyButton.Start, JoyButton.A);
+                await Presses(JoyButton.Start, JoyButton.DpadDown, JoyButton.A);
                 await Until(() => SaveListOpen, $"{look}: the list to save is open again");
                 // frames: counts presses, one row of the list each, not time
                 for (var i = 0; i < saves.List().Entries.Count && _saveList!.SelectedEntry is not { IsAuto: false }; i++) await press(JoyButton.DpadDown);
                 var chosen = _saveList!.SelectedEntry!;
-                PromptsOffButtons(_saveListPanel!._art, require, $"{look}, a save");
+                require(_pad.Layers.Top is PadSavesPage && PadWritten(AreaSaveList.Title(chosen)) && _pad.Canvas!.Marks.Any(mark => mark.Kind == PadMarkKind.Picture && _pad.Canvas.Picture(mark.Text) is not null), $"{look}: the chosen save is shown with its picture");
                 await Picture($"{(hd ? "hd" : "original")}-{rules}-saves");
                 await press(JoyButton.A);
                 require(_saveList.Prompt == AreaSavePrompt.ConfirmOverwrite && PadQuestionDrawn("Overwrite") && PadQuestionDrawn("Keep it"), $"{look}: the question is the pad's layer");
@@ -240,14 +241,14 @@ public partial class ViewerToolsApp
             await press(JoyButton.LeftStick);
 
             // A quick save the game refuses says why in the menu.
-            await Presses(JoyButton.Start, JoyButton.DpadDown);
+            await press(JoyButton.Start);
             _worldResetPending = true;
             try { MainMenuCommand(() => _mainMenu!.Confirm()); } finally { _worldResetPending = false; }
             require(MainMenuOpen && _mainMenu!.Notice is { Length: > 0 }, "a refused quick save leaves the menu and says why");
             await press(JoyButton.Start);
 
             // The bug report over a question: the pad answers nothing behind it.
-            await Presses(JoyButton.Start, JoyButton.A);
+            await Presses(JoyButton.Start, JoyButton.DpadDown, JoyButton.A);
             await Until(() => SaveListOpen, "the list to save is open under the report");
             await press(JoyButton.X);
             require(_saveList!.Prompt == AreaSavePrompt.ConfirmDelete, "a save is to be deleted");
@@ -299,13 +300,13 @@ public partial class ViewerToolsApp
         try
         {
             _saveLibraryForSelfTest = new(folder);
-            SaveGame(null, "Before the bridge", null, "pad smoke ");
-            await press(JoyButton.Start); await press(JoyButton.DpadDown); await press(JoyButton.A);
+            SaveGame(null, "Before the bridge", CaptureSaveThumbnail(), "pad smoke ");
+            await press(JoyButton.Start); await press(JoyButton.A);
             for (long until = 0; _mainMenu is not null && SmokeWaiting(ref until);) await frames(1);
             require(_mainMenu is null, "the quick save of the menu is made");
-            await press(JoyButton.Start); await press(JoyButton.DpadDown); await Shot("menu");
+            await press(JoyButton.Start); await frames(20); await Shot("menu"); await press(JoyButton.DpadDown);
             await press(JoyButton.DpadDown); await press(JoyButton.DpadDown); await press(JoyButton.A); await press(JoyButton.LeftShoulder); await Shot("options-gamepad"); await press(JoyButton.LeftShoulder); await Shot("options");
-            await press(JoyButton.B); await press(JoyButton.DpadUp); await press(JoyButton.DpadUp); await press(JoyButton.DpadUp); await press(JoyButton.A);
+            await press(JoyButton.B); await press(JoyButton.DpadUp); await press(JoyButton.DpadUp); await press(JoyButton.A);
             for (long until = 0; !SaveListOpen && SmokeWaiting(ref until);) await frames(1);
             require(SaveListOpen, "the list of saves is open");
             await Shot("saves");

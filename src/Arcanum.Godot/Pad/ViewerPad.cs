@@ -86,7 +86,7 @@ internal sealed class ViewerPad
         Turn = new(scene, client, choice.Client, world);
         _companionsPage = new(Companions = new(scene, client, client, choice.Client, this), () => Layers!);
         _choicePage = new(_choice = new(choice, world, Turn), _slots);
-        _menu = new(client);
+        _menu = new(client, this);
         _typing = new([.. _menu.Fields, new PadNoteText(client)]);
         _pages.PartOf(this);
         (Hud.Marks, Hud.Sees, Hud.Faces, Hud.Parts) = (() => client.FightMarks, who => who.IsHero || hud.Accompanies(who) || hud.KeyOf(who) is { } key && _world.Sees(key), hud.FacesIn(_world), _parts);
@@ -322,7 +322,7 @@ internal sealed class ViewerPad
         PlayLayers();
         _client.PadPlays(Plays);
         // Set before a talk opens too, so with the pad in hand it is never seen in the original's window first. Behind a screen without a layer that window stands there.
-        if (_client.Talk is { } talk) talk.StandsBack = Plays && (!talk.IsOpen || Layers.Layers[0] is PadTalkPage);
+        if (_client.Talk is { } talk) talk.StandsBack = Plays && (!talk.IsOpen || Layers.Layers[0] is PadTalkPage or PadPlayMenuPage);
         if (_pages.Reading is { } document) document.StandsBack = Plays && (!document.IsOpen || Layers.Layers[0] is PadReadingPage { ShowsPicture: false });
         if (controllers.PauseChanged(PadPauseHeld && !_client.WorldMenuPause) is { } paused) _client.RecordPadPause(paused);
         // A press of this frame may have chosen another one.
@@ -362,7 +362,7 @@ internal sealed class ViewerPad
     }
 
     // Without a running game there is no world to play in, only the menus.
-    private string Screen => _pages.Frame.Screen(_client.Screen) is var screen && (_scene.Session is not null || screen is PadPages.Menu or PadPages.Saves or PadPages.NewCharacter or PadPages.Movie or PadPages.Slides)
+    private string Screen => _pages.Frame.Screen(_client.Screen) is var screen && (_scene.Session is not null || screen is PadPages.Menu or PadPages.Options or PadPages.Saves or PadPages.NewCharacter or PadPages.Movie or PadPages.Slides)
         ? screen == PadLayer.World && Turn.InRound ? PadPages.Turn : screen : PadPages.OutsidePanel;
 
     /// <summary>What the game waits for now: the answer to a box of the menu, else how many of a pile go, else a text.</summary>
@@ -527,7 +527,7 @@ internal sealed class ViewerPad
 
     internal PadCanvas EnsureCanvas()
     {
-        if (Canvas is null) _client.AddLayer(Canvas = new() { Parts = _parts, Picture = name => Turn.Marks.Picture(name) ?? _pages.Picture(name), Land = _pages.TownMap.Draw });
+        if (Canvas is null) _client.AddLayer(Canvas = new() { Parts = _parts, Picture = name => Turn.Marks.Picture(name) ?? _menu.Picture(name) ?? _pages.Picture(name), Land = _pages.TownMap.Draw });
         return Canvas;
     }
 

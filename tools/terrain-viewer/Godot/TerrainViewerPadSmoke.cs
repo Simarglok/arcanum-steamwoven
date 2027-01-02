@@ -89,7 +89,7 @@ public partial class ViewerToolsApp
             _gameSettings = _gameSettings with { Control = ControlChoice.Gamepad }; ConfigureControllers();
             await PadPocketsAsync(Require, Frames, Press, save: null, Mouse);
             seen.Add(nameof(InterfaceMode.Steal));
-            foreach (var screen in new[] { PadLayer.World, PadPages.Of(InterfaceMode.Dialog), PadPages.Of(InterfaceMode.Book), PadPages.Choice, PadPages.Menu }) Require(_padScreens.Contains(screen), $"the layer {screen} was seen over the world: {string.Join(", ", _padScreens)}");
+            foreach (var screen in new[] { PadLayer.World, PadPages.Of(InterfaceMode.Dialog), PadPages.Of(InterfaceMode.Book), PadPages.Choice, PadPages.PlayMenu }) Require(_padScreens.Contains(screen), $"the layer {screen} was seen over the world: {string.Join(", ", _padScreens)}");
             GD.Print("ARC-GPAD-6719 nothing of the original's behind " + string.Join(", ", _padScreens));
             GD.Print("ARC-GPAD-6639 native-smoke pad PASS " + string.Join(",", seen));
         }
@@ -307,6 +307,13 @@ public partial class ViewerToolsApp
                     require(image.SavePng(path) == Error.Ok, "saved " + path);
                 }
                 if (System.Environment.GetEnvironmentVariable("ARC_PAD_CAPTURE_ONLY") == "rest") { await PadRestFateCapturesAsync(require, frames, press, mouse, Save); continue; }
+                if (System.Environment.GetEnvironmentVariable("ARC_PAD_CAPTURE_ONLY") == "menu")
+                {
+                    if (size == odd) continue;
+                    await PadMenuCapturesAsync(System.IO.Path.GetFullPath($"{prefix}-{name}"), frames, press, require);
+                    await PadTypingCapturesAsync(System.IO.Path.GetFullPath($"{prefix}-{name}"), frames, press, require);
+                    continue;
+                }
                 if (size == odd) { await PadLogbookCapturesAsync(require, frames, press, mouse, Save); continue; }
                 foreach (var (part, pages) in new (string, PadSamplePage[])[] { ("list", [PadSamplePage.List([.. PadThings(require)])]), ("question", [PadSamplePage.List(), PadSamplePage.Question()]), ("world", [PadSamplePage.OverWorld()]) })
                 {

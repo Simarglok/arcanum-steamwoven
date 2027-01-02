@@ -1,4 +1,5 @@
 using Arcanum.Input;
+using Arcanum.Session;
 using Arcanum.World;
 
 namespace Arcanum.Presentation.Pad;
@@ -18,26 +19,38 @@ public interface IPadMenuPort
     void LeaveSaves();
     /// <summary>Where the original's window with the two strips stands that shows now; null for any other window.</summary>
     PadStripScreen? Strips => null;
+    /// <summary>The newest save; null without one.</summary>
+    GameSaveEntry? LastSave => null;
+    /// <summary>The running game as a new save would say it; null without one.</summary>
+    PadSaveNow? Now => null;
+    /// <summary>What the window of the saves tells now, such as why a save failed; null when nothing.</summary>
+    string? SavesTell => null;
+    /// <summary>A window of the original's stands open behind the menu.</summary>
+    bool WindowBehind => false;
+    /// <summary>A running clock.</summary>
+    double Seconds => 0;
+    /// <summary>The player wants things to move.</summary>
+    bool Moves => false;
 }
 
 /// <summary>
-/// The game menu, the main menu with its windows up to a new game, and the options. The picture and the focus are those of the original's window, which the menu keeps itself, so this layer
-/// draws only its prompts. Left and right change what is in focus in the options and in the window of a new character, and go through the ready heroes; LB and RB turn the page of the options.
+/// The main menu with its windows up to a new game. The picture and the focus are those of the original's window, which the menu keeps itself, so this layer draws only its prompts (owner decision 2027-01-02).
+/// Left and right change what is in focus in the window of a new character, and go through the ready heroes. The menu in play and the options have pages of their own.
 /// </summary>
 public sealed class PadMenuPage(IPadMenuPort game) : IPadPage
 {
-    public const string Choose = "choose", PageBefore = "page before", PageAfter = "page after";
+    public const string Choose = "choose";
 
-    public PadLayer Layer { get; } = new(PadPages.Menu, PadLayer.Row(Choose, "Choose", ControllerButtons.A), PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B),
-        PadLayer.Row(PageBefore, "Previous page", ControllerButtons.LB), PadLayer.Row(PageAfter, "Next page", ControllerButtons.RB));
+    public PadLayer Layer { get; } = new(PadPages.Menu, PadLayer.Row(Choose, "Choose", ControllerButtons.A), PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B));
 
-    /// <summary>The windows of the menu this page stands for: all but the editor, which is the page of the character.</summary>
-    public static bool Shows(AreaMenuWindow window) => window != AreaMenuWindow.CharacterEditor;
+    /// <summary>The screen of a window of the menu; null for the editor, which is the page of the character.</summary>
+    public static string? ScreenOf(AreaMenuWindow window) => window switch
+    {
+        AreaMenuWindow.CharacterEditor => null, AreaMenuWindow.Options => PadPages.Options, AreaMenuWindow.InPlay or AreaMenuWindow.InPlayLimited => PadPages.PlayMenu, _ => PadPages.Menu,
+    };
 
     // The answer to the quit question is its own page's.
-    private AreaMainMenu? Open => game.Menu is { QuitPending: false } menu && Shows(menu.Window) ? menu : null;
-    private static bool Options(AreaMainMenu menu) => menu.Window == AreaMenuWindow.Options;
-    private static bool OnControl(AreaMainMenu menu) => Options(menu) && menu.OptionsFocus >= 0 && menu.OptionsFocus < menu.Controls.Count;
+    private AreaMainMenu? Open => game.Menu is { QuitPending: false } menu && ScreenOf(menu.Window) == PadPages.Menu ? menu : null;
 
     public IReadOnlyList<PadElement> Elements() => [];
 
@@ -45,7 +58,7 @@ public sealed class PadMenuPage(IPadMenuPort game) : IPadPage
 
     public PadBox? LineRoom(PadBox line) => Open?.Window is AreaMenuWindow.PickCharacter or AreaMenuWindow.NewCharacter ? game.Strips?.Room(line) : null;
 
-    public bool Can(string action, string? focus) => Open is { } menu && (action == Choose || (action == PadLayer.Back ? Leaves(menu) : Options(menu)));
+    public bool Can(string action, string? focus) => Open is { } menu && (action == Choose || Leaves(menu));
 
     // The first window of the main menu has nothing behind it; its line Exit Game is the way out.
     private static bool Leaves(AreaMainMenu menu) => menu.Window != AreaMenuWindow.Main;
@@ -54,14 +67,10 @@ public sealed class PadMenuPage(IPadMenuPort game) : IPadPage
     {
         AreaMenuWindow.PickCharacter => "Start",
         AreaMenuWindow.NewCharacter => menu.CreationRow switch { AreaNewCharacterRow.Name => "Type a name", AreaNewCharacterRow.Accept or AreaNewCharacterRow.Cancel => row.Text, _ => "Next" },
-        _ => OnControl(menu) ? "Change" : row.Text,
+        _ => row.Text,
     };
 
-    public void Do(string action, string? focus)
-    {
-        if (Open is not { } menu) return;
-        game.Run(() => action switch { PageBefore => menu.TurnPage(-1), PageAfter => menu.TurnPage(1), _ => menu.Confirm() });
-    }
+    public void Do(string action, string? focus) { if (Open is { } menu) game.Run(menu.Confirm); }
 
     public bool Move(PadDirection direction, bool again)
     {
@@ -70,49 +79,12 @@ public sealed class PadMenuPage(IPadMenuPort game) : IPadPage
             game.Run(() => { menu.Move(Step(direction), round: !again); return AreaMenuCommand.Nothing; });
         else if (menu.Window == AreaMenuWindow.PickCharacter) game.Run(() => { menu.Browse(Step(direction)); return AreaMenuCommand.Nothing; });
         else if (menu.Window == AreaMenuWindow.NewCharacter) { if (!again) game.Run(() => { menu.TurnCreationRow(Step(direction)); return AreaMenuCommand.Nothing; }); }
-        // Held, only a slider goes on; a choice of a few words would only flicker.
-        else if (OnControl(menu) && (!again || menu.Controls[menu.OptionsFocus].Kind == AreaOptionKind.Slider))
-            game.Run(() => menu.Change(menu.OptionsFocus, Step(direction)));
         return true;
     }
 
     private static int Step(PadDirection direction) => direction is PadDirection.Up or PadDirection.Left ? -1 : 1;
 
     public bool GoBack() { if (Open is { } menu && Leaves(menu)) game.Run(menu.GoBack, cancels: true); return true; }
-}
-
-/// <summary>The list of saves, to save or to load. As with the menu the picture and the chosen row are the original's window's.</summary>
-public sealed class PadSavesPage(IPadMenuPort game, PadSaveName name) : IPadPage
-{
-    public const string Choose = "choose", Delete = "delete", Name = "name";
-
-    public PadLayer Layer { get; } = new(PadPages.Saves, PadLayer.Row(Choose, "Load", ControllerButtons.A), PadLayer.Row(Delete, "Delete", ControllerButtons.X),
-        PadLayer.Row(Name, "Type a name", ControllerButtons.Y), PadLayer.Row(PadLayer.Back, "Back", ControllerButtons.B));
-
-    private AreaSaveList? Open => game.Saves is { Prompt: AreaSavePrompt.None } saves ? saves : null;
-
-    public IReadOnlyList<PadElement> Elements() => [];
-
-    public PadBox? LineRoom(PadBox line) => game.Strips?.Room(line);
-
-    public bool Can(string action, string? focus) => Open is { } saves && action switch { Choose => saves.Selected >= 0, Delete => saves.SelectedEntry is not null, Name => name.CanBegin, _ => true };
-
-    public string Word(PromptEntry row, string? focus) => row.Id == Choose && Open is { Mode: AreaSaveListMode.Save } ? "Save" : row.Text;
-
-    public void Do(string action, string? focus)
-    {
-        if (action == Name) name.Begin();
-        else if (Open is { } saves) game.Run(action == Delete ? saves.RequestDelete : saves.Confirm);
-    }
-
-    public bool Move(PadDirection direction, bool again)
-    {
-        if (Open is { } saves && direction is PadDirection.Up or PadDirection.Down)
-            game.Run(() => { saves.Move(direction == PadDirection.Up ? -1 : 1); return AreaSaveCommand.Nothing; });
-        return true;
-    }
-
-    public bool GoBack() { if (Open is not null) game.LeaveSaves(); return true; }
 }
 
 /// <summary>The questions the menu and the list of saves ask, for their boxes on the pad.</summary>

@@ -93,7 +93,7 @@ public sealed class PadPageFrame(IPadPagesPort game)
     /// <summary>The screen the pad shows for the one of the game. The pane of spells lies in the world, so only the frame knows that it is a page now; any window over it ends that.</summary>
     public string Screen(string screen)
     {
-        _spells &= game.SpellsShown && screen is PadLayer.World or PadPages.Menu or PadPages.Saves or PadPages.OutsidePanel;
+        _spells &= game.SpellsShown && screen is PadLayer.World or PadPages.Menu or PadPages.PlayMenu or PadPages.Options or PadPages.Saves or PadPages.OutsidePanel;
         if (_spells && screen == PadLayer.World) screen = PadPages.Spells;
         if (TabOf(screen) is { } tab) _last = tab;
         return screen;

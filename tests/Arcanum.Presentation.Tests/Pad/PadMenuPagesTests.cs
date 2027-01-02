@@ -21,13 +21,19 @@ public sealed class PadMenuPagesTests
         public bool Loading { get; set; }
 
         public PadDriver Pad { get; }
+        public GameSaveEntry? LastSave { get; set; } = Entries[0];
+        public PadSaveNow? Now { get; set; } = new("Virgil", 3, "Tarant", "01.01.1885 09:00", "01.01.1885");
+        public string? SavesTell { get; set; }
+        public bool WindowBehind { get; set; }
+        public double Seconds { get; set; }
+        public bool Moves { get; set; }
 
         private readonly PadQuestionPage[] _questions;
 
         public Game()
         {
             _questions = PadMenuQuestions.All(this, (() => Close, yes => { Close = null; Done.Add("close " + yes); }), (() => Pack, yes => { Pack = null; Done.Add("pack " + yes); }), (() => Death, yes => { Death = null; Done.Add("death " + yes); }));
-            Pad = new(new PadStack(PadOriginalPage.Pages(() => { }, null, new PadMenuPage(this), new PadSavesPage(this, new PadSaveName(this))))
+            Pad = new(new PadStack(PadOriginalPage.Pages(() => { }, null, new PadMenuPage(this), new PadPlayMenuPage(this, () => Pad!.Stack), new PadOptionsPage(this, () => Pad!.Stack, Measure), new PadSavesPage(this, new PadSaveName(this), () => Pad!.Stack)))
             {
                 Menu = () => { Presses++; if (Menu is null) Open(AreaMenuWindow.InPlay); else (Menu, Saves) = (null, null); Follow(); }
             });
@@ -39,7 +45,7 @@ public sealed class PadMenuPagesTests
         public PadQuestionPage? Question => _questions.FirstOrDefault(question => question.Asked);
 
         // What the client tells the layers after each frame.
-        public void Follow() => Pad.Stack.Follow(Saves is not null ? PadPages.Saves : Menu is not null ? PadPages.Menu : PadLayer.World, Question);
+        public void Follow() => Pad.Stack.Follow(Saves is not null ? PadPages.Saves : Menu is not null ? PadMenuPage.ScreenOf(Menu.Window) ?? PadPages.NewCharacter : PadLayer.World, Question);
 
         public AreaMainMenu Open(AreaMenuWindow window)
         {
@@ -103,7 +109,7 @@ public sealed class PadMenuPagesTests
         game.Press(Menu);
         Assert.IsNull(game.Menu, "from the options");
 
-        game.Press(Menu, A);
+        game.Press(Menu, DpadDown, A);
         Assert.AreEqual(PadPages.Saves, game.Pad.Top);
         game.Press(Menu);
         Assert.IsNull(game.Saves, "from the list of saves");
@@ -137,14 +143,14 @@ public sealed class PadMenuPagesTests
         CollectionAssert.AreEqual(usual, Lines(), "mouse and keyboard");
         menu.Move(-1);
         menu.PadInHand = true;
-        CollectionAssert.AreEqual(new[] { "Save Game", "Quick Save", "Load Game", "Options", "Quit", "Continue" }, Lines());
+        CollectionAssert.AreEqual(new[] { "Quick Save", "Save Game", "Load Game", "Options", "Quit", "Continue" }, Lines());
         Assert.AreEqual("Continue", Focused(menu), "the focus stays on its line");
         menu.PadInHand = false;
         CollectionAssert.AreEqual(usual, Lines());
         Assert.AreEqual("Continue", Focused(menu));
 
         menu.PadInHand = true;
-        menu.Move(1); menu.Move(1);
+        menu.Move(1);
         Assert.AreEqual("Quick Save", Focused(menu));
         Assert.AreEqual(AreaMenuCommandKind.QuickSave, menu.Confirm().Kind);
         Assert.AreEqual(AreaMenuCommandKind.None, menu.Type('[').Kind, "it has no letter");
@@ -176,7 +182,7 @@ public sealed class PadMenuPagesTests
         var menu = game.Open(AreaMenuWindow.InPlay);
         game.Press(DpadDown, DpadDown, DpadDown, A);
         Assert.AreEqual(AreaMenuWindow.Options, menu.Window);
-        Assert.AreEqual("A Change, B Back, LB Previous page, RB Next page", game.Pad.Prompts);
+        Assert.AreEqual("A Next value, B Back", game.Pad.Prompts);
         Assert.AreEqual(AreaOption.Difficulty, menu.Controls[menu.OptionsFocus].Option);
         game.Press(DpadRight, DpadLeft, DpadLeft, DpadLeft);
         CollectionAssert.AreEqual(new[] { "Difficulty 2", "Difficulty 1", "Difficulty 0", "Difficulty 2" }, game.Done, "a list goes round");
@@ -196,7 +202,7 @@ public sealed class PadMenuPagesTests
 
         // The buttons of the pages stand after the controls; nothing is changed there.
         game.Press(DpadUp);
-        Assert.AreEqual("A Choose, B Back, LB Previous page, RB Next page", game.Pad.Prompts);
+        Assert.AreEqual("A Choose, B Back", game.Pad.Prompts);
         game.Press(DpadRight);
         Assert.AreEqual(0, game.Done.Count);
         game.Press(B);
@@ -220,7 +226,7 @@ public sealed class PadMenuPagesTests
         var game = new Game();
         var menu = game.Open(AreaMenuWindow.InPlay);
         game.Pad.Stick(0, 1).Wait(.1).Stick(0, 0).Wait(.1);
-        Assert.AreEqual("Quick Save", Focused(menu));
+        Assert.AreEqual("Save Game", Focused(menu));
     }
 
     [TestMethod]
@@ -228,7 +234,7 @@ public sealed class PadMenuPagesTests
     {
         var game = new Game();
         game.Open(AreaMenuWindow.InPlay);
-        game.Press(A);
+        game.Press(DpadDown, A);
         Assert.AreEqual("A Save, X Delete, B Back", game.Pad.Prompts);
         Assert.AreEqual(1, game.Saves!.Selected);
         var seen = new List<string?>();
@@ -265,8 +271,8 @@ public sealed class PadMenuPagesTests
         game.Done.Clear();
 
         game.Press(B);
-        Assert.AreEqual(PadPages.Menu, game.Pad.Top, "the menu is there again");
-        game.Press(DpadDown, DpadDown, A, A);
+        Assert.AreEqual(PadPages.PlayMenu, game.Pad.Top, "the menu is there again");
+        game.Press(DpadDown, A, A);
         CollectionAssert.AreEqual(new[] { $"Load {GameSaveLibrary.AutoName}:" }, game.Done);
         game.Done.Clear();
         game.Loading = true;
@@ -389,7 +395,7 @@ public sealed class PadMenuPagesTests
         death = "You have died."; Holds("question the hero's death", true); death = null;
         game.Open(AreaMenuWindow.InPlay);
         game.Press(DpadUp, DpadUp, A); Holds("question leave the game", false);
-        game.Press(DpadDown, DpadDown, A, DpadDown);
+        game.Press(DpadDown, DpadDown, DpadDown, A, DpadDown);
         game.Press(A); Holds("question a save", false);
         game.Press(X); Holds("question a save", false);
     }
@@ -404,9 +410,10 @@ public sealed class PadMenuPagesTests
         }
         var game = new Game();
         game.Open(AreaMenuWindow.InPlay);
-        foreach (var page in new IPadPage[] { new PadMenuPage(game), new PadSavesPage(game, new PadSaveName(game)) }) Assert.AreEqual(0, PadLayerCheck.Faults(page).Count);
+        Assert.AreEqual(string.Empty, string.Join("; ", PadLayerCheck.Faults(game.Pad.Stack.Top)), "the menu in play");
         game.Menu!.OpenOptionsWindow();
-        Assert.AreEqual(0, PadLayerCheck.Faults(new PadMenuPage(game)).Count);
+        foreach (var turn in Enum.GetValues<AreaOptionsPage>()) { game.Follow(); Assert.AreEqual(string.Empty, string.Join("; ", PadLayerCheck.Faults(game.Pad.Stack.Top)), turn.ToString()); game.Press(RB); }
+        foreach (var mode in Enum.GetValues<AreaSaveListMode>()) { game.Saves = new(mode, Entries); game.Follow(); Assert.AreEqual(string.Empty, string.Join("; ", PadLayerCheck.Faults(game.Pad.Stack.Top)), mode.ToString()); }
     }
 
     [TestMethod]
@@ -454,6 +461,111 @@ public sealed class PadMenuPagesTests
     }
 
     private static double Measure(string text, double size, bool heavy) => text.Length * size * .5;
+
+    private static string[] Words(Game game) => [.. PadPicture.Draw(game.Pad.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, Measure).Where(mark => mark.Kind == PadMarkKind.Text).Select(mark => mark.Text)];
+    private static PadElement? Shown(Game game, string id) => game.Pad.Stack.Top.Elements().FirstOrDefault(element => element.Id == id);
+
+    [TestMethod]
+    public void The_menu_in_play_opens_on_the_quick_save_and_tells_what_the_first_three_lines_lead_to()
+    {
+        var game = new Game();
+        for (var time = 0; time < 2; time++)
+        {
+            game.Press(Menu);
+            Assert.AreEqual("Quick Save", Focused(game.Menu!), "each time anew");
+            Assert.AreEqual(game.Pad.Stack.Focus, "line " + AreaMainMenuTexts.QuickSaveLine);
+            CollectionAssert.IsSubsetOf(new[] { "Saves at once, in one step.", "The last save", "[auto] Auto-Save", "Virgil, level 3" }, Words(game));
+            game.Press(DpadDown, DpadDown, DpadDown);
+            Assert.IsNull(Shown(game, "side"), "the options say enough by their name");
+            game.Press(DpadUp);
+            Assert.AreEqual("What was not saved is lost.", Shown(game, "says")!.Text);
+            game.Press(Menu);
+        }
+        game.LastSave = null;
+        game.Press(Menu);
+        Assert.AreEqual("There is no save yet.", Shown(game, "last")!.Text);
+        Assert.IsFalse(game.Pad.Stack.Top.Layer.CoversWorld);
+        game.WindowBehind = true;
+        Assert.IsTrue(game.Pad.Stack.Top.Layer.CoversWorld, "a window of the original's is not seen behind it");
+    }
+
+    [TestMethod]
+    public void The_panel_beside_the_menu_comes_and_goes_and_the_menu_stays()
+    {
+        var game = new Game { Moves = true, Seconds = 10 };
+        game.Press(Menu);
+        _ = Shown(game, "side");
+        game.Seconds += .08;
+        Assert.AreEqual(.5, Shown(game, "side")!.Strength, .01);
+        Assert.AreEqual(1, Shown(game, "box")!.Strength);
+        game.Seconds += 1;
+        Assert.AreEqual(1, Shown(game, "side")!.Strength);
+        game.Press(DpadDown, DpadDown, DpadDown);
+        _ = Shown(game, "side");
+        game.Seconds += .04;
+        Assert.AreEqual(.75, Shown(game, "side")!.Strength, .01);
+        Assert.AreEqual("What was not saved is lost.", Shown(game, "says")!.Text, "what goes still tells what it told");
+        Assert.IsTrue(PadPicture.Draw(game.Pad.Stack, GlyphFamily.Xbox, PadHoldMode.Hold, Measure).Any(mark => mark.Text == "What was not saved is lost." && mark.Strength < 1));
+        game.Seconds += 1;
+        Assert.IsNull(Shown(game, "side"));
+    }
+
+    [TestMethod]
+    public void A_finger_takes_the_focus_of_the_games_own_window_along()
+    {
+        var game = new Game();
+        var menu = game.Open(AreaMenuWindow.InPlay);
+        game.Pad.Wait(.1);
+        game.Pad.Stack.SetFocus("line 32"); game.Pad.Wait(.1);
+        Assert.AreEqual("Options", Focused(menu));
+        game.Press(A);
+        game.Pad.Stack.SetFocus("option " + AreaOption.AutoAttack); game.Pad.Wait(.1);
+        Assert.AreEqual(AreaOption.AutoAttack, menu.Controls[menu.OptionsFocus].Option);
+        game.Press(B);
+        // And the mouse or a key that of the pad.
+        menu.FocusOn(4); game.Pad.Wait(.1);
+        Assert.AreEqual("line 33", game.Pad.Stack.Focus);
+    }
+
+    [TestMethod]
+    public void The_options_show_every_value_and_what_the_line_in_focus_does()
+    {
+        var game = new Game();
+        var menu = game.Open(AreaMenuWindow.InPlay);
+        menu.OpenOptionsWindow(); game.Follow(); game.Pad.Wait(.1);
+        CollectionAssert.IsSubsetOf(new[] { "Easy", "Moderate", "Hard", "Done" }, Words(game));
+        foreach (var option in Enum.GetValues<AreaOption>().Where(option => AreaOptionTable.Of(option).Shown)) Assert.AreNotEqual(string.Empty, PadOptionWords.Of(option), option + " is explained");
+        for (var i = 0; i < Enum.GetValues<AreaOptionsPage>().Length; i++)
+        {
+            Assert.AreEqual("option " + menu.Controls[0].Option, game.Pad.Stack.Focus, "a page opens on its first line");
+            CollectionAssert.AreEqual(menu.Controls.Select(control => menu.OptionsTexts.Label(control)).ToArray(), game.Pad.Stack.Top.Elements().Where(element => element.Values is not null).Select(element => element.Text).ToArray());
+            game.Press(RB);
+        }
+        game.Press(DpadUp);
+        Assert.AreEqual(PadOptionsPage.Done, game.Pad.Stack.Focus);
+        game.Press(A);
+        CollectionAssert.AreEqual(new[] { "Continue" }, game.Done, "Done ends the menu in play, as the game's own button");
+    }
+
+    [TestMethod]
+    public void The_list_of_saves_shows_the_chosen_one_and_says_why_a_save_failed()
+    {
+        var game = new Game();
+        game.Open(AreaMenuWindow.InPlay);
+        game.Press(DpadDown, A, DpadDown); game.Pad.Wait(.1);
+        Assert.AreEqual(("save save2", "Before the bridge"), (game.Pad.Stack.Focus, Shown(game, "name")!.Text));
+        Assert.AreEqual(Entries.Length + " saves", Shown(game, "count")!.Detail);
+        game.SavesTell = "The save failed.";
+        Assert.AreEqual("The save failed.", Shown(game, "tells")!.Text);
+        // After a delete the game's window has nothing chosen; the pad goes on at the next save.
+        game.Saves!.Refresh([Entries[0], Entries[2]], null, clearSelection: true);
+        _ = Words(game); game.Pad.Wait(.1);
+        Assert.AreEqual("save1", game.Saves.SelectedEntry?.Name);
+        game.Saves.Refresh([], null, clearSelection: true); game.Pad.Wait(.1); game.Pad.Hold(DpadUp, 1);
+        Assert.AreEqual("A Save, Y Type a name, B Back", game.Pad.Prompts);
+        game.Press(Y);
+        CollectionAssert.AreEqual(new[] { "Tarant", "Tarant, 01.01.1885", "Virgil, level 3" }, new PadSaveName(game).Ready.ToArray());
+    }
 
     private static PadBox[] Pills(Game game) => [.. PadPicture.Pills(game.Pad.Stack.Prompts(GlyphFamily.Xbox), Measure, null, game.Pad.Stack.LineFrom, game.Pad.Stack.LineRaise, game.Pad.Stack.LineRoom).Select(pill => pill.Box)];
 
@@ -503,10 +615,6 @@ public sealed class PadMenuPagesTests
             Assert.AreEqual(AreaMenuWindow.PickCharacter, menu.Window);
             Free("the ready heroes");
 
-            game = new() { Strips = screen };
-            game.Press(Menu, A);
-            Assert.AreEqual(PadPages.Saves, game.Pad.Top);
-            Free("the list of saves");
         }
     }
 

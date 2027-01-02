@@ -20,8 +20,8 @@ public sealed class PadPages
         foreach (var page in pages) if (!_pages.TryAdd(page.Layer.Id, page)) throw new ArgumentException($"two pages for '{page.Layer.Id}'", nameof(pages));
     }
 
-    /// <summary>The game menu with its options, and the list of saves. They lie outside the interface's modes.</summary>
-    public const string Menu = "game menu", Saves = "saves";
+    /// <summary>The main menu, the menu in play, the options and the list of saves. They lie outside the interface's modes.</summary>
+    public const string Menu = "game menu", PlayMenu = "menu in play", Options = "options", Saves = "saves";
 
     /// <summary>A movie, and the slides of the hero's death, of the end of the game and of the credits (<see cref="PadShowPage"/>).</summary>
     public const string Movie = "movie", Slides = "slides";

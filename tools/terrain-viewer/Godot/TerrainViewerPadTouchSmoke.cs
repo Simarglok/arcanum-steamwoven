@@ -141,14 +141,10 @@ public partial class ViewerToolsApp
             require(PadWorldShown(), "a finger on the sign of B leads back: " + StackText());
 
             await press(JoyButton.Start); await frames(2);
-            require(MainMenuOpen && _pad.Layers.Top is PadMenuPage, "the game menu is open: " + StackText());
+            require(MainMenuOpen && _pad.Layers.Top is PadPlayMenuPage, "the game menu is open: " + StackText());
             var menu = _mainMenu!.Window;
-            // The row of the options is pressed where the original's window has it.
-            var view = _mainMenuPanel!.Descendants<AreaMenuArtView>().First(shown => shown.IsVisibleInTree());
-            var (x, y, width, height) = view._buttons[Array.FindIndex([.. _mainMenu.Shown], button => button.Target == AreaMenuWindow.Options)];
-            var row = view.GetGlobalTransformWithCanvas() * new Vector2(x + width / 2f, y + height / 2f);
-            var (scale, left, top) = PadPicture.Place(GetViewport().GetVisibleRect().Size.X, GetViewport().GetVisibleRect().Size.Y);
-            await PadFingerAsync((row.X - left) / scale, (row.Y - top) / scale, frames, () => require(_mainMenu!.Window == menu, "nothing acts while the finger is down on the menu")); await wait(.4);
+            var row = PadElementBox("line 32");
+            await PadFingerAsync(row.CentreX, row.CentreY, frames, () => require(_mainMenu!.Window == menu, "nothing acts while the finger is down on the menu")); await wait(.4);
             require(_mainMenu is { Window: AreaMenuWindow.Options }, $"a finger on the row opens the options: {_mainMenu?.Window}");
             await On(PadPromptBox("B")); await On(PadPromptBox("B"));
             require(!MainMenuOpen && PadWorldShown() && _pad.Plays, "and the sign of B leads back to the world: " + StackText());

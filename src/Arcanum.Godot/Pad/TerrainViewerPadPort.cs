@@ -32,7 +32,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     // A change of place that waits for its fade takes no press either, as HandleWorldPulse has it.
     string IViewerPadPort.Screen => !IsWorld || TransitionFadePending || ReportWindowOpen || PaletteOpen ? PadPages.OutsidePanel
         : MovieCovering ? PadPages.Movie : HeroDeathCovering ? PadPages.Slides
-        : SaveListOpen ? PadPages.Saves : _mainMenu is { } menu ? ((IViewerPadPagesHost)this).TradeWith(shop: true) is not null ? PadPages.Shop : !MainMenuOpen || BarterOpen ? PadPages.OutsidePanel : PadMenuPage.Shows(menu.Window) ? PadPages.Menu : menu is { Window: AreaMenuWindow.CharacterEditor, QuitPending: false } ? PadPages.NewCharacter : PadPages.OutsidePanel : WindowScreen;
+        : SaveListOpen ? PadPages.Saves : _mainMenu is { } menu ? ((IViewerPadPagesHost)this).TradeWith(shop: true) is not null ? PadPages.Shop : !MainMenuOpen || BarterOpen ? PadPages.OutsidePanel : PadMenuPage.ScreenOf(menu.Window) is { } window ? window : menu is { Window: AreaMenuWindow.CharacterEditor, QuitPending: false } ? PadPages.NewCharacter : PadPages.OutsidePanel : WindowScreen;
     // The quantity box is a question over the window that asked, and the Fate Points window is no mode of the stack.
     private string WindowScreen => _inventoryPanel is { IsOpen: true, TargetPicking: true, Holder: null } ? PadPages.BagChoice : _interfaceWindows.Stack.Modes is var modes && modes[^1] == InterfaceMode.QuantityPicker ? ScreenOf(modes[^2])
         : modes[^1] == InterfaceMode.WorldMap && _worldMapPanel is { ArtMode: true, ArtView.Kind: AreaWorldMapKind.Town } ? PadPages.TownMap
@@ -146,6 +146,8 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     void IViewerPadMenuHost.RunMenu(Func<AreaMenuCommand> step, bool cancels) => MainMenuCommand(step, cancels);
     void IViewerPadMenuHost.RunSaves(Func<AreaSaveCommand> step) => SaveListCommand(step);
     void IViewerPadMenuHost.LeaveSaves() => CancelSaveList();
+    (GameSaveLibrary Library, string Location, string? Tells) IViewerPadMenuHost.SavesAre => (SaveLibrary, SaveLocation(), _saveListPanel?.Tells);
+    string IViewerPadMenuHost.BehindMenu => WindowScreen;
     MapNoteEntry? IPadNotePort.Note => WorldMapOpen && _mapNote.IsOpen && _worldMapPanel is { EditingNote: true } && !MainMenuOpen && !SaveListOpen && !ReportWindowOpen ? _mapNote : null;
     void IPadNotePort.EndNote(bool accept) => EndMapNote(accept);
     AreaQuitPanel? IViewerPadMenuHost.QuitBox => _quitPanel;
@@ -174,7 +176,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
         if (_hdPackProblemPanel is { } hd) hd.StandsBack = on;
         if (_heroDeathPanel is { } death) death.QuestionStandsBack = on && !ReportWindowOpen;
         if (_saveListPanel is { } saves) saves.QuestionStandsBack = on && !ReportWindowOpen;
-        if (_mainMenuPanel is { } panel) panel.QuestionStandsBack = on && !ReportWindowOpen;
+        if (_mainMenuPanel is { } panel) (panel.QuestionStandsBack, panel.StandsBack) = (on && !ReportWindowOpen, on && !ReportWindowOpen && _mainMenu is { } shown && PadMenuPage.ScreenOf(shown.Window) == PadPages.PlayMenu);
         if (_mainMenu is not { } menu || menu.PadInHand == on) return;
         menu.PadInHand = on;
         if (MainMenuOpen) { RenderMainMenu(); if (on) _mainMenuPanel!.LightFocus(); }

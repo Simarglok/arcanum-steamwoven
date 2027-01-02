@@ -26,6 +26,8 @@ public sealed class PadSaveName(IPadMenuPort game) : IPadTextField
     public void Type(char letter) { if (!Full && Takes(letter)) Put(Text + letter); }
     public void Delete() { if (Text.Length > 0) Put(Text[..^(Text.Length > 1 && char.IsSurrogatePair(Text, Text.Length - 2) ? 2 : 1)]); }
     public void Clear() => Put(string.Empty);
+    public IReadOnlyList<string> Ready => game.Now?.Names ?? [];
+    public void Take(string text) => Put(text);
     public string DoneWord => "Save";
     public void Done() { if (Named is { } saves) { Leave(); game.Run(saves.Confirm); } }
     /// <summary>Back to the list; what was typed stays in its row.</summary>

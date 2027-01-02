@@ -1,4 +1,4 @@
 {
- "layers": ["game menu", "saves", "mode WorldMap", "town map", "land cursor", "town cursor", "land note", "town note", "names"],
+ "layers": ["game menu", "menu in play", "options", "saves", "typing", "question close the program", "question HD pack", "question the hero's death", "question a save", "question leave the game", "movie", "slides", "mode WorldMap", "town map", "land cursor", "town cursor", "land note", "town note", "names"],
  "parts": {}
 }

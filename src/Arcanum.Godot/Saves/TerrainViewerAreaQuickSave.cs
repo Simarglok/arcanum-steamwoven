@@ -286,7 +286,7 @@ public partial class TerrainViewerApp
 
     /// <summary>A PNG of the frame on screen fitted into the original's fixed 468×300 preview (SL8), or null when the frame cannot be
     /// read (a headless run).</summary>
-    private byte[]? CaptureSaveThumbnail()
+    private protected byte[]? CaptureSaveThumbnail()
     {
         if (DisplayServer.GetName() == "headless") return null;
         using var hidden = HideSourceOverlayForCapture(); // ARC-UI-4215: the debug overlay is not part of a save's preview

@@ -186,6 +186,8 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public double UnderSize { get; init; }
     /// <summary>What a <see cref="PadElementKind.Dial"/> shows.</summary>
     public PadDial Dial { get; init; }
+    /// <summary>The values of a line of the options, at its right end.</summary>
+    public PadValues? Values { get; init; }
     /// <summary>The line of names it is one of, such as the tabs, which share their width.</summary>
     public string? Strip { get; init; }
     /// <summary>What it is where elements that are drawn alike mean different things, by the names of the style of the kit (docs/ui/console-interface/look.md, parts for every element).</summary>

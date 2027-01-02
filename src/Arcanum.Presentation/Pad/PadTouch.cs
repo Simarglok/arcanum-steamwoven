@@ -37,7 +37,7 @@ public sealed class PadTouch(PadStack layers, PadMeasure measure, Func<IReadOnly
     private double _now;
 
     /// <summary>The original's picture stands in the place of the page on top, and a finger beside the prompts is a click there.</summary>
-    public static bool OnOriginal(IPadPage page) { ArgumentNullException.ThrowIfNull(page); return page.Layer.OriginalWindow || page.Layer.Id is PadPages.Menu or PadPages.Saves; }
+    public static bool OnOriginal(IPadPage page) { ArgumentNullException.ThrowIfNull(page); return page.Layer.OriginalWindow || page.Layer.Id == PadPages.Menu; }
 
     /// <summary>A finger came down on a place, in units of 1920 × 1080.</summary>
     public void Down(int finger, double x, double y, GlyphFamily family, PadHoldMode holds, double now)

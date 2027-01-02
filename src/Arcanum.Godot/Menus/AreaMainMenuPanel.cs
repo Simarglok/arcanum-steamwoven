@@ -227,6 +227,18 @@ public partial class AreaMainMenuPanel : CanvasLayer
     /// <summary>The pad shows this question by a layer of its own: the box here is not seen.</summary>
     internal bool QuestionStandsBack { set => _dialog.Modulate = value ? Colors.Transparent : Colors.White; }
 
+    /// <summary>The pad's own page of the menu stands over the world in place of the window, which goes on unseen.</summary>
+    internal bool StandsBack
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            foreach (var part in GetChildren().OfType<CanvasItem>()) part.Modulate = value ? Colors.Transparent : Colors.White;
+        }
+    }
+
     /// <summary>ARC-DEV-334: the original's dialog box art; without it the quit question stays on the diagnostic panel.</summary>
     public void SetDialogArt(AreaDialogBoxArt art) => _dialog.SetArt(art);
 

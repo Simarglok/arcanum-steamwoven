@@ -50,7 +50,7 @@ public partial class ViewerToolsApp
                 await mouse(); await shift(); await press(JoyButton.LeftStick);
                 RequirePadTalk(look + ", again with the pad", require);
                 OpenMainMenu(MainMenuTexts(_arguments ?? _launchArguments!), AreaMenuWindow.InPlayLimited); await frames(2);
-                require(MainMenuOpen && _pad.Layers.Top is PadMenuPage && _conversationPanel._band.Visible && PadBubble(bubbles), $"{look}: behind the game menu the talk stands in the original's picture");
+                require(MainMenuOpen && _pad.Layers.Top is PadPlayMenuPage && _conversationPanel.StandsBack, $"{look}: behind the game menu nothing of the original's talk is seen");
                 await press(JoyButton.B);
                 require(!MainMenuOpen, $"{look}: B closed the menu: {StackText()}");
                 RequirePadTalk(look + ", after the menu", require);

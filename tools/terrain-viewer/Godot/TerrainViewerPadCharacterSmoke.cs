@@ -62,7 +62,7 @@ public partial class ViewerToolsApp
         await press(JoyButton.B);
         require(layers.Top is PadCharacterPage && Points() == points - 1, $"{look}: B stays");
         await press(JoyButton.Start);
-        require(layers.Top is PadMenuPage && SheetOpen && session.HeroEditorOpen, $"{look}: the game menu lies over the sheet: {StackText()}");
+        require(layers.Top is PadPlayMenuPage { Layer.CoversWorld: true } && SheetOpen && session.HeroEditorOpen, $"{look}: the game menu lies over the sheet: {StackText()}");
         await press(JoyButton.Start);
         await press(JoyButton.B); await press(JoyButton.DpadRight); await press(JoyButton.DpadRight); await press(JoyButton.A);
         require(PadWorldShown() && State() == before && !session.HeroEditorOpen, $"{look}: Take back leaves as it was: {StackText()} {Points()}");
