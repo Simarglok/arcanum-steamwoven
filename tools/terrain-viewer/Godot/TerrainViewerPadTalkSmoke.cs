@@ -86,22 +86,32 @@ public partial class ViewerToolsApp
         finally { EndConversation(); session.SelectRules(rules); _gameSettings = settings; SyncInterfaceHd(); }
     }
 
-    // While the world goes up behind the talk the line keeps the place it has at the end.
+    // While the world goes up behind the talk the line keeps the place it has at the end. The view stands so that the two are low in it, or nothing would have to go up.
     private async Task RequireLineStillAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<Task> mouse, Func<JoyButton, Task> press)
     {
         await mouse();
+        var feet = ((IViewerPadPort)this).TalkFeet!.Value;
+        // The pan moves the view, so the picture goes the other way.
+        var up = (float)((Math.Max(feet.Hero.Y, feet.Speaker.Y) - GetViewport().GetVisibleRect().Size.Y * .8) / _camera!.ZoomScale);
+        _camera.Pan(new(0, up)); await frames(1);
         var (talk, lifts, places) = (_pad.Talk, new HashSet<double>(), new HashSet<double>());
         // Every frame, those of the press too: the way up has only a few.
         void Look()
         {
             if (!_pad.Plays || _pad.Layers.Top is not PadTalkPage page) return;
-            lifts.Add(_camera!.Lift);
+            lifts.Add(_camera.Lift);
             places.Add(page.Elements().Single(element => element.Id == "line ground").Box.Y);
         }
         GetTree().ProcessFrame += Look;
-        try { await press(JoyButton.LeftStick); await frames(40); }
+        try
+        {
+            await press(JoyButton.LeftStick);
+            // frames: the clock of the stage stands between two presses, so the world goes a pixel a frame; a bound on the way, which is 260 units at most
+            for (var frame = 0; frame < 600 && talk.Gliding; frame++) await frames(1);
+        }
         finally { GetTree().ProcessFrame -= Look; }
-        require(!talk.Gliding && lifts.Count > (lifts.Max() > 0 ? 1 : 0) && places.Max() - places.Min() <= 2, $"{look}: the line stands still while the world goes up: {lifts.Count} heights to {lifts.Max():0}, line {places.Min():0.#} to {places.Max():0.#}");
+        require(!talk.Gliding && lifts.Count > 2 && places.Max() - places.Min() <= 2, $"{look}: the line stands still while the world goes up: {lifts.Count} heights to {lifts.Max():0}, line {places.Min():0.#} to {places.Max():0.#}");
+        _camera.Pan(new(0, -up)); await frames(2);
         GD.Print($"ARC-GPAD-7032 {look}: {lifts.Count} heights of the world to {lifts.Max():0}, line within {places.Max() - places.Min():0.#}");
     }
 
