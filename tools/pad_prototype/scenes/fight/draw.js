@@ -474,7 +474,7 @@ class Draw {
   // ======================================================== plates
   plate(c, x, y, w, h) {
     const i = this.art[this.theme + '.plate'], Q = T.plate, cut = Q.corner, z = Q.out, d = Q.cornerDrawn, l = [0, cut, i.width - cut, i.width], m = [0, cut, i.height - cut, i.height], a = [x - z, x - z + d, x + w + z - d, x + w + z], b = [y - z, y - z + d, y + h + z - d, y + h + z];
-    for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) c.drawImage(i, l[j], m[k], l[j + 1] - l[j], m[k + 1] - m[k], a[j], b[k], a[j + 1] - a[j], b[k + 1] - b[k]);
+    window.PadPrototype.lay(c, i, l, m, a, b);
   }
   // the picture of a fighter in a square
   face(c, x, y, n, who, light = 1) {

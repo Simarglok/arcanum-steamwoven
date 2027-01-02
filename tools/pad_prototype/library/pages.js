@@ -75,7 +75,7 @@ class Run {
   paint(stage, now, choice) {
     this.now = now; if (this.choice !== choice) { const other = JSON.stringify(this.choice) !== JSON.stringify(choice); this.choice = choice; if (other) this.look(); }
     const c = stage.getContext('2d'), k = stage.width / 1920, tall = stage.height / k; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.fillStyle = '#000'; c.fillRect(0, 0, stage.width, stage.height); c.setTransform(k, 0, 0, k, 0, (tall - 1080) / 2 * k);
-    const ui = new PP.Ui(c, this.art, choice, this, now); this.page.draw(ui, this.state);
+    const ui = new PP.Ui(c, this.art, choice, this, now); this.page.draw(ui, this.state); ui.raise();
     if (this.said && !this.page.tells) { const P = ui.places.filter(p => p.id.startsWith('prompt ')); ui.notice(this.said.text, P.length ? Math.min(...P.map(p => p.x)) : 1824); } return ui;
   }
 }

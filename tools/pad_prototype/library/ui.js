@@ -8,7 +8,7 @@ const ease = q => { q = clamp(q); return 1 - (1 - q) ** 3; };
 const M = PP.measures = {
   width: 1920, height: 1080, left: 96, inner: 1728, top: 208, bottom: 946,
   tabs: { y: 54, height: 56, text: 24, sign: 68, gap: 6, divider: 9, dividerShort: 12 }, parts: { y: 130 },
-  prompt: { y: 978, height: 48, text: 22, gap: 12 }, row: { height: 60, gap: 8, text: 24, pad: 18 }, scroll: { gap: 12, width: 8 }, sign: 40, title: 34, pitch: 1.45, cell: 61
+  prompt: { y: 978, height: 48, text: 22, gap: 12 }, row: { height: 60, gap: 8, text: 24, pad: 18 }, scroll: { gap: 12, width: 8 }, sign: 40, title: 34, pitch: 1.45, cell: 61, inside: 7      // inside: as far from the edge of a cell begins what is free of its frame
 };
 // Milliseconds. Calm: one change of brightness, nothing moves. Off: nothing at all. What a button does never waits for any of it.
 PP.motion = { focus: 90, open: 140, close: 90, tab: 120, calm: 60, slide: 18, hold: 450 };
@@ -22,9 +22,20 @@ const measured = new Map();
 const width = (s, size, heavy) => { const k = size + (heavy ? 'h' : '') + s; let w = measured.get(k); if (w === undefined) { probe.font = face(size, heavy); probe.fontVariantNumeric = 'lining-nums'; w = probe.measureText(s).width; if (measured.size > 20000) measured.clear(); measured.set(k, w); } return w; };
 PP.fontReady = () => { probe.font = '500 200px Book, Georgia, serif'; const d = probe.measureText('d'), p = probe.measureText('p'); letters = (d.actualBoundingBoxAscent + p.actualBoundingBoxDescent) / 200; measured.clear(); };
 
+/* Lays the pieces of a picture beside each other on whole pixels of the canvas, as the game does (PadPartPieces, PadCanvas): a and b are the cuts in the picture across and down, u and v where they come to lie, in units.
+   Two soft edges that meet inside a pixel would let the ground shine through between them. */
+const whole = (c, x, y) => { const m = c.getTransform(); return m.b || m.c ? null : { m, x: q => Math.round(q * m.a + m.e), y: q => Math.round(q * m.d + m.f) }; };
+PP.lay = (c, i, a, b, u, v) => {
+  const P = whole(c), last = L => L.length - 1, X = P ? u.map(P.x) : u, Y = P ? v.map(P.y) : v; if (P && X[last(X)] === X[0]) X[last(X)]++; if (P && Y[last(Y)] === Y[0]) Y[last(Y)]++; c.save(); if (P) c.setTransform(1, 0, 0, 1, 0, 0);
+  for (let m = 0; m < last(a); m++) for (let n = 0; n < last(b); n++) if (a[m + 1] > a[m] && b[n + 1] > b[n] && X[m + 1] > X[m] && Y[n + 1] > Y[n]) c.drawImage(i, a[m], b[n], a[m + 1] - a[m], b[n + 1] - b[n], X[m], Y[n], X[m + 1] - X[m], Y[n + 1] - Y[n]);
+  c.restore();
+};
+// Keeps what is drawn next inside of a box, or outside of it, parted on whole pixels.
+const within = (c, x, y, w, h, outside) => { const P = whole(c), m = P && P.m, a = P ? P.x(x) : x, b = P ? P.y(y) : y; if (P) c.setTransform(1, 0, 0, 1, 0, 0); c.beginPath(); c.rect(a, b, (P ? P.x(x + w) : x + w) - a, (P ? P.y(y + h) : y + h) - b); if (outside) c.rect(-1e5, -1e5, 2e5, 2e5); if (P) c.setTransform(m); c.clip(outside ? 'evenodd' : 'nonzero'); };
+
 class Ui {
   // `c` null: nothing is drawn, only the places are gathered (for the focus, and for the example at any moment)
-  constructor(c, art, choice, run, now) { this.dry = !c; this.c = c || probe; this.art = art; this.choice = choice; this.theme = choice.theme; this.run = run; this.now = now; this.places = []; this.alpha = 1; this.level = null; this.size = choice.text || 1; }
+  constructor(c, art, choice, run, now) { this.dry = !c; this.c = c || probe; this.art = art; this.choice = choice; this.theme = choice.theme; this.run = run; this.now = now; this.places = []; this.alpha = 1; this.above = []; this.level = null; this.size = choice.text || 1; }
   get style() { return this.choice; }
   role(name) { return PP.colour(this.theme, name); }
   paint(f) { if (this.dry) return; this.c.save(); f(this.c); this.c.restore(); }
@@ -34,13 +45,13 @@ class Ui {
     if (this.dry) return; const P = PP.kit.parts[name], i = this.art[this.theme + '.' + name], c = this.c; if (!P || !i) throw new Error('The kit has no part ' + name);
     const o = P.out, k = 2; let pic = i; if (tint) pic = this.tinted(name, i, tint);
     x -= o; y -= o; w += 2 * o; h += 2 * o;
-    if (P.stretch === 'fixed') { c.drawImage(pic, x, y, i.width / k, i.height / k); return; }
-    if (P.stretch === 'fit') { c.drawImage(pic, x, y, w, h); return; }
-    if (P.stretch === 'tile') { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); const wide = i.width / k, high = i.height / k; for (let n = 0; n * high < h; n++) for (let a = x - (n * .375 % 1) * wide; a < x + w; a += wide) c.drawImage(pic, a, y + n * high, wide, high); c.restore(); return; }      // like bricks, each row moved along, as the game lays them (PadPartPieces)
+    const all = [[0, i.width], [0, i.height]]; if (P.stretch === 'fixed') { PP.lay(c, pic, ...all, [x, x + i.width / k], [y, y + i.height / k]); return; }
+    if (P.stretch === 'fit') { PP.lay(c, pic, ...all, [x, x + w], [y, y + h]); return; }
+    if (P.stretch === 'tile') { c.save(); within(c, x, y, w, h); const wide = i.width / k, high = i.height / k; for (let n = 0; n * high < h; n++) for (let a = x - (n * .375 % 1) * wide; a < x + w; a += wide) PP.lay(c, pic, ...all, [a, a + wide], [y + n * high, y + (n + 1) * high]); c.restore(); return; }      // like bricks, each row moved along, as the game lays them (PadPartPieces)
     const cut = (Array.isArray(P.cut) ? P.cut : [P.cut, P.cut, P.cut, P.cut]).map(q => q + o), fitX = Math.min(1, w / (cut[0] + cut[2] || 1)), three = P.stretch === 'three';
     const a = [0, cut[0] * k, i.width - cut[2] * k, i.width], u = [x, x + cut[0] * fitX, x + w - cut[2] * fitX, x + w], fitY = three ? 1 : Math.min(1, h / (cut[1] + cut[3] || 1));
     const b = three ? [0, i.height] : [0, cut[1] * k, i.height - cut[3] * k, i.height], v = three ? [y, y + h] : [y, y + cut[1] * fitY, y + h - cut[3] * fitY, y + h];
-    for (let m = 0; m < 3; m++) for (let n = 0; n < b.length - 1; n++) if (a[m + 1] > a[m] && b[n + 1] > b[n] && u[m + 1] > u[m] && v[n + 1] > v[n]) c.drawImage(pic, a[m], b[n], a[m + 1] - a[m], b[n + 1] - b[n], u[m], v[n], u[m + 1] - u[m], v[n + 1] - v[n]);
+    PP.lay(c, pic, a, b, u, v);
   }
   tinted(name, i, tint) {
     const id = this.theme + name + tint; let t = Ui.tints.get(id);
@@ -49,6 +60,12 @@ class Ui {
   // A kind with its state as the game's style files name it: row, row.focus, row.grey, plate.marked ... A state the style lacks falls back to the plain kind.
   dress(kind, x, y, w, h, tint) { const L = styles()[kind] || styles()[kind.replace(/\.grey$/, '')] || styles()[kind.split('.')[0]]; if (!L) throw new Error('The style has no ' + kind); for (const q of L) { const { part, inset = 0 } = typeof q === 'string' ? { part: q } : q; this.part(part, x + inset, y + inset, w - 2 * inset, h - 2 * inset, tint); } }
 
+  /* What lies over everything else of its layer, drawn when the rest is done: `rank` puts them in order. The frame of the focus and of what is marked reaches beyond its element; that part comes last, or a neighbour that is drawn later would cover it. */
+  over(rank, f) { if (!this.dry) this.above.push({ rank, f, m: this.c.getTransform(), alpha: this.c.globalAlpha, size: this.size }); }
+  raise() { const L = this.above; this.above = []; for (const q of L.sort((a, b) => a.rank - b.rank)) this.paint(c => { const z = this.size; this.size = q.size; c.setTransform(q.m); c.globalAlpha = q.alpha; q.f(c); this.size = z; }); }
+  // box: the element; the frame may stand a little beside it while it slides.
+  framed(box, rank, draw) { this.paint(c => { within(c, box.x, box.y, box.w, box.h); draw(); }); this.over(rank, c => { within(c, box.x, box.y, box.w, box.h, true); draw(); }); }
+
   // ---- words. Sizes are those of the game at 100 %; the page's choice of text makes them larger
   wide(s, size = M.row.text, heavy = false) { return width(String(s), size * this.size, heavy); }
   short(s, w, size, heavy) { s = String(s); if (this.wide(s, size, heavy) <= w) return s; while (s && this.wide(s.trimEnd() + '\u2026', size, heavy) > w) s = s.slice(0, -1); return s.trimEnd() + '\u2026'; }
@@ -56,7 +73,7 @@ class Ui {
   line(size = M.row.text) { return size * this.size * M.pitch; }      // how high one line of a text is
   // `y` is the middle of the line. align: left, center, right. w: the width it must keep to (cut with an ellipsis).
   text(s, x, y, { size = M.row.text, role = 'text', heavy = false, align = 'left', w = 0, strike = false } = {}) {
-    if (w) s = this.short(s, w, size, heavy); if (PP.log) PP.log.push({ s: String(s), x: align === 'right' ? x - this.wide(s, size, heavy) : align === 'center' ? x - this.wide(s, size, heavy) / 2 : x, y, w: this.wide(s, size, heavy), size, layer: this.level && this.level.name }); if (this.dry) return; const c = this.c, z = size * this.size;
+    if (w) s = this.short(s, w, size, heavy); if (PP.log) PP.log.push({ s: String(s), x: align === 'right' ? x - this.wide(s, size, heavy) : align === 'center' ? x - this.wide(s, size, heavy) / 2 : x, y, w: this.wide(s, size, heavy), size, role, layer: this.level && this.level.name }); if (this.dry) return; const c = this.c, z = size * this.size;
     c.font = face(z, heavy); c.fontVariantNumeric = 'lining-nums'; c.textAlign = align; c.textBaseline = 'alphabetic'; c.fillStyle = this.role(role); c.fillText(s, x, y + z * .33 / (letters || 1));
     if (strike) { const q = this.wide(s, size, heavy), a = align === 'right' ? x - q : align === 'center' ? x - q / 2 : x; c.fillRect(a, y, q, 2); }
   }
@@ -79,7 +96,8 @@ class Ui {
   // The frame of the focus slides the last steps from the place it left.
   focusAt(x, y, w, h, kind) {
     const L = this.level, q = this.arrival(), from = q < 1 && L.from, near = from && Math.hypot(from.x - x, from.y - y) < 400 ? 1 - q : 0, s = PP.motion.slide, d = from ? Math.hypot(from.x - x, from.y - y) || 1 : 1;
-    this.dress(kind, x + near * (from ? (from.x - x) / d * s : 0), y + near * (from ? (from.y - y) / d * s : 0), w, h);
+    const draw = () => this.dress(kind, x + near * (from ? (from.x - x) / d * s : 0), y + near * (from ? (from.y - y) / d * s : 0), w, h);
+    if (styles()[kind].some(q => PP.kit.parts[q.part || q].out)) this.framed({ x, y, w, h }, 1, draw); else draw();      // the band of an answer has nothing beyond its place
   }
 
   // ---- elements
@@ -87,7 +105,7 @@ class Ui {
      draw(x, y, w, h): what stands in it instead of the words; press: what A or a finger does here, else the scene is asked. */
   row(id, x, y, w, label, { h = M.row.height, off = false, marked = false, right = '', button = '', held = 0, center = false, role, strike = false, size = M.row.text, draw = null, ...more } = {}) {
     const { on, top } = this.place(id, x, y, w, h, { off, ...more }), focus = on && top, grey = off ? '.grey' : '', p = M.row.pad;
-    if (focus) { this.dress('row' + grey, x, y, w, h); this.focusAt(x, y, w, h, 'row.focus' + grey); } else this.dress(on ? 'row.held' : marked ? 'row.marked' : 'row' + grey, x, y, w, h);
+    if (focus) { this.dress('row' + grey, x, y, w, h); this.focusAt(x, y, w, h, 'row.focus' + grey); } else if (on || marked) this.framed({ x, y, w, h }, 0, () => this.dress(on ? 'row.held' : 'row.marked', x, y, w, h)); else this.dress('row' + grey, x, y, w, h);
     if (held > 0) this.part('held', x, y, Math.max(30, w * clamp(held)), h);
     const ink = role || (focus ? 'onFocus' : off ? 'off' : 'text'), heavy = focus || marked, a = button ? x + 10 + this.sign(button, x + 10, y + h / 2, { off }) + 12 : x + p, r = right ? this.wide(right, size, heavy) + 24 : 0;
     if (draw) draw({ x, y, w, h, role: ink, heavy }); else this.text(label, center ? x + w / 2 : a, y + h / 2, { size, role: ink, heavy, strike, align: center ? 'center' : 'left', w: x + w - a - p - r });
@@ -144,20 +162,22 @@ class Ui {
   bead(x, y, state = 'left', d = 24) { this.paint(c => { const A = n => this.art[this.theme + '.bead.' + n], halo = A(state + '.halo'); c.drawImage(A(state), x, y, d, d); if (halo) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= .5; c.drawImage(halo, x - d / 2, y - d / 2, 2 * d, 2 * d); c.restore(); } }); }
   /* A thing in its cells. name stands in for its picture; picture: one of the scene's pictures. taken: in hand over cells that are taken; head: what stays free above the picture; faint: the picture of what only could lie there. */
   thing(id, x, y, w, h, name, { count = 0, off = false, marked = false, taken = false, picture = null, head = 0, faint = false, ...more } = {}) {
-    const { on, top } = this.place(id, x, y, w, h, { off, ...more }), focus = on && top, grey = off ? '.grey' : ''; this.dress('thing' + grey, x, y, w, h); if (taken) this.part('focus.taken', x, y, w, h); else if (focus) this.focusAt(x, y, w, h, 'thing.focus' + grey); else if (on || marked) this.dress('thing.marked', x, y, w, h);
+    const { on, top } = this.place(id, x, y, w, h, { off, ...more }), focus = on && top, grey = off ? '.grey' : ''; this.dress('thing' + grey, x, y, w, h); if (taken) this.framed({ x, y, w, h }, 1, () => this.part('focus.taken', x, y, w, h)); else if (focus) this.focusAt(x, y, w, h, 'thing.focus' + grey); else if (on || marked) this.framed({ x, y, w, h }, 0, () => this.dress('thing.marked', x, y, w, h));
     const i = picture && this.art[picture]; if (i) this.paint(c => { const k = Math.min((w - 8) / i.width, (h - 8 - head) / i.height); c.globalAlpha *= faint ? .3 : off ? .38 : 1; c.drawImage(i, x + (w - i.width * k) / 2, y + head + (h - head - i.height * k) / 2, i.width * k, i.height * k); }); else if (name) { const L = this.wrap(name, w - 12, 18).slice(0, Math.max(1, Math.floor(h / 24))); L.forEach((s, n) => this.text(s, x + w / 2, y + h / 2 + (n - (L.length - 1) / 2) * 22 * this.size, { size: 18, align: 'center', w: w - 8, heavy: focus, role: off ? 'off' : focus ? 'onFocus' : 'text' })); }
-    if (count > 1) { const q = this.wide(count, 20, true) + 10, high = 20 * this.size + 6; this.paint(c => { c.globalAlpha *= .78; c.fillStyle = this.role('ground'); c.fillRect(x + w - q - 2, y + h - high - 2, q, high); }); this.text(count, x + w - 7, y + h - high / 2 - 2, { size: 20, heavy: true, align: 'right', role: off ? 'off' : 'text' }); } return focus;
+    if (count > 1) this.count(count, x, y, w, h, { off }); return focus;
   }
+  // How many there are, at the lower right of a cell or a slot: inside the inner edge of the frame, also of that of the focus. It gets smaller where the cell is too narrow for it.
+  count(n, x, y, w, h, { off = false } = {}) { const z = this.size, I = M.inside; while (this.size > .5 && this.wide(n, 20, true) + 10 > w - 2 * I) this.size -= .05; const q = this.wide(n, 20, true) + 10, high = 20 * this.size + 6; this.paint(c => { c.globalAlpha *= .78; c.fillStyle = this.role('ground'); c.fillRect(x + w - I - q, y + h - I - high, q, high); }); this.text(n, x + w - I - 5, y + h - I - high / 2, { size: 20, heavy: true, align: 'right', role: off ? 'off' : 'text' }); this.size = z; }
   grid(x, y, columns, rows, side = M.cell) { for (let a = 0; a < columns; a++) for (let b = 0; b < rows; b++) this.part('cell', x + a * side, y + b * side, side, side); this.part('edge', x, y, columns * side, rows * side); }
 
   /* What belongs to one layer: a page, a menu over it, a question. It is drawn while the layer is open and fades for a moment after it was closed; only the uppermost takes the hand. p: 0 to 1, how far it is open. */
   layer(name, draw) {
     const L = this.run.layers, i = L.findIndex(l => l.name === name), left = this.run.left, gone = i < 0 && left && left.name === name ? left : null, mode = this.choice.motion, D = PP.motion; if (i < 0 && !gone) return;
     const q = i >= 0 ? (mode === 'off' ? 1 : clamp((this.now - L[i].opened) / (mode === 'calm' ? D.calm : D.open))) : mode === 'off' ? 0 : 1 - clamp((this.now - gone.closed) / (mode === 'calm' ? D.calm : D.close)); if (gone && q <= 0) return;
-    const keep = this.level, places = this.places; this.level = { ...(i >= 0 ? L[i] : gone), top: i >= 0 && i === L.length - 1 }; if (gone) this.places = [];
+    const keep = this.level, places = this.places, above = this.above; this.above = []; this.level = { ...(i >= 0 ? L[i] : gone), top: i >= 0 && i === L.length - 1 }; if (gone) this.places = [];
     const p = mode === 'full' ? ease(q) : 1, seen = mode === 'off' ? 1 : mix(i >= 0 ? .5 : 0, 1, q);      // half there on the first frame, so it can be read at once
     if (i > 0 || gone) this.paint(c => { c.globalAlpha = PP.veil * q; c.fillStyle = '#000'; c.fillRect(0, -60, M.width, M.height + 120); });
-    this.paint(c => { c.globalAlpha *= seen; if (p < 1 && i > 0) c.translate(0, (1 - p) * D.slide); draw(p); }); if (this.dry) draw(1); this.places = places; this.level = keep;
+    this.paint(c => { c.globalAlpha *= seen; if (p < 1 && i > 0) c.translate(0, (1 - p) * D.slide); draw(p); this.raise(); }); if (this.dry) draw(1); this.above = above; this.places = places; this.level = keep;
   }
   // 0 to 1 since the scene called run.changed(name), for its own short movements (a page turned, a thing laid down); 1 in Calm and Off.
   since(name, ms = PP.motion.tab) { const t = this.run.changes[name]; return t === undefined || this.choice.motion !== 'full' ? 1 : ease((this.now - t) / ms); }
