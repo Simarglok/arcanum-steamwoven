@@ -76,6 +76,39 @@ public sealed class PadFightTargetsTests
         Assert.AreEqual((1d, .5, .4, 0d), (Table.Strength("25", PadFightAside.None), Table.Strength("28", PadFightAside.Action), Table.Strength("25", PadFightAside.Area), Table.Strength("29", PadFightAside.Action)));
     }
 
+    [TestMethod]
+    public void What_is_seen_through_a_faded_wall_is_not_darkened_twice()
+    {
+        var whole = PadFightTargets.LeftOfMarks(Table);
+        Assert.AreEqual(1, PadFightTargets.MaskPart(1), "a whole body before the target is as dark as what lies behind it");
+        // 64 of 255 is a whole faded wall, 128 the faded side of a corner. By how much the eye gets less of the mark counts only as far as the mark is seen through the wall.
+        foreach (var seen in new[] { 64 / 255d, 128 / 255d }) Assert.IsTrue(PadFightTargets.LeftBehind(Table, seen) > .8 * whole, $"{seen}: {PadFightTargets.LeftBehind(Table, seen)} of {whole}");
+        for (var seen = 0d; seen <= 1; seen += .05) Assert.IsTrue((whole - PadFightTargets.LeftBehind(Table, seen)) * (1 - seen) < .05, $"{seen}");
+    }
+
+    [TestMethod]
+    public void The_plate_of_a_spell_or_a_thing_tells_no_chance_of_a_blow()
+    {
+        (string, string)[] hover = [("Chance", "45%"), ("Health", "100%")];
+        CollectionAssert.AreEqual(new[] { ("Resisted in part", "20%"), ("Health", "100%") }, PadTurnWords.Joined([("Resisted in part", "20%")], hover, noBlow: true).ToArray());
+        CollectionAssert.AreEqual(new[] { ("Chance", "70%"), ("Health", "100%") }, PadTurnWords.Joined([("Chance", "70%")], hover, noBlow: false).ToArray(), "one chance, that of the act");
+        CollectionAssert.AreEqual(hover, PadTurnWords.Joined([], hover, noBlow: false).ToArray());
+    }
+
+    [TestMethod]
+    public void A_target_that_fell_does_not_fade()
+    {
+        PadFightTarget target = new("wolf", new(3, 4), Foe: true);
+        var tracks = new PadFightTracks(Table.Motion);
+        tracks.Feed(new() { Target = target }, 0);
+        tracks.Feed(new(), 1000);
+        Assert.IsNotNull(tracks.Target.At(1010, Table.Foil.Motion, Table.Motion, FightMarksMotion.Full), "one that is left fades");
+        tracks.Feed(new() { Target = target }, 2000);
+        tracks.DropTarget();
+        tracks.Feed(new(), 3000);
+        Assert.IsNull(tracks.Target.At(3010, Table.Foil.Motion, Table.Motion, FightMarksMotion.Full));
+    }
+
     private static readonly (double X, double Y) Hand = (-200, -20);
 
     [TestMethod]

@@ -46,7 +46,7 @@ So a number the prototype changes is one line here. In the code stand only the s
 
 Ground, black masks, what lies under all, the low ring, lying bodies, shadows, **the marks**, then all that stands (figures, trees, walls), the lit second draw, the upper ring, roofs. So a tree, a wall, a figure and a roof
 cover a mark. What lies on a creature (25, 27, 28) is a node of its own directly after the creature's item, so what stands before the creature covers the mark as well. The darkroom is one dark node right before that item and a mask for each
-body in front of it, by that body's own alpha. The signs of a spell lie over all that stands. After each submission of the canvas the nodes follow the pictures, in the same frame. A target wholly hidden behind something keeps
+body in front of it, by that body's own alpha; over a faded wall, through which the dark is seen already, next to none (`MaskPart`). The signs of a spell lie over all that stands. After each submission of the canvas the nodes follow the pictures, in the same frame. A target wholly hidden behind something keeps
 its ring over what hides it, as before; any other target with a style has no ring. Numbers and plates stay on the canvas of the gamepad, above the world. The marks are one child of the world's canvas that moves to its place when the number of items below it changes; no other item moves.
 
 ## Motion
@@ -74,8 +74,9 @@ The worn picture is fixed to the world: its place comes from the world's coordin
 
 - The part of the body and the chance to hit stand in the plate alone; no style writes a word or a number.
 - Help and harm differ by form: curls with a cross against a zigzag with a bolt (32), a hanging thread with crosses against a high arc with bolts (33). Colour comes on top.
-- A creature without a usable picture (none drawn, nothing opaque) gets the blade, whatever is chosen, and `PadFightTargets.NoPicture` is the sentence a preview shows for it.
+- A creature without a usable picture (nothing opaque, or meant while nothing draws it) gets the blade, whatever is chosen, and `PadFightTargets.NoPicture` is the sentence a preview shows for it.
 - While a spell is aimed the style of the target steps back by `underAction` of the table.
+- A foe that falls loses the mark at once, without fading. A node that is not shown holds no picture.
 - The other foe gets the style in the frame it is chosen, and the last one has its own pixels again in that frame.
 
 ## The setting

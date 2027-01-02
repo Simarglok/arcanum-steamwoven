@@ -58,6 +58,9 @@ internal sealed class ViewerFightMarks(IViewerPadWorldPort game, Func<FightMarks
         Drawer.Show(picture, choice(), PadKitFiles.Theme, ViewerPadWorld.Middle, now * 1000, this, blade);
     }
 
+    /// <summary>The target fell: its mark is gone in this frame.</summary>
+    internal void DropTarget() => Drawer?.DropTarget();
+
     /// <summary>Nothing is shown from now on, and no body is held.</summary>
     internal void Clear()
     {
@@ -67,25 +70,27 @@ internal sealed class ViewerFightMarks(IViewerPadWorldPort game, Func<FightMarks
     }
 
     /// <summary>The target of a plate as the marks show it: without a ring, and with the picture or the blade its style puts at the plate.</summary>
+    /// <param name="at">Its cell in the chart.</param>
     /// <param name="foe">It has the style of the target; else it is helped.</param>
     /// <param name="aside">A spell is aimed at it, and the style of the target steps back.</param>
-    internal PadWorldTarget Dress(PadWorldTarget target, AreaObjectKey key, CellCoord hero, bool foe = true, bool aside = false)
+    internal PadWorldTarget Dress(PadWorldTarget target, AreaObjectKey key, CellCoord at, CellCoord hero, bool foe = true, bool aside = false)
     {
         var body = BodyOf(key);
-        // Nothing draws it now, so the marks have nothing to be at.
-        if (body is null) return target;
-        var (style, _) = PadFightTargets.Drawn(choice()[FightMark.Target], body.Figure);
+        // Nothing draws it now: a foe has the blade at its place, another one the ring.
+        if (body is null && (!foe || aside)) return target;
+        var (foot, figure) = (body?.Foot ?? ViewerPadWorld.Middle(at), body?.Figure);
+        var (style, _) = PadFightTargets.Drawn(choice()[FightMark.Target], figure);
         target = target with { Marked = true };
         if (style == PadFightTargets.Tintype && key != TerrainCanvas.ActorSentinel) { _shown = key; return target with { Portrait = Portrait }; }
         if (style != PadFightTargets.Blade || aside || !foe) return target;
         PadHilt Hilt(bool right)
         {
-            var at = PadFightTargets.BladeAt(PadFightTable.Standard, body.Figure, right);
-            var (x, y) = world.Seen(body.Foot + new Vector2((float)(at.HiltX + (right ? 1 : -1) * PadFightTable.Standard.Blade.PlateGap), (float)at.HiltY));
+            var end = PadFightTargets.BladeAt(PadFightTable.Standard, figure, right);
+            var (x, y) = world.Seen(foot + new Vector2((float)(end.HiltX + (right ? 1 : -1) * PadFightTable.Standard.Blade.PlateGap), (float)end.HiltY));
             return new(x, y, right);
         }
         // First the side away from the hero.
-        var away = body.Foot.X >= ViewerPadWorld.Middle(hero).X;
+        var away = foot.X >= ViewerPadWorld.Middle(hero).X;
         return target with { Hilts = [Hilt(away), Hilt(!away)] };
     }
 
@@ -176,7 +181,8 @@ internal sealed class ViewerFightMarks(IViewerPadWorldPort game, Func<FightMarks
         var (source, place, scale) = (command.Source, command.Destination, item.HdScale);
         var at = new Rect2(place.X, place.Y, place.Width, place.Height);
         var foot = command.Hot is { } hot ? at.Position + new Vector2(hot.X, hot.Y) : new(at.GetCenter().X, at.End.Y);
-        return new(null, foot, texture, new(source.X * scale, source.Y * scale, source.Width * scale, source.Height * scale), at, command.FlipX, command.FlipY, item.Ambient, command.Alpha / 255f, item);
+        var (left, right) = AreaDrawItem.FadeAlphas(item.WallFade);
+        return new(null, foot, texture, new(source.X * scale, source.Y * scale, source.Width * scale, source.Height * scale), at, command.FlipX, command.FlipY, item.Ambient, command.Alpha / 255f, item) { Fade = new(left / 255f, right / 255f) };
     }
 
     public IReadOnlyList<PadFightBody> Before(PadFightBody body, Rect2 box) => game.WorldCanvas is not { } canvas || body.Item is null ? []

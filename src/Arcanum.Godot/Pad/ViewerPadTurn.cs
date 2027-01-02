@@ -132,7 +132,14 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
         {
             var fell = meant.Thing.Dead && _living == meant.Thing.Key;
             _living = meant.Thing.Dead ? null : meant.Thing.Key;
-            if (fell) { world.Drop(); return; }
+            if (fell)
+            {
+                world.Drop();
+                Marks.DropTarget();
+                // What is drawn in this frame is the last view without him; the next one is asked anew.
+                if (View is { } last) View = last with { Target = last.Target with { Marked = false, Portrait = null, Hilts = [] }, Marks = last.Marks with { Target = null } };
+                return;
+            }
         }
         if (Choice.Marker is not null && (world.Target is not null || Choice.Marker == hero)) Choice.Marker = null;
         if (now < _goesUntil && world.Target is { Body: var body } && AwayFrom(Roomy, body) is var way && way != default) client.MoveView(world.Ground(way) * (float)Math.Min(1, passed * 12));
@@ -219,7 +226,7 @@ internal sealed class ViewerPadTurn(ViewerScene scene, IViewerPadTurnPort client
         IReadOnlyList<(string, string)> lines = plan is null ? [] : PadTurnWords.Lines(plan, aims ? Choice.Part : null);
         // The plan tells the chance of the aimed blow from where it is struck, the hover window that of this place: then only the plan's stands.
         var target = world.Target is { } thing ? thing with { Lines = [.. lines, .. thing.Lines.Where(line => lines.All(own => own.Item1 != line.Text))] } : new PadWorldTarget(default, string.Empty, lines, ground, ground);
-        if (attacks && world.Meant is { } struck) target = Marks.Dress(target, struck.Thing.Key, world.ChartCell(hero));
+        if (attacks && world.Meant is { } struck) target = Marks.Dress(target, struck.Thing.Key, world.ChartCell(struck.Thing.Cell), world.ChartCell(hero));
         var takes = last is not null ? Choice.NearerTakes : plan is null ? 0 : plan.WayCost + plan.BlowCost;
         View = new(points, Choice.Word, target)
         {

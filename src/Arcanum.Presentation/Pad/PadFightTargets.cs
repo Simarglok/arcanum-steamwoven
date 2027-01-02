@@ -121,6 +121,15 @@ public static class PadFightTargets
         return (1 - table.Darkroom.Outer * table.Darkroom.OverMarks) * (1 - table.Darkroom.Inner * table.Darkroom.OverMarks);
     }
 
+    /// <summary>
+    /// How much of the darkness is laid once more over a body before the target that is drawn so far itself (1: whole). What is seen through a faded wall lies in the darkness already, so the square:
+    /// over a whole body it is all of it, over one that is hardly seen next to none.
+    /// </summary>
+    public static double MaskPart(double seen) => seen * seen;
+
+    /// <summary>The same as <see cref="LeftOfMarks"/> for a mark that is seen through such a body.</summary>
+    public static double LeftBehind(PadFightTable table, double seen) => LeftOfMarks(table) * (1 - (1 - LeftOfMarks(table)) * MaskPart(seen));
+
     /// <summary>The lean of the second shadow: its x and y for one unit of height.</summary>
     /// <param name="mirrored">Something stands close at its left.</param>
     public static (double X, double Y) Lean(PadFightTable table, PadFightFigure figure, double open, bool mirrored)

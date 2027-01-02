@@ -86,15 +86,16 @@ internal sealed partial class PadFightDrawer : Node2D
     {
         Bodies.Begin();
         (_dark.Visible, _shadow.Visible, DrawnTarget) = (false, false, (string.Empty, string.Empty));
-        if (_scene is not { } scene) { Bodies.End(); return; }
+        if (_scene is not { } scene) { End(); return; }
         List<PadFightStamp> stamps = [];
         IReadOnlyList<PadFightStroke> lines = [];
-        if (_target is { } aimed && scene.Body(aimed.What.Name) is { } body)
+        // One that is meant and that nothing draws now has a place still, and the blade; one that fades is only where it is drawn.
+        if (_target is { } aimed && scene.Body(aimed.What.Name) is var body && (body is not null || _tracks.Target.Now is not null))
         {
-            DrawnTarget = PadFightTargets.Drawn(_choice[FightMark.Target], body.Figure);
+            DrawnTarget = PadFightTargets.Drawn(_choice[FightMark.Target], body?.Figure);
             var (style, phase) = (DrawnTarget.Style, aimed.Phase);
             var strength = phase.Opacity * _table.Strength(style, aimed.What.Aside);
-            if (strength > 0) At(scene, style, body, phase, strength);
+            if (strength > 0) { if (style == PadFightTargets.Blade || body is null) Blade(body?.Foot ?? middle(aimed.What.Cell), body?.Figure, phase, strength); else At(scene, style, body, phase, strength); }
         }
         if (_spell is { } cast)
         {
@@ -113,8 +114,17 @@ internal sealed partial class PadFightDrawer : Node2D
         }
         Bodies.Over.Visible = stamps.Count > 0;
         if (Bodies.Over.Visible) Bodies.Over.Show(stamps, null, lines);
-        Bodies.End();
+        End();
         scene.Place(Bodies);
+
+        void End() { Bodies.End(); if (!_shadow.Visible) _shadow.Rest(); }
+
+        void Blade(Vector2 foot, PadFightFigure? figure, PadFightPhase phase, double strength)
+        {
+            if (_blade == PadBladeSide.InPlate) return;
+            Bodies.Over.Position = foot;
+            stamps.Add(PadFightTargets.BladeStamp(_table, _theme, figure, _blade == PadBladeSide.Right, phase, strength));
+        }
 
         void At(IPadFightScene scene, string style, PadFightBody body, PadFightPhase phase, double strength)
         {
@@ -135,14 +145,20 @@ internal sealed partial class PadFightDrawer : Node2D
                     Bodies.Darken(body, dark, strength * comes * look.OverMarks, scene.Before(body, dark.Box));
                     Bodies.Brighten(body, look.Brighter * strength * comes);
                     break;
-                default:
-                    if (_blade == PadBladeSide.InPlate) break;
-                    Bodies.Over.Position = body.Foot;
-                    stamps.Add(PadFightTargets.BladeStamp(_table, _theme, body.Figure, _blade == PadBladeSide.Right, phase, strength));
-                    break;
             }
         }
     }
+
+    /// <summary>The target fell or is gone: nothing of it is drawn from this moment on.</summary>
+    internal void DropTarget()
+    {
+        _tracks.DropTarget();
+        _target = null;
+        Follow(ViewerPadWorld.Middle);
+    }
+
+    /// <summary>The second shadow, which lies on the ground and not among the bodies.</summary>
+    internal PadFightPaint Shadow => _shadow;
 
     /// <summary>Nothing is shown from now on, and nothing fades.</summary>
     public void Clear()
@@ -150,7 +166,7 @@ internal sealed partial class PadFightDrawer : Node2D
         if (!Visible && _tracks is { Reach.Now: null, Way.Now: null, Target.Now: null, Spell.Now: null }) return;
         _tracks.Clear();
         (Visible, _moved, _target, _spell, _scene, DrawnTarget) = (false, false, null, null, null, (string.Empty, string.Empty));
-        Bodies.Begin(); Bodies.End();
+        Bodies.Begin(); Bodies.End(); _shadow.Rest();
         Bodies.Over.Visible = false;
     }
 

@@ -89,6 +89,9 @@ public sealed class PadFightTracks(PadFightMotions motions)
         return true;
     }
 
+    /// <summary>The target fell or is gone: it is unmarked at once, and nothing of it fades.</summary>
+    public void DropTarget() => Target = new();
+
     /// <summary>Another scene: nothing of this one fades.</summary>
     public void Clear() => (Reach, Way, Target, Spell, Area) = (new(), new(), new(), new(), null);
 }

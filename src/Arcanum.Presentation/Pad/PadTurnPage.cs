@@ -166,6 +166,10 @@ public static class PadTurnWords
 {
     public const string GoNearer = "Go nearer", TooFar = "too far for this turn", NotNow = "not possible now", ChanceLine = "Chance", GoFirst = "go up to it first", FewPoints = "too few points";
 
+    /// <summary>The lines of an act and below them those of the hover window. Its chance is that of a blow with the weapon: it is left out where the act is no blow or tells a chance of its own.</summary>
+    public static IReadOnlyList<(string Text, string Detail)> Joined(IReadOnlyList<(string Text, string Detail)> own, IReadOnlyList<(string Text, string Detail)> shown, bool noBlow) =>
+        [.. own, .. shown.Where(line => line.Text != ChanceLine || !noBlow && own.All(mine => mine.Text != ChanceLine))];
+
     /// <summary>The parts of the body from the head down, as the D-pad goes through them.</summary>
     public static readonly IReadOnlyList<HitLocation> Parts = [HitLocation.Head, HitLocation.Arm, HitLocation.Torso, HitLocation.Leg];
 

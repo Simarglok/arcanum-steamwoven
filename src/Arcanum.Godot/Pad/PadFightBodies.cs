@@ -18,7 +18,7 @@ internal interface IPadFightScene
 
 /// <summary>
 /// The nodes of the marks that lie among the bodies. What changes a body comes right after it, so whatever stands before it covers that too; the darkness lies under the body and on each picture before it; signs and blade are over all that stands.
-/// The scene puts them there. A node that is not asked for between <see cref="Begin"/> and <see cref="End"/> is hidden, so nothing of the last target is left.
+/// The scene puts them there. A node that is not asked for between <see cref="Begin"/> and <see cref="End"/> is hidden and lets its picture go, so nothing of the last target is left.
 /// </summary>
 internal sealed class PadFightBodies
 {
@@ -37,11 +37,13 @@ internal sealed class PadFightBodies
     /// <summary>What lies over a body, each right after it; of two at one body the first is the lower one.</summary>
     public IReadOnlyList<(Node2D Node, PadFightBody Over)> AtBodies => _over;
     /// <summary>Every node there is.</summary>
-    public IEnumerable<Node2D> All => [_foil, _light, _tint, Behind, .. _masks, Over];
+    public IEnumerable<Node2D> All => [.. Paints, Over];
+    /// <summary>Those that paint by the picture of a body.</summary>
+    internal IEnumerable<PadFightPaint> Paints => [_foil, _light, _tint, Behind, .. _masks];
 
     public void Begin() { _asked.Clear(); _over.Clear(); Lit = null; }
 
-    public void End() { foreach (var node in All) if (node != Over && !_asked.Contains(node)) node.Visible = false; }
+    public void End() { foreach (var node in Paints) if (!_asked.Contains(node)) node.Rest(); }
 
     private void Ask(Node2D node, PadFightBody body) { if (_asked.Add(node)) _over.Add((node, body)); }
 

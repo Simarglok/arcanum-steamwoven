@@ -11,7 +11,11 @@ namespace Arcanum.TerrainViewer;
 /// <param name="Light">The light it is drawn in.</param>
 /// <param name="Opacity">How strong it is drawn itself.</param>
 /// <param name="Item">The item that draws it; null outside of the world's canvas.</param>
-internal sealed record PadFightBody(PadFightFigure? Figure, Vector2 Foot, Texture2D Texture, Rect2 Source, Rect2 Place, bool FlipX, bool FlipY, Color Light, float Opacity, AreaDrawItem? Item);
+internal sealed record PadFightBody(PadFightFigure? Figure, Vector2 Foot, Texture2D Texture, Rect2 Source, Rect2 Place, bool FlipX, bool FlipY, Color Light, float Opacity, AreaDrawItem? Item)
+{
+    /// <summary>How much of it is drawn at its left and its right edge: a wall before the hero is faded, whole or to one side.</summary>
+    public Vector2 Fade { get; init; } = Vector2.One;
+}
 
 /// <summary>The darkness of target 28 around a foot.</summary>
 internal sealed record PadFightDarkness(Vector2 Foot, PadDarkOval Oval, Vector3 Dark, Vector3 InnerColour, double Outer, double Inner)
@@ -50,7 +54,7 @@ internal abstract partial class PadFightPaint : Node2D
     /// <summary>Lays the picture where the body is drawn, with so many units around it.</summary>
     protected void Lay(PadFightBody body, double opacity, float around = 0)
     {
-        Visible = true;
+        (Visible, Holds) = (true, true);
         Position = body.Foot;
         Ink.SetShaderParameter("body", body.Texture);
         Ink.SetShaderParameter("source", new Vector4(body.Source.Position.X, body.Source.Position.Y, body.Source.Size.X, body.Source.Size.Y));
@@ -63,6 +67,18 @@ internal abstract partial class PadFightPaint : Node2D
         (_points, _places) = (points, places);
         QueueRedraw();
     }
+
+    /// <summary>Nothing of it is shown, and it holds no picture of a map that may be left.</summary>
+    public void Rest()
+    {
+        Visible = false;
+        if (!Holds) return;
+        Holds = false;
+        Ink.SetShaderParameter("body", default);
+    }
+
+    /// <summary>The shader has the picture of a body.</summary>
+    internal bool Holds { get; private set; }
 
     public override void _Draw() { if (_points.Length == 4) DrawPolygon(_points, [Colors.White], _places); }
 }
@@ -220,13 +236,20 @@ internal sealed partial class PadFightDark(bool masked) : PadFightPaint((masked 
 
         """;
     private static readonly Lazy<Shader> Plain = Made("blend_mix", Dark + "void fragment() { COLOR = dark(); }");
-    private static readonly Lazy<Shader> Masked = Made("blend_mix", Body + Dark + "void fragment() { COLOR = dark() * vec4(1.0, 1.0, 1.0, texel(UV).a * opacity); }");
+    private static readonly Lazy<Shader> Masked = Made("blend_mix", Body + Dark + """
+        uniform vec2 fade;
+        void fragment() {
+            // What is seen through a faded body is dark already: see PadFightTargets.MaskPart.
+            float seen = opacity * mix(fade.x, fade.y, clamp(UV.x / size.x, 0.0, 1.0));
+            COLOR = dark() * vec4(1.0, 1.0, 1.0, texel(UV).a * seen * seen);
+        }
+        """);
     private Vector2 _size;
 
     /// <param name="part">How much of it is there.</param>
     public void Show(PadFightDarkness dark, double part, PadFightBody? body = null)
     {
-        if (body is not null) Lay(body, 1);
+        if (body is not null) { Lay(body, 1); Ink.SetShaderParameter("fade", body.FlipX ? new(body.Fade.Y, body.Fade.X) : body.Fade); }
         else
         {
             (Visible, Position) = (true, dark.Foot);

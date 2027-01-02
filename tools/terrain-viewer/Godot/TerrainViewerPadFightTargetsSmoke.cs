@@ -44,8 +44,11 @@ public partial class ViewerToolsApp
             {
                 PadFightTargets.Foil or PadFightTargets.Tintype => bodies.AtBodies.Count == 1 && bodies.AtBodies[0].Over.Item == item && bodies.AtBodies[0].Node.GetIndex() == item!.GetIndex() + 1,
                 PadFightTargets.Darkroom => bodies.Lit?.Item == item && bodies.Behind.Visible && bodies.Behind.GetIndex() == item!.GetIndex() - 1 && bodies.AtBodies.All(mark => mark.Node.GetIndex() == mark.Over.Item!.GetIndex() + 1),
-                _ => bodies.AtBodies.Count == 0 && !bodies.Behind.Visible,
-            }, $"{look}: {when} the marks of {style} lie right at the body: {string.Join(", ", bodies.AtBodies.Select(mark => $"{mark.Node.Name} {mark.Node.GetIndex()} at {mark.Over.Item?.GetIndex()}"))}, body {item!.GetIndex()}, behind {bodies.Behind.GetIndex()}");
+                PadFightTargets.Burnt => bodies.AtBodies.Count == 0 && marks.Shadow.Visible && marks.Shadow.Position.IsEqualApprox(turn.Marks.Body(turn.Marks.NameOf(key))!.Foot),
+                // It lies at the foot, or in the plate where the plate finds no place at its end.
+                _ => bodies.AtBodies.Count == 0 && !bodies.Behind.Visible && (_pad.Layers.Top.Elements().Any(element => element.Picture == PadTargetPlate.BladePicture)
+                    || bodies.Over.Visible && bodies.Over.Position.IsEqualApprox(turn.Marks.Body(turn.Marks.NameOf(key))!.Foot)),
+            } && marks.Shadow.Visible == (style == PadFightTargets.Burnt), $"{look}: {when} the marks of {style} lie right at the body: {string.Join(", ", bodies.AtBodies.Select(mark => $"{mark.Node.Name} {mark.Node.GetIndex()} at {mark.Over.Item?.GetIndex()}"))}, body {item!.GetIndex()}, behind {bodies.Behind.GetIndex()}");
             PadTurnRequire(canvas.AreaRing is null && !_pad.Layers.Top.Elements().Any(element => element.Kind == PadElementKind.Ring), $"{look}: {when} no ring is drawn beside the style");
         }
         try
@@ -54,7 +57,7 @@ public partial class ViewerToolsApp
             foreach (var (what, number) in PadFightCreatures())
                 foreach (var right in new[] { true, false })
                 {
-                    if (what != "man" && (few || !capture && !right)) continue;
+                    if (few && what != "man") continue;
                     // To the right on the screen is back along the first axis and on along the second.
                     AreaObjectKey? key = null;
                     string entity = string.Empty;
@@ -85,14 +88,50 @@ public partial class ViewerToolsApp
             foreach (var style in FightMarksChoice.StylesOf(FightMark.Target))
             {
                 Style(FightMark.Target, style);
-                await Aim(first); await go(2);
-                Over(first, style, "at rest");
-                world.Choose(world.Things.First(thing => thing.Key == second), hero);
-                await go(1);
-                Over(second, style, "in the frame it is chosen");
-                PadTurnRequire(turn.MarksForSelfTest!.Bodies.AtBodies.All(mark => mark.Over.Item != canvas.DrawnBody(first)) || style == PadFightTargets.Darkroom, $"{look}: nothing of {style} is left at the last one");
+                // Each creature on each side, and from one to the next.
+                await Aim(made[^1].Key); await go(2);
+                var last = made[^1].Key;
+                foreach (var (what, right, _, key) in made)
+                {
+                    world.Choose(world.Things.First(thing => thing.Key == key), hero);
+                    await go(1);
+                    Over(key, style, $"the {what} {(right ? "right" : "left")} of the hero, in the frame it is chosen,");
+                    PadTurnRequire(turn.MarksForSelfTest!.Bodies.AtBodies.All(mark => mark.Over.Item != canvas.DrawnBody(last)) || style == PadFightTargets.Darkroom, $"{look}: nothing of {style} is left at the last one");
+                    await go(1);
+                    Over(key, style, $"the {what} {(right ? "right" : "left")} of the hero, at rest,");
+                    last = key;
+                }
             }
             Style(FightMark.Target, FightMarksChoice.Workshop[FightMark.Target]);
+
+            // One that is meant while nothing draws it: the blade at its cell, and nothing of it once it is dropped.
+            async Task NoBodyAsync()
+            {
+                var (marks, scene, cell) = (turn.MarksForSelfTest!, turn.Marks, world.ChartCell(hero));
+                scene.HeldForSelfTest = true;
+                marks.Clear();
+                marks.Show(new() { Target = new("nobody", cell, Foe: true) }, FightMarksChoice.Workshop with { Motion = FightMarksMotion.Off }, PadThemes.Wood, ViewerPadWorld.Middle, 0, scene, PadBladeSide.Right);
+                PadTurnRequire(marks.DrawnTarget == (PadFightTargets.Blade, PadFightTargets.NoPicture) && marks.Bodies.Over.Visible && marks.Bodies.Over.Position.IsEqualApprox(ViewerPadWorld.Middle(cell)),
+                    $"{look}: without a body the blade points at the place: {marks.DrawnTarget}, {marks.Bodies.Over.Visible}, {marks.Bodies.Over.Position}");
+                PadTurnRequire(!marks.Shadow.Holds && marks.Bodies.Paints.All(node => !node.Holds), $"{look}: what is not shown holds no picture");
+                marks.DropTarget();
+                PadTurnRequire(marks.DrawnTarget == (string.Empty, string.Empty) && !marks.Bodies.Over.Visible, $"{look}: nothing of a dropped target is drawn");
+                marks.Clear();
+                scene.HeldForSelfTest = false;
+                await go(2);
+            }
+
+            // He falls while he is the target: in the frame in which the pad lets him go his body has no mark.
+            async Task FallAsync()
+            {
+                var (_, _, entity, key) = made[^1];
+                await Aim(key); await go(2);
+                Over(key, PadFightTargets.Foil, "before it falls");
+                session.ApplyDamage(session.Version, _combatHost!.Build(session, CurrentAreaMap, entity).Combat!.Target, new Arcanum.Simulation.Combat.LifeDamage { HitPoints = 1000 });
+                // frames: each round is one frame, until the pad has let him go
+                for (var i = 0; i < 20 && world.Meant?.Thing.Key == key; i++) await go(1);
+                PadTurnRequire(world.Meant?.Thing.Key != key && turn.MarksForSelfTest!.Bodies.AtBodies.Count == 0 && turn.MarksForSelfTest.DrawnTarget.Style.Length == 0, $"{look}: nothing is drawn at one that fell: {turn.MarksForSelfTest!.DrawnTarget}");
+            }
 
             // The spell with the slot, as the player opens it: harm for the first, strength for the hero and the man.
             const int harm = 33, strength = 15;
@@ -109,18 +148,19 @@ public partial class ViewerToolsApp
                 await press(JoyButton.B); await go(4);
                 Style(FightMark.Spell, FightMarksChoice.Workshop[FightMark.Spell]);
             }
-            Task Seen(bool helps, bool self) 
+            Task Seen(bool helps, bool self)
             {
                 var (marks, shown) = (turn.MarksForSelfTest!, _pad._choice.View!.Marks);
                 PadTurnRequire(shown is { Spell: { } cast } && cast.Friend == helps && (cast.Cell == cast.From) == self && (shown.Target is null) == helps && marks.Bodies.Over.Visible && canvas.AreaRing is null
                     && marks.Bodies.Over.GetIndex() > canvas.StandingBodies().Last().GetIndex(), $"{look}: the spell is drawn over all that stands: {shown?.Spell}");
                 return Task.CompletedTask;
             }
-            await Spell(harm, first, _ => Seen(helps: false, self: false));
+            foreach (var (_, _, _, key) in made) await Spell(harm, key, _ => Seen(helps: false, self: false));
             await Spell(strength, first, _ => Seen(helps: true, self: false));
             await Spell(strength, null, _ => Seen(helps: true, self: true));
 
-            if (!capture) return;
+            await NoBodyAsync();
+            if (!capture) { await FallAsync(); return; }
             foreach (var (what, right, _, key) in made)
             {
                 var name = $"target-{what}-{(right ? "right" : "left")}";

@@ -144,7 +144,7 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
         // The plate leaves the ground it speaks of free.
         if (target is not null && aim.Mark is not null) target = target with { Body = PadBox.Around(area) };
         var marks = target is null ? null : Marks(open, aim);
-        if (marks is not null && target is not null) target = turn.Marks.Dress(target, aim.Thing?.Key ?? TerrainCanvas.ActorSentinel, world.ChartCell(_hero), marks.Target is not null, aside: true);
+        if (marks is not null && target is not null) target = turn.Marks.Dress(target, aim.Thing?.Key ?? TerrainCanvas.ActorSentinel, world.ChartCell(aim.Cell!.Value), world.ChartCell(_hero), marks.Target is not null, aside: true);
         View = new(open.Title, things > 0 ? ground ? "a target, or a place with the left stick" : "a target" : ground ? "a place on the ground" : "nothing fits here",
             asks.AnotherHasTheTurn ? PadTargetWords.NotYourTurn : PadTurnWords.FromHere(_takes, new(ViewerPadChoiceAsks.Word(open.For), true)), target, area)
         {
@@ -172,8 +172,7 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
             (_told, _toldFor, _toldAt) = ([.. points, .. asks.Told(open, aim.Thing?.Key, cell, _hero)], (aim, open.Mask), _now);
         }
         if (aim.Thing is { Key: { } key } thing && world.Shown(key, thing.Name, _now) is { } shown)
-            // The hover window tells the chance of a blow with the weapon, which is not that of a spell.
-            return shown with { Lines = [.. _told, .. shown.Lines.Where(line => open.For != PadChoiceFor.Spell || line.Text != PadTurnWords.ChanceLine)] };
+            return shown with { Lines = PadTurnWords.Joined(_told, shown.Lines, open.For is PadChoiceFor.Spell or PadChoiceFor.Item) };
         return new(aim.Thing is { } known ? known.Key ?? TerrainCanvas.ActorSentinel : default, aim.Thing?.Name ?? string.Empty, _told,
             aim.Thing is { Key: null } ? world.HeroBox(cell) : world.GroundBox(cell), world.RingOn(cell)) { Ringed = aim.Thing is { Key: null } && world.HeroRinged };
     }
