@@ -299,6 +299,18 @@ public partial class ViewerToolsApp
         await press(JoyButton.DpadUp); await save("logbook-group");
         await press(JoyButton.DpadDown); await press(JoyButton.A); await save("logbook-large"); await press(JoyButton.B);
         await press(JoyButton.X); await press(JoyButton.DpadDown); await save("logbook-filter"); await press(JoyButton.B);
+        // What is over, with its colours and lines, and the same in the largest letters with the margin of a television.
+        var settings = _gameSettings;
+        try
+        {
+            var over = settings.PadPreferences with { Logbook = LogbookLook.Default with { Folded = LogbookGroups.Active } };
+            foreach (var (name, look) in new[] { ("logbook-over", over), ("logbook-over-150-tv", over with { TextSize = PadTextSize.Largest, Margin = PadMargin.Television }) })
+            {
+                _gameSettings = settings with { PadPreferences = look }; ConfigureControllers(); await frames(4);
+                await save(name);
+            }
+        }
+        finally { _gameSettings = settings; ConfigureControllers(); await frames(2); }
         await Part(PadLogbookPage.Messages);
         await save("logbook-messages");
         await press(JoyButton.Back);
