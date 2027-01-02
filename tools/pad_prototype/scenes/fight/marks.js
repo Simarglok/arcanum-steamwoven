@@ -262,6 +262,8 @@ window.FIGHT_MARKS = {
     health: { name: 'Health', now: 22, full: 30, ...PadPrototype.bars.health },
     fatigue: { name: 'Fatigue', now: 31, full: 36, ...PadPrototype.bars.fatigue } },
 
+  // The row of the active spells (library/active.js) stands over the two bars, `over` units above them, as wide as they are.
+  active: { over: 5, height: 38 },
   clock: { day: 'Day 1', time: '15:00', date: '1/1/1885', between: '    \u00b7    ', right: 1240, y: 20, height: 34, text: 18, pad: 16 },   // the date as the clock's tip and the saves write it: no zeros, the order of day and month is the system's
 
   points: {

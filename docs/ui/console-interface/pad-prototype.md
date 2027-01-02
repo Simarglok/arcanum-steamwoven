@@ -54,6 +54,7 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 | `world.js` | The world behind a page (`ui.ground`, the picture alone; the play screen's piece of it with its people is `PP.ground`), the people and things that stand in it (`figure`, drawn by us) and words with an edge, for a map (`inked`) on a soft shade of its ground (`shade`) |
 | `typing.js` | The keyboard of the pad: `PP.type` opens it, `ui.typing(s)` draws it, `PP.typed` and `PP.typedHeld` are its hands |
 | `ground.js` | `PP.ground`: the piece of the world with the hero, the chest, the trader, the body and papers, drawn for the play screen and behind the window of search |
+| `active.js` | `PP.spell` (what each spell is), its sign, and the active spells over the world: `ui.actives`, `ui.activeLayer` and the hands `PP.active`. The fight shows the same small page over its own picture with `PP.active.over` |
 | `page.js` | The list at the left, the line of choice, the time line, keys and pad |
 | `kit.data.js` | How the parts of the kit stretch and which a kind has: made from `assets/pad-kit` by the command, never by hand. When the kit changes, run the command and commit it |
 
@@ -107,6 +108,7 @@ Every scene opens with what the owner chose on 2027-01-02 ([#7071](https://githu
 | `rest` | `ground` on the ground, `bed` in a bed, `town` in a town, where one only waits |
 | `map` | `road` on the road, `town` in a town, where no journey starts |
 | `talk` | `day`, `snow`: the ground under the words |
+| `play`, `fight` | `two` two spells active, `full` five places and all used, `low` the fatigue nearly gone, `none` no spell active, `plain` a hero without magick |
 
 On the pages of words the original's rules hold for what can be bought (attribute and level a step asks for, what holds a step back, one point each), for what follows from an attribute, and for the lengths of a rest and its healing; names, texts, damage and prices are made up. X in `reading` shows where the original's picture would stand, with a sheet of our own.
 
@@ -132,6 +134,21 @@ The looks of the same day, after the owner had chosen ([words](https://github.co
 - **Put in order** is the first prompt of the row, LS held. The body has the room: one more row of cells above the feet. Whether a thing in hand fits stands at the foot of its panel.
 
 - **No frame is dashed any more.** What cannot be used now has its frame at half the strength; in focus the plate inside is dull; what is empty is a hollow. These are the kit's own parts (`grey`, `hollow`, `focus.off`, `focus.taken`, the two of an answer), told in [look.md](look.md#parts-for-every-element), so the game takes them over. Here alone: pictures with little colour (`PP.pale`), the lock (`Ui.lock`), the reason of a row in the ink `quiet`.
+
+#### The active spells
+
+Owner, 2027-01-02: the places for spells that are kept up have to be seen in play, at least those that are open and those in use, for they cost fatigue all the time; one must reach them fast, to read and to end them. In `play` and in the fight, from the same code; not in the game yet, whose HUD writes "Kept up: ..." at the right above.
+
+- **The row** stands right above Health and Fatigue and is as wide as they are. It has as many places as the hero's intelligence opens, one for each 4 and five at most; closed ones stand only on the tab Spells. A used one shows the picture of its spell with its rank, an open one is a hollow. What all cost in a minute stands beside the number of the fatigue, in the fight inside its plate, as the points stand beside it there. Gold and the companions stand higher by the row.
+- **No noise.** Open places follow the option Empty Slots: Briefly (3 s and half a second of fading, as the game's slots: after the play screen comes back and after a spell ended), Always, Never. A used place is always seen, and the open ones come back with the layer. Who knows no spell that can be kept up has no row. The ten slots of the prototype do not follow the option.
+- **The warning.** When the fatigue left lasts less than 30 s, the frames and the cost pulse slowly in orange. With Calm and Off they are orange and still, and "fatigue for 20 s" stands beside the row.
+- **The cross down** pressed is Companions, now when it is let go; held for 0.45 s it leads to the active spells, and the world waits as Pad Pause says. A scene names in `cross` the directions that have a hold. In the world nothing else lies on that hold. On the hero's turn the game has Aim lower on the press; it gets the same release, so the hold is free there too (`PadTurnPage.PartDown`, `PadWorldPage.Companions`: `HeldId` with `AtRelease`). On the turn of another one it leads nowhere.
+- **In the layer** left and right go from spell to spell. The plate beside the row says what the spell does, what it costs, what all cost together and how long the fatigue lasts; it stands at the right, so that gold and the companions stay in sight. A held for a second ends the spell, X held for a second ends all, B leads back; after the last one the layer closes. Ending costs no points of a turn. The prompt "Hold: active spells" stands beside the row, not among the prompts, where the fight has no room; it is there while a spell is active.
+- **The mouse**: a click on a place opens the layer with that spell in the focus; a click on a prompt there does what its hold does.
+- **The picture** of a spell may be round or square, as `PP.spellPicture` says for all scenes: the place has the same size, and its frame, the focus and the hold take the form.
+- **The example** in `play` lets the time run: every spell takes its cost at the end of its period and ends when the fatigue does not reach. In the fight of the prototype no time passes, so nothing is paid there.
+
+What the game has for it: `MaintainBarRules` (the five places of the original's bar, `OpenSlots`, a full bar refuses the spell) with `AreaMaintainBar` and `ViewerMaintainBar`; `StopMaintainedSpell` for ending one, as a click on the original's bar does; `SpellCostRules.MaintainCost` for cost and period, twice the cost for a dwarf and twice the period in the mastered college. New there would be the sum of a minute, the time the fatigue lasts, ending all at once, the layer and the hold of the cross.
 
 ### Round 9: the character ([#7117](https://github.com/Simarglok/arcanum-steamwoven/issues/7117))
 
