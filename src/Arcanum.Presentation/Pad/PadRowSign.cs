@@ -46,5 +46,5 @@ public static class PadRowSign
     internal static PadMark Lettered(string two, PadBox box, double size, PadColour ink) => new(PadMarkKind.Text, new(box.X, box.CentreY - size / 2, box.Width, size), ink, size, two) { Lettered = true };
 
     /// <summary>What lies on the element in focus takes its ink there.</summary>
-    internal static PadElement InFocus(PadElement element, PadKit? kit) => element.Text.Length == 0 && element.Detail.Length == 0 ? element : element with { Ink = kit is null ? PadPicture.Dark : null, ValueInk = null, Role = kit is null ? null : "line.focus" };
+    internal static PadElement InFocus(PadElement element, PadKit? kit) => element.Text.Length == 0 && element.Detail.Length == 0 ? element : element with { Ink = kit?.Ink("focus") ?? PadPicture.Dark, ValueInk = null, Role = null };
 }
