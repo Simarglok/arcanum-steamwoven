@@ -25,7 +25,8 @@ public sealed class PadPlate
     /// <summary>The place of a plate of this size.</summary>
     /// <param name="keep">What the plate must not cover besides the target, the most important first.</param>
     /// <param name="free">The part of the screen where it may stand.</param>
-    public PadBox Place(double width, double height, PadBox target, IReadOnlyList<PadBox> keep, PadBox free)
+    /// <param name="shadow">What lies on the ground at its foot: under the target the plate stands under that too.</param>
+    public PadBox Place(double width, double height, PadBox target, IReadOnlyList<PadBox> keep, PadBox free, PadBox? shadow = null)
     {
         ArgumentNullException.ThrowIfNull(keep);
         if (_side is { } stands && At(stands) is var same && Fits(same, stands, 0)) return same;
@@ -54,7 +55,7 @@ public sealed class PadPlate
             {
                 PadPlateSide.Above => new(across, target.Y - Gap - height, width, height),
                 PadPlateSide.Over => Over(new(across, target.Y - Gap - height, width, height)),
-                PadPlateSide.Below => new(across, target.Bottom + Gap, width, height),
+                PadPlateSide.Below => new(across, Math.Max(target.Bottom, shadow?.Bottom ?? target.Bottom) + Gap, width, height),
                 PadPlateSide.Right => new(target.Right + Gap, beside, width, height),
                 _ => new(target.X - Gap - width, beside, width, height),
             };

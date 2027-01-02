@@ -36,7 +36,8 @@ public sealed class PadTargetPlate
         ArgumentNullException.ThrowIfNull(measure);
         var chosen = (look ?? PadLook.Usual).Text;
         if (_placed != (target.Key, chosen)) { Forget(); _placed = (target.Key, chosen); }
-        PadBox[] kept = target.Shadow is { } shadow ? [.. keep, .. HudPlaces, shadow] : [.. keep, .. HudPlaces];
+        // What lies there comes before a place that is only kept for the HUD; what the HUD shows now is in the list already.
+        PadBox[] kept = target.Shadow is { } shadow ? [.. keep, shadow, .. HudPlaces] : [.. keep, .. HudPlaces];
         // Larger, it gets smaller as far as it must to stand free, at most to the usual size; the text goes with its box.
         for (_larger = Math.Min(_larger, chosen); ; _larger = Math.Max(1, _larger - .125))
         {
@@ -67,7 +68,7 @@ public sealed class PadTargetPlate
             Blade = side;
             // Beside the texts a picture has a place of its own.
             var aside = picture is null ? 0 : PictureWidth * larger + Gap;
-            if (side == PadBladeSide.InPlate) box = _plate.Place(wide + aside, Math.Max(high, picture is null ? 0 : PictureHeight * larger), target.Body, kept, free);
+            if (side == PadBladeSide.InPlate) box = _plate.Place(wide + aside, Math.Max(high, picture is null ? 0 : PictureHeight * larger), target.Body, kept, free, target.Shadow);
             if (picture is not null) elements.Add(new("picture", PadElementKind.Thing, new(Math.Round(box.X), Math.Round(box.Y), PictureWidth * larger, PictureHeight * larger)) { Picture = picture, TakesFocus = false });
             var middle = box.CentreX + aside / 2;
             var x = Math.Round(middle - head / 2);

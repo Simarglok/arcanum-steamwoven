@@ -124,9 +124,9 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         if (!plays) { Target = null; return; }
         if (See() is not { } hero) return;
         if (turn && !_pad.Turn.Acts) { (Target, Near, _thing, _list, _turnListedAt) = (null, null, null, [], double.NegativeInfinity); return; }
-        // The whole view takes longer to read, and in the hero's turn nobody else moves.
+        // The whole view takes longer to read, and in the hero's turn nobody else moves. That the target fell is seen in the same frame.
         if (!turn) _list = WithFar(_near.Read(this));
-        else if (Math.Abs(now - _turnListedAt) >= AskAgain) (_list, _turnListedAt) = (_near.Read(this, new(PadNearAsk.WholeView, AreaPickSparing.Spared(client.Pick, altHeld: true), _ => true)), now);
+        else if (Math.Abs(now - _turnListedAt) >= AskAgain || _thing is { Kind: PadNearKind.Person } last && (client.Pick.Target(last.Key)?.Dead == true) != last.Dead) (_list, _turnListedAt) = (_near.Read(this, new(PadNearAsk.WholeView, AreaPickSparing.Spared(client.Pick, altHeld: true), _ => true)), now);
         var motion = holds || !chooses || turn ? PadHeroMotion.Sent : client.HeroMotion;
         _target.Update(_list, hero, (NeighborDirection)client.HeroFacing, motion, Covered, seconds);
         if (_pad.Names is { } names)

@@ -233,6 +233,9 @@ public sealed class PadFightTargetsTests
         var shadow = new PadBox(Body.X - 90, Body.Bottom - 60, 110, 90);
         Assert.IsTrue(Plate(new(), Target, around).Any(element => PadPlate.Meet(element.Box, shadow)), "without it the plate would stand there");
         Assert.IsTrue(Plate(new(), Target with { Shadow = shadow }, around).All(element => !PadPlate.Meet(element.Box, shadow) && !PadPlate.Meet(element.Box, Body)));
+        // Where only the ground below is free it stands under the shadow.
+        PadBox[] sides = [new(0, 0, 1920, Body.Y), new(0, Body.Y, Body.X, Body.Height), new(Body.Right, Body.Y, 1000, Body.Height)];
+        Assert.IsTrue(Plate(new(), Target with { Shadow = shadow }, sides).All(element => element.Box.Y >= shadow.Bottom && sides.All(other => !PadPlate.Meet(element.Box, other))));
     }
 
     [TestMethod]
