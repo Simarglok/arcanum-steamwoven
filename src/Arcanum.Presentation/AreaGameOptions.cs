@@ -128,7 +128,7 @@ public static class AreaOptionTable
         new(AreaOption.PadText, AreaOptionsPage.Gamepad, 0, AreaOptionKind.List, 2, 2, PadTexts, "pad text", (int)PadTextSize.Normal, null, Project: true),
         new(AreaOption.PadMargin, AreaOptionsPage.Gamepad, 1, AreaOptionKind.List, 1, 1, PadMargins, "pad margin", (int)Arcanum.Input.PadMargin.Screen, null, Project: true),
         new(AreaOption.EmptySlots, AreaOptionsPage.Gamepad, 5, AreaOptionKind.List, 2, 2, EmptySlotsShown, "empty slots", (int)PadEmptySlots.Briefly, null, Project: true),
-        new(AreaOption.StickWay, AreaOptionsPage.Gamepad, 6, AreaOptionKind.List, 1, 1, StickWays, "stick way", 0, null, Project: true),
+        new(AreaOption.StickWay, AreaOptionsPage.Gamepad, 6, AreaOptionKind.List, 3, 3, StickWays, "stick way", 0, null, Project: true),
         // The last of the eight places.
         new(AreaOption.PadTheme, AreaOptionsPage.Gamepad, 7, AreaOptionKind.List, 2, 2, PadThemesOffered, "pad theme", (int)Arcanum.Input.PadTheme.Wood, null, Project: true),
     });
@@ -179,7 +179,7 @@ public sealed record AreaGameOptions(int Difficulty, int CombatMode, bool AutoAt
         AreaOption.EmptySlots => (int)Schemes.Preferences.EmptySlots,
         AreaOption.PadText => (int)Schemes.Preferences.TextSize,
         AreaOption.PadMargin => (int)Schemes.Preferences.Margin,
-        AreaOption.StickWay => Schemes.Preferences.AnyAngle ? 1 : 0,
+        AreaOption.StickWay => (Schemes.Preferences.AnyAngle ? 1 : 0) + (Schemes.Preferences.Glides ? 2 : 0),
         AreaOption.PadTheme => (int)Schemes.Preferences.Theme,
         AreaOption.Floats => Floats,
         AreaOption.FloatSpeed => FloatSpeed,
@@ -432,7 +432,7 @@ public sealed class AreaOptionsTexts
         [AreaOptionTable.EmptySlotsShown] = ["Briefly", "Always", "Never"],
         [AreaOptionTable.PadTexts] = ["100 %", "125 %", "150 %"],
         [AreaOptionTable.PadMargins] = ["Screen", "Television"],
-        [AreaOptionTable.StickWays] = ["8 directions", "Any angle"],
+        [AreaOptionTable.StickWays] = ["8 directions", "Any angle", "8 dir., gliding", "Any, gliding"],
         [AreaOptionTable.PadThemesOffered] = ["Brass and Wood", "Dark Glass", AutoWood],
     };
     private readonly Func<string, int, string?> _original;

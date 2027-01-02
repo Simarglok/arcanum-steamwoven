@@ -27,7 +27,7 @@ public sealed class StickCourse
     private bool _aims, _straight;
     private bool _shut;
     private int _forced;
-    private double _off;
+    private double _off, _lane;
     private CellCoord? _at;
 
     /// <summary>The direction he faces on this course, whatever the single step: the nearer of the two. Null without a course, and where he goes another way than the line for long.</summary>
@@ -36,8 +36,28 @@ public sealed class StickCourse
     /// <summary>The stick points at one of the eight directions itself.</summary>
     public bool Straight => _straight;
 
+    /// <summary>Where his body stands off the middle of the cell he is on or enters, in points of the screen, when it is drawn off it (<see cref="HeroGlide"/>): a new line begins there. Null: it is not, and a line begins in the middle.</summary>
+    public GamepadLab.Core.Vec2? Body { get; set; }
+
+    /// <summary>Where the line goes on the screen, one long; null where he goes another way than the line for long.</summary>
+    public GamepadLab.Core.Vec2? Way => Facing is null ? null : new(Drawn.X, Drawn.Y);
+
+    // Where he goes straight the stick may point some degrees beside it: his steps do not make up for that, so the drawn line goes along them.
+    private (double X, double Y) Drawn { get { if (!_straight) return _aim; var (x, y) = OnScreen(_main); var length = Math.Sqrt(x * x + y * y); return (x / length, y / length); } }
+    private double Begins((double X, double Y) way) => Body is { } body ? Math.Clamp(-Cross(way, (body.X, body.Y)), -Widest, Widest) : 0;
+
+    /// <summary>The way from <paramref name="at"/>, a place in points of the screen, straight to the line; zero where he goes another way than the line for long.</summary>
+    public GamepadLab.Core.Vec2 ToLine(GamepadLab.Core.Vec2 at)
+    {
+        if (Facing is null || _at is not { } cell) return default;
+        var (x, y) = Shown(cell.X, cell.Y);
+        var (way, off) = _straight ? (Drawn, _lane) : (_aim, _off);
+        var across = off + Cross(way, (at.X - x, at.Y - y));
+        return new(across * way.Y, -across * way.X);
+    }
+
     /// <summary>The stick rests or something else moves him: the next push begins a new line.</summary>
-    public void Forget() { _aims = _straight = _shut = false; _forced = 0; _off = 0; _at = null; }
+    public void Forget() { _aims = _straight = _shut = false; _forced = 0; _off = _lane = 0; _at = null; }
 
     /// <summary>The stick points to (<paramref name="x"/>, <paramref name="y"/>) on the screen, y downward; not zero. The answer is the nearer of the two directions beside it, which he faces.</summary>
     public NeighborDirection Aim(double x, double y)
@@ -53,8 +73,11 @@ public sealed class StickCourse
         var straight = Angle(near) <= (_straight && _main == near ? StraightTo : StraightFrom);
         if (!straight && _aims && _main == far && Angle(far) - Angle(near) <= 2 * FacingKeeps) (near, far) = (far, near);
         // Another pair of directions is another line. While he goes straight the way still counts, so a thumb that trembles at the edge of that band keeps its mean.
-        if (!_aims || !(near == _main && far == _other || near == _other && far == _main)) _off = 0;
+        var other = !_aims || !(near == _main && far == _other || near == _other && far == _main);
+        // A line he is drawn along begins where he is drawn.
+        var begins = other || Body is not null && straight != _straight;
         (_main, _other, _straight, _aims) = (near, far, straight, true);
+        if (begins) (_off, _lane) = (Begins(_aim), Begins(Drawn));
         return near;
     }
 
@@ -68,6 +91,7 @@ public sealed class StickCourse
             _forced = steps && _shut ? _forced + 1 : 0;
             _shut = false;
             _off = steps ? Math.Clamp(_off + Cross(_aim, Shown(x, y)), -Widest, Widest) : 0;
+            _lane = steps ? Math.Clamp(_lane + Cross(Drawn, Shown(x, y)), -Widest, Widest) : 0;
         }
         _at = cell;
     }

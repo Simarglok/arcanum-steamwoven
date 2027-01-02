@@ -505,9 +505,14 @@ public sealed class HeroAdapter : IHeroActions, IAreaHeroRunsViewer
     /// </summary>
     public void PaceStep()
     {
+        if (!InRound) StepPaced(_live.Repace(_live.StepGait));
+    }
+
+    /// <summary>The table's walk waits for the end the step under way has now, which changed when <paramref name="paced"/>, or for that of the given step that has not begun.</summary>
+    public void StepPaced(bool paced)
+    {
         if (InRound || Grid is not { } grid || _live.RouteOf(grid) is not { } route || HeroTile is not { } tile) return;
         var gait = _live.StepGait;
-        var paced = _live.Repace(gait);
         var (end, at) = (grid.State.Segment?.EndTime ?? _live.Now, Chart(grid, tile));
         if (route is { Given: true, Target: { } next } && route.GivenStepPending(at, next))
         {

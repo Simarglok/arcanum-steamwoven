@@ -392,7 +392,7 @@ public partial class TerrainViewerApp
 
     // The lighting with the lights the creatures carry within reach, as a light-aware check reads it.
     private AreaLocalLighting WithCarriedLights(AreaLocalLighting local, TerrainRect reach) =>
-        _canvas?.AreaActorPlacementNow is { } placement && CarriedLightSource(HeroCarriedSize(), _readyArea?.Lighting, true, gameplay: true) is { } carried ? carried(placement, reach) ?? local : local;
+        _canvas?.AreaActorPlacementNow is { } placement && CarriedLightSource(HeroCarriedSize(), _readyArea?.Lighting, true, gameplay: true) is { } carried ? carried(_worldActor.WithoutGlide(placement), reach) ?? local : local;
 
     private protected ((ulong Frame, AreaLightingPlan Lighting, int Hour, long? X, long? Y) Key, Func<CellCoord, int> Levels)? _cellLights;
 
