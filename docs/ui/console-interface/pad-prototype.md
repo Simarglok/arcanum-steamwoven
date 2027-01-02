@@ -117,7 +117,7 @@ Not in the game today and only tried here: dividing a pile inside the bag, and e
 
 ### Round 8: a paper, what is used up, the body ([#7114](https://github.com/Simarglok/arcanum-steamwoven/issues/7114))
 
-The owner's remarks of 2027-01-02. In every variant of the scenes, not in the game yet.
+The owner's remarks of 2027-01-02. In every variant of the scenes. In the game: on the play screen and in the turn the paper on the ground, View held, the paper just received and [the active spells](../../input/controller-schemes.md#the-active-spells-arc-gpad-7119) ([#7119](https://github.com/Simarglok/arcanum-steamwoven/issues/7119)); the rest not yet.
 
 - **A held on a paper reads it**, wherever it lies: on the ground (`play`), among the names (`nearby`), in a chest, on a body or in a pocket (`search`). A let go takes it. It is taken by the rules of the game first; when that is refused nothing opens and the reason is told. B closes the sheet and leads back to where the paper was, with the state and the focus of that page (`run.read(thing, say)` and `run.resume`). In the bag A reads at the press, as today. In trade nothing is read.
 - **More is on View held**, on everything in the focus and in all these scenes. On the play screen X, Y, RB and RT are slots, LT, LB and both pressed sticks have their work, and a held B would drop the target first; View held is the only hold that is free in all of them. So View opens the bag, or closes it, when it is let go, as long as something is in the focus. X stays More in the lists, and A held stays More on the play screen for what is no paper.
@@ -141,7 +141,7 @@ The looks of the same day, after the owner had chosen ([words](https://github.co
 
 #### The active spells
 
-Owner, 2027-01-02: the places for spells that are kept up have to be seen in play, at least those that are open and those in use, for they cost fatigue all the time; one must reach them fast, to read and to end them. In `play` and in the fight, from the same code; not in the game yet, whose HUD writes "Kept up: ..." at the right above.
+Owner, 2027-01-02: the places for spells that are kept up have to be seen in play, at least those that are open and those in use, for they cost fatigue all the time; one must reach them fast, to read and to end them. In `play` and in the fight, from the same code; in the game since [#7119](https://github.com/Simarglok/arcanum-steamwoven/issues/7119).
 
 - **The row** stands right above Health and Fatigue and is as wide as they are. It has as many places as the hero's intelligence opens, one for each 4 and five at most; closed ones stand only on the tab Spells. A used one shows the picture of its spell with its rank, an open one is a hollow. What all cost in a minute stands beside the number of the fatigue, in the fight inside its plate, as the points stand beside it there. Gold and the companions stand higher by the row.
 - **No noise.** Open places follow the option Empty Slots: Briefly (3 s and half a second of fading, as the game's slots: after the play screen comes back and after a spell ended), Always, Never. A used place is always seen, and the open ones come back with the layer. Who knows no spell that can be kept up has no row. The ten slots of the prototype do not follow the option.

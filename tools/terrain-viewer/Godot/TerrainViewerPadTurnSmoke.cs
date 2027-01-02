@@ -192,7 +192,7 @@ public partial class ViewerToolsApp
                 ResetAreaRoofs(); PublishWorldSelection(); _camera!.ResetWorld(WorldAnchor, WorldViewport, 1);
                 await Go(4);
                 // A spell he keeps up goes with him into the fight; the cast takes no points here.
-                if (Round() is null) await PadActiveCastAsync(look, PadTurnRequire, Go);
+                if (Round() is null) await PadActiveCastAsync(look, PadTurnRequire, Go, () => Go(1));
                 // Under the Steamwoven rules a foe in sight may have begun the round himself.
                 if (Round() is null)
                 {
@@ -206,7 +206,7 @@ public partial class ViewerToolsApp
                 {
                     await Go(10); await Picture(look.Replace(' ', '-').ToLowerInvariant() + "-0-active");
                     var unspent = Round()!.ActionPoints;
-                    await PadActiveAsync(look, PadTurnRequire, Go, Button, all: false);
+                    await PadActiveAsync(look, PadTurnRequire, Go, () => Go(1), Button, all: false);
                     PadTurnRequire(Mine() && Round()!.ActionPoints == unspent, $"{look}: to end a spell takes no points: {State()}");
                     done.Add(look + " active spells");
                 }

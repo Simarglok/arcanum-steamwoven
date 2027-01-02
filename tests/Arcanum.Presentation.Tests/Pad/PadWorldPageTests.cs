@@ -180,6 +180,8 @@ public sealed class PadWorldPageTests
             pad.Hold(ControllerButtons.Menu, .6);
             Assert.AreEqual(("read A letter from Mr. Pettibone", 3), (port.Done[^1], port.Done.Count));
             Assert.IsFalse(port.Page.Elements().Any(element => element.Id.StartsWith("given", StringComparison.Ordinal)));
+            (port.Given, port.KeepInView) = (string.Empty, []);
+            Assert.AreEqual("You received a paper|Hold: read", string.Join('|', port.Page.Elements().Where(element => element.Id.StartsWith("given ", StringComparison.Ordinal)).Select(element => element.Text)), "a paper without a name");
             port.Given = "A letter";
             port.KeepInView = [new(0, 0, 1920, 1080)];
             Assert.IsFalse(port.Page.Elements().Any(element => element.Id.StartsWith("given", StringComparison.Ordinal)), "without a free place it is not shown");

@@ -155,6 +155,7 @@ public sealed class PadActiveSpellsTests
         var low = Two with { Lasts = 21, Pulse = .4 };
         Assert.IsTrue(Of(low, "active 7") is { Marked: true, Strength: .4 } && Of(low, "active cost") is { Strength: .4 } cost && cost.Ink == PadActiveRow.Warns);
         Assert.IsFalse(Hud(PadHudTests.Calm with { Active = low }, PadLook.Usual).Any(element => element.Id == "active lasts"), "the pulse tells it");
+        Assert.AreEqual((.4, 1d, 1d), (Of(low, "active cost").Strength, Of(low, "active cost plate").Strength, Of(low, "fatigue").Strength), "the number pulses, its plate stands");
         Assert.AreEqual(("fatigue for 20 s", 1d), (Of(low with { Pulse = null }, "active lasts").Text, Of(low with { Pulse = null }, "active 7").Strength), "without motion words tell it");
     }
 
@@ -193,6 +194,7 @@ public sealed class PadActiveSpellsTests
             port.Active = Two with { Spells = [Spell(7)], AMinute = 12, Lasts = null };
             Assert.AreEqual("Costs: 2 fatigue each 10 s; Your fatigue lasts: more than 10 min", Lines());
             Assert.IsTrue(page.Elements().Single(element => element.Id == "active text") is { Kind: PadElementKind.Reading });
+            Assert.IsFalse(PadPicture.DrawHud(pad.Stack.Elements(page), Measure, look: look).Any(mark => mark.Text.EndsWith('\u2026')), $"{look}: its text is not cut");
             Assert.IsEmpty(PadLayerCheck.Faults(page));
         });
     }

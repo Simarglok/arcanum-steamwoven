@@ -29,7 +29,7 @@ public partial class ViewerToolsApp
     {
         var (session, canvas) = (_areaSession!, _pad.Hud.Canvas!);
         string[] Shown() => [.. canvas.Marks.Where(mark => mark.Kind == PadMarkKind.Picture).Select(mark => mark.Text)];
-        string Of(int slot) => _pad.Hud.Elements.Single(element => element.Id == $"slot {slot} sign").Picture ?? "none";
+        string Of(int slot) => _pad.Hud.Elements.SingleOrDefault(element => element.Id == $"slot {slot} picture")?.Picture ?? string.Empty;
         var (bar, entries) = (Shown(), session.QueryHotkeys().Entries);
         require(bar.SequenceEqual([Of(1), Of(2), Of(3)]) && Of(4).Length == 0 && canvas.Things.Shown.Count == 3, $"{look}: three pictures for three filled slots: {string.Join(", ", bar)}, {canvas.Things.Shown.Count} drawn");
         require(canvas.Picture(Of(1)) == HotkeyIcon(entries[0])?[0] && canvas.Picture(Of(3)) == HotkeyIcon(entries[2])?[0], $"{look}: the spell and the skill have the icons of the original's bar");

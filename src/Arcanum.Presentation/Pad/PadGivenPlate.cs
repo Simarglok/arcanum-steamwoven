@@ -15,7 +15,7 @@ public sealed class PadGivenPlate
 
     public void Forget() => _at = null;
 
-    /// <param name="name">What was given; null: nothing.</param>
+    /// <param name="name">What was given; empty: it has no name; null: nothing.</param>
     /// <param name="keep">What it does not cover.</param>
     public IReadOnlyList<PadElement> Elements(string? name, IReadOnlyList<PadBox> keep, GlyphFamily family, PadMeasure measure, PadLook look)
     {
@@ -25,7 +25,7 @@ public sealed class PadGivenPlate
         if (name is null) { _at = null; return []; }
         var line = PadPicture.LinePitch * look.Text;
         var width = Math.Ceiling(Math.Max(Math.Max(measure(name, Name, true), measure(Words, Text, false)) + 2 * Side + 2, PadPicture.PlateWidth(Reads, Text, ControllerButtons.Menu, family, measure)));
-        var (words, title) = (Math.Ceiling(Text * line), Math.Ceiling(Name * line));
+        var (words, title) = (Math.Ceiling(Text * line), name.Length == 0 ? 0 : Math.Ceiling(Name * line));
         var high = 8 + words + title + SignHigh;
         bool Free(double x, double y, double space) => x >= Left && x + width <= Right && y >= Top && y + high <= Bottom - look.Raise
             && !keep.Any(other => other.X < x + width + space && other.Right > x - space && other.Y < y + high + space && other.Bottom > y - space);
@@ -41,7 +41,7 @@ public sealed class PadGivenPlate
         var (_, left, top) = _at!.Value;
         return [new("given", PadElementKind.Panel, new(left, top, width, high)) { Role = "plate", Tap = new(Action: PadWorldPage.ReadGiven) },
             new("given words", PadElementKind.Label, new(left + Side, top + 8, width - 2 * Side, words), Words, Text) { Ink = PadPicture.Dim },
-            new("given name", PadElementKind.Label, new(left + Side, top + 8 + words, width - 2 * Side, title), name, Name) { Role = "heading" },
+            .. name.Length == 0 ? Array.Empty<PadElement>() : [new("given name", PadElementKind.Label, new(left + Side, top + 8 + words, width - 2 * Side, title), name, Name) { Role = "heading" }],
             new("given read", PadElementKind.Label, new(left + Side - 2, top + high - SignHigh, width - 2 * Side, SignHigh), Reads, Text) { Button = ControllerButtons.Menu, OnPlate = true, Tap = new(Action: PadWorldPage.ReadGiven) }];
     }
 }

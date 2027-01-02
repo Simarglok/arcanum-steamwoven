@@ -186,7 +186,7 @@ public sealed class PadActiveSpellsPage(IPadActiveSpellsPort port, Func<IPadLaye
         if (active.AMinute > 0) lines.Add(("Your fatigue lasts", active.Lasts is { } lasts ? PadActiveSpells.TimeOf(lasts) : $"more than {SessionSpellCaster.UpkeepLooksAhead.TotalMinutes:0} min", active.Low));
         if (spell.Ending) lines.Add(("It is ending", string.Empty, false));
         var title = Math.Max(Picture, PadPicture.TextHeight(spell.Name, wide - 2 * Side - Picture - 16, Name, true, port.Measure) * larger + 2 * PadPicture.Margin);
-        var words = text is null ? 0 : (PadPicture.TextHeight(text, wide - 2 * Side, Read, false, port.Measure) + 8) * larger;
+        var words = text is null ? 0 : (PadPicture.TextHeight(text, wide - 2 * Side, Read, false, port.Measure) + 2 * PadPicture.Margin + 2) * larger;
         var high = Above + title + 8 + words + lines.Count * pitch + Below;
         var y = values.Y - PadActiveRow.Over - high;
         yield return new("active plate", PadElementKind.Panel, new(x, y, wide, high)) { Role = "plate" };

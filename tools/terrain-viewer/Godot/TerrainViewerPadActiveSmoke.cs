@@ -15,7 +15,7 @@ public partial class ViewerToolsApp
 {
     private PadElement[] PadActiveRowShown() => [.. _pad.Hud.Elements.Where(element => element.Id.StartsWith("active", StringComparison.Ordinal))];
 
-    private string PadActiveState() => $"screen {_pad.Layers.Top.Layer.Id}, kept {_areaSession!.QueryMaintainBar().Slots.Count(slot => slot.State != MaintainSlotState.Empty)}, fatigue {_areaSession.QueryHeroLife()?.Status.Fatigue}, "
+    private string PadActiveState() => $"screen {_pad.Layers.Top.Layer.Id}, focus {_pad.Layers.Focus}, pause {PadPauseHeld}, kept {_areaSession!.QueryMaintainBar().Slots.Count(slot => slot.State != MaintainSlotState.Empty)}, fatigue {_areaSession.QueryHeroLife()?.Status.Fatigue}, "
         + $"row {string.Join(", ", PadActiveRowShown().Select(element => $"{element.Id} '{element.Text}'"))}, {_spellNotice}, {_pad.Layers.Notice?.Invoke()}";
 
     private void PadActiveEndAll()
@@ -25,8 +25,8 @@ public partial class ViewerToolsApp
             if (session.QueryMaintainBar().SlotOf(kept.Run) is { } place) SpellCasterNow()!.StopMaintainedSpell(place);
     }
 
-    // A spell of the hero that is cast at the press and then kept up for fatigue.
-    private async Task<int> PadActiveCastAsync(string look, Action<bool, string> require, Func<int, Task> frames)
+    // A spell of the hero that is cast at the press and then kept up for fatigue. A step is a frame in which the game's own time goes on, by the clock of the stage.
+    private async Task<int> PadActiveCastAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<Task> step)
     {
         var session = _areaSession!;
         var caster = SpellCasterNow()!;
@@ -37,7 +37,7 @@ public partial class ViewerToolsApp
         session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
         PressPaneSpell(spell);
         bool Kept() => session.QueryMaintainBar().Slots.Any(slot => slot.State == MaintainSlotState.Shown);
-        for (long until = 0; (HeroCast.Playing is not null || !Kept()) && SmokeWaiting(ref until);) { AreaSmokeFrame(); await frames(1); }
+        for (long until = 0; (HeroCast.Playing is not null || !Kept()) && SmokeWaiting(ref until);) await step();
         require(Kept(), $"{look}: the spell {spell} is kept up: {PadActiveState()}");
         // The cost is asked about every half second.
         await frames(40);
@@ -48,7 +48,7 @@ public partial class ViewerToolsApp
     /// The row of the spells that are kept up, on the page that is open, in the world or in the hero's turn: the picture in its place over the health, the cost a minute beside the fatigue, the D-pad held down that leads there, A held that ends
     /// one and X held that ends all. The hero keeps up one spell (<see cref="PadActiveCastAsync"/>) and has none when it returns.
     /// </summary>
-    private async Task PadActiveAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, bool, Task> button, bool all)
+    private async Task PadActiveAsync(string look, Action<bool, string> require, Func<int, Task> frames, Func<Task> step, Func<JoyButton, bool, Task> button, bool all)
     {
         var (session, page) = (_areaSession!, _pad.Layers.Top);
         async Task Hold(JoyButton what) { await button(what, true); await frames(60); await button(what, false); await frames(2); }
@@ -57,11 +57,12 @@ public partial class ViewerToolsApp
         var row = PadActiveRowShown();
         require(row.Any(element => element.Id == $"active {run}" && element.Picture is { Length: > 0 }), $"{look}: the spell stands over the health: {PadActiveState()}");
         require(row.Any(element => element.Id == "active cost" && element.Text.StartsWith('\u2212')), $"{look}: with what it takes a minute: {PadActiveState()}");
-        require(row.Count(element => element.Id == $"active {run}" || element.Id.StartsWith("active hollow", StringComparison.Ordinal)) == places, $"{look}: {places} places: {PadActiveState()}");
+        var seen = row.Count(element => element.Id == $"active {run}" || element.Id.StartsWith("active hollow", StringComparison.Ordinal));
+        require(_pad.Controllers.Settings.Preferences.EmptySlots == PadEmptySlots.Always ? seen == places : seen <= places, $"{look}: {places} places: {PadActiveState()}");
         require(row.All(mine => _pad.Hud.Elements.Except(row).Where(other => other.Role != "plate" && other.Kind != PadElementKind.Panel).All(other => mine.Id == "active cost" || !PadSlotsMeet(mine.Box, other.Box))), $"{look}: and covers nothing: {PadActiveState()}");
 
         await Hold(JoyButton.DpadDown);
-        require(_pad.Layers.Top is PadActiveSpellsPage && _pad.Layers.Focus == $"active {run}" && !_worldGate.IsOpen, $"{look}: the D-pad held down leads to it and the world stands: {PadActiveState()}");
+        require(_pad.Layers.Top is PadActiveSpellsPage && _pad.Layers.Focus == $"active {run}" && (PadPauseHeld || session.QueryCombatRound() is not null), $"{look}: the D-pad held down leads to it and the world stands: {PadActiveState()}");
         var told = _pad.Layers.Top.Elements();
         require(told.Any(element => element.Id == "active name" && element.Text.Length > 0) && told.Any(element => element.Id == "active line 1"), $"{look}: the plate tells of it: {PadActiveState()}");
         await button(JoyButton.B, true); await button(JoyButton.B, false); await frames(4);
@@ -69,7 +70,7 @@ public partial class ViewerToolsApp
         await Hold(JoyButton.DpadDown);
         await Hold(all ? JoyButton.X : JoyButton.A);
         // The run ends with its own effect.
-        for (long until = 0; session.QueryMaintainBar().SlotOf(run) is not null && SmokeWaiting(ref until);) { AreaSmokeFrame(); await frames(1); }
+        for (long until = 0; session.QueryMaintainBar().SlotOf(run) is not null && SmokeWaiting(ref until);) await step();
         await frames(4);
         require(session.QueryMaintainBar().SlotOf(run) is null && _pad.Layers.Top == page, $"{look}: {(all ? "X" : "A")} held ends it, and the last one closes the layer: {PadActiveState()}");
     }
@@ -78,13 +79,14 @@ public partial class ViewerToolsApp
     private async Task PadActiveWorldAsync(string look, PadPreferences usual, Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, bool, Task> button)
     {
         var session = _areaSession!;
-        await PadActiveCastAsync(look, require, frames);
-        require(PadActiveRowShown().All(element => element.Id != "active lasts"), $"{look}: a rested hero is not warned: {PadActiveState()}");
+        async Task Step() { AreaSmokeFrame(); await frames(1); }
+        await PadActiveCastAsync(look, require, frames, Step);
+        require(!PadActiveRowShown().Any(element => element.Marked), $"{look}: a rested hero is not warned: {PadActiveState()}");
         session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { Fatigue = session.QueryHeroLife()!.Status.Fatigue - 1 }); await frames(40);
-        require((SpellCasterNow()!.ForecastUpkeep().Lasts is < 30) == PadActiveRowShown().Any(element => element.Id == "active lasts"), $"{look}: the warning stands by the forecast {SpellCasterNow()!.ForecastUpkeep().Lasts}: {PadActiveState()}");
+        require(SpellCasterNow()!.ForecastUpkeep().Lasts is < 30 && PadActiveRowShown().Any(element => element is { Role: "spell", Marked: true }), $"{look}: the warning stands by the forecast {SpellCasterNow()!.ForecastUpkeep().Lasts}: {PadActiveState()}");
         session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 }); await frames(40);
         PadEmptySlotsChoose(usual); await frames(4);
-        await PadActiveAsync(look, require, frames, button, all: _gameSettings.HdInterface);
+        await PadActiveAsync(look, require, frames, Step, button, all: _gameSettings.HdInterface);
 
         bool Hollow() => PadActiveRowShown().Any(element => element.Id.StartsWith("active hollow", StringComparison.Ordinal));
         require(Hollow() == PadActiveKnows(), $"{look}: Always shows the places to a hero who knows such a spell: {PadActiveState()}");
@@ -101,6 +103,35 @@ public partial class ViewerToolsApp
         await button(JoyButton.B, true); await button(JoyButton.B, false); await frames(4);
         require(PadWorldShown() && !_pad.Layers.Top.Elements().Any(element => element.Id == "given"), $"{look}: and its plate is gone: {StackText()}");
         session.DestroyItem(session.Version, paper, new ItemCondition(20, 0, 0, false));
+    }
+
+    // The play screen for the pictures of ARC_PAD_SLOTS_CAPTURE: with two spells, as many as the places allow, the layer, the warning, a letter that was given, and the same with HD off.
+    private async Task PadActivePicturesAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, bool, Task> button, Func<string, Task> picture)
+    {
+        var (session, settings) = (_areaSession!, _gameSettings);
+        async Task Step() { AreaSmokeFrame(); await frames(1); }
+        var first = await PadActiveCastAsync("pictures", require, frames, Step);
+        // A second one beside it, when the hero's skill and the spell allow it.
+        foreach (var other in SpellRecordsNow()!.Where(r => r.Data.Number is < SpellRecord.CollegeSpells and var number && number != first && r.Areas.Length > 0 && SpellUiRules.CastsAtOnce(r.Areas[0].Targets) && SpellCasterNow()!.Record(number).MaintainPeriod > 0).Take(8))
+        {
+            if (session.QueryMaintainBar().Slots.Count(slot => slot.State == MaintainSlotState.Shown) >= Math.Min(2, session.QueryMaintainBarOpenSlots())) break;
+            session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
+            PressPaneSpell(other.Data.Number); await Step();
+            for (long until = 0; HeroCast.Playing is not null && SmokeWaiting(ref until);) await Step();
+            await frames(40);
+        }
+        await picture("active");
+        _gameSettings = settings with { HdInterface = false }; SyncInterfaceHd(); await frames(10); await picture("active-hd-off");
+        _gameSettings = settings; SyncInterfaceHd(); await frames(10);
+        await button(JoyButton.DpadDown, true); await frames(60); await button(JoyButton.DpadDown, false); await frames(10);
+        await picture("active-layer");
+        await button(JoyButton.B, true); await button(JoyButton.B, false);
+        session.ApplyDamage(session.Version, SessionLifeTarget.Hero, new LifeDamage { Fatigue = session.QueryHeroLife()!.Status.Fatigue - 1 }); await frames(40);
+        await picture("active-low");
+        session.Heal(session.Version, SessionLifeTarget.Hero, new LifeHeal { Full = true, Fatigue = 1000 });
+        var paper = await PadGiveWrittenAsync(WrittenSubtype.Note, require, frames); await frames(6);
+        await picture("given");
+        session.DestroyItem(session.Version, paper, new ItemCondition(20, 0, 0, false)); PadActiveEndAll(); await frames(10);
     }
 
     private bool PadActiveKnows() => _areaSession!.QueryHeroSpellBook() is { Ranks.IsDefault: false } book && Enumerable.Range(0, book.Ranks.Length)

@@ -27,7 +27,7 @@ public partial class ViewerToolsApp
     /// <summary>
     /// The native stage "pad-slots" (only when named, with a hero, on a whole map): the ten entries of the hotkey bar and the two last actions with a simulated pad, in both looks and both rule modes. A slot is pressed in
     /// the world, with LT held and after a tap; a spell opens its choice and the same button casts; a potion is used once; an empty slot says how it is filled; a slot that cannot act is grey with the reason; the option
-    /// takes the near ones away outside a fight. ARC_PAD_SLOTS_CAPTURE=PREFIX (with a window) saves the pictures of the sizes of the handhelds.
+    /// takes the near ones away outside a fight. ARC_PAD_SLOTS_CAPTURE=PREFIX (with a window) saves the pictures of the sizes of the handhelds, with ARC_PAD_SLOTS_PICTURES=active those of the play screen and the active spells alone.
     /// </summary>
     private async Task RunPadSlotsStageAsync()
     {
@@ -321,6 +321,8 @@ public partial class ViewerToolsApp
                     await HdScreenAsync(_gameBarPanel!, Frames, PadSlotsRequire, size, HdScreen.Full, true);
                     var name = $"{size.X}x{size.Y}";
                     clock += 60; await World(); await Picture(name + "-near");
+                    await PadActivePicturesAsync(PadSlotsRequire, Frames, Button, what => Picture($"{name}-{what}")); Settle(); Rest(); await World();
+                    if (System.Environment.GetEnvironmentVariable("ARC_PAD_SLOTS_PICTURES") == "active") { await Hold(); await Picture(name + "-held"); await Release(); await World(); continue; }
                     // A gain that lights the next lamp, a picture about every 0.3 seconds.
                     PadStripGlow(true); await Frames(2);
                     if (session.QueryHeroExperience()?.ToNextLevel is > 9 and var left) session.AwardHeroExperience(session.Version, left / 4);

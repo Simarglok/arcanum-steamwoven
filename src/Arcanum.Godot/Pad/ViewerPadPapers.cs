@@ -72,8 +72,8 @@ internal sealed class ViewerPadPapers(ViewerScene scene, IViewerPadChoicePort ga
         var (takes, reads) = (_takes, _reads);
         (_takes, _reads) = (false, false);
         if (reads && pad.Plays) Read(item);
-        // What he took himself, in the world or in a window, needs no word.
-        else if (!takes && given && pad.Plays) _given = (item, game.ItemAim.NameOf(item), null);
+        // What he took himself, in the world or in a window, needs no word. A label of ours for a thing without a name is none.
+        else if (!takes && given && pad.Plays) _given = (item, game.ItemAim.NameOf(item) is var name && name.StartsWith('[') ? string.Empty : name, null);
     }
 
     private static List<string> Papers(GameSessionOwner session) =>

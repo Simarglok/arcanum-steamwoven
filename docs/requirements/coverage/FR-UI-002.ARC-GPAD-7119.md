@@ -1,0 +1,3 @@
+# [FR-UI-002](FR-UI-002.md), ARC-GPAD-7119
+
+With the pad in hand the play screen and the hero's turn look and answer as scene Play of the prototype: the [active spells](../../input/controller-schemes.md#the-active-spells-arc-gpad-7119) over the health with their cost a minute, a warning under 30 seconds of fatigue and a layer that ends them, the slots as pictures, a paper taken and read by A held, More on View held, a paper just received read by Menu held, and the strip of experience without a holder. Nothing covers anything at 1920x1080 and 1280x800 with the text at 100, 125 and 150 %. Checked by `SpellUpkeepForecastTests`, `PadActiveSpellsTests`, `PadWorldPageTests`, `PadTurnPageTests` and `PadTextSizeTests`, and by the stages `pad-slots`, `pad-target` and `pad-turn`.

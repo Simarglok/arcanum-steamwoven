@@ -354,7 +354,13 @@ public static class PadHud
         void Cost(PadActiveSpells active)
         {
             var (ink, strength, cost) = (active.Low ? PadActiveRow.Warns : PadPicture.Dim, active.Low ? active.Pulse ?? 1 : 1, PadActiveSpells.CostOf(active.AMinute));
-            if (facts.Points is null && facts.Acting is null) { elements.Add(Label("active cost", cost, Beside(look), lowest, height: Vital + add) with { Ink = ink, Strength = strength, Centred = true }); return; }
+            if (facts.Points is null && facts.Acting is null) {
+                var plate = Label("active cost", cost, Beside(look), lowest, height: Vital + add) with { Ink = ink, Centred = true };
+                // The number pulses and its plate does not.
+                if (strength < 1) { elements.Add(plate with { Id = "active cost plate", Text = " " }); plate = plate with { OnPlate = true, Strength = strength }; }
+                elements.Add(plate);
+                return;
+            }
             var (from, to) = (Left + 24 + Math.Ceiling(measure("Fatigue", Text, true)), Left + VitalWidth - 24 - Math.Ceiling(measure($"{life.Fatigue} of {life.MaxFatigue}", Text, true)));
             if (measure(cost, Text, false) + 4 > to - from) cost = PadActiveSpells.CostOf(active.AMinute, brief: true);
             // Even at the smallest size the letters may have: the number alone.

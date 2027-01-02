@@ -309,7 +309,7 @@ public partial class ViewerToolsApp
             Require(Texts().Contains("Take, hold: Read") && Texts().Any(text => text.EndsWith(PadTargetPlate.TakeAndRead, StringComparison.Ordinal)), "the prompt and the plate tell of both: " + string.Join(" | ", Texts()));
             if (!string.IsNullOrEmpty(capture)) { await Frames(20); await Picture("paper"); }
             await Send(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = true, Device = pad }); await Frames(40); await Send(new InputEventJoypadButton { ButtonIndex = JoyButton.A, Pressed = false, Device = pad });
-            for (var i = 0; i < 400 && !ReadingOpen; i++) { AreaSmokeFrame(); await Frames(1); }
+            for (long until = 0; !ReadingOpen && SmokeWaiting(ref until);) { AreaSmokeFrame(); await Frames(1); }
             Require(ReadingOpen && !session.QueryPlacedItems().Any(placed => placed.Entity == letter), "A held took the letter and reads it: " + _inventoryStatus);
             await Press(JoyButton.B); await Frames(4);
             Require(!ReadingOpen && _pad.Layers.Top is PadWorldPage && !_pad.Layers.Top.Elements().Any(element => element.Id == "given"), "after it comes the world, without a plate for what he took himself: " + _pad.Layers.Top.Layer.Id);
