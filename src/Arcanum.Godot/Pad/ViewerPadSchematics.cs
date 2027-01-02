@@ -27,8 +27,8 @@ internal interface IViewerPadSchematicsHost
 }
 
 /// <summary>The schematics for the pad: of the hero and of an NPC, or of the draft in the editor of a new character. The sheets are read again only when the session, the data or the builder changed, as the window does it.</summary>
-/// <param name="draft">The draft of the new character; null for the game itself.</param>
-internal sealed class ViewerPadSchematics(IViewerPadSchematicsHost client, Func<GameSessionOwner?>? draft = null) : IPadSchematicsPort
+/// <param name="editor">The editor of the new character; null for the game itself.</param>
+internal sealed class ViewerPadSchematics(IViewerPadSchematicsHost client, ViewerPadCharacter? editor = null) : IPadSchematicsPort
 {
     private object? _read;
     private AreaSchematicsBook? _book;
@@ -37,14 +37,13 @@ internal sealed class ViewerPadSchematics(IViewerPadSchematicsHost client, Func<
     {
         get
         {
-            var (made, now) = (draft?.Invoke(), draft is null ? client.Schematics : null);
-            object? stamp = made is not null ? (ObjectMark.Of(made), made.Version.Revision, client.SchematicData) : now;
-            if (!Equals(_read, stamp)) (_read, _book) = (stamp, made is not null ? client.ReadSchematics(made) : now is null ? null : client.ReadSchematics());
+            object? stamp = editor is null ? client.Schematics : editor.DraftStamp is { } made ? (made, client.SchematicData) : null;
+            if (!Equals(_read, stamp)) (_read, _book) = (stamp, stamp is null ? null : editor is null ? client.ReadSchematics() : editor.DraftSchematics(client));
             return _book;
         }
     }
 
-    public bool Builds => draft is null && client.Schematics is { } open && (open.Window || open.Npc is null);
+    public bool Builds => editor is null && client.Schematics is { } open && (open.Window || open.Npc is null);
     /// <summary>The NPC who builds in the game's window.</summary>
     public string? NpcBuilder => client.Schematics is { Window: true, Npc: { } npc } ? client.NpcName(npc) : null;
     public string NameOf(AreaSchematicSlot slot) => client.ItemName(slot.Description);

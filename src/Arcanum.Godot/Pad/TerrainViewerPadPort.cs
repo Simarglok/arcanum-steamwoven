@@ -125,7 +125,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     string? IViewerPadSchematicsHost.Assemble(AreaSchematicsView sheet) => AssembleSheet(sheet);
 
     void IViewerPadPagesHost.PressButton(AreaBarButton button) => RunBarButton(button, new([], button, false));
-    void IViewerPadSheetHost.KeepSheetPoints() { if (PadSheetSession is { } session && _sheetNpc is null) { session.CloseHeroEditor(); session.OpenHeroEditor(); _sheetStamp = null; SyncAreaSheet(); } }
+    void IViewerPadSheetHost.KeepSheetPoints() => KeepSheetPoints();
     string? IViewerPadPagesHost.BarNotice => _gameBarNotice;
     bool IViewerPadPagesHost.WindowOpen(InterfaceMode mode) => WindowOpen(mode);
     bool IViewerPadPagesHost.FateOpen => FateOpen;

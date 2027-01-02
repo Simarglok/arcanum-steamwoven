@@ -114,6 +114,9 @@ public partial class TerrainViewerApp
         QuarantineWorld(); RefreshReadyStatus();
     }
 
+    /// <summary>The points given so far are kept, as when the sheet closes and opens again.</summary>
+    private void KeepSheetPoints() { if (SheetOpen && _sheetNpc is null && _areaSession is { } session) { session.CloseHeroEditor(); session.OpenHeroEditor(); _sheetStamp = null; SyncAreaSheet(); } }
+
     /// <summary>Per frame while open: a changed or replaced session rebuilds the sheet; a session that can no longer show it
     /// (gone, or its hero died) closes it.</summary>
     private protected void SyncAreaSheet()

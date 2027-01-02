@@ -135,7 +135,7 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
                 new PadBagPage(_bag, Frame, choice: false, () => _pad.Layers, _pad.Put, () => _pad.Controllers.Settings.Preferences.Holds),
                 new PadBagPage(_bag, Frame, choice: true, () => _pad.Layers),
                 sheet,
-                new PadCharacterPage(editor, Frame, () => _pad.Layers, new ViewerPadSchematics(_client, () => editor.Draft), editor.Finish),
+                new PadCharacterPage(editor, Frame, () => _pad.Layers, new ViewerPadSchematics(_client, editor), editor.Finish),
                 new PadExchangePage(_search, Frame, companions: false, () => _pad.Layers),
                 new PadExchangePage(_belongings, Frame, companions: true, () => _pad.Layers),
                 new PadTradePage(_trade, Frame, shop: false, () => _pad.Layers),

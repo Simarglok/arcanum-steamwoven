@@ -158,7 +158,7 @@ public partial class ViewerToolsApp
         for (long until = 0; (_barterData is null || _readingData is null) && SmokeWaiting(ref until);) { AdoptBarterData(); AdoptReadingData(); await frames(1); }
         (InterfaceMode Mode, Action Open)[] windows =
         [
-            (InterfaceMode.Inventory, () => OpenInventory()), (InterfaceMode.Character, OpenSheet), (InterfaceMode.Logbook, OpenLogbook), (InterfaceMode.Schematic, () => OpenSchematics()),
+            (InterfaceMode.Inventory, () => OpenInventory()), (InterfaceMode.Character, OpenSheet), (InterfaceMode.Logbook, OpenLogbook),
             (InterfaceMode.WorldMap, OpenWorldMap), (InterfaceMode.Sleep, () => OpenSleep()), (InterfaceMode.Loot, () => { if (SteamwovenLootTarget() is { } target) OpenContainerContents(target); }),
             (InterfaceMode.Barter, () => { if (SteamwovenBarter() is { } barter) OpenBarterWindow(barter); }),
             (InterfaceMode.Book, () => { if (SteamwovenReading() is { } document) OpenReading(document, "pad", replaceWindows: true); }),

@@ -43,9 +43,11 @@ internal sealed class ViewerPadCharacter(IViewerPadSheetHost client, Func<PadLoo
     public AreaNpcSheetPages? Person => creation ? null : client.SheetPerson;
     public PadLook Look => look();
     /// <summary>The draft of the new character; null while his editor is closed.</summary>
-    internal GameSessionOwner? Draft => Editor?.Draft;
+    /// <summary>Another value whenever the draft of the new character may have changed; null while there is none.</summary>
+    internal object? DraftStamp => Editor is { } editor ? PadHeroPages.StampOf(editor.Draft) : null;
+    internal AreaSchematicsBook? DraftSchematics(IViewerPadSchematicsHost host) => Editor is { } editor ? host.ReadSchematics(editor.Draft) : null;
     /// <summary>A new character has the portrait that was chosen for him, and no body yet.</summary>
-    public string? Portrait => creation ? Draft?.QueryHero() is { Portrait: > 0 and var portrait } ? ViewerPadFaces.NameOf(portrait) : null : ViewerPadFaces.NameOf(Person is { } person ? SessionCombatant.Critter(person.Entity) : SessionCombatant.Hero);
+    public string? Portrait => creation ? Editor?.Draft.QueryHero() is { Portrait: > 0 and var portrait } ? ViewerPadFaces.NameOf(portrait) : null : ViewerPadFaces.NameOf(Person is { } person ? SessionCombatant.Critter(person.Entity) : SessionCombatant.Hero);
     public AreaCharacterSheetTexts Texts => client.SheetTexts;
     public AreaSpellsPageView? College(int college) => !creation ? client.SheetCollege(college) : Editor is { } editor ? AreaSpellsPage.Build(editor.Draft, client.SheetSpells?.Data, college) : null;
 

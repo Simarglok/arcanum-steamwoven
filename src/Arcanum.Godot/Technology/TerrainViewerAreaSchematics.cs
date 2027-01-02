@@ -181,10 +181,8 @@ public partial class TerrainViewerApp
         // to the schematics' prototypes for what it makes later.
         _areaSession!.AttachItemWeights(prototype => data.WeightOf(prototype) ?? PrototypeItems()?.Item(prototype)?.Weight);
         var result = npc is { } crafter
-            ? _areaSession!.AssembleSchematicForNpc(_areaSession.Version, crafter, record, SchematicItems, data.Facts, data.Kind, AreaInventoryHost.DiagnosticInsertCheck,
-                data.AmmoOf)
-            : _areaSession!.AssembleSchematic(_areaSession.Version, record, SchematicItems, data.Facts, data.Kind,
-                _inventoryHost?.InsertCheck ?? AreaInventoryHost.DiagnosticInsertCheck, data.AmmoOf);
+            ? _areaSession!.AssembleSchematicForNpc(_areaSession.Version, crafter, record, SchematicItems, data.Facts, data.Kind, AreaInventoryHost.DiagnosticInsertCheck, data.AmmoOf)
+            : _areaSession!.AssembleSchematic(_areaSession.Version, record, SchematicItems, data.Facts, data.Kind, _inventoryHost?.InsertCheck ?? AreaInventoryHost.DiagnosticInsertCheck, data.AmmoOf);
         if (result.Disposition == GameSessionDisposition.Changed)
         {
             ShowSchematicMessage(AreaSchematics.CompletedText(data, AreaHoverIndex.TextProfile) + AreaSchematics.OnGroundText(result, npc is not null));
@@ -203,13 +201,9 @@ public partial class TerrainViewerApp
     /// <returns>What the game says to that; null when the sheet is not there any more.</returns>
     private string? AssembleSheet(AreaSchematicsView sheet)
     {
-        if (!SchematicsOpen)
-        {
-            if (!SheetOpen || _sheetNpc is not null) return null;
-            _schematicMessage = null;
-            if (sheet.Button != AssemblyButton.CanAssemble) ShowSchematicMessage(sheet.ButtonText); else Assemble(sheet, null);
-            return _schematicMessage;
-        }
+        if (!SchematicsOpen && (!SheetOpen || _sheetNpc is not null)) return null;
+        _schematicMessage = null;
+        if (!SchematicsOpen) { if (sheet.Button != AssemblyButton.CanAssemble) ShowSchematicMessage(sheet.ButtonText); else Assemble(sheet, null); return _schematicMessage; }
         (_schematicTab, _schematicTabState[(int)sheet.Tab], _schematicMessage) = (sheet.Tab, (sheet.Discipline, sheet.Page), null);
         Render();
         if (_schematicsPanel!.View is { } shown && shown.Record == sheet.Record) AssembleSchematic();

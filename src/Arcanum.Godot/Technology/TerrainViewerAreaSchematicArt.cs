@@ -39,31 +39,12 @@ public partial class TerrainViewerApp
     private void AttachSchematicArt(AreaSchematicsPanel panel)
     {
         if (SchematicFrames() is not { } look) return;
-        if (!ReferenceEquals(panel, _schematicArtPanel))
-        {
-            _schematicArtPanel = panel;
-            panel.ArtView.SetArt(look, _schematicArtLook!.Value.Fonts);
-        }
+        if (!ReferenceEquals(panel, _schematicArtPanel)) { _schematicArtPanel = panel; panel.ArtView.SetArt(look, _schematicArtLook!.Value.Fonts); }
         SetSchematicTexts(panel);
     }
 
     /// <summary>The pictures of the window by their art, made once; null until the art has read, and when it did not.</summary>
-    private Dictionary<int, Texture2D[]>? SchematicFrames()
-    {
-        if (_schematicArtLook is null && AdoptSchematicArt() is { Ready: true } content)
-        {
-            var art = content.Art;
-            var frames = AreaSchematicWindowLayout.ArtNumbers.Concat(art.Keys).Distinct()
-                .Where(number => art.TryGetValue(number, out var load) && load.Status == AreaInterfaceArtStatus.Ready && load.Frames.Count > 0
-                    && number is not (AreaSchematicWindowLayout.NameFontArt or AreaSchematicWindowLayout.DescriptionFontArt or AreaSchematicWindowLayout.GlyphFontArt
-                        or AreaSchematicWindowLayout.SlotGlyphFontArt))
-                .ToDictionary(number => number, number => art[number].Frames.Select(frame => (Texture2D)InterfaceHd.Texture(frame, premultipliedAlpha: true)).ToArray());
-            AreaArtFontFace Font(int number) => new(art[number].Frames);
-            _schematicArtLook = (frames, new(Font(AreaSchematicWindowLayout.NameFontArt), Font(AreaSchematicWindowLayout.DescriptionFontArt),
-                Font(AreaSchematicWindowLayout.GlyphFontArt), Font(AreaSchematicWindowLayout.SlotGlyphFontArt)));
-        }
-        return _schematicArtLook?.Frames;
-    }
+    private Dictionary<int, Texture2D[]>? SchematicFrames() => (_schematicArtLook ??= AdoptSchematicArt() is { Ready: true } content ? AreaSchematicLook.Of(content) : null)?.Frames;
 
     /// <summary>The window's hooks into the app, set once when its panel is made (the panel outlives a module change).</summary>
     private void WireSchematicArt(AreaSchematicsPanel panel)
