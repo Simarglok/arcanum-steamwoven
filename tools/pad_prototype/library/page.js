@@ -75,7 +75,7 @@ const act = a => { a.run(now); if (a.up) a.up(now); show(); }, lift = a => { if 
 class Repeat {              // one step at once, the next after repeatFirst, then every repeatNext
   constructor() { this.dir = null; }
   update(dir, t, step) {
-    if (!dir) { this.dir = null; return; }
+    if (!dir) { if (this.dir && free && free.rest) free.rest(t); this.dir = null; return; }
     if (!this.dir) { this.dir = dir; this.next = t + free.repeat.repeatFirst; step(dir, false); return; }
     this.dir = dir; while (t >= this.next) { this.next += free.repeat.repeatNext; step(dir, true); }
   }
@@ -112,7 +112,8 @@ function pads() {
   for (const a of free.actions) if (a.pad !== undefined) { const i = a.pad, down = b(i); if (down && !held[i]) { a.run(now); show(); } else if (!down && held[i]) lift(a); held[i] = down; }
 }
 // The direction of the cross or the left stick, after the page has said whether the stick is its own.
-const steer = () => padRepeat.update(way && way.stick ? own ? null : way.stick : way, now, stepHand);
+// A scene whose cross does something else than the stick has free.cross.
+const steer = () => { const stick = way && way.stick; padRepeat.update(stick ? own ? null : stick : way, now, !stick && free && free.cross ? (d, again = false) => free.cross(d, now, again) : stepHand); };
 
 // ---- buttons
 const on = (id, f) => $(id).addEventListener('click', e => { f(); show(); if (e.detail) $(id).blur(); });

@@ -1,5 +1,5 @@
 // The checks of the prototype of the gamepad's interface, in headless Chrome without a package and without the game's art:
-//   node tools/pad_prototype/check.mjs [--only kit,library,styles,first,plates,pages,things,sheets,ways,choice,hands,frames,papers,chosen]
+//   node tools/pad_prototype/check.mjs [--only kit,library,styles,first,plates,pages,things,sheets,ways,choice,hands,frames,papers,chosen,active]
 //   node tools/pad_prototype/check.mjs --only styles,pages --scene rest,fate     styles and pages of these scenes alone
 //   node tools/pad_prototype/check.mjs --pictures FOLDER [--at MS,MS] [--art] [LINE ...]     pictures of choices at moments of the example; never into git
 //   node tools/pad_prototype/check.mjs --pace [--art] [LINE ...]                             frames a second over one whole example
@@ -15,7 +15,7 @@ const value = name => { const i = given.indexOf(name); return i < 0 ? null : giv
 const art = flag('--art'), pace = flag('--pace'), folder = value('--pictures'), at = value('--at'), only = value('--only')?.split(','), one = value('--scene')?.split(',');
 // All of it: four browsers side by side, each with its own part.
 if (!folder && !pace && !only) {
-  const parts = ['kit,library,styles,pages', 'first,plates,choice,things', 'hands,sheets,ways', 'frames,papers,chosen'].map(part => new Promise(done => { let said = ''; const run = spawn(process.execPath, [fileURLToPath(import.meta.url), '--only', part, ...(art ? ['--art'] : [])]); for (const s of [run.stdout, run.stderr]) s.on('data', d => said += d); run.on('close', code => done([code, said])); }));
+  const parts = ['kit,library,styles,pages', 'first,plates,choice,things', 'hands,sheets,ways', 'frames,papers,chosen,active'].map(part => new Promise(done => { let said = ''; const run = spawn(process.execPath, [fileURLToPath(import.meta.url), '--only', part, ...(art ? ['--art'] : [])]); for (const s of [run.stdout, run.stderr]) s.on('data', d => said += d); run.on('close', code => done([code, said])); }));
   const all = await Promise.all(parts), bad = all.filter(([code]) => code !== 0).length;
   for (const [, said] of all) process.stdout.write(said.replace(/^PAD PROTOTYPE PASS\n/m, ''));
   console.log(bad ? `PAD PROTOTYPE FAIL in ${bad} of ${all.length} parts` : 'PAD PROTOTYPE PASS'); process.exit(bad ? 1 : 0);
@@ -437,6 +437,45 @@ async function papers() {
   return `taken and read on the ground, among the names, in a chest and a pocket; ${plates.seen} places of the plate; used by A held; nine places of the body`;
 }
 
+// ---- the active spells over the world, in play and in the fight: what is seen, the way to them, ending them, the option Empty Slots, the warning, and that the row covers nothing
+async function active() {
+  const list = 's.spells.list.map(r => r.n)', seats = `r.places.filter(p => p.layer === 'page' && /^spell \\d/.test(p.id)).length`;
+  const words = code => `(() => { PadPrototype.log = []; r.look(); const L = PadPrototype.log.map(t => t.s); PadPrototype.log = null; return ${code}; })()`, later = (ms, q = 'run') => page.run(`(() => { const r = proto.${q}; for (let t = 0; t < ${ms}; t += 100) r.update(r.now + 100, { left: [0, 0], right: [0, 0] }, 100); r.look(); })()`);
+  await hand('play'); await play('two active, their cost and the way to them', '', `[${list}, ${seats}, ${words("['\u2212' + '15 a minute', 'Hold: active spells'].map(w => L.includes(w))")}]`, [[16, 20], 2, [true, true]]);
+  await play('the cross pressed is Companions', 'down', '[r.top.name, r.said.text]', ['page', 'Companions has no scene yet']); await play('held it leads to the first spell', 'down!', '[r.top.name, r.focused]', ['active', 'active 1']); await play('right, and round', 'right right right', 'r.focused', 'active 2');
+  await play('the plate tells what it does and costs', '', words("['Light around you', '6 steps', '1 fatigue each 20 s', 'Both together', '15 a minute', '2 min'].filter(w => !L.includes(w))"), []); await play('A pressed short ends nothing', 'A', `[${list}, r.changes.nudge > 0]`, [[16, 20], true]); await play('held for less than a second neither', 'A!', list, [16, 20]);
+  await later(60000); await play('the world waits while it is open', '', '[s.fatigue, r.top.name]', [31, 'active']); await play('A held ends it, the next one has the focus', 'A!!', `[${list}, r.focused]`, [[16], 'active 1']); await play('after the last one it closes', 'A!!', `[${list}, r.top.name, s.goal]`, [[], 'page', null]);
+  await play('without one the prompt is gone', '', words("L.filter(w => /a minute|active spells/.test(w))"), []); await play('and nothing opens', 'down!', '[r.top.name, r.said.text]', ['page', 'No spell is active']);
+  await hand('play', 'wood.full.2.3@full'); await play('five places; X held ends all', '', seats, 5); await play('B leads back', 'down! B', 'r.top.name', 'page'); await play('X held', 'down! X!!', `[${list}, r.top.name]`, [[], 'page']);
+  await hand('play', 'wood.full.2.3@plain'); await play('without magick no row, and the cross held does nothing', 'down!', `[r.top.name, ${seats}, r.said]`, ['page', 0, null]);
+  await hand('play'); await page.run('{ const p = proto.run.places.find(q => q.id === "spell 2"); proto.run.touch(p.x + 9, p.y + 9, proto.now); 0 }'); await play('a click on a place', '', '[r.top.name, r.focused]', ['active', 'active 2']);
+  await page.run('{ const p = proto.run.places.find(q => q.id === "prompt A held"); proto.run.touch(p.x + 9, p.y + 9, proto.now); 0 }'); await play('a click on the prompt ends it', '', list, [16]);
+  await hand('play'); await later(60000); await play('a minute costs what the row says', '', 's.fatigue', 16); await hand('play', 'wood.full.2.3@low'); await later(32000); await play('with no fatigue left they end', '', '[s.spells.list.length < 2, s.fatigue >= 0]', [true, true]);
+  // Empty places: how much of them is drawn 1 s and 5 s after the play screen was entered, and the height that what stands above them goes up.
+  for (const [option, motion, right] of [[0, 'full', [1, 0]], [0, 'calm', [1, 0]], [1, 'full', [1, 1]], [2, 'full', [0, 0]]]) { await hand('play', `wood.${motion}.2.3@none`); await play(`Empty Slots ${option}, ${motion}`, '', `[1000, 5000].map(ms => { PadPrototype.options.empty = ${option}; const ui = new PadPrototype.Ui(null, r.art, proto.st, r, s.spells.seen + ms); ui.level = { name: 'page' }; const h = ui.activeHigh(s); PadPrototype.options.empty = 0; return h / 56; })`, right); }
+  // The warning: orange; with less motion its words beside the row, and the same picture at every moment.
+  for (const motion of ['full', 'calm', 'off']) { await hand('play', `wood.${motion}.2.3@low`); await play('the warning in ' + motion, '', `[${words("L.includes('fatigue for 20 s')")}, PadPrototype.active.low(s), new Set([0, 300, 600, 900].map(t => PadPrototype.active.pulse('${motion}', t))).size > 1]`, [motion !== 'full', true, motion === 'full']); }
+  // The option Pad Pause off: the time goes on in the layer.
+  await hand('play'); await page.run('PadPrototype.options.pause = 0; 0'); await play('with Pad Pause off', 'down!', 'r.top.name', 'active'); await later(10000); await play('the time goes on', '', '[s.fatigue < 31, (PadPrototype.options.pause = 1)]', [true, 1]);
+  // A place is as large with a square picture of its spell as with a round sign, and both look otherwise.
+  await hand('play', 'wood.off.2.3'); const forms = await page.run(`(() => { const r = proto.run, A = PadPrototype.active, out = []; for (const look of Object.keys(A.looks)) { A.look = look; r.look(); const c = PadPrototype.canvas(960, 540); r.paint(c, r.now, proto.st); const p = r.places.find(q => q.id === 'spell 1'); let h = 0; for (const v of c.getContext('2d', { willReadFrequently: true }).getImageData(p.x / 2, p.y / 2, p.w / 2, p.h / 2).data) h = (h * 31 + v) | 0; out.push([p.x, p.y, p.w, p.h].join(), h); } A.look = 'round'; return [out[0] === out[2], out[1] !== out[3]]; })()`); if (forms.includes(false)) fault('the places with round and with square pictures: ' + forms);
+  // Nothing that stands at the edges is covered, in both scenes, every size, screen and situation.
+  let seen = 0; for (const id of ['play', 'fight']) { await open(`#${id}:`); const r = await page.run(`(() => { const P = proto, PP = PadPrototype, fight = ${id === 'fight'}, U = PP.Ui.prototype, plate = U.plate, bad = new Set(), c = PP.canvas(640, 400); let n = 0, Q = []; U.plate = function (x, y, w, h, o) { if (!this.dry) Q.push([x, y, w, h]); return plate.call(this, x, y, w, h, o); };
+      const own = fight && P.draw.plate; if (fight) P.draw.plate = function (k, x, y, w, h) { const m = k.getTransform(); if (!m.f) Q.push([x * 1.5, y * 1.5, w * 1.5, h * 1.5]); return own.call(this, k, x, y, w, h); };
+      if (fight) PP.Run = PP.Run; P.setMode('hand'); const f = P.view.free; for (const text of [1, 1.25, 1.5]) for (const screen of ['1080', '800']) for (const situation of Object.keys(PP.active.situations)) for (const six of fight ? [0] : [0, 1]) for (const target of fight ? ['25'] : ['3', '4']) for (const at of fight ? [0, 1] : ['ground', 'letter', 'trader']) {
+        const st = { ...P.st, motion: 'off', text, screen, situation, target }, run = fight ? P.led : P.run; if (!fight) { run.begin(1000, st); run.state.six = !!six; run.focus(at, true); run.look(); } else { run.begin(1000, st); P.hand.start(1000); if (at) P.hand.foe(1, 1000); } Q = []; f.frame(c, 1500, st); run.look(); n++;
+        const mine = run.places.filter(p => p.layer === 'page' && /^(spell \\d|active spells)/.test(p.id)).map(p => [p.x, p.y, p.w, p.h]), rest = [...Q, ...run.places.filter(p => /^(prompt |slot |last |way |six)/.test(p.id)).map(p => [p.x, p.y, p.w, p.h])]; if (run.state.spells.list.length && !mine.length) bad.add('no row');
+        for (const a of mine) for (const b of rest) { if (a.every((v, i) => Math.abs(v - b[i]) < 1)) continue; if (Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0]) > 1 && Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]) > 1) bad.add([situation, text, screen, 'six ' + six, 'target ' + target, at, a.map(Math.round), 'over', b.map(Math.round)].join(' ')); } }
+      U.plate = plate; if (fight) P.draw.plate = own; return { n, bad: [...bad] }; })()`); seen += r.n; r.bad.slice(0, 6).forEach(b => fault(`${id}: the row lies ${b}`)); }
+  // The fight: the cross goes through the foes and aims, held down it opens the same layer; there the buttons are the spells'.
+  await open('#wood.full.21.6c.25.1a.33.35.36.38'); const F = async (what, code, right) => { const v = await page.run(`(() => { const P = proto, f = P.view.free, h = P.hand, r = P.led, A = i => f.actions.find(a => a.pad === i), hold = (i, ms) => { const t = r.now + 20; A(i).run(t); f.update(t + ms); A(i).up(t + ms + 10); }, cross = (d, ms) => { const t = r.now + 20; f.cross(d, t, false); f.update(t + ms); f.rest(t + ms + 10); }; ${code} })()`); if (JSON.stringify(v) !== JSON.stringify(right)) fault(`the fight, ${what}: ${JSON.stringify(v)} for ${JSON.stringify(right)}`); };
+  await F('the cross to the side is the next foe, down aims lower', `P.setMode('hand'); cross([1, 0], 60); const a = h.state.part; cross([0, 1], 60); return [!!h.tracks.snap.target, a !== h.state.part, r.top.name]`, [true, true, 'page']); await F('held down the spells', `const a = h.state.part; cross([0, 1], 500); return [r.top.name, r.focused, a === h.state.part]`, ['active', 'active 1', true]);
+  await F('the buttons are theirs', `const q = JSON.stringify([h.state.cursor, h.state.command, h.state.turn]); f.step([1, 0], r.now + 20); hold(0, 60); for (const i of [3, 5, 7]) { A(i).run(r.now + 20); if (A(i).up) A(i).up(r.now + 40); } return [r.focused, q === JSON.stringify([h.state.cursor, h.state.command, h.state.turn])]`, ['active 2', true]);
+  await F('A held ends one, X held the rest', `hold(0, 1050); const n = r.state.spells.list.length; hold(2, 1050); return [n, r.state.spells.list.length, r.top.name]`, [1, 0, 'page']); await F('not on the turn of another', `r.begin(r.now, P.st); h.end(r.now); f.update(r.now + 20); cross([0, 1], 500); return [h.state.turn !== 'hero', r.top.name]`, [true, 'page']);
+  await open('#wood.full.21.6c.25.1a.33.35.36.38'); await F('a click on a place', `P.setMode('hand'); f.frame(P.canvas || document.querySelector('#stage'), r.now + 20, P.st); r.look(); const p = r.places.find(q => q.id === 'spell 2'); f.press((p.x + 9) / 1.5, (p.y + 9) / 1.5, r.now + 40); return [r.top.name, r.focused]`, ['active', 'active 2']);
+  return `seen, opened, ended and paid in play and in the fight; ${seen} pictures in which the row covers nothing`;
+}
+
 // ---- keys, the pad, the mouse, chance; every wait is in the time of the page, so a busy machine changes nothing
 async function hands() {
   const rest = ms => page.pass(ms);
@@ -475,6 +514,9 @@ async function hands() {
   const row = await page.run('(() => { const r = document.querySelector("#stage").getBoundingClientRect(), p = proto.run.place("look"); return [r.x + (p.x + 20) / 1920 * r.width, r.y + (p.y + 20) / 1080 * r.height]; })()'); await page.mouse(...row); await rest(60); await is('the mouse takes the focus', focus, 'look'); await page.mouse(...row, 'mousePressed'); await page.mouse(...row, 'mouseReleased'); await rest(40); await is('a click is A', 'proto.run.said?.text', 'Look at');
   await page.run('fakePad.axes = [0, -.9, 0, 0]; 0'); await rest(700); await page.run('fakePad.axes = [0, 0, 0, 0]; 0'); await is('a held stick goes on', focus, 'talk');
   await page.run('PadPrototype.visit("fight")'); await page.until('proto.scene.id === "fight"'); await is('a scene goes to another with the hand in the lead', 'proto.mode + " " + !!proto.hand.state', 'hand true'); await rest(60);
+  // The cross held down leads to the active spells, by the pad in the fight and by the keys on the play screen; let go, it has done nothing else.
+  await open(); await page.run('proto.setMode("hand")'); await press(13, 620); await is('the cross of the pad held down in the fight', 'proto.led.top.name + " " + proto.hand.state.cursor.join()', 'active 0,0'); await press(1); await is('B leads back to the fight', 'proto.led.top.name + " " + proto.hand.state.command', 'page move');
+  await open('#play:'); await page.run('proto.setMode("hand")'); await key('ArrowDown', 620); await is('the arrow held down on the play screen', 'proto.run.top.name', 'active'); await key('ArrowRight'); await is('the next spell', 'proto.run.focused', 'active 2'); await key('Enter', 1100); await is('Enter held ends it', 'proto.run.state.spells.list.length', 1); await key('Escape'); await key('ArrowDown', 60); await is('the arrow pressed is Companions', 'proto.run.top.name + " " + proto.run.said.text', 'page Companions has no scene yet');
   return `keys, pad, mouse, ${frames} frames by chance`;
 }
 
@@ -488,7 +530,7 @@ try {
     }
   } else {
     await open(); if (!art && (await page.run('document.querySelector("#plain").hidden'))) fault('the page does not say that the game\'s pictures are left out');
-    for (const [name, check] of Object.entries({ kit, library, styles, first, plates, pages, things, sheets, ways, choice, hands, frames, papers, chosen })) if (want(name)) { const t = Date.now(), before = faults.length, said = await check(); console.log(`${faults.length > before ? 'FAIL' : 'ok  '} ${name}: ${said} (${((Date.now() - t) / 1000).toFixed(1)} s)`); }
+    for (const [name, check] of Object.entries({ kit, library, styles, first, plates, pages, things, sheets, ways, choice, hands, frames, papers, chosen, active })) if (want(name)) { const t = Date.now(), before = faults.length, said = await check(); console.log(`${faults.length > before ? 'FAIL' : 'ok  '} ${name}: ${said} (${((Date.now() - t) / 1000).toFixed(1)} s)`); }
   }
   for (const e of new Set(page.errors)) fault('error in the page: ' + e);
   for (const u of page.requests) if (/^https?:/.test(u)) fault('the page asks the network for ' + u);

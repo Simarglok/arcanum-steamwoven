@@ -4,7 +4,7 @@
 'use strict';
 const PP = window.PadPrototype, DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }, TICK = 20, BUTTONS = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS'];
 // Options of the game that a scene follows, by the key their line has in the scene `system`: the number of the value. They last while the page is open.
-PP.options = { answers: 0 };
+PP.options = { answers: 0, empty: 0, pause: 1 };
 
 // The pages on LB and RB and the scene each opens. A page without its scene yet says so.
 PP.pages = [['Inventory', 'bag'], ['Character', 'character'], ['Logbook', 'logbook'], ['Map', 'map'], ['Rest', 'rest'], ['Fate', 'fate']].map(([title, scene]) => ({ title, scene }));
@@ -56,9 +56,9 @@ class Run {
   standing() { return this.places.filter(p => p.layer === this.top.name && !p.aside); }
   place(id = this.focused) { return this.places.find(p => p.layer === this.top.name && p.id === id) || null; }
 
-  // again: a direction that is held and repeats
+  // again: a direction that is held and repeats. One that the page names in `cross` is a button like the others while only the page is open: it has a hold and a release, and does not repeat.
   press(b, now, again = false) {
-    this.now = now; if (!DIRS[b]) { this.down[b] = now; this.done[b] = false; this.home[b] = this.top; }
+    this.now = now; if (again && this.down[b] !== undefined) return; if (!DIRS[b] || !again && this.page.cross && this.page.cross.includes(b) && this.layers.length === 1) { this.down[b] = now; this.done[b] = false; this.home[b] = this.top; }
     const at = this.place(), did = this.page.press && this.page.press(this, b, this.state, again);
     if (!did) { if (DIRS[b]) { const to = at && (this.page.next || PP.next)(this.standing(), at, b, again, this); if (to) this.focus(to.id); } else if (b === 'A') { if (at && at.press && !at.off) at.press(); } else if (b === 'B') this.close(); else if (this.page.tab && this.layers.length === 1) { const n = PP.pages.length, i = PP.pages.findIndex(p => p.scene === this.page.id); if (b === 'LB') this.turn((i + n - 1) % n); else if (b === 'RB') this.turn((i + 1) % n); else if (b === 'View') this.leave(); } }
     this.look();
@@ -78,7 +78,7 @@ class Run {
   // A finger or the mouse. Gives back whether something lies there.
   under(x, y) { return [...this.places].reverse().find(p => p.layer === this.top.name && !p.hidden && x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h) || null; }
   point(x, y, now) { this.now = now; this.look(); const p = this.under(x, y); if (p && !p.aside && p.id !== this.focused) { this.focus(p.id); this.look(); } return p; }
-  touch(x, y, now) { const p = this.point(x, y, now); if (!p) { if (this.page.touch) { this.page.touch(this, x, y, this.state); this.look(); } return; } if (p.button) { this.press(p.button, now); if (p.hold && this.home[p.button] === this.top && this.page.hold) { this.done[p.button] = true; this.page.hold(this, p.button, this.state); this.look(); } this.release(p.button, now); } else if (p.aside) { if (p.press) p.press(); this.look(); } else { this.press('A', now); this.release('A', now); } }
+  touch(x, y, now) { const p = this.point(x, y, now); if (!p) { if (this.page.touch) { this.page.touch(this, x, y, this.state); this.look(); } return; } if (p.button) { if (/^D./.test(p.button)) p.button = p.button.slice(1); this.press(p.button, now); if (p.hold && this.home[p.button] === this.top && this.page.hold) { this.done[p.button] = true; this.page.hold(this, p.button, this.state); this.look(); } this.release(p.button, now); } else if (p.aside) { if (p.press) p.press(); this.look(); } else { this.press('A', now); this.release('A', now); } }
 
   paint(stage, now, choice) {
     this.now = now; if (this.choice !== choice) { const other = JSON.stringify(this.choice) !== JSON.stringify(choice); this.choice = choice; if (other) this.look(); }
@@ -91,7 +91,7 @@ class Run {
 /* The example: [ms, what] with what a button or a direction; [ms, 'X', 600] holds it for so long; [ms, { left: [x, y], right: [x, y] }, 500] leans the sticks. */
 class Example {
   constructor(page, art) { this.page = page; this.run = new Run(page, art, false); this.key = null; }
-  events() { const E = []; for (const [t, what, long = 60] of this.page.steps || []) if (typeof what === 'string') { E.push([t, 'press', what]); if (!DIRS[what]) E.push([t + long, 'release', what]); } else E.push([t, 'lean', what], [t + long, 'lean', null]); return E.sort((a, b) => a[0] - b[0]); }
+  events() { const E = []; for (const [t, what, long = 60] of this.page.steps || []) if (typeof what === 'string') { E.push([t, 'press', what]); if (!DIRS[what] || this.page.cross && this.page.cross.includes(what)) E.push([t + long, 'release', what]); } else E.push([t, 'lean', what], [t + long, 'lean', null]); return E.sort((a, b) => a[0] - b[0]); }
   seek(t, choice) {
     const L = this.page.numbers.loop.length, round = Math.floor(t / L), start = round * L, key = JSON.stringify({ ...choice, theme: '' }) + round;
     if (key !== this.key || t < this.at) { this.key = key; this.list = this.events(); this.i = 0; this.at = start; this.lean = null; this.run.begin(start, choice); }
@@ -104,6 +104,7 @@ class Example {
   frame(stage, t, choice) { this.seek(t, choice); this.run.paint(stage, t, choice); }
 }
 
+PP.Run = Run;      // for a scene that is no page but shows something of the library over its own picture, as the fight does
 /* page: { id, title, numbers, elements, steps, begin(), draw(ui, state), press(run, button, state), ... }; tells: it shows run.said itself; leans: 'left': the keys I J K L walk instead of moving the view; note: a line above the list, what here is new against the game; see docs/ui/console-interface/pad-prototype.md. */
 PP.page = page => PP.add({
   ...page, view: page.view || { w: 1920, h: 1080 }, sizes: true,
@@ -117,7 +118,7 @@ PP.page = page => PP.add({
         start: (now, choice, word) => { if (!run.state) run.begin(now, choice); else if (run.layers.length === 1) run.top.opened = now; if (word && word.resume) { run.resume(word.resume, now); run.choice = choice; run.look(); } else if (page.enter && word !== undefined) { run.now = now; page.enter(run, word, run.state); run.look(); } },      // a page that is opened again opens anew; word: what the scene before said to it
         update: (now, sticks, ms) => run.update(now, sticks, ms),
         frame: (stage, now, choice) => run.paint(stage, now, choice),
-        step: ([dx, dy], now, again) => run.press(dy ? (dy > 0 ? 'down' : 'up') : dx > 0 ? 'right' : 'left', now, again), drop: () => run.drop(),
+        step: ([dx, dy], now, again) => { const b = dy ? (dy > 0 ? 'down' : 'up') : dx > 0 ? 'right' : 'left'; for (const d in DIRS) if (d !== b) run.release(d, now); run.press(b, now, again); }, rest: now => { for (const d in DIRS) run.release(d, now); }, drop: () => run.drop(),
         point: (x, y, now) => run.point(x, y, now), press: (x, y, now) => run.touch(x, y, now),
         actions: BUTTONS.map((b, i) => ({ keys: keys[b], pad: i, cancel: b === 'B', run: now => run.press(b, now), up: now => run.release(b, now) }))
       }

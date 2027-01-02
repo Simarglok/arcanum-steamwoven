@@ -22,32 +22,34 @@ function menu(run, s, id) {
 }
 
 PP.page({
-  id: 'play', title: 'Play screen', tells: true, numbers: T, pictures: { shared: ['things', 'world'] },
+  id: 'play', title: 'Play screen', tells: true, numbers: T, pictures: { shared: ['things', 'world', 'signs'] }, situations: PP.active.situations,
   elements: [['slots', 'Slots'], ['target', 'The target']],
-  leans: 'left',
-  steps: [[200, { left: [.9, -.45] }, 800], [4200, 'right'], [5000, 'right'], [6000, 'X'], [7600, 'LT', 1900], [9800, 'A', 700], [10800, 'down'], [11300, 'down'], [12000, 'B'], [12500, 'A'], [15200, 'right'], [16400, 'A', 700], [19700, 'A', 700], [20800, 'up'], [21500, 'A'], [23300, 'Menu', 700]],
-  note: 'New against the game: slots as pictures alone (2), the target\u2019s plate in one place (4). A held on a paper takes and reads it; View held is More on everything; Menu held reads a paper just received: Mr. Pettibone\u2019s menu has one.',
-  help: 'Left stick or <b>I J K L</b>: walk. Arrows: <b>left right</b> the next target. <b>Enter A</b>, held: all that can be done, a paper is read; <b>V View</b> held: all that can be done; <b>M Menu</b> held: reads what was received; <b>Esc B</b> drops the target, <b>V</b> the bag, <b>X T E S</b> slots, <b>W LT</b> six more, <b>Q LB</b> combat, <b>Z</b> prowl, <b>R</b> zoom, <b>F</b> full screen.',
-  begin: () => ({ x: 800, y: 740, left: false, zoom: 1, view: [0, 0], health: 22, fatigue: 31, slots: PP.slots(), six: false, keeps: false, armed: null, goal: null, reads: false, gone: [], given: null, dropped: null, messages: ['Somewhere behind the rocks a shutter falls closed.'] }),
-  enter(run, word, s) { Object.assign(s, { six: false, goal: null }); while (run.layers.length > 1) run.layers.pop(); if (word && word.say) run.tell(word.say); },
+  leans: 'left', cross: ['down'],      // pressed the companions, held the active spells
+  steps: [[200, { left: [.9, -.45] }, 800], [4200, 'right'], [5000, 'right'], [6000, 'X'], [7600, 'LT', 1900], [9800, 'A', 700], [10800, 'down'], [11300, 'down'], [12000, 'B'], [12500, 'A'], [15200, 'right'], [16400, 'A', 700], [19700, 'A', 700], [20800, 'up'], [21500, 'A'], [23300, 'Menu', 700], [26000, 'down', 700], [27300, 'right'], [28200, 'A', 1200], [30400, 'B']],
+  note: 'New against the game: slots as pictures alone (2), the target\u2019s plate in one place (4). A held on a paper takes and reads it; View held is More on everything; Menu held reads a paper just received: Mr. Pettibone\u2019s menu has one. The active spells over health: the cross held down leads to them, A and X held end them.',
+  help: 'Left stick or <b>I J K L</b>: walk. Arrows: <b>left right</b> the next target, <b>down</b> held the active spells. <b>Enter A</b>, held: all that can be done, a paper is read; <b>V View</b> held: all that can be done; <b>M Menu</b> held: reads what was received; <b>Esc B</b> drops the target, <b>V</b> the bag, <b>X T E S</b> slots, <b>W LT</b> six more, <b>Q LB</b> combat, <b>Z</b> prowl, <b>R</b> zoom, <b>F</b> full screen.',
+  begin: run => ({ ...PP.active.begin(run && run.choice && run.choice.situation || 'two', run ? run.now : 0), x: 800, y: 740, left: false, zoom: 1, view: [0, 0], health: 22, slots: PP.slots(), six: false, keeps: false, armed: null, goal: null, reads: false, gone: [], given: null, dropped: null, messages: ['Somewhere behind the rocks a shutter falls closed.'] }),
+  enter(run, word, s) { Object.assign(s, { six: false, goal: null }); while (run.layers.length > 1) run.layers.pop(); s.spells.seen = run.now; if (word && word.say) run.tell(word.say); },
 
   draw(ui, s) {
-    ui.layer('page', () => {
+    PP.active.follow(s, ui.style.situation || 'two', ui.now); ui.layer('page', () => {
       const focus = ui.level.focus, chosen = people[focus] ? focus : null; draw(ui, s, Object.fromEntries(stand(s).map(id => [id, people[id]]))); const [x, y, k] = place(s, s.x, s.y); ui.place('ground', x - 30, y - 130 * k, 60, 130 * k, { over: true, aside: !!chosen });
       const boxes = [[x - 80 * k, y - 134 * k, 160 * k, 148 * k]], plate = ui.plate; ui.plate = function (a, b, w, h) { boxes.push([a, b, w, h]); plate.apply(ui, arguments); };      // what a plate that looks for a place keeps away from
       for (const id of stand(s)) { const p = people[id], [a, b] = place(s, p.x, p.y), w = Math.max(48, p.w * k), h = Math.max(48, p.h * k), seen = a > M.left && a < T.right && b > 60 && b < M.bottom; ui.place(id, a - w / 2, b - h, w, h, { over: true, hidden: !seen, aside: !seen && id !== chosen }); if (seen) boxes.push([a - w / 2, b - h, w, h]); }
-      Hud.signs(ui, s); Hud.values(ui, s); Hud.strip(ui, s); if (chosen && !s.six && ui.run.is('page')) Hud.target(ui, s, chosen); Hud.slots(ui, s); delete ui.plate; Hud.given(ui, s, boxes.map(([a, b, w, h], i) => i && ui.style.slots === '2' && b > 600 ? [a, b - 30, w, h + 30] : [a, b, w, h])); if (!ui.run.is('page') || s.six) return;
-      ui.prompts([...(chosen ? [...(people[chosen].paper ? [['A', 'Hold: take and read', { hold: true, held: ui.held('A') }], ['View', 'Hold: more', { hold: true, held: ui.held('View') }]] : [['A', 'Hold: more', { hold: true, held: ui.held('A') }]]), ['B', s.goal ? 'Stop' : 'Drop target']] : [['Dright', 'Next']]), ['LB', s.fights ? 'End combat' : 'Combat'], ['Dup', 'Nearby'], ['Ddown', 'Companions']], M.inner - 280 * ui.size - 24);
+      Hud.signs(ui, s); const V = Hud.values(ui, s); Hud.strip(ui, s); if (chosen && !s.six && ui.run.is('page')) Hud.target(ui, s, chosen); Hud.slots(ui, s, V.top); delete ui.plate; Hud.given(ui, s, boxes.map(([a, b, w, h], i) => i && ui.style.slots === '2' && b > 600 ? [a, b - 30, w, h + 30] : [a, b, w, h])); if (!ui.run.is('page') || s.six) return;
+      const L = [...(chosen ? [...(people[chosen].paper ? [['A', 'Hold: take and read', { hold: true, held: ui.held('A') }], ['View', 'Hold: more', { hold: true, held: ui.held('View') }]] : [['A', 'Hold: more', { hold: true, held: ui.held('A') }]]), ['B', s.goal ? 'Stop' : 'Drop target']] : [['Dright', 'Next']]), ['LB', s.fights ? 'End combat' : 'Combat'], ['Dup', 'Nearby'], ['Ddown', 'Companions']], room = T.right - V.right - 24, z = ui.size; ui.size = 1; const wide = () => L.reduce((a, [b, w]) => a + 28 + ui.signWidth(b) + ui.wide(w, 22) + 12, -12);
+      while (L.length > 2 && wide() > room) L.pop(); ui.size = z; ui.prompts(L, room);      // Companions and then Nearby give way first: the game's line leaves them out with a target too
     });
-    ui.boxes(s);
+    ui.activeLayer(s); ui.boxes(s);
   },
   // Left and right go through the targets as they stand on the screen.
   next(places, from, dir, again, run) { if (run.layers.length > 1) return PP.next(places, from, dir, again); if (dir === 'up' || dir === 'down') return null; const L = places.filter(p => people[p.id]).sort((a, b) => a.x - b.x), i = L.findIndex(p => p.id === from.id); return L.length ? i < 0 ? dir === 'right' ? L.find(p => p.x > from.x) || L[0] : [...L].reverse().find(p => p.x < from.x) || L[L.length - 1] : L[(i + (dir === 'right' ? 1 : L.length - 1)) % L.length] : null; },
 
   press(run, b, s, again) {
-    if (PP.boxes(run, b, s)) return true; if (run.layers.length > 1) return false; const id = people[run.focused] ? run.focused : null;
+    if (PP.boxes(run, b, s) || PP.active.press(run, b, s)) return true; if (run.layers.length > 1) return false; const id = people[run.focused] ? run.focused : null;
     if (b === 'LT') { if (s.six) { s.six = false; s.shut = true; } else Object.assign(s, { six: true, keeps: false, used: false, shut: false }); return true; }
-    if (b === 'up' || b === 'down') { s.six = false; if (!again && !(b === 'up' && run.go('nearby', {}))) other(run, 'companions', b === 'up' ? 'Nearby' : 'Companions'); return true; }
+    if (b === 'down') return true;      // waits for its release
+    if (b === 'up') { s.six = false; if (!again && !run.go('nearby', {})) other(run, 'companions', 'Nearby'); return true; }
     if (s.six) { const at = b === 'left' ? 0 : b === 'right' ? 5 : Hud.BUTTONS.indexOf(b, 4); if (at >= 0 && !again) { if (b === 'left') use(run, s, 0); else if (b === 'right') run.tell('Scroll of Unlocking: on what?'); else use(run, s, at); s.used = true; if (s.keeps) s.six = false; return true; } }
     const slot = Hud.BUTTONS.indexOf(b); if (slot >= 0 && slot < 4) { use(run, s, slot); return true; }
     s.armed = null; if (b === 'A') { s.armed = id ? 'A' : null; return true; } if (b === 'B') { if (s.goal) s.goal = null; else if (id) { s.dropped = id; run.focus('ground'); } return true; }
@@ -55,11 +57,12 @@ PP.page({
     if (b === 'RS') { s.zoom = T.zooms[(T.zooms.indexOf(s.zoom) + 1) % T.zooms.length]; return true; } if (b === 'View') { if (id) s.armed = 'View'; else other(run, 'bag', 'Inventory'); return true; } if (b === 'Menu') { if (offered(run, s)) s.armed = 'Menu'; else other(run, 'system', 'The menu'); return true; } return true;
   },
   // A, View and Menu act when they are let go, since held they do something else: A reads a paper and opens all that can be done with the rest, View opens that with everything, Menu reads a paper just received. LT let go after a while closes the six, a tap keeps them for one use.
-  hold(run, b, s) { const id = run.focused; if (s.armed !== b || !run.is('page')) return; s.armed = null; if (b === 'Menu') { if (offered(run, s)) { const { thing } = s.given; s.given = null; run.read(thing); } } else if (!people[id]) return; else if (b === 'A' && people[id].paper) goTo(run, s, id, true); else menu(run, s, id); },
-  release(run, b, s, { held }) { if (s.armed === b && b !== 'LT') { s.armed = null; if (!run.is('page')) return; if (b === 'View') other(run, 'bag', 'Inventory'); else if (b === 'Menu') other(run, 'system', 'The menu'); else if (people[run.focused]) goTo(run, s, run.focused); return; } if (b === 'LT' && s.six && !s.shut) { if (held >= 300 || s.used) s.six = false; else s.keeps = true; } },
+  long: (run, b) => PP.active.long(run, b),
+  hold(run, b, s) { if (PP.active.hold(run, b, s)) return; if (b === 'down' && run.is('page')) { s.six = false; PP.active.open(run, s); return; } const id = run.focused; if (s.armed !== b || !run.is('page')) return; s.armed = null; if (b === 'Menu') { if (offered(run, s)) { const { thing } = s.given; s.given = null; run.read(thing); } } else if (!people[id]) return; else if (b === 'A' && people[id].paper) goTo(run, s, id, true); else menu(run, s, id); },
+  release(run, b, s, { held, was, here }) { if (PP.active.release(run, b, s, { here })) return; if (b === 'down') { if (here && !was && run.is('page')) { s.six = false; other(run, 'companions', 'Companions'); } return; } if (s.armed === b && b !== 'LT') { s.armed = null; if (!run.is('page')) return; if (b === 'View') other(run, 'bag', 'Inventory'); else if (b === 'Menu') other(run, 'system', 'The menu'); else if (people[run.focused]) goTo(run, s, run.focused); return; } if (b === 'LT' && s.six && !s.shut) { if (held >= 300 || s.used) s.six = false; else s.keeps = true; } },
 
   sticks(run, { left, right }, ms, s) {
-    if (run.layers.length > 1) return false; const lean = Math.hypot(...left), q = ms / 1000; let moved = false; const step = (dx, dy, speed) => { s.x = Math.max(330, Math.min(1500, s.x + dx * speed * q)); s.y = Math.max(380, Math.min(960, s.y + dy * speed * q * .62)); if (Math.abs(dx) > .1) s.left = dx < 0; moved = true; };
+    PP.active.tick(run, s, ms); if (run.layers.length > 1) return false; const lean = Math.hypot(...left), q = ms / 1000; let moved = false; const step = (dx, dy, speed) => { s.x = Math.max(330, Math.min(1500, s.x + dx * speed * q)); s.y = Math.max(380, Math.min(960, s.y + dy * speed * q * .62)); if (Math.abs(dx) > .1) s.left = dx < 0; moved = true; };
     if (lean > .2) { s.goal = null; step(left[0] / lean, left[1] / lean, s.prowls ? T.walk * .6 : lean > .95 ? T.run : T.walk); }
     else if (s.goal) { const p = people[s.goal], dx = p.x - s.x, dy = (p.y + 24 - s.y) / .62, d = Math.hypot(dx, dy); if (far(s, s.goal) <= T.near || d < 8) { const id = s.goal; s.goal = null; reach(run, s, id, s.reads); run.look(); } else step(dx / d, dy / d, T.run); }
     if (Math.hypot(...right) > .2) { s.view = PP.ground.view({ ...s, view: s.view.map((v, i) => v + right[i] * 700 * q) }); moved = true; } else if (moved) s.view = s.view.map(v => v * Math.pow(.02, q));

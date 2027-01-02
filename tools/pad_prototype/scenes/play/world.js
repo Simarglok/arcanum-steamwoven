@@ -9,7 +9,7 @@ const T = {
   walk: 330, run: 620, reach: 300, zooms: [1, 1.3], near: 120,      // units a second, from how far the nearest is chosen
   right: 1824, low: 962, column: 282, tile: 96, tileStep: 112, last: 282,
   strip: { x: 72, y: 1043, step: 178.5, width: 169.5, height: 24, room: 18, lineX: 75, lineY: 1072, lineWidth: 1770 },
-  loop: { length: 26000, parts: [[0, 'Walking'], [2600, 'The nearest one is named'], [4200, 'The next one'], [6000, 'A slot'], [7600, 'LT: six more'], [9800, 'All that can be done'], [12500, 'A goes there and does it'], [15000, 'A held on a paper takes and reads it'], [18800, 'A paper is handed over']], focus: { slots: [[500, 7600]], target: [[2600, 6000]] } }
+  loop: { length: 32000, parts: [[0, 'Walking'], [2600, 'The nearest one is named'], [4200, 'The next one'], [6000, 'A slot'], [7600, 'LT: six more'], [9800, 'All that can be done'], [12500, 'A goes there and does it'], [15000, 'A held on a paper takes and reads it'], [18800, 'A paper is handed over'], [26000, 'The cross held down: the active spells'], [28200, 'A held ends one']], focus: { slots: [[500, 7600]], target: [[2600, 6000]] } }
 };
 const PEOPLE = {
   chest: { name: 'Iron-bound Chest', x: 640, y: 800, w: 120, h: 84, act: 'Open', lines: [['Unlocked', '']], to: ['search', { kind: 'chest' }] },
