@@ -94,9 +94,8 @@ internal sealed class ViewerPadHud(ViewerScene scene, IViewerPadHudPort client)
     /// <summary>Where the HUD is drawn; null until it first stands.</summary>
     internal PadCanvas? Canvas { get; private set; }
 
-    /// <summary>Where the line of prompts is free from: behind what the HUD has at its left end. The strip lies under the line.</summary>
-    internal double LineEnd(PadLook look) => !Stands ? 0 : Elements.Where(element => element.Box.Bottom > PadPicture.PromptLine.Y - look.Raise && element.Box.Y < PadPicture.PromptLine.Bottom - look.Raise)
-        .Select(element => element.Box.Right + 12).DefaultIfEmpty(0).Max();
+    /// <inheritdoc cref="PadHud.PromptsFrom"/>
+    internal double LineEnd(PadLook look) => Stands ? PadHud.PromptsFrom(Elements, look) : 0;
 
     /// <summary>What is shown now, the slots too.</summary>
     internal IReadOnlyList<PadElement> Elements { get; private set; } = [];
