@@ -27,7 +27,7 @@ public sealed class PadServicePage(IPadServicePort service, ItemServiceKind kind
     public const string Main = "main", Answer = "answer", Said = "said", Price = "price";
 
     private const string Item = "item ";
-    private const double Left = 96, ListWidth = 800, Text = 24, Terms = 262;
+    private const double Left = 96, ListWidth = 800, Text = 24, Terms = 264;
     private static readonly PadBox Box = new(Left, PadPageFrame.Top, ListWidth, 732), Panel = new(Left + ListWidth + 40, PadPageFrame.Top, 888, 732);
 
     private readonly PadThingPanel _panel = new(service);
@@ -75,9 +75,9 @@ public sealed class PadServicePage(IPadServicePort service, ItemServiceKind kind
             Picture = line.Entity, Grey = !Goes(view, line), Detail = line.Quote.Quoted ? Number(line.Quote.Price) : Why(line.Quote.Status),
         })]));
         var (x, width) = (Panel.X + 24, Panel.Width - 48);
-        elements.AddRange(_panel.Carried(bag, ratings: false).Take(4).Select((row, i) => new PadElement($"carried {i}", PadElementKind.Label, new(x, Panel.Bottom - 104 + i * 24, width, 26), row, PadThingPanel.Small)));
+        elements.AddRange(PadSums.InPanel(bag, service.Texts, x, Panel.Bottom - PadThingPanel.Foot - PadSums.PanelHeight, width, service.Measure));
         if (open is null) { service.LookAway(); return elements; }
-        elements.AddRange(_panel.Details(bag, open.Entity, [], Panel with { Height = Panel.Height - Terms }, 120));
+        elements.AddRange(_panel.Details(bag, open.Entity, [], Panel, Terms));
         var top = Panel.Bottom - Terms;
         elements.Add(new(Price, PadElementKind.Label, new(x, top, width, 38), open.Quote.Quoted ? "Price " + Number(open.Quote.Price) : string.Empty, 28) { Marked = true });
         elements.Add(new(Said, PadElementKind.Reading, new(x, top + 40, width, 80), view.Message, Text));

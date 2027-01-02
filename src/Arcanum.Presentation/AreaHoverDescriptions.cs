@@ -118,4 +118,6 @@ public sealed record AreaItemDescription(int? TypeIcon, string Name, AreaMessage
 {
     /// <summary>ARC-UI-108: the lines after the name (0x554F10, OH12–OH18); null when the local PC is not known.</summary>
     public AreaItemLines? Lines { get; init; }
+    /// <summary>The numbers of those lines, each by itself; null without the lines.</summary>
+    public AreaItemFigures? Figures { get; init; }
 }

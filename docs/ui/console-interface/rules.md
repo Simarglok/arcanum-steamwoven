@@ -85,7 +85,7 @@ An entry never changes its place by itself. A set of more than 8 becomes a page 
 **Sources say:** only the signs of the device in hand; mouse and keyboard signs only while they are used [R, [handheld programme](https://docs.xbox.com/build/gdk-and-engines/handheld/handheld-guidelines-and-testcases.md), [Steam Deck](https://partner.steamgames.com/doc/steamdeck/compat)]. The game can be played at once with the pad alone, with no
 setting to change, and text can be entered with an on-screen keyboard [R, handheld programme].
 
-**We propose** [O]: one line of prompts at the bottom of every screen, always in the same place and order: A, X, Y, B. At most five, each a sign and one or two words. A prompt that has no effect now is not shown. A world target carries its own prompt beside its name.
+**We propose** [O]: one line of prompts at the bottom of every screen, always in the same place and order: A, X, Y, B. At most five, each a sign and one or two words; the hold that puts the bag in order stands before them as a sixth (the owner's prototype, 2027-01-02). A prompt that has no effect now is not shown. A world target carries its own prompt beside its name.
 B always goes back one step, A always does the main thing, LB and RB always change the screen or tab, Menu always opens the game's menu.
 
 ## Holds, chords and sticks

@@ -222,13 +222,14 @@ internal sealed partial class PadCanvas : CanvasLayer
                 case PadMarkKind.Sign: Sign(mark, colour); break;
                 case PadMarkKind.Picture:
                     if (_pictures[picture++] is not { } thing) break;
-                    var place = Within(mark.Row is { } row ? PadSoftEdge.Seat(On(row), row.Height, _place.Scale) : On(mark.Box), thing.GetSize());
+                    var place = Within(mark.Row is { } row ? PadSoftEdge.Seat(On(row), row.Height, _place.Scale) : On(mark.Box), thing.GetSize(), mark.Natural * _place.Scale);
                     Things.Draw(_view, thing, place, colour);
                     if (mark.Row is not null) PadSoftEdge.Draw(_view, place, _place.Scale, colour.A, mark.Lit);
                     break;
                 case PadMarkKind.Tail:
                     var tail = On(mark.Box);
-                    Vector2[] corners = mark.Turned ? [tail.Position, new(tail.End.X, tail.GetCenter().Y), new(tail.Position.X, tail.End.Y)] : [tail.Position, new(tail.End.X, tail.Position.Y), new(tail.GetCenter().X, tail.End.Y)];
+                    Vector2[] corners = mark.Raised ? [new(tail.GetCenter().X, tail.Position.Y), tail.End, new(tail.Position.X, tail.End.Y)]
+                        : mark.Turned ? [tail.Position, new(tail.End.X, tail.GetCenter().Y), new(tail.Position.X, tail.End.Y)] : [tail.Position, new(tail.End.X, tail.Position.Y), new(tail.GetCenter().X, tail.End.Y)];
                     _view.DrawColoredPolygon(corners, colour);
                     // A filled shape has steps at its slanting sides; a soft line over them takes them away.
                     if (colour.A >= 1) _view.DrawPolyline([.. corners, corners[0]], colour, 1, true);
@@ -261,10 +262,10 @@ internal sealed partial class PadCanvas : CanvasLayer
         }
     }
 
-    // As large as the box allows, in the middle of it, with its own proportions.
-    private static Rect2 Within(Rect2 box, Vector2 size)
+    // As large as the box allows, or so many pixels of the screen for one of its own at the most, in the middle of the box, with its own proportions.
+    private static Rect2 Within(Rect2 box, Vector2 size, double most)
     {
-        var fitted = size * Math.Min(box.Size.X / size.X, box.Size.Y / size.Y);
+        var fitted = size * Math.Min(most > 0 ? (float)most : float.MaxValue, Math.Min(box.Size.X / size.X, box.Size.Y / size.Y));
         return new((box.Position + (box.Size - fitted) / 2).Round(), fitted);
     }
 

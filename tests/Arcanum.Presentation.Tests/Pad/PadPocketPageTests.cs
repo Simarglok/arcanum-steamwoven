@@ -35,6 +35,7 @@ public sealed class PadPocketPageTests
         public SessionItemType? TypeOf(string item) => item switch { "coins" => SessionItemType.Gold, "arrows" => SessionItemType.Ammo, _ => SessionItemType.Generic };
         public AreaItemDescription? Describe(string item, bool focused) => new(null, "The " + item, AreaMessageColour.White) { Lines = new(Weight: "Weight: 40 stone") };
         public void LookAway() { }
+        public double Measure(string text, double size, bool heavy) => text.Length * size * .5;
         public AreaExchangeForecast? Forecast(string item, bool take) => new(item switch { "anvil" => SessionInsertVerdict.TooHeavy, "rock" => SessionInsertVerdict.NoRoom, _ => SessionInsertVerdict.Accepted });
         public IReadOnlyList<EquipmentSlot> WearSlots(string item) => item == "hat" ? [EquipmentSlot.Helmet] : [];
         public HashSet<string> Asked { get; } = [];
@@ -82,7 +83,9 @@ public sealed class PadPocketPageTests
     }
 
     private static PadElement The(IPadPage page, string id) => page.Elements().Single(element => element.Id == id);
-    private static void Go(PadStack stack, PadDriver pad, string id) { stack.SetFocus(id); pad.Wait(.3); Assert.AreEqual(id, stack.Focus); }
+    private static void Side(PadDriver pad, bool mine) => pad.Triggers(mine ? 0 : 1, mine ? 1 : 0).Wait(.05).Triggers(0, 0).Wait(.05);
+    // In the window only one side stands there.
+    private static void Go(PadStack stack, PadDriver pad, string id) { if (!stack.Top.Elements().Any(element => element.Id == id)) Side(pad, id.StartsWith("mine ", StringComparison.Ordinal)); stack.SetFocus(id); pad.Wait(.3); Assert.AreEqual(id, stack.Focus); }
     private static void Answer(PadStack stack, PadDriver pad, bool yes) { stack.SetFocus(yes ? PadQuestionPage.First : PadQuestionPage.Second); pad.Wait(.3).Press(A).Wait(.3); }
 
     [TestMethod]
@@ -96,7 +99,7 @@ public sealed class PadPocketPageTests
     public void Each_attempt_is_asked_about_with_both_chances_and_the_harmless_answer_first()
     {
         var (game, page, stack, pad) = Open();
-        Assert.AreEqual(("Chance: 45%", "To be noticed: 12%"), (The(page, PadPocketPage.Chance).Text, The(page, PadPocketPage.Noticed).Text));
+        Assert.AreEqual(("It works", "45%", .45, "You are noticed", "12%", .12), (The(page, PadPocketPage.Chance).Text, The(page, PadPocketPage.Chance).Detail, The(page, PadPocketPage.Chance + " scale").Part, The(page, PadPocketPage.Noticed).Text, The(page, PadPocketPage.Noticed).Detail, The(page, PadPocketPage.Noticed + " scale").Part));
         CollectionAssert.AreEqual(new[] { "45%", "45%", "worn, 5%", "cannot go", "too heavy" }, page.Elements().Where(element => element.Id.StartsWith("theirs ", StringComparison.Ordinal)).Select(element => element.Detail).ToArray());
         pad.Press(A).Wait(.3);
         Assert.IsInstanceOfType<PadQuestionPage>(stack.Top);

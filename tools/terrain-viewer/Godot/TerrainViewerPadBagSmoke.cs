@@ -58,12 +58,12 @@ public partial class ViewerToolsApp
             var placed = session.QueryHeroGrid().Items.Select(item => ("bag " + item.Entity, grid.X + item.Slot % 10 * grid.Width / 10 + 1, grid.Y + item.Slot / 10 * grid.Height / 12 + 1)).Order().ToArray();
             var shown = layers.Top.Elements().Where(element => element.Id.StartsWith("bag ", StringComparison.Ordinal)).Select(element => (element.Id, element.Box.X, element.Box.Y)).Order().ToArray();
             require(placed.SequenceEqual(shown), $"{look}: the page has the things and places of the game: {string.Join(" ", placed)} / {string.Join(" ", shown)}");
-            foreach (var worn in session.QueryEquipment().Worn) require(The("worn " + worn.Slot).Picture == worn.Entity, $"{look}: {worn.Slot} shows {worn.Entity}");
+            foreach (var worn in session.QueryEquipment().Worn) require(PadThingNames.WornOf(The("worn " + worn.Slot).Picture ?? string.Empty) == worn.Entity, $"{look}: {worn.Slot} shows {worn.Entity}");
         }
         Shown();
         // What the script of a thing prints is told while the focus is on it.
         (string Id, string Words)? said = null;
-        var empty = layers.Top.Elements().First(element => element.Id.StartsWith("worn ", StringComparison.Ordinal) && element.Picture is null).Id;
+        var empty = layers.Top.Elements().First(element => element.Id.StartsWith("worn ", StringComparison.Ordinal) && PadThingNames.PlaceOf(element.Picture ?? string.Empty) is not null).Id;
         await Go(empty);
         foreach (var id in layers.Top.Elements().Where(element => element.Id.StartsWith("bag ", StringComparison.Ordinal)).Select(element => element.Id).ToArray())
         {
@@ -77,7 +77,7 @@ public partial class ViewerToolsApp
         require(layers.Notice!() == said.Value.Words, $"{look}: the thing tells its words again: '{layers.Notice!()}'");
         await Go(empty);
         require(layers.Notice!() is not { Length: > 0 }, $"{look}: no words on an empty place: '{layers.Notice!()}'");
-        require(canvas.Marks.Where(mark => mark.Kind == PadMarkKind.Picture).All(mark => canvas.Picture(mark.Text) is not null), $"{look}: every thing has its picture");
+        require(canvas.Marks.Where(mark => mark.Kind == PadMarkKind.Picture).All(mark => canvas.Picture(mark.Text) is not null), $"{look}: every thing has its picture: " + string.Join(", ", canvas.Marks.Where(mark => mark.Kind == PadMarkKind.Picture && canvas.Picture(mark.Text) is null).Select(mark => mark.Text)));
         require(!canvas.Marks.Any(mark => mark.Kind == PadMarkKind.Text && mark.Text.EndsWith('…')), $"{look}: no text is cut: " + string.Join(" / ", canvas.Marks.Where(mark => mark.Text.EndsWith('…')).Select(mark => mark.Text)));
         await PadTriggerAsync(JoyAxis.TriggerRight, frames);
         require(layers.Top.Elements().Where(element => element.Id.StartsWith("bag ", StringComparison.Ordinal)).All(element => element.TakesFocus == InventoryItemKind(session, element.Id[4..]) is { Type: SessionItemType.Weapon or SessionItemType.Ammo }),
@@ -88,7 +88,7 @@ public partial class ViewerToolsApp
         var states = new List<string>();
         var before = PadBagState();
         await Go("bag " + things["weapon"]);
-        require(The("name").Text.Length > 0 && The("lines").Text.Length > 0, $"{look}: the thing has its name and lines: '{The("name").Text}'");
+        require(The("name").Text.Length > 0 && layers.Top.Elements().Any(element => element.Id.StartsWith("fact ", StringComparison.Ordinal) && element.Text.Length > 0), $"{look}: the thing has its name and lines: '{The("name").Text}'");
         await press(JoyButton.A);
         states.Add(PadBagState());
         require(session.QueryEquipment().Worn.Any(worn => worn.Entity == things["weapon"] && worn.Slot == EquipmentSlot.Weapon) && _inventoryPanel!.Held is null, $"{look}: A wears the weapon: {_inventoryStatus}");
@@ -123,7 +123,7 @@ public partial class ViewerToolsApp
         // Two quick presses are one, also when the player wants no wait in a talk: the second would spend the scroll on what has the focus in the choice.
         var preferences = _gameSettings.PadPreferences;
         _gameSettings = _gameSettings with { PadPreferences = preferences with { AnswersWait = PadAnswersWait.Off } }; ConfigureControllers();
-        await Go("bag " + things["scroll"]); await twice();
+        await Go("bag " + things["scroll"]); await PadHeldAsync(JoyButton.A, .5, frames); await twice();
         _gameSettings = _gameSettings with { PadPreferences = preferences }; ConfigureControllers();
         require(_itemAiming?.Item == things["scroll"] && layers.Top.Layer.Id == PadPages.BagChoice && layers.Notice!() != tookOff,
             $"{look}: a scroll for a thing asks for it and tells nothing old: {_itemAiming} {StackText()} '{layers.Notice!()}'");
@@ -131,7 +131,9 @@ public partial class ViewerToolsApp
         require(_itemAiming is null && PadPageShown() == PadTab.Inventory, $"{look}: B leads back to the bag: {StackText()}");
         var food = _inventoryHost!.ItemName(session, things["food"], _hoverNames?.Catalog);
         await Go("bag " + things["food"]); await press(JoyButton.A);
-        require(_lastItemUse is { } used && used.Item == things["food"] && used.Gate == AreaItemUseGate.Use, $"{look}: A uses the food: {_lastItemUse}");
+        require(_lastItemUse?.Item != things["food"], $"{look}: a short press uses nothing up: {_lastItemUse}");
+        await PadHeldAsync(JoyButton.A, .5, frames);
+        require(_lastItemUse is { } used && used.Item == things["food"] && used.Gate == AreaItemUseGate.Use, $"{look}: A held uses the food: {_lastItemUse}");
         require(layers.Notice!() is { } eaten && eaten.StartsWith("You used " + food, StringComparison.Ordinal) && !_inventoryStatus.StartsWith("You ", StringComparison.Ordinal), $"{look}: the page tells of the use, the window keeps its line: '{layers.Notice!()}' '{_inventoryStatus}'");
 
         await PadBagPlacesAsync(look, things, require, frames, press);
@@ -231,14 +233,14 @@ public partial class ViewerToolsApp
         _arrangeLayout = InventoryArrangeLayout.Horizontal;
         // The mouse left a thing on its cursor: it goes back, and the bag is put in order all the same.
         _inventoryPanel.Hold(new(item, null, 0));
-        layers.SetFocus(PadBagPage.Sort); await frames(2); await press(JoyButton.A);
+        await PadHeldAsync(JoyButton.LeftStick, PadLayer.LongHold + .2, frames);
         require(layers.Notice!() is "Your bag is in order" or "Your bag is in order already", $"{look}: plain words tell of it: '{layers.Notice!()}'");
         var rows = PadBagState();
         require(_inventoryPanel.Held is null && _arrangeLayout == InventoryArrangeLayout.Vertical, $"{look}: the cursor is empty and the other layout is next: {_inventoryPanel.Held} {_arrangeLayout}");
         layers.SetFocus("bag " + item); await frames(2);
-        await PadStickHeldAsync(PadLayer.LongHold + .2, frames);
+        await PadHeldAsync(JoyButton.LeftStick, PadLayer.LongHold + .2, frames);
         var columns = PadBagState();
-        require(rows != moved && columns != rows && layers.Focus == "bag " + item, $"{look}: the button and the held stick put the bag in order, each in its way: {rows} / {columns} / {layers.Focus}");
+        require(rows != moved && columns != rows && layers.Focus == "bag " + item, $"{look}: the stick held again puts the bag in order the other way: {rows} / {columns} / {layers.Focus}");
         async Task Arrange() { Vector2 at = new(AreaInventoryArtLayout.ArrangeButton.X + 4, AreaInventoryArtLayout.ArrangeButton.Y + 4); area.PressAt(at); area.ReleaseAt(at); await frames(2); }
         _arrangeLayout = InventoryArrangeLayout.Horizontal;
         await Arrange();
@@ -263,12 +265,12 @@ public partial class ViewerToolsApp
         require(hand() == from, $"{look}: one press each leads back: {from} / {hand()}");
     }
 
-    // The left stick pushed in for some seconds.
-    private async Task PadStickHeldAsync(double seconds, Func<int, Task> frames, Func<Task>? before = null)
+    // A button held for some seconds.
+    private async Task PadHeldAsync(JoyButton button, double seconds, Func<int, Task> frames, Func<Task>? before = null)
     {
         var (clock, more) = (_pad._controllerClockForSelfTest!, 0.0);
         _pad._controllerClockForSelfTest = () => clock() + more;
-        void Send(bool pressed) => GetViewport().PushInput(new InputEventJoypadButton { ButtonIndex = JoyButton.LeftStick, Pressed = pressed, Device = SimulatedPadId });
+        void Send(bool pressed) => GetViewport().PushInput(new InputEventJoypadButton { ButtonIndex = button, Pressed = pressed, Device = SimulatedPadId });
         Send(true); await frames(2);
         // frames: a tenth of a second of the smoke's own clock for each
         for (; more < seconds; more += .1) await frames(1);
@@ -323,12 +325,12 @@ public partial class ViewerToolsApp
             ActivateSpell(9, wand); await frames(3);
             var layers = _pad.Layers;
             require(layers.Top.Layer.Id == PadPages.BagChoice && _pad.Canvas is { Visible: true }, $"{look}: the bag asks for a thing: {StackText()} {_spellNotice}");
-            var lit = layers.Top.Elements().Where(element => element.TakesFocus).Select(element => element.Picture!).ToArray();
+            var lit = layers.Top.Elements().Where(element => element.TakesFocus).Select(element => PadThingNames.WornOf(element.Picture!) ?? element.Picture!).ToArray();
             var fits = _inventoryPanel!.CurrentView!.Grid.Select(thing => thing.Entity).Concat(session.QueryEquipment().Worn.Select(worn => worn.Entity))
                 .Where(item => SpellCasterNow()!.PickTarget(SessionSpellCaster.Hero, 9, _spellTargeting!.Mask, item, null).Test.Passes).ToArray();
             require(lit.Length > 0 && lit.Order().SequenceEqual(fits.Order()), $"{look}: what fits is lit: {string.Join(",", lit)} / {string.Join(",", fits)}");
             var casts = _spellCasts;
-            var given = layers.Top.Elements().First(element => element.Id == layers.Focus).Picture!;
+            var given = layers.Top.Elements().First(element => element.Id == layers.Focus).Picture!; given = PadThingNames.WornOf(given) ?? given;
             await press(JoyButton.A);
             require(Named("You cast the spell on ", given), $"{look}: the page tells of the cast: '{layers.Notice!()}'");
             require(_spellCasts == casts + 1, $"{look}: A gives the thing to the spell: {_spellNotice}");
@@ -383,12 +385,12 @@ public partial class ViewerToolsApp
         require(!Free(), "the picture shows a thing in the way");
         await save("bag-move-taken");
         await press(JoyButton.B);
-        await PadStickHeldAsync(.9, frames, () => save("bag-sort-filling"));
-        await Go(PadBagPage.Sort); await press(JoyButton.A); await save("bag-sorted");
+        await PadHeldAsync(JoyButton.LeftStick, .9, frames, () => save("bag-sort-filling"));
+        await PadHeldAsync(JoyButton.LeftStick, PadLayer.LongHold + .2, frames); await save("bag-sorted");
         await Go("bag " + things["weapon"]); await press(JoyButton.A); await save("bag-worn");
         await Go("bag " + SessionHeroGrid.GoldEntity); await press(JoyButton.X); await Go("do Drop"); await press(JoyButton.A);
         await press(JoyButton.DpadUp); await press(JoyButton.A); await save("bag-dropped");
-        await Go("bag " + things["food"]); await press(JoyButton.A); await save("bag-used");
+        await Go("bag " + things["food"]); await PadHeldAsync(JoyButton.A, .5, frames); await save("bag-used");
         await mouse(); await frames(2); await save("bag-mouse");
         PadWearAgain(atStart, require);
         await press(JoyButton.LeftStick); await press(JoyButton.B);

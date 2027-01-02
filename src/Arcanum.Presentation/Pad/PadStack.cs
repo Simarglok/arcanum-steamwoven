@@ -45,6 +45,8 @@ public sealed class PadStack : IPadLayers
     private readonly Dictionary<string, PadFocus> _focus = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PadGrowth> _growth = new(StringComparer.Ordinal);
     private readonly PadActions _actions = new();
+    private const ControllerButtons Aimed = ControllerButtons.A | ControllerButtons.X | ControllerButtons.Y | ControllerButtons.View;
+    private (IPadPage? Page, string? Focus) _aimed;
     private readonly PadSteps _steps = new();
     private IPadPage _screen;
     private IPadPage? _question, _top;
@@ -234,6 +236,8 @@ public sealed class PadStack : IPadLayers
         var page = Top;
         var focus = Shown(page);
         var rows = Acting(page, focus.Current, holds);
+        // These buttons act on what has the focus: once it is elsewhere, what was held on the thing before is off.
+        if (_aimed != (page, focus.Current)) { _aimed = (page, focus.Current); _actions.Miss(rows.Select(entry => entry.Row).Where(row => (row.Button & Aimed) != 0)); }
         // The rows of View and Menu come last, so a layer may use the buttons itself.
         var pressed = rows.Select(entry => entry.Row);
         if (OpenPages is not null && page.Layer.Id is PadLayer.World or PadPages.Turn) pressed = pressed.Append(PagesRow);
@@ -337,14 +341,14 @@ public sealed class PadStack : IPadLayers
     {
         var page = Top;
         var focus = Shown(page).Current;
-        return Acting(page, focus, holds).Where(entry => !entry.Row.Quiet && !page.Layer.Unnamed.Contains(entry.Row.Id)).OrderBy(entry => Order(entry.Row)).Take(MostPrompts)
+        return Acting(page, focus, holds).Where(entry => !entry.Row.Quiet && !page.Layer.Unnamed.Contains(entry.Row.Id)).OrderBy(entry => Order(entry.Row)).Where((entry, at) => entry.Row.Leads || at < MostPrompts + page.Layer.Rows.Entries.Count(row => row.Leads))
             .Select(entry => entry.Row.HeldToggles && holds == PadHoldMode.Toggle ? new PadPrompt(entry.Row.Id, PromptStrip.PadInputLabel(family, entry.Row), entry.Row.HeldText!, Held: _actions.HeldProgress(entry.Row.Id))
                 : new PadPrompt(entry.Row.Id, PromptStrip.PadInputLabel(family, entry.Row), entry.Taps ? page.Word(entry.Row, focus) : string.Empty,
                 entry.Row.HeldId is null ? null : entry.Row.HeldText, _actions.HeldProgress(entry.Row.Id), entry.Row.Hold && holds == PadHoldMode.Hold)).ToArray();
     }
 
     // Always the same order: A, X, Y, B, then the others as the layer names them.
-    private static int Order(PromptEntry row) => row.Button switch
+    private static int Order(PromptEntry row) => row.Leads ? -1 : row.Button switch
     {
         ControllerButtons.A => 0, ControllerButtons.X => 1, ControllerButtons.Y => 2, ControllerButtons.B => 3, _ => 4
     };

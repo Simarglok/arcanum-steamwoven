@@ -1,3 +1,4 @@
+using Arcanum.Data.Written;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session;
 using Arcanum.Simulation.Equipment;
@@ -24,6 +25,13 @@ public partial class ViewerToolsApp
         return target!.Entity;
     }
 
+    // The window over the world shows one side at a time: LT leads to theirs, RT to the hero's.
+    private async Task PadSideAsync(string id, Func<int, Task> frames)
+    {
+        if (_pad.Layers.Top is PadExchangePage { Layer.CoversWorld: false } && _pad.Layers.Top.Elements().All(element => element.Id != id))
+            await PadTriggerAsync(id.StartsWith("mine ", StringComparison.Ordinal) ? JoyAxis.TriggerRight : JoyAxis.TriggerLeft, frames);
+    }
+
     // A window that went away under its question, and is opened again, tells nothing of it; and the lines printed before are gone, with the mouse too.
     private async Task PadForgetsAsync(string look, Action<bool, string> require, Func<int, Task> frames, Action close, Func<Task> open)
     {
@@ -43,7 +51,7 @@ public partial class ViewerToolsApp
         var (layers, holder) = (_pad.Layers, await PadOpenSearchAsync(require, frames));
         var panel = _inventoryPanel!;
         PadElement The(string id) => layers.Top.Elements().Single(element => element.Id == id);
-        async Task Go(string id) { layers.SetFocus(id); await frames(2); require(layers.Focus == id, $"{look}: the focus is on {id}: {layers.Focus}"); }
+        async Task Go(string id) { await PadSideAsync(id, frames); layers.SetFocus(id); await frames(2); require(layers.Focus == id, $"{look}: the focus is on {id}: {layers.Focus}"); }
         bool InBag(string item) => session.QueryHeroGrid().Items.Any(placed => placed.Entity == item);
         void Mouse(PadExchangeOrder order, string item) => panel._area.RightReleaseAt(order == PadExchangeOrder.Give ? AreaInventoryGridArea.CellCentre(panel.CurrentView!.Grid.Single(placed => placed.Entity == item).Slot) : LootAt(item));
         Vector2 LootAt(string item)
@@ -60,11 +68,9 @@ public partial class ViewerToolsApp
         require(session.QueryHolderItems(holder)!.Any(item => item.Entity == weapon) && !InBag(weapon) && layers.Focus!.StartsWith("mine ", StringComparison.Ordinal) && layers.Notice!() == $"You put {named} in",
             $"{look}: A puts the thing in: '{layers.Notice!()}' {layers.Focus}");
         var given = PadSides(holder);
-        await PadTriggerAsync(JoyAxis.TriggerLeft, frames);
         await Go("theirs " + weapon);
-        var room = The(PadExchangePage.Room).Box;
         await press(JoyButton.A);
-        require(InBag(weapon) && The("mine " + weapon).Box == room, $"{look}: A takes it to the outlined place: {_inventoryStatus}");
+        require(InBag(weapon), $"{look}: A takes it: {_inventoryStatus}");
         var taken = PadSides(holder);
         Mouse(PadExchangeOrder.Give, weapon); await frames(3);
         require(PadSides(holder) == given, $"{look}: the right button puts in the same: {PadSides(holder)} / {given}");
@@ -99,7 +105,7 @@ public partial class ViewerToolsApp
         TakeOffItem(EquipmentSlot.Weapon); PadWearAgain(worn, require);
 
         // Another holder in the same state of the game answers for itself: a container has the rows a person has not.
-        var (large, port) = (things["ring"], new ViewerPadExchange(this, new ViewerPadPages(this).Frame, companions: false) { Seconds = () => 0 });
+        var (large, port) = (things["ring"], new ViewerPadExchange(this, new ViewerPadPages(this).Frame, companions: false) { Seconds = () => 0, Letters = (text, size, heavy) => text.Length * size * .5 });
         var person = AreaConversationState.EntityId(_conversationHost!.Speakers.First(speaker => !SpeakerDead(speaker)).Row);
         AreaExchangeForecast? Given(string to) { panel.Render(InventoryView(to), ""); return port.Forecast(large, take: false); }
         try
@@ -144,6 +150,18 @@ public partial class ViewerToolsApp
         require(drawn() && layers.Focus == focus, $"{look}: with the pad the page is back");
         await press(JoyButton.B);
         require(PadWorldShown(), $"{look}: B leaves the search: {StackText()}");
+
+        // A held on a paper takes it and reads it.
+        for (long until = 0; (_readingData is null || _schematicData is null || AdoptReadingArt() is null) && SmokeWaiting(ref until);) { AdoptReadingData(); AdoptSchematicData(); await frames(1); }
+        var paper = PadWritten(WrittenSubtype.Note, require);
+        await PadOpenSearchAsync(require, frames);
+        await Go("mine " + paper); await press(JoyButton.A);
+        await Go("theirs " + paper); await PadHeldAsync(JoyButton.A, .5, frames);
+        for (long until = 0; !ReadingOpen && SmokeWaiting(ref until);) await frames(1);
+        require(ReadingOpen && InBag(paper) && !InventoryOpen, $"{look}: A held takes the paper and reads it: {StackText()} {_inventoryStatus}");
+        await press(JoyButton.B);
+        require(!ReadingOpen && PadWorldShown(), $"{look}: B closes the sheet: {StackText()}");
+        session.DestroyItem(session.Version, paper, new ItemCondition(20, 0, 0, false));
 
         // The look into a container.
         session.GiveItemToContainer(session.Version, holder, weapon, AreaInventoryHost.DiagnosticInsertCheck, null, null);
@@ -219,7 +237,7 @@ public partial class ViewerToolsApp
         var (session, things, layers) = (_areaSession!, PadBagThings(require), _pad.Layers);
         var joined = await PadOpenBelongingsAsync(require, frames);
         var who = _barter!.Merchant.Entity;
-        async Task Go(string id) { layers.SetFocus(id); await frames(2); require(layers.Focus == id, $"{look}: the focus is on {id}: {layers.Focus}"); }
+        async Task Go(string id) { await PadSideAsync(id, frames); layers.SetFocus(id); await frames(2); require(layers.Focus == id, $"{look}: the focus is on {id}: {layers.Focus}"); }
         bool Has(string item) => session.QueryNpcHolder(who)!.Value.Holder.Items.Any(held => held.Entity == item);
         var ring = things["ring"];
         await Go("mine " + ring); await press(JoyButton.A);
@@ -258,7 +276,7 @@ public partial class ViewerToolsApp
     private async Task PadExchangeCapturesAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<string, Task> save)
     {
         var (session, things, layers) = (_areaSession!, PadBagThings(require), _pad.Layers);
-        async Task Go(string id) { layers.SetFocus(id); await frames(2); }
+        async Task Go(string id) { await PadSideAsync(id, frames); layers.SetFocus(id); await frames(2); }
         var holder = await PadOpenSearchAsync(require, frames);
         foreach (var name in new[] { "ring", "boots", "weapon", "food" }) { await Go("mine " + things[name]); await press(JoyButton.A); }
         await Go("mine " + SessionHeroGrid.GoldEntity); await press(JoyButton.A); await press(JoyButton.DpadUp); await press(JoyButton.A);

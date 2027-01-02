@@ -57,6 +57,11 @@ internal abstract class ViewerPadThings(IViewerPadPagesHost client, PadPageFrame
     /// <summary>A running clock.</summary>
     public required Func<double> Seconds { get; init; }
 
+    /// <summary>How wide a text is in the letters of the pad.</summary>
+    public required PadMeasure Letters { get; init; }
+
+    public double Measure(string text, double size, bool heavy) => Letters(text, size, heavy);
+
     /// <summary>The window while it is this page's; else null.</summary>
     protected abstract IPadThingsWindow? Window { get; }
 

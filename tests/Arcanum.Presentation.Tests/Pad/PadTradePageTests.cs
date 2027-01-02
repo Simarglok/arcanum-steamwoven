@@ -48,6 +48,7 @@ public sealed class PadTradePageTests
         public SessionItemType? TypeOf(string item) => SessionItemType.Generic;
         public AreaItemDescription? Describe(string item, bool focused) => new(null, "The " + item, AreaMessageColour.White) { Lines = new(Weight: "Weight: 40 stone") };
         public void LookAway() { }
+        public double Measure(string text, double size, bool heavy) => text.Length * size * .5;
         public SessionInsertVerdict Verdict { get; set; } = SessionInsertVerdict.Accepted;
         public AreaExchangeForecast? Forecast(string item, bool take) => new(Verdict, take && Verdict == SessionInsertVerdict.Accepted ? new InventoryGridItem(57, 2, 3) : null);
         public IReadOnlyList<EquipmentSlot> WearSlots(string item) => item == "axe" ? [EquipmentSlot.Weapon] : [];

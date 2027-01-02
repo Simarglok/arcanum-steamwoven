@@ -68,6 +68,7 @@ public sealed class PadBagPlacesTests
         public SessionItemType? TypeOf(string item) => SessionItemType.Generic;
         public AreaItemDescription? Describe(string item, bool focused) => null;
         public void LookAway() { }
+        public double Measure(string text, double size, bool heavy) => text.Length * size * .5;
         public AreaItemUseFacts? UseFacts(string item) => null;
         public SessionRepairForecast? RepairForecast(string item) => null;
         public PadTurnFromHere Throw => default;
@@ -117,7 +118,7 @@ public sealed class PadBagPlacesTests
         Same("back in its place");
         Assert.AreEqual(before, Save(played));
         // The button beside the bag, then the left stick: the two layouts of the game in turn.
-        stack.SetFocus(PadBagPage.Sort); hands.Wait(.05).Press(A);
+        hands.Hold(ControllerButtons.L3, 1.1);
         mouse.Arrange();
         Same("in order, row by row");
         hands.Hold(L3, 1.6);

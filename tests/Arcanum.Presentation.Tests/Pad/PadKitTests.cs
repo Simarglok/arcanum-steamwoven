@@ -178,7 +178,7 @@ public sealed class PadKitTests
         var kit = Everywhere(PadThemes.Wood);
         var box = new PadBox(300, 300, 400, 300);
         var wrong = new List<string>();
-        foreach (var kind in Enum.GetValues<PadElementKind>().Except([PadElementKind.Ring, PadElementKind.Ground, PadElementKind.Line, PadElementKind.Spot, PadElementKind.Cursor, PadElementKind.Land, PadElementKind.Face, PadElementKind.Block, PadElementKind.Dial]))
+        foreach (var kind in Enum.GetValues<PadElementKind>().Except([PadElementKind.Ring, PadElementKind.Ground, PadElementKind.Line, PadElementKind.Spot, PadElementKind.Cursor, PadElementKind.Land, PadElementKind.Face, PadElementKind.Block, PadElementKind.Dial, PadElementKind.Picture]))
             foreach (var grey in new[] { false, true }) foreach (var marked in new[] { false, true }) foreach (var focus in new[] { false, true })
             {
                 var element = new PadElement("one", kind, box, "A word", 24) { Grey = grey, Marked = marked, TakesFocus = focus, Cells = (4, 3), Thumb = box with { Height = 40 }, Part = .5, Colour = PadHud.Health };
@@ -188,7 +188,8 @@ public sealed class PadKitTests
                 var marks = PadPicture.Draw(stack, GlyphFamily.Xbox, PadHoldMode.Hold, Measure, kit);
                 // How long a button is held shows on a row too, as wide as its share.
                 if (kind == PadElementKind.Entry && !marks.Any(mark => mark.Part?.Name == "held" && mark.Box == box with { Width = 200 })) wrong.Add($"{kind} grey {grey} marked {marked} focus {focus}: no share");
-                if (marks.Any(mark => mark.Kind is PadMarkKind.Fill or PadMarkKind.Frame) || Parts(marks).Length == 0) wrong.Add($"{kind} grey {grey} marked {marked} focus {focus}: {string.Join(" ", marks.Select(mark => mark.Kind))}");
+                // The number of a pile has the ground of the cells under it.
+                if (marks.Any(mark => mark.Kind == PadMarkKind.Frame || mark.Kind == PadMarkKind.Fill && mark.Colour != PadPicture.Well with { A = mark.Colour.A }) || Parts(marks).Length == 0) wrong.Add($"{kind} grey {grey} marked {marked} focus {focus}: {string.Join(" ", marks.Select(mark => mark.Kind))}");
             }
         Assert.AreEqual("", string.Join("\n", wrong));
     }
@@ -472,7 +473,7 @@ public sealed class PadKitTests
                 var stack = scene.Pad.Stack;
                 stack.Type = () => new(look, Measure, GlyphFamily.Xbox);
                 scene.Pad.Wait(.1);
-                if (!kit.Dresses(stack.Top.Layer.Id)) continue;
+                if (!kit.Dresses(stack.Top.Layer.Id) || stack.Top is TestPage) continue;
                 seen.Add(stack.Top.Layer.Id);
                 var marks = PadPicture.Draw(stack, GlyphFamily.Xbox, PadHoldMode.Hold, Measure, kit);
                 // The line through a finished entry is two high.
@@ -512,6 +513,55 @@ public sealed class PadKitTests
             // What is read in a panel: a book and an entry of the logbook.
             foreach (var ink in new[] { kit.Ink("text"), blue }) Assert.IsGreaterThanOrEqualTo(7, Contrast(kit, "panel", "", ink, "page"), $"{theme}: {ink} in a panel");
             foreach (var ink in new[] { kit.Ink("title"), kit.Ink("dim"), green, red }) Assert.IsGreaterThanOrEqualTo(4.5, Contrast(kit, "panel", "", ink, "page"), $"{theme}: {ink} in a panel");
+        }
+    }
+
+    // The bag, trade, a search, a pocket and a companion's belongings, with their menus: no frame and no ground is plain but the one things lie on.
+    [TestMethod]
+    public void Every_page_with_things_is_drawn_wholly_with_the_kit_at_every_size()
+    {
+        var seen = new HashSet<string>();
+        foreach (var theme in PadThemes.All) foreach (var look in Looks) TestLook.With(look, () =>
+        {
+            var kit = Kit(theme);
+            foreach (var open in PadBagPageTests.Scenes().Concat(PadExchangePageTests.Scenes()).Concat(PadTradePageTests.Scenes()).Concat(PadPocketPageTests.Scenes()))
+            {
+                var scene = open();
+                var stack = scene.Pad.Stack;
+                stack.Type = () => new(look, Measure, GlyphFamily.Xbox);
+                scene.Pad.Wait(.1);
+                if (!stack.Layers.All(page => kit.Dresses(page.Layer.Id))) continue;
+                seen.Add(stack.Top.Layer.Id);
+                var plain = PadPicture.Draw(stack, GlyphFamily.Xbox, PadHoldMode.Hold, Measure, kit).Where(mark => mark.Kind == PadMarkKind.Frame || mark.Kind == PadMarkKind.Fill && mark.Colour != PadPicture.Well with { A = mark.Colour.A } && mark.Colour.A != 87).ToArray();
+                Assert.IsEmpty(plain, $"{theme} {look} {scene.Name}: {string.Join("; ", plain.Take(3))}");
+            }
+        });
+        CollectionAssert.IsSubsetOf(new[] { PadPageFrame.ScreenOf(PadTab.Inventory), PadPages.BagChoice, PadBagPage.Menu, "bag move", PadPages.Of(Arcanum.World.InterfaceMode.Loot), PadPages.Of(Arcanum.World.InterfaceMode.Barter), PadPages.Of(Arcanum.World.InterfaceMode.Steal),
+            PadPages.Belongings, PadPages.Shop, PadExchangePage.Menu }, seen.ToArray());
+    }
+
+    [TestMethod]
+    public void A_thing_lies_on_the_ground_of_the_bag_and_its_focus_and_its_number_are_clear_of_it()
+    {
+        var (_, _, stack, _) = PadBagPageTests.OpenForKit();
+        foreach (var theme in PadThemes.All)
+        {
+            var kit = Kit(theme);
+            var marks = PadPicture.Draw(stack, GlyphFamily.Xbox, PadHoldMode.Hold, Measure, kit);
+            foreach (var mark in marks.Where(mark => mark.Text is "cell" or "thing" && mark.Kind == PadMarkKind.Part && mark.Box.X < 1364 && mark.Box.Y < 818)) Assert.AreEqual(PadPicture.Well, mark.Ground, $"{theme}: {mark.Text} at {mark.Box}");
+            var well = Light(PadPicture.Well.R / 255d, PadPicture.Well.G / 255d, PadPicture.Well.B / 255d);
+            double Over(PadColour ink) => (Light(ink.R / 255d, ink.G / 255d, ink.B / 255d) + .05) / (well + .05);
+            Assert.IsGreaterThanOrEqualTo(4.5, Over(kit.Ink("count")), theme);
+            Assert.IsGreaterThanOrEqualTo(3, Over(kit.Ink("off")), theme);
+            // The frame of the focus: its light line against the ground, also where what lies in it is as dark as that.
+            foreach (var (part, asked) in new[] { ("focus.thing", 4.5), ("focus.off", 3) })
+            {
+                var image = HdPng.Decode(kit.Picture(kit.Parts.Single(one => one.Name == part))!, 1 << 24).Image!;
+                var lightest = 0d;
+                for (var y = image.Height / 3; y < image.Height * 2 / 3; y++) for (var x = 0; x < image.Width / 6; x++) { var at = (y * image.Width + x) * 4; if (image.Rgba[at + 3] > 200) lightest = Math.Max(lightest, Light(image.Rgba[at] / 255d, image.Rgba[at + 1] / 255d, image.Rgba[at + 2] / 255d)); }
+                Assert.IsGreaterThanOrEqualTo(asked, (lightest + .05) / (well + .05), $"{theme}: {part}");
+            }
+            foreach (var (kind, ink, asked) in new[] { ("field", "text", 4.5), ("field", "off", 3), ("box", "text", 4.5), ("box", "dim", 4.5) }) Assert.IsGreaterThanOrEqualTo(asked, Contrast(kit, kind, "", kit.Ink(ink), "page"), $"{theme}: {ink} on {kind}");
         }
     }
 

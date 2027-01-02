@@ -112,7 +112,8 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     SessionPickPocketVictim? IViewerPadPagesHost.PocketVictim(string npc) => AreaAiHostNow() is { } ai ? AreaPickPocket.Victim(ai, npc) : null;
     (AreaSleepPanel Window, AreaRestFlow Flow, Func<ClockSnapshot?> Clock, AreaLife Life, long NowMs)? IViewerPadPagesHost.Rest => SleepOpen && _sleepPanel is { } window && _areaSession is { } session ? (window, RestFlow, () => ReferenceEquals(_areaSession, session) ? session.QueryClockSnapshot() : null, session.QueryHeroLife() is { } life ? AreaLife.From(life) : default, _clockHostMs) : null;
     FateWindow IViewerPadPagesHost.Fate => _fate;
-    Texture2D? IViewerPadPagesHost.ItemPicture(string item) => InventoryItemArt(item);
+    Texture2D? IViewerPadPagesHost.ItemPicture(string item, bool worn) => InventoryItemArt(item, worn);
+    AreaItemIcons? IViewerPadPagesHost.ItemIcons => InventoryItemIcons();
     (ObjectMark Session, long Revision, AreaSchematicData? Data, SessionNpcCrafter? Crafter)? IViewerPadSchematicsHost.Schematics => SchematicsOpen && _areaSession is { } session ? (ObjectMark.Of(session), session.Version.Revision, _schematicData?.Data, _schematicCrafter) : null;
     AreaSchematicsBook? IViewerPadSchematicsHost.ReadSchematics() => AreaSchematics.Book(_areaSession!, _schematicData?.Data, SchematicItems, AreaHoverIndex.TextProfile, _schematicCrafter);
     string IViewerPadSchematicsHost.ItemName(int description) => AreaSchematics.Name(description, _hoverNames?.Catalog);
