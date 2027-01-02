@@ -25,7 +25,7 @@ def synthetic_sheet() -> np.ndarray:
         shape = ss.OVAL_SHAPE if ident == ss.OVAL else ss.DISC_SHAPE
         y, x = (np.mgrid[:shape.height * fine, :shape.width * fine] + 0.5) / fine
         which, depth, _ = ss.assigned(shape, x, y)
-        light = 90 + 120 * np.exp(-((depth - 1.2) / 0.5) ** 2) * (x + y < (shape.width + shape.height) / 2)
+        light = 90 + 120 * np.exp(-((depth - 0.6) / 0.5) ** 2) * (x + y < (shape.width + shape.height) / 2)
         light = light * np.clip((np.array([band.deep for band in shape.bands])[np.maximum(which, 0)] - depth) / 1.5, 0, 1)      # the shade by the pit
         colour = np.where((which >= 0)[..., None], light[..., None] * (1.1, 0.86, 0.45), np.array(ss.PIT))
         small = lambda plane: plane.reshape(shape.height, fine, shape.width, fine, *plane.shape[2:]).mean((1, 3))  # noqa: E731
@@ -58,6 +58,40 @@ class SheetSocketsTests(unittest.TestCase):
     def test_the_sockets_stand_on_the_originals_places(self) -> None:
         for ident, shape in ((ss.OVAL, ss.OVAL_SHAPE), (ss.HEALTH, ss.DISC_SHAPE)):
             self.assertEqual([(ring.x, ring.y) for ring in shape.bands[:shape.metal]], [target for _, target in sheet_parts.BY_ID[ident].sockets])
+
+    def test_each_lobe_is_a_circle_about_its_button(self) -> None:
+        for shape, radius in ((ss.OVAL_SHAPE, ss.EAR), (ss.DISC_SHAPE, ss.DISC_EAR)):
+            lobes = shape.bands[-shape.metal:]
+            self.assertEqual([(lobe.x, lobe.y, lobe.radius) for lobe in lobes], [(ring.x, ring.y, radius) for ring in shape.bands[:shape.metal]])
+
+    def test_a_lobe_is_flat_with_one_light_line_on_its_rim(self) -> None:
+        for ident, shape in ((ss.OVAL, ss.OVAL_SHAPE), (ss.HEALTH, ss.DISC_SHAPE)):
+            lobe = shape.bands[len(shape.bands) - shape.metal]
+            scale = self.parts[ident].shape[1] / shape.width
+            away = np.radians(np.arange(195, 235, 5))         # the lit, open side of the minus's lobe
+            seen = lambda r: float(np.mean(self.parts[ident][((lobe.y + r * np.sin(away)) * scale).astype(int), ((lobe.x + r * np.cos(away)) * scale).astype(int), :3] @ ss.LUMA))  # noqa: E731
+            flat = [seen(r) for r in np.arange(7.5, 8.2, 0.2)]
+            self.assertLess(max(flat) / min(flat), 1.2, (ident, flat))
+            self.assertGreater(seen(lobe.radius - ss.RIM), 1.3 * max(flat), ident)
+
+    def test_the_frames_edge_does_not_cut_the_lobe(self) -> None:
+        bow, lobe = ss.OVAL_SHAPE.bands[2], ss.OVAL_SHAPE.bands[4]
+        x = np.arange(lobe.x - 3, lobe.x + 3, 0.05)
+        y = bow.y - bow.b * np.sqrt(np.clip(1 - ((x - bow.x) / bow.a) ** 2, 0, 1)) + 0.5          # half a unit inside the frame's outer edge
+        deep = lobe.at(x, y)[0]
+        on = (deep > 1.8) & (deep < lobe.radius - 7.3)
+        self.assertGreater(on.sum(), 3)
+        scale = self.parts[ss.OVAL].shape[1] / ss.OVAL_SHAPE.width
+        at = lambda px, py: self.parts[ss.OVAL][(py * scale).astype(int), (px * scale).astype(int), :3] @ ss.LUMA  # noqa: E731
+        picture, metal = ss.copies(self.sheet, ss.OVAL)
+        plain = ss.lobe(ss.OVAL_SHAPE, 4, picture, metal, x[on][None], y[on][None])[0] @ ss.LUMA
+        self.assertTrue((at(x[on], y[on]) > 0.9 * plain).all(), (at(x[on], y[on]), plain))
+        self.assertLess(np.median(np.abs(at(x[on], y[on]) - plain)), 10)
+
+    def test_the_ovals_canvas_fits_the_grid_at_every_step(self) -> None:
+        for ident in (ss.OVAL, "fixture.mt_ruler"):           # a part exact across only was drawn with a row twice
+            box = sheet_parts.BY_ID[ident]
+            self.assertEqual((fixtures.snap(box.width), fixtures.snap(box.height)), (box.width * 3.6, box.height * 3.6))
 
     def test_the_part_has_the_originals_colours(self) -> None:
         for ident, part in self.parts.items():
