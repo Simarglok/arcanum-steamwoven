@@ -322,6 +322,8 @@ public sealed class PadTalkPage(IPadTalkPort talk, Action<string> focus, Func<st
         var (size, rows) = (TextSize * talk.Look.Text, said.Rows);
         var fits = Math.Max(1, (int)((said.Height - NameHeight - Air + .5) / (size * PadPicture.LinePitch)));
         _most = Math.Max(0, rows.Count - fits);
+        // With more room, or with other rows, the end of the line is nearer.
+        _said = Math.Min(_said, _most);
         var left = Left(said, _most > 0 ? BarRoom : 0);
         var y = Math.Clamp(talk.Speaker is null ? WithoutSpeaker : Head(left, said.Wide) - GroundUnder - said.Height, Top, Math.Max(Top, lowest));
         var over = NameHeight > 0 ? GroundOver : GroundOverBare;

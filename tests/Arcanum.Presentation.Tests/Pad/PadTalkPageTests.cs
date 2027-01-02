@@ -463,6 +463,25 @@ public sealed class PadTalkPageTests
     }
 
     [TestMethod]
+    public void A_line_read_to_its_end_has_full_rows_when_there_is_more_room()
+    {
+        var talk = Open("One.", Three);
+        talk.Say(string.Concat(Enumerable.Repeat("That is either bad manners or an opening offer. ", 30)).Trim(), Three);
+        (talk.Name, talk.Speaker, talk.Hero) = ("Captain", (900, 420), (1000, 460));
+        int Rows() => At(talk, "line").Text.Split('\n').Length;
+        var usual = Rows();
+        TestLook.With(new(1.5, false), () =>
+        {
+            At(talk, "line");
+            for (var i = 0; i < 100; i++) ((IPadPage)talk.Driver.Stack.Top).Watch(new() { RightStick = new(0, 1) }, .1);
+            Assert.IsTrue(At(talk, "line").Text.EndsWith("offer.", StringComparison.Ordinal), "at its end");
+        });
+        Assert.AreEqual(usual, Rows(), "the end of the line, as many rows as there is room for");
+        var bar = At(talk, "line scroll");
+        Assert.IsTrue(At(talk, "line").Text.EndsWith("offer.", StringComparison.Ordinal) && bar.Thumb.Bottom <= bar.Box.Bottom + .01, $"{bar.Thumb} in {bar.Box}");
+    }
+
+    [TestMethod]
     [DataRow(1d), DataRow(2 / 3d), DataRow(2d)]
     public void The_line_stands_still_while_the_world_goes_up_behind_it_and_back(double scale)
     {
