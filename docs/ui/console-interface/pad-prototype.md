@@ -33,7 +33,7 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 | `library/` | What scenes share, below |
 | `scenes/<name>/` | One folder for each scene. It uses the library and no other scene |
 | `scenes/fight/` | The marks of a fight: `marks.js` every number, `turn.js` the example turn, `draw.js` the drawing, `plain.js` our own pictures, `scene.js` what joins them to the page |
-| `scenes/menu/` | The menu of a target: the small example of a page |
+| `scenes/menu/` | A menu of a target: the small example of a page. It has no button in the row of scenes (`sample: true`), since the real one is in `nearby`; `#menu:` opens it |
 | `scenes/play/` | The play screen ([#7085](https://github.com/Simarglok/arcanum-steamwoven/issues/7085)): `world.js` its numbers and who stands where, `hud.js` what stands over the world, `scene.js` the hands. It leads to the three below, and they lead back |
 | `scenes/bag/`, `scenes/trade/`, `scenes/search/` | The page Inventory with moving, dividing, sorting and putting on a button; trade; a chest, a body and a pocket (#7085) |
 | `scenes/character/`, `scenes/rest/`, `scenes/fate/`, `scenes/logbook/`, `scenes/reading/` | The pages of words and numbers ([#7087](https://github.com/Simarglok/arcanum-steamwoven/issues/7087)): the character with its four tabs ([#7117](https://github.com/Simarglok/arcanum-steamwoven/issues/7117): `rules.js` the points, `spells.js`, `sheets.js`, `attributes.js`, `scene.js` the page with the skills and the hero), rest and waiting, fate, the eight parts of the logbook, and a long text, which Read in the bag opens |
@@ -245,7 +245,7 @@ The values in the scenes are made up; each is of a kind that the game has alread
 
 ## Adding a page of the interface
 
-1. A folder `scenes/<name>/` with `scene.js`. 2. Its line in `scenes.js`; the planned scenes have an empty one waiting. Nothing else is touched. `scenes/menu/scene.js` is the example to copy; its skeleton:
+1. A folder `scenes/<name>/` with `scene.js`. 2. Its line in `scenes.js`; the planned scenes have an empty one waiting. Nothing else is touched. `scenes/menu/scene.js` is the example to copy, without its `sample: true`; its skeleton:
 
 ```js
 PadPrototype.page({

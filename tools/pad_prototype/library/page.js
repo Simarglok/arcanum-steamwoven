@@ -43,7 +43,7 @@ function pick(l, v) {
 }
 function list() {
   marks = []; for (const id of ['scenes', 'sets', 'themes', 'motions', 'texts', 'screens', 'situations', 'rows', 'commands']) $(id).replaceChildren(); $('title').textContent = scene.title; $('round').textContent = [T.round && 'round ' + T.round, PP.fresh && 'new: ' + PP.fresh].filter(Boolean).join(', '); $('sizes').hidden = !scene.sizes; $('situation').hidden = !scene.situations;
-  for (const s of PP.scenes) add($('scenes'), chip(s.title, () => PP.visit(s.id, true)), () => s === scene);
+  for (const s of PP.scenes) if (!s.sample) add($('scenes'), chip(s.title, () => PP.visit(s.id, true)), () => s === scene);
   for (const s of Object.values(T.sets)) add($('sets'), chip(s.name, () => choose(strip(s))), () => write(st) === write({ ...st, ...strip(s) }));
   for (const k of ['wood', 'glass']) add($('themes'), chip(names[k], () => choose({ theme: k })), () => st.theme === k);
   for (const k of ['full', 'calm', 'off']) add($('motions'), chip(names[k], () => choose({ motion: k })), () => st.motion === k);
