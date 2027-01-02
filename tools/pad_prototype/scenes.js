@@ -16,7 +16,7 @@ PadPrototype.folders = {
   // logbook
   logbook: 'scene',
   // a long text to read
-  reading: 'scene',
+  reading: 'kinds scene',
   // rest and waiting
   rest: 'scene',
   // fate
@@ -31,5 +31,5 @@ PadPrototype.folders = {
   nearby: 'place scene'
 };
 // What the foot of the page names as new since the owner last looked.
-PadPrototype.fresh = 'The active spells in sight in Play and in the fight, no dashed frames, Character with Spells and Schematics as its tabs, the signs of buttons at spells and things';
+PadPrototype.fresh = 'Paper of a journal, pages that turn over, every kind of writing in its own look; the active spells in sight in Play and in the fight, no dashed frames, Character with Spells and Schematics as its tabs, the signs of buttons at spells and things';
 for (const [folder, files] of Object.entries(PadPrototype.folders)) for (const file of files.split(' ')) if (file) document.write(`<script src="${versioned(`scenes/${folder}/${file}.js`)}"><\/script>`);

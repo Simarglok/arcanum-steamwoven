@@ -67,7 +67,20 @@ PadPrototype.kit = {
     "answer.focus.off": {"stretch": "nine", "cut": [12, 12, 240, 12], "out": 0},
     "mark": {"stretch": "fixed", "cut": 0, "out": 3},
     "mark.on": {"stretch": "fixed", "cut": 0, "out": 3},
-    "rule": {"stretch": "three", "cut": 24, "out": 0}
+    "rule": {"stretch": "three", "cut": 24, "out": 0},
+    "paper": {"stretch": "tile", "cut": 0, "out": 0},
+    "paper.cut": {"stretch": "nine", "cut": 30, "out": 14},
+    "book.cloth": {"stretch": "tile", "cut": 0, "out": 0},
+    "book.rim": {"stretch": "nine", "cut": 20, "out": 16},
+    "book.band": {"stretch": "fixed", "cut": 0, "out": 0},
+    "book.stack.left": {"stretch": "tile", "cut": 0, "out": 0},
+    "book.stack.right": {"stretch": "tile", "cut": 0, "out": 0},
+    "book.light.left": {"stretch": "fit", "cut": 0, "out": 0},
+    "book.light.right": {"stretch": "fit", "cut": 0, "out": 0},
+    "paper.old": {"stretch": "fit", "cut": 0, "out": 0},
+    "stone": {"stretch": "tile", "cut": 0, "out": 0},
+    "stone.rim": {"stretch": "nine", "cut": 24, "out": 16},
+    "stone.band": {"stretch": "fit", "cut": 0, "out": 0}
   },
   style: {
     "panel": [{"part": "ground", "inset": 4}, "panel"],

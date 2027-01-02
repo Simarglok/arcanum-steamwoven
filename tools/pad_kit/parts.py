@@ -19,6 +19,7 @@ import numpy as np
 from PIL import Image
 
 from surface import *
+import paper
 
 # name: (stretch, cut, out, width, height)
 PARTS = {
@@ -40,6 +41,7 @@ PARTS = {
     "speech": ("nine", 48, 0, 144, 144), "band": ("nine", [0, 72, 0, 36], 0, 288, 252), "answer.focus": ("nine", [12, 12, 240, 12], 0, 300, 48), "answer.off": ("nine", [12, 12, 240, 12], 0, 300, 48),
     "answer.focus.off": ("nine", [12, 12, 240, 12], 0, 300, 48),
     "mark": ("fixed", 0, 3, 30, 30), "mark.on": ("fixed", 0, 3, 30, 30), "rule": ("three", 24, 0, 96, 6),
+    **paper.PARTS,
 }
 THEMES = ("wood", "glass")
 KIT = pathlib.Path(__file__).resolve().parents[2] / "assets" / "pad-kit"
@@ -909,6 +911,11 @@ def _():
 def _():
     x, y = grid(96, 6)
     return over(empty(96, 6), colour("#86683a"), inside(np.abs(y - 3) - .55) * np.clip(np.minimum(x, 96 - x) / 22, 0, 1) * .9)
+
+
+for theme in THEMES:
+    for name, draw in paper.DRAWN.items():
+        draws(theme, name)(lambda draw=draw, tone=paper.TONES[theme]: draw(tone))
 
 
 def make(job):
