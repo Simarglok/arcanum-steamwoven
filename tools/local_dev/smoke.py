@@ -79,21 +79,22 @@ RESERVED = frozenset({"PATH", "DOTNET_ROOT", "HOME", "GODOT", "__GODOT_SHELL_ENV
 BATTERY_MINUTES = 60.0  # a whole map battery (no stage list) runs about 2 minutes; the queue's window default is 30
 # ARC-DEV-390: the seconds each step declares to the launch queue, which puts a short run ahead of a long one that arrived a
 # little before it (run_queue.ORDER_WEIGHT). Measured for the smoke speed diagnosis (ARC-DEV-384, deleted; see docs/workflow/toolchain.md): a run with no
-# stage worth naming is its map load (about 20 s with start and exit) plus 0-2 s per cheap stage; the whole map battery
+# stage worth naming is its map load (5 to 13 s with start and exit, ARC-DEV-7091) plus 0-2 s per cheap stage; the whole map battery
 # 25 s (declared with room for a loaded Mac); the self-test 24 s with a window and 12 s headless; the Crash Site smoke 98 s;
 # a project import 3 s warm; a viewer build 12 s warm, 45 s cold. The stages that stand out add their own time: `walk`
 # (a stub of a few seconds since ARC-DEV-4490; its 525 s whole route is a headless test) and `container-click` on the town 675 s in full, and about a fifth of that as a sample (ARC-DEV-395:
 # the default; the sampled figures are estimates, not measured); `census` is a windowed sample of three maps since ARC-DEV-4416 (the
 # catalogue itself runs headless in AreaMapCensusRealDataTests) and takes 12 s (measured), so it is no slow stage.
 SLIDES_SKIP_SECONDS = 90.0  # ARC-DEV-3116: `slides` with the movies ended by the key skip (measured 89 s; about 232 s with every movie played to its end)
-RUN_SECONDS = 20.0  # a viewer run with no stage on top of it
-STAGE_SECONDS = 3.0  # each cheap stage, with room for the dearer ones (perf 16 s)
+RUN_SECONDS = 15.0  # a viewer run with no stage on top of it
+STAGE_SECONDS = 1.5  # each cheap stage: the mean of the 98 stages of up to 6 s (journal of 2027-01-01)
 BATTERY_SECONDS = 60.0  # the whole map battery with its load
 CRASH_SITE_SECONDS = 110.0
 SELF_TEST_SECONDS = {"window": 30.0, "quick": 15.0}
 BUILD_SECONDS, IMPORT_SECONDS = 30.0, 5.0
 IMPORT_MINUTES = 30.0  # a first import of a new checkout is not the warm 3 s (the limit the headless run had)
-SLOW_STAGES = {"container-click": 700.0, "soak": 420.0, "soak-moves": 420.0, "slides": 260.0, "talk-teleport": 45.0}  # in full (--all); `soak` and `soak-moves` at their default 6 minutes (ARC-DEV-1398)
+SLOW_STAGES = {"container-click": 700.0, "soak": 420.0, "soak-moves": 420.0, "slides": 260.0, "talk-teleport": 45.0,
+               "bar": 26.0, "map": 35.0, "pad": 65.0, "pad-choice": 25.0, "pad-slots": 35.0, "pad-start": 40.0, "pad-turn": 35.0, "press-key": 20.0}  # in full (--all); `soak` and `soak-moves` at their default 6 minutes (ARC-DEV-1398)
 # ARC-DEV-5513: `talk-teleport` measured 60 s; the other stages of its group take less than STAGE_SECONDS, the whole group 73 s
 SAMPLED_SLOW_SECONDS = {"container-click": 60.0, "slides": SLIDES_SKIP_SECONDS}  # as the sample they run by default
 
@@ -617,6 +618,7 @@ class StageNeeds:
     debug: bool = False  # needs the viewer's debug mode (ARC-DEV-050), --debug-mode (ARC-WORLD-120)
     own: bool = False  # its own process: it ends the session, starts from the main menu, measures a fresh process or runs long
     portable: bool = False  # passes in any configuration, so it rides in a process that exists anyway
+    part: str = ""  # ARC-DEV-7091: the process of its configuration it goes to; only to divide a long process by time, so that two run at once
 
     def takes_map(self, name: str) -> bool:
         return name.casefold() not in (other.casefold() for other in self.not_maps) and \
@@ -646,6 +648,7 @@ def _needs(**fields) -> StageNeeds:
 
 
 _MAIN_ONLY = dict(only_map=True)
+PAD_PART = "pad"  # ARC-DEV-7091: the long stages of the start window, about half the time of what runs there apart from `map`
 _MENU = dict(menu=True, only_map=True, only_sector=True, own=True)
 _BOTH = dict(only_sector=True, also_sectors=(None, TOWN))  # the transfer block: the Crash Site start or the town
 STAGE_NEEDS: dict[str, StageNeeds] = {
@@ -710,7 +713,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "container-click": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True, own=True),  # ~675 s
     "press-key": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # every kind of target in one window; kills one NPC
     "pad-choice": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the choice of a target with a simulated pad and with the mouse; casts and throws
-    "pad-turn": _needs(),  # a whole turn-based fight with a simulated pad, in both rule modes, normal and fast; heals who fell
+    "pad-turn": _needs(part=PAD_PART),  # a whole turn-based fight with a simulated pad, in both rule modes, normal and fast; heals who fell
     "pad-slots": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the ten slots and the last actions with a simulated pad; casts, prowls, drinks potions
     "pad-target": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the same targets with a simulated pad; kills one NPC
     "pad-target-menu": _needs(**_MAIN_ONLY, sector=TOWN, only_sector=True),  # the menu of a target there; traps a chest, attacks one NPC
@@ -741,7 +744,7 @@ STAGE_NEEDS: dict[str, StageNeeds] = {
     "hold-hero": _needs(),
     "movement": _needs(),
     "sleep": _needs(sector=WILD),  # moves the clock by days; the wilderness sector has no town map (the sleep window, not the wait window)
-    "pad": _needs(**_MAIN_ONLY),  # the windows of the interface need a container, a trader, a book and a talker near the start
+    "pad": _needs(**_MAIN_ONLY, part=PAD_PART),  # the windows of the interface need a container, a trader, a book and a talker near the start
     "interface-fonts": _needs(),  # no hero: the installed texts and the HD fonts of the eight places (ARC-UI-6533)
     "hd-text": _needs(),  # no hero: the installed texts and the HD text font (ARC-UI-4283)
     "direct-warm": _needs(**_MAIN_ONLY, own=True),  # ARC-RENDER-3095: resizes the window; SKIP without --env ARC_HD_PACK=...
@@ -945,6 +948,7 @@ class Config:
     sector: str | None
     menu: bool = False
     debug: bool = False
+    part: str = ""  # StageNeeds.part: no launch option, only which of the processes with these options
 
     def label(self) -> str:
         labels = {None: "main", TOWN: "town", WILD: "wild", SHRINE: "shrine", FIRE: "fire"}
@@ -952,7 +956,7 @@ class Config:
             base = labels.get(self.sector) or "s" + re.sub(r"[^0-9a-z]+", "x", self.sector)
         else:
             base = re.sub(r"[^a-z0-9]+", "-", self.map.lower()).strip("-") or "map"
-        return base + ("-menu" if self.menu else "") + ("-debug" if self.debug else "")
+        return base + ("-menu" if self.menu else "") + ("-debug" if self.debug else "") + (f"-{self.part}" if self.part else "")
 
     def describe(self) -> str:
         return ", ".join([f"map {self.map}", *([f"sector {self.sector}"] if self.sector else []),
@@ -1007,7 +1011,7 @@ def stage_config(needs: StageNeeds, pins: Pins) -> Config:
     """The configuration a stage runs in: what the request fixes, else the stage's own default."""
     map_name = pins.map or needs.map
     sector = pins.sector if pins.sector is not None else (needs.sector if map_name.casefold() == MAIN_MAP.casefold() else None)
-    return Config(map_name, sector, needs.menu or pins.menu, needs.debug)
+    return Config(map_name, sector, needs.menu or pins.menu, needs.debug, needs.part)
 
 
 def grouped(wanted: Sequence[str], pins: Pins) -> list[tuple[Config, list[str], bool]]:
@@ -1037,7 +1041,7 @@ def grouped(wanted: Sequence[str], pins: Pins) -> list[tuple[Config, list[str], 
                 groups = [group for group in groups if group[1] != [then]]
                 launcher.append(then)
     for stage, needs, config in portable:
-        found = next((members for other, members, own in groups if not own and not other.menu and not other.debug
+        found = next((members for other, members, own in groups if not own and not other.menu and not other.debug and not other.part
                       and other.map == config.map and needs.takes_sector(other.map, other.sector)), None)
         if found is None:
             groups.append((config, [stage], False))
@@ -1418,6 +1422,16 @@ def sleep_warning(log: Path | None) -> str | None:
     return None
 
 
+def waits_run_out(log: Path | None) -> list[str]:
+    """ARC-DEV-7091: the waits of a step's log that only their bound ended (`FILE:LINE after N ms`, SmokeWaiting), each once."""
+    if log is None:
+        return []
+    try:
+        return list(dict.fromkeys(re.findall(r"^ARC-DEV-7091 wait ran out (\S+ after \d+ ms)$", log.read_text(errors="replace"), re.MULTILINE)))
+    except OSError:
+        return []
+
+
 def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
             say: Callable[[str], None] = lambda line: print(line, flush=True),
             known: Sequence[KnownFailure] | None = None, pair: smoke_pair.Pair | None = None) -> int:
@@ -1430,6 +1444,7 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
     only_known: list[str] = []
     reasons_by_step: dict[str, list[str]] = {}  # ARC-DEV-3170: why each failed step failed, for the last line
     timed: list[dict] = []  # ARC-DEV-399: the stage and queue times of each step that ran, for the summary
+    idle: list[tuple[str, str]] = []  # ARC-DEV-7091: (step, wait) of each wait that nothing but its bound ended
     slept: list[tuple[str, str]] = []  # ARC-DEV-3777: (step, warning) of each step run that overlapped sleep or dark wake
     watched: list[tuple[str, log_watchdog.Hit]] = []  # ARC-DEV-4150: (step, hit) of each log watchdog hit, for the summary
 
@@ -1445,6 +1460,7 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
         logs: list[Path] = []
         code = runner(step.kind, list(step.command), label=f"smoke {step.name}", timeout=step.timeout, quiet=True,
                       start=check, log_sink=logs.append, estimate=step.estimate)
+        idle.extend((step.name, wait) for wait in waits_run_out(logs[-1] if logs else None))
         warning = sleep_warning(logs[-1] if logs else None)
         if warning is not None:
             slept.append((step.name, warning))
@@ -1583,6 +1599,7 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
         run_two(pair, [item for item in plan_order if item[1].kind == "window"], lambda index, step: finish(index, step, pair))
     results.sort(key=lambda result: place[result[0]])  # stable: a step's retries stay behind it
     slept.sort(key=lambda item: place[item[0]])
+    idle.sort(key=lambda item: place[item[0]])
     watched.sort(key=lambda item: place[item[0]])
     engine_retried.sort(key=lambda item: place[item[0]])
     timed.sort(key=lambda record: place[record["step"]])
@@ -1593,6 +1610,8 @@ def execute(steps: Sequence[Step], runner: Callable[..., int] = run_queue.run,
     for name, engine, first, again_code in engine_retried:  # ARC-DEV-2412, ARC-DEV-6725: said in the summary, never hidden
         say(f"  {engine.format(name, first)} and ran once more: "
             + ("PASS" if again_code == 0 else f"FAIL exit={again_code}"))
+    for name, wait in idle:
+        say(f"  {name}: a wait ran out: {wait} (what it waited for never came; the stage went on)")
     for name, warning in slept:  # ARC-DEV-3777: said in the summary, it qualifies the step's result and times
         say(f"  sleep: {name}: {warning}")
     for name, hit in watched:  # ARC-DEV-4150: said in the summary, a warn hit qualifies a PASS

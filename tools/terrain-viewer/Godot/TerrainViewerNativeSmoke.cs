@@ -134,7 +134,7 @@ public partial class ViewerToolsApp
                         if (only?.Contains("pad-start") == true) await RunPadStartStageAsync();
                         // Only when named, every frame drawn from the start to the first main menu (start map, with --main-menu true; the stage begins before the start).
                         if (only?.Contains("start-screen") == true) await RunStartScreenStageAsync();
-                        if (only?.Contains("pad-turn") == true) await RunPadTurnStageAsync();
+                        if (only?.Contains("pad-turn") == true) await UnpresentedAsync(RunPadTurnStageAsync);
                         // Only when named, foes whom a companion or the walls cover, with a simulated pad (--hero, the Crash Site cave).
                         if (only?.Contains("pad-covered") == true) await RunPadCoveredStageAsync();
                         // Only when named, the ten slots and the two last actions with a simulated pad (--hero, a whole map).
@@ -193,7 +193,7 @@ public partial class ViewerToolsApp
                         // Only when named, the HD fonts of the eight places of the interface over the installed game and the active pack. (ARC-UI-6533)
                         if (only?.Contains("interface-fonts") == true) await RunInterfaceFontsSmokeAsync();
                         // Only when named, the gamepad interface with a simulated pad: each window and the way back with B, the canvas, the change of the device in hand (--hero, the main map).
-                        if (only?.Contains("pad") == true) await RunPadStageAsync();
+                        if (only?.Contains("pad") == true) await UnpresentedAsync(RunPadStageAsync);
                         // ARC-RENDER-3095: only when named, the copies of the direct HD frames made ahead: the first inventory and world map draw no mip chain and decode nothing on the main thread (--hero, the main map, ARC_HD_PACK).
                         if (only?.Contains("direct-warm") == true) await RunDirectWarmSmokeAsync();
                         // ARC-WORLD-1160 (E3-a): only when named, the sleep window on the hero (--hero): a rest of one hour, until healed and until morning jumps the clock and heals him, the window closes at the end, the screen fades and the key toggles it.

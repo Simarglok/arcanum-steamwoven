@@ -130,6 +130,8 @@ history held about 500 runs of such copies of one template).
   `for`, `while` or `do ... while` loop (ARC-DEV-3780), whatever the counter starts at, whichever way it steps and
   wherever it is declared (ARC-DEV-3806). It is a text scan: only `++`, `--`, `+=`, `-=` and `x = x +/- y` count as
   steps, and beside `SmokeWaiting` only an `if` that looks at a count is read, not a ternary `throw`.
+  A wait that only its bound (5 s or more) ended prints `ARC-DEV-7091 wait ran out FILE:LINE after N ms`, and the smoke's summary repeats it
+  (`STEP: a wait ran out: ...`): what it waited for never came, so each run pays the whole bound. Check after the loop what it waited for.
 - **Smoke windows, focus and sound (ARC-DEV-403)** <a id="smoke-windows-and-focus-arc-dev-403"></a>. A smoke opens a real Godot
   window, and Godot makes itself the foreground application when it starts (it asks for it through `TransformProcessType`,
   `setActivationPolicy:`, `activateIgnoringOtherApps:` and `makeKeyAndOrderFront:`), which took the keyboard focus from the
@@ -1101,7 +1103,7 @@ queue is the worst order for such a mix, and a project import waited for a windo
 
 - **Declared length.** Every run carries an estimate in seconds: `--estimate SEC` on `./arcanum run`, or the kind's default
   (`window` 60, `headless` 60, `export` 300, `dotnet` 60, `quick` 15, `solo` 180) when none is given. `./arcanum smoke` declares its
-  own per step (`smoke.estimate`: a viewer run is about 20 s plus 3 s per stage, the whole map battery 60 s, the Crash
+  own per step (`smoke.estimate`: a viewer run is about 15 s plus 1.5 s per stage and the named `SLOW_STAGES`, the whole map battery 60 s, the Crash
   Site smoke 110 s, `walk` 540 s, `container-click` 700 s, `census` the three-map sample about 12 s, measured, no slow stage since ARC-DEV-4416). The estimate only orders
   the queue; it is not a limit (`--timeout` is) and a wrong one costs its run a different place, nothing else.
 - **Order.** The key of a waiting run is its arrival time plus 3 times its estimate (`ORDER_WEIGHT`); the lowest key goes
@@ -1195,37 +1197,60 @@ waiting against about 3 hours with a heavy lane and two short lanes. The owner a
 
 ### Steps of a full set (ARC-DEV-5513)
 
-A full set (`--zones core`) is 124 stages in 25 viewer processes; it was 40. (The `complete` run lists its stages without `map` and
-`resources` and with the heavy zones: there `dead-window` and `teleport-follow` are the step `stages-main-alone` and the other stages of
-the two `main` rows share `stages-main`.) `STAGE_NEEDS` decides the grouping. The start is the
-median time outside the stages (`outsideStagesSeconds`) of the passing runs of 36 hours to 2026-12-24, on the base before the merge.
+A full set (`--zones core`) is 127 stages in 27 viewer processes; it was 40. (The `complete` run lists its stages without `map` and
+`resources` and with the heavy zones: there `dead-window`, `teleport-follow` and `stick-walk` are the step `stages-main-alone` and the other
+stages of the rows `main` and `main-alone` share `stages-main`.) `STAGE_NEEDS` decides the grouping. The start is the
+median time outside the stages (`outsideStagesSeconds`) of the passing runs of 2027-01-01, other lanes working.
 
 | Step (`stages-...`) | Start, s | Stages | Why it is a process of its own |
 | --- | --- | --- | --- |
-| `main-menu-launcher-menu` | 10.8 | `launcher`, `menu` | starts without inputs; Play ends in the main menu, where `menu` runs, so `menu` alone was a second run of the same check |
-| `main` | 8.6 | `map`, `resources`, `transfer`, `stream`, `cast` and the others the viewer runs beside `map` | the viewer runs these beside `map`; ends in a moved window |
-| `main-alone` | 12.3 | the 37 stages the viewer runs only without `map`, `critter-fall`, `fidget`, `dead-window`, `teleport-follow` | the viewer skips most of them beside `map` |
-| `main-debug` | 8.2 | `debug-travel`, `fallen-place`, `follower-far`, `inv-carry`, `outside-light`, `take-return`, `waiting-inventory` | debug mode |
-| `town` | 8.6 | `door-close`, `stick-door`, `indoor-fade`, `roof-walls`, `sheet-cycle`, `npc-shot`, `item-aim`, `npc-throw`, `fire-order`, `talk-teleport`, `follow-town`, `wading`, `press-key`, `pad-target`, `pad-target-menu`, `pad-choice`, `pad-slots` | start sector |
-| `wild` | 7.2 | `plants`, `sleep`, `encounters` | start sector |
-| `shrine` | 8.9 | `altar`, `npc-tile`, `npc-wander` | start sector |
-| `s1450x1323-npc-roof` | 7.2 | `npc-roof` | start sector |
-| `s969x1025-scenery-use` | 13.2 | `scenery-use` | start sector |
-| `s972x1025-door-talk` | 10.8 | `door-talk` | start sector (its doors are outside the window of `scenery-use`) |
-| `crash-site-cave` | 4.7 | `tile-ghost`, `surround`, `bed`, `bed-blow`, `pad-covered`, `relight`, `tech-craft`, `tech-products` | map |
-| `bmc` | 6 | `raised-body` | map (bodies the map data holds dead that can be raised) |
-| `tarant-sewers-02` | 5.4 | `junk`, `press-ladder` | map |
-| `tarant-city-hall-downstairs-guard-witness` | 5.3 | `guard-witness` | map |
-| `tulla-interior-battle-conveyance` | 4.6 | `critter-light`, `worldmap-interior` (its time is not in the number) | map |
-| `crematorium-lev-1` | 4.7 | `walked-offset` | map, with a hero |
-| `crematorium-lev-1-menu-scene` | 5.1 | `scene` | map, main menu; ends on another map |
-| `main-menu-options` | 8.4 | `options` | needs the menu of a fresh start and settings nobody saved; closes the menu |
-| `main-menu-death` | 8.2 | `death` | needs the menu of a fresh start; ends in play |
-| `main-menu-slides` | 8.4 | `slides` | the same, and 90 s long |
-| `main-menu-bar` | 7.9 | `bar` | the same |
-| `main-menu-perf-menu` | 7.7 | `perf-menu` | measures the process start itself |
-| `town-perf` | 8.7 | `perf` | measures the start and the first opening of each window |
+| `main-menu-launcher-menu` | 9.1 | `launcher`, `menu` | starts without inputs; Play ends in the main menu, where `menu` runs, so `menu` alone was a second run of the same check |
+| `main` | 8.0 | the 15 stages the viewer runs beside `map`: `map`, `resources`, `transfer`, `stream`, `cast` and others | the viewer runs these beside `map`; ends in a moved window |
+| `main-pad` | 9.9 | `pad`, `pad-turn` | no reason of their own: they divide the step below by its time (`StageNeeds.part`, ARC-DEV-7091) |
+| `main-alone` | 8.8 | the other 47 stages of that place, which the viewer runs only without `map`, with `critter-fall`, `fidget`, `dead-window`, `teleport-follow` | the viewer skips most of them beside `map` |
+| `main-debug` | 5.9 | `debug-travel`, `fallen-place`, `follower-far`, `inv-carry`, `outside-light`, `take-return`, `waiting-inventory` | debug mode |
+| `town` | 7.5 | `door-close`, `stick-door`, `indoor-fade`, `roof-walls`, `sheet-cycle`, `npc-shot`, `item-aim`, `npc-throw`, `fire-order`, `talk-teleport`, `follow-town`, `wading`, `object-shadows`, `press-key`, `pad-target`, `pad-target-menu`, `pad-choice`, `pad-slots`, `pad-town` | start sector |
+| `wild` | 5.9 | `plants`, `sleep`, `encounters`, `pad-map` | start sector |
+| `shrine` | 6.2 | `altar`, `npc-tile`, `npc-wander` | start sector |
+| `s1450x1323-npc-roof` | 5.2 | `npc-roof` | start sector |
+| `s969x1025-scenery-use` | 7.1 | `scenery-use` | start sector |
+| `s972x1025-door-talk` | 6.6 | `door-talk` | start sector (its doors are outside the window of `scenery-use`) |
+| `crash-site-cave` | 4.8 | `tile-ghost`, `surround`, `bed`, `bed-blow`, `pad-covered`, `relight`, `tech-craft`, `tech-products` | map |
+| `bmc` | 6.6 | `raised-body` | map (bodies the map data holds dead that can be raised) |
+| `roseborough-inn2` | 4.6 | `stick-door-inside` | map (shut doors that are not locked) |
+| `tarant-sewers-02` | 7.2 | `junk`, `press-ladder` | map |
+| `tarant-city-hall-downstairs-guard-witness` | 4.3 | `guard-witness` | map |
+| `tulla-interior-battle-conveyance` | 4.4 | `critter-light`, `worldmap-interior` | map |
+| `crematorium-lev-1` | 4.1 | `walked-offset` | map, with a hero |
+| `crematorium-lev-1-menu-scene` | 4.3 | `scene` | map, main menu; ends on another map |
+| `main-menu-options` | 5.6 | `options` | needs the menu of a fresh start and settings nobody saved; closes the menu |
+| `main-menu-death` | 5.5 | `death` | needs the menu of a fresh start; ends in play |
+| `main-menu-slides` | 5.4 | `slides` | the same, and 90 s long |
+| `main-menu-bar` | 5.6 | `bar` | the same |
+| `main-menu-pad-start` | 5.6 | `pad-start` | starts and ends a game of its own |
+| `main-menu-start-screen` | 21.6 | `start-screen` (its time is in the number) | watches the start itself |
+| `main-menu-perf-menu` | 5.4 | `perf-menu` | measures the process start itself |
+| `town-perf` | 5.9 | `perf` | measures the start and the first opening of each window |
 
+- **The longest step divided (ARC-DEV-7091).** `stages-main-alone` was 49 stages and 482 s beside other lanes (338 to 600 s in the day's runs),
+  so no set was shorter than it. `pad` and `pad-turn` went to `stages-main-pad`, and three waits for something that never came went away: each ran to its
+  bound of 60 s in every set and the stage passed. All three waited, after a stage that had set the world's test time, for what only
+  the world's own frame does; they now ask for it themselves and check it afterwards.
+
+  | What | Before, s | After, s |
+  | --- | --- | --- |
+  | `map`: the hover rings wait for the AI host | 95 (median of the day) | 29 |
+  | `created-critter`: the decoy's blast waits for its eye candy's callback | 66 | 7 |
+  | `companion-click`: the hero who stands up again | 66 | 8 |
+  | `pad` | 122 to 242 | 64 |
+  | `stages-main-alone` / `stages-main-pad` | 482 | 99 / 103 |
+  | `stages-main` | 177 | 93 |
+
+  `pad` waits by frames, about 12,050 of them, and a process that presents its window spends at least 9 ms on each: in a sample of 5 s
+  at least 36 % of the main thread's time was the wait for the window's next picture (`CAMetalLayer nextDrawable`), with vsync on or off. It now draws
+  without presenting, as the self-test does, and the release of a button takes one frame instead of two (about 9,600 frames).
+- **The declared seconds decide what runs side by side**: the queue runs one step declared over 90 s at a time, so `SLOW_STAGES` names the
+  long stages by the journal, and `stages-main-pad`, `stages-town` and `stages-main-menu-slides` take turns while the others run beside them.
 - **What the reasons that did not hold were.** "Moves the clock", "replaces the session", "leaves state behind", "fails in a longer
   list" are older than the baseline load at each stage boundary (ARC-DEV-1187, ARC-DEV-5001), which puts the session and its clock
   back. "Moves the window" holds, so the viewer now undoes it: before `dead-window`, `debug-travel`, `follower-far`,
@@ -1536,7 +1561,9 @@ picture before its change (the dead hero "upright"). The self-test stage `OneDra
 The full synthetic `--self-test` with a window turns the engine's render loop off after its opt-in probes and draws every
 frame through the `HiddenWindowDrawKeeper` without a buffer swap (the path of a minimized window above), and prints
 `ARC-DEV-3803 self-test window presentation off`. The viewports render and every pixel readback and assertion stays;
-the window keeps its last picture. The probes, the native smokes and the player's viewer present as before.
+the window keeps its last picture. The probes and the player's viewer present as before, and so do the native smokes, except the stages
+`pad` and `pad-turn` (`UnpresentedAsync`, ARC-DEV-7091): `pad` alone lets about 9,600 frames pass, each of which took at least 9 ms presented.
+A stage that measures frame times stays presented.
 
 What the full run therefore no longer exercises: presentation of its frames to the window (it never read the screen),
 and the engine's own draw order. With the keeper drawing, C# continuations posted earlier in a frame run before that
