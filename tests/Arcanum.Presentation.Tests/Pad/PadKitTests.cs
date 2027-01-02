@@ -298,6 +298,23 @@ public sealed class PadKitTests
             }
     }
 
+    // Wherever it stands on the screen: one that is drawn out by a pixel looks twice as thick as its neighbour.
+    [TestMethod]
+    public void The_line_between_two_names_is_as_thick_everywhere()
+    {
+        var line = Kit(PadThemes.Wood).Parts.Single(part => part.Name == "divider");
+        foreach (var scale in new[] { 2 / 3d, .7114583, 1, 2 })
+        {
+            var (width, height) = (PadPartPieces.Size(line.Width, scale), PadPartPieces.Size(line.Height, scale));
+            foreach (var place in new[] { new PadBox(100, 50, width - 1, 30), new(100, 50, width, 30), new(100, 50, width + 1, 30) })
+            {
+                var pieces = PadPartPieces.Lay(line, place, scale, width, height);
+                Assert.IsTrue(pieces.All(piece => piece.To.Width == width && piece.From.Width == width));
+                Assert.AreEqual((place.Y, place.Bottom), (pieces.Min(piece => piece.To.Y), pieces.Max(piece => piece.To.Bottom)), "as high as its place");
+            }
+        }
+    }
+
     [TestMethod]
     public void Only_what_is_seen_is_drawn_and_a_picture_of_another_size_has_the_same_pieces()
     {
@@ -332,20 +349,24 @@ public sealed class PadKitTests
         return .2126 * Part(red) + .7152 * Part(green) + .0722 * Part(blue);
     }
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Theme, string Part), HdPngImage> Pictures = new();
+
     // The contrast 99 of 100 pixels of the middle of the parts reach that lie over each other for a kind, over a white world and over a black one.
-    private static double Contrast(PadKit kit, string kind, string state, PadColour ink)
+    private static double Contrast(PadKit kit, string kind, string state, PadColour ink, string? under = null)
     {
-        var laid = kit.For(kind, state)!.Select(one => one.Part).Select(part =>
+        var laid = (under is null || under == kind ? [] : kit.For(under)!).Concat(kit.For(kind, state)!).Select(one => one.Part).Select(part =>
         {
             int Side(double units) => (int)((units + part.Out) * PadPart.Master);
             var (left, top, right, bottom) = part.Stretch switch { PadStretch.Three => (Side(part.Cut.Left), Side(10), Side(part.Cut.Right), Side(10)), _ => (Side(part.Cut.Left), Side(part.Cut.Top), Side(part.Cut.Right), Side(part.Cut.Bottom)) };
-            return (Image: HdPng.Decode(kit.Picture(part)!, 1 << 24).Image!, Left: left, Top: top, Wide: part.Width * PadPart.Master - left - right, High: part.Height * PadPart.Master - top - bottom);
+            return (Image: Pictures.GetOrAdd((kit.Theme, part.Name), _ => HdPng.Decode(kit.Picture(part)!, 1 << 25).Image!), Left: left, Top: top, Wide: part.Width * PadPart.Master - left - right, High: part.Height * PadPart.Master - top - bottom);
         }).ToArray();
         var (own, all) = (Light(ink.R / 255d, ink.G / 255d, ink.B / 255d), new List<double>());
         foreach (var world in new[] { 0d, 1d })
         {
             var found = new List<double>();
-            for (var y = 0; y < laid[0].High; y++) for (var x = 0; x < laid[0].Wide; x++)
+            // Of a large ground one pixel of 7 each way is enough: more than a hundred thousand.
+            var step = laid[0].Wide > 1000 ? 7 : 1;
+            for (var y = 0; y < laid[0].High; y += step) for (var x = 0; x < laid[0].Wide; x += step)
             {
                 double[] ground = [world, world, world];
                 foreach (var (image, left, top, wide, high) in laid)
@@ -372,6 +393,63 @@ public sealed class PadKitTests
             foreach (var (kind, state, ink, asked) in new[] { ("plate", "", "text", 4.5), ("plate", "", "dim", 4.5), ("plate", ".grey", "off", 3), ("plate", ".marked", "marked", 4.5), ("panel.slot", "", "text", 4.5), ("panel.slot", ".grey", "off", 3), ("notice", "", "text", 4.5),
                 ("prompt", "", "text", 4.5), ("prompt", ".held", "text", 4.5), ("sign", "", "sign", 4.5), ("sign", ".grey", "sign.grey", 3) })
                 Assert.IsGreaterThanOrEqualTo(asked, Contrast(kit, kind, state, kit.Ink(ink)), $"{theme}: {ink} on {kind}{state}");
+        }
+    }
+
+    // The frame of the pages, the logbook and the book: nothing plain is left, and a line stands between the tabs.
+    [TestMethod]
+    public void The_logbook_and_a_book_are_drawn_wholly_with_the_kit_at_every_size()
+    {
+        var seen = new HashSet<string>();
+        foreach (var theme in PadThemes.All) foreach (var look in Looks) TestLook.With(look, () =>
+        {
+            var kit = Kit(theme);
+            foreach (var open in PadLogbookPageTests.Scenes().Concat(PadReadingPageTests.Scenes()))
+            {
+                var scene = open();
+                var stack = scene.Pad.Stack;
+                stack.Type = () => new(look, Measure, GlyphFamily.Xbox);
+                scene.Pad.Wait(.1);
+                if (!kit.Dresses(stack.Top.Layer.Id)) continue;
+                seen.Add(stack.Top.Layer.Id);
+                var marks = PadPicture.Draw(stack, GlyphFamily.Xbox, PadHoldMode.Hold, Measure, kit);
+                // The line through a finished entry is two high.
+                Assert.IsFalse(marks.Any(mark => mark.Kind is PadMarkKind.Frame or PadMarkKind.Dashes || mark.Kind == PadMarkKind.Fill && mark.Box.Height != 2), $"{theme} {look} {scene.Name}");
+                CollectionAssert.IsSubsetOf(stack.Top.Layer.CoversWorld ? new[] { "page", "held", "divider", "focus", "panel" } : ["panel", "focus"], Parts(marks), $"{theme} {look} {scene.Name}");
+            }
+        });
+        CollectionAssert.AreEquivalent(new[] { PadPageFrame.ScreenOf(PadTab.Logbook), PadPages.Of(Arcanum.World.InterfaceMode.Book) }, seen.ToArray());
+    }
+
+    // The ground of a page is wider than a screen of 16:9, and below itself it stands moved along, so nothing is seen twice side by side or over itself.
+    [TestMethod]
+    public void The_ground_of_a_page_has_no_repeat_that_shows_and_fills_every_shape_of_the_window()
+    {
+        var page = Kit(PadThemes.Wood).Parts.Single(part => part.Name == "page");
+        foreach (var (wide, high) in new[] { (1920, 1080), (1920, 1200), (2560, 1080), (3840, 1080) })
+        {
+            var pieces = PadPartPieces.Lay(page, new(0, 0, wide, high), 1, page.Width, page.Height);
+            Assert.AreEqual(new PadBox(0, 0, wide, high), PadBox.Around([.. pieces.Select(piece => piece.To)]));
+            Assert.AreEqual(wide * high, pieces.Sum(piece => piece.To.Width * piece.To.Height), .01);
+            foreach (var row in pieces.GroupBy(piece => piece.To.Y)) for (var x = 0; x + page.Width < wide; x += page.Width) Assert.HasCount(1, row.Where(piece => piece.To.X <= x && piece.To.Right > x).ToArray());
+            double At(double y) => pieces.Where(piece => piece.To.Y == y).MinBy(piece => piece.To.X)!.From.X;
+            Assert.AreEqual(page.Width * .375, At(page.Height) - At(0));
+        }
+    }
+
+    [TestMethod]
+    public void Every_text_of_the_pages_has_the_contrast_of_the_rules_in_both_themes()
+    {
+        foreach (var theme in PadThemes.All)
+        {
+            var kit = Kit(theme);
+            var (blue, green, red) = (kit.Of(PadPicture.Blue), kit.Of(PadPicture.Green), kit.Of(PadPicture.Red));
+            foreach (var (kind, state, ink, asked) in new[] { ("page", "", kit.Ink("text"), 4.5), ("tab", ".marked", kit.Ink("marked"), 4.5), ("row", "", kit.Ink("text"), 4.5), ("row", "", kit.Ink("dim"), 4.5), ("row", "", blue, 4.5), ("row", "", green, 4.5), ("row", "", red, 4.5),
+                ("row", ".grey", kit.Ink("off"), 3), ("row", ".focus", kit.Ink("focus"), 4.5), ("row", ".focus.grey", kit.Ink("focus.off"), 3) })
+                Assert.IsGreaterThanOrEqualTo(asked, Contrast(kit, kind, state, ink, "page"), $"{theme}: {ink} on {kind}{state}");
+            // What is read in a panel: a book and an entry of the logbook.
+            foreach (var ink in new[] { kit.Ink("text"), blue }) Assert.IsGreaterThanOrEqualTo(7, Contrast(kit, "panel", "", ink, "page"), $"{theme}: {ink} in a panel");
+            foreach (var ink in new[] { kit.Ink("title"), kit.Ink("dim"), green, red }) Assert.IsGreaterThanOrEqualTo(4.5, Contrast(kit, "panel", "", ink, "page"), $"{theme}: {ink} in a panel");
         }
     }
 

@@ -4,7 +4,7 @@ ARC-GPAD-6629, [#6629](https://github.com/Simarglok/arcanum-steamwoven/issues/66
 Today every screen of the gamepad is drawn plainly: light lines and texts on dark plates. This page says which parts give it a look of its own, how those
 parts work in the game, and which two themes the owner chose.
 
-**Scope:** the design, and the kit as it is in the game since [#7027](https://github.com/Simarglok/arcanum-steamwoven/issues/7027): the play screen, its values, its slots and the strip of the experience are drawn with it ([#7028](https://github.com/Simarglok/arcanum-steamwoven/issues/7028)), since [#7030](https://github.com/Simarglok/arcanum-steamwoven/issues/7030) the turn of a round and the menu of a target, and the prompts over the game menu and the options, so that the line Theme shows its effect at once.
+**Scope:** the design, and the kit as it is in the game since [#7027](https://github.com/Simarglok/arcanum-steamwoven/issues/7027): the play screen, its values, its slots and the strip of the experience are drawn with it ([#7028](https://github.com/Simarglok/arcanum-steamwoven/issues/7028)), since [#7030](https://github.com/Simarglok/arcanum-steamwoven/issues/7030) the turn of a round and the menu of a target, since [#7031](https://github.com/Simarglok/arcanum-steamwoven/issues/7031) the logbook and the reading of books, and the prompts over the game menu and the options, so that the line Theme shows its effect at once.
 **Not ready:** every other layer is drawn plainly until [its issue](#the-issues) names it in the style.
 The launcher takes the same themes and the same kit, on [a page of its own](launcher-look.md) (owner, 2027-01-01), and is drawn with them since ARC-UI-6420. The main menu keeps its look.
 
@@ -88,7 +88,7 @@ That is 55 parts a theme. The plate of the talk's line loses its tail, because t
 
 | Parts | Stretch | Size in units | 1280 × 800 | 1920 × 1080 | 3840 × 2160 |
 | --- | --- | --- | --- | --- | --- |
-| `page`, `ground` | tile | 960 × 540, 960 × 576 | 640 × 360, 640 × 384 | 960 × 540, 960 × 576 | 1920 × 1080, 1920 × 1152 |
+| `page`, `ground` | tile | 1920 × 675, 960 × 576 | 1280 × 450, 640 × 384 | 1920 × 675, 960 × 576 | 3840 × 1350, 1920 × 1152 |
 | `cell` | `fit`: once for each cell | 60 × 60 | 40 × 40 | 60 × 60 | 120 × 120 |
 | `fill` | tile | 48 × 6 | 32 × 4 | 48 × 6 | 96 × 12 |
 | `panel` | nine pieces, corner 48 | 264 × 264 | corner 32 | corner 48 | corner 96 |
@@ -97,7 +97,7 @@ That is 55 parts a theme. The plate of the talk's line loses its tail, because t
 | `row`, `grey` | nine pieces, corner 9 | 162 × 162 | 6 | 9 | 18 |
 | `thing`, `edge` | nine pieces, corner 6 and 12 | 60 × 60, 72 × 72 | 4, 8 | 6, 12 | 12, 24 |
 | `scroll`, `thumb` | nine pieces, corner 3 | 18 × 18 | 2 | 3 | 6 |
-| `divider` | nine pieces, ends 9 above and below | 9 × 24 | 6 wide | 9 wide | 18 wide |
+| `divider` | three pieces one over the other, ends 9 above and below; its width stays the same to the pixel | 9 × 24 | 6 wide | 9 wide | 18 wide |
 | `speech` | nine pieces, corner 48 | 144 × 144 | 32 | 48 | 96 |
 | `band` | nine pieces, upper edge 72, lower 36 | 288 × 252 | 48, 24 | 72, 36 | 144, 72 |
 | `prompt`, `prompt.held`, `sign`, `sign.off` | three pieces, ends 24 and 21 | 48 and 42 high | 32, 28 | 48, 42 | 96, 84 |
@@ -109,6 +109,8 @@ That is 55 parts a theme. The plate of the talk's line loses its tail, because t
 - **Size in units** is that of the whole file, its shadow included; for three-piece and fixed parts that of the part without it. `parts.json` has the exact numbers.
 - **A nine-piece part** keeps its corners. Its edges and its middle are repeated a whole number of times and drawn out or in by less than half a piece, so no seam shows
   (`AxisStretch.TileFit` in Godot). Nothing is pulled long. A piece lower than its middle takes only a part of it, so a part that lies in rows has no slow clouds.
+- **Tiles** lie like bricks: each row of them is moved along by 3/8 of their width (`PadPartPieces.Shift`, `surface.SHIFT`), so what stands in one does not stand under itself. Boards part at the edge of a tile anyway; the waves of the glass are drawn so that they go on over it.
+  A page is as wide as a screen of 16:9, so nothing stands twice side by side there or at 16:10; on a wider one the second tile begins after 1920 units.
 - **A cell** of the bag is 61 units and its part 60, so a cell is drawn by itself and brought to the size of its place (at most a unit more). Laid side by side they would leave the things. A grid that is scrolled
   (`WholeGrid`) keeps the places of its cells, and only what lies in the box shows.
 - **Masters** have 2 pixels a unit, the size of 3840 × 2160. Lengths are multiples of 3, so they are whole at all three sizes; only the D-pad's sign is not.
@@ -176,7 +178,7 @@ places, because they decide how much fits ([rules](rules.md)).
    premultiplied transparency, and kept as textures. Then every pixel of a part is a pixel of the screen and its edge is crisp. Only the theme in use is loaded. It happens on a worker: the first parts are waited for, and while those of another size are made the old ones are drawn larger or smaller.
 4. **The theme** is chosen in one place, `PadKitFiles.Theme`, for the game and for the launcher; `PadKitFiles.Mode` follows the line Theme once a frame. `ARC_PAD_THEME=glass` shows the other one and `ARC_PAD_KIT=FOLDER` another kit, for pictures and for work on the parts.
 5. **A package** carries the kit as `pad-kit/`, every file with `.bin` behind its name so that Godot does not import it (`tools/local_dev/pad_kit.py`).
-6. **The dividers** (to build, [#7031](https://github.com/Simarglok/arcanum-steamwoven/issues/7031)) are made by `PadPageFrame`, where the tabs get their boxes: for each pair of neighbours one, in the middle of the gap, 12 shorter above and below than the tab,
+6. **The dividers** are made by `PadPageFrame.Dividers`, where the tabs get their boxes, and again by `PadGrowth` when larger text shares the width anew: for each pair of neighbours one, in the middle of the gap, 12 shorter above and below than the tab,
    and none where one of the two is chosen. None stands beside LB, RB, LT and RT. So they move with the tabs at every text size and in a row of any length.
 
 - **A part is missing** (no row, no file, a broken file, in the theme in use): `PadPicture` gives the marks it gives today for that element, and the log names the part once. So the game can always be played, and
@@ -231,7 +233,7 @@ The mouse kit is `tools/steamwoven_ui` with its [rules](../steamwoven-interface-
 | Resampling in linear light, premultiplied (SWI-RUN-1) | Taken | No dark seams and no halos |
 | Fall back where a part is missing (SWI-RUN-3) | Taken, to our plain drawing | The original has nothing to fall back to here |
 | Gauges as housing and light in layers (SWI-KIT-6) | Taken | A value is drawn, not chosen from frames |
-| Bake into four step sets, the HD pack, its installer | Not taken | These few parts (2.5 MB for wood, 3.8 MB for glass) are brought to size when the window opens. A pack would make the look depend on HD |
+| Bake into four step sets, the HD pack, its installer | Not taken | These few parts (3.6 MB for wood, 5.9 MB for glass) are brought to size when the window opens. A pack would make the look depend on HD |
 | Masters of 3.6 pixels a unit for 800 × 600 | Not taken | Places here are units of 1920 × 1080; 2 pixels are 4K |
 | Parts for one window (backgrounds, strips, plates with a label) | Not taken | They are why a mouse window cannot be rearranged without a new picture |
 | Measures and likeness of the original | Not taken | This look is our own |

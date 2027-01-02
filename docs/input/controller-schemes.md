@@ -670,6 +670,13 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 - **NOT READY:** the game keeps no lines of a talk that were said before, so the logbook does not hold them and the talk has no button for them.
 - **Check:** the stage `pad` goes through the pages in both rule modes, with HD on and off; `PadPageFrameTests`, `PadListTests`, `PadLogbookPageTests`, `PadRestPageTests`, `PadFatePageTests`, `PadSchematicsPageTests`; in the stage also that no text of the installed schematics is cut and, with `ARC_HD_PACK`, that the pictures of the schematics are the pack's.
 
+#### The look of the pages (ARC-GPAD-7031)
+
+- **Drawn with the kit** ([the look](../ui/console-interface/look.md#the-kit-in-the-game)): the logbook and the sheet of a document that is read, with their ground, tabs, rows, scroll bars and panels. The layers stand in `assets/pad-kit/style/pages.json`; every other page is plain until its group names it there.
+- **Tabs:** a thin upright line stands in the middle of the gap between two names, in both rows and in every other line of names, 12 units shorter above and below; none beside the open one and none at LB, RB, LT and RT. It is an element of the layout (`PadPageFrame.Dividers`), so it moves with the names at every size of the text. A plain page shows none.
+- **Lists:** the scroll bar stands 12 units from the rows (`PadList.ScrollGap`), clear of the frame of the focus.
+- **Check:** `PadPageFrameTests`, `PadListTests`, `PadKitTests` (parts and contrast in both themes); `./arcanum smoke pr --stages pad --env ARC_PAD_CAPTURE=PREFIX`, with `--env ARC_PAD_THEME=glass` for the dark theme and `--env ARC_PAD_KIT=` a folder without a kit for the plain drawing.
+
 #### The bag (ARC-GPAD-6604)
 
 - **The page** (`PadBagPage`) has no list (the owner, 2026-12-29, [#6604](https://github.com/Simarglok/arcanum-steamwoven/issues/6604)): the body with its nine places, the 10 × 12 cells with the same things in the same places as the original's window (`AreaInventoryView.Grid`), and what the game says of the thing in focus. Under the body stand gold, ammunition, load and speed in the

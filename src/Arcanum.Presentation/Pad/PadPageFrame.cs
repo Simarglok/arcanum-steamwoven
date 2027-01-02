@@ -48,6 +48,9 @@ public sealed class PadPageFrame(IPadPagesPort game)
     public const double PartsTop = 130, Top = 208, Bottom = 946;
     private const double Left = 96, Width = 1728, TabsTop = 54, TabHeight = 56, SignWidth = 68, NoticeSeconds = 5;
     private const int TabCount = 8;
+    /// <summary>The role of the line between two names.</summary>
+    public const string Divider = "divider";
+    private const double DividerWidth = 9, DividerShorter = 12;
 
     private static readonly string[] Screens =
     [
@@ -208,18 +211,26 @@ public sealed class PadPageFrame(IPadPagesPort game)
         var x = line.X;
         yield return Sign(id + " before", x, before, left);
         x += SignWidth + gap;
+        var entries = new List<PadElement>(names.Count);
         for (var i = 0; i < names.Count; i++)
         {
             var width = widths[i] + free;
             var (off, back) = (grey?.Invoke(i) == true, i < open);
             var times = off ? 0 : Enumerable.Range(Math.Min(i, open), Math.Abs(i - open)).Select(at => back ? at : at + 1).Count(at => grey?.Invoke(at) != true);
-            yield return new($"{id} {i}", i == open ? PadElementKind.Entry : PadElementKind.Label, new(x, line.Y, width, line.Height), names[i], TabText) { Strip = id, Centred = true, TakesFocus = false, Marked = i == open, Grey = off, Tap = times == 0 ? null : new(Button: back ? before : after, Trigger: back ? left : right, Times: times) };
+            entries.Add(new($"{id} {i}", i == open ? PadElementKind.Entry : PadElementKind.Label, new(x, line.Y, width, line.Height), names[i], TabText) { Strip = id, Centred = true, TakesFocus = false, Marked = i == open, Grey = off, Tap = times == 0 ? null : new(Button: back ? before : after, Trigger: back ? left : right, Times: times) });
+            yield return entries[i];
             x += width + gap;
         }
         yield return Sign(id + " after", x, after, right);
+        foreach (var divider in Dividers(id, entries)) yield return divider;
 
         PadElement Sign(string name, double at, ControllerButtons button, PromptTrigger trigger) => new(name, PadElementKind.Label, new(at, line.Y, SignWidth, line.Height)) { Button = button, Trigger = trigger, Strip = id };
     }
+
+    /// <summary>The thin upright lines of one line of names: in the middle of the gap between two neighbours, shorter than they are above and below, and none beside the open one. The one rule for them at every size of the text (<see cref="PadGrowth"/>).</summary>
+    /// <param name="names">The names alone, from left to right.</param>
+    internal static IEnumerable<PadElement> Dividers(string id, IReadOnlyList<PadElement> names) => names.Zip(names.Skip(1), (left, right) => (Left: left, Right: right)).Select((pair, i) => (pair.Left, pair.Right, At: i)).Where(pair => !pair.Left.Marked && !pair.Right.Marked)
+        .Select(pair => new PadElement($"{id} divider {pair.At}", PadElementKind.Label, new((pair.Left.Box.Right + pair.Right.Box.X - DividerWidth) / 2, pair.Left.Box.Y + DividerShorter, DividerWidth, pair.Left.Box.Height - 2 * DividerShorter)) { Strip = id, Role = Divider });
 }
 
 /// <summary>The parts of a page on LT and RT: each keeps its own focus.</summary>

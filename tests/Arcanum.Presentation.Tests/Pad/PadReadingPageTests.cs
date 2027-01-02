@@ -180,6 +180,7 @@ public sealed class PadReadingPageTests
         Assert.AreEqual(("Paragraph 60", "5 / 5", "A Close, X Picture, B Back, LT Page back"), (play.Lines[^1], play.Title.Detail, play.Prompts));
         var scroll = play.Page.Elements().Single(element => element.Kind == PadElementKind.Scroll);
         Assert.AreEqual(scroll.Box.Bottom, scroll.Thumb.Bottom, .01);
+        Assert.IsGreaterThanOrEqualTo(play.Page.Elements().Where(element => element.Kind == PadElementKind.Reading).Max(element => element.Box.Right) + 12, scroll.Box.X);
         play.Hold(DpadUp, 9);
         Assert.AreEqual("Paragraph 1", play.Lines[0], "held, it goes on to the start");
         Assert.IsEmpty(PadLayerCheck.Faults(play.Page));
