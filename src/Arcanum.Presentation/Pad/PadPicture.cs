@@ -454,7 +454,7 @@ public static class PadPicture
             marks.Add(new(PadMarkKind.Text, new(box.CentreX - width / 2, inside.Y, width, size), kit?.Ink(state ?? "dim") ?? (on ? Dark : element.Grey ? Off : Dim), size, name, on));
             inside = inside with { Y = inside.Y + size + 4, Height = inside.Height - size - 4 };
         }
-        if (element.Picture is { Length: > 0 } picture) marks.Add(new(PadMarkKind.Picture, inside, element.Faint ? White with { A = (byte)(on ? 230 : 153) } : element.Grey ? Paled : element.Ink ?? White, Text: picture) { Natural = element.Natural });
+        if (element.Picture is { Length: > 0 } picture) marks.Add(new(PadMarkKind.Picture, inside, element.Faint ? White with { A = (byte)(on ? 255 : 230) } : element.Grey ? Paled : element.Ink ?? White, Text: picture) { Natural = element.Natural });
         if (element.Text.Length > 0) Count(marks, element, box, measure, kit);
         if (HasSign(element)) OnCorner(marks, element, family, measure, kit);
     }
