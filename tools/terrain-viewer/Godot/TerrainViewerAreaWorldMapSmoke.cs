@@ -302,8 +302,10 @@ public partial class ViewerToolsApp
                 _worldMapPanel.ToggleKind();
                 Require(artView.Kind == AreaWorldMapKind.Continent && !artView.ScrollBy(2, AreaWorldMapArtLayout.KeyStep), "Z shows the continent view, which does not scroll");
                 await Shot(shot is null ? null : System.IO.Path.ChangeExtension(shot, ".continent.png"));
+                CheckMapArrows(artView, mapOffset);
                 _worldMapPanel.ToggleKind();
                 Require(artView.Kind == AreaWorldMapKind.Map && artView.Offset == mapOffset, "Z again shows the map view where it was left");
+                CheckMapArrows(artView, mapOffset);
                 GD.Print("ARC-UI-083 native-smoke worldmap-names PASS probe=" + probe + " markers=" + artView.MarkersForSelfTest().Count);
 
                 // ARC-UI-085: the waypoint list as the original handles it (WM95–WM104): a press on a waypoint selects it, disarms and starts the drag; the drag scrolls
@@ -668,10 +670,12 @@ public partial class ViewerToolsApp
         _worldMapPanel.CentreOnParty();
         Require(view.TownOffset == AreaWorldMapArtLayout.CentreOn(view.TownParty.X, view.TownParty.Y, max), "Home centres on the party");
         await WorldMapWindowArtAsync("townmap", view);
+        CheckMapArrows(view, view.Offset);
         // Z leaves for the continent view (when the picture is there) and comes back to the town map; the zoom button stays on it.
         if (view.ToggleKind())
         {
             Require(view.Kind == AreaWorldMapKind.Continent, "Z shows the continent view");
+            CheckMapArrows(view, view.Offset);
             Require(view.ToggleKind() && view.Kind == AreaWorldMapKind.Town, "Z again shows the town map");
         }
         Require(!view.ShowMapOrTown() && view.Kind == AreaWorldMapKind.Town, "the zoom button keeps the town map");
