@@ -447,7 +447,7 @@ public sealed class PadReadingPageTests
         }
     }
 
-    /// <summary>Opt-in (<c>DAT_ROOT</c>, the game folder): each installed writing has one of the seven builds and is read from its first to its last word in every size of the text. Only counts and sizes are compared.</summary>
+    /// <summary>Opt-in (<c>DAT_ROOT</c>, the game folder): each installed writing has one of the seven builds and is read from its first to its last word, in order and each once, in every size of the text and with letters in whole pixels as on both screens. Only counts and sizes are compared.</summary>
     [TestMethod, TestCategory("RealData")]
     public void Every_installed_writing_has_its_build_and_is_read_whole()
     {
@@ -468,18 +468,26 @@ public sealed class PadReadingPageTests
                 if (document.Body.Count == 0 && kind != WrittenSubtype.Picture) continue;
                 var art = AreaReading.View(document, texts, 0, AreaHoverIndex.TextProfile, null)!.Art!;
                 counts[PadReadingText.KindOf(art)] = counts.GetValueOrDefault(PadReadingText.KindOf(art)) + 1;
-                foreach (var grown in new[] { 1, 1.25, 1.5 })
+                foreach (var (grown, scale) in from grown in new[] { 1, 1.25, 1.5 } from scale in new[] { PadPicture.Place(1920, 1080).Scale, PadPicture.Place(1280, 800).Scale } select (grown, scale))
                 {
-                    var where = $"{kind} {start} at {grown}";
+                    var where = $"{kind} {start} at {grown}, {scale:0.00}";
+                    // Wide and narrow letters at whole pixels.
+                    double Measure(string words, double size, PadLetter letter) => words.Sum(sign => char.IsUpper(sign) ? .68 : sign is 'i' or 'l' or 't' or '.' or ',' or ' ' ? .28 : .5) * Math.Ceiling(size * scale) / scale;
                     var text = PadReadingText.Of(art);
                     if (kind == WrittenSubtype.Picture) { if (text.Kind != PadWritingKind.Picture) faults.Add(where); continue; }
-                    var writing = PadWriting.Of(text, "The name of a thing that is rather long", grown, (words, size, _) => words.Length * size * .5);
+                    var writing = PadWriting.Of(text, "The name of a thing that is rather long", grown, Measure);
                     var marks = writing.Pages.SelectMany(page => page).ToArray();
                     var sheet = Letters(string.Concat(marks.Where(mark => mark.Kind == PadMarkKind.Text && mark.Letter is not (PadLetter.Interface or PadLetter.Name)).Select(mark => mark.Text)));
                     // What is printed on each sheet stands between the pages; a message that goes over a page is looked for in pieces.
                     foreach (var message in document.Body.Where(message => message.Font is not (PadReadingText.BookDrawings or PadReadingText.NewsDrawings)))
                         foreach (var line in (Arcanum.Data.Messages.MesText.Decode(System.Text.Encoding.Latin1.GetBytes(message.Text), AreaHoverIndex.TextProfile).Text ?? message.Text).Split(' ', '\n', '\t'))
                             if (!sheet.Contains(Letters(line), StringComparison.Ordinal) && line.Length * 28 * grown * .5 < 200) faults.Add($"{where}, message {message.Number}, is not whole");
+                    // All of the text in its order and each word once, without what is printed on every sheet; then as many of the newspaper's fillers as there is room for, whole.
+                    var printed = PadWriting.Of(text with { Headline = [], Parts = [], Fillers = [] }, string.Empty, grown, Measure).Pages.SelectMany(page => page).ToHashSet();
+                    var read = Letters(string.Concat(marks.Where(mark => mark.Kind == PadMarkKind.Text && mark.Letter is not (PadLetter.Interface or PadLetter.Name) && !printed.Contains(mark)).Select(mark => mark.Text)));
+                    static string Said(IEnumerable<PadReadingPart> parts) => Letters(string.Concat(parts.Select(part => part.Text)));
+                    var told = Said([.. text.Headline, .. text.Parts]);
+                    if (!Enumerable.Range(0, text.Fillers.Count + 1).Any(count => read == told + string.Concat(text.Fillers.Take(count).Select(Said)))) faults.Add(where + " loses, doubles or moves words");
                     if (writing.Pages.Any(page => page.Any(mark => mark.Text.EndsWith('…')))) faults.Add(where + " is cut");
                     foreach (var mark in marks)
                     {

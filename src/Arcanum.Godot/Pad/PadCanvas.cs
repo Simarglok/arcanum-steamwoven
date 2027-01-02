@@ -12,6 +12,7 @@ namespace Arcanum.TerrainViewer;
 /// </summary>
 internal sealed partial class PadCanvas : CanvasLayer
 {
+    private const double ThinLine = 3;
     // Over the bars, the windows and what goes with the pointer (9), under the panels that own the input (19 and up).
     private const int LayersNumber = 10;
     // A question of the game lies over those too, as its own boxes do (22).
@@ -170,7 +171,14 @@ internal sealed partial class PadCanvas : CanvasLayer
     }
 
     /// <summary>Takes the picture away; the original interface stands there again.</summary>
-    public void Clear() { Visible = false; Below?.Lay([]); if (_overWindows) CoverHint(false); }
+    public void Clear()
+    {
+        Visible = false; Below?.Lay([]); if (_overWindows) CoverHint(false);
+        // The pages of a writing are not kept while nobody sees them; shown again, they are made and drawn anew.
+        if (!Marks.Any(mark => mark.Kind == PadMarkKind.Sheet)) return;
+        Sheets.Ready(null, _place, false);
+        Marks = [];
+    }
 
     // The hint at the resting pointer is the one part of the original's windows that lies over this canvas.
     private void CoverHint(bool covered)
@@ -224,6 +232,15 @@ internal sealed partial class PadCanvas : CanvasLayer
         return new(from, to - from);
     }
 
+    // A thin line has the same whole thickness wherever it stands: with both of its edges rounded alone it would be gone on a small screen.
+    private Rect2 Ruled(PadBox box)
+    {
+        var on = On(box);
+        if (box.Height is > 0 and < ThinLine) on.Size = on.Size with { Y = Line(box.Height) };
+        if (box.Width is > 0 and < ThinLine) on.Size = on.Size with { X = Line(box.Width) };
+        return on;
+    }
+
     private int Line(double units) => Math.Max(1, (int)Math.Round(units * _place.Scale));
 
     private void Draw()
@@ -252,7 +269,7 @@ internal sealed partial class PadCanvas : CanvasLayer
             switch (mark.Kind)
             {
                 case PadMarkKind.Cover: _on.DrawRect(new(Vector2.Zero, _size), colour); break;
-                case PadMarkKind.Fill: Box(On(mark.Box), colour, null, 0, mark.Radius); break;
+                case PadMarkKind.Fill: Box(Ruled(mark.Box), colour, null, 0, mark.Radius); break;
                 case PadMarkKind.Frame: Box(On(mark.Box), null, colour, Line(mark.Size), mark.Radius); break;
                 case PadMarkKind.Part: Parts?.Draw(_on, mark, mark.Box == default ? new(Vector2.Zero, _size) : On(mark.Box), mark.Seen is { } seen ? On(seen) : null, _place.Scale, strength); break;
                 case PadMarkKind.Text when mark.Letter != PadLetter.Interface:

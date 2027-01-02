@@ -478,7 +478,7 @@ public sealed class PadKitTests
                 var marks = PadPicture.Draw(stack, GlyphFamily.Xbox, PadHoldMode.Hold, Measure, kit);
                 // The line through a finished entry is two high, the light at the edge of a page one.
                 Assert.IsFalse(marks.Any(mark => mark.Kind is PadMarkKind.Frame || mark.Kind == PadMarkKind.Fill && mark.Box.Height > 2 && mark.Box.Width > 1), $"{theme} {look} {scene.Name}");
-string[] journal = ["page", "held", "divider", "focus", "paper", "book.cloth", "book.rim", "book.stack.right", "book.light.left", "book.light.right"];
+                string[] journal = ["page", "held", "divider", "focus", "paper", "book.cloth", "book.rim", "book.stack.right", "book.light.left", "book.light.right"];
                 if (stack.Top.Layer.Id == PadPages.Of(Arcanum.World.InterfaceMode.Book)) Assert.IsTrue(Parts(marks).Contains("focus") && marks.Any(mark => mark.Kind == PadMarkKind.Sheet), $"{theme} {look} {scene.Name}");
                 else CollectionAssert.IsSubsetOf(stack.Top.Layer.Id switch { "logbook filter" => [.. journal, "panel"], "logbook entry" => [.. journal, "paper.cut"], _ => journal }, Parts(marks), $"{theme} {look} {scene.Name}");
             }

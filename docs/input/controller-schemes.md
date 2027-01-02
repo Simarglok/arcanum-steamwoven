@@ -888,7 +888,7 @@ The paper, the seven kinds, their letters and the turning page of the prototype 
 - **The turn** (`PadLeaves`) belongs to the model: the state changes at the press, and the screen draws what is in the air. A second press lets the page fall faster, the other direction brings it back. `PadSheets` draws every page once into a picture of its own and lays it as strips (a book) or moves and bends it (loose sheets). It obeys the setting of the marks of a fight (Full, Calm, Off): one choice for all that moves.
 - **Differs from the prototype:** X shows the original's own window; the form of a telegram has the game's twelve lines; the fillers are the game's and fill only what is free; a drawing in the text is "(a drawing)".
 - **NOT READY:** without the kit's parts the page is a plain panel with the same words, without paper and without a turn.
-- **Check:** `PadReadingPageTests` (the layout, outlines and turns; with `DAT_ROOT` a kind for every installed writing, read to its end at 1920 × 1080 and 1280 × 800 with text of 100, 125 and 150 %), `PadKitTests` (7 to 1). `./arcanum smoke pr --stages pad --env ARC_PAD_WRITINGS_CAPTURE=PREFIX` saves every kind and the moments of a turn in both themes, with made up texts, and prints the time a turn costs.
+- **Check:** `PadReadingPageTests` (the layout, outlines and turns; with `DAT_ROOT` a kind for every installed writing, every word of it once and in its order, with text of 100, 125 and 150 % and letters of made up widths in the whole pixels of 1920 × 1080 and 1280 × 800), `PadKitTests` (7 to 1). `./arcanum smoke pr --stages pad --env ARC_PAD_WRITINGS_CAPTURE=PREFIX` saves every kind and the moments of a turn in both themes, with made up texts, and prints the time a turn costs.
 
 ## 5. Test protocol (human test)
 

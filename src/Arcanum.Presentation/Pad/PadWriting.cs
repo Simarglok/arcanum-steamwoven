@@ -122,7 +122,7 @@ public sealed record PadWriting(PadWritingKind Kind, PadBox Box, IReadOnlyList<I
     }
 
     /// <summary>The two small frames in the head of a telegram, in its box.</summary>
-    public static (PadBox Left, PadBox Right) TelegramFrames(PadBox box) => (new(box.X + 24, box.Y + 20, 136, 128), new(box.Right - 160, box.Y + 20, 136, 128));
+    public static (PadBox Left, PadBox Right) TelegramFrames(PadBox box) => (new(box.X + 24, box.Y + 18, 136, 134), new(box.Right - 160, box.Y + 18, 136, 134));
 
     // The form: the class of the service at the left, the signs at the right, the office and its service between them, and the small print under these.
     private static IReadOnlyList<IReadOnlyList<PadMark>> Telegram(PadReadingText text, PadBox box, double grown, PadLetterMeasure measure)
@@ -132,7 +132,7 @@ public sealed record PadWriting(PadWritingKind Kind, PadBox Box, IReadOnlyList<I
         var (printed, form) = (new List<PadMark>(), (Func<int, string>)(line => text.Header.ElementAtOrDefault(line) ?? string.Empty));
         foreach (var (frame, heads, rows) in new[] { (left, new[] { 0, 1 }, new[] { 2, 3, 4 }), (right, [7], [8, 9, 10]) })
         {
-            var (pitch, head) = (frame.Height / 5, 2 * frame.Height / 5);
+            var (pitch, head) = ((frame.Height - 5) / 5, 2 * (frame.Height - 5) / 5);
             for (var i = 0; i < heads.Length; i++) printed.Add(Text(form(heads[i]), frame.CentreX, frame.Y + head * (i + .5) / heads.Length + 1, words, PadLetter.News, measure, .5, frame.Width - 14));
             for (var i = 0; i < rows.Length; i++)
             {
