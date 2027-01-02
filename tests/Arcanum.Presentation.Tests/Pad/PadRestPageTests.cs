@@ -180,6 +180,25 @@ public sealed class PadRestPageTests
         Assert.AreEqual((0d, "until healed"), (Arc(), Text(page, "hours")), "no clock tells when the hero is healed");
     }
 
+    // The words lie on the disc of the clock alone, which is dark and lets a fifth of the page through; over the lightest board of the page that is still dark enough.
+    [TestMethod]
+    public void The_words_of_the_clock_have_the_contrast_of_the_rules_in_both_themes()
+    {
+        static double Linear(double part) => part <= .04045 ? part / 12.92 : Math.Pow((part + .055) / 1.055, 2.4);
+        static double Light(PadColour colour) => .2126 * Linear(colour.R / 255d) + .7152 * Linear(colour.G / 255d) + .0722 * Linear(colour.B / 255d);
+        foreach (var theme in PadThemes.All)
+        {
+            var kit = PadKitTests.Kit(theme);
+            var ground = kit.Mark("dial.ground", PadPicture.White);
+            Assert.AreNotEqual(PadPicture.White, ground, theme);
+            // A board far lighter than any of the page, a fifth of it.
+            byte Under(byte part) => (byte)Math.Round(.8 * part + .2 * 110);
+            var disc = Light(new(Under(ground.R), Under(ground.G), Under(ground.B)));
+            foreach (var (ink, asked) in new[] { ("text", 7d), ("dim", 4.5) })
+                Assert.IsGreaterThanOrEqualTo(asked, (Light(kit.Ink(ink)) + .05) / (disc + .05), $"{theme}: {ink}");
+        }
+    }
+
     [TestMethod]
     public void With_larger_text_the_plates_stay_alike() => TestLook.With(new(1.5, false), () =>
     {

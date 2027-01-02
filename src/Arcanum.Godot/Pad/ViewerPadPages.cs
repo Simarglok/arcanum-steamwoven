@@ -37,8 +37,8 @@ internal interface IViewerPadPagesHost : IViewerPadLandMapHost, IViewerPadSchema
     void ChooseLogbookTab(AreaLogbookTab tab);
     /// <summary>Keeps how the player looks at the logbook, among the settings.</summary>
     void KeepLogbook(LogbookLook look);
-    /// <summary>The open window of the rest, what it runs, the game it runs in and the time of its steps; null while it is closed.</summary>
-    (AreaSleepPanel Window, AreaRestFlow Flow, GameSessionOwner Session, long NowMs)? Rest { get; }
+    /// <summary>The open window of the rest, what it runs, the clock of its game, the life of the hero and the time of its steps; null while it is closed.</summary>
+    (AreaSleepPanel Window, AreaRestFlow Flow, Func<ClockSnapshot> Clock, AreaLife Life, long NowMs)? Rest { get; }
     FateWindow Fate { get; }
     /// <summary>The window that asks how many of a pile go, and the move it asks for.</summary>
     (IAreaQuantityHost Host, AreaQuantityMove Move)? AskingPile { get; }
@@ -207,11 +207,11 @@ internal sealed class ViewerPadPages : IPadPagesPort, IPadLogbookPort, IPadRestP
     {
         get
         {
-            if (_client.Rest is not var (window, flow, session, now) || flow.Run is not { } run) return null;
-            var clock = session.QueryClockSnapshot();
+            if (_client.Rest is not var (window, flow, time, life, now) || flow.Run is not { } run) return null;
+            var clock = time();
             return new(window._labels, run, flow.Bed is not null, clock.GameTimestampMs, clock.Year - clock.DayIndex / ClockCalendar.YearDays)
             {
-                Life = session.QueryHeroLife() is { } life ? AreaLife.From(life) : default, Now = () => session.QueryClockSnapshot().GameTimestampMs,
+                Life = life, Now = () => time().GameTimestampMs,
                 Coming = Moves && run.DueMs is { } due ? Math.Clamp(1 - (due - now) / (double)AreaRestRun.StepGapMs, 0, 1) : 0,
             };
         }
