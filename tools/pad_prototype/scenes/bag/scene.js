@@ -3,17 +3,14 @@
 'use strict';
 const PP = window.PadPrototype, things = PP.things, M = PP.measures, C = M.cell, [W, H] = [PP.Bag.columns, PP.Bag.rows];
 const T = {
-  sets: {
-    today: { name: 'As in the game', theme: 'wood', motion: 'full', view: '1', hand: '3', compare: '5' },
-    names: { name: 'With names', theme: 'glass', motion: 'full', view: '2', hand: '4', compare: '6' }
-  },
+  sets: { chosen: { name: 'Chosen', view: '1', hand: '4', compare: '6' } },      // the owner's choice, 2027-01-02, in both themes
   view: { 1: { name: 'Body and cells', motion: { accent: 'the frame slides the last steps to the next thing' } }, 2: { name: 'Names and cells', motion: { accent: 'the same; the list goes along with the cells' } } },
   hand: { 3: { name: 'Framed in its cells', motion: { accent: 'the thing stands in the next cells at once' } }, 4: { name: 'Lifted', motion: { accent: 'the thing rises off the bag and glides to the next cells in 90 ms' }, rise: 12 } },
   compare: { 5: { name: 'Two columns', as: 'columns' }, 6: { name: 'What changes', as: 'change' } },
-  cells: 730, panel: { x: 1364, y: M.top, w: 460, h: H * C }, left: { x: M.left, w: 610, list: 590, sums: 774 }, button: { y: 888, h: 58 },
-  // The places of the original's window (its table 0x5CAC58, in cells of 32 pixels) in cells as large as those of the bag: [name, words, column, row, width, height]
-  body: { columns: 10, rows: 6, foot: [3, 4, 3], places: [['head', 'Head', 4, 0, 2, 2], ['neck', 'Neck', 7, 1, 2, 1], ['weapon', 'Weapon', 0, 2, 3, 4], ['armour', 'Armour', 3, 2, 4, 5], ['shield', 'Shield', 7, 2, 3, 4], ['ring', 'Ring', 7, 0, 1, 1], ['hands', 'Hands', 1, 0, 2, 2], ['ring2', 'Second ring', 8, 0, 1, 1], ['feet', 'Feet', 4, 7, 2, 2]],
-    worn: C / 32 / 4, empty: C / 114, sums: { y: M.top + 6 * C + 16, w: 167, h: 150 } },      // worn, empty: the units of a pixel of those pictures; foot: column, width and height of the cells under the armour
+  cells: 730, panel: { x: 1364, y: M.top, w: 460, h: H * C }, left: { x: M.left, w: 610, list: 590, names: 610, sums: M.top + 10 * C + 14 },
+  // The places of the original's window (its table 0x5CAC58, in cells of 32 pixels) in cells as large as those of the bag, with one free row more above the feet: [name, words, column, row, width, height]
+  body: { columns: 10, rows: 7, foot: [3, 4, 3], places: [['head', 'Head', 4, 0, 2, 2], ['neck', 'Neck', 7, 1, 2, 1], ['weapon', 'Weapon', 0, 2, 3, 4], ['armour', 'Armour', 3, 2, 4, 5], ['shield', 'Shield', 7, 2, 3, 4], ['ring', 'Ring', 7, 0, 1, 1], ['hands', 'Hands', 1, 0, 2, 2], ['ring2', 'Second ring', 8, 0, 1, 1], ['feet', 'Feet', 4, 8, 2, 2]],
+    worn: C / 32 / 4, empty: C / 114, sums: { y: M.top + 7 * C + 16, w: 167, h: 150 } },      // worn, empty: the units of a pixel of those pictures; foot: column, width and height of the cells under the armour
   loop: { length: 19000, parts: [[0, 'Through the bag'], [3200, 'A part of it'], [5200, 'Wearing'], [7000, 'Taking up and moving'], [9900, 'The menu of a pile'], [11300, 'Dividing it'], [13600, 'Putting in order'], [15000, 'On a button']], focus: { view: [[0, 5200]], hand: [[7000, 9600]], compare: [[300, 3200]] } }
 };
 const FILTERS = [['All', null], ['Arms', 'arms'], ['Clothes', 'clothes'], ['Potions, food', 'food'], ['Papers', 'papers'], ['Other', 'other']], names = s => s.view === '2';
@@ -66,19 +63,18 @@ PP.page({
   draw(ui, s) {
     s.view = ui.style.view; if (!names(s) && s.part >= FILTERS.length) s.part = 0;
     ui.layer('page', () => {
-      const run = ui.run, focus = ui.level.focus, onBody = names(s) && s.part === FILTERS.length, held = s.lift, q = held ? { item: held } : at(s, focus), here = q && !q.slot ? q.item.id : null, B = T.button, L = T.left; if (here && !held) s.last = here;
+      const run = ui.run, focus = ui.level.focus, onBody = names(s) && s.part === FILTERS.length, held = s.lift, q = held ? { item: held } : at(s, focus), here = q && !q.slot ? q.item.id : null, L = T.left; if (here && !held) s.last = here;
       ui.page(); ui.tabs('bag'); const count = f => s.bag.items.filter(i => !f || things[i.thing].type === f).length; ui.parts([...FILTERS.map(([n, f]) => `${n} ${count(f)}`), ...(names(s) ? [`Worn ${Object.keys(s.worn).length}`] : [])], s.part, i => { if (i !== s.part && !s.lift) { s.by = i > s.part ? 1 : -1; s.part = i; run.changed('part'); } });
       // While a thing is in hand nothing else is a place; what is dim is passed over, and a finger on it shows all again.
       const more = i => held ? { aside: true, press: () => {} } : lit(s, i) ? { marked: names(s) && focus !== 'bag ' + i.id && s.last === i.id } : { off: true, aside: true, press: () => { s.part = 0; run.focus('bag ' + i.id); } };
       if (names(s) && !onBody && s.last && s.bag.find(s.last) && !(focus || '').startsWith('name ')) ui.run.lists.name = { top: 0, ...ui.run.lists.name, chosen: 'name ' + s.last };      // the list goes along with the cells
-      if (names(s) && !onBody) ui.slide('part', s.by, () => ui.list('name', L.x, M.top, L.list, 552, s.bag.items.filter(i => lit(s, i)).map(i => ui.thingRow(i, things[i.thing].broken ? 'broken' : '', { tell: 'danger', ...(held ? { aside: true, press: () => {} } : { field: 1 }), key: kindAt(s, i.thing) })), { empty: 'Nothing of this kind' }));
+      if (names(s) && !onBody) ui.slide('part', s.by, () => ui.list('name', L.x, M.top, L.list, L.names, s.bag.items.filter(i => lit(s, i)).map(i => ui.thingRow(i, things[i.thing].broken ? 'broken' : '', { tell: 'danger', ...(held ? { aside: true, press: () => {} } : { field: 1 }), key: kindAt(s, i.thing) })), { empty: 'Nothing of this kind' }));
       else figure(ui, s, held);
-      ui.fitted(B.y - L.sums - 6, () => ui.carried(s, L.x, L.sums, L.w));
-      if (held) { const way = s.bag.inTheWay(held.thing, held.x, held.y, held.id); ui.plate(L.x, B.y, L.w, B.h, { off: !!way }); ui.text(way ? 'In the way: ' + things[way.thing].name : 'It fits here', L.x + L.w / 2, B.y + B.h / 2, { align: 'center', w: L.w - 24, role: way ? 'danger' : 'text' }); }
-      else ui.row('sort', L.x, B.y, L.w, 'Put in order', { h: B.h, button: 'LS', right: 'hold', held: ui.held('LS'), field: 1 });
-      ui.cells('bag', s.bag, T.cells, { more: i => ({ ...more(i), key: kindAt(s, i.thing) }), hidden: held && held.id }); if (held) hand(ui, s, held); ui.details(T.panel, q && q.item, { worn: q && !q.slot && things[q.item.thing].slots ? things[q.item.thing].slots.map(p => s.worn[p]).find(Boolean) : null, compare: T.compare[ui.style.compare].as, note: q && q.slot ? 'worn: ' + place(q.slot)[1].toLowerCase() : '', empty: (focus || '').startsWith('worn ') && !held ? [place(one(focus))[1], 'Nothing worn'] : null });
+      ui.fitted(M.top + H * C - L.sums, () => ui.carried(s, L.x, L.sums, L.w));
+      const fits = (x, y, w) => { const way = s.bag.inTheWay(held.thing, held.x, held.y, held.id); return ui.lines(way ? 'In the way: ' + things[way.thing].name : 'It fits here', x, y, w, { heavy: true, role: way ? 'danger' : 'text' }) - y; };      // of the thing in hand
+      ui.cells('bag', s.bag, T.cells, { more: i => ({ ...more(i), key: kindAt(s, i.thing) }), hidden: held && held.id }); if (held) hand(ui, s, held); ui.details(T.panel, q && q.item, { foot: held ? fits : null, worn: q && !q.slot && things[q.item.thing].slots ? things[q.item.thing].slots.map(p => s.worn[p]).find(Boolean) : null, compare: T.compare[ui.style.compare].as, note: q && q.slot ? 'worn: ' + place(q.slot)[1].toLowerCase() : '', empty: (focus || '').startsWith('worn ') && !held ? [place(one(focus))[1], 'Nothing worn'] : null });
       const k = ui.since('fly', 160); if (s.fly && k < 1) { const { from: a, to: b, thing } = s.fly, m = p => a[p] + (b[p] - a[p]) * k; ui.picture(thing, m('x'), m('y'), m('w'), m('h')); }
-      const act = main(run, s, q); if (run.is('page')) ui.prompts(held ? [['A', 'Put down', { off: !!s.bag.inTheWay(held.thing, held.x, held.y, held.id) }], ['B', 'Put back']] : [act && act[2] ? ['A', 'Hold: ' + act[0].toLowerCase(), { hold: true, held: ui.held('A'), lit: ui.nudged() }] : ['A', focus === 'sort' ? 'Put in order' : act ? act[0] : 'Use', { off: focus !== 'sort' && !act }], q && PP.readable(q.item.thing) ? ['View', 'Hold: more', { hold: true, held: ui.held('View') }] : ['X', 'More', { off: !q }], ['Y', 'To a button', { off: !q }], ...(here && kindAt(s, q.item.thing) >= 0 ? [['Y', 'Hold: free the button', { hold: true, held: ui.held('Y') }]] : []), ['B', 'Back'], ['RS', 'Move', { off: !here }]]);
+      const act = main(run, s, q); if (run.is('page')) ui.prompts(held ? [['A', 'Put down', { off: !!s.bag.inTheWay(held.thing, held.x, held.y, held.id) }], ['B', 'Put back']] : [['LS', 'Hold: put in order', { hold: true, held: ui.held('LS') }], act && act[2] ? ['A', 'Hold: ' + act[0].toLowerCase(), { hold: true, held: ui.held('A'), lit: ui.nudged() }] : ['A', act ? act[0] : 'Use', { off: !act }], q && PP.readable(q.item.thing) ? ['View', 'Hold: more', { hold: true, held: ui.held('View') }] : ['X', 'More', { off: !q }], ['Y', 'To a button', { off: !q }], ...(here && kindAt(s, q.item.thing) >= 0 ? [['Y', 'Hold: free the button', { hold: true, held: ui.held('Y') }]] : []), ['B', 'Back'], ['RS', 'Move', { off: !here }]]);
     });
     ui.layer('put', () => {
       const P = s.put, t = things[P.thing], X = 64, W0 = 1792, h = ui.slotHeight(), top = 250 - 40 * (ui.size - 1), high = 232 + 2 * h + 14 + 28, kind = kindAt(s, P.thing), far = X + W0 - 24 - 840; ui.panel(X, top, W0, high);
@@ -95,8 +91,8 @@ PP.page({
     const s = run.state; if (run.layers.length > 1) return PP.next(places, from, dir, again); const named = id => places.find(p => p.id === id) || null;
     if (names(s) && s.part < FILTERS.length) {
       const cells = places.filter(p => p.id.startsWith('bag ')), near = () => named('bag ' + s.last) || cells[0] || null;
-      if (from.id.startsWith('name ') || from.id === 'sort') return dir === 'right' ? again ? null : near() : dir === 'left' ? null : from.id === 'sort' ? PP.next(places.filter(p => p.list || p === from), from, dir, again) : dir === 'down' && from === places.filter(p => p.list).pop() ? again ? null : named('sort') : PP.next(places.filter(p => p.list), from, dir, again);
-      const to = PP.walk(cells)(from.id, dir); if (!to && dir === 'left' && !again && from.y + from.h / 2 > 776) return named('sort'); return to ? named(to) : dir === 'left' && !again ? named('name ' + one(from.id)) || named('sort') : null;
+      if (from.id.startsWith('name ')) return dir === 'right' ? again ? null : near() : dir === 'left' ? null : PP.next(places.filter(p => p.list), from, dir, again);
+      const to = PP.walk(cells)(from.id, dir); return to ? named(to) : dir === 'left' && !again ? named('name ' + one(from.id)) : null;
     }
     const to = named(PP.walk(places.map(({ id, x, y, w, h, field }) => ({ id, x, y, w, h, field: field || 0 })))(from.id, dir)); return to && again && (to.field || 0) !== (from.field || 0) ? null : to;
   },
@@ -114,7 +110,7 @@ PP.page({
       const way = s.bag.inTheWay(l.thing, l.x, l.y, l.id); if (b === 'A' && way) run.tell('In the way: ' + things[way.thing].name); else if (b === 'A' || b === 'B' || b === 'RS') { const i = s.bag.find(l.id); s.lift = null; if (b === 'A') { [i.x, i.y] = [l.x, l.y]; if (l.x !== l.was[0] || l.y !== l.was[1]) run.tell('You moved ' + t.name); } run.look(); run.focus(l.back, true); } return true;
     }
     if (run.layers.length > 1) return false; const q = at(s, run.focused), here = q && !q.slot; if (b === 'LT' || b === 'RT') { turn(run, s, b === 'RT' ? 1 : -1); return true; }
-    if (b === 'A') { if (run.focused === 'sort') sort(run, s); else { const act = main(run, s, q); if (act && act[2]) s.armed = 'A'; else if (act) act[1](); } return true; } if (b === 'Y') { if (q) PP.grip(run, s, 'Y', here ? kindAt(s, q.item.thing) : -1, () => put(run, s, q, 'Y'), () => empty(run, s, kindAt(s, q.item.thing))); return true; } if (b === 'RS') { if (here) lift(run, s, q.item); return true; }
+    if (b === 'A') { const act = main(run, s, q); if (act && act[2]) s.armed = 'A'; else if (act) act[1](); return true; } if (b === 'Y') { if (q) PP.grip(run, s, 'Y', here ? kindAt(s, q.item.thing) : -1, () => put(run, s, q, 'Y'), () => empty(run, s, kindAt(s, q.item.thing))); return true; } if (b === 'RS') { if (here) lift(run, s, q.item); return true; }
     if (b === 'View' && q) { s.armed = 'View'; return true; } if (b === 'X') { if (q) more(run, s, q); return true; }
     return false;
   },
@@ -128,7 +124,7 @@ PP.page({
 
 // The body: cells as in the bag, what is worn at its own size in its place, a dim shape where nothing is, and the two sums of it beside the feet.
 function figure(ui, s, held) {
-  const B = T.body, [from, wide, high] = B.foot, S = B.sums; ui.paint(c => { c.globalAlpha *= .6; for (let b = 0; b < B.rows + high; b++) for (let a = 0; a < B.columns; a++) if (b < B.rows || a >= from && a < from + wide) ui.part('cell', M.left + a * C, M.top + b * C, C, C); });
+  const B = T.body, [from, wide, high] = B.foot, S = B.sums; for (let b = 0; b < B.rows + high; b++) for (let a = 0; a < B.columns; a++) if (b < B.rows || a >= from && a < from + wide) ui.cell(M.left + a * C, M.top + b * C, C, .6);
   for (const P of B.places) { const b = body(P), worn = s.worn[P[0]]; ui.thing('worn ' + P[0], b.x, b.y, b.w, b.h, '', { picture: !worn ? 'places/' + P[0] : ui.art['worn/' + worn] ? 'worn/' + worn : 'things/' + worn, natural: worn ? B.worn : B.empty, faint: !worn, field: 1, aside: !!held, press: held ? () => {} : undefined }); }
   const arms = things[s.worn.weapon], armour = Object.values(s.worn).reduce((n, t) => n + ((things[t].stats || {}).armour || 0), 0), hit = arms && arms.stats && arms.stats.damage; for (const [x, word, v] of [[M.left, 'Damage', hit ? hit.join('\u2013') : '1\u20132'], [M.left + B.columns * C - S.w, 'Armour', armour]]) { ui.plate(x, S.y, S.w, S.h); ui.whole(word, x + S.w / 2, S.y + 42, S.w - 20, { role: 'quiet', align: 'center' }); ui.whole(String(v), x + S.w / 2, S.y + 98, S.w - 20, { size: 38, heavy: true, align: 'center' }); }
 }

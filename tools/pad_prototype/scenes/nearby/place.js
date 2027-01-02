@@ -2,10 +2,7 @@
 (() => {
 'use strict';
 const T = {
-  sets: {
-    today: { name: 'As in the game', theme: 'wood', motion: 'full', names: '1', list: '3', menu: '5' },
-    list: { name: 'A list with its marks', theme: 'glass', motion: 'full', names: '2', list: '4', menu: '6' }
-  },
+  sets: { chosen: { name: 'Chosen', names: '1', list: '4', menu: '6' } },      // the owner's choice, 2027-01-02, in both themes
   names: { 1: { name: 'Names at the things, a list when there are many', motion: { accent: 'the frame slides to the next name' } }, 2: { name: 'Always the list, with marks in the world', motion: { accent: 'the same; the ring in the world goes along' } } },
   list: { 3: { name: 'Filters on LB and RB' }, 4: { name: 'Groups, LB and RB go to the next' } },
   menu: { 5: { name: 'All of it, in grey what cannot be' }, 6: { name: 'What can be done; the rest below in a few words' } },

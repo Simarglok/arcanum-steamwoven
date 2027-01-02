@@ -1,17 +1,13 @@
 /* The scene `talk`: two people in the world, the line of the one who speaks and the answers. Order, buttons and rules are the game's (PadTalkPage): an answer alone ends a talk, B leads to the last one, no answer is taken for a moment after a new line, the right stick goes on in a long line, the world moves up so that nobody stands under the answers.
-   The look is that of the parked ARC-GPAD-7032: the name and the line half clear over the head, the answers on one band. New here: line and answers together on the band (2), and what an answer leads to with what was asked already (4). All words are made up. */
+   The look is that of the parked ARC-GPAD-7032: the name and the line half clear over the head, the answers on one band. New here: line and answers together on the band (2), and what an answer leads to with what was asked already: an option of the game (the owner, 2027-01-02). All words are made up. */
 (() => {
 'use strict';
 const PP = window.PadPrototype, M = PP.measures, clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const T = {
-  sets: {
-    near: { name: 'Near the original', theme: 'wood', motion: 'full', line: '1', answers: '3' },
-    band: { name: 'All on one band', theme: 'glass', motion: 'full', line: '2', answers: '4' }
-  },
+  sets: { chosen: { name: 'Chosen', line: '1' } },      // the owner's choice, 2027-01-02, in both themes
   line: { 1: { name: 'Over the head', motion: { accent: 'a new line comes up out of the ground under it, in 120 ms; it can be read from the first frame' } }, 2: { name: 'On the band, over the answers', motion: { accent: 'the same; the eye stays in one place' } } },
-  answers: { 3: { name: 'The words alone', motion: { accent: 'the light slides to the next answer' } }, 4: { name: 'With what they lead to', motion: { accent: 'the same' } } },
   text: 26, low: 962, width: 1360, widest: 1728, row: 52, gap: 4, side: 18, wait: 250, widths: [800, 1120, 1440], name: 44, scroll: 14, view: [1010, 1.34], hero: [930, 600], man: [1050, 540],      // wait: no answer for so long after a new line; the option Answers Wait has 0, 250 and 500
-  loop: { length: 16000, parts: [[0, 'The first line'], [3600, 'A short line'], [5600, 'A long one that scrolls'], [10200, 'B: to the last answer'], [12200, 'A bye']], focus: { line: [[300, 3400]], answers: [[300, 3400]] } }
+  loop: { length: 16000, parts: [[0, 'The first line'], [3600, 'A short line'], [5600, 'A long one that scrolls'], [10200, 'B: to the last answer'], [12200, 'A bye']], focus: { line: [[300, 3400]] } }
 };
 /* A line with its answers: [words, where it leads, what it does]. bye: ends the talk; trade: leads to his goods; off: cannot be given now */
 const LINES = {
@@ -21,7 +17,7 @@ const LINES = {
   looks: ['Grey. I could not tell you more. Grey coat, grey gloves, and a face one forgets while one looks at it.', [['I have another question.', 'first'], ['Show me that lock.', 'first', 'trade'], ['I have to go.', 'end', 'bye']]],
   who: ['Pettibone. I buy what people no longer want and sell it to those who do not know yet that they want it.', [['And what do I want?', 'wreck'], ['I have another question.', 'first'], ['Nothing, today.', 'end', 'bye']]]
 };
-const NAME = 'Mr. Pettibone', LEADS = { bye: 'ends the talk', trade: 'his goods', off: 'not now' };
+const NAME = 'Mr. Pettibone', LEADS = { bye: 'ends the talk', trade: 'his goods', off: 'not now' }, tells = () => PP.options.answers === 1;      // the option Answers, in the scene system
 // No answer for a moment after a new line, after the talk opens and after what lay over it closes: that press is often one of two.
 const waits = (run, s) => run.now - Math.max(s.since, run.layers[0].opened) < T.wait;
 // B leads to the last answer that can be given and ends the talk, else to the last that can be given.
@@ -30,7 +26,7 @@ const answers = s => LINES[s.at][1].map(([words, to, does], i) => ({ id: `answer
 
 // How high the answers are, and where they begin. In focus they are written heavy, which is wider.
 function places(ui, s) {
-  const w = Math.min(T.width * ui.size, T.widest), x = (M.width - w) / 2, tail = a => ui.style.answers === '4' && LEADS[a.does] ? ui.wide(LEADS[a.does], 22) + 40 : 0, L = answers(s).map(a => { const lines = ui.wrap(a.words, w - 2 * T.side - tail(a), T.text, true); return { ...a, lines, h: Math.max(T.row, lines.length * ui.line(T.text) * .9 + 14) }; });
+  const w = Math.min(T.width * ui.size, T.widest), x = (M.width - w) / 2, tail = a => tells() && LEADS[a.does] ? ui.wide(LEADS[a.does], 22) + 40 : 0, L = answers(s).map(a => { const lines = ui.wrap(a.words, w - 2 * T.side - tail(a), T.text, true); return { ...a, lines, h: Math.max(T.row, lines.length * ui.line(T.text) * .9 + 14) }; });
   let y = T.low - L.reduce((n, a) => n + a.h + T.gap, -T.gap); const top = y; for (const a of L) { a.y = y; y += a.h + T.gap; } return { L, x, w, top };
 }
 function talk(ui, s) {
@@ -47,14 +43,14 @@ function talk(ui, s) {
   const say = () => { if (two) { ui.text(NAME, left, y + name / 2, { size: P, heavy: true, role: 'accent' }); part.forEach((l, i) => ui.text(l, left, y + name + pitch * (i + .5), { size: P })); } else { ui.text(NAME, left + wide / 2, y + name / 2, { size: P, heavy: true, role: 'accent', align: 'center' }); part.forEach((l, i) => ui.text(l, left + wide / 2, y + name + pitch * (i + .5), { size: P, align: 'center' })); } }; if (ui.dry) say(); else seen(say);
   if (s.most) { const bx = two ? x + w + 12 : left + wide + 16; ui.scroll(bx, y + name, shown * pitch, first / rows.length, shown / rows.length); } if (two) ui.rule(x + T.side, top - 10, w - 2 * T.side);
   for (const a of L) {
-    const off = a.does === 'off', { on: here, top: hand } = ui.place(a.id, x, a.y, w, a.h, { off, list: 'answers' }), chosen = here && hand, four = ui.style.answers === '4', asked = four && s.asked.includes(a.key); if (chosen) { if (off) ui.dress('answer.focus.grey', x, a.y, w, a.h); else ui.focusAt(x, a.y, w, a.h, 'answer.focus'); }
+    const off = a.does === 'off', { on: here, top: hand } = ui.place(a.id, x, a.y, w, a.h, { off, list: 'answers' }), chosen = here && hand, four = tells(), asked = four && s.asked.includes(a.key); if (chosen) { if (off) ui.dress('answer.focus.grey', x, a.y, w, a.h); else ui.focusAt(x, a.y, w, a.h, 'answer.focus'); }
     const role = off ? 'off' : chosen ? 'bright' : asked ? 'quiet' : 'text', lines = chosen ? a.lines : a.lines; lines.forEach((l, i) => ui.text(l, x + T.side, a.y + a.h / 2 + (i - (lines.length - 1) / 2) * pitch * .9, { size: P, role, heavy: chosen })); if (four && LEADS[a.does]) ui.text(LEADS[a.does], x + w - T.side, a.y + a.h / 2, { size: 22, role: off ? 'off' : 'quiet', align: 'right' });
   }
 }
 
 PP.page({
-  id: 'talk', title: 'Talk', numbers: T, pictures: { shared: ['world'] }, elements: [['line', 'What is said'], ['answers', 'Answers']], situations: { day: 'By day', snow: 'In bright snow' }, formerly: { 5: 'day', 6: 'snow' },
-  note: 'New against the game: the speaker\u2019s name and the half clear grounds (1, 3); line and answers on one band (2); what an answer leads to, and what was asked already is quieter (4). The snow tests the ground under the words.',
+  id: 'talk', title: 'Talk', numbers: T, pictures: { shared: ['world'] }, elements: [['line', 'What is said']], situations: { day: 'By day', snow: 'In bright snow' }, formerly: { 5: 'day', 6: 'snow' }, former: ['line', 'answers'],
+  note: 'New against the game: the speaker\u2019s name and the half clear grounds (1); line and answers on one band (2). What an answer leads to, with what was asked already quieter, is the option Answers on the page Gamepad of the options. The snow tests the ground under the words.',
   steps: [[900, 'down'], [1500, 'down'], [2100, 'down'], [2700, 'up'], [3100, 'up'], [3300, 'up'], [3600, 'A'], [4800, 'down'], [5200, 'up'], [5600, 'A'], [6800, { right: [0, 1] }, 1200], [8800, { right: [0, -1] }, 700], [10200, 'B'], [11200, 'up'], [11800, 'A'], [13000, 'down'], [14200, 'B'], [15000, 'A']],
   help: 'Arrows or left stick: the answers. <b>Enter A</b> gives one, <b>Esc B</b> leads to the last. <b>I K</b> or the right stick: on in a long line. <b>M Menu</b>, <b>F</b> full screen.',
   begin: () => ({ at: 'first', n: 1, asked: [], said: 0, most: 0, since: -1e9 }),

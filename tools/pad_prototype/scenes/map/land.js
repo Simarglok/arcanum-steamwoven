@@ -3,10 +3,7 @@
 'use strict';
 const PP = window.PadPrototype;
 const T = {
-  sets: {
-    today: { name: 'As in the game', theme: 'wood', motion: 'full', page: '1', names: '3' },
-    wide: { name: 'The map first', theme: 'glass', motion: 'full', page: '2', names: '4' }
-  },
+  sets: { chosen: { name: 'Chosen', page: '1', names: '4' } },      // the owner's choice, 2027-01-02, in both themes
   page: { 1: { name: 'A list beside the map', motion: { accent: 'the map glides to the place in focus; on a journey it goes along' } }, 2: { name: 'The map over the whole page', motion: { accent: 'the cross jumps from mark to mark, the stick moves freely; LS shows all of it' } } },
   names: { 3: { name: 'Names on plates' }, 4: { name: 'Names written on the map' } },
   glide: 180, speed: 520, still: .2, step: 10, hours: 180,      // milliseconds; units a second of the cursor; the lean that is none; a step of the cross; hours of a journey in a second

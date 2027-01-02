@@ -4,10 +4,7 @@
 'use strict';
 const PP = window.PadPrototype, things = PP.things;
 const T = {
-  sets: {
-    today: { name: 'As in the game', theme: 'wood', motion: 'full', place: '1', chance: '3', compare: '5' },
-    quick: { name: 'Over the world', theme: 'glass', motion: 'full', place: '2', chance: '4', compare: '6' }
-  },
+  sets: { chosen: { name: 'Chosen', place: '2', chance: '4', compare: '6' } },      // the owner's choice, 2027-01-02, in both themes
   place: { 1: { name: 'A page of its own', layout: 'bag', motion: { accent: 'a thing flies to its cells in 160 ms; the page is done at once' } }, 2: { name: 'A window over the world', layout: 'window', motion: { accent: 'the window stays, its list slides to the other side' } } },
   chance: { 3: { name: 'In words' }, 4: { name: 'Two scales' } },
   compare: { 5: { name: 'Two columns', as: 'columns' }, 6: { name: 'What changes', as: 'change' } },

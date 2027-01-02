@@ -23,6 +23,6 @@ PadPrototype.bars = {
 PadPrototype.points = { left: '#00f600', planned: '#e0661a', missing: '#fa0000' };       // of a turn: green of art 295, orange of 296 (its middle is #ac4b13, here lit), red of 315
 // Words on the plate of the focus: dark on the brass of wood, light on the amber glass of the kit.
 PadPrototype.themes.wood.onFocus = PadPrototype.themes.wood.ink; PadPrototype.themes.glass.onFocus = PadPrototype.themes.glass.lit;
-for (const theme of Object.values(PadPrototype.themes)) for (const [name, colour] of Object.entries({ health: '#ee4e4e', fatigue: '#6462fa', poison: '#86c452', lamp: '#ff1010', lampLine: '#ff6a06', good: '#c3edd7', magick: '#9cc4ff', left: PadPrototype.points.left, taken: PadPrototype.points.planned, missing: PadPrototype.points.missing })) {
+for (const theme of Object.values(PadPrototype.themes)) for (const [name, colour] of Object.entries({ well: '#080808' /* the original's own ground under the cells of its bag, measured in its window */, health: '#ee4e4e', fatigue: '#6462fa', poison: '#86c452', lamp: '#ff1010', lampLine: '#ff6a06', good: '#c3edd7', magick: '#9cc4ff', left: PadPrototype.points.left, taken: PadPrototype.points.planned, missing: PadPrototype.points.missing })) {
   if (name in theme) throw new Error('The themes have a ' + name + ' already'); theme[name] = colour;
 }

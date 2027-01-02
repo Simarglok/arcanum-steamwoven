@@ -61,11 +61,11 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 
 ## What can be compared
 
-The first set of each scene is the game of today, the second the other way (`character`, where the pages are ordered anew, begins with the new one). Every choice can be mixed; the line names it.
+Every scene opens with what the owner chose on 2027-01-02 ([#7071](https://github.com/Simarglok/arcanum-steamwoven/issues/7071)), the set **Chosen**, in both themes alike; the other variants stay to be picked and mixed, and the line names them. `menu` has no such choice yet and keeps its two sets, the fight its four; `character` begins with 4.5.8. Chosen are `play` 2.3, `bag` 1.4.6, `trade` 1.3.6, `search` 2.4.6, `logbook` 1.4, `reading` 2.4, `rest` 2.4, `fate` 1.4, `map` 1.4, `talk` 1, `system` 2.4.5.8, `nearby` 1.4.6.
 
 | Scene | Choice | As in the game | The other way |
 | --- | --- | --- | --- |
-| `play` | Slots | 1: names beside the pictures | 2: pictures alone, names come with LT |
+| `play` | Slots | 1: names beside the pictures | 2: pictures alone with their counts, the six under LT and the two last ones too |
 | | The target | 3: the plate over him | 4: one plate that stays below |
 | `bag` | The page | 1: body and cells | 2: a list of names beside the cells, the body as its last part |
 | | A thing in hand | 3: framed in its cells | 4: lifted, with the cells lit |
@@ -90,7 +90,6 @@ The first set of each scene is the game of today, the second the other way (`cha
 | `map` | The page | 1: the list beside the map | 2: the map over the whole page, the cross goes from mark to mark, LS shows all of it |
 | | Names | 3: on plates | 4: written on the map |
 | `talk` | The line | 1: over the head of who speaks | 2: on one band with the answers |
-| | Answers | 3: the words alone | 4: with what they lead to, and quieter when asked already |
 | `nearby` | What is near | 1: names at the things, the list when there are many | 2: always the list, with marks in the world; it opens at the side where it hides nobody |
 | | The list | 3: filters on LB and RB | 4: groups, LB and RB go from one to the next |
 | | The menu of a target | 5: all lines, with the reason where one cannot be chosen | 6: only what can be done, the rest in few words |
@@ -114,7 +113,7 @@ Not in the game today and only tried here: dividing a pile inside the bag, and e
 
 ### Round 8: a paper, what is used up, the body ([#7114](https://github.com/Simarglok/arcanum-steamwoven/issues/7114))
 
-The owner's remarks of 2027-01-02. In both sets of every scene, not in the game yet.
+The owner's remarks of 2027-01-02. In every variant of the scenes, not in the game yet.
 
 - **A held on a paper reads it**, wherever it lies: on the ground (`play`), among the names (`nearby`), in a chest, on a body or in a pocket (`search`). A let go takes it. It is taken by the rules of the game first; when that is refused nothing opens and the reason is told. B closes the sheet and leads back to where the paper was, with the state and the focus of that page (`run.read(thing, say)` and `run.resume`). In the bag A reads at the press, as today. In trade nothing is read.
 - **More is on View held**, on everything in the focus and in all these scenes. On the play screen X, Y, RB and RT are slots, LT, LB and both pressed sticks have their work, and a held B would drop the target first; View held is the only hold that is free in all of them. So View opens the bag, or closes it, when it is let go, as long as something is in the focus. X stays More in the lists, and A held stays More on the play screen for what is no paper.
@@ -124,6 +123,12 @@ The owner's remarks of 2027-01-02. In both sets of every scene, not in the game 
 - **The sums** are the original's signs with their number, in its order; a kind of which there is none is dim. Gold has room for seven digits. They are the same in the bag, in trade and in searching.
 - **The quests** stand in four groups by their state, which is all the game knows of a quest's kind: Active (the achieved ones first), Heard of, Completed, Failed. A on a heading folds the group; at first the last two are folded, and an empty group is not shown. Y goes round the orders inside the groups (newest, oldest, by name), also for the rumours and the messages. X opens the filter: a mark at each group, and whether there are groups at all. A on a quest reads it large. The text of a quest that is over is struck through in the list only.
   Order, filter and folds are kept while one plays. In the game they belong to the player's own settings, beside the other lines of `PadPreferences`, and to no save.
+
+The looks of the same day, after the owner had chosen ([words](https://github.com/Simarglok/arcanum-steamwoven/issues/7071)):
+
+- **What an answer leads to** is no variant any more but an option of the game: the line **Answers** on the page Gamepad of the options (`system`), "The words alone" at first. It works: `talk` follows it while the page is open (`PP.options`). An old address with its number (`#talk:wood.full.1.3.5`) still opens: a scene names the numbers its addresses once had in `former`.
+- **The ground of cells** is the original's, `#080808`, measured in its window of the bag (29996 of 40000 pixels of the empty cells; the body there is `#000000`), one value in both themes for the bag, the body, trade, searching, pockets and the picture of a thing in its panel (the role `well`, `Ui.well`). The lines between the cells stay those of the kit. In the kit it goes into the parts `cell` and `thing`.
+- **Put in order** is the first prompt of the row, LS held. The body has the room: one more row of cells above the feet. Whether a thing in hand fits stands at the foot of its panel.
 
 ### Round 9: the character ([#7117](https://github.com/Simarglok/arcanum-steamwoven/issues/7117))
 
@@ -249,7 +254,7 @@ and in `draw`: `if (ui.style.focus === '5' && here) ui.rule(...)`. `finishes: tr
 ## Adding an element
 
 Four places of the same scene: a table with its styles in `numbers`; its name in `elements`, **at the end**; a style in every set; its span in `loop.focus`, where the example shows it. Then draw it.
-A longer line makes the shorter ones of this scene unreadable: name the line of the owner's choice anew in the sets, in the checks and in the issue.
+A longer line makes the shorter ones of this scene unreadable (one that gets shorter names its old elements in `former`): name the line of the owner's choice anew in the sets, in the checks and in the issue.
 
 ## Checks
 
@@ -273,10 +278,11 @@ They need Node 22 or later and Chrome or Edge, no package, and draw with the sim
 | `pages` | Every page, at 100, 125 and 150 % and on both screens, over its example and after presses by chance: the focus is never lost (a layer over the page with nothing to choose, as the hours that pass, has none), every place can be reached and is large enough for a finger, none lies over another or beyond the screen, no word runs into a place or out of the screen or is under 18 units, B leads out |
 | `things` | 250 bags by chance: nothing over another, nothing lost by sorting or dividing, every thing in reach. In the four scenes of things: moving, dividing, wearing, buying, selling for less, taking all, one attempt at a pocket, and the way from scene to scene |
 | `ways` | The map, a talk, what is near and the menu in play: points, notes, a journey, answers, the menu of a target, an option changed, a save named and saved, and the way between these scenes; the band of every answer lies round its words, and a long name is whole in focus, a name on the map stands nearest to its own mark, and nobody stands under the words of a talk |
-| `choice` | Every set and lines of older rounds come back the same from the address; a wrong line is refused; a line of another scene opens it |
+| `choice` | Every scene opens with the owner's choice, the same in both themes; every set and lines of older rounds come back the same from the address; a wrong line is refused; a line of another scene opens it |
 | `hands` | Keys, a simulated pad, the mouse, 3,000 frames by chance |
 | all | No error in the console and no call to the network |
 | `frames` | A part of one even colour at broken sizes shows no other colour where its pieces meet, and every piece lies on whole pixels; the frame of the focus lies whole over its neighbours; a count stays inside the frame of its cell at every size of the text; words on the light ground of the focus are dark |
+| `chosen` | Every free cell of the bag, the body, trade and searching has the one ground in both themes, with lines between; LT shows eight pictures with counts and no name; Put in order is the first prompt and a finger on it works; the option Answers changes the talk |
 | `papers` | A held takes and reads in `play`, `nearby` and `search`, B leads back with the focus and the choice kept, a refusal opens nothing, View held is More in all of them; the plate of a paper just received covers nothing in 800 pictures and goes by itself; what is used up wants A held; every place of the page is reached from every other |
 
 Not held by them: how the motion feels, and a real pad. That is what the page is for.
