@@ -1719,7 +1719,7 @@ public sealed class SteamwovenKitTests
         throw new System.IO.FileNotFoundException("tools/steamwoven_ui/kit.json not found above " + AppContext.BaseDirectory);
     }
 
-    /// <summary>ARC-UI-7121: no part of the kit is drawn point sampled while its baked rows are not the device's rows: a part exact across only repeated or dropped a row, a tear across its picture. The parts that do not fit the grid in
+    /// <summary>No part of the kit is drawn point sampled while its baked rows are not the device's rows: a part exact across only repeated or dropped a row, a tear across its picture. The parts that do not fit the grid in
     /// height are named, so that a new one is seen: they are drawn linear.</summary>
     [TestMethod]
     public void NoPartExactAcrossOnlyIsDrawnPointSampled()

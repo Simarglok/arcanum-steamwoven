@@ -5,8 +5,8 @@ namespace Arcanum.TerrainViewer;
 
 public partial class ViewerToolsApp
 {
-    // ARC-UI-7121: with ARC_STEAMWOVEN_SHEET_STATES=1 the steamwoven window pass also captures the character sheet with the small plus and minus (arts 23, 24, 770, 771) held one by one and, as on a sheet
-    // that only shows, with none, as PREFIX-hud-steamwoven-TAG-sheet-state-STATE.png: the buttons' looks in their sockets beside the original's. The states are given to the view with no input, so no point is spent.
+    // With ARC_STEAMWOVEN_SHEET_STATES=1 the steamwoven window pass also captures the character sheet with the small plus and minus (arts 23, 24, 770, 771) held one by one and, as on a sheet
+    // that only shows, with none, as PREFIX-hud-steamwoven-TAG-sheet-state-STATE.png: the buttons' looks in their sockets beside the original's. The states are given to the view with no input, so no point is spent (ARC-UI-7121).
     private static bool SheetStatesWanted => System.Environment.GetEnvironmentVariable("ARC_STEAMWOVEN_SHEET_STATES") == "1";
 
     private async Task CaptureSheetButtonStatesAsync(string tag, Func<int, Task> frames)
