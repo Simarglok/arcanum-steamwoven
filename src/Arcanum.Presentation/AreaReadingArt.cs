@@ -265,12 +265,7 @@ public static class AreaReadingFlow
 
     /// <summary>The newspaper (0x56C050, case 2): the masthead's six lines, the headline (the first message) in its rectangle, then the next messages and the fillers flowing down the four columns;
     /// a message too tall for a column goes on at the top of the next, and the draw ends when the last column is full. The fillers follow only when a second message exists.</summary>
-    public static IReadOnlyList<AreaReadingLine> Newspaper(AreaReadingArtDocument document, Func<int, AreaArtFont> fontOf) => Columns(document, fontOf).Lines;
-
-    /// <summary>How many of the fillers have at least one line in the columns of <see cref="Newspaper"/>.</summary>
-    public static int NewspaperFillers(AreaReadingArtDocument document, Func<int, AreaArtFont> fontOf) => Columns(document, fontOf).Fillers;
-
-    private static (IReadOnlyList<AreaReadingLine> Lines, int Fillers) Columns(AreaReadingArtDocument document, Func<int, AreaArtFont> fontOf)
+    public static IReadOnlyList<AreaReadingLine> Newspaper(AreaReadingArtDocument document, Func<int, AreaArtFont> fontOf)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(fontOf);
@@ -281,10 +276,10 @@ public static class AreaReadingFlow
             var font = document.Header[i].Font > 0 ? document.Header[i].Font : slots[i].Font;
             if (HeaderLine(fontOf(font), font, document.Header[i].Text, slots[i]) is { } line) lines.Add(line);
         }
-        if (document.Body.Count == 0) return (lines, 0);
+        if (document.Body.Count == 0) return lines;
         var headline = document.Body[0];
         lines.AddRange(FitText(fontOf(headline.Font), headline.Font, headline.Text, headline.Centred, AreaReadingArtLayout.Headline).Lines);
-        if (document.Body.Count < 2) return (lines, 0);
+        if (document.Body.Count < 2) return lines;
         var column = 0;
         var rect = AreaReadingArtLayout.Columns[0];
         bool Flow(AreaReadingMessage message)
@@ -306,16 +301,10 @@ public static class AreaReadingFlow
             }
         }
         for (var i = 1; i < document.Body.Count; i++)
-            if (!Flow(document.Body[i])) return (lines, 0);
-        var fillers = 0;
+            if (!Flow(document.Body[i])) return lines;
         foreach (var filler in document.Fillers)
-        {
-            var before = lines.Count;
-            var whole = Flow(filler);
-            if (lines.Count > before) fillers++;
-            if (!whole) break;
-        }
-        return (lines, fillers);
+            if (!Flow(filler)) break;
+        return lines;
     }
 
     /// <summary>The telegram (0x56C050, case 3): the eleven form lines at their points, message 1011 in its rectangle and the joined body in its own.</summary>

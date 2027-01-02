@@ -44,4 +44,5 @@ No installed writing names 478 Bookman, so it has no font here. The name of the 
   Marck Script, League Gothic and Besley a few signs; compared with every installed writing on 2027-01-02, no letter of it is missing in its font.
 - The check `leaves` holds that each kind is set in its letters, text and titles each in their own and high enough, that every font is loaded and that the ink reaches 7 to 1.
 
-For the game ([#7122](https://github.com/Simarglok/arcanum-steamwoven/issues/7122)): the eight new files get their rows in `TEXT_FONTS` (`tools/local_dev/text_fonts.py`), together about 0.8 MB.
+In the game ([#7122](https://github.com/Simarglok/arcanum-steamwoven/issues/7122)) `PadLetters` names the file, weight and growth of each, and `PadLetterFonts` reads one when it is first drawn; the eight new files have their rows in `TEXT_FONTS` (`tools/local_dev/text_fonts.py`), together about 0.8 MB.
+A browser draws the strokes of a letter thicker than Godot, so the news (590) and the plaque (620) are set heavier there than the 540 above, and look the same.

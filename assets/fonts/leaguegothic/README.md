@@ -9,4 +9,4 @@
 | `OFL.txt` | `44778c339892f79188c60b7471485dd5af92c59351c7f9629a00fc625c6cae5d` |
 
 Licence: SIL Open Font License 1.1 (`OFL.txt`), copyright 2010 The League Gothic Project Authors; the font has no Reserved Font Name.
-It is not game content and not derived from it. Only the prototype uses it so far; the packages take it over with [#7122](https://github.com/Simarglok/arcanum-steamwoven/issues/7122).
+It is not game content and not derived from it. The prototype and the game use it, and the packages carry it (`PadLetters`, `tools/local_dev/text_fonts.py`).

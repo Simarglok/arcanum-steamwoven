@@ -220,9 +220,6 @@ public sealed class AreaReadingArtTests
         }
         Assert.IsTrue(columns.ContainsKey(3), "the fillers run to the last column");
         Assert.IsTrue(columns[3].Max(l => l.Y) + 10 > 103 + 270 - 20, "and fill it");
-        // Each filler is one line here, so the lines after the headline and the body tell how many the columns took.
-        var own = AreaReadingFlow.Newspaper(document with { Fillers = [] }, Fonts).Count;
-        Assert.AreEqual(lines.Count - own, AreaReadingFlow.NewspaperFillers(document, Fonts), "the fillers with a line in the columns");
     }
 
     [TestMethod]
@@ -239,8 +236,6 @@ public sealed class AreaReadingArtTests
         Assert.AreEqual(3, two.Count, "the headline, the body and the filler under it");
         Assert.AreEqual((188, 196), (two[1].X, two[1].Y));
         Assert.AreEqual((188, 206), (two[2].X, two[2].Y), "the filler starts under the body");
-        Assert.AreEqual((0, 1), (AreaReadingFlow.NewspaperFillers(new(WrittenSubtype.Newspaper, 817, true, header, [Message("Head")], fillers, ""), Fonts),
-            AreaReadingFlow.NewspaperFillers(new(WrittenSubtype.Newspaper, 487, false, [], [Message("Head"), Message("body")], fillers, ""), Fonts)));
     }
 
     [TestMethod]

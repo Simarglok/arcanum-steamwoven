@@ -681,7 +681,7 @@ While a round runs the world has another page, `PadPages.Turn`, whoever acts. It
 - **Tabs:** a thin upright line stands in the middle of the gap between two names, in both rows and in every other line of names, 12 units shorter above and below; none beside the open one and none at LB, RB, LT and RT. It is an element of the layout (`PadPageFrame.Dividers`), so it moves with the names at every size of the text. A plain page shows none.
 - **Lists:** the scroll bar stands 12 units from the rows (`PadList.ScrollGap`), clear of the frame of the focus. A row may have its own height, a mark that it is open, folded, ticked or not (`PadHead`), and stand further in. A square picture fills its row evenly and has a soft dark edge (`PadSoftEdge`).
 - **No dashes:** what cannot act is grey with a weaker frame, its focus is dull, and what is empty is a hollow.
-- **NOT READY:** the entry of the logbook and a document that is read stand on a panel; paper, the kinds of writing and the page that turns are [#7122](https://github.com/Simarglok/arcanum-steamwoven/issues/7122).
+- **Paper:** the entry of the logbook is a page of a journal whose stack of edges grows with the place of the part, and an entry that is read large lies on a loose sheet ([the writings](#the-writings-arc-gpad-7122)).
 - **Check:** `PadPageFrameTests`, `PadListTests`, `PadLogbookPageTests`, `PadKitTests` (parts, thin lines and contrast in both themes); `./arcanum smoke pr --stages pad --env ARC_PAD_CAPTURE=PREFIX`, with `--env ARC_PAD_THEME=glass` for the dark theme and `--env ARC_PAD_KIT=` a folder without a kit for the plain drawing.
 
 #### The bag (ARC-GPAD-6604)
@@ -872,13 +872,23 @@ An addition to the pad's interface: while the pad's interface plays a finger doe
 
 `PadReadingPage` (`src/Arcanum.Presentation/Pad`) shows the document of the open reading window (interface mode Book) and orders that window through `IPadReadingPort` (`ViewerPadReading` in the client). What is read, its use script, its cost in a round and its sounds are the game's.
 
-- **The sheet:** the whole text at 28 units, with the name of the thing or, for a newspaper and a telegram, the name the document gives itself. Up and down scroll, held line by line; LT, RT, left and right turn a sheet; the title line counts the sheets. Each opening begins with the text at its start.
-- **The text** (`PadReadingText`) is every word of the document in its order. A book's own headings stay heavy and centred. A telegram's message comes before the print of its form. A newspaper has as many of its fillers as the original's columns have room for
-  (`AreaReadingFlow.NewspaperFillers`), but whole. A drawing, which the original writes as a letter of an art font (744 in books, 488 in the newspaper), is "(a drawing)"; the picture shows it. Empty lines in a row and the lines around a newspaper's headings are layout and go.
-- **X** changes to the original's picture and back. There the layer draws its prompts alone, and LT, RT, left and right turn the picture's own pages with their sound. A document without text is its picture alone, without X.
+- **The sheet:** the whole text in the build of its kind ([the writings](#the-writings-arc-gpad-7122)). Every direction and LT and RT turn one page (of a book the open pair). Each opening begins with the text at its start.
+- **The text** (`PadReadingText`) is every word of the document in its order. A book's own headings stay heavy and centred. A newspaper has as many of its fillers as the last page has free room for, each whole and once. A drawing, which the original writes as a letter of an art font (744 in books, 488 in the newspaper), is "(a drawing)"; the picture shows it. Empty lines in a row and the lines around a newspaper's headings are layout and go.
+- **X** changes to the original's window and back ("Picture", "Text"; for a picture "Window", "Large"). There the layer draws its prompts alone, and LT, RT, left and right turn the picture's own pages with their sound. A document without text is its picture, as large as the screen lets it.
 - **The original's window** is open but not drawn while the sheet stands there (`AreaReadingPanel.StandsBack`); with the mouse or a key, and behind the game menu, it stands there as before.
 - **A and B** close it with the game's sound. After a thing read in the hero's own bag the page Inventory opens again (`PadPageFrame.Return`; the game itself closed the bag for the window). After one read from a quick slot or beside an open chest comes the world, which is where the game leaves the hero. What a script opens ends in the world: its opener ends the window or the talk it came over, as in the original (ledger SA40), so there is no talk to go back to.
 - **Check:** the stage `pad` reads a book, a note, a newspaper and a picture in both rule modes, with HD on and off; `PadReadingPageTests`, with every installed document opt-in (`DAT_ROOT`); `--env ARC_PAD_CAPTURE=PREFIX` saves pictures.
+
+#### The writings (ARC-GPAD-7122)
+
+The paper, the seven kinds, their letters and the turning page of the prototype ([round 10](../ui/console-interface/pad-prototype.md#round-10-paper-and-a-page-that-turns-over-arc-gpad-7118)).
+
+- **The kind** (`PadReadingText.KindOf`) is what the game knows of the writing: its subtype, and for a newspaper whether it is an old one. `PadWriting` lays each kind out into pages of marks, without Godot; `PadPaper` says which parts of the kit lie under them.
+- **The letters** (`PadLetters`) follow the font that the markup of the writing names ([which and why](../ui/console-interface/writing-fonts.md)). They grow with the size of the text; what is printed (the head of a newspaper, the form of a telegram) keeps its size. Without a font's file the letters of the interface stand in, with a warning in the log.
+- **The turn** (`PadLeaves`) belongs to the model: the state changes at the press, and the screen draws what is in the air. A second press lets the page fall faster, the other direction brings it back. `PadSheets` draws every page once into a picture of its own and lays it as strips (a book) or moves and bends it (loose sheets). It obeys the setting of the marks of a fight (Full, Calm, Off): one choice for all that moves.
+- **Differs from the prototype:** X shows the original's own window; the form of a telegram has the game's twelve lines; the fillers are the game's and fill only what is free; a drawing in the text is "(a drawing)".
+- **NOT READY:** without the kit's parts the page is a plain panel with the same words, without paper and without a turn.
+- **Check:** `PadReadingPageTests` (the layout, outlines and turns; with `DAT_ROOT` a kind for every installed writing, read to its end at 1920 × 1080 and 1280 × 800 with text of 100, 125 and 150 %), `PadKitTests` (7 to 1). `./arcanum smoke pr --stages pad --env ARC_PAD_WRITINGS_CAPTURE=PREFIX` saves every kind and the moments of a turn in both themes, with made up texts, and prints the time a turn costs.
 
 ## 5. Test protocol (human test)
 

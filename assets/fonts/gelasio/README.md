@@ -9,4 +9,4 @@
 | `OFL.txt` | `b393cb01867c919b44381512120dc3e4c954c7b47e2035c405f3a324799a4d29` |
 
 Licence: SIL Open Font License 1.1 (`OFL.txt`), copyright 2022 The Gelasio Project Authors; the font has no Reserved Font Name.
-It is not game content and not derived from it. Only the prototype uses it so far; the packages take it over with [#7122](https://github.com/Simarglok/arcanum-steamwoven/issues/7122).
+It is not game content and not derived from it. The prototype and the game use it, and the packages carry it (`PadLetters`, `tools/local_dev/text_fonts.py`).

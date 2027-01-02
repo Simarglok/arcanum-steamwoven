@@ -203,7 +203,7 @@ What the tab Numbers told, and where it stands now:
 
 ### Round 10: paper and a page that turns over ([#7118](https://github.com/Simarglok/arcanum-steamwoven/issues/7118))
 
-The owner's remarks of 2027-01-02: the paper was too weak, its edges should be those of a journal, and a page should turn over and not slide. Not in the game yet.
+The owner's remarks of 2027-01-02: the paper was too weak, its edges should be those of a journal, and a page should turn over and not slide. In the game since [#7122](https://github.com/Simarglok/arcanum-steamwoven/issues/7122): [the writings](../../input/controller-schemes.md#the-writings-arc-gpad-7122) tells where it differs.
 
 - **Paper.** One rough rag paper with a matte grain and fibres and no lines of its own, warm for brass and wood, cooler and darker for dark glass. The entry of the logbook (4) is the right page of a journal, with the spine at its left, the stack of page edges at its right and a narrow rim of the cloth cover. The drawing of a schematic and an entry that is read large lie on a loose sheet with cut edges.
 - **Every kind of writing keeps the build it has in the original** (the owner, 2027-01-02: notes and newspapers are no books). The row Situation of `reading` shows them; each thing that is read from elsewhere opens as what it is. The kinds are those of `WrittenSubtype`, a schematic goes to the schematics. Only the book has the two ways of the sheet, one page that scrolls (1) and two that turn (2).
@@ -241,7 +241,7 @@ The owner's remarks of 2027-01-02: the paper was too weak, its edges should be t
 - The strips are drawn from the spine outwards. With two pages in the air the first one lies above at the right of the spine, the second one at the left, so both halves are clipped and drawn in opposite order.
 - A loose sheet is a `Polygon2D` whose outline is made from numbers (`outline`: the same seed gives the same edge), textured with the tile `paper`; folds and the round foot are gradients over it, rules, frames and columns are lines. Its bent corner is a cut of two corners and a triangle over them.
 - The model of the page owns the turns (`PP.turn`: page, start, duration, from, to), the screen only draws them. Buttons never wait for one.
-- Needed beside the kit: the role `ink` as an ink of both themes (`themes/<theme>/theme.json`); the kit has none yet.
+- Beside the kit: the role `ink` is an ink of both themes (`themes/<theme>/theme.json`).
 
 ### Round 11: the signs of the skills, the dial and the ruler ([#7116](https://github.com/Simarglok/arcanum-steamwoven/issues/7116))
 
@@ -285,7 +285,7 @@ The values in the scenes are made up; each is of a kind that the game has alread
 | Health and fatigue while the rest passes | `PadHudFacts`; **new** on this page. They heal by `LifeRules.RestHeal`, twice in a bed |
 | Fate points, "waits", "at once", "needs a fate point" | `FateState`, `FateRules` (M `Character/FateRules.cs`), `PadFatePage`. Points given to what waits are **new**: the number of the armed kinds |
 | Date, state, colour and line of an entry | `AreaLogbookEntry`, `AreaLogbook`, `PadLogbookPage`. Hiding and reading large are **new** |
-| Pages of a text | P `Pad/PadReadingPage.cs`; two pages at once and turning them over are **new** |
+| Pages of a text | P `Pad/PadReadingPage.cs`, `Pad/PadWriting.cs` (what stands on each page), `Pad/PadLeaves.cs` (the turns); W `Pad/PadSheets.cs` draws them |
 | Places, notes, points and the hours of a way | P `Pad/PadLandMapPage.cs`, `Pad/PadTownMapPage.cs`, `Pad/PadMapNotes.cs`: 30 points on the land, 6 in a town, 49 letters in a note. The hours **to a place before it is chosen**, the whole map at once and the cross from mark to mark are **new** |
 | The speaker's line and the answers | P `Pad/PadTalkPage.cs`. The speaker's name is **new** there; what an answer leads to ("his goods", "ends the talk") and which was asked already are **new** |
 | Names, steps, filters | P `Pad/PadNamesPage.cs`; the groups are **new** |

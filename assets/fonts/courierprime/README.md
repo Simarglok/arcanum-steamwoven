@@ -9,4 +9,4 @@
 | `OFL.txt` | `9a755af092b494944c99f471be6fddd19b006a448fefdc4717e4ee0aa09a97b0` |
 
 Licence: SIL Open Font License 1.1 (`OFL.txt`), copyright 2015 The Courier Prime Project Authors; the font has no Reserved Font Name.
-It is not game content and not derived from it. Only the prototype uses it so far; the packages take it over with [#7122](https://github.com/Simarglok/arcanum-steamwoven/issues/7122).
+It is not game content and not derived from it. The prototype and the game use it, and the packages carry it (`PadLetters`, `tools/local_dev/text_fonts.py`).

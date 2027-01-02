@@ -51,6 +51,9 @@ things get a **role**, which the layer names and the style knows: `heading`, `sp
 | `Title` | panels | usual | none: 34 high, heavy, title ink | 44 high |
 | `Thing` | bag, body, trade, slots | usual, focus, marked, off, in hand over cells that are taken (off and in focus) | `thing`, `focus.thing`, `held`, `hollow`, `focus.taken`; the count on `thing` | 59 to 536 × 59 to 168 |
 | `Grid` | bag, trade | usual | `cell`, around all `edge` | 61 × 61 each |
+| `Sheet` | the page for reading | at rest, turning | `paper`, `book.*`, `stone*` by the kind of the writing, laid by `PadPaper`; each page a picture of its own (`PadSheets`) | as large as the margin leaves |
+| `Panel` with the role `journal` | the entry of the logbook | `Part`: the place in the book | `book.cover`, `book.stack.*`, `book.leaf.right` | 840 × 700 |
+| `Panel` with the role `paper.sheet` | an entry that is read large | usual | `paper`, `paper.cut` | by the text |
 | `Scroll` | lists, books | one | `scroll`, `thumb` | 8 × 200 to 730 |
 | `Gauge`, lying | health, fatigue, companions | `Part` 0 to 1, colour of the value | `trough`, `fill.off` (a dark shade of the colour), `fill` | 360 × 7 |
 | `Gauge` with the role `lamp` | points of the turn | left, will be spent, missing, spent | `lamp`, `lamp.cost`, `lamp.short`, `lamp.off`; under all of them the rod `lamp.rod` with the crosses between the groups, and `lamp.light`, `lamp.short.light` | 18 × 18, they touch; 9 more after each five |
@@ -158,6 +161,8 @@ The names in the style:
 | `value` | The words of health, fatigue and the turn: weight 600, in the ink of the words |
 | `.focus`, `.held`, `.marked`, `.grey` | The state. `.focus.grey` is off and in focus |
 | `row.free` | An `Entry` that stands over the world without a panel |
+| `ink` | Words on paper, at least 7 to 1 to it; the same words stand light on a page without the kit |
+| `paper`, `paper.sheet`, `paper.old`, `book.cover`, `book.band`, `book.stack.*`, `book.leaf.*`, `plaque`, `plaque.band` | The layers of a writing and of the journal ([the writings](../../input/controller-schemes.md#the-writings-arc-gpad-7122)) |
 | `panel.slot` | A `Panel` with a side under `panel_from`, or a slot |
 | `inset` | How far the part is laid inside the element |
 

@@ -9,4 +9,4 @@
 | `OFL.txt` | `31393d59b62390cf4660fdeaff749e375d21e0135fd7ddfe55307de7d5d59ac1` |
 
 Licence: SIL Open Font License 1.1 (`OFL.txt`), copyright 2019 The Manufacturing Consent Project Authors; the font has no Reserved Font Name.
-It is not game content and not derived from it. Only the prototype uses it so far; the packages take it over with [#7122](https://github.com/Simarglok/arcanum-steamwoven/issues/7122).
+It is not game content and not derived from it. The prototype and the game use it, and the packages carry it (`PadLetters`, `tools/local_dev/text_fonts.py`).

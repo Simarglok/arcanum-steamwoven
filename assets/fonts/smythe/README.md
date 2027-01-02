@@ -9,4 +9,4 @@
 | `OFL.txt` | `d849309d514833fe3d7a610e10f6cd5d99b4f9552bfa304969acbf89c66e4422` |
 
 Licence: SIL Open Font License 1.1 (`OFL.txt`), copyright 2011 Vernon Adams; the Reserved Font Name is "Smythe", so a changed copy needs another name.
-It is not game content and not derived from it. Only the prototype uses it so far; the packages take it over with [#7122](https://github.com/Simarglok/arcanum-steamwoven/issues/7122).
+It is not game content and not derived from it. The prototype and the game use it, and the packages carry it (`PadLetters`, `tools/local_dev/text_fonts.py`).
