@@ -1741,7 +1741,7 @@ public sealed class SteamwovenKitTests
                 Assert.IsFalse(Arcanum.Presentation.Steamwoven.SteamwovenGrid.IsExactDraw(baked, (units.Width, units.Height), scale), $"{id} at {step}");
             }
         }
-        CollectionAssert.AreEqual(new[] { "fixture.doll_pit", "fixture.mt_ruler", "fixture.name_pit", "fixture.sheet_name_box", "glyph.cvr_shield" }, across.ToArray(), string.Join(", ", across));
+        CollectionAssert.AreEqual(new[] { "fixture.doll_pit", "fixture.name_pit", "fixture.sheet_name_box", "glyph.cvr_shield" }, across.ToArray(), string.Join(", ", across));
     }
 
     /// <summary>ARC-UI-3098: the runtime's fixture table is the manifest's: the same ids, each at the master size of its unit size on the 6 px grid.</summary>
@@ -1975,7 +1975,7 @@ public sealed class SteamwovenKitTests
     {
         var step = SteamwovenStep.Half;
         int B(int units) => SteamwovenGrid.BakedLength(SteamwovenKitTable.MasterOf(units), step);
-        var set = SteamwovenKitSet.FromParts(step, "/kit/x1-2", [new("fixture.count_pit", B(64), B(20)), new("fixture.mt_ruler", B(60), B(332) + 1)]);
+        var set = SteamwovenKitSet.FromParts(step, "/kit/x1-2", [new("fixture.count_pit", B(64), B(20)), new("fixture.mt_ruler", B(60), B(335) + 1)]);
         Assert.AreEqual("fixture.count_pit", SteamwovenKitComposer.Fixture(set, "fixture.count_pit")?.Id);
         Assert.IsNull(SteamwovenKitComposer.Fixture(set, "fixture.mt_ruler"), "a wrong sized part is left out");
         Assert.IsNull(SteamwovenKitComposer.Fixture(set, "fixture.align_dial"), "a missing part is left out");
