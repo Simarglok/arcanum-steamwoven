@@ -668,7 +668,7 @@ public sealed class PadBagPageTests
         pad.Press(DpadLeft, DpadLeft);
         Assert.AreEqual(The(page, "bag ring").Box, Hand().Box);
         Assert.AreEqual(("In the way: The ring", true, "B Put back"), (Room(), Hand().Grey, pad.Prompts));
-        Assert.IsTrue(PadPicture.Draw(stack, GlyphFamily.Xbox, PadHoldMode.Hold, (text, size, _) => text.Length * size * .5).Any(mark => mark.Kind == PadMarkKind.Dashes && mark.Colour == PadPicture.Red), "its outline is of red dashes");
+        Assert.IsTrue(PadPicture.Draw(stack, GlyphFamily.Xbox, PadHoldMode.Hold, (text, size, _) => text.Length * size * .5).Any(mark => mark.Kind == PadMarkKind.Frame && mark.Colour == PadPicture.Red), "its outline is red");
         pad.Press(A);
         Assert.AreEqual(("bag move", "Lift potion"), (pad.Top, string.Join(",", bag.Orders)), "A does nothing there");
         pad.Stick(0, 1).Wait(.05).Stick(0, 0).Wait(.05);

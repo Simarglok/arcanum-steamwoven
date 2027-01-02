@@ -46,6 +46,7 @@ public sealed class PadKit
     private readonly Dictionary<string, string> _groupOf = new(StringComparer.Ordinal);
     private readonly HashSet<string> _layers = new(StringComparer.Ordinal), _lost = new(StringComparer.Ordinal);
     private readonly Dictionary<string, PadColour> _inks = new(StringComparer.Ordinal), _colours = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, PadHair> _hairs = new(StringComparer.Ordinal);
     private readonly Func<string, byte[]?> _read;
     private readonly Action<string> _say;
 
@@ -122,6 +123,11 @@ public sealed class PadKit
             if (!of.Contains('.')) return _inks["text"];
         }
     }
+
+    /// <summary>The thin line of a part that is laid by geometry; null: the part is its picture alone.</summary>
+    public PadHair? Hair(string part) => _hairs.GetValueOrDefault(part);
+    /// <summary>The parts whose lines are laid by geometry.</summary>
+    public IReadOnlyCollection<string> Hairs => _hairs.Keys;
 
     /// <summary>What becomes of a colour a page chose itself, such as the blue of an open quest.</summary>
     public PadColour Of(PadColour own) => _colours.TryGetValue($"#{own.R:x2}{own.G:x2}{own.B:x2}", out var colour) ? colour with { A = own.A } : own;
@@ -207,6 +213,22 @@ public sealed class PadKit
         if (!_inks.ContainsKey("text")) throw new FormatException("the theme has no ink 'text'");
         if (root.TryGetProperty("colours", out var colours)) foreach (var colour in colours.EnumerateObject()) _colours[colour.Name] = Colour(colour.Value.GetString());
         if (root.TryGetProperty("cut", out var edge)) Edge = Colour(edge.GetString()) with { A = 120 };
+        if (root.TryGetProperty("hair", out var hairs)) foreach (var hair in hairs.EnumerateObject()) _hairs[hair.Name] = ReadHair(hair.Name, hair.Value);
+    }
+
+    private PadHair ReadHair(string name, JsonElement row)
+    {
+        double Number(string key) => row.TryGetProperty(key, out var value) ? value.GetDouble() : 0;
+        PadColour? Shade(string key) => row.TryGetProperty(key, out var value) ? Colour(value[0].GetString()) with { A = (byte)Math.Round(255 * Math.Clamp(value[1].GetDouble(), 0, 1)) } : null;
+        var hair = new PadHair(Number("line"), Number("own"), Shade("colour") ?? throw new FormatException($"the line of '{name}' has no colour"), row.TryGetProperty("sides", out var sides) ? sides.GetString()! : PadHair.All)
+        {
+            Under = Shade("under"), Fade = Number("fade"), Beside = Shade("beside"),
+        };
+        if (!_parts.TryGetValue(name, out var part)) throw new FormatException($"'{name}' has a line and is no part");
+        // The picture has to keep something of its corners, and only these ways of stretching know how to leave its edge out.
+        if (hair.Line is not (> 0 and <= 6) || hair.Own < 0 || hair.Fade < 0 || hair.Fade == 0 && (part.Out != 0 || part.Stretch is not (PadStretch.Nine or PadStretch.Fit) || hair.Own > 0 && part.Stretch == PadStretch.Nine && hair.Own >= Math.Min(Math.Min(part.Cut.Left, part.Cut.Top), Math.Min(part.Cut.Right, part.Cut.Bottom))))
+            throw new FormatException($"the line of '{name}' does not fit its part");
+        return hair;
     }
 
     private static PadColour Colour(string? text) => text is { Length: 7 } && text[0] == '#' && uint.TryParse(text.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var rgb)

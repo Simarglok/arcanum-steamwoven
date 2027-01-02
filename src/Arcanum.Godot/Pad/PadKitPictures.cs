@@ -111,7 +111,19 @@ internal sealed class PadKitPictures
         }
         static PadBox Box(Rect2 rect) => new(rect.Position.X, rect.Position.Y, rect.Size.X, rect.Size.Y);
         static Rect2 Rect(PadBox box) => new((float)box.X, (float)box.Y, (float)box.Width, (float)box.Height);
-        foreach (var (from, to) in PadPartPieces.Lay(part, Box(place), scale, texture.GetWidth(), texture.GetHeight(), seen is { } only ? Box(only) : null))
-            canvas.DrawTextureRectRegion(texture, Rect(to), Rect(from), new Color(1, 1, 1, strength), clipUV: true);
+        var (box, shown) = (Box(place), seen is { } only ? Box(only) : (PadBox?)null);
+        // A tinted part is a picture of its own.
+        var hair = mark.Colour == PadPicture.White && Kit?.Hair(part.Name) is { } line && PadHairlines.Fits(line, box, scale) ? line : null;
+        if (hair is null or { Own: > 0, Fade: 0 })
+            foreach (var (from, to) in PadPartPieces.Lay(part, box, scale, texture.GetWidth(), texture.GetHeight(), shown, hair))
+                canvas.DrawTextureRectRegion(texture, Rect(to), Rect(from), new Color(1, 1, 1, strength), clipUV: true);
+        if (hair is null) return;
+        Color Of(PadColour colour) => Color.Color8(colour.R, colour.G, colour.B, colour.A) with { A = colour.A / 255f * strength };
+        foreach (var (at, top, bottom) in PadHairlines.Lay(hair, box, scale, shown))
+        {
+            var rect = Rect(at);
+            if (top == bottom) { canvas.DrawRect(rect, Of(top)); continue; }
+            canvas.DrawPolygon([rect.Position, new(rect.End.X, rect.Position.Y), rect.End, new(rect.Position.X, rect.End.Y)], [Of(top), Of(top), Of(bottom), Of(bottom)]);
+        }
     }
 }

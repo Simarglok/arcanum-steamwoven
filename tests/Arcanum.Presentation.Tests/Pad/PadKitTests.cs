@@ -135,7 +135,7 @@ public sealed class PadKitTests
             PadElement[] elements = [.. PadHud.Elements(PadHudTests.Full with { Progress = 550 }, ["The door is locked."], Measure), .. PadSlots.NearElements(slots)];
             var marks = PadPicture.DrawHud(elements, Measure, kit: kit);
             CollectionAssert.IsSubsetOf(new[] { kit.Of(PadHud.Poison), kit.Of(PadHud.Fatigue) }, marks.Where(mark => mark.Text == "fill").Select(mark => mark.Colour).ToArray(), "the hero of the test is poisoned");
-            Assert.IsFalse(marks.Any(mark => mark.Kind is PadMarkKind.Fill or PadMarkKind.Frame or PadMarkKind.Dashes), "nothing is plain");
+            Assert.IsFalse(marks.Any(mark => mark.Kind is PadMarkKind.Fill or PadMarkKind.Frame), "nothing is plain");
             Assert.AreEqual(PadHud.Strip(PadLook.Usual), marks.Single(mark => mark.Text == "holder").Box);
             var lit = marks.Where(mark => mark.Text == "long").ToArray();
             Assert.AreEqual((10, 6), (marks.Count(mark => mark.Text == "long.off"), lit.Length), "550 thousandths are six elevenths and a twentieth of the next");
@@ -188,7 +188,7 @@ public sealed class PadKitTests
                 var marks = PadPicture.Draw(stack, GlyphFamily.Xbox, PadHoldMode.Hold, Measure, kit);
                 // How long a button is held shows on a row too, as wide as its share.
                 if (kind == PadElementKind.Entry && !marks.Any(mark => mark.Part?.Name == "held" && mark.Box == box with { Width = 200 })) wrong.Add($"{kind} grey {grey} marked {marked} focus {focus}: no share");
-                if (marks.Any(mark => mark.Kind is PadMarkKind.Fill or PadMarkKind.Frame or PadMarkKind.Dashes) || Parts(marks).Length == 0) wrong.Add($"{kind} grey {grey} marked {marked} focus {focus}: {string.Join(" ", marks.Select(mark => mark.Kind))}");
+                if (marks.Any(mark => mark.Kind is PadMarkKind.Fill or PadMarkKind.Frame) || Parts(marks).Length == 0) wrong.Add($"{kind} grey {grey} marked {marked} focus {focus}: {string.Join(" ", marks.Select(mark => mark.Kind))}");
             }
         Assert.AreEqual("", string.Join("\n", wrong));
     }
@@ -296,6 +296,53 @@ public sealed class PadKitTests
                 // Nothing is pulled long: a piece is drawn out or in by less than half of it.
                 if (part.Stretch is PadStretch.Nine or PadStretch.Three or PadStretch.Upright) Assert.IsTrue(pieces.All(piece => Near(piece.From.Width, piece.To.Width) && Near(piece.From.Height, piece.To.Height)), what + ": pulled");
             }
+    }
+
+    // The owner saw it in the prototype at a window of 1987 pixels (2027-01-02): the upper line of a row weaker than the lower one, and lines spread over two or three pixels.
+    [TestMethod]
+    [DataRow(1280)]
+    [DataRow(1366)]
+    [DataRow(1920)]
+    [DataRow(1987)]
+    [DataRow(2560)]
+    [DataRow(3840)]
+    public void A_thin_line_is_as_wide_on_all_sides_at_every_size_of_the_window_and_the_ground_lies_inside_it(int window)
+    {
+        var scale = window / 1920d;
+        foreach (var theme in PadThemes.All)
+        {
+            var kit = Kit(theme);
+            CollectionAssert.IsSubsetOf(new[] { "row", "grey", "hollow", "cell", "thing", "edge", "divider" }, kit.Hairs.ToArray(), theme);
+            foreach (var part in kit.Parts.Where(part => kit.Hair(part.Name) is { Fade: 0 })) foreach (var (wide, high) in new[] { (800d, 60d), (61, 61), (61.5, 60.4), (1411, 733), (30, 24) })
+            {
+                var (hair, what) = (kit.Hair(part.Name)!, $"{theme} {part.Name} {wide}x{high}");
+                var place = new PadBox(101, 57, Math.Round(wide * scale), Math.Round(high * scale));
+                Assert.IsTrue(PadHairlines.Fits(hair, place, scale), what);
+                var line = Math.Max(1, (int)Math.Round(hair.Line * scale));
+                // Two lines may lie over each other only where the lower one is the ground of the upper.
+                var lines = PadHairlines.Lay(hair with { Under = null }, place, scale);
+                Assert.HasCount(hair.Sides.Length, lines, what);
+                Assert.IsTrue(lines.All(one => Math.Min(one.Box.Width, one.Box.Height) == line && one.Top == hair.Colour && one.Bottom == hair.Colour && new[] { one.Box.X, one.Box.Y, one.Box.Right, one.Box.Bottom }.All(edge => edge == Math.Round(edge))), what);
+                Assert.AreEqual(place, hair.Sides == PadHair.All ? PadBox.Around([.. lines.Select(one => one.Box)]) : place, what);
+                if (hair.Under is not null) CollectionAssert.AreEqual(lines.Select(one => one.Box).Concat(lines.Select(one => one.Box)).ToArray(), PadHairlines.Lay(hair, place, scale).Select(one => one.Box).ToArray(), what);
+                if (hair.Own == 0) continue;
+                var (width, height) = (PadPartPieces.Size(part.Width, scale), PadPartPieces.Size(part.Height, scale));
+                var ground = PadPartPieces.Lay(part, place, scale, width, height, null, hair);
+                Assert.AreEqual(place.Width * place.Height, ground.Sum(piece => piece.To.Width * piece.To.Height) + lines.Sum(one => one.Box.Width * one.Box.Height), .01, what + ": a gap or twice the same place");
+                Assert.IsTrue(ground.All(piece => (!hair.Has('t') || piece.From.Y >= hair.Own * scale - .02) && (!hair.Has('l') || piece.From.X >= hair.Own * scale - .02) && piece.From.Right <= width - (hair.Has('r') ? hair.Own * scale - .02 : 0) && piece.From.Bottom <= height - hair.Own * scale + .02), what + ": the line of the picture shows");
+                var half = PadHairlines.Lay(hair, place, scale, place with { Width = 5 });
+                Assert.IsTrue(half.All(one => one.Box.Right <= place.X + 5), what + ": only what is seen");
+            }
+            var divider = PadHairlines.Lay(kit.Hair("divider")!, new(200, 50, Math.Round(9 * scale), Math.Round(32 * scale)), scale);
+            Assert.HasCount(theme == PadThemes.Wood ? 6 : 3, divider);
+            Assert.AreEqual(1, divider.Select(one => one.Box.Width).Distinct().Count());
+            Assert.AreEqual((50, 50 + Math.Round(32 * scale)), (divider.Min(one => one.Box.Y), divider.Max(one => one.Box.Bottom)));
+            Assert.IsTrue(divider.Where(one => one.Box.Y == 50).All(one => one.Top.A == 0 && one.Bottom.A > 0), "its ends run out");
+        }
+        var said = new List<string>();
+        foreach (var bad in new[] { "\"line\": 0, \"colour\": [\"#ffffff\", 1]", "\"line\": 1", "\"line\": 1, \"own\": 9, \"colour\": [\"#ffffff\", 1]" })
+            Assert.IsNull(PadKit.Read(PadThemes.Wood, name => name == "themes/wood/theme.json" ? Encoding.UTF8.GetBytes("{\"ink\": {\"text\": \"#ffffff\"}, \"hair\": {\"row\": {" + bad + "}}}") : File_(name), said.Add), bad);
+        Assert.HasCount(3, said);
     }
 
     // Wherever it stands on the screen: one that is drawn out by a pixel looks twice as thick as its neighbour.
@@ -414,7 +461,7 @@ public sealed class PadKitTests
                 seen.Add(stack.Top.Layer.Id);
                 var marks = PadPicture.Draw(stack, GlyphFamily.Xbox, PadHoldMode.Hold, Measure, kit);
                 // The line through a finished entry is two high.
-                Assert.IsFalse(marks.Any(mark => mark.Kind is PadMarkKind.Frame or PadMarkKind.Dashes || mark.Kind == PadMarkKind.Fill && mark.Box.Height != 2), $"{theme} {look} {scene.Name}");
+                Assert.IsFalse(marks.Any(mark => mark.Kind is PadMarkKind.Frame || mark.Kind == PadMarkKind.Fill && mark.Box.Height != 2), $"{theme} {look} {scene.Name}");
                 CollectionAssert.IsSubsetOf(stack.Top.Layer.CoversWorld ? new[] { "page", "held", "divider", "focus", "panel" } : ["panel", "focus"], Parts(marks), $"{theme} {look} {scene.Name}");
             }
         });

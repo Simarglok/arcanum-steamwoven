@@ -6,6 +6,8 @@
   "off": "#7f897f",
   "title": "#f8ebcf",
   "marked": "#8ecbf0",
+  "tab": "#beb8a7",
+  "tab.marked": "#d9eefa",
   "focus": "#d9eefa",
   "focus.off": "#dfe8ec",
   "count": "#f8ebcf",
@@ -26,5 +28,14 @@
   "#9cc4ff": "#8fb2e6",
   "#8cd99a": "#7bbd88",
   "#ffa59c": "#e0887c"
+ },
+ "hair": {
+  "row": { "line": 1.1, "own": 2, "colour": ["#9a7740", 0.85], "sides": "b" },
+  "grey": { "line": 1.1, "own": 2, "colour": ["#8d7c5c", 0.45], "sides": "b" },
+  "hollow": { "line": 1.5, "own": 1.5, "colour": ["#a5834e", 0.65], "under": ["#080808", 1] },
+  "cell": { "line": 0.75, "own": 1.5, "colour": ["#6a5430", 0.8], "under": ["#080808", 1] },
+  "thing": { "line": 1.5, "own": 1.5, "colour": ["#ac8141", 1] },
+  "edge": { "line": 1.5, "own": 0, "colour": ["#b88e4c", 1] },
+  "divider": { "line": 1.2, "colour": ["#86683a", 0.9], "fade": 8 }
  }
 }

@@ -83,7 +83,7 @@ public sealed class PadRoundLookTests
             foreach (var name in new[] { "turn, a foe", "turn, too few points", "turn, no points left", "menu of a target" })
             {
                 var marks = Drawn(Scene(name), kit);
-                Assert.IsFalse(marks.Any(mark => mark.Kind is PadMarkKind.Fill or PadMarkKind.Frame or PadMarkKind.Dashes), $"{theme} {name}");
+                Assert.IsFalse(marks.Any(mark => mark.Kind is PadMarkKind.Fill or PadMarkKind.Frame), $"{theme} {name}");
                 string[] wanted = name.StartsWith("menu", StringComparison.Ordinal) ? ["ground", "panel", "focus", "row", "grey", "prompt", "sign"] : ["plate", "prompt", "sign"];
                 CollectionAssert.IsSubsetOf(wanted, marks.Where(mark => mark.Kind == PadMarkKind.Part).Select(mark => mark.Text).Distinct().ToArray(), $"{theme} {name}");
             }

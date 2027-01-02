@@ -276,8 +276,8 @@ internal sealed class PadGrowth
         foreach (var rows in elements.Where(element => element.List is not null).GroupBy(element => element.List).Where(list => list.Any(row => row.Hidden)))
         {
             PadElement[] all = [.. rows];
-            var (first, pitch) = (Top(all), all[1].Box.Y - all[0].Box.Y);
-            nodes.Add(new(null, all[0].Box with { Y = first, Height = Bottom(all) - first }, [.. all.Select((row, i) => row with { Hidden = false, Box = row.Box with { Y = first + i * pitch } }).Select(row => new Node(row, row.Box, []))]));
+            var (first, from) = (Top(all), all[0].Box.Y);
+            nodes.Add(new(null, PadBox.Around([.. all.Select(row => row.Box)]) with { Y = first, Height = Bottom(all) - first }, [.. all.Select(row => row with { Hidden = false, Box = row.Box with { Y = first + row.Box.Y - from } }).Select(row => new Node(row, row.Box, []))]));
             taken.UnionWith(all.Select(row => row.Id));
         }
         PadElement[] single = [.. elements.Where(element => element.Kind != PadElementKind.Scroll && !taken.Contains(element.Id))];

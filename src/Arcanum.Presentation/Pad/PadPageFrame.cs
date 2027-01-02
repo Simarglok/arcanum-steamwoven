@@ -3,7 +3,7 @@ using Arcanum.World;
 
 namespace Arcanum.Presentation.Pad;
 
-/// <summary>The pages of the pad in the order of their tabs.</summary>
+/// <summary>The pages of the pad in the order LB and RB go through them. Spells and schematics stand under the tab of the character (<see cref="PadPageFrame.TabNames"/>).</summary>
 public enum PadTab { Inventory, Character, Spells, Schematics, Logbook, Map, Rest, Fate }
 
 /// <summary>What became of the wish to open a page.</summary>
@@ -47,7 +47,8 @@ public sealed class PadPageFrame(IPadPagesPort game)
     /// <summary>Where the parts of a page and the page itself begin; the line of prompts is below <see cref="Bottom"/>.</summary>
     public const double PartsTop = 130, Top = 208, Bottom = 946;
     private const double Left = 96, Width = 1728, TabsTop = 54, TabHeight = 56, SignWidth = 68, NoticeSeconds = 5;
-    private const int TabCount = 8;
+    private const int PageCount = 8;
+    private static readonly PadTab[] Upper = [PadTab.Inventory, PadTab.Character, PadTab.Logbook, PadTab.Map, PadTab.Rest, PadTab.Fate];
     /// <summary>The role of the line between two names.</summary>
     public const string Divider = "divider";
     private const double DividerWidth = 9, DividerShorter = 12;
@@ -99,7 +100,7 @@ public sealed class PadPageFrame(IPadPagesPort game)
     }
 
     /// <summary>View in the world: the last page.</summary>
-    public void Open() { if (!Refused()) Go(_last, 1, TabCount); }
+    public void Open() { if (!Refused()) Go(_last, 1, PageCount); }
 
     /// <summary>Back to a page that the game closed for a window of its own, such as the bag for a letter. When it refuses, the world stays with the reason.</summary>
     public void Return(PadTab tab) { if (!Refused()) Go(tab, 1, 1); }
@@ -131,7 +132,7 @@ public sealed class PadPageFrame(IPadPagesPort game)
         if (Refused()) return;
         Shut(_last);
         // When every other page refuses, the last try is the page that was open.
-        Go(Next(_last, step), step, TabCount);
+        Go(Next(_last, step), step, PageCount);
     }
 
     // A finger on a tab: that page and no other. When it refuses, the open one stays with the reason.
@@ -146,7 +147,7 @@ public sealed class PadPageFrame(IPadPagesPort game)
         Tell(why);
     }
 
-    private static PadTab Next(PadTab tab, int step) => (PadTab)(((int)tab + step + TabCount) % TabCount);
+    private static PadTab Next(PadTab tab, int step) => (PadTab)(((int)tab + step + PageCount) % PageCount);
 
     private void Shut(PadTab tab)
     {
@@ -190,9 +191,22 @@ public sealed class PadPageFrame(IPadPagesPort game)
         return [.. Tabs(tab), .. parts.Count == 0 ? [] : Parts(parts, part)];
     }
 
+    // Until they are parts of the character's page (#7034), the spells and the schematics are pages of their own under its tab, which then has their name.
+    private static PadTab HeadOf(PadTab tab) => tab is PadTab.Spells or PadTab.Schematics ? PadTab.Character : tab;
+
+    /// <summary>The names of the six tabs while this page is open, and which of them is the open one.</summary>
+    public static (IReadOnlyList<string> Names, int Open) TabNames(PadTab tab) => ([.. Upper.Select(page => (page == HeadOf(tab) ? tab : page).ToString())], Array.IndexOf(Upper, HeadOf(tab)));
+
     /// <summary>The line of the tabs alone.</summary>
-    public IEnumerable<PadElement> Tabs(PadTab tab) => Strip("tab", new(Left, TabsTop, Width, TabHeight), Enum.GetNames<PadTab>(), (int)tab, ControllerButtons.LB, ControllerButtons.RB, PromptTrigger.None, PromptTrigger.None, game.Measure)
-        .Select((element, i) => i == 0 || i > TabCount ? element : element with { Tap = new(Action: Tab + (i - 1)) });
+    public IEnumerable<PadElement> Tabs(PadTab tab)
+    {
+        var (names, open) = TabNames(tab);
+        // The tab of the three has the width of the longest name, so no tab moves when one of the others is open.
+        double Wide(string text, double size, bool heavy) => HeadOf(Enum.Parse<PadTab>(text)) == PadTab.Character
+            ? Enum.GetValues<PadTab>().Where(page => HeadOf(page) == PadTab.Character).Max(page => game.Measure(page.ToString(), size, heavy)) : game.Measure(text, size, heavy);
+        return Strip("tab", new(Left, TabsTop, Width, TabHeight), names, open, ControllerButtons.LB, ControllerButtons.RB, PromptTrigger.None, PromptTrigger.None, Wide)
+            .Select((element, i) => i == 0 || i > Upper.Length ? element : element with { Tap = new(Action: Tab + (int)Upper[i - 1]) });
+    }
 
     /// <summary>The line of the parts alone.</summary>
     public IEnumerable<PadElement> Parts(IReadOnlyList<string> parts, int part) => Strip("part", new(Left, PartsTop, Width, TabHeight), parts, part, ControllerButtons.None, ControllerButtons.None, PromptTrigger.Left, PromptTrigger.Right, game.Measure);

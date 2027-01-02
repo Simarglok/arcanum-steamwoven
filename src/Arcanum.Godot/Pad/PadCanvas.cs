@@ -214,15 +214,19 @@ internal sealed partial class PadCanvas : CanvasLayer
                 case PadMarkKind.Cover: _view.DrawRect(new(Vector2.Zero, _size), colour); break;
                 case PadMarkKind.Fill: Box(On(mark.Box), colour, null, 0, mark.Radius); break;
                 case PadMarkKind.Frame: Box(On(mark.Box), null, colour, Line(mark.Size), mark.Radius); break;
-                case PadMarkKind.Dashes: Dashes(On(mark.Box), colour, Line(mark.Size)); break;
                 case PadMarkKind.Part: Parts?.Draw(_view, mark, mark.Box == default ? new(Vector2.Zero, _size) : On(mark.Box), mark.Seen is { } seen ? On(seen) : null, _place.Scale, strength); break;
                 case PadMarkKind.Text:
                     if (mark.Edge is { } edge) Text(mark.Text, On(mark.Box).Position + new Vector2(0, Line(1)), mark.Size, Face(mark), Of(edge) with { A = edge.A / 255f * strength });
                     Text(mark.Text, On(mark.Box).Position, mark.Size, Face(mark), colour);
                     break;
                 case PadMarkKind.Sign: Sign(mark, colour); break;
-                case PadMarkKind.Picture: if (_pictures[picture++] is { } thing) Things.Draw(_view, thing, Within(On(mark.Box), thing.GetSize()), colour); break;
-                case PadMarkKind.Tail: var tail = On(mark.Box); _view.DrawColoredPolygon([tail.Position, new(tail.End.X, tail.Position.Y), new(tail.GetCenter().X, tail.End.Y)], colour); break;
+                case PadMarkKind.Picture:
+                    if (_pictures[picture++] is not { } thing) break;
+                    var place = Within(mark.Row is { } row ? PadSoftEdge.Seat(On(row), row.Height, _place.Scale) : On(mark.Box), thing.GetSize());
+                    Things.Draw(_view, thing, place, colour);
+                    if (mark.Row is not null) PadSoftEdge.Draw(_view, place, _place.Scale, colour.A, mark.Lit);
+                    break;
+                case PadMarkKind.Tail: var tail = On(mark.Box); _view.DrawColoredPolygon(mark.Turned ? [tail.Position, new(tail.End.X, tail.GetCenter().Y), new(tail.Position.X, tail.End.Y)] : [tail.Position, new(tail.End.X, tail.Position.Y), new(tail.GetCenter().X, tail.End.Y)], colour); break;
                 case PadMarkKind.Land: Land(_view, On(mark.Box), mark.Source, _place.Scale * mark.Box.Width / mark.Source.Width); break;
                 case PadMarkKind.Line:
                     var from = new Vector2((float)(_place.X + mark.Box.X * _place.Scale), (float)(_place.Y + mark.Box.Y * _place.Scale));
@@ -282,13 +286,6 @@ internal sealed partial class PadCanvas : CanvasLayer
             points[i] = new((float)(x + a * Math.Cos(angle)), (float)(y + b * Math.Sin(angle)));
         }
         _ground.DrawPolyline(points, colour, Math.Max(1.5f, Length(mark.Size)), true);
-    }
-
-    private void Dashes(Rect2 box, Color colour, int width)
-    {
-        var (from, to, dash) = (box.Position + Vector2.One * width / 2, box.End - Vector2.One * width / 2, Length(10));
-        foreach (var (a, b) in new[] { (from, new Vector2(to.X, from.Y)), (new(to.X, from.Y), to), (to, new(from.X, to.Y)), (new(from.X, to.Y), from) })
-            _view.DrawDashedLine(a, b, colour, width, dash);
     }
 
     private Font Face(PadMark mark) => mark.Firm ? _firm : mark.Heavy ? _heavy : _plain;

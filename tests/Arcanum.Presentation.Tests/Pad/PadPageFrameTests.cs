@@ -66,6 +66,22 @@ public sealed class PadPageFrameTests
         Assert.AreEqual("Another has the turn", frame.Notice);
     }
 
+    [TestMethod]
+    public void Six_tabs_stand_in_the_upper_row_and_the_spells_and_the_schematics_under_that_of_the_character()
+    {
+        var frame = new PadPageFrame(new Game());
+        PadElement[] Names(PadTab tab) => [.. frame.Tabs(tab).Where(element => element.Text.Length > 0)];
+        var usual = Names(PadTab.Inventory);
+        Assert.AreEqual("Inventory,Character,Logbook,Map,Rest,Fate", string.Join(",", usual.Select(name => name.Text)));
+        foreach (var tab in Enum.GetValues<PadTab>())
+        {
+            var names = Names(tab);
+            Assert.AreEqual(tab.ToString(), names.Single(name => name.Marked).Text);
+            CollectionAssert.AreEqual(usual.Select(name => name.Box).ToArray(), names.Select(name => name.Box).ToArray(), "no tab moves");
+        }
+        Assert.AreEqual("Character", usual.Single(name => name.Tap == Names(PadTab.Schematics)[1].Tap).Text, "a finger on the tab of the spells leads to the character");
+    }
+
     // The owner's words of 2027-01-01 (#6629): a thin upright line between the tabs in both rows, a little shorter than they are, none beside the chosen one and none at the signs.
     [TestMethod]
     public void A_line_parts_two_names_at_every_size_of_the_text_in_a_row_of_any_length()
