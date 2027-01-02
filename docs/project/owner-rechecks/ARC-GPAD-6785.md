@@ -4,6 +4,6 @@ On the ROG Ally X or with a pad at the Mac; Options, Controls, Controls: Pad Int
 
 | # | Step | Expected | Status |
 | --- | --- | --- | --- |
-| 1 | In your turn, with points left, press LB briefly; then hold it for a second. | The prompt says "Hold: End the turn". A brief press does nothing and no question comes. Held, the prompt fills and the turn ends. | open |
-| 2 | Use up all points, then press LB briefly. | The prompt says "End the turn", and the turn ends at once. | open |
+| 1 | In your turn, with points left, press LB briefly; then hold it for a second. | The prompt says "Hold: End turn". A brief press does nothing and no question comes. Held, the prompt fills and the turn ends. | open |
+| 2 | Use up all points, then press LB briefly. | The prompt says "End turn", and the turn ends at once. | open |
 | 3 | View, page Inventory. Hold the left stick (L3) pushed in for a second. | "Put in order" fills in that second, then the bag is in order. | open |

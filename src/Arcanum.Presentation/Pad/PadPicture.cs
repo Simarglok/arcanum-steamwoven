@@ -76,7 +76,7 @@ public static class PadPicture
         Dim = new(0xc4, 0xc4, 0xc4), Off = new(0xa6, 0xa6, 0xa6), OffDark = new(0x50, 0x50, 0x50), Shade = new(0, 0, 0, 115), Veil = new(0, 0, 0, 158), Lit = new(0xf2, 0xf2, 0xf2, 70),
         Blue = new(0x9c, 0xc4, 0xff), Green = new(0x8c, 0xd9, 0x9a), Red = new(0xff, 0xa5, 0x9c);
 
-    private const double FocusGap = 4, FocusLine = 4, PromptText = 22, SignHeight = 40, PromptGap = 12, PictureWidth = 88, NoticeWidth = 800, RingLine = 5, GroundLine = 3, ThingText = 22;
+    private const double FocusGap = 4, FocusLine = 4, PromptText = 22, SignHeight = 40, PromptGap = 12, PromptGives = 4, PictureWidth = 88, NoticeWidth = 800, RingLine = 5, GroundLine = 3, ThingText = 22;
     internal const double Margin = 4, DetailGap = 14;
     /// <summary>The free space around what stands on a slot, how far the sign on its corner stands out of it, and where its texts begin.</summary>
     internal const double SlotSide = 6, SignOut = 4, SlotText = SlotSide + PictureWidth + 8;
@@ -417,7 +417,7 @@ public static class PadPicture
             var ink = dressed ? kit!.Ink("text") : Light;
             var (sign, width) = Sign(prompt.Sign, pill.X + 4, pill.CentreY, ink, measure, size / PromptText);
             marks.Add(PadDress.Sign(marks, dressed ? kit : null, sign, false));
-            marks.Add(new(PadMarkKind.Text, new(pill.X + 4 + width + 8, pill.CentreY - size / 2, pill.Width - width - 28, size), ink, size, words));
+            marks.Add(new(PadMarkKind.Text, new(pill.X + 4 + width + 8, pill.CentreY - size / 2, measure(words, size, false), size), ink, size, words));
         }
         return (pills.Count > 0 ? pills[0].Box.X : PromptLine.Right) - PromptGap;
     }
@@ -431,6 +431,9 @@ public static class PadPicture
         ArgumentNullException.ThrowIfNull(prompts);
         ArgumentNullException.ThrowIfNull(measure);
         var widths = Widths(prompts, measure, PromptSize(prompts, measure, look ?? PadLook.Usual, from, room));
+        // At the smallest text the letters, a whole number of pixels high, can be some units too wide for the line: then each prompt ends a little closer behind its words.
+        var closer = Math.Clamp((Long(widths) - Free(from, room)) / Math.Max(1, widths.Length), 0, PromptGives);
+        for (var i = 0; i < widths.Length; i++) widths[i] -= closer;
         var line = room ?? PromptLine with { Y = PromptLine.Y - raise };
         var x = Math.Max(line.X, room is null ? line.Right - Long(widths) : line.CentreX - Long(widths) / 2);
         var pills = new List<(PadPrompt, PadBox, string)>();
@@ -446,10 +449,12 @@ public static class PadPicture
 
     private static double Long(double[] widths) => widths.Sum() + PromptGap * Math.Max(0, widths.Length - 1);
 
+    private static double Free(double from, PadBox? room) => room?.Width ?? PromptLine.Right - Math.Max(PromptLine.X, from);
+
     // They stay in one line: their text grows as far as all of them fit there.
     private static double PromptSize(IReadOnlyList<PadPrompt> prompts, PadMeasure measure, PadLook look, double from, PadBox? room)
     {
-        var free = room?.Width ?? PromptLine.Right - Math.Max(PromptLine.X, from);
+        var free = Free(from, room);
         var size = PromptText * look.Text;
         while (size > PromptText && Long(Widths(prompts, measure, size)) > free) size = Math.Max(PromptText, size - .5);
         return size;
