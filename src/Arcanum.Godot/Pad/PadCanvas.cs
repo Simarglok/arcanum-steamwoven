@@ -226,7 +226,13 @@ internal sealed partial class PadCanvas : CanvasLayer
                     Things.Draw(_view, thing, place, colour);
                     if (mark.Row is not null) PadSoftEdge.Draw(_view, place, _place.Scale, colour.A, mark.Lit);
                     break;
-                case PadMarkKind.Tail: var tail = On(mark.Box); _view.DrawColoredPolygon(mark.Turned ? [tail.Position, new(tail.End.X, tail.GetCenter().Y), new(tail.Position.X, tail.End.Y)] : [tail.Position, new(tail.End.X, tail.Position.Y), new(tail.GetCenter().X, tail.End.Y)], colour); break;
+                case PadMarkKind.Tail:
+                    var tail = On(mark.Box);
+                    Vector2[] corners = mark.Turned ? [tail.Position, new(tail.End.X, tail.GetCenter().Y), new(tail.Position.X, tail.End.Y)] : [tail.Position, new(tail.End.X, tail.Position.Y), new(tail.GetCenter().X, tail.End.Y)];
+                    _view.DrawColoredPolygon(corners, colour);
+                    // A filled shape has steps at its slanting sides; a soft line over them takes them away.
+                    if (colour.A >= 1) _view.DrawPolyline([.. corners, corners[0]], colour, 1, true);
+                    break;
                 case PadMarkKind.Land: Land(_view, On(mark.Box), mark.Source, _place.Scale * mark.Box.Width / mark.Source.Width); break;
                 case PadMarkKind.Line:
                     var from = new Vector2((float)(_place.X + mark.Box.X * _place.Scale), (float)(_place.Y + mark.Box.Y * _place.Scale));

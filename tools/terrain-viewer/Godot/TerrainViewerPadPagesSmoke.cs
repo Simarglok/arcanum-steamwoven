@@ -275,6 +275,25 @@ public partial class ViewerToolsApp
     {
         var session = _areaSession!;
         if (session.QueryGold() < 25) session.GiveGoldToHero(session.Version, 25);
+        await PadLogbookCapturesAsync(require, frames, press, mouse, save);
+        await PadBagCapturesAsync(require, frames, press, mouse, save);
+        await PadCharacterCapturesAsync(require, frames, press, mouse, save);
+        await PadExchangeCapturesAsync(require, frames, press, save);
+        await PadTradeCapturesAsync(require, frames, press, save);
+        await PadPocketsAsync(require, frames, press, save);
+        await PadGoToAsync(PadTab.Inventory, require, press);
+        DropGoldToGround("Gold"); await frames(2);
+        await press(JoyButton.DpadUp); await press(JoyButton.DpadRight);
+        await save("amount");
+        await press(JoyButton.B); await press(JoyButton.Back);
+        await PadRestFateCapturesAsync(require, frames, press, mouse, save);
+        await PadSchematicCapturesAsync(require, frames, press, mouse, save);
+        await press(JoyButton.LeftStick);
+    }
+
+    // The logbook alone, also in a window of an odd size, where the thin lines fall between the pixels.
+    private async Task PadLogbookCapturesAsync(Action<bool, string> require, Func<int, Task> frames, Func<JoyButton, Task> press, Func<Task> mouse, Func<string, Task> save)
+    {
         await PadGoToAsync(PadTab.Logbook, require, press);
         async Task Part(int part)
         {
@@ -314,18 +333,5 @@ public partial class ViewerToolsApp
         await Part(PadLogbookPage.Messages);
         await save("logbook-messages");
         await press(JoyButton.Back);
-        await PadBagCapturesAsync(require, frames, press, mouse, save);
-        await PadCharacterCapturesAsync(require, frames, press, mouse, save);
-        await PadExchangeCapturesAsync(require, frames, press, save);
-        await PadTradeCapturesAsync(require, frames, press, save);
-        await PadPocketsAsync(require, frames, press, save);
-        await PadGoToAsync(PadTab.Inventory, require, press);
-        DropGoldToGround("Gold"); await frames(2);
-        await press(JoyButton.DpadUp); await press(JoyButton.DpadRight);
-        await save("amount");
-        await press(JoyButton.B); await press(JoyButton.Back);
-        await PadRestFateCapturesAsync(require, frames, press, mouse, save);
-        await PadSchematicCapturesAsync(require, frames, press, mouse, save);
-        await press(JoyButton.LeftStick);
     }
 }
