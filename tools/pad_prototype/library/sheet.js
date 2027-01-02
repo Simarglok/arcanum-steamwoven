@@ -1,4 +1,4 @@
-/* The library, part 7: what the pages of words and numbers share (character, spells, schematics, rest, fate, logbook, reading): facts in rows, steps that are bought, the panel of what is open, signs and drawings, paper,
+/* The library, part 8: what the pages of words and numbers share (character, spells, schematics, rest, fate, logbook, reading): facts in rows, steps that are bought, the panel of what is open, signs and drawings, paper,
    the plates that take a spell or a skill on a button. The signs and drawings of the game are brought by ./arcanum pad-prototype; without them simple ones are drawn here. */
 (() => {
 'use strict';
@@ -56,7 +56,7 @@ PP.part = (run, s, to, by, first = null) => { s.foci = s.foci || {}; s.foci[s.pa
 // ---- a spell or a skill on one of the ten buttons: the plates the page Inventory has for things. what: { key, name, note, sign }; key tells a learned spell from the same one of a thing
 const BUTTONS = ['X', 'Y', 'RB', 'RT', 'X', 'Y', 'RB', 'RT', 'A', 'B'], SPOTS = [[0, 1], [1, 0], [0, 0], [2, 0], [0, 1], [1, 0], [0, 0], [2, 0], [1, 1], [2, 1]], nameOf = i => (i < 4 ? '' : 'LT and ') + BUTTONS[i];
 const lies = s => s.slots.findIndex(b => b && b.key === s.put.what.key);
-PP.put = (run, s, what) => { s.slots = s.slots || PP.slots(); s.put = { what, far: false, down: false }; const at = lies(s), free = s.slots.findIndex(b => !b); run.open('put', 'slot ' + (at >= 0 ? at : free >= 0 ? free : 0)); };
+PP.put = (run, s, what, opener) => { s.slots = s.slots || PP.slots(); s.put = { what, far: false, down: false, opener, at: run.now }; const at = lies(s), free = s.slots.findIndex(b => !b); run.open('put', 'slot ' + (at >= 0 ? at : free >= 0 ? free : 0)); };
 U.putBox = function (s) {
   this.layer('put', () => {
     const P = s.put, X = 64, W = 1792, h = this.slotHeight(), top = 250 - 40 * (this.size - 1), high = 232 + 2 * h + 14 + 28, at = lies(s), far = X + W - 24 - 840; this.panel(X, top, W, high); this.whole('Put on a button: ' + P.what.name, 960, top + 48, W - 60, { size: M.title, heavy: true, align: 'center', role: 'title' });
@@ -68,7 +68,8 @@ U.putBox = function (s) {
 };
 // Asked first in the press of a scene, as PP.boxes: true when the plates took the button.
 PP.putting = (run, b, s) => {
-  if (!run.is('put')) return false; const P = s.put, here = +run.focused.split(' ')[1], place = BUTTONS.findIndex((x, i) => x === b && i >= 4 === P.far), lay = i => { const was = lies(s), now = { ...P.what, count: 0 }; if (was >= 0) s.slots[was] = s.slots[i]; s.slots[i] = now; run.close(); run.tell(`${now.name} is on ${nameOf(i)}.`); };
+  if (!run.is('put')) return false; const P = s.put; if (b === P.opener && run.now - P.at < 250) { P.at = run.now; return true; }      // the button that opened it, pressed again at once, does nothing (PadStack.QuietAfterA)
+  const here = +run.focused.split(' ')[1], place = BUTTONS.findIndex((x, i) => x === b && i >= 4 === P.far), lay = i => { const was = lies(s), now = { ...P.what, count: 0 }; if (was >= 0) s.slots[was] = s.slots[i]; s.slots[i] = now; run.close(); run.tell(`${now.name} is on ${nameOf(i)}.`); };
   if (b === 'LT') P.far = P.down = !P.far; else if (P.far ? place >= 0 : place >= 0 && b !== 'A' && b !== 'B') lay(place); else if (b === 'A') lay(here); else if (b === 'RS') { if (!P.far && s.slots[here]) { run.tell(`${s.slots[here].name} is off ${nameOf(here)}.`); s.slots[here] = null; } } else return false; return true;
 };
 // LT let go: after a tap the six stay for one press, after holding the four are back, and A and B are what they were.

@@ -64,7 +64,7 @@ PP.page({
   press(run, b, s) {
     if (PP.putting(run, b, s)) return true; if (run.layers.length > 1) return false; const q = what(run.focused), k = q && (q.kind === 'spell' ? spell(q.n) : q.kind === 'held' ? spell(HELD.spells[q.n][0]) : null);
     if (s.book === '2' && (b === 'LT' || b === 'RT')) { const n = 3, by = b === 'RT' ? 1 : -1; PP.part(run, s, (s.part + by + n) % n, by); return true; }
-    if (b === 'Y') { if (k && (q.kind === 'held' || k.known)) PP.put(run, s, { key: `${q.kind} ${k.n}`, name: k.name, note: q.kind === 'held' ? HELD.name : `${k.cost} fatigue`, sign: k.sign }); return true; } if (b !== 'A') return false; if (!q) return true;
+    if (b === 'Y') { if (k && (q.kind === 'held' || k.known)) PP.put(run, s, { key: `${q.kind} ${k.n}`, name: k.name, note: q.kind === 'held' ? HELD.name : `${k.cost} fatigue`, sign: k.sign }, b); return true; } if (b !== 'A') return false; if (!q) return true;
     if (q.kind === 'college') { if (s.book === '1') run.focus('spell ' + ID(q.n, 0)); else if (!run.go('character', { college: q.n })) run.tell('To the page Character, ' + C[q.n].name); }
     else if (q.kind === 'kept') { const r = s.kept.find(r => r.run === q.n); s.kept = s.kept.filter(o => o !== r); run.changed('kept'); run.tell(`${spell(r.n).name} ends`); }
     else if (q.kind === 'held' && !HELD.spells[q.n][1]) run.tell(`${k.name} acts by itself as long as you hold the staff`); else if (q.kind === 'spell' && !k.known) run.tell('You have not learned it');
