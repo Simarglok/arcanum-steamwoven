@@ -66,6 +66,9 @@ public sealed class PadChoicePageTests
         return (port, page, new PadDriver(stack).Wait(.1));
     }
 
+    /// <summary>The open choice with the word of A, and with the spared party where a spell knows one.</summary>
+    internal static PadStack Stack(string act, bool? spares) => Opened(port => (port.Word, port.Spares) = (new(act, true), spares)).Pad.Stack;
+
     internal static IEnumerable<Func<PadScene>> Scenes()
     {
         static PadScene Scene(string name, Action<Port>? change)
