@@ -28,6 +28,7 @@ public partial class ViewerToolsApp
         async Task Go(string id)
         {
             // The line may stand on another part of the page.
+            // frames: counts the parts of the page, not time
             for (var i = 0; i < 2 && layers.Top.Elements().All(element => element.Id != id); i++) await PadTriggerAsync(JoyAxis.TriggerRight, frames);
             layers.SetFocus(id); await frames(2);
             require(layers.Focus == id, $"{look}: the focus is on {id}: {layers.Focus}");
@@ -125,6 +126,8 @@ public partial class ViewerToolsApp
             OpenFollowerSheet(joined[0]); await frames(2);
             await press(JoyButton.LeftStick);
             require(layers.Top is PadCharacterPage && The("head").Text == _sheetNpc!.View.Name && !session.HeroEditorOpen, $"the sheet of a companion is the same page: {StackText()}");
+            // frames: counts the parts of the page, not time
+            for (var i = 0; i < 2 && layers.Top.Elements().All(element => element.Id != "stat 2"); i++) await PadTriggerAsync(JoyAxis.TriggerRight, frames);
             if (save is not null) await save("character-companion");
             await press(JoyButton.A); await press(JoyButton.X);
             require(_sheetNpc?.Entity == joined[0] && layers.Top is PadCharacterPage, "A and X change nothing there");
@@ -199,6 +202,7 @@ public partial class ViewerToolsApp
         await PadGoToAsync(PadTab.Character, require, press);
         async Task Go(string id) { _pad.Layers.SetFocus(id); await frames(2); }
         await mouse(); await frames(2); await save("character-mouse"); await press(JoyButton.LeftStick);
+        // frames: counts the parts of the page, not time
         for (var i = 0; i < 2 && _pad.Layers.Top.Elements().All(element => element.Id != "stat 4"); i++) await PadTriggerAsync(JoyAxis.TriggerRight, frames);
         await Go("stat 4"); await press(JoyButton.A); await save("character");
         await Go("stat 2"); await save("character-strength");

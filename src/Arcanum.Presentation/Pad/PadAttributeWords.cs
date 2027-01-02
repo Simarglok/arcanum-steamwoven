@@ -8,7 +8,7 @@ namespace Arcanum.Presentation.Pad;
 
 /// <summary>
 /// What an attribute moves: the values that follow from it, now and with one point more, and what the panel tells of it: the skills that lean on it, how far it lets them go, and what it opens next. Every number is a rule of the
-/// game (<see cref="CharacterStatsSnapshot.DerivedFrom"/>, <see cref="SkillRules.KeyStatCap"/>, <see cref="AutoLevelRules"/>, <see cref="MaintainBarRules"/>); only the words are the pad's.
+/// game (<see cref="CharacterStatsSnapshot.DerivedAfter"/>, <see cref="SkillRules.KeyStatCap"/>, <see cref="AutoLevelRules"/>, <see cref="MaintainBarRules"/>); only the words are the pad's.
 /// </summary>
 public static class PadAttributeWords
 {
@@ -44,8 +44,8 @@ public static class PadAttributeWords
             return more == 0 ? null : health ? $"{view.HitPoints + more}/{view.MaxHitPoints + more}" : $"{view.Fatigue + more}/{view.MaxFatigue + more}";
         }
         if (!line.StartsWith("derived ", StringComparison.Ordinal) || !int.TryParse(line.AsSpan(8), out var derived) || Sources[derived] != moved) return null;
-        var change = Of(derived, now + 1) - Of(derived, now);
-        return change == 0 ? null : Shown(derived, sheet.View.Secondary[derived].Value + change);
+        var shown = sheet.View.Secondary[derived].Value;
+        return CharacterStatsSnapshot.DerivedAfter(sheet.View.Race, Derived[derived], shown, now, now + 1) is var then && then == shown ? null : Shown(derived, then);
     }
 
     /// <summary>The line follows from this attribute, whether a point can be given or not.</summary>
@@ -60,8 +60,6 @@ public static class PadAttributeWords
             _ => line.StartsWith("derived ", StringComparison.Ordinal) && int.TryParse(line.AsSpan(8), out var derived) && Sources[derived] == moved,
         };
     }
-
-    private static int Of(int derived, int value) => CharacterStatsSnapshot.DerivedFrom(Derived[derived], value);
 
     /// <summary>What the panel says of an attribute beside its text.</summary>
     /// <param name="college">The page of a college; null when it has none.</param>

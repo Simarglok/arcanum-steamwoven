@@ -235,7 +235,7 @@ internal sealed class PadCharacterLook(IPadCharacterPort game, PadCharacterSheet
     public IEnumerable<PadElement> Tells(PadSheetLine line, PadBox panel)
     {
         yield return new("panel", PadElementKind.Panel, panel);
-        var (x, y, width) = (panel.X + Inside, panel.Y + 24, panel.Width - 2 * Inside);
+        var (x, y, width) = (panel.X + Inside, panel.Y + 32, panel.Width - 2 * Inside);
         var (index, sign) = (line.Points is var (page, row) ? page == AreaSheetPage.Stat ? row - 2 : row : -1, line.Id.Split(' ')[0]);
         var emblem = (sign, index) switch { ("skill", _) => "skill." + SkillSigns[index], ("stat", -2) => "heart", ("stat", -1) => "cross", _ => null };
         var two = sign == "stat" && index >= 0 ? TwoLetters[index] : null;
@@ -262,6 +262,8 @@ internal sealed class PadCharacterLook(IPadCharacterPort game, PadCharacterSheet
         for (var i = 0; i < notes.Count; i++)
         {
             var note = notes[i];
+            // What begins with a strong line is a group of its own.
+            if (note.Strong && i > 0) y += Room;
             if (note.Detail.Length > 0)
             {
                 yield return new($"fact {i}", PadElementKind.Label, new(x, y, width, 34), note.Text, Text) { Detail = note.Detail, Then = note.Then, Ink = PadPicture.Dim, ValueInk = PadPicture.Light };

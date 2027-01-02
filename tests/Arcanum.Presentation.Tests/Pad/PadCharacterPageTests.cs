@@ -364,6 +364,40 @@ public sealed class PadCharacterPageTests
     }
 
     [TestMethod]
+    public void What_an_attribute_promises_with_one_point_more_is_what_stands_there_after_the_press()
+    {
+        var told = 0;
+        // Also over the steps of the rules: a low strength, a beauty that changes the reaction and the values past the usual ones.
+        foreach (var stats in new[] { 5, 8, 11, 19 })
+            for (var row = 2; row < 10; row++)
+            {
+                var play = Open(new() { Session = Hero(stats: stats) }).Go($"stat {row}");
+                string[] lines = ["stat 0", "stat 1", .. Enumerable.Range(0, 8).Select(i => $"derived {i}")];
+                var (now, then) = (lines.Select(id => play.The(id).Detail).ToArray(), lines.Select(id => play.The(id).Then).ToArray());
+                if (!play.Pad.Prompts.Contains("A Add", StringComparison.Ordinal)) continue;
+                play.Press(A);
+                for (var i = 0; i < lines.Length; i++) Assert.AreEqual(then[i] ?? now[i], play.The(lines[i]).Detail, $"{lines[i]} with the focus on stat {row} at {stats}");
+                told += then.Count(value => value is not null);
+            }
+        Assert.IsGreaterThan(20, told);
+    }
+
+    [TestMethod]
+    public void X_held_on_a_skill_that_lies_on_a_button_frees_it_and_its_sign_goes()
+    {
+        var bar = new PadPutPageTests.Bar();
+        var prowling = $"skill {HotkeyBarRules.ButtonSkill(0)}";
+        var play = Open(bar: bar).Go(prowling);
+        bool Signed() => play.Page.Elements().Any(element => element.Id == $"{prowling} button 0");
+        Assert.IsFalse(Signed());
+        play.Press(X).Pad.Wait(.3);
+        play.Press(A);
+        Assert.IsTrue(Signed() && bar.Entries.Contains(HotkeyEntry.ForSkill(SkillBarButton.Prowling)));
+        play.Pad.Hold(X, 1.2);
+        Assert.AreEqual((false, false, play.Page), (Signed(), bar.Entries.Contains(HotkeyEntry.ForSkill(SkillBarButton.Prowling)), play.Stack.Top));
+    }
+
+    [TestMethod]
     public void The_editor_of_a_new_character_records_the_presses_and_leads_on_or_back()
     {
         var play = Open(NewHero()).Go("stat 2").Press(A, Menu, LB);
