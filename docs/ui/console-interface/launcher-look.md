@@ -72,7 +72,7 @@ What `LauncherView`, `LauncherRow`, `LauncherAside` and `LauncherQuestionBox` dr
 | Name of the build | one | none | 24 high |
 
 - **Under the mouse** is a state the gamepad does not have. It needs no part of its own: the frame `edge` of the bag is brighter than the line of a `row` and has no dark gap, so it is not taken for the focus. What is a `plate` already has such a frame, so it gets the amber ground `held` instead. Pressed looks as in focus, because a press takes the focus.
-- **No state is told by colour alone**, as [look.md](look.md#parts-for-every-element) asks: the focus has its own frame and heavy text, what is refused has broken lines and its reason in words, a choice that is taken has a lit bead in place of an empty ring.
+- **No state is told by colour alone**, as [look.md](look.md#parts-for-every-element) asks: the focus has its own frame and heavy text, what is refused has a weak frame on a darker ground and its reason in words, a choice that is taken has a lit bead in place of an empty ring.
 - **Rows over the picture** are `plate`, which the kit already has for an entry that stands over the world. So the picture never lies behind letters.
 - **Prompts, signs and the progress** grow with the text as a whole, ends too: the part is brought to that size from its master. A prompt stays 4 clear of the panel and of the edge of the window.
 - **The font** is Alegreya, as in the gamepad interface, in place of the engine's own. At the same height it is narrower, so no text of the eight screens needs more lines than today. A row that needs fewer lines than today is lower, and what stands below moves up.

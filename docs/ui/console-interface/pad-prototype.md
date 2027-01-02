@@ -127,6 +127,8 @@ The looks of the same day, after the owner had chosen ([words](https://github.co
 - **The ground of cells** is the original's, `#080808`, measured in its window of the bag (29996 of 40000 pixels of the empty cells; the body there is `#000000`), one value in both themes for the bag, the body, trade, searching, pockets and the picture of a thing in its panel (the role `well`, `Ui.well`). The lines between the cells stay those of the kit. In the kit it goes into the parts `cell` and `thing`.
 - **Put in order** is the first prompt of the row, LS held. The body has the room: one more row of cells above the feet. Whether a thing in hand fits stands at the foot of its panel.
 
+- **No frame is dashed any more.** What cannot be used now has its frame at half the strength; in focus the plate inside is dull; what is empty is a hollow. These are the kit's own parts (`grey`, `hollow`, `focus.off`, `focus.taken`, the two of an answer), told in [look.md](look.md#parts-for-every-element), so the game takes them over. Here alone: pictures with little colour (`PP.pale`), the lock (`Ui.lock`), the reason of a row in the ink `quiet`.
+
 ### Where the game has each number
 
 The values in the scenes are made up; each is of a kind that the game has already. G, W, S, M, P: `src/Arcanum.Godot`, `World`, `Session`, `Simulation`, `Presentation`.
@@ -246,7 +248,7 @@ They need Node 22 or later and Chrome or Edge, no package, and draw with the sim
 | `choice` | Every scene opens with the owner's choice, the same in both themes; every set and lines of older rounds come back the same from the address; a wrong line is refused; a line of another scene opens it |
 | `hands` | Keys, a simulated pad, the mouse, 3,000 frames by chance |
 | all | No error in the console and no call to the network |
-| `frames` | A part of one even colour at broken sizes shows no other colour where its pieces meet, and every piece lies on whole pixels; the frame of the focus lies whole over its neighbours; a count stays inside the frame of its cell at every size of the text; words on the light ground of the focus are dark |
+| `frames` | The frames of what is off, empty or taken have no gap. A part of one even colour at broken sizes shows no other colour where its pieces meet, and every piece lies on whole pixels; the frame of the focus lies whole over its neighbours; a count stays inside the frame of its cell at every size of the text; words on the light ground of the focus are dark |
 | `chosen` | Every free cell of the bag, the body, trade and searching has the one ground in both themes, with lines between; LT shows eight pictures with counts and no name; Put in order is the first prompt and a finger on it works; the option Answers changes the talk |
 | `papers` | A held takes and reads in `play`, `nearby` and `search`, B leads back with the focus and the choice kept, a refusal opens nothing, View held is More in all of them; the plate of a paper just received covers nothing in 800 pictures and goes by itself; what is used up wants A held; every place of the page is reached from every other |
 
