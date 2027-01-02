@@ -113,7 +113,7 @@ public sealed class PadTypingPage(params IReadOnlyList<IPadTextField> fields) : 
             new("text", PadElementKind.Panel, new(X + Side, top + TextTop, Width - 2 * Side, TextHeight), field.Text.Insert(field.Caret, "|"), KeyText),
         };
         var wide = (Width - 2 * Side - Gap * (ready.Count - 1)) / Math.Max(1, ready.Count);
-        for (var i = 0; i < ready.Count; i++) elements.Add(new(Place(i), PadElementKind.Entry, new(X + Side + i * (wide + Gap), top + TextTop + TextHeight + 16, wide, ReadyHeight), ready[i], 24, ReadyList) { Centred = true });
+        for (var i = 0; i < ready.Count; i++) elements.Add(new(Place(i), PadElementKind.Entry, new(X + Side + i * (wide + Gap), top + TextTop + TextHeight + 16, wide, ReadyHeight), Together(ready[i]), 24, ReadyList) { Centred = true });
         PadBox Box(int row, int column, int columns) => new(X + Side + column * (Key + Gap), top + room + KeysTop + row * (high + Gap), columns * (Key + Gap) - Gap, high);
         var at = 0;
         foreach (var (id, letter) in Keys(field))
@@ -132,6 +132,9 @@ public sealed class PadTypingPage(params IReadOnlyList<IPadTextField> fields) : 
         Wide(Done, field.DoneWord, 2);
         return elements;
     }
+
+    // A short last word, as the number of a level, never stands alone on a line.
+    private static string Together(string text) => text.LastIndexOf(' ') is > 0 and var at && text.Length - at <= 4 ? $"{text[..at]}\u00a0{text[(at + 1)..]}" : text;
 
     private static string Place(int ready) => string.Create(CultureInfo.InvariantCulture, $"{ReadyText}{ready}");
     private static string? Taken(IPadTextField field, string? id) => field.Ready.Where((_, i) => Place(i) == id).FirstOrDefault();

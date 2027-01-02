@@ -90,7 +90,9 @@ internal sealed class PadGrowth
             var head = rest.Where(element => element.Strip is not null || page.Layer.CoversWorld && element.List is null && element.Box.Bottom <= PadPageFrame.Top && !panels.Any(panel => PadPicture.Holds(panel.Box, element.Box))).ToArray();
             var (top, down) = (Flow(head), 0d);
             // The room between the head and the page is used up first.
-            var free = page.Layer.CoversWorld ? PadPageFrame.Top - 8 : 0;
+            var body = rest.Except(head).Select(element => element.Box.Y).DefaultIfEmpty(PadPageFrame.Top).Min();
+            // A page that begins higher keeps a gap for the frame of the focus.
+            var free = !page.Layer.CoversWorld ? 0 : body < PadPageFrame.Top ? body - 16 : PadPageFrame.Top - 8;
             foreach (var element in top) { _out.Add(element.Now); down = Math.Max(down, element.Now.Box.Bottom - Math.Max(free, element.Usual.Bottom)); }
             foreach (var column in Columns(rest.Except(head))) Column(column, down, focus, page.Layer.CoversWorld);
         }
@@ -148,7 +150,8 @@ internal sealed class PadGrowth
         List<PadElement> inside = [.. column.Where(element => !ReferenceEquals(element, plate))];
         if (inside.Count == 0) { _out.Add(plate!); return; }
         var lists = inside.Where(element => element.Hidden).Select(element => element.List).ToHashSet();
-        var foot = inside.Where(IsPlate).Where(panel => inside.Any(element => !element.Hidden && lists.Contains(element.List) && element.Box.Bottom <= panel.Box.Y)).Select(panel => (double?)panel.Box.Y).Min();
+        // So does a panel at the lower edge of the page, however few the rows are.
+        var foot = inside.Where(IsPlate).Where(panel => inside.Any(element => !element.Hidden && (lists.Contains(element.List) || element.List is not null && plate is null && panel.Box.Bottom >= PadPageFrame.Bottom) && element.Box.Bottom <= panel.Box.Y)).Select(panel => (double?)panel.Box.Y).Min();
         PadElement[] below = [.. inside.Where(element => !element.Hidden && element.Box.Y >= foot)];
         inside.RemoveAll(below.Contains);
         var (top, bottom) = (Top(inside) + down, plate is null ? PadPageFrame.Bottom : Math.Max(PadPageFrame.Bottom, plate.Box.Bottom));
@@ -157,7 +160,8 @@ internal sealed class PadGrowth
             var feet = Flow(below);
             var up = Bottom(below) - feet.Max(element => element.Now.Box.Bottom);
             _out.AddRange(feet.Select(element => Down(element.Now, up)));
-            bottom = Top(below) + up - (Top(below) - Bottom(inside));
+            // A few rows end far above it, and may come down as near to it as many do.
+            bottom = Top(below) + up - Math.Min(24, Top(below) - Bottom(inside));
         }
         var laid = Flow(inside);
         var need = Height(laid);

@@ -118,20 +118,26 @@ internal sealed class PadMapView(double scale, PadMeasure measure, Func<PadLook>
             var (x, y, size) = (own.Box.CentreX, own.Box.CentreY, own.Box.Width);
             // On a light map every name is heavy, dark letters being thinner for the eye.
             var heavy = name.Chosen || !dark;
-            var width = Math.Min(MostNameWidth * larger, Math.Ceiling(measure(name.Text, NameSize, heavy)) + 2 * PadMapLook.NameSide + 1);
-            // Only the chosen one takes the room for more than a line.
-            var height = name.Chosen ? NameHeight - NameSize + Math.Ceiling(PadPicture.TextHeight(name.Text, width - 2 * PadMapLook.NameSide, NameSize, true, measure) * larger) : NameHeight + NameSize * (larger - 1);
             // Above and below it is far enough for a point at the same height beside the mark.
             var (by, off) = (Math.Max(Spot, size / 2 + 6), Point / 2 + 2);
-            // Beside the mark, else over or under it: in its middle, or toward one side as far as the map goes.
-            double[] along = [x - width / 2, Math.Clamp(x - by, Box.X, Box.Right - width), Math.Clamp(x + by - width, Box.X, Box.Right - width)];
-            PadBox[] sides = [new(x + by, y - height / 2, width, height), new(x - by - width, y - height / 2, width, height), .. from left in along from top in new[] { y + off, y - off - height } select new PadBox(left, top, width, height)];
-            PadBox[] free = [.. sides.Where(box => box.X >= Box.X && box.Right <= Box.Right && box.Y >= Box.Y && box.Bottom <= Box.Bottom && !taken.Any(other => Cross(other, box)))];
             var others = signs.Where(mark => mark.Id != own.Id && Apart(own.Box, mark.Box.CentreX, mark.Box.CentreY) > 4).ToArray();
-            PadBox[] bare = [.. free.Where(box => !over.Any(mark => Cross(mark.Box, box)))];
+            var (free, bare) = Room(Math.Min(MostNameWidth * larger, Math.Ceiling(measure(name.Text, NameSize, heavy)) + 2 * PadMapLook.NameSide + 1));
+            // Large letters that find no free place stand in more and shorter lines.
+            if (name.Chosen && bare.Length == 0 && larger > 1 && Room(MostNameWidth) is { Bare.Length: > 0 } narrow) (free, bare) = narrow;
+            (PadBox[] Free, PadBox[] Bare) Room(double width)
+            {
+                // Only the chosen one takes the room for more than a line.
+                var height = name.Chosen ? NameHeight - NameSize + Math.Ceiling(PadPicture.TextHeight(name.Text, width - 2 * PadMapLook.NameSide, NameSize, true, measure) * larger) : NameHeight + NameSize * (larger - 1);
+                // Beside the mark, else over or under it: in its middle, or toward one side as far as the map goes.
+                double[] along = [x - width / 2, Math.Clamp(x - by, Box.X, Box.Right - width), Math.Clamp(x + by - width, Box.X, Box.Right - width)];
+                PadBox[] sides = [new(x + by, y - height / 2, width, height), new(x - by - width, y - height / 2, width, height), .. from left in along from top in new[] { y + off, y - off - height } select new PadBox(left, top, width, height)];
+                PadBox[] free = [.. sides.Where(box => box.X >= Box.X && box.Right <= Box.Right && box.Y >= Box.Y && box.Bottom <= Box.Bottom && !taken.Any(other => Cross(other, box)))];
+                return (free, [.. free.Where(box => !over.Any(mark => Cross(mark.Box, box)))]);
+            }
             PadBox[] clear = [.. bare.Where(box => others.All(mark => !Cross(mark.Box, box) && Apart(box, mark.Box.CentreX, mark.Box.CentreY) >= Apart(box, x, y) + Nearer))];
             if (clear.Length == 0 && (!name.Chosen || free.Length == 0)) continue;
-            var place = clear.Length == 0 ? bare.Append(free[0]).First() : clear.Where(box => !passes.Any(pass => Cross(pass, box))).Append(clear[0]).First();
+            // The chosen one without a clear place stands as far from the other marks as it can, lest it be read as the name of one of them.
+            var place = clear.Length == 0 ? bare.OrderByDescending(box => others.Select(mark => Apart(box, mark.Box.CentreX, mark.Box.CentreY)).DefaultIfEmpty(0).Min()).Append(free[0]).First() : clear.Where(box => !passes.Any(pass => Cross(pass, box))).Append(clear[0]).First();
             taken.Add(place);
             plates.Add(new($"name {name.Id}", PadElementKind.Label, place, name.Text, NameSize) { Role = dark ? PadMapLook.NameOnDark : PadMapLook.Name, Strong = heavy, OnPlate = true, Centred = true, Marked = name.Chosen, Tap = new(name.Row) });
         }

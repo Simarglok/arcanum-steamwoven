@@ -285,6 +285,18 @@ public sealed class PadTownMapPageTests
     }
 
     [TestMethod]
+    public void The_panel_of_the_way_keeps_its_two_lines_with_the_largest_letters()
+    {
+        var game = new Game((700, 500, "The smith owes me forty coins", true));
+        game.Stack.Type = () => new(new(1.5, true), game.Windows.Measure, GlyphFamily.Xbox);
+        var shown = game.Stack.Elements(game.Page);
+        var panel = shown.Single(element => element.Id == "way").Box;
+        foreach (var id in new[] { "way points", "way hours" }) Assert.IsTrue(shown.Any(element => element.Id == id && !element.Hidden && PadPicture.Holds(panel, element.Box)), id);
+        Assert.IsLessThanOrEqualTo(PadPageFrame.Bottom + 1, panel.Bottom);
+        game.Stack.Type = null;
+    }
+
+    [TestMethod]
     public void No_point_covers_the_text_of_the_note_in_focus()
     {
         var game = new Game((700, 500, "The smith owes me forty coins", true));
