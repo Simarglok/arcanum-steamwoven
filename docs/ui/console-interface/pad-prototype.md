@@ -36,6 +36,8 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 | `scenes/play/` | The play screen ([#7085](https://github.com/Simarglok/arcanum-steamwoven/issues/7085)): `world.js` its numbers and who stands where, `hud.js` what stands over the world, `scene.js` the hands. It leads to the three below, and they lead back |
 | `scenes/bag/`, `scenes/trade/`, `scenes/search/` | The page Inventory with moving, dividing, sorting and putting on a button; trade; a chest, a body and a pocket (#7085) |
 | `scenes/character/`, `scenes/spells/`, `scenes/schematics/`, `scenes/rest/`, `scenes/fate/`, `scenes/logbook/`, `scenes/reading/` | The pages of words and numbers ([#7087](https://github.com/Simarglok/arcanum-steamwoven/issues/7087)): the sheet with its points, the spells and what is kept up, what can be built, rest and waiting, fate, the eight parts of the logbook, and a long text, which Read in the bag opens |
+| `scenes/map/` | The page Map ([#7086](https://github.com/Simarglok/arcanum-steamwoven/issues/7086)): `land.js` the land and a town with places, notes and the hours of a way, `scene.js` the hands |
+| `scenes/talk/`, `scenes/nearby/`, `scenes/system/` | A talk; the names and the list of what is near with the menu of a target; the menu in play with options, saves, questions and typing a name (#7086) |
 | `sources.json`, `prepare.py` | Which pictures of the game a scene needs, and the command |
 | `check.mjs`, `browser.mjs` | The checks, and the driver of Chrome |
 | `grey/` | The [grey prototype](prototype.md) of all pages, until each has its scene |
@@ -43,12 +45,14 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 | In `library/` | What a scene has from it |
 | --- | --- |
 | `colours.js`, the roles in `registry.js` | Both themes. A scene names a role, never a colour: `text`, `quiet`, `off`, `title`, `frame`; `accent`, `bright`, `onFocus` only for the focus, the chosen thing, the signs of buttons, the one who acts and the plan on the ground; `health`, `fatigue`, `lamp`, `line`, `left`, `taken`, `missing`, `danger`, `good`, which are the same in both themes |
-| `ui.js` | The elements in the measures of the game: `page`, `world`, `panel`, `plate`, `row`, `list`, `tabs`, `parts`, `prompts`, `sign`, `bar`, `lamp`, `bead`, `thing`, `grid`, `scroll`, `divider`, `text`, `lines`, `layer` |
+| `ui.js` | The elements in the measures of the game: `page`, `world`, `panel`, `plate`, `row`, `list`, `tabs`, `parts`, `prompts`, `sign`, `bar`, `lamp`, `bead`, `thing`, `grid`, `scroll`, `divider`, `text`, `lines`, `layer`, `full` (a name in a row, in two lines where the focus is) |
 | `pages.js` | The focus and its way from place to place, layers, held buttons, the finger, the sticks, the example, the eight pages on LB and RB |
 | `things.js` | Some forty things with their cells, prices and numbers (made up), `PP.Bag` (10 x 12 cells), `PP.walk` (the way of the focus from thing to thing, the game's `PadWalk`), and the pictures `things/...` and `world/...` that several scenes show |
 | `bag.js` | `cells`, `details` (the panel of a thing with the comparison), `thingRow`, `slot`, `carried`, and the boxes over a page: `PP.more`, `PP.ask`, `PP.amount`, drawn by `ui.boxes(s)`, handled by `PP.boxes` |
 | `exchange.js` | `PP.exchange`: the screen on which things change hands. Trade and search are it with other words |
 | `sheet.js` | For pages of words and numbers: `facts` (a name and its value in a row), `becomes` (now and then), `steps` (a skill, craft or college as bars), `story` (the panel of what is open, with words that fit), `heading`, `paper`, `image`; the sixteen colleges, the eight crafts and their signs; `PP.put` with `ui.putBox(s)` and `PP.putting` (a spell or a skill on one of the ten buttons, as the bag has it for things); the pictures `signs/...`, `drawings/...`, `faces/...` |
+| `world.js` | The world behind a page (`ui.ground`, the picture alone; the play screen's piece of it with its people is `PP.ground`), the people and things that stand in it (`figure`, drawn by us) and words with an edge, for a map (`inked`) on a soft shade of its ground (`shade`) |
+| `typing.js` | The keyboard of the pad: `PP.type` opens it, `ui.typing(s)` draws it, `PP.typed` and `PP.typedHeld` are its hands |
 | `ground.js` | `PP.ground`: the piece of the world with the hero, the chest, the trader and the body, drawn for the play screen and behind the window of search |
 | `page.js` | The list at the left, the line of choice, the time line, keys and pad |
 | `kit.data.js` | How the parts of the kit stretch and which a kind has: made from `assets/pad-kit` by the command, never by hand. When the kit changes, run the command and commit it |
@@ -87,6 +91,19 @@ The first set of each scene is the game of today, the second the other way. Ever
 | | The open entry | 3: on the plate | 4: on paper |
 | `reading` | The sheet | 1: one that scrolls | 2: two pages that turn |
 | | The ground | 3: the plate | 4: paper |
+| `map` | The page | 1: the list beside the map | 2: the map over the whole page, the cross goes from mark to mark, LS shows all of it |
+| | Names | 3: on plates | 4: written on the map |
+| | Where you are | 5: on the road, 6: in a town, where no journey starts. No look, but two cases of the game | |
+| `talk` | The line | 1: over the head of who speaks | 2: on one band with the answers |
+| | Answers | 3: the words alone | 4: with what they lead to, and quieter when asked already |
+| | The light | 5: by day, 6: in snow. No look, but a test of the ground under the words | |
+| `nearby` | What is near | 1: names at the things, the list when there are many | 2: always the list, with marks in the world; it opens at the side where it hides nobody |
+| | The list | 3: filters on LB and RB | 4: groups, LB and RB go from one to the next |
+| | The menu of a target | 5: all lines, with the reason where one cannot be chosen | 6: only what can be done, the rest in few words |
+| `system` | The menu | 1: its lines | 2: with what a line leads to |
+| | Options | 3: one value with arrows | 4: all values, and what the option does |
+| | Saves | 5: a list and the open one | 6: pictures, three in a row, the whole name of the chosen one above them |
+| | Typing a name | 7: letters | 8: with names that are ready |
 
 On the pages of words the original's rules hold for what can be bought (attribute and level a step asks for, what holds a step back, one point each), for what follows from an attribute, and for the lengths of a rest and its healing; names, texts, damage and prices are made up. X in `reading` shows where the original's picture would stand, with a sheet of our own.
 
@@ -123,6 +140,14 @@ The values in the scenes are made up; each is of a kind that the game has alread
 | Fate points, "waits", "at once", "needs a fate point" | `FateState`, `FateRules` (M `Character/FateRules.cs`), `PadFatePage`. Points given to what waits are **new**: the number of the armed kinds |
 | Date, state, colour and line of an entry | `AreaLogbookEntry`, `AreaLogbook`, `PadLogbookPage`. Hiding and reading large are **new** |
 | Pages of a text | P `Pad/PadReadingPage.cs`; two pages at once are **new** |
+| Places, notes, points and the hours of a way | P `Pad/PadLandMapPage.cs`, `Pad/PadTownMapPage.cs`, `Pad/PadMapNotes.cs`: 30 points on the land, 6 in a town, 49 letters in a note. The hours **to a place before it is chosen**, the whole map at once and the cross from mark to mark are **new** |
+| The speaker's line and the answers | P `Pad/PadTalkPage.cs`. The speaker's name is **new** there; what an answer leads to ("his goods", "ends the talk") and which was asked already are **new** |
+| Names, steps, filters | P `Pad/PadNamesPage.cs`; the groups are **new** |
+| Lines of the menu of a target, chances, reasons | P `Pad/PadTargetMenu.cs`, `Pad/PadTargetWords.cs`. Leaving out what cannot be done is **new** |
+| The lines of the menu, the options and their values | `AreaMainMenu`, `AreaGameOptions`. The line Module, which the game shows without a choice, is left out. On the pad their own pages are **new**: the game shows the original's windows there. So is what an option does, in words |
+| Hero, level, place, both times and picture of a save | `AreaSaveList`; 80 letters in a name. Names that are ready are **new** |
+| Questions | P `Pad/PadQuestionPage.cs`: the focus stands on the harmless answer |
+| Letters of the keyboard | P `Pad/PadTypingPage.cs` |
 
 ## Adding a page of the interface
 
@@ -181,7 +206,7 @@ A longer line makes the shorter ones of this scene unreadable: name the line of 
 
 ```sh
 node tools/pad_prototype/check.mjs                                                   # all, about ten seconds
-node tools/pad_prototype/check.mjs --only styles                                     # kit, library, styles, first, plates, pages, things, sheets, choice or hands
+node tools/pad_prototype/check.mjs --only styles                                     # kit, library, styles, first, plates, pages, things, sheets, ways, choice or hands
 node tools/pad_prototype/check.mjs --only styles,pages --scene rest,fate            # the same of some scenes alone
 node tools/pad_prototype/check.mjs --art --pictures FOLDER --at 7400 '#menu:wood.full.1.3'    # pictures of choices at moments; never into git
 node tools/pad_prototype/check.mjs --pace                                            # frames a second, by hand on a quiet machine
@@ -197,7 +222,8 @@ They need Node 22 or later and Chrome or Edge, no package, and draw with the sim
 | `first` | The fight: on the first frame after a move at least 70 % of a mark's pixels are there, nearly nothing of the old place is left, and price, chance and rest are right in 600 moves |
 | `plates` | The fight: the plates of a way keep apart, and stand the same whether the example ran to a moment or was set there; the lamps of the points are right in number and state; in the three sizes of the text the points stand beside health and fatigue, clear of the prompts, the near slots and the cell that is pointed at |
 | `pages` | Every page, at 100, 125 and 150 % and on both screens, over its example and after presses by chance: the focus is never lost (a layer over the page with nothing to choose, as the hours that pass, has none), every place can be reached and is large enough for a finger, none lies over another or beyond the screen, no word runs into a place or out of the screen or is under 18 units, B leads out |
-| `things` | 250 bags by chance: nothing over another, nothing lost by sorting or dividing, every thing in reach. In the four scenes: moving, dividing, wearing, buying, selling for less, taking all, one attempt at a pocket, and the way from scene to scene |
+| `things` | 250 bags by chance: nothing over another, nothing lost by sorting or dividing, every thing in reach. In the four scenes of things: moving, dividing, wearing, buying, selling for less, taking all, one attempt at a pocket, and the way from scene to scene |
+| `ways` | The map, a talk, what is near and the menu in play: points, notes, a journey, answers, the menu of a target, an option changed, a save named and saved, and the way between these scenes; the band of every answer lies round its words, and a long name is whole in focus, a name on the map stands nearest to its own mark, and nobody stands under the words of a talk |
 | `choice` | Every set and lines of older rounds come back the same from the address; a wrong line is refused; a line of another scene opens it |
 | `hands` | Keys, a simulated pad, the mouse, 3,000 frames by chance |
 | all | No error in the console and no call to the network |

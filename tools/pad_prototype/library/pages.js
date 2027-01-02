@@ -69,7 +69,7 @@ class Run {
   }
   // A finger or the mouse. Gives back whether something lies there.
   under(x, y) { return [...this.places].reverse().find(p => p.layer === this.top.name && !p.hidden && x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h) || null; }
-  point(x, y, now) { this.now = now; const p = this.under(x, y); if (p && !p.aside && p.id !== this.focused) { this.focus(p.id); this.look(); } return p; }
+  point(x, y, now) { this.now = now; this.look(); const p = this.under(x, y); if (p && !p.aside && p.id !== this.focused) { this.focus(p.id); this.look(); } return p; }
   touch(x, y, now) { const p = this.point(x, y, now); if (!p) { if (this.page.touch) { this.page.touch(this, x, y, this.state); this.look(); } return; } if (p.button) { this.press(p.button, now); this.release(p.button, now); } else if (p.aside) { if (p.press) p.press(); this.look(); } else { this.press('A', now); this.release('A', now); } }
 
   paint(stage, now, choice) {

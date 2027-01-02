@@ -43,7 +43,7 @@ PP.page({
   press(run, b, s, again) {
     if (PP.boxes(run, b, s)) return true; if (run.layers.length > 1) return false; const id = people[run.focused] ? run.focused : null;
     if (b === 'LT') { if (s.six) { s.six = false; s.shut = true; } else Object.assign(s, { six: true, keeps: false, used: false, shut: false }); return true; }
-    if (b === 'up' || b === 'down') { s.six = false; if (!again) other(run, b === 'up' ? 'nearby' : 'companions', b === 'up' ? 'Nearby' : 'Companions'); return true; }
+    if (b === 'up' || b === 'down') { s.six = false; if (!again && !(b === 'up' && run.go('nearby', {}))) other(run, 'companions', b === 'up' ? 'Nearby' : 'Companions'); return true; }
     if (s.six) { const at = b === 'left' ? 0 : b === 'right' ? 5 : Hud.BUTTONS.indexOf(b, 4); if (at >= 0 && !again) { if (b === 'left') use(run, s, 0); else if (b === 'right') run.tell('Scroll of Unlocking: on what?'); else use(run, s, at); s.used = true; if (s.keeps) s.six = false; return true; } }
     const slot = Hud.BUTTONS.indexOf(b); if (slot >= 0 && slot < 4) { use(run, s, slot); return true; }
     if (b === 'A') { s.armed = !!id; return true; } if (b === 'B') { if (s.goal) s.goal = null; else if (id) { s.dropped = id; run.focus('ground'); } return true; }

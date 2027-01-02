@@ -22,5 +22,9 @@
   "faces": {
     "from": "ARC-GPAD-7030/prototype/art",
     "names": ["face-hero"]
+  },
+  "map": {
+    "from": "ARC-GPAD-7086/prototype/maps",
+    "names": ["land", "town"]
   }
 }
