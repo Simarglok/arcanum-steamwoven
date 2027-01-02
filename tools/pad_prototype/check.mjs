@@ -1,5 +1,5 @@
 // The checks of the prototype of the gamepad's interface, in headless Chrome without a package and without the game's art:
-//   node tools/pad_prototype/check.mjs [--only kit,library,styles,first,plates,pages,things,sheets,ways,choice,hands,frames,papers,chosen,active,lines,level]
+//   node tools/pad_prototype/check.mjs [--only kit,library,styles,first,plates,pages,things,sheets,ways,choice,hands,frames,papers,chosen,active,lines,level,seats]
 //   node tools/pad_prototype/check.mjs --only styles,pages --scene rest,fate     styles and pages of these scenes alone
 //   node tools/pad_prototype/check.mjs --pictures FOLDER [--at MS,MS] [--art] [LINE ...]     pictures of choices at moments of the example; never into git
 //   node tools/pad_prototype/check.mjs --pace [--art] [LINE ...]                             frames a second over one whole example
@@ -15,7 +15,7 @@ const value = name => { const i = given.indexOf(name); return i < 0 ? null : giv
 const art = flag('--art'), pace = flag('--pace'), folder = value('--pictures'), at = value('--at'), only = value('--only')?.split(','), one = value('--scene')?.split(',');
 // All of it: four browsers side by side, each with its own part.
 if (!folder && !pace && !only) {
-  const parts = ['kit,library,styles,pages', 'first,plates,choice,things', 'hands,sheets,ways', 'frames,papers,chosen,active,lines,level'].map(part => new Promise(done => { let said = ''; const run = spawn(process.execPath, [fileURLToPath(import.meta.url), '--only', part, ...(art ? ['--art'] : [])]); for (const s of [run.stdout, run.stderr]) s.on('data', d => said += d); run.on('close', code => done([code, said])); }));
+  const parts = ['kit,library,styles,pages', 'first,plates,choice,things', 'hands,sheets,ways,seats', 'frames,papers,chosen,active,lines,level'].map(part => new Promise(done => { let said = ''; const run = spawn(process.execPath, [fileURLToPath(import.meta.url), '--only', part, ...(art ? ['--art'] : [])]); for (const s of [run.stdout, run.stderr]) s.on('data', d => said += d); run.on('close', code => done([code, said])); }));
   const all = await Promise.all(parts), bad = all.filter(([code]) => code !== 0).length;
   for (const [, said] of all) process.stdout.write(said.replace(/^PAD PROTOTYPE PASS\n/m, ''));
   console.log(bad ? `PAD PROTOTYPE FAIL in ${bad} of ${all.length} parts` : 'PAD PROTOTYPE PASS'); process.exit(bad ? 1 : 0);
@@ -519,6 +519,21 @@ async function lines() {
   if (n < 2000) fault(`only ${n} sides were measured`); return `${n} sides of frames measured, each kind alike; the picture lies on the pixels of ten screens`;
 }
 
+// ---- the picture or the sign at the head of a row stands evenly inside of the focus: the same whole pixels above, below and at its left, in every row, with the focus or without, and its name beside it
+async function seats() {
+  let n = 0; const go = { character: [0, 1, 2, 3], trade: [0], search: [0], bag: [0] }, lines = { character: '4.5.8.9.12', trade: '1.3.6', search: '2.4.6', bag: '2.3.5' }, foci = [['line pool 0'], ['skill 5', 'skill 1'], ['college 4', 'spell 21', 'active 2'], ['craft 1', 'sheet 8']];
+  for (const id of Object.keys(go)) for (const theme of ['wood', 'glass']) for (const size of ['', '/125', '/150', '/800', '/125/800', '/150/800']) { await hand(id, `${theme}.off.${lines[id]}${size}`); const r = await page.run(`(() => { const PP = PadPrototype, U = PP.Ui.prototype, run = proto.run, { row, image, picture, heading } = U, bad = new Set(), px = (m, x, y) => [x * m.a + m.e, y * m.d + m.f]; let at = null, n = 0, lit = 0, all = [];
+      const note = (ui, x, y, w, h) => { if (!ui.dry && at && x < at.x + 60 && x >= at.x) all.push([ui.c.getTransform(), at, x, y, w, h, ui.size]); };
+      U.row = function (id, x, y, w, label, o = {}) { const old = at; at = { id, x, y, h: o.h || PP.measures.row.height, on: !this.dry && this.level.focus === id }; try { return row.call(this, id, x, y, w, label, o); } finally { at = old; } }; U.image = function (q, x, y, w, h, o) { note(this, x, y, w, h); return image.call(this, q, x, y, w, h, o); }; U.picture = function (q, x, y, w, h, ...o) { note(this, x, y, w, h); return picture.call(this, q, x, y, w, h, ...o); };
+      try { for (const part of ${JSON.stringify(go[id])}) { if (${id === 'character'}) { run.state.part = part; run.look(); } for (const f of ${id === 'character'} ? ${JSON.stringify(foci)}[part] : [null]) { if (f) { run.focus(f); run.look(); } for (const wide of [1280, 1733, 1920, 2560]) { all = []; run.paint(PP.canvas(wide, Math.round(wide * ${size.endsWith('800') ? 10 : 9} / 16)), proto.now, proto.st);
+        for (const [m, b, x, y, w, h] of all) { const [X, Y] = px(m, b.x, b.y).map(Math.round), B = Math.round((b.y + b.h) * m.d + m.f), [u, v] = px(m, x, y), g = [u - X, v - Y, B - v - h * m.d]; n++; if (b.on) lit++; if (g.some(q => Math.abs(q - g[0]) > .02 || Math.abs(q - Math.round(q)) > .02)) bad.add(b.id + ' at ' + wide + ': ' + g.map(q => q.toFixed(2))); else if (g[0] < Math.round(PP.measures.row.seat * m.a) - .02) bad.add(b.id + ' at ' + wide + ' stands over the inner line of the focus: ' + g[0]); } } } } } finally { Object.assign(U, { row, image, picture }); } return { bad: [...bad], n, lit }; })()`);
+    n += r.n; r.bad.slice(0, 4).forEach(b => fault(`${id} ${theme}${size}: ${b}`)); if (r.n < 12 || !r.lit && id !== 'bag') fault(`${id} ${theme}${size}: only ${r.n} pictures in rows, ${r.lit} on the focus`); }
+  // The inner line is where the gaps are measured from: in wood it is scored into the metal, as far from the edge of the row at each of the three sides.
+  await hand('character', 'wood.off.4.5.8.9.11'); const line = await page.run(`(() => { const PP = PadPrototype, U = PP.Ui.prototype, c = PP.canvas(1920, 1080), g = c.getContext('2d', { willReadFrequently: true }), part = U.part, run = proto.run; let box; run.state.part = 2; run.look(); run.focus('college 4'); run.look(); run.focus('spell 21'); run.look(); U.part = function (q, x, y, w, h, t) { if (!this.dry && q === 'focus') box = [x, y, w, h]; return part.call(this, q, x, y, w, h, t); }; try { run.paint(c, proto.now, proto.st); } finally { U.part = part; }
+    const [x, y, , h] = box, mid = (a, b, w, k) => { const d = g.getImageData(a, b, w, k).data; let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i] + d[i + 1] + d[i + 2]; return s / d.length; }, V = [i => mid(x + 200, y + i, 200, 1), i => mid(x + 200, y + h - 1 - i, 200, 1), i => mid(x + i, y + 20, 1, h - 40)].map(f => [3, 4, 5, 6, 7, 8].map(i => [f(i), i]).sort((a, b) => a[0] - b[0])[0][1]); return V; })()`);
+  if (Math.max(...line) - Math.min(...line) > 1 || Math.max(...line) >= 7) fault('the inner line of the focus lies at ' + line); return `${n} pictures in rows, each with the same three gaps; the inner line of the focus at ${line}`;
+}
+
 // ---- what stands beside each other on a page ends level: in the bag with equal spaces under the feet, in trade and in searching the list, the panel and the cells
 async function level() {
   let n = 0; for (const [id, code] of [['bag', ''], ['trade', ''], ['search', ''], ['search', 'proto.run.page.enter(proto.run, { kind: "pocket" }, proto.run.state); proto.run.look();']]) for (const line of { bag: ['1.4.6', '2.3.5'], trade: ['1.3.6', '2.4.5'], search: ['1.4.6', '2.4.6'] }[id]) for (const text of ['', '/125', '/150']) for (const screen of ['', '/800']) {
@@ -584,7 +599,7 @@ try {
     }
   } else {
     await open(); if (!art && (await page.run('document.querySelector("#plain").hidden'))) fault('the page does not say that the game\'s pictures are left out');
-    for (const [name, check] of Object.entries({ kit, library, styles, first, plates, pages, things, sheets, ways, choice, hands, frames, papers, chosen, active, lines, level })) if (want(name)) { const t = Date.now(), before = faults.length, said = await check(); console.log(`${faults.length > before ? 'FAIL' : 'ok  '} ${name}: ${said} (${((Date.now() - t) / 1000).toFixed(1)} s)`); }
+    for (const [name, check] of Object.entries({ kit, library, styles, first, plates, pages, things, sheets, ways, choice, hands, frames, papers, chosen, active, lines, level, seats })) if (want(name)) { const t = Date.now(), before = faults.length, said = await check(); console.log(`${faults.length > before ? 'FAIL' : 'ok  '} ${name}: ${said} (${((Date.now() - t) / 1000).toFixed(1)} s)`); }
   }
   for (const e of new Set(page.errors)) fault('error in the page: ' + e);
   for (const u of page.requests) if (/^https?:/.test(u)) fault('the page asks the network for ' + u);

@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const PP = window.PadPrototype, H = window.HeroSheet, M = PP.measures, C = PP.colleges, P = H.place;
-const A = { h: 142, head: 40, tile: 102, gap: 8, places: 5 }, LOW = M.bottom - A.h, TURN = 4;      // the active spells at the foot; TURN: the points a spell takes in a turn
+const A = { h: 120, head: 40, tile: 80, gap: 8, places: 5 }, LOW = M.bottom - A.h, TURN = 4;      // the active spells at the foot; TURN: the points a spell takes in a turn
 const spell = PP.spell;
 const HELD = { thing: 'fine-dagger', name: 'Ember Dagger', charges: 12, most: 20, spells: [[21, true], [20, false]] };      // [the spell, whether it is cast from the dagger or acts by itself]
 const has = (s, k) => k.r < s.v.college[k.c], fresh = (s, k) => has(s, k) && k.r >= s.kept.college[k.c], known = s => C.flatMap((_, c) => Array.from({ length: s.v.college[c] }, (_, r) => 5 * c + r)), needs = r => `level ${H.need.level[r + 1]}, Willpower ${H.need.will[r + 1]}`;
@@ -11,14 +11,14 @@ const what = (s, id) => { const [kind, n] = (id || '').split(' '); if (kind === 
 const going = (s, q) => q.run || q.kind === 'spell' && s.active.find(r => r.n === q.k.n) || null;      // the active one that the focus means, here or in the list
 const keyOf = q => q.kind === 'held' ? 'held ' + q.k.n : q.kind === 'spell' ? 'spell ' + q.k.n : null, lies = (s, key) => s.slots.findIndex(b => b && b.key === key);
 // A spell in a row: as high as the line lets it be.
-const icon = (ui, k, x, y, d, off, id) => ui.spell(k.n, x - 3, y - 3, d + 6, { off, edge: H.edge(ui), lit: ui.level.focus === id });
+const icon = (ui, k, x, y, d, off, id) => ui.spell(k.n, x, y, d, { off, edge: H.edge(ui), lit: ui.level.focus === id });
 // What a row says at its end.
 const state = (s, k) => fresh(s, k) ? ['learned, not kept', 'taken'] : has(s, k) ? [[s.active.some(r => r.n === k.n) && 'active', `${k.cost} fatigue`].filter(Boolean).join(' \u00b7 '), 'quiet'] : k.r > s.v.college[k.c] ? [needs(k.r), 'off'] : (w => w ? [w, 'danger'] : ['Learn \u00b7 1 point', 'good'])(H.lacks(s, 'college', k.c));
 
 function draw(ui, s) {
   const run = ui.run, q0 = what(s, run.layers[0].focus); if (q0.kind === 'college') s.college = q0.at; const at = s.college, q = what(s, ui.level.focus), L = P.left;
   H.head(ui, s); const top = M.top + P.head + 8, high = LOW - 12 - top;
-  ui.list('college', L.x, top, L.w - 20, high, [H.choice(ui, 'all', 'All known', `${known(s).length}`, { here: at === 'all' }), H.choice(ui, 'held', HELD.name, `${HELD.spells.length}`, { picture: 'things/' + HELD.thing, here: at === 'held' }), ...C.map((c, i) => H.choice(ui, i, c.name, `${s.v.college[i]} of 5`, { picture: 'signs/' + c.id, here: at === i, dim: !s.v.college[i], bought: s.v.college[i] - s.kept.college[i] }))], { pitch: 56 });
+  ui.list('college', L.x, top, L.w - 20, high, [H.choice(ui, 'all', 'All known', `${known(s).length}`, { here: at === 'all' }), H.choice(ui, 'held', HELD.name, `${HELD.spells.length}`, { picture: 'things/' + HELD.thing, here: at === 'held' }), ...C.map((c, i) => H.choice(ui, i, c.name, `${s.v.college[i]} of 5`, { picture: 'signs/' + c.id, here: at === i, dim: !s.v.college[i], bought: s.v.college[i] - s.kept.college[i] }))], { pitch: 59 });
   const box = [P.x, M.top, P.w, LOW - 12 - M.top]; if (at === 'held') ui.list('held', ...box, HELD.spells.map(([n, acts], i) => { const k = spell(n); return H.entry(ui, i, k.name, [acts ? '1 charge' : 'acts by itself', 'quiet'], { key: lies(s, 'held ' + n), picture: (x, y, d) => icon(ui, k, x, y, d, false, 'held ' + n), marked: false }); }));
   else ui.list('spell', ...box, (at === 'all' ? known(s) : Array.from({ length: 5 }, (_, r) => 5 * at + r)).map(n => { const k = spell(n), mine = has(s, k); return { ...H.entry(ui, n, k.name, state(s, k), { off: !mine, key: lies(s, 'spell ' + n), bought: fresh(s, k), picture: (x, y, d) => icon(ui, k, x, y, d, !mine, 'spell ' + n) }), marked: fresh(s, k) }; }), { empty: 'You know no spell yet' });
   active(ui, s, P.left.x, LOW, P.x + P.w - P.left.x); ui.story(P.panel, (x, y, w) => open(ui, s, q.kind === 'none' ? { kind: 'college', at } : q, x, y, w));
@@ -30,7 +30,7 @@ function draw(ui, s) {
 function active(ui, s, x, y, w) {
   const open = H.room(H.now(s, 4)), sum = s.active.reduce((a, r) => { const k = spell(r.n).keep; return a + k[0] * 60 / k[1]; }, 0), one = (w - A.gap * (A.places - 1)) / A.places, seen = ui.since('active'); const z0 = ui.size; ui.size = Math.min(z0, 1.25); ui.whole(`Active spells: ${s.active.length} of ${open}`, x + 4, y + A.head / 2 - 5, w * .5, { heavy: true }); if (sum) ui.whole(`${sum} fatigue a minute`, x + w - 4, y + A.head / 2 - 5, w * .45, { align: 'right' }); ui.size = z0;
   for (let i = 0; i < A.places; i++) { const a = x + i * (one + A.gap), t = y + A.head, r = s.active[i], k = r && spell(r.n); if (!k) { ui.paint(c => { c.globalAlpha *= i === s.active.length ? .4 + .6 * seen : 1; ui.plate(a, t, one, A.tile, { off: true }); }); if (i < open) ui.whole('free', a + one / 2, t + A.tile / 2, one - 12, { align: 'center', role: 'quiet' }); else ui.lock(a + one / 2, t + A.tile / 2); continue; }
-    ui.row('active ' + r.run, a, t, one, '', { h: A.tile, held: ui.level.focus === 'active ' + r.run ? ui.held('A') : 0, draw: b => { const z = ui.size, m = t + A.tile / 2, v = a + 70, room = one - 80, c = b.role === 'onFocus' ? b.role : null; icon(ui, k, a + 12, m - 23, 46, false, 'active ' + r.run); ui.size = Math.min(z, 1.25); ui.whole(k.name, v, m - 18 * ui.size, room, { role: b.role, heavy: true }); ui.whole(`${k.keep[0]} each ${k.keep[1]} s`, v, m + 18 * ui.size, room, { size: 22, role: c || 'quiet' }); ui.size = z; } }); }
+    ui.row('active ' + r.run, a, t, one, '', { h: A.tile, held: ui.level.focus === 'active ' + r.run ? ui.held('A') : 0, draw: b => { const z = ui.size, m = t + A.tile / 2, S = ui.seat(b, { most: 52 }), v = S.name - 2, room = a + one - v - 10, c = b.role === 'onFocus' ? b.role : null; icon(ui, k, S.x, S.y, S.d, false, 'active ' + r.run); ui.size = Math.min(z, 1.25); ui.whole(k.name, v, m - 18 * ui.size, room, { role: b.role, heavy: true }); ui.whole(`${k.keep[0]} each ${k.keep[1]} s`, v, m + 18 * ui.size, room, { size: 22, role: c || 'quiet' }); ui.size = z; } }); }
 }
 const list = (ui, s, i, x, y, w) => { for (let r = 0; r < 5; r++) { const k = spell(5 * i + r), [say, role] = fresh(s, k) ? ['not kept', 'taken'] : has(s, k) ? ['known', 'text'] : [needs(r), 'quiet'], p = ui.line(), a = ui.wide(say) + 16; ui.whole(`${r + 1}. ${k.name}`, x, y + p / 2, w - a, { role: has(s, k) ? 'text' : 'quiet' }); ui.whole(say, x + w, y + p / 2, w * .62, { align: 'right', role }); y += p; } return y; };
 function open(ui, s, q, x, y, w) {
