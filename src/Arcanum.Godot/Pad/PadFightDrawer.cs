@@ -1,4 +1,3 @@
-using System.Globalization;
 using Arcanum.Presentation.Pad;
 using Arcanum.Session.Launcher;
 using Arcanum.Simulation.Movement;
@@ -16,8 +15,12 @@ namespace Arcanum.TerrainViewer;
 /// </remarks>
 internal sealed partial class PadFightDrawer : Node2D
 {
+    private readonly PadFightDark _dark = new(masked: false) { Name = "Dark" };
     private readonly ReachLayer _reach;
-    private readonly WayLayer _way;
+    private readonly PadFightBurnt _shadow = new() { Name = "SecondShadow" };
+    private readonly PadFightStamps _way = new() { Name = "Way" };
+    private PadWayStyle _wayStyle;
+    private PadFightSpells _spells;
     private readonly PadFightTable _table = PadFightTable.Standard;
     private readonly PadFightTracks _tracks = new(PadFightTable.Standard.Motion);
     private FightMarksChoice _choice = FightMarksChoice.Workshop;
@@ -27,38 +30,148 @@ internal sealed partial class PadFightDrawer : Node2D
     public PadFightDrawer()
     {
         (Name, Visible) = ("PadFightMarks", false);
-        AddChild(_reach = new(_table));
-        AddChild(_way = new(_table) { Name = "Way", TextureFilter = TextureFilterEnum.Linear });
+        (_wayStyle, _spells) = (PadWayStyle.Of(_table, _theme, _choice[FightMark.Way]), new(_table, _theme));
+        foreach (var layer in new Node2D[] { _dark, _reach = new(_table), _shadow, _way }) AddChild(layer);
     }
+
+    /// <summary>What the marks put at the bodies; they go among them where <see cref="IPadFightScene"/> places them.</summary>
+    internal PadFightBodies Bodies { get; } = new();
 
     /// <summary>Shows a picture, each frame with the time; null closes what is open.</summary>
     /// <param name="middle">Where the middle of a cell is, in the space of this node.</param>
     /// <param name="time">Milliseconds of a clock that only goes forward.</param>
-    public void Show(PadFightPicture? picture, FightMarksChoice choice, string theme, Func<CellCoord, Vector2> middle, double time)
+    /// <param name="scene">Knows the bodies; without it nothing is drawn at them.</param>
+    /// <param name="blade">Where the plate stands to the blade of target 29.</param>
+    public void Show(PadFightPicture? picture, FightMarksChoice choice, string theme, Func<CellCoord, Vector2> middle, double time, IPadFightScene? scene = null, PadBladeSide blade = default)
     {
-        var changed = _tracks.Feed(picture, time) | !_choice.Equals(choice) | _theme != theme;
-        (_choice, _theme) = (choice, theme);
+        var another = !_choice.Equals(choice) || _theme != theme;
+        var changed = _tracks.Feed(picture, time) | another | _blade != blade;
+        (_choice, _theme, _scene, _blade) = (choice, theme, scene, blade);
+        if (another) (_wayStyle, _spells) = (PadWayStyle.Of(_table, theme, choice[FightMark.Way]), new(_table, theme));
         // The pixels of the screen for one unit.
-        var sharper = _way.Sharpen(theme, choice[FightMark.Way], (GetViewport().GetFinalTransform() * GetGlobalTransformWithCanvas()).X.Length());
+        var detail = (GetViewport().GetFinalTransform() * GetGlobalTransformWithCanvas()).X.Length();
+        var sharper = _way.Sharpen(theme + choice[FightMark.Way], detail) | Bodies.Over.Sharpen(theme + choice[FightMark.Spell], detail);
+        var was = (_target, _spell);
+        _target = _tracks.Target.At(time, PadFightTargets.MotionOf(_table, choice[FightMark.Target]), _table.Motion, choice.Motion);
+        _spell = choice[FightMark.Spell] == "32" ? _tracks.Spell.At(time, _table.Sigils.Motion, _table.Motion, choice.Motion) : _tracks.Spell.At(time, _table.Transfer.Motion, _table.Motion, choice.Motion, _table.Transfer.Idle);
         // At rest nothing is set and nothing is drawn anew. The frame after the last one that moved shows the end.
-        if (!changed && !_moved && !sharper) return;
+        if (!changed && !_moved && !sharper && was == (_target, _spell)) return;
         // Every style of the reach is drawn as 21 until the others are there (#7073); for the ways see PadWayStyle.Drawn.
         var reach = _tracks.Reach.At(time, _table.Lantern.Motion, _table.Motion, choice.Motion);
-        var way = _tracks.Way.At(time, _way.Style.Motion, _table.Motion, choice.Motion);
-        _moved = reach?.Phase.Moves == true || way?.Phase.Moves == true;
-        Visible = reach is not null || way is not null;
+        var way = _tracks.Way.At(time, _wayStyle.Motion, _table.Motion, choice.Motion);
+        _moved = reach?.Phase.Moves == true || way?.Phase.Moves == true || _target?.Phase.Moves == true || _spell?.Phase.Moves == true;
+        Visible = reach is not null || way is not null || _target is not null || _spell is not null;
         IReadOnlyList<CellCoord> under = _tracks.Way.Now is { } goes && _table.StepsBack("21", FightMark.Way, PadWayStyle.Drawn(choice[FightMark.Way])) ? goes.Cells : [];
         IReadOnlyList<CellCoord> area = _tracks.Area is { } taken && _table.StepsBack("21", FightMark.Area, choice[FightMark.Area]) ? taken.Cells : [];
-        _reach.Show(reach, _tracks.Reach.Before, under, area, theme, middle);
-        _way.Show(way, middle);
+        var light = _tracks.Target.Now is { Aside: PadFightAside.None } && choice[FightMark.Target] == PadFightTargets.Darkroom ? _table.LightUnderDarkroom : 1;
+        _reach.Show(reach, _tracks.Reach.Before, under, area, theme, middle, light);
+        _way.Visible = way is not null;
+        if (way is { } open) { _way.Position = middle(open.What.Cells[0]); _way.Show(_wayStyle.Stamps(open.What, open.Phase), _wayStyle.Shade(open.What, open.Phase)); }
+        Follow(middle);
     }
+
+    private IPadFightScene? _scene;
+    private PadBladeSide _blade;
+    private (PadFightTarget What, PadFightPhase Phase)? _target;
+    private (PadFightSpell What, PadFightPhase Phase)? _spell;
+
+    /// <summary>How far the picture in the plate is: it opens and changes with the target, or with a spell where there is only that.</summary>
+    internal PadFightPhase PhaseOfPlate => _target?.Phase ?? _spell?.Phase ?? PadFightPhase.Rest;
+
+    /// <summary>What the last target is drawn in, and what a preview says of it; empty without one.</summary>
+    internal (string Style, string Says) DrawnTarget { get; private set; } = (string.Empty, string.Empty);
+
+    /// <summary>The bodies were drawn anew: what is drawn at them goes with their pictures.</summary>
+    internal void Follow(Func<CellCoord, Vector2> middle)
+    {
+        Bodies.Begin();
+        (_dark.Visible, _shadow.Visible, DrawnTarget) = (false, false, (string.Empty, string.Empty));
+        if (_scene is not { } scene) { End(); return; }
+        List<PadFightStamp> stamps = [];
+        IReadOnlyList<PadFightStroke> lines = [];
+        // One that is meant and that nothing draws now has a place still, and the blade; one that fades is only where it is drawn.
+        if (_target is { } aimed && scene.Body(aimed.What.Name) is var body && (body is not null || _tracks.Target.Now is not null))
+        {
+            DrawnTarget = PadFightTargets.Drawn(_choice[FightMark.Target], body?.Figure);
+            var (style, phase) = (DrawnTarget.Style, aimed.Phase);
+            var strength = phase.Opacity * _table.Strength(style, aimed.What.Aside);
+            if (strength > 0) { if (style == PadFightTargets.Blade || body is null) Blade(body?.Foot ?? middle(aimed.What.Cell), body?.Figure, phase, strength); else At(scene, style, body, phase, strength); }
+        }
+        if (_spell is { } cast)
+        {
+            var (what, phase) = cast;
+            var receiver = scene.Body(what.Name);
+            var (foot, figure) = (receiver?.Foot ?? middle(what.Cell), receiver?.Figure ?? PadFightFigure.Man);
+            var hand = middle(what.From) - foot;
+            var over = _spells.Over(_choice[FightMark.Spell], what.Friend, figure, what.Cell == what.From ? null : (hand.X + (hand.X <= 0 ? _table.Hand.Right : _table.Hand.Left), hand.Y - _table.Hand.Up), phase);
+            Bodies.Over.Position = foot;
+            stamps.AddRange(over.Stamps);
+            lines = over.Lines;
+            if (receiver is { Figure: not null } seen && _choice[FightMark.Spell] == "33")
+                Bodies.Tint(seen, Of(_table.Colour(_theme, (what.Friend ? _table.SpellFriend : _table.SpellFoe).Colour)), phase.Opacity * (what.Friend ? _table.Transfer.TintFriend : _table.Transfer.TintFoe));
+            // The picture in the plate of one who is helped goes with a lighter body, as that of a foe does.
+            if (receiver is { Figure: not null } helped && what.Friend && what.Cell != what.From && _choice[FightMark.Target] == PadFightTargets.Tintype) Bodies.Brighten(helped, _table.Tintype.Brighter * phase.Opacity);
+        }
+        Bodies.Over.Visible = stamps.Count > 0;
+        if (Bodies.Over.Visible) Bodies.Over.Show(stamps, null, lines);
+        End();
+        scene.Place(Bodies);
+
+        void End() { Bodies.End(); if (!_shadow.Visible) _shadow.Rest(); }
+
+        void Blade(Vector2 foot, PadFightFigure? figure, PadFightPhase phase, double strength)
+        {
+            if (_blade == PadBladeSide.InPlate) return;
+            Bodies.Over.Position = foot;
+            stamps.Add(PadFightTargets.BladeStamp(_table, _theme, figure, _blade == PadBladeSide.Right, phase, strength));
+        }
+
+        void At(IPadFightScene scene, string style, PadFightBody body, PadFightPhase phase, double strength)
+        {
+            switch (style)
+            {
+                case PadFightTargets.Foil: Bodies.Foil(body, _table.Foil, name => Of(_table.Colour(_theme, name)), phase, strength); break;
+                case PadFightTargets.Tintype: Bodies.Brighten(body, _table.Tintype.Brighter * strength); break;
+                case PadFightTargets.Burnt:
+                    _shadow.Visible = true;
+                    _shadow.Show(body, _table.Burnt, PadFightTargets.Lean(_table, body.Figure!, phase.Open, body.Figure!.Low && scene.Crowded(body)), name => Of(_table.Colour(_theme, name)), _table.Motion.Glow, 1 - phase.Change, strength);
+                    break;
+                case PadFightTargets.Darkroom:
+                    var look = _table.Darkroom;
+                    var comes = look.DarkFrom + (1 - look.DarkFrom) * Math.Min(phase.Open, phase.Change);
+                    var dark = new PadFightDarkness(body.Foot, PadFightTargets.Oval(_table, body.Figure!), Of(_table.Colour(_theme, look.Dark)), Of(_table.Colour(_theme, look.InnerColour)), look.Outer, look.Inner);
+                    _dark.Visible = true;
+                    _dark.Show(dark, strength * comes);
+                    Bodies.Darken(body, dark, strength * comes * look.OverMarks, scene.Before(body, dark.Box));
+                    Bodies.Brighten(body, look.Brighter * strength * comes);
+                    break;
+            }
+        }
+    }
+
+    /// <summary>The target fell or is gone: nothing of it is drawn from this moment on.</summary>
+    internal void DropTarget()
+    {
+        _tracks.DropTarget();
+        // The ground under the darkness of 28 is lit again by the next picture, also where that has nothing else new.
+        (_target, _moved) = (null, true);
+        Follow(ViewerPadWorld.Middle);
+    }
+
+    /// <summary>The part of its light the reach is drawn with.</summary>
+    internal double LitForSelfTest => _reach.Lit;
+
+    /// <summary>The second shadow, which lies on the ground and not among the bodies.</summary>
+    internal PadFightPaint Shadow => _shadow;
 
     /// <summary>Nothing is shown from now on, and nothing fades.</summary>
     public void Clear()
     {
-        if (!Visible && _tracks.Reach.Now is null && _tracks.Way.Now is null) return;
+        if (!Visible && _tracks is { Reach.Now: null, Way.Now: null, Target.Now: null, Spell.Now: null }) return;
         _tracks.Clear();
-        (Visible, _moved) = (false, false);
+        (Visible, _moved, _target, _spell, _scene, DrawnTarget) = (false, false, null, null, null, (string.Empty, string.Empty));
+        Bodies.Begin(); Bodies.End(); _shadow.Rest();
+        Bodies.Over.Visible = false;
     }
 
     /// <summary>What is drawn now; null: nothing.</summary>
@@ -157,6 +270,9 @@ internal sealed partial class PadFightDrawer : Node2D
         private ImageTexture? _cells;
         private Rect2 _box;
 
+        /// <summary>The part of its light it was drawn with last.</summary>
+        public double Lit { get; private set; } = 1;
+
         public ReachLayer(PadFightTable table)
         {
             (Name, _table) = ("Reach", table);
@@ -172,9 +288,9 @@ internal sealed partial class PadFightDrawer : Node2D
 
         private void Set(string name, Variant value) { foreach (var material in _materials) material.SetShaderParameter(name, value); }
 
-        public void Show((PadFightReach What, PadFightPhase Phase)? shown, PadFightReach? before, IReadOnlyList<CellCoord> way, IReadOnlyList<CellCoord> area, string theme, Func<CellCoord, Vector2> middle)
+        public void Show((PadFightReach What, PadFightPhase Phase)? shown, PadFightReach? before, IReadOnlyList<CellCoord> way, IReadOnlyList<CellCoord> area, string theme, Func<CellCoord, Vector2> middle, double lit)
         {
-            Visible = shown is not null;
+            (Visible, Lit) = (shown is not null, lit);
             if (shown is not { } now) return;
             var ((reach, phase), look) = (now, _table.Lantern);
             Position = middle(reach.Hero);
@@ -191,96 +307,13 @@ internal sealed partial class PadFightDrawer : Node2D
                 foreach (var pass in _passes) pass.QueueRedraw();
             }
             Vector3 Ink(string name) => Of(_table.Colour(theme, name));
-            Set("light", Ink(look.Near.Light)); Set("light_strength", _table.LightOfGround(theme)); Set("warmth", Ink(look.Near.Warmth));
+            Set("light", Ink(look.Near.Light)); Set("light_strength", _table.LightOfGround(theme) * lit); Set("warmth", Ink(look.Near.Warmth));
             Set("dark", Ink(look.Far.Dark)); Set("line", Ink(look.Far.Line)); Set("fresh", Ink("lit")); Set("edge", Ink(look.QuietEdge.Colour));
             Set("opacity", phase.Opacity);
             // The light opens from the hero; what it has not reached yet is lit in part already.
             Set("near_from", phase.Run < 1 ? look.OpenFrom : 1); Set("open_radius", look.OpenRadius * phase.Open);
             Set("far_open", look.FarFrom + (1 - look.FarFrom) * phase.Open);
             Set("fresh_strength", look.ChangeLight * (1 - phase.Change));
-        }
-    }
-
-    // Each tick, dash or sign of a way is a small picture, made once for the size it is seen at; a soft shadow lies under them as one strip.
-    private sealed partial class WayLayer(PadFightTable table) : Node2D
-    {
-        // A picture is made larger than it is seen, as a tick may lie at any angle.
-        private const double Finer = 2, Coarsest = .5, Finest = 8;
-        private readonly Dictionary<PadFightGlyph, ImageTexture> _made = [];
-        private (string Theme, string Style) _look;
-        private double _detail;
-        private IReadOnlyList<PadFightStamp> _stamps = [];
-        private PadFightShade? _shade;
-
-        public PadWayStyle Style { get; private set; } = PadWayStyle.Of(table, PadThemes.Usual, FightMarksChoice.Workshop[FightMark.Way]);
-
-        /// <summary>True when the pictures are to be made anew.</summary>
-        public bool Sharpen(string theme, string style, double detail)
-        {
-            // Steps of a quarter, so that a zoom that glides does not make them in every frame.
-            var step = Math.Clamp(Math.Ceiling(detail * 4) / 4, Coarsest, Finest);
-            if (_look == (theme, style) && _detail == step) return false;
-            if (_look != (theme, style)) Style = PadWayStyle.Of(table, theme, style);
-            (_look, _detail) = ((theme, style), step);
-            foreach (var texture in _made.Values) texture.Dispose();
-            _made.Clear();
-            QueueRedraw();
-            return true;
-        }
-
-        public void Show((PadFightWay What, PadFightPhase Phase)? shown, Func<CellCoord, Vector2> middle)
-        {
-            Visible = shown is not null;
-            if (shown is not { } now) return;
-            Position = middle(now.What.Cells[0]);
-            (_stamps, _shade) = (Style.Stamps(now.What, now.Phase), Style.Shade(now.What, now.Phase));
-            QueueRedraw();
-        }
-
-        public override void _Draw()
-        {
-            if (_shade is { } shade) Strip(shade);
-            foreach (var stamp in _stamps)
-            {
-                if (Picture(stamp.Glyph) is not { } picture) continue;
-                DrawSetTransform(new((float)stamp.X, (float)stamp.Y), (float)stamp.Turn, Vector2.One * (float)stamp.Scale);
-                var size = new Vector2((float)stamp.Glyph.Width, (float)stamp.Glyph.Height);
-                DrawTextureRect(picture, new(-size / 2, size), false, new(1, 1, 1, (float)stamp.Opacity));
-            }
-        }
-
-        // Four rows of points along the line: outside, where the shadow is whole, and the same on the other side. One strip, so that no part of it lies over another.
-        private void Strip(PadFightShade shade)
-        {
-            var line = shade.Line.Select(point => new Vector2((float)point.X, (float)point.Y)).ToArray();
-            if (line.Length < 2) return;
-            float[] rows = [(float)(shade.Width + shade.Soft) / 2, (float)(shade.Width - shade.Soft) / 2, (float)(shade.Soft - shade.Width) / 2, (float)-(shade.Width + shade.Soft) / 2];
-            var (points, inks, indices) = (new Vector2[4 * line.Length], new Color[4 * line.Length], new List<int>());
-            var ink = Color.Color8(shade.Colour.R, shade.Colour.G, shade.Colour.B);
-            for (var i = 0; i < line.Length; i++)
-            {
-                var (before, after) = (i > 0 ? (line[i] - line[i - 1]).Normalized() : default, i < line.Length - 1 ? (line[i + 1] - line[i]).Normalized() : default);
-                var aside = (before + after).Normalized().Orthogonal();
-                for (var row = 0; row < 4; row++)
-                {
-                    points[4 * i + row] = line[i] + aside * rows[row];
-                    inks[4 * i + row] = ink with { A = row is 1 or 2 && i > 0 && i < line.Length - 1 ? (float)shade.Opacity : 0 };
-                    if (i > 0 && row > 0) { var at = 4 * i + row; indices.AddRange([at - 5, at - 4, at, at - 5, at, at - 1]); }
-                }
-            }
-            RenderingServer.CanvasItemAddTriangleArray(GetCanvasItem(), [.. indices], points, inks);
-        }
-
-        private ImageTexture? Picture(PadFightGlyph glyph)
-        {
-            if (_made.TryGetValue(glyph, out var made)) return made;
-            using HeldImage image = new Image();
-            if (image.Value.LoadSvgFromString(glyph.Svg, (float)(_detail * Finer)) is var error && error != Error.Ok)
-            {
-                GD.PushError(string.Create(CultureInfo.InvariantCulture, $"A mark of the fight is not drawn ({error})."));
-                return null;
-            }
-            return _made[glyph] = ImageTexture.CreateFromImage(image);
         }
     }
 }

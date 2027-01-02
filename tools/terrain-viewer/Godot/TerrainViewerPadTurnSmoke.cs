@@ -133,6 +133,7 @@ public partial class ViewerToolsApp
                 if (_hud is not null) _hud.Visible = false;
                 var size = System.Environment.GetEnvironmentVariable("ARC_PAD_TURN_SIZE")?.Split('x').Select(int.Parse).ToArray() ?? [1280, 800];
                 await HdScreenAsync(_gameBarPanel!, Go, PadTurnRequire, new(size[0], size[1]), HdScreen.Full, true);
+                if (System.Environment.GetEnvironmentVariable("ARC_PAD_TURN_TEXT") == "150") { _gameSettings = _gameSettings with { PadPreferences = _gameSettings.PadPreferences with { TextSize = Arcanum.Input.PadTextSize.Largest } }; ConfigureControllers(); await Go(4); }
                 // With the pad the game keeps the whole window without HD too.
                 if (System.Environment.GetEnvironmentVariable("ARC_PAD_TURN_HD") == "0") { _gameSettings = _gameSettings with { HdInterface = false }; SyncInterfaceHd(); await Go(4); }
             }
@@ -220,6 +221,7 @@ public partial class ViewerToolsApp
                 PadTurnRequire(turn.Choice is { Marker: { } first, True: { Order: PadTurnOrder.Walk, Walked: 1 } } && Math.Max(Math.Abs(first.X - hero.X), Math.Abs(first.Y - hero.Y)) == 1, $"{look}: the marker stands one cell away: {State()}");
                 if (!fast) await PadFightMarksAsync(look, Go, Picture, !string.IsNullOrEmpty(capture) && by == RuleMode.Steamwoven);
                 if (!fast && by == RuleMode.Steamwoven) await PadFightOrderAsync(look, Go, async seconds => { clock += seconds - .05; await Go(1); clock -= .05; await Go(1); }, Picture, !string.IsNullOrEmpty(capture));
+                if (!fast) await PadFightTargetsAsync(look, session, Go, Press, Picture, !string.IsNullOrEmpty(capture) && by == RuleMode.Steamwoven);
                 // For the pictures of the marks alone the rest of the fight is left out, and the stage does not pass.
                 if (System.Environment.GetEnvironmentVariable("ARC_PAD_TURN_MARKS_ONLY") == "1") { GD.Print("pad-turn: the marks alone were asked for"); return; }
                 await Picture($"{by}-{(fast ? "fast" : "normal")}-1-marker".ToLowerInvariant());

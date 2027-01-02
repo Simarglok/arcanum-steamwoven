@@ -17,6 +17,8 @@ internal interface IViewerPadWorldPort
     IAreaPickLive Pick { get; }
     IReadOnlyList<AreaDrawCommand>? AreaMovingCommands();
     byte AreaAlphaAt(AreaDrawCommand body, Transform2D transform, int x, int y);
+    /// <summary>The picture of a body as the map read it; null for one it does not hold, as the hero's own.</summary>
+    DecodedAreaFrame? PictureOf(AreaDrawCommand body);
     /// <summary>The pointer's pick takes the body: it is not taken, away or a faded wall.</summary>
     bool InPick(AreaDrawCommand body);
     bool AreaRoofHit(Vector2 screen);
@@ -122,9 +124,9 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
         if (!plays) { Target = null; return; }
         if (See() is not { } hero) return;
         if (turn && !_pad.Turn.Acts) { (Target, Near, _thing, _list, _turnListedAt) = (null, null, null, [], double.NegativeInfinity); return; }
-        // The whole view takes longer to read, and in the hero's turn nobody else moves.
+        // The whole view takes longer to read, and in the hero's turn nobody else moves. That the target fell is seen in the same frame.
         if (!turn) _list = WithFar(_near.Read(this));
-        else if (Math.Abs(now - _turnListedAt) >= AskAgain) (_list, _turnListedAt) = (_near.Read(this, new(PadNearAsk.WholeView, AreaPickSparing.Spared(client.Pick, altHeld: true), _ => true)), now);
+        else if (Math.Abs(now - _turnListedAt) >= AskAgain || _thing is { Kind: PadNearKind.Person } last && (client.Pick.Target(last.Key)?.Dead == true) != last.Dead) (_list, _turnListedAt) = (_near.Read(this, new(PadNearAsk.WholeView, AreaPickSparing.Spared(client.Pick, altHeld: true), _ => true)), now);
         var motion = holds || !chooses || turn ? PadHeroMotion.Sent : client.HeroMotion;
         _target.Update(_list, hero, (NeighborDirection)client.HeroFacing, motion, Covered, seconds);
         if (_pad.Names is { } names)
@@ -188,8 +190,14 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
     /// <summary>The game's own rings are drawn at the hero when he is the target.</summary>
     internal bool HeroRinged => client.RingsTarget(TerrainCanvas.ActorSentinel, client.HeroBody is not null);
 
+    /// <summary>A place of the world's canvas as it is seen now, in units of 1920 × 1080.</summary>
+    internal (double X, double Y) Seen(Vector2 place) => Units(_transform * new Rect2(place, Vector2.Zero)) is var at ? (at.X, at.Y) : default;
+
     /// <summary>The ring around the middle of a cell.</summary>
     internal PadBox RingOn((long X, long Y) cell) => Ring(Middle(cell));
+
+    /// <summary>A box of the world's canvas as it is seen now, in units of 1920 × 1080.</summary>
+    internal PadBox SeenBox(Rect2 place) => Units(_transform * place);
 
     /// <summary>The square of cells around one, as the box of its rhomb.</summary>
     internal PadBox GroundBox((long X, long Y) cell, int radius = 0) => GroundBoxOf(ChartCell(cell), 2 * radius + 1);
@@ -441,6 +449,10 @@ internal sealed class ViewerPadWorld(ViewerScene scene, IViewerPadWorldPort clie
 
     public void Step(int by) { if (client.ActorCell() is { } hero) _target.Step(Others, by, hero); }
     public void Drop() { if (client.ActorCell() is { } hero) _target.Drop(hero); }
+
+    /// <summary>The same after the target of this frame was read: what was read of it goes too.</summary>
+    internal void LetGo() { Drop(); (Target, Word, _thing, _wordFor, _told) = (null, default, null, null, null); }
+
     public void StopHero() => client.StopHero();
 
     // The near things, and the one a finger chose farther away.

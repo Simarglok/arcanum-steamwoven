@@ -108,7 +108,7 @@ public sealed class PadRoute : PadWayStyle
     }
 
     // The middles of the dashes along a line with the direction there; one that the line is too short for is left out.
-    private static IEnumerable<(double X, double Y, double Turn)> Dashes(IReadOnlyList<(double X, double Y)> line, double[] dash)
+    internal static IEnumerable<(double X, double Y, double Turn)> Dashes(IReadOnlyList<(double X, double Y)> line, double[] dash)
     {
         var (next, passed) = (dash[0] / 2, 0d);
         for (var i = 1; i < line.Count; i++)

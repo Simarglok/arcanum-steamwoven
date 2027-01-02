@@ -26,6 +26,8 @@ public sealed record PadChoiceView(string Title, string Asks, PadTargetWord Word
     public bool OnGround { get; init; }
     /// <summary>Whether the party is spared now; null where the game knows no such choice.</summary>
     public bool? SparesParty { get; init; }
+    /// <summary>What the marks of a fight show of it; null outside of the hero's turn and where no single creature is meant.</summary>
+    public PadFightPicture? Marks { get; init; }
 }
 
 /// <summary>What the page of a choice asks of the running game and orders there. The game's own mode opens the choice and closes it.</summary>
@@ -71,6 +73,9 @@ public sealed class PadChoicePage(IPadChoicePort port, PadSlotsPage? slots = nul
 
     private bool _six;
 
+    /// <summary>Where the plate stands to the blade of target 29.</summary>
+    public PadBladeSide Blade => _plate.Blade;
+
     private static PadLayer Rows(params PromptEntry[] rows) => new(PadPages.Choice, [.. rows, .. PadSlots.Rows(0, PadSlots.Near)]) { StickMovesFocus = false, ShowsHud = true };
 
     public PadLayer Layer => port.View is { Things: false } ? _ground : _things;
@@ -84,7 +89,7 @@ public sealed class PadChoicePage(IPadChoicePort port, PadSlotsPage? slots = nul
         for (var i = 0; i < view.Area.Count; i++) elements.Add(new("ground " + (i + 1), PadElementKind.Ground, view.Area[i]));
         if (view.Target is { } target)
         {
-            if (!view.OnGround && !target.Ringed) elements.Add(new("mark", PadElementKind.Ring, target.Ground));
+            if (!view.OnGround && target is { Ringed: false, Marked: false }) elements.Add(new("mark", PadElementKind.Ring, target.Ground));
             elements.AddRange(_plate.Elements(target, view.Word, view.Word.Acts ? ControllerButtons.A : ControllerButtons.None, port.KeepInView, port.Free, port.Family, port.Measure, port.Look));
         }
         else _plate.Forget();

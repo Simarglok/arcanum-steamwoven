@@ -14,6 +14,10 @@ public sealed record PadFightGlyph(string Svg, double Width, double Height)
 
     internal static string Fill(string path, PadColour colour) => $"<path d=\"{path}\" fill=\"{Hex(colour)}\" fill-rule=\"evenodd\"/>";
 
+    /// <summary>A soft oval, whole in its middle and clear at its edge.</summary>
+    internal static PadFightGlyph Glow(double x, double y, PadColour colour) => Of(2 * x, 2 * y, string.Create(CultureInfo.InvariantCulture,
+        $"<defs><radialGradient id=\"g\" gradientUnits=\"userSpaceOnUse\" cx=\"0\" cy=\"0\" r=\"{x}\"><stop offset=\"0\" stop-color=\"{Hex(colour)}\"/><stop offset=\"1\" stop-color=\"{Hex(colour)}\" stop-opacity=\"0\"/></radialGradient></defs><g transform=\"scale(1 {y / x})\"><circle cx=\"0\" cy=\"0\" r=\"{x}\" fill=\"url(#g)\"/></g>"));
+
     private static string Hex(PadColour colour) => $"#{colour.R:x2}{colour.G:x2}{colour.B:x2}";
 }
 

@@ -430,6 +430,9 @@ internal sealed class ViewerPad
     /// <summary>The object the pad means in the world now, for the ring and the light it gets there; null without one and at a cell of the ground.</summary>
     internal AreaObjectKey? MarkedTarget => _choice.Marked ?? _world.Target?.Key;
 
+    /// <summary>The same for the ring and the light alone: one that the marks of a fight show at its own picture has neither, while anything of that picture is seen.</summary>
+    internal AreaObjectKey? RingedTarget(TerrainCanvas? canvas) => (_choice.View is { } choice ? choice.Target : Turn.View?.Target) is { Marked: true } && !TargetCovered(canvas) ? null : MarkedTarget;
+
     /// <summary>What is drawn over that object hides it, the hero too, or did a moment ago.</summary>
     internal bool TargetCovered(TerrainCanvas? canvas) => _ringCover.Over(MarkedTarget, ControllerNow, key => canvas?.AreaBodyHidden(key) == true);
     private readonly PadRingCover _ringCover = new();
@@ -524,7 +527,7 @@ internal sealed class ViewerPad
 
     internal PadCanvas EnsureCanvas()
     {
-        if (Canvas is null) _client.AddLayer(Canvas = new() { Parts = _parts, Picture = _pages.Picture, Land = _pages.TownMap.Draw });
+        if (Canvas is null) _client.AddLayer(Canvas = new() { Parts = _parts, Picture = name => Turn.Marks.Picture(name) ?? _pages.Picture(name), Land = _pages.TownMap.Draw });
         return Canvas;
     }
 
@@ -542,7 +545,9 @@ internal sealed class ViewerPad
         (Layers.LineFrom, Layers.LineRaise) = (Hud.LineEnd(Look), Hud.Stands ? Look.Raise : 0);
         if (shows) { EnsureCanvas().Below = Hud.Stands ? Hud.Canvas : null; Canvas!.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1); }
         else Canvas?.Clear();
-        Turn.ShowMarks(shows && Layers.Layers.Contains(_turnPage), ControllerNow);
+        var choosing = Layers.Layers[0] == _choicePage;
+        Turn.Marks.Show(!shows ? null : choosing ? _choice.View?.Marks : Layers.Layers.Contains(_turnPage) ? Turn.View?.Marks : null, shows && (choosing ? _choice.View?.Marks is not null : Layers.Layers.Contains(_turnPage)),
+            choosing ? _choicePage.Blade : _turnPage.Blade, ControllerNow);
         _pages.LandMap.StandBack(shows && Layers.Layers[0] is PadLandMapPage or PadTownMapPage);
         var hides = shows && Layers.Top != _worldPage || (shows || Hud.Stands) && !Controllers.CursorVisible(ControllerNow);
         if (HidesPointer != hides) { HidesPointer = hides; _client.SyncPointer(); }
