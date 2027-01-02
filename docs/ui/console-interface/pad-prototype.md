@@ -33,7 +33,7 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 | `scenes/<name>/` | One folder for each scene. It uses the library and no other scene |
 | `scenes/fight/` | The marks of a fight: `marks.js` every number, `turn.js` the example turn, `draw.js` the drawing, `plain.js` our own pictures, `scene.js` what joins them to the page |
 | `scenes/menu/` | The menu of a target: the small example of a page |
-| `scenes/play/` | The play screen ([#7085](https://github.com/Simarglok/arcanum-steamwoven/issues/7085)): `world.js` who stands where, `hud.js` what stands over the world, `scene.js` the hands. It leads to the three below, and they lead back |
+| `scenes/play/` | The play screen ([#7085](https://github.com/Simarglok/arcanum-steamwoven/issues/7085)): `world.js` its numbers and who stands where, `hud.js` what stands over the world, `scene.js` the hands. It leads to the three below, and they lead back |
 | `scenes/bag/`, `scenes/trade/`, `scenes/search/` | The page Inventory with moving, dividing, sorting and putting on a button; trade; a chest, a body and a pocket (#7085) |
 | `scenes/character/`, `scenes/spells/`, `scenes/schematics/`, `scenes/rest/`, `scenes/fate/`, `scenes/logbook/`, `scenes/reading/` | The pages of words and numbers ([#7087](https://github.com/Simarglok/arcanum-steamwoven/issues/7087)): the sheet with its points, the spells and what is kept up, what can be built, rest and waiting, fate, the eight parts of the logbook, and a long text, which Read in the bag opens |
 | `scenes/map/` | The page Map ([#7086](https://github.com/Simarglok/arcanum-steamwoven/issues/7086)): `land.js` the land and a town with places, notes and the hours of a way, `scene.js` the hands |
@@ -51,8 +51,9 @@ All in [`tools/pad_prototype`](../../../tools/pad_prototype):
 | `bag.js` | `cells`, `details` (the panel of a thing with the comparison), `thingRow`, `slot`, `carried`, and the boxes over a page: `PP.more`, `PP.ask`, `PP.amount`, drawn by `ui.boxes(s)`, handled by `PP.boxes` |
 | `exchange.js` | `PP.exchange`: the screen on which things change hands. Trade and search are it with other words |
 | `sheet.js` | For pages of words and numbers: `facts` (a name and its value in a row), `becomes` (now and then), `steps` (a skill, craft or college as bars), `story` (the panel of what is open, with words that fit), `heading`, `paper`, `image`; the sixteen colleges, the eight crafts and their signs; `PP.put` with `ui.putBox(s)` and `PP.putting` (a spell or a skill on one of the ten buttons, as the bag has it for things); the pictures `signs/...`, `drawings/...`, `faces/...` |
-| `world.js` | The world behind a page (`ground`), the people and things that stand in it (`figure`, drawn by us) and words with an edge, for a map (`inked`) on a soft shade of its ground (`shade`) |
+| `world.js` | The world behind a page (`ui.ground`, the picture alone; the play screen's piece of it with its people is `PP.ground`), the people and things that stand in it (`figure`, drawn by us) and words with an edge, for a map (`inked`) on a soft shade of its ground (`shade`) |
 | `typing.js` | The keyboard of the pad: `PP.type` opens it, `ui.typing(s)` draws it, `PP.typed` and `PP.typedHeld` are its hands |
+| `ground.js` | `PP.ground`: the piece of the world with the hero, the chest, the trader and the body, drawn for the play screen and behind the window of search |
 | `page.js` | The list at the left, the line of choice, the time line, keys and pad |
 | `kit.data.js` | How the parts of the kit stretch and which a kind has: made from `assets/pad-kit` by the command, never by hand. When the kit changes, run the command and commit it |
 
