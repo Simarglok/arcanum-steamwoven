@@ -618,6 +618,123 @@
    6
   ]
  },
+ "paper": {
+  "stretch": "tile",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   600,
+   600
+  ]
+ },
+ "paper.cut": {
+  "stretch": "nine",
+  "cut": 30,
+  "out": 14,
+  "size": [
+   118,
+   118
+  ]
+ },
+ "book.cloth": {
+  "stretch": "tile",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   200,
+   200
+  ]
+ },
+ "book.rim": {
+  "stretch": "nine",
+  "cut": 20,
+  "out": 16,
+  "size": [
+   112,
+   112
+  ]
+ },
+ "book.band": {
+  "stretch": "fixed",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   96,
+   12
+  ]
+ },
+ "book.stack.left": {
+  "stretch": "tile",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   46,
+   900
+  ]
+ },
+ "book.stack.right": {
+  "stretch": "tile",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   46,
+   900
+  ]
+ },
+ "book.light.left": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   400,
+   4
+  ]
+ },
+ "book.light.right": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   400,
+   4
+  ]
+ },
+ "paper.old": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   520,
+   282
+  ]
+ },
+ "stone": {
+  "stretch": "tile",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   500,
+   500
+  ]
+ },
+ "stone.rim": {
+  "stretch": "nine",
+  "cut": 24,
+  "out": 16,
+  "size": [
+   128,
+   128
+  ]
+ },
+ "stone.band": {
+  "stretch": "fit",
+  "cut": 0,
+  "out": 0,
+  "size": [
+   64,
+   720
+  ]
+ },
  "skill.bow": {
   "stretch": "fit",
   "cut": 0,

@@ -10,9 +10,8 @@ The design, the names and the rules are in [the look of the gamepad interface](.
 | `style/<group>.json` | The same for one group of screens (`hud`, `round`, `pages`, `talk`, `things`, `sheets`, `rest`, `launcher`), and in `layers` the layers it dresses. A kind stands in one file only; a layer no group names is drawn plainly |
 | `themes/<theme>/` | `theme.json` with the inks and colours, and a picture of 2 pixels a unit for each part |
 
-**Source and licence.** Every picture is drawn by the scripts in [`tools/pad_kit`](../../tools/pad_kit) from numbers: seeded noise, shapes and one light. No picture of the original game or of anybody else was a source.
-The parts of the table below also take a surface or a shape from three pictures in [`tools/pad_kit/painted`](../../tools/pad_kit/painted/README.md), made for this kit by an image generator from words alone; no other part does.
-The signs of the buttons are letters of the interface's own font and plain shapes drawn by code; no maker's logo and no drawing of a maker is among them.
+**Source and licence.** Every picture is drawn by the scripts in [`tools/pad_kit`](../../tools/pad_kit) from numbers: seeded noise, shapes and one light. No picture of the original game, of the HD pack or of anybody
+else was a source. The parts that the tables below name also take a surface or a shape from pictures made for this kit by an image generator from words alone ([`sources`](../../tools/pad_kit/sources/README.md), [`painted`](../../tools/pad_kit/painted/README.md)); no other part does. The signs of the buttons are letters of the interface's own font and plain shapes drawn by code; no maker's logo and no drawing of a maker is among them.
 Scripts and pictures are the project's own work under its [MIT licence](../../LICENSE).
 
 | Part, in both themes | What it is | Where it comes from |
@@ -43,3 +42,16 @@ The two signs at the ends of the scale are the game's own and are not here.
 
 `python3 tools/pad_kit/parts.py` (Pillow, NumPy, SciPy) makes `parts.json` and all pictures anew, byte for byte the same; `python3 tools/pad_kit/measure.py` measures the contrast of every text. `PadKitTests` holds that both themes are whole.
 Every file here is packed for the player (`tools/local_dev/pad_kit.py`), so nothing else may lie here.
+
+| Paper and journal ([#7118](https://github.com/Simarglok/arcanum-steamwoven/issues/7118)) | Where it comes from |
+| --- | --- |
+| `paper.png` | Own work: the grain of `sheet.png`, made from words alone; tone and strength from numbers |
+| `book.stack.left.png`, `book.stack.right.png` | Own work: the lines of `edges.png`, made from words alone; tone and shade from numbers |
+| `book.cloth.png` | Own work: the weave of `cloth.png`, made from words alone; tone from numbers |
+| `book.light.left.png`, `book.light.right.png` | Own work, from numbers: the light on a page that climbs out of the spine |
+| `stone.png` | Own work: the grain of `stone.png` there, made from words alone; tone from numbers |
+| `paper.old.png` | Own work, from numbers: seeded noise for clouds and a tide line |
+| `stone.rim.png`, `stone.band.png` | Own work, from numbers: a bevel, a groove and two cords that cross, one light |
+| `book.rim.png`, `paper.cut.png`, `book.band.png` | Own work, from numbers: shapes, one light, seeded noise |
+
+The four surfaces, their words and the generator are in [`tools/pad_kit/sources`](../../tools/pad_kit/sources/README.md). The owner's HD logbook and HD book were looked at for the kind of look only; neither was given to the generator, measured or copied.

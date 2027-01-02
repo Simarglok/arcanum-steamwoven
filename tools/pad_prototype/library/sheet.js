@@ -1,4 +1,4 @@
-/* The library, part 8: what the pages of words and numbers share (character, rest, fate, logbook, reading): facts in rows, steps that are bought, the panel of what is open, signs and drawings, paper,
+/* The library, part 8: what the pages of words and numbers share (character, rest, fate, logbook, reading): facts in rows, steps that are bought, the panel of what is open, signs and drawings,
    the plates that take a spell or a skill on a button. The signs and drawings of the game are brought by ./arcanum pad-prototype; without them simple ones are drawn here. */
 (() => {
 'use strict';
@@ -57,12 +57,6 @@ U.edged = function (name, x, y, d, edge, { alpha = 1, cut = 0, lit = false } = {
 // A picture in a box, whole and in its middle. name: as in `art`, or kit/<part> for a part of the theme that is a picture, as the signs of the skills. mix: how it lies on what is under it; own: never larger than it is, so that it stays sharp; cut: the part of its width that is left out at each side.
 U.image = function (name, x, y, w, h, { alpha = 1, mix = null, own = false, off = false, cut = 0 } = {}) { let i = this.art[name.replace(/^kit\//, this.theme + '.')]; if (!i) { if (this.dry) return; throw new Error('No picture ' + name); } if (off && !this.dry) { i = PP.pale(i); alpha *= .5; } this.paint(c => { const k = Math.min(w / i.width, h / i.height, own ? 1 / c.getTransform().a : Infinity); c.globalAlpha *= alpha; c.imageSmoothingQuality = 'high'; if (mix) c.globalCompositeOperation = mix; const m = cut * i.width, n = cut * i.height; c.drawImage(i, m, n, i.width - 2 * m, i.height - 2 * n, x + (w - i.width * k) / 2, y + (h - i.height * k) / 2, i.width * k, i.height * k); }); };
 
-// Rough paper of our own, drawn once: fibres and a darker edge. It stands for the sheets of the game.
-let paper = null;
-const sheet = () => { if (paper) return paper; paper = canvas(900, 700); const c = paper.getContext('2d'); let seed = 19; const r = () => (seed = seed * 48271 % 2147483647) / 2147483647; c.fillStyle = '#cdbb95'; c.fillRect(0, 0, 900, 700);
-  for (let i = 0; i < 5200; i++) { const x = r() * 900, y = r() * 700, a = r() * 7, l = 3 + r() * 13; c.strokeStyle = r() < .5 ? 'rgba(84,58,26,.075)' : 'rgba(255,246,220,.1)'; c.lineWidth = .6 + r(); c.beginPath(); c.moveTo(x, y); c.lineTo(x + l * Math.cos(a), y + l * Math.sin(a) * .5); c.stroke(); }
-  for (let i = 0; i < 26; i++) { const k = 26 - i; c.strokeStyle = `rgba(70,42,14,${.0045 * k})`; c.lineWidth = 2 * i + 2; c.strokeRect(0, 0, 900, 700); } return paper; };
-U.paper = function (x, y, w, h) { this.paint(c => { c.shadowColor = 'rgba(0,0,0,.7)'; c.shadowBlur = 14; c.shadowOffsetY = 4; c.drawImage(sheet(), x, y, w, h); }); };
 
 /* The ruling of a schematic, a layer of its own between the paper and the drawing. Measured in the original's bare sheet: a line of one pixel each 32, its ink leaves .93, .70 and .05 of the paper's red, green and blue,
    and is nearly gone at some places and full at others. pitch: in units; the squares begin so that what is left over is the same on both sides. Lines lie on whole pixels; their strength is a fixed pattern. */

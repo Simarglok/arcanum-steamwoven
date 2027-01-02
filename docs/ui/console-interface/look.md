@@ -358,6 +358,7 @@ The scripts are in [`tools/pad_kit`](../../../tools/pad_kit), what they make and
 | --- | --- |
 | [`surface.py`](../../../tools/pad_kit/surface.py) | Wood, brass, glass, light and shadow |
 | [`parts.py`](../../../tools/pad_kit/parts.py) | `python parts.py` draws the parts of both themes anew; its table `PARTS` is the manifest |
+| [`paper.py`](../../../tools/pad_kit/paper.py) | The pieces of paper and of a journal, from four grey surfaces in [`sources/`](../../../tools/pad_kit/sources/README.md) |
 | [`style/`](../../../assets/pad-kit/style), [`themes/`](../../../assets/pad-kit/themes) | The style, and the inks and colours of each theme |
 | [`compose.py`](../../../tools/pad_kit/compose.py) | `python compose.py LAYOUT.json THEME OUT.png` puts a screen together |
 | [`measure.py`](../../../tools/pad_kit/measure.py) | `python measure.py` measures the tables above and fails when a contrast is too low |
@@ -368,8 +369,9 @@ cd tools/pad_kit
 python parts.py && python compose.py example.json glass /tmp/logbook.png
 ```
 
-**Source and licence of the art.** Every part is drawn by these scripts from numbers: seeded noise, distance shapes and one light. No picture was used as a source, neither of the
-original game nor of anybody else. The signs of the skills, the dial and the ruler of [#7116](https://github.com/Simarglok/arcanum-steamwoven/issues/7116) also take a surface or a shape from three pictures of our own by an image generator ([their words](../../../tools/pad_kit/painted/README.md)). The scripts and what they draw are the project's own work under its MIT licence
+**Source and licence of the art.** Every part but those named here is drawn by these scripts from numbers: seeded noise, distance shapes and one light. No picture of the original game or of
+anybody else was a source. The grain of the paper, of the page edges, of the book cloth and of the stone (`paper`, `book.stack.*`, `book.cloth`, `stone`) comes from four surfaces that an image generator made for this project
+from words alone; the words stand in [`sources/`](../../../tools/pad_kit/sources/README.md). The signs of the skills, the dial and the ruler of [#7116](https://github.com/Simarglok/arcanum-steamwoven/issues/7116) also take a surface or a shape from three pictures made in the same way ([their words](../../../tools/pad_kit/painted/README.md)). The scripts and what they draw are the project's own work under its MIT licence
 and may lie in the repository. The composites show the game's world and item pictures and therefore stay in the local image archive; the few in [`assets/readme/`](../../../assets/readme/README.md) fall under the exception of 2027-01-01 (#7056).
 
 ## The issues
