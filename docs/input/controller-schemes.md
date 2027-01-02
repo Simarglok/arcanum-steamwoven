@@ -881,7 +881,7 @@ An addition to the pad's interface: while the pad's interface plays a finger doe
 
 #### The writings (ARC-GPAD-7122)
 
-The paper, the seven kinds, their letters and the turning page of the prototype ([round 10](../ui/console-interface/pad-prototype.md#round-10-paper-and-a-page-that-turns-over-arc-gpad-7118)).
+The paper, the seven kinds, their letters and the turning page of the prototype ([round 10](../ui/console-interface/pad-prototype.md#round-10-paper-and-a-page-that-turns-over-7118)).
 
 - **The kind** (`PadReadingText.KindOf`) is what the game knows of the writing: its subtype, and for a newspaper whether it is an old one. `PadWriting` lays each kind out into pages of marks, without Godot; `PadPaper` says which parts of the kit lie under them.
 - **The letters** (`PadLetters`) follow the font that the markup of the writing names ([which and why](../ui/console-interface/writing-fonts.md)). They grow with the size of the text; what is printed (the head of a newspaper, the form of a telegram) keeps its size. Without a font's file the letters of the interface stand in, with a warning in the log.
