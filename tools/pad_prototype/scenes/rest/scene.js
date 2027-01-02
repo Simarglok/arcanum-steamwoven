@@ -32,7 +32,7 @@ PP.page({
       else {
         if (s.at !== i) { if (s.at !== undefined) { s.span = [n0(s, L, s.at), n === null ? 0 : n]; run.changed('span'); } s.at = i; } const q = ui.since('span', 160), D = T.dial, far = s.span[0] + ((n || 0) - s.span[0]) * q; dial(ui, D.x, D.y, D.r, s.time, far); ui.whole(short(s.time), D.x, D.y - 64, 220, { size: 30, heavy: true, align: 'center' }); ui.whole(n === null ? 'until healed' : n === 1 ? '1 hour' : `${n} hours`, D.x, D.y + 66, 220, { align: 'center', role: 'quiet' });
         ui.text(clock(s.time).split(' 1885')[0].replace(',', ''), D.x, D.y + D.r + 62, { align: 'center', role: 'quiet' });
-        L.forEach(([label, code], k) => { const a = 760 + k % 4 * 268, t = 198 + (k >> 2) * 176, h = hours(s, code); ui.row('length ' + k, a, t, 260, '', { h: 166, draw: b => { const two = label.split(', '); let y = b.y + 18; const z = ui.size; while (ui.size > 1 && ui.wrap(two[0], 232, 26, true).length * ui.line(26) + ui.line(22) > 134) ui.size = Math.max(1, ui.size - .05); y = ui.lines(two[0], a + 14, y, 232, { size: 26, heavy: true, role: b.role }); ui.lines(h === null ? 'when healed' : short(s.time + h) + (Math.floor((s.time + h) / 24) ? ', next day' : ''), a + 14, y + 2, 234, { size: 22, role: b.role === 'onFocus' ? b.role : 'quiet' }); ui.size = z; } }); });
+        L.forEach(([label, code], k) => { const a = 760 + k % 4 * 268, t = 198 + (k >> 2) * 176, h = hours(s, code); ui.row('length ' + k, a, t, 260, '', { h: 166, draw: b => { const two = label.split(', '); let y = b.y + 18; const z = ui.size; while (ui.size > 1 && ui.wrap(two[0], 232, 26, true).length * ui.line(26) + ui.line(22) > 134) ui.size = Math.max(1, ui.size - .05); y = ui.lines(two[0], a + 14, y, 232, { size: 26, heavy: true, role: b.role }); ui.lines(h === null ? 'when healed' : short(s.time + h) + (Math.floor((s.time + h) / 24) > Math.floor(s.time / 24) ? ', next day' : ''), a + 14, y + 2, 234, { size: 22, role: b.role === 'onFocus' ? b.role : 'quiet' }); ui.size = z; } }); });
         ui.story({ x: 760, y: 566, w: 1064, h: 250 + 260 * (ui.size - 1) }, (x, y, w) => { y = ui.facts(x, y, w, [['At the end', n === null ? 'when your wounds are healed' : clock(s.time + n)]]); y = ui.lines(note(s.where), x, y + 10, w) + 14; return bars(ui, s, x, y, w); });
       }
       if (run.is('page')) ui.prompts([['A', wait ? 'Wait' : 'Rest'], ['B', 'Back']]);
@@ -41,12 +41,12 @@ PP.page({
       const R = s.rest || s.over; if (!R) return; const all = R.goal, say = all === null ? `${R.done} hour${R.done === 1 ? '' : 's'}` : `${R.done} of ${all} hour${all === 1 ? '' : 's'}`, big = ui.style.passing === '4';
       ui.paint(c => { c.globalAlpha *= big ? .84 : .9; c.fillStyle = '#000'; c.fillRect(0, -60, M.width, M.height + 120); }); const y = big ? 420 : 470; if (big) { const step = ui.choice.motion === 'full' ? Math.min(1, R.ms / T.hour) : 0, t = s.time + (s.rest ? step : 0); dial(ui, 960, y, 250, t, all === null ? 0 : Math.max(0, all - R.done - (s.rest ? step : 0))); ui.whole(short(s.time), 960, y - 60, 200, { size: 30, heavy: true, align: 'center' }); ui.whole(say, 960, y + 62, 220, { align: 'center', role: 'quiet' }); bars(ui, s, 660, y + 296, 600); }
       else { ui.text(wait ? 'You wait' : 'You rest', 960, y - 40, { size: M.title, heavy: true, align: 'center', role: 'title' }); ui.text(say, 960, y + 20, { size: 28, align: 'center' }); ui.text(clock(s.time), 960, y + 74, { align: 'center', role: 'quiet' }); }
-      ui.row('stop', 810, big ? 874 : 640, 300, 'Stop', { h: 72, center: true, size: 26 }); ui.prompts([['B', 'Stop']]);
+      ui.prompts([['B', 'Stop']]);
     });
   },
   press(run, b, s) {
-    if (run.is('passing')) { if (b === 'A' || b === 'B') stop(run, s, false); return true; }
-    if (b === 'A') { const code = LENGTHS[+run.focused.split(' ')[1]][1]; if (code === 'healed' && s.health >= MAX.health) { run.tell('You have no wounds'); return true; } s.rest = { goal: hours(s, code), done: 0, ms: 0 }; run.open('passing', 'stop'); return true; } return false;
+    if (run.is('passing')) { if (b === 'B') stop(run, s, false); return true; }
+    if (b === 'A') { const code = LENGTHS[+run.focused.split(' ')[1]][1]; if (code === 'healed' && s.health >= MAX.health) { run.tell('You have no wounds'); return true; } s.rest = { goal: hours(s, code), done: 0, ms: 0 }; run.open('passing'); return true; } return false;
   },
   // The hours go by with the time of the page, not with its frames.
   sticks(run, lean, ms, s) {

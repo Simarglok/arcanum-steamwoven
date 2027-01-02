@@ -20,7 +20,6 @@ const SHEETS = [['Carbon Lamp', 2, 2, 'charges', 'steel', 'lantern', 1, 'learned
   .map(([name, craft, need, a, b, gives, n, from, drawing, text], id) => ({ id, name, craft, need, parts: [a, b], gives, n, from, drawing, text }));
 const lacks = (s, q) => q.parts.filter((p, i) => (s.bag[p] || 0) < (q.parts.indexOf(p) < i ? 2 : 1)), low = q => DEGREE[q.craft] < q.need, state = (s, q) => low(q) ? 'skill too low' : lacks(s, q).length ? 'part missing' : 'can be built', can = (s, q) => state(s, q) === 'can be built';
 const PARTS = ['Can be built', ...NAMES], rows = s => SHEETS.filter(q => s.part ? q.craft === s.part - 1 : can(s, q)), at = (s, id) => { const n = (id || '').split(' ')[1]; return n === 'nothing' || n === undefined ? null : SHEETS[+n]; }, few = (s, q) => lacks(s, q).map(p => things[p].name).join(' and ');
-const turn = (run, s, to, by) => { s.part = to; s.by = by; run.changed('part'); };
 
 PP.page({
   id: 'schematics', title: 'Schematics', tab: true, numbers: T, pictures: { shared: ['things', 'signs', 'drawings'] }, elements: [['list', 'The list'], ['sheet', 'The sheet']],
@@ -29,7 +28,7 @@ PP.page({
   begin: () => ({ part: 0, by: 1, bag: { charges: 2, steel: 2, pouch: 1, wine: 2, pistol: 1, dagger: 1, rope: 1, lantern: 1, hammer: 1 }, built: null }),
   draw(ui, s) {
     ui.layer('page', () => {
-      const run = ui.run, two = ui.style.list === '2'; ui.page(); ui.tabs('schematics'); ui.parts(PARTS, s.part, i => { if (i !== s.part) turn(run, s, i, i > s.part ? 1 : -1); }); let L = rows(s); if (two && s.part) L = [...L].sort((a, b) => low(a) - low(b) || lacks(s, a).length - lacks(s, b).length || a.id - b.id);
+      const run = ui.run, two = ui.style.list === '2'; ui.page(); ui.tabs('schematics'); ui.parts(PARTS, s.part, i => { if (i !== s.part) PP.part(run, s, i, i > s.part ? 1 : -1); }); let L = rows(s); if (two && s.part) L = [...L].sort((a, b) => low(a) - low(b) || lacks(s, a).length - lacks(s, b).length || a.id - b.id);
       let shown; ui.slide('part', s.by, () => { shown = ui.list('sheet' + s.part, 96, M.top, T.w, 738, L.map(q => { const ok = can(s, q), say = two ? low(q) ? `${NAMES[q.craft]} ${DEGREE[q.craft]}, needs ${q.need}` : ok ? q.n > 1 ? `gives ${q.n}` : 'ready' : `no ${few(s, q)}` : `${q.from}, ${state(s, q)}`;
         return { id: q.id, label: '', off: !ok, draw: b => { const m = b.y + b.h / 2; if (two && !s.part) ui.image('signs/' + PP.crafts[q.craft], b.x + 10, b.y + 8, 44, 44); else ui.picture(q.gives, b.x + 10, b.y + 6, 48, b.h - 12, ok ? 1 : .4); const r = Math.min(ui.wide(say), b.w * .47); ui.whole(q.name, b.x + 72, m, b.w - 72 - r - 36, { role: b.role, heavy: b.heavy }); ui.whole(say, b.x + b.w - 14, m, r + 2, { align: 'right', role: b.role === 'onFocus' ? b.role : two ? ok ? 'good' : 'danger' : ok ? 'text' : 'off' }); } }; }), { empty: s.part ? 'No schematic of this craft' : 'Nothing can be built now' }); });
       const q = at(s, ui.level.focus) || (L.length ? L[0] : null); if (q) ui.story(T.panel, (x, y, w, low) => (ui.style.sheet === '3' ? words : drawing)(ui, s, q, x, y, w, low)); else ui.panel(T.panel.x, T.panel.y, T.panel.w, T.panel.h);
@@ -37,7 +36,7 @@ PP.page({
     });
   },
   press(run, b, s) {
-    if (b === 'LT' || b === 'RT') { const n = PARTS.length, by = b === 'RT' ? 1 : -1; turn(run, s, (s.part + by + n) % n, by); return true; } if (b !== 'A') return false; const q = at(s, run.focused); if (!q) return true;
+    if (b === 'LT' || b === 'RT') { const n = PARTS.length, by = b === 'RT' ? 1 : -1; PP.part(run, s, (s.part + by + n) % n, by); return true; } if (b !== 'A') return false; const q = at(s, run.focused); if (!q) return true;
     if (low(q)) run.tell(`Your skill in ${NAMES[q.craft]} is too low`); else if (lacks(s, q).length) run.tell('You have no ' + few(s, q)); else { for (const p of q.parts) s.bag[p]--; s.bag[q.gives] = (s.bag[q.gives] || 0) + q.n; s.built = q.id; run.changed('built'); run.tell(`You built ${things[q.gives].name}${q.n > 1 ? ` (${q.n})` : ''}`); } return true;
   }
 });

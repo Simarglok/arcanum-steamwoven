@@ -53,13 +53,13 @@ function line(s, kind, i) {
 // What one step more would change, in rows of now and then.
 function after(s, kind, i) {
   const v = copy(s.v), n = v[kind][i]; v[kind][i]++; const a = kind === 'stat' ? now(s, i) : n, rows = []; if (kind === 'pool') return [[['Health', 'Fatigue'][i], `${(i ? 30 : 27) + n}`, `${(i ? 30 : 27) + n + 1}`]]; if (kind === 'skill') return [['Level', `${4 * n}`, `${4 * n + 4}`]]; if (kind !== 'stat') return [[kind === 'craft' ? 'Degree' : 'Spells', `${n}`, `${n + 1}`]];
-  const most = (L, x) => L.filter(q => q <= x).length - 1, by = (word, f) => { if (f(a) !== f(a + 1)) rows.push([word, `${f(a)}`, `${f(a + 1)}`]); }; rows.push([STATS[i][0], `${a}`, `${a + 1}`]); for (const [name, stat, f] of DERIVED) if (stat === i) by(name, f); if (i === 4) { by('Spells kept up at most', x => Math.min(5, Math.floor(x / 4))); by('Degree of a craft at most', x => most(NEED.craft, x)); } if (i === 5) by('Spells of a college at most', x => most(NEED.will, x)); if (SKILLS.some(k => k[1] === i)) by('Its skills up to level', x => 4 * most(CAPS, x)); return rows;
+  const most = (L, x) => L.filter(q => q <= x).length - 1, by = (word, f) => { if (f(a) !== f(a + 1)) rows.push([word, `${f(a)}`, `${f(a + 1)}`]); }; rows.push([STATS[i][0], `${a}`, `${a + 1}`]); for (const [name, stat, f] of DERIVED) if (stat === i) by(name, f); if (i === 4) { by('Spells kept up at most', x => Math.min(5, Math.floor(x / 4))); by('Degree of a craft at most', x => most(NEED.craft, x)); } if (i === 5) by('Spells of a college at most', x => Math.min(most(NEED.will, x), most(NEED.level, LEVEL))); if (SKILLS.some(k => k[1] === i)) by('Its skills up to level', x => 4 * most(CAPS, x)); return rows;
 }
 const PARTS = { 1: ['Attributes and skills', 'Crafts and colleges'], 2: ['Attributes', 'Skills', 'Crafts', 'Colleges', 'Numbers'] };
 const at = (n, kind, from = 0) => Array.from({ length: n }, (_, i) => [kind, i + from]);
 const COLUMNS = [[[0, 'Attributes', [...at(2, 'pool'), ...at(8, 'stat'), ...at(4, 'about')]], [1, GROUPS[0], at(4, 'skill')], [1, GROUPS[1], at(4, 'skill', 4)], [2, GROUPS[2], at(4, 'skill', 8)], [2, GROUPS[3], at(4, 'skill', 12)], [3, 'What follows', at(8, 'derived')], [3, 'Resistance', at(5, 'resist')]], [[0, 'Crafts', at(8, 'craft')], [1, 'Colleges of magick', at(8, 'college')], [2, 'Colleges of magick', at(8, 'college', 8)]]];
 const SUBJECTS = [[...at(2, 'pool'), ...at(8, 'stat')], at(16, 'skill'), at(8, 'craft'), at(16, 'college'), [...at(4, 'about'), ...at(8, 'derived'), ...at(5, 'resist')]];
-const named = (s, kind, i) => `${s.view === '2' ? 'subject ' : ''}${kind} ${i}`, first = s => s.view === '2' ? named(s, ...SUBJECTS[s.part][0]) : COLUMNS[s.part][0][2][0].join(' ');
+const named = (s, kind, i) => `${s.view === '2' ? 'subject ' : ''}${kind} ${i}`, first = (s, p = s.part) => s.view === '2' ? named(s, ...SUBJECTS[p][0]) : COLUMNS[p][0][2][0].join(' '), move = (run, s, to, by) => PP.part(run, s, to, by, first(s, to));
 
 function keep(run, s, go) { if (spent(s) < 1) { go(); return; } s.go = go; run.open('keep', 'keep'); }
 const word = n => `${n} point${n === 1 ? '' : 's'}`;
@@ -72,9 +72,9 @@ PP.page({
   enter(run, w, s) { if (w && w.college !== undefined) s.want = 'college ' + w.college; },
 
   draw(ui, s) {
-    const V = ui.style.view; if (s.view !== V || s.want) { const page = ui.run.layers[0], [kind, i] = parse(s.want || page.focus), L = V === '2' ? SUBJECTS : COLUMNS.map(p => p.flatMap(c => c[2])), to = L.findIndex(p => p.some(q => q[0] === kind && q[1] === i)); s.view = V; s.want = null; s.part = Math.max(0, to); page.focus = to < 0 ? first(s) : named(s, kind, i); }
+    const V = ui.style.view; if (s.view !== V || s.want) { const page = ui.run.layers[0], [kind, i] = parse(s.want || page.focus), L = V === '2' ? SUBJECTS : COLUMNS.map(p => p.flatMap(c => c[2])), to = L.findIndex(p => p.some(q => q[0] === kind && q[1] === i)); if (s.view !== V) s.foci = null; s.view = V; s.want = null; s.part = Math.max(0, to); page.focus = to < 0 ? first(s) : named(s, kind, i); }
     ui.layer('page', () => {
-      const run = ui.run, turn = i => keep(run, s, () => run.turn(i)); ui.page(); ui.strip(PP.pages.map(p => p.title), 1, M.tabs.y, 'LB', 'RB', turn); ui.parts(PARTS[V], s.part, i => { if (i === s.part) return; s.by = i > s.part ? 1 : -1; s.part = i; run.changed('part'); run.focus(first(s), true); });
+      const run = ui.run, turn = i => keep(run, s, () => run.turn(i)); ui.page(); ui.strip(PP.pages.map(p => p.title), 1, M.tabs.y, 'LB', 'RB', turn); ui.parts(PARTS[V], s.part, i => { if (i === s.part) return; move(run, s, i, i > s.part ? 1 : -1); });
       if (s.back && s.back !== ui.level.focus) s.back = null; const [kind, i] = parse(ui.level.focus && ui.level.focus.includes(' ') ? ui.level.focus : first(s)); (V === '2' ? subjects : columns)(ui, s); const q = line(s, kind, i), more = !why(s, kind, i), less = holds(s, kind, i) === null, use = !less && kind === 'skill' && SKILLS[i][3] && s.back !== ui.level.focus;
       if (run.is('page')) ui.prompts([['A', 'Add a point', { off: !more }], ['X', use ? 'To a button' : 'Take back', { off: !less && !use }], ['Y', 'Schemes'], ['B', 'Back']]);
       ui.story(V === '2' ? T.open : T.panel, (x, y, w) => { if (V === '1') { y = ui.heading('Silas Marrow', `Level ${LEVEL}, human, man, 31 years`, x, y, w); y = ui.lines(word(s.v.points) + ' to spend', x, y, w, { size: 28, heavy: true }) + 16; } return open(ui, s, kind, i, q, x, y, w); }, { foot: V === '1' ? (x, y, w) => ui.style.spend === '3' ? facts(ui, s, kind, i, q, x, y, w) : plan(ui, s, kind, i, x, y, w) : null });
@@ -83,11 +83,12 @@ PP.page({
       [['keep', 'Keep'], ['stay', 'Stay here'], ['undo', 'Take back']].forEach(([id, t], k) => ui.row(id, x + 40, y + 112 + high + k * 68, w - 80, t, { list: 'keep' })); ui.prompts([['A', 'Choose'], ['B', 'Stay here']]); });
     ui.putBox(s); ui.boxes(s);
   },
+  release: PP.putLeft,
   press(run, b, s) {
     if (PP.boxes(run, b, s) || PP.putting(run, b, s)) return true; if (run.is('keep')) { if (b !== 'A') return false; const to = run.focused; run.close(); if (to === 'stay') return true; if (to === 'undo') s.v = copy(s.kept); else s.kept = copy(s.v); s.go(); return true; } if (run.layers.length > 1) return false;
-    const [kind, i] = parse(run.focused); if (b === 'LT' || b === 'RT') { const n = PARTS[s.view].length, by = b === 'RT' ? 1 : -1; s.part = (s.part + by + n) % n; s.by = by; run.changed('part'); run.focus(first(s), true); return true; }
+    const [kind, i] = parse(run.focused); if (b === 'LT' || b === 'RT') { const n = PARTS[s.view].length, by = b === 'RT' ? 1 : -1; move(run, s, (s.part + by + n) % n, by); return true; }
     if (b === 'A') { const w = why(s, kind, i); if (w) run.tell(w); else change(run, s, kind, i, 1); return true; }
-    if (b === 'X') { const h = holds(s, kind, i); if (h === null) { change(run, s, kind, i, -1); s.back = run.focused; } else if (h) run.tell(`It cannot be taken back now: ${h}`); else if (kind === 'skill' && SKILLS[i][3] && s.back !== run.focused) PP.put(run, s, { name: SKILLS[i][0], note: 'skill', thing: ['', '', '', '', '', 'pouch', 'boots', '', '', '', 'bandages', '', 'gears', '', 'lockpicks', 'spring'][i] }); return true; }
+    if (b === 'X') { const h = holds(s, kind, i); if (h === null) { change(run, s, kind, i, -1); s.back = run.focused; } else if (h) run.tell(`It cannot be taken back now: ${h}`); else if (kind === 'skill' && SKILLS[i][3] && s.back !== run.focused) PP.put(run, s, { key: 'skill ' + i, name: SKILLS[i][0], note: 'skill', thing: ['', '', '', '', '', 'pouch', 'boots', '', '', '', 'bandages', '', 'gears', '', 'lockpicks', 'spring'][i] }); return true; }
     if (b === 'Y') { PP.more(run, s, 'Levelling by itself', SCHEMES.map((n, k) => [n, k === s.scheme ? 'chosen' : '', () => { s.scheme = k; run.tell(k ? 'Points of later levels go by the scheme ' + n : 'You spend your points yourself'); }])); run.focus('more ' + s.scheme, true); return true; }
     const n = PP.pages.length; if (b === 'LB' || b === 'RB') { keep(run, s, () => run.turn((1 + (b === 'RB' ? 1 : n - 1)) % n)); return true; } if (b === 'B' || b === 'View') { keep(run, s, () => run.leave()); return true; } return false;
   }

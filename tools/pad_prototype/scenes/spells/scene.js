@@ -33,7 +33,7 @@ PP.page({
   steps: [[500, 'down'], [1000, 'down'], [1700, 'up'], [2600, 'left'], [3000, 'down'], [3300, 'down'], [3700, 'RT'], [4300, 'LT'], [4800, 'right'], [5200, 'down'], [5600, 'down'], [5900, 'down'], [6200, 'down'], [6500, 'down'], [6800, 'down'], [7100, 'down'], [7600, 'A'], [8300, 'up'], [8600, 'up'], [8900, 'Y'], [9700, 'right'], [10500, 'A'], [12200, 'A']],
   begin: () => ({ book: '1', part: 0, by: 1, college: 4, kept: [{ run: 1, n: ID(4, 0) }, { run: 2, n: ID(3, 1) }] }),
   draw(ui, s) {
-    const V = ui.style.book; if (s.book !== V) { s.book = V; s.part = 0; } const L = ui.run.layers[0], q0 = what(L.focus); if (V === '1' && q0 && q0.kind === 'college') s.college = q0.n; if (V === '1' && q0 && q0.kind === 'spell') s.college = Math.floor(q0.n / 5);
+    const V = ui.style.book; if (s.book !== V) { s.book = V; s.part = 0; s.foci = null; } const L = ui.run.layers[0], q0 = what(L.focus); if (V === '1' && q0 && q0.kind === 'college') s.college = q0.n; if (V === '1' && q0 && q0.kind === 'spell') s.college = Math.floor(q0.n / 5);
     ui.layer('page', () => {
       const run = ui.run, q = what(ui.level.focus), G = V === '1' ? T.today : T.known; ui.page(); ui.tabs('spells');
       const row = (n, more = {}) => { const k = spell(n), up = s.kept.some(r => r.n === n); return spellRow(ui, n, k.name, k.known ? [up && 'kept up', `${k.cost} fatigue`].filter(Boolean).join(' \u00b7 ') : 'not learned', { off: !k.known, sign: k.sign, rank: k.r, ...more }); };
@@ -41,7 +41,7 @@ PP.page({
         ui.list('college', G.college.x, G.top, G.college.w - 20, M.bottom - G.top, C.map((c, i) => ({ id: i, label: '', marked: i === s.college, draw: b => { ui.image('signs/' + c.id, b.x + 10, b.y + 8, 44, 44, { alpha: c.known ? 1 : .45 }); const r = c.known ? `${c.known} of 5` : ''; ui.whole(c.name, b.x + 64, b.y + b.h / 2, b.w - 90 - ui.wide(r, 24, b.heavy), { role: b.role === 'onFocus' ? b.role : c.known ? 'text' : 'off', heavy: b.heavy }); ui.text(r, b.x + b.w - 14, b.y + b.h / 2, { role: b.role === 'onFocus' ? b.role : 'quiet', align: 'right' }); } })));
         ui.list('spell', G.x, G.top, G.w, 332, Array.from({ length: 5 }, (_, r) => row(ID(s.college, r), { marked: false }))); held(ui, s, G.x, G.held, G.w);
       } else {
-        ui.parts(PARTS(s), s.part, i => { if (i !== s.part) turn(run, s, i, i > s.part ? 1 : -1); });
+        ui.parts(PARTS(s), s.part, i => { if (i !== s.part) PP.part(run, s, i, i > s.part ? 1 : -1); });
         ui.slide('part', s.by, () => { if (s.part === 0) ui.list('spell', G.x, M.top, G.w, G.list, KNOWN.map(n => row(n))); else if (s.part === 1) held(ui, s, G.x, M.top, G.w, G.list);
           else ui.list('college', G.x, M.top, G.w, G.list, C.map((c, i) => ({ id: i, label: '', draw: b => { const m = b.y + b.h / 2; ui.image('signs/' + c.id, b.x + 12, b.y + 8, 44, 44, { alpha: c.known ? 1 : .45 }); ui.whole(c.name, b.x + 72, m, 300, { role: b.role === 'onFocus' ? b.role : c.known ? 'text' : 'off', heavy: b.heavy }); ui.steps(b.x + 390, m, 250, 5, c.known, 0, { bed: b.role === 'onFocus' }); ui.whole(`${c.known} of 5`, b.x + b.w - 16, m, 120, { align: 'right', role: b.role === 'onFocus' ? b.role : 'quiet', heavy: b.heavy }); } }))); });
       }
@@ -56,20 +56,21 @@ PP.page({
     if (run.layers.length > 1) return PP.next(places, from, dir, again);
     // The last row of the long list leads down to what is kept up, also when it was scrolled there.
     if (run.state.book === '2') { const own = places.filter(p => p.list && p.list === from.list && p.list !== 'kept'), low = places.filter(p => p.id.startsWith('kept ')); return dir === 'down' && from === own[own.length - 1] && low.length ? again ? null : low[0] : PP.next(places, from, dir, again); }
+    // Above the first spell and under the last one of the staff there is nothing more; the lists do not go round.
     const college = p => p.id.startsWith('college '), find = id => places.find(p => p.id === id) || null;
-    if (college(from)) return dir === 'right' ? find('spell ' + ID(run.state.college, 0)) : dir === 'left' ? null : PP.next(places.filter(college), from, dir, again); return dir === 'left' ? find('college ' + run.state.college) || PP.next(places.filter(p => !college(p)), from, dir, again) : PP.next(places.filter(p => !college(p) || dir === 'right'), from, dir, again);
+    if (college(from)) return dir === 'right' ? find('spell ' + ID(run.state.college, 0)) : dir === 'left' ? null : PP.next(places.filter(college), from, dir, again); if (dir === 'up' && from.id === 'spell ' + ID(run.state.college, 0) || dir === 'down' && from.id === 'held ' + (HELD.spells.length - 1)) return null; return dir === 'left' ? find('college ' + run.state.college) || PP.next(places.filter(p => !college(p)), from, dir, again) : PP.next(places.filter(p => !college(p) || dir === 'right'), from, dir, again);
   },
+  release: PP.putLeft,
   press(run, b, s) {
     if (PP.putting(run, b, s)) return true; if (run.layers.length > 1) return false; const q = what(run.focused), k = q && (q.kind === 'spell' ? spell(q.n) : q.kind === 'held' ? spell(HELD.spells[q.n][0]) : null);
-    if (s.book === '2' && (b === 'LT' || b === 'RT')) { const n = 3, by = b === 'RT' ? 1 : -1; turn(run, s, (s.part + by + n) % n, by); return true; }
-    if (b === 'Y') { if (k && (q.kind === 'held' || k.known)) PP.put(run, s, { name: k.name, note: q.kind === 'held' ? HELD.name : `${k.cost} fatigue`, sign: k.sign }); return true; } if (b !== 'A') return false; if (!q) return true;
+    if (s.book === '2' && (b === 'LT' || b === 'RT')) { const n = 3, by = b === 'RT' ? 1 : -1; PP.part(run, s, (s.part + by + n) % n, by); return true; }
+    if (b === 'Y') { if (k && (q.kind === 'held' || k.known)) PP.put(run, s, { key: `${q.kind} ${k.n}`, name: k.name, note: q.kind === 'held' ? HELD.name : `${k.cost} fatigue`, sign: k.sign }); return true; } if (b !== 'A') return false; if (!q) return true;
     if (q.kind === 'college') { if (s.book === '1') run.focus('spell ' + ID(q.n, 0)); else if (!run.go('character', { college: q.n })) run.tell('To the page Character, ' + C[q.n].name); }
     else if (q.kind === 'kept') { const r = s.kept.find(r => r.run === q.n); s.kept = s.kept.filter(o => o !== r); run.changed('kept'); run.tell(`${spell(r.n).name} ends`); }
     else if (q.kind === 'held' && !HELD.spells[q.n][1]) run.tell(`${k.name} acts by itself as long as you hold the staff`); else if (q.kind === 'spell' && !k.known) run.tell('You have not learned it');
     else if (k.keep && s.kept.length >= T.open) run.tell('You can keep up no more spells'); else run.leave({ say: `${k.name}: whom do you point at?` }); return true;
   }
 });
-const turn = (run, s, to, by) => { s.part = to; s.by = by; run.changed('part'); };
 const spellRow = (ui, id, name, right, { off = false, sign, rank, ...more } = {}) => ({ id, label: '', off, ...more, draw: b => { const m = b.y + b.h / 2; icon(ui, sign, rank, b.x + 10, b.y + 8, 44, off); const r = Math.min(ui.wide(right), b.w * .48); ui.whole(name, b.x + 66, m, b.w - 66 - r - 34, { role: b.role, heavy: b.heavy }); ui.whole(right, b.x + b.w - 14, m, r + 2, { role: b.role === 'onFocus' ? b.role : off ? 'off' : 'quiet', align: 'right' }); } });
 // The sign of the college with one to five strokes for the rank, as the pictures of the original have them.
 const icon = (ui, sign, rank, x, y, d, off) => { ui.image(sign, x, y, d, d, { alpha: off ? .4 : 1 }); ui.paint(c => { const g = d / 44; c.globalAlpha *= off ? .5 : 1; for (let i = 0; i <= rank; i++) { c.fillStyle = ui.role('ground'); c.fillRect(x + d - 4 * g, y + d - (7 + i * 8) * g, 12 * g, 6 * g); c.fillStyle = ui.role('text'); c.fillRect(x + d - 3 * g, y + d - (6 + i * 8) * g, 10 * g, 3.5 * g); } }); };
