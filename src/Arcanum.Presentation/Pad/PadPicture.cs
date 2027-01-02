@@ -33,6 +33,10 @@ public sealed record PadMark(PadMarkKind Kind, PadBox Box, PadColour Colour, dou
     public bool Bare { get; init; }
     /// <summary>A text between the usual and the heavy weight.</summary>
     public bool Firm { get; init; }
+    /// <summary>A text in the letters that stand for an attribute (<see cref="PadRowSign"/>).</summary>
+    public bool Lettered { get; init; }
+    /// <summary>How far a part is turned around the middle of its lower edge, in degrees.</summary>
+    public double Turn { get; init; }
     /// <summary>It goes away little by little: the canvas draws it with the strength it is told.</summary>
     public bool Fades { get; init; }
     /// <summary>How strongly it is drawn, 0 to 1 (<see cref="PadElement.Strength"/>).</summary>
@@ -66,10 +70,11 @@ public static class PadPicture
     public static readonly PadColour Page = new(0x26, 0x26, 0x26), Plate = new(0x20, 0x20, 0x20), Border = new(0x6a, 0x6a, 0x6a), Light = new(0xf2, 0xf2, 0xf2), Dark = new(0x11, 0x11, 0x11),
         White = new(255, 255, 255), Faint = new(255, 255, 255, 70), Dimmed = new(255, 255, 255, 96), Paled = new(255, 255, 255, 115), Ground = new(0x1b, 0x1b, 0x1b), Line = new(0x44, 0x44, 0x44),
         Dim = new(0xc4, 0xc4, 0xc4), Off = new(0xa6, 0xa6, 0xa6), OffDark = new(0x50, 0x50, 0x50), Shade = new(0, 0, 0, 115), Veil = new(0, 0, 0, 158), Lit = new(0xf2, 0xf2, 0xf2, 70),
-        Blue = new(0x9c, 0xc4, 0xff), Green = new(0x8c, 0xd9, 0x9a), Red = new(0xff, 0xa5, 0x9c);
+        Blue = new(0x9c, 0xc4, 0xff), Green = new(0x8c, 0xd9, 0x9a), Red = new(0xff, 0xa5, 0x9c),
+        Taken = new(0xff, 0x8f, 0x45);
 
     private const double FocusGap = 4, FocusLine = 4, PromptText = 22, SignHeight = 40, PromptGap = 12, PictureWidth = 88, NoticeWidth = 800, RingLine = 5, GroundLine = 3, ThingText = 22;
-    internal const double Margin = 4, DetailGap = 14;
+    internal const double Margin = 4, DetailGap = 14, ThenGap = 26;
     /// <summary>The free space around what stands on a slot, how far the sign on its corner stands out of it, and where its texts begin.</summary>
     internal const double SlotSide = 6, SignOut = 4, SlotText = SlotSide + PictureWidth + 8;
     private const string Cut = "…";
@@ -107,8 +112,9 @@ public static class PadPicture
             var elements = stack.Elements(page);
             var focus = stack.FocusOn(page);
             // The focus is drawn last, so its frame lies over the neighbours.
-            foreach (var element in elements) if (element.Id != focus && !element.Hidden) Element(marks, element, false, false, Plated(page.Layer.CoversWorld, elements, element), family, measure, dress, Free(element));
+            foreach (var element in elements) if (element.Id != focus && !element.Hidden && (focus is null || element.On != focus)) Element(marks, element, false, false, Plated(page.Layer.CoversWorld, elements, element), family, measure, dress, Free(element));
             if (elements.FirstOrDefault(element => element.Id == focus) is { Hidden: false } held) Element(marks, held, true, ReferenceEquals(page, stack.Top), true, family, measure, dress, Free(held));
+            if (focus is not null) foreach (var element in elements.Where(element => element.On == focus && !element.Hidden)) Element(marks, ReferenceEquals(page, stack.Top) ? PadRowSign.InFocus(element, dress) : element, false, false, false, family, measure, dress, false);
             bool Free(PadElement element) => dress is not null && !page.Layer.CoversWorld && OnOwnPlate(elements, element);
         }
         var top = Of(kit, stack.Top.Layer.Id);
@@ -170,6 +176,11 @@ public static class PadPicture
             marks.Add(new(PadMarkKind.Fill, box, Dark));
             if (element.Part > 0) marks.Add(new(PadMarkKind.Fill, box with { Width = box.Width * element.Part }, element.Colour));
             marks.Add(new(PadMarkKind.Frame, box, Border, 1));
+            return;
+        }
+        if (element.Kind == PadElementKind.Art)
+        {
+            if (element.Picture is { Length: > 0 } art) marks.Add(new(PadMarkKind.Picture, box, White, Text: art));
             return;
         }
         if (element.Kind == PadElementKind.Block)
@@ -241,7 +252,9 @@ public static class PadPicture
         if (element.Kind == PadElementKind.Thing) { Thing(marks, element, focus, on, measure, kit); return; }
         // The frame of the focus lies on a dark ground of its own, so it stands out from a light world as well.
         const double outside = FocusGap + FocusLine;
+        var first = marks.Count;
         var dressed = PadDress.Plate(marks, kit, element, focus, on, plated, free, out var bare);
+        if (element.Turn != 0) for (var i = first; i < marks.Count; i++) marks[i] = marks[i] with { Turn = element.Turn };
         if (bare) return;
         if (!dressed) kit = null;
         if (on && !dressed) marks.Add(new(PadMarkKind.Fill, Around(box, outside + 2), Plate));
@@ -256,7 +269,7 @@ public static class PadPicture
         if (element.Tail is { } tail) marks.Add(new(PadMarkKind.Tail, new(tail - 22, box.Bottom - 2, 44, Tail), Plate));
         if (on && !dressed) marks.Add(new(PadMarkKind.Frame, Around(box, outside), element.Grey ? Off : Light, FocusLine));
         if (!HasText(element) && !HasSign(element) && element.Picture is null) return;
-        var (ink, second) = kit is not null ? PadDress.Inks(kit, element, on) : on ? (Dark, Dark) : element.Grey ? (Off, Off) : (element.Ink ?? Light, element.Ink ?? Dim);
+        var (ink, second) = kit is not null ? PadDress.Inks(kit, element, on) : on ? (Dark, Dark) : element.Grey ? (Off, Off) : (element.Ink ?? Light, element.ValueInk ?? element.Ink ?? Dim);
         var edge = on && !element.Grey ? kit?.Edge : null;
         var (left, right) = Room(element, plated, family, measure);
         if (element.SignOnPicture) SlotHead(marks, element, on, ink, family, measure, kit);
@@ -268,21 +281,30 @@ public static class PadPicture
             marks.Add(PadDress.Sign(marks, kit, sign, element.Grey));
         }
         if (element.Head != PadHead.None) Head(marks, element, ink, kit);
-        if (element is { Square: true, Picture.Length: > 0 })
+        if (PadRowSign.Draw(marks, kit, element, on, ink)) { }
+        else if (element is { Square: true, Picture.Length: > 0 })
         {
             var (gap, side) = Seat(box.Height);
             marks.Add(new(PadMarkKind.Picture, new(box.X + gap, box.Y + gap, side, side), element.Grey ? Paled : White, Text: element.Picture) { Row = box, Lit = on });
         }
         else if (!element.SignOnPicture && element.Picture is { Length: > 0 } picture) marks.Add(new(PadMarkKind.Picture, new(left - PictureWidth - 14, box.Y + Margin, PictureWidth, box.Height - 2 * Margin), White, Text: picture));
-        var (size, heavy) = (element.TextSize, on || element.Heavy);
+        var (size, heavy, across) = (element.TextSize, on || element.Heavy, box.CentreY - element.Lift);
+        var valued = heavy || element.ValueInk is not null;
         var pitch = size * LinePitch;
+        if (element.Then is { Length: > 0 } then)
+        {
+            var wide = measure(then, size, true);
+            marks.Add(new(PadMarkKind.Text, new(right - wide, across - size / 2, wide, size), on ? second : kit?.Of(Taken) ?? Taken, size, then, true) { Edge = edge });
+            marks.Add(new(PadMarkKind.Tail, new(right - wide - ThenGap + 7, across - 6, 12, 12), on ? second : kit?.Of(Taken) ?? Taken) { Turned = true });
+            right -= wide + ThenGap;
+        }
         var most = Math.Max(1, (int)((box.Height - 2 * Margin + pitch - size) / pitch));
         IReadOnlyList<string> below = element.DetailBelow ? Lines(element.Detail, right - left, size, heavy, most, measure) : [];
         if (element.Detail.Length > 0 && !element.DetailBelow)
         {
-            var detail = Short(element.Detail, right - left, size, heavy, measure);
-            var width = measure(detail, size, heavy);
-            marks.Add(new(PadMarkKind.Text, new(right - width, box.CentreY - size / 2, width, size), second, size, detail, heavy) { Edge = edge, Firm = element.Firm });
+            var detail = Short(element.Detail, right - left, size, valued, measure);
+            var width = measure(detail, size, valued);
+            marks.Add(new(PadMarkKind.Text, new(right - width, across - size / 2, width, size), second, size, detail, valued) { Edge = edge, Firm = element.Firm });
             right -= width + DetailGap;
         }
         if (element.Text.Length == 0 && below.Count == 0 || right <= left) return;
@@ -291,7 +313,7 @@ public static class PadPicture
         var lines = element.Text.Length == 0 ? [] : note > 0 ? [.. Lines(element.Text[..note], right - left, size, heavy, most - 1, measure), .. Lines(element.Text[(note + 1)..], right - left, size, heavy, 1, measure)]
             : Lines(element.Text, right - left, size, heavy, Math.Max(1, most - below.Count), measure);
         // Text to read starts at the top; everything else stands in the middle of its box.
-        var y = element.Kind == PadElementKind.Reading ? box.Y + (plated ? Padding / 2 : 0) : box.CentreY - ((lines.Count + below.Count - 1) * pitch + size) / 2;
+        var y = element.Kind == PadElementKind.Reading ? box.Y + (plated ? Padding / 2 : 0) : across - ((lines.Count + below.Count - 1) * pitch + size) / 2;
         foreach (var line in lines)
         {
             var width = measure(line, size, heavy);
@@ -302,8 +324,8 @@ public static class PadPicture
         }
         foreach (var line in below)
         {
-            var width = measure(line, size, heavy);
-            marks.Add(new(PadMarkKind.Text, new(right - width, y, width, size), second, size, line, heavy) { Edge = edge, Firm = element.Firm });
+            var width = measure(line, size, valued);
+            marks.Add(new(PadMarkKind.Text, new(element.Centred ? (left + right - width) / 2 : right - width, y, width, size), second, size, line, valued) { Edge = edge, Firm = element.Firm });
             y += pitch;
         }
 
@@ -344,7 +366,7 @@ public static class PadPicture
         if (on) marks.Add(new(PadMarkKind.Fill, Around(place, -6), ink));
     }
 
-    private static double Side(PadElement element, bool plated) => plated || element.Kind == PadElementKind.Panel ? Padding : 0;
+    private static double Side(PadElement element, bool plated) => element.Inset is { } own ? own : plated || element.Kind == PadElementKind.Panel ? Padding : 0;
 
     private static string Label(PadElement element, GlyphFamily family) => PromptStrip.PadInputLabel(family, new(element.Id, PromptContext.Modal, string.Empty, element.Button, element.Trigger));
 
@@ -352,6 +374,7 @@ public static class PadPicture
     internal static (double Left, double Right) Room(PadElement element, bool plated, GlyphFamily family, PadMeasure measure)
     {
         if (element.SignOnPicture) return (element.Box.X + SlotText, element.Box.Right - SlotSide);
+        if (PadRowSign.Width(element) is { } sign) return (element.Box.X + sign, element.Box.Right - Side(element, plated));
         if (element is { Square: true, Picture: not null }) { var (gap, size) = Seat(element.Box.Height); return (element.Box.X + gap + size + SeatName, element.Box.Right - Side(element, plated)); }
         if (element.Head != PadHead.None) return (element.Box.X + (element.Head is PadHead.Open or PadHead.Folded ? FoldText : TickText), element.Box.Right - Side(element, plated));
         var side = Side(element, plated);
@@ -365,7 +388,8 @@ public static class PadPicture
     internal static bool Fits(PadElement element, bool plated, GlyphFamily family, PadMeasure measure)
     {
         var ((left, right), size, heavy) = (Room(element, plated, family, measure), element.TextSize, element.Heavy || element.Kind == PadElementKind.Entry);
-        var detail = element.Detail.Length == 0 ? 0 : measure(element.Detail, size, heavy);
+        var detail = element.Detail.Length == 0 ? 0 : measure(element.Detail, size, heavy || element.ValueInk is not null);
+        if (element.Then is { Length: > 0 } then) detail += ThenGap + measure(then, size, true);
         if (detail > right - left || size > element.Box.Height) return false;
         if (element.Text.Length == 0) return true;
         var room = right - left - (detail > 0 ? detail + DetailGap : 0);

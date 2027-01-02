@@ -79,7 +79,7 @@ internal sealed class PadGrowth
     {
         var land = elements.FirstOrDefault(element => element.Kind == PadElementKind.Land);
         // What lies on a map or on the ground keeps its place.
-        bool Fixed(PadElement element) => element.Kind is PadElementKind.Ring or PadElementKind.Ground or PadElementKind.Line or PadElementKind.Spot or PadElementKind.Cursor or PadElementKind.Land
+        bool Fixed(PadElement element) => element.Settled || element.Kind is PadElementKind.Ring or PadElementKind.Ground or PadElementKind.Line or PadElementKind.Spot or PadElementKind.Cursor or PadElementKind.Land
             || land is not null && PadPlate.Meet(land.Box, element.Box);
         var rest = Strips(elements.Where(element => !Fixed(element)));
         var plate = rest.FirstOrDefault(panel => IsPlate(panel) && rest.All(element => element.Hidden || ReferenceEquals(element, panel) || PadPicture.Holds(panel.Box, element.Box)));

@@ -8,7 +8,7 @@ internal static class PadDress
     private static readonly PadColour White = PadPicture.White;
 
     /// <summary>The roles whose element only adorns: without a part nothing stands there.</summary>
-    private static bool Adorns(string? role) => role is "divider" or "rule" or "strip" or "lamp.rod" || role?.StartsWith("lamp.", StringComparison.Ordinal) == true && (role.EndsWith(".light", StringComparison.Ordinal)
+    private static bool Adorns(string? role) => role is "divider" or "rule" or "strip" or "lamp.rod" or "portrait" || PadRowSign.Adorns(role) || role?.StartsWith("lamp.", StringComparison.Ordinal) == true && (role.EndsWith(".light", StringComparison.Ordinal)
         || role is "lamp.large.rod" or "lamp.large.start" or "lamp.large.end" or "lamp.large.joint" or "lamp.large.cross");
 
     /// <summary>Lays the parts of a kind and state over a box.</summary>
@@ -79,7 +79,7 @@ internal static class PadDress
         if (element.Role is { } role)
         {
             // A heading has no parts at all, only an ink.
-            if (kit.Names(role)) { if (!Lay(marks, kit, role, (on ? ".focus" : "") + grey, box)) { bare = Adorns(role); return false; } }
+            if (kit.Names(role)) { if (!Lay(marks, kit, role, (on ? ".focus" : focus ? ".held" : "") + grey, box)) { bare = Adorns(role); return false; } }
             else if (element.Kind == PadElementKind.Panel || plated) { bare = Adorns(role); return false; }
             bare = element.Kind == PadElementKind.Panel;
             return true;
@@ -98,13 +98,17 @@ internal static class PadDress
     public static (PadColour Ink, PadColour Second) Inks(PadKit kit, PadElement element, bool on)
     {
         var (grey, own) = (element.Grey, element.Ink is { } chosen ? kit.Of(chosen) : (PadColour?)null);
-        if (element.Role is { } role) { var told = kit.Ink(role + (on ? ".focus" : "") + (grey ? ".grey" : "")); return (told, told); }
+        if (element.Role is { } role) { var told = kit.Ink(role + (on ? ".focus" : "") + (grey ? ".grey" : "")); return (told, on || grey || element.ValueInk is not { } worth ? told : Of(kit, worth)); }
         if (element.Strip is not null && !grey) { var name = kit.Ink(element.Marked ? "tab.marked" : "tab"); return (name, name); }
         if (on) { var held = kit.Ink(grey ? "focus.off" : "focus"); return (held, held); }
         if (grey) return (kit.Ink("off"), kit.Ink("off"));
+        if (element.ValueInk is { } value) return (own ?? kit.Ink("text"), Of(kit, value));
         var ink = element.Kind == PadElementKind.Title && own is null ? kit.Ink("title") : element.Marked ? kit.Ink("marked") : own ?? kit.Ink("text");
         return (ink, own is null ? kit.Ink("dim") : ink);
     }
+
+    // The light of the page is the ink of its texts.
+    private static PadColour Of(PadKit kit, PadColour colour) => colour == PadPicture.Light ? kit.Ink("text") : kit.Of(colour);
 
     /// <summary>A thing in its cells or in its place on the body.</summary>
     public static bool Thing(List<PadMark> marks, PadKit? kit, PadElement element, bool focus, bool on) =>
