@@ -414,7 +414,7 @@ public sealed class PadKitTests
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Theme, string Part), HdPngImage> Pictures = new();
 
     // The contrast 99 of 100 pixels of the middle of the parts reach that lie over each other for a kind, over a white world and over a black one.
-    private static double Contrast(PadKit kit, string kind, string state, PadColour ink, string? under = null)
+    private static double Contrast(PadKit kit, string kind, string state, PadColour ink, string? under = null, PadColour? over = null)
     {
         var laid = (under is null || under == kind ? [] : kit.For(under)!).Concat(kit.For(kind, state)!).Select(one => one.Part).Select(part =>
         {
@@ -437,6 +437,8 @@ public sealed class PadKitTests
                     var alpha = image.Rgba[at + 3] / 255d;
                     for (var i = 0; i < 3; i++) ground[i] = image.Rgba[at + i] / 255d * alpha + ground[i] * (1 - alpha);
                 }
+                // What code lays over the parts.
+                if (over is { } veil) ground = [.. new[] { veil.R, veil.G, veil.B }.Zip(ground, (own, below) => own / 255d * (veil.A / 255d) + below * (1 - veil.A / 255d))];
                 var light = Light(ground[0], ground[1], ground[2]);
                 found.Add((Math.Max(own, light) + .05) / (Math.Min(own, light) + .05));
             }
@@ -529,6 +531,7 @@ public sealed class PadKitTests
                 ("panel", "", [kit.Ink("line"), light, taken, kit.Ink("letters"), kit.Ink("dim")]),
             })
                 foreach (var ink in inks) Assert.IsGreaterThanOrEqualTo(4.5, Contrast(kit, kind, state, ink, "page"), $"{theme}: {ink} on {kind}{state}");
+            foreach (var ink in new[] { light, taken, kit.Ink("line.lit") }) Assert.IsGreaterThanOrEqualTo(4.5, Contrast(kit, "page", "", ink, over: PadCharacterLook.Lit), $"{theme}: {ink} on a line that is lit");
             Assert.IsGreaterThanOrEqualTo(4.5, Contrast(kit, "line", ".focus", kit.Ink("line.focus"), "page"), $"{theme}: a small line in focus");
             Assert.IsGreaterThanOrEqualTo(3, Contrast(kit, "row", "", kit.Ink("off"), "page"), $"{theme}: a resistance of nothing");
         }

@@ -86,7 +86,7 @@ public sealed class PadCharacterPageTests
         public PadElement The(string id) => Stack.Top.Elements().Single(element => element.Id == id);
         /// <summary>What was given to a line and is not kept, as the line says it.</summary>
         public string Bought(string id) => Stack.Top.Elements().SingleOrDefault(element => element.Id == id + " bought")?.Text ?? "";
-        public string Facts => string.Join(" | ", Stack.Top.Elements().Where(element => element.Id == "facts" || element.Id.StartsWith("fact ", StringComparison.Ordinal)).Select(element => element.Detail.Length == 0 ? element.Text : $"{element.Text} {element.Detail}")).Replace("\n", " | ", StringComparison.Ordinal);
+        public string Facts => string.Join(" | ", Stack.Top.Elements().Where(element => element.Id == "facts" || element.Role != "rule" && element.Id.StartsWith("fact ", StringComparison.Ordinal)).Select(element => element.Detail.Length == 0 ? element.Text : $"{element.Text} {element.Detail}")).Replace("\n", " | ", StringComparison.Ordinal);
         public int Points => Sheet.Session.QueryHeroExperience()!.UnspentPoints;
     }
 

@@ -20,10 +20,13 @@ internal sealed class PadCharacterLook(IPadCharacterPort game, PadCharacterSheet
     private static readonly string[] TwoLetters = ["ST", "C\u014a", "DX", "BE", "I\u014a", "WP", "PE", "CH"];
     private static readonly string[] SkillSigns = ["bow", "dodge", "melee", "throwing", "backstab", "pickpocket", "prowling", "spottraps", "gambling", "haggling", "healing", "persuasion", "repair", "firearms", "picklocks", "disarmtraps"], GroupSigns = ["fight", "thief", "social", "tech"];
 
-    // The free space beside the words of a small line.
-    private const double Edge = 8;
-
     private readonly double _text = game.Look.Text;
+
+    // The free space beside the words of a small line: its numbers end under those of the plates. A larger text needs all of the line.
+    private double Edge => _text > 1 ? 2 : PadPicture.Padding;
+
+    /// <summary>What lies under a line that the attribute in focus moves: a grey that is lighter than the page and takes the light grain out of it, so that the orange on it can be read.</summary>
+    internal static readonly PadColour Lit = new(0x48, 0x48, 0x48, 111);
 
     /// <summary>The line the panel tells of: the one in focus, else the first one of the part.</summary>
     public PadSheetLine? Shown(int part) => LinesOf(part).FirstOrDefault(line => line.Id == held) ?? LinesOf(part).FirstOrDefault();
@@ -50,7 +53,7 @@ internal sealed class PadCharacterLook(IPadCharacterPort game, PadCharacterSheet
         var (free, spent) = (sheet.View.UnspentPoints, sheet.Spent);
         yield return new("points field", PadElementKind.Panel, new(Left, Top, LeftWidth, PointsHeight)) { Settled = true };
         var words = game.Person is not null ? $"{game.Texts.Line(0)}: {free}" : free == 0 ? "No points to spend" : $"{free} point{(free == 1 ? "" : "s")} to spend";
-        yield return new("points", PadElementKind.Label, new(Left + LampSide, Top + 6, LeftWidth - 2 * LampSide, 44), words, Text) { Settled = true, Strong = true, Detail = spent > 0 ? $"{spent} not kept" : string.Empty, ValueInk = PadPicture.Taken };
+        yield return new("points", PadElementKind.Label, new(Left + LampSide, game.Person is null ? Top + 6 : Top + (PointsHeight - 44) / 2, LeftWidth - 2 * LampSide, 44), words, Text) { Settled = true, Strong = true, Detail = spent > 0 ? $"{spent} not kept" : string.Empty, ValueInk = PadPicture.Taken };
         if (game.Person is not null) yield break;
         var (left, plan, more) = Lamps(free, spent);
         for (var i = 0; i < left + plan; i++)
@@ -122,12 +125,16 @@ internal sealed class PadCharacterLook(IPadCharacterPort game, PadCharacterSheet
             foreach (var element in Row(lines[$"stat {i + 2}"], box, PadRowSign.Letters(TwoLetters[i]), "attributes")) yield return element;
         }
         var y = Top + 3 * pitch + high + gap;
+        yield return new("life rule", PadElementKind.Label, new(Middle, y - gap / 2 - 3, MiddleWidth, 6)) { Settled = true, Role = "rule" };
         for (var i = 0; i < 2; i++)
         {
             var (line, then) = (lines[$"stat {i}"], stat is null ? null : PadAttributeWords.Then(sheet, stat, $"stat {i}"));
             var box = new PadBox(X(i), y, Line, life);
-            foreach (var element in Row(line, box, PadRowSign.Kit(i == 0 ? "heart" : "cross"), "life", 8, then)) yield return element;
-            yield return new($"stat {i} bar", PadElementKind.Gauge, new(box.X + 74, box.Bottom - 20, Line - 74 - 18, 9))
+            PadElement[] parts = [.. Row(line, box, PadRowSign.Kit(i == 0 ? "heart" : "cross"), "life", larger ? 9 : 8, then)];
+            foreach (var element in parts) yield return element;
+            // The bar begins under the name.
+            var sign = PadRowSign.Width(parts[0]) ?? 0;
+            yield return new($"stat {i} bar", PadElementKind.Gauge, new(box.X + sign, box.Bottom - (larger ? 15 : 20), Line - sign - PadPicture.Padding, 9))
                 { Settled = true, On = line.Id, Part = line.Filled.Most <= 0 ? 0 : Math.Clamp((double)line.Filled.Now / line.Filled.Most, 0, 1), Colour = i == 0 ? PadHud.Health : PadHud.Fatigue };
         }
         y += life + gap;
@@ -137,10 +144,16 @@ internal sealed class PadCharacterLook(IPadCharacterPort game, PadCharacterSheet
         {
             var (line, box) = (lines[$"derived {i}"], new PadBox(X(i / 4), y + i % 4 * row, Line, row));
             var (lit, then) = (stat is not null && PadAttributeWords.Follows(sheet, stat, line.Id), stat is null ? null : PadAttributeWords.Then(sheet, stat, line.Id));
-            if (lit) yield return new(line.Id + " light", PadElementKind.Block, box with { Y = box.Y + 2, Height = row - 4 }) { Settled = true, Colour = PadPicture.Light with { A = 33 } };
-            // Where both values have no room beside the name only the new one stands there, in its own colour.
-            var both = then is null || game.Measure(line.Name, Text, true) + game.Measure(line.Value, Text, true) + game.Measure(then, Text, true) + PadPicture.DetailGap + PadPicture.ThenGap + 2 * Edge <= Line;
-            yield return new(line.Id, PadElementKind.Entry, box, line.Name, Text, "derived") { Settled = true, Role = lit ? "line.lit" : "line", Detail = both ? line.Value : then!, ValueInk = both ? PadPicture.Light : PadPicture.Taken, Then = both ? then : null, Inset = both ? Edge : 2 };
+            if (lit) yield return new(line.Id + " light", PadElementKind.Block, larger ? new(box.X - 6, box.Y + 2, Line + 12, row - 4) : box with { Y = box.Y + 2, Height = row - 4 }) { Settled = true, Colour = Lit };
+            // Where both values have no room beside the name only the new one stands there behind its arrow, and where that has none either, in its colour alone.
+            double Wide(params double[] parts) => game.Measure(line.Name, Text, true) + parts.Sum() + 2 * Edge;
+            var (old, next) = (game.Measure(line.Value, Text, true) + PadPicture.DetailGap, then is null ? 0 : game.Measure(then, Text, true));
+            var (both, arrow) = (then is null || Wide(old, next, PadPicture.ThenGap) <= Line, then is not null && Wide(next, PadPicture.ThenGap) <= Line);
+            yield return new(line.Id, PadElementKind.Entry, box, line.Name, Text, "derived")
+            {
+                Settled = true, Strong = lit, Role = lit ? "line.lit" : "line", Inset = Edge,
+                Detail = both ? line.Value : arrow ? string.Empty : then!, ValueInk = both ? PadPicture.Light : PadPicture.Taken, Then = both || arrow ? then : null,
+            };
             if (i % 4 < 3) yield return new(line.Id + " rule", PadElementKind.Panel, new(box.X, box.Bottom - 3, Line, 6)) { Settled = true, Role = "rule" };
         }
         y += 4 * row + gap;
@@ -258,16 +271,18 @@ internal sealed class PadCharacterLook(IPadCharacterPort game, PadCharacterSheet
             yield return new("text", PadElementKind.Reading, new(x, y, width, high), line.Text, Reading);
             y += high + 10;
         }
-        IReadOnlyList<PadSheetNote> notes = [.. PadAttributeWords.Of(sheet, line, game.College), .. line.Facts];
+        var moves = PadAttributeWords.Of(sheet, line, game.College);
+        IReadOnlyList<PadSheetNote> notes = [.. moves, .. line.Facts];
         for (var i = 0; i < notes.Count; i++)
         {
             var note = notes[i];
-            // What begins with a strong line is a group of its own.
-            if (note.Strong && i > 0) y += Room;
+            // What begins with a strong line is a group of its own, and so is what a point does, after what the attribute moves.
+            if ((note.Strong || i == moves.Count) && i > 0) y += Room;
             if (note.Detail.Length > 0)
             {
                 yield return new($"fact {i}", PadElementKind.Label, new(x, y, width, 34), note.Text, Text) { Detail = note.Detail, Then = note.Then, Ink = PadPicture.Dim, ValueInk = PadPicture.Light };
-                y += 38;
+                yield return new($"fact {i} rule", PadElementKind.Label, new(x, y + 34, width, 6)) { Role = "rule" };
+                y += 44;
                 continue;
             }
             high = PadPicture.TextHeight(note.Text, width, Text, note.Strong, game.Measure) + Room;
