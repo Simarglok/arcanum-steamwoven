@@ -33,7 +33,7 @@ Scripts and pictures are the project's own work under its [MIT licence](../../LI
 | `skill.disarmtraps` | Disarm Traps: the open jaws of a trap | `skills.png`, row 4, place 3; the ring and the ground by rule |
 | `skill.firearms` | Firearms: a revolver | `skills.png`, row 4, place 4; the ring and the ground by rule |
 | `group.fight`, `group.thief`, `group.social`, `group.tech` | Crossed swords, a mask, a balloon of speech, a gear of nine teeth with a round hole | By rule; the tarnish of the ring from `brass.png` |
-| `dial` | The alignment: ring, strokes, two signs, plate, hub, window | By rule around one middle; the surface from `brass.png` and `face.png` |
+| `dial` | The alignment: ring, strokes, the letters E and G, the signs of evil and good, plate, hub, window | By rule around one middle, the signs after the outline of the original's; the letters in Libertinus Serif; the surface from `brass.png` and `face.png` |
 | `dial.needle` | Its needle, which turns around the middle of its lower edge | By rule |
 | `scale` | The aptitude: a ruler of card in a frame, with strokes and numbers | By rule, the numbers in Alegreya; the surface from `brass.png` and `face.png` |
 | `scale.pointer` | Its pointer | By rule; the tarnish from `brass.png` |

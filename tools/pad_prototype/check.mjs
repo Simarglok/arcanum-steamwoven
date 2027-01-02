@@ -660,7 +660,26 @@ async function leaves() {
   return `ink at least ${Math.min(...least).toFixed(2)} to 1 (${least.worst[1]}); seven kinds in their own build and letters; a page turns on and back, in Full, Calm and Off; a frame of it ${slow.map(q => q.map(n => n.toFixed(1)).join(' and ')).join('; ')} ms (the mean with its pixels, 95 of 100 to order)`;
 }
 
-// ---- the dial of the alignment: ring, strokes and needle have one middle on the page, and the needle stands right at both ends and in the middle; the pointer of the aptitude too; all sixteen skills have a sign of their own
+// ---- the dial of the alignment: ring, strokes and needle have one middle on the page, and the needle stands right at both ends and in the middle; the pointer of the aptitude too; all sixteen skills have a sign of their own; the letters E and G and the two signs can be read
+// The letters and signs of the dial as the page shows them, at both sizes of the screen and the three of the text: the contrast that half of the pixels of each reach against the face around it, and that the needle at -100, 0 and 100 covers none.
+async function face() {
+  const places = { E: [-43, -84, -17, -57], G: [18, -84, 46, -57], evil: [-86, -55, -64, -7], good: [64, -55, 86, -7] }, least = [Infinity];      // in units of the part, from its middle
+  for (const theme of ['wood', 'glass']) for (const [screen, size] of [['', [1920, 1080]], ['/800', [1280, 800]]]) for (const text of ['', '/125', '/150']) {
+    await hand('character', `${theme}.off.4.5.8.9.12${text}${screen}`); const r = await page.run(`(() => {
+      const PP = PadPrototype, U = PP.Ui.prototype, H = HeroSheet.hero, old = { dial: U.dial, alignment: H.alignment }, c = PP.canvas(${size}), g = c.getContext('2d', { willReadFrequently: true }), draw = CanvasRenderingContext2D.prototype.drawImage; let box, bare = true;
+      U.dial = function (x, y, d, ...o) { const m = this.c.getTransform(); if (!this.dry) box = [m.a * (x + d / 2) + m.e, m.d * (y + d / 2) + m.f, m.a * d / 300]; return old.dial.call(this, x, y, d, ...o); };
+      CanvasRenderingContext2D.prototype.drawImage = function (i) { if (bare && i.src && /dial\\.needle/.test(i.src)) return; return draw.apply(this, arguments); };
+      const part = ([a, b, e, f]) => { const x = Math.round(box[0] + a * box[2]), y = Math.round(box[1] + b * box[2]), D = g.getImageData(x, y, Math.round(box[0] + e * box[2]) - x, Math.round(box[1] + f * box[2]) - y).data, L = []; for (let i = 0; i < D.length; i += 4) L.push([.2126, .7152, .0722].reduce((s, w, j) => { const v = D[i + j] / 255; return s + w * (v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); }, 0)); return L; };
+      const shot = v => { H.alignment = v; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); proto.run.paint(c, proto.now, proto.st); return Object.fromEntries(Object.entries(${JSON.stringify(places)}).map(([n, q]) => [n, part(q)])); }, ratio = (a, b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05), out = {};
+      try {
+        const plain = shot(0); for (const n in plain) { const L = [...plain[n]].sort((a, b) => a - b), ground = '${theme}' === 'wood' ? L[L.length * .85 | 0] : L[L.length * .15 | 0], most = Math.max(...L.map(v => ratio(v, ground))), ink = L.map(v => ratio(v, ground)).filter(v => v > Math.sqrt(most)).sort((a, b) => a - b); out[n] = [ink[ink.length >> 1], ink.length / L.length, 1]; }
+        bare = false; for (const v of [-100, 0, 100]) { const D = shot(v); for (const n in D) out[n][2] = Math.max(out[n][2], ...D[n].map((l, i) => ratio(l, plain[n][i]))); }
+        return out;
+      } finally { U.dial = old.dial; H.alignment = old.alignment; CanvasRenderingContext2D.prototype.drawImage = draw; } })()`);
+    for (const [name, [contrast, share, covered]] of Object.entries(r)) { const where = `${name} of the dial in ${theme}${text}${screen}`; if (contrast < least[0]) least.splice(0, 2, contrast, where);
+      if (!(contrast >= 4.5)) fault(`${where}: a contrast of ${contrast?.toFixed(2)}, 4.5 are asked`); if (!(share >= .15)) fault(`${where}: only ${(100 * share).toFixed(0)} of 100 pixels of its place are ink`); if (!(covered <= 1.5)) fault(`${where}: the needle changes it by ${covered.toFixed(2)} to 1`); } }
+  return `letters and signs at least ${least[0].toFixed(1)} to 1 (${least[1]})`;
+}
 async function dial() {
   const said = []; for (const theme of ['wood', 'glass']) { await hand('character', theme + '.off.4.5.8.9.12'); const r = await page.run(`(() => {
     const PP = PadPrototype, U = PP.Ui.prototype, H = HeroSheet.hero, old = { dial: U.dial, own: U.own, alignment: H.alignment, aptitude: H.aptitude }, c = PP.canvas(1920, 1080), g = c.getContext('2d', { willReadFrequently: true }), n = '${theme}.dial.needle', p = '${theme}.scale.pointer'; let box, scale, bare = false;
@@ -685,7 +704,7 @@ async function dial() {
     if (!(Math.max(...far) <= .5)) fault(`the middles of the dial in ${theme} lie apart: ring ${f(r.ring)}, strokes ${f(r.strokes)}, needle ${f(pivot)}, by its places ${f(r.needle.map(n => n[0]))}`); if (!(turn <= 1)) fault(`the needle in ${theme} leans wrong by ${turn.toFixed(2)} degrees`); if (!(shift <= 1)) fault(`the pointer in ${theme} stands wrong by ${f(r.pointer)}`);
     said.push(`${theme}: ring ${f(r.ring)}, strokes ${f(r.strokes)}, needle ${f(pivot)}; at -100, 0, 100 it lies ${f(r.needle.map(n => n[0]))} beside the middle and ${f(r.needle.map(n => n[1]))} degrees off, pointer ${f(r.pointer)}`); }
   const signs = await page.run(`(() => { const n = new Set(HeroSheet.skillSigns); return [HeroSheet.skills.length, n.size, [...n].filter(s => !PadPrototype.kit.parts[s.replace('kit/', '')])]; })()`); if (JSON.stringify(signs) !== '[16,16,[]]') fault('the signs of the skills: ' + JSON.stringify(signs));
-  return 'in pixels at 1920 x 1080, ' + said.join('; ');
+  return 'in pixels at 1920 x 1080, ' + said.join('; ') + '; ' + await face();
 }
 
 try {
