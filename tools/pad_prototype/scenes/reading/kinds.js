@@ -5,7 +5,7 @@ const PP = window.PadPrototype, M = PP.measures, K = window.PadReading = {};
 K.names = { book: 'A book', note: 'A note', newspaper: 'A newspaper', old: 'An old newspaper', telegram: 'A telegram', picture: 'A picture', plaque: 'A plaque', schematic: 'A schematic that is read' };
 // Where each kind lies. The name stands only where the original has one: on a book ours, on a newspaper and a telegram their own.
 const T = K.numbers = {
-  note: { x: 630, y: 42, w: 660, h: 846, side: 62, top: 62, foot: 62, size: 28 },
+  note: { x: 630, y: 42, w: 660, h: 846, side: 50, top: 48, foot: 48, size: 28 },
   newspaper: { x: 180, y: 42, w: 1548, h: 846, side: 50, head: [24, 94, 120], title: 48, words: 20, top: 150, foot: 118, gap: 40, size: 24, least: 11, headline: 46 },
   telegram: { x: 590, y: 42, w: 740, h: 846, side: 64, frame: [24, 20, 136, 128], mark: [50, 33], title: 32, words: 18, rule: 204, top: 226, foot: 54, size: 26 },
   plaque: { x: 330, y: 42, w: 1260, h: 846, side: 150, top: 92, foot: 92, size: 30 }, picture: { x: 180, y: 42, w: 1560, h: 846 }
@@ -24,11 +24,14 @@ K.texts = {
   plaque: ['A Plaque', 'HERE THE FIRST LAMP WAS LIT\n\nin the year 1702, by the people of Brinmouth, who had lost eleven boats in one winter and did not mean to lose the twelfth.\n\nThey took turns with the oil and asked nobody for a coin.\n\nWho reads this by its light owes them a thought.']
 };
 const caps = K.caps = t => t.length > 2 && t === t.toUpperCase() && /[A-Z]/.test(t);
-// The text in lines of the width w; a heading is heavy and stands in the middle.
-K.broken = (ui, text, w, size) => text.split('\n').flatMap(p => p ? ui.wrap(p, w, size, caps(p)).map(l => ({ text: l, head: caps(p) })) : [{ text: '', head: false }]);
+const titled = t => t.toLowerCase().replace(/(^|[\s-])\S/g, m => m.toUpperCase());      // black letters are never set in capitals alone
+// How far the lines of a writing stand apart. F: its letters, { body, head } by their names in PP.faces; without them those of the interface, a heading heavy.
+K.lead = (ui, size, F = {}) => ui.line(size) * (F.body && PP.faces[F.body].lead || 1);
+// The text in lines of the width w; a heading stands in the middle.
+K.broken = (ui, text, w, size, F = {}) => text.split('\n').flatMap(p => { const head = caps(p), face = head ? F.head || true : F.body || false; return p ? ui.wrap(head && F.head === 'title' ? titled(p) : p, w, size, face).map(l => ({ text: l, head })) : [{ text: '', head: false }]; });
 // For pages that turn: none begins with an empty line or ends with a heading.
 K.paged = (L, n) => { const out = [], empty = { text: '', head: false }; for (let i = 0; i < L.length; i++) { const at = out.length % n; if (!at && !L[i].text) continue; if (L[i].head && at > n - 4) while (out.length % n) out.push(empty); out.push(L[i]); } return out; };
-K.written = (ui, L, x, y, w, size, role, middle = false) => L.forEach((l, i) => { if (l.text) ui.text(l.text, l.head || middle ? x + w / 2 : x, y + ui.line(size) * (i + .5), { size, role, heavy: l.head, align: l.head || middle ? 'center' : 'left' }); });
+K.written = (ui, L, x, y, w, size, role, F = {}, middle = false) => L.forEach((l, i) => { if (l.text) ui.text(l.text, l.head || middle ? x + w / 2 : x, y + K.lead(ui, size, F) * (i + .5), { size, role, heavy: l.head ? F.head || true : F.body || false, align: l.head || middle ? 'center' : 'left' }); });
 
 // ---- what is printed: drawn in the size at 100 %, as it belongs to the sheet
 const printed = (ui, f) => { const z = ui.size; ui.size = 1; f(); ui.size = z; };
@@ -40,8 +43,8 @@ const mark = (ui, x, y, r) => ui.paint(c => { c.translate(x, y); c.globalAlpha *
 
 /* Each gives { pages, role, draw(box): the sheet with what is printed on it, face(page, box): the words } for the size of the letters. small: the size when the original's picture is shown. */
 K.note = (ui, [name, text], small, kind = 'note') => {
-  const G = T.note, size = small || G.size, w = G.w - 2 * G.side, n = Math.floor((G.h - G.top - G.foot) / ui.line(size)), title = kind === 'note' ? [] : [...ui.wrap(name, w, size, true).map(text => ({ text, head: true })), { text: '', head: false }], L = K.paged([...title, ...K.broken(ui, text, w, size)], n), pages = Math.ceil(L.length / n);      // a note has no name on it, as in the original
-  return { pages, draw: b => ui.sheet('note', b.x, b.y, b.w, b.h), face: (p, b) => { K.written(ui, L.slice(p * n, p * n + n), b.x + G.side, b.y + G.top, w, size, 'ink'); foot(ui, p, pages, b, 'ink'); } };
+  const F = kind === 'note' ? { body: 'hand', head: 'hand' } : {}, G = T.note, size = small || G.size, w = G.w - 2 * G.side, n = Math.floor((G.h - G.top - G.foot) / K.lead(ui, size, F)), title = kind === 'note' ? [] : [...ui.wrap(name, w, size, true).map(text => ({ text, head: true })), { text: '', head: false }], L = K.paged([...title, ...K.broken(ui, text, w, size, F)], n), pages = Math.ceil(L.length / n);      // a note has no name on it, as in the original
+  return { pages, draw: b => ui.sheet('note', b.x, b.y, b.w, b.h), face: (p, b) => { K.written(ui, L.slice(p * n, p * n + n), b.x + G.side, b.y + G.top, w, size, 'ink', F); foot(ui, p, pages, b, 'ink'); } };
 };
 K.schematic = (ui, what, small) => K.note(ui, what, small, 'schematic');
 const foot = (ui, p, pages, b, role) => { if (pages > 1) printed(ui, () => ui.text(`${p + 1} of ${pages}`, b.x + b.w / 2, b.y + b.h - 32, { size: 22, align: 'center', role })); };
@@ -49,32 +52,32 @@ const foot = (ui, p, pages, b, role) => { if (pages > 1) printed(ui, () => ui.te
 K.newspaper = (ui, [whole, text], small, kind = 'newspaper') => {
   const [name, edition] = whole.split(', ');      // the edition stands on the line below the name
   const G = T.newspaper, size = small || G.size, p = ui.line(size) * .9, inner = G.w - 2 * G.side, n = Math.max(2, Math.min(4, Math.floor((inner + G.gap) / (G.least * size * ui.size + G.gap)))), w = (inner - (n - 1) * G.gap) / n, room = G.h - G.top - G.foot, [first, ...rest] = text.split('\n\n'), wide = 2 * w + G.gap;
-  const H = { size: G.headline, heavy: true }, head = ui.wrap(first, wide - 20, H.size, true), high = head.length * ui.line(H.size) * .84 + 22, pages = [], at = { page: 0, column: 0, y: high };
+  const H = { size: G.headline, heavy: 'headline' }, head = ui.wrap(first, wide - 20, H.size, H.heavy), high = head.length * ui.line(H.size) * .84 + 22, pages = [], at = { page: 0, column: 0, y: high };
   const next = () => { if (++at.column === n) { at.column = 0; at.page++; } at.y = at.page === 0 && at.column < 2 ? high : 0; }, put = q => (pages[at.page] = pages[at.page] || []).push({ ...q, column: at.column, y: at.y });
-  const S = rest.map(t => ({ L: ui.wrap(t, caps(t) ? w - 20 : w, size, caps(t)), head: caps(t) }));
+  const S = rest.map(t => ({ L: ui.wrap(t, caps(t) ? w - 20 : w, size, caps(t) ? 'narrow' : 'news'), head: caps(t) }));
   S.forEach(({ L, head }, i) => { const start = at.y === (at.page === 0 && at.column < 2 ? high : 0), need = head ? L.length * p + 50 + 3 * p : p; if (at.y + need > room) next(); else if (!start) at.y += head ? 16 : p * .4; if (head) { put({ rule: true }); at.y += 12; } for (const l of L) { if (at.y + p > room) next(); put({ text: l, head }); at.y += p; } if (head) { at.y += 4; put({ rule: true }); at.y += 16 - p * .4; } });
   const X = (b, c) => b.x + G.side + c * (w + G.gap);
   return { pages: pages.length,
     draw: b => { ui.sheet(kind, b.x, b.y, b.w, b.h); const x = b.x + G.side, [a, d, e] = G.head; double(ui, x, b.y + a, inner); double(ui, x, b.y + d, inner); double(ui, x, b.y + e + 20, inner); for (const q of [x, x + inner - 128]) frame(ui, q, b.y + a + 14, 128, d - a - 22); },
     face: (k, b) => {
-      const x = b.x + G.side, [a, d, e] = G.head, mid = b.y + (a + d) / 2 + 3; printed(ui, () => { ui.text(name.toUpperCase(), b.x + b.w / 2, mid, { size: G.title, role: 'ink', align: 'center', w: inner - 290 }); const two = pages.length > 1; ui.text(kind === 'old' ? '1861' : 'EXTRA!', x + 64, mid, { size: 24, role: 'ink', align: 'center' }); ui.text(two ? `${k + 1} of ${pages.length}` : kind === 'old' ? '1861' : 'EXTRA!', x + inner - 64, mid, { size: 24, role: 'ink', align: 'center' }); const y = b.y + (d + e + 25) / 2; ui.text('Price 2 Coins', x + 6, y, { size: G.words, role: 'ink' }); ui.text(edition || 'What the Harbour Knows, before the Harbour Master', b.x + b.w / 2, y, { size: G.words, role: 'ink', align: 'center' }); ui.text('Price 2 Coins', x + inner - 6, y, { size: G.words, role: 'ink', align: 'right' }); });
+      const x = b.x + G.side, [a, d, e] = G.head, mid = b.y + (a + d) / 2 + 3; printed(ui, () => { ui.text(name.toUpperCase(), b.x + b.w / 2, mid, { size: G.title, role: 'ink', align: 'center', heavy: kind === 'old' ? 'oldhead' : 'masthead', w: inner - 290 }); const two = pages.length > 1; ui.text(kind === 'old' ? '1861' : 'EXTRA!', x + 64, mid, { size: 24, heavy: 'narrow', role: 'ink', align: 'center' }); ui.text(two ? `${k + 1} of ${pages.length}` : kind === 'old' ? '1861' : 'EXTRA!', x + inner - 64, mid, { size: 24, heavy: !two && 'narrow', role: 'ink', align: 'center' }); const y = b.y + (d + e + 25) / 2; ui.text('Price 2 Coins', x + 6, y, { size: G.words, heavy: 'news', role: 'ink' }); ui.text(edition || 'What the Harbour Knows, before the Harbour Master', b.x + b.w / 2, y, { size: G.words, heavy: 'news', role: 'ink', align: 'center' }); ui.text('Price 2 Coins', x + inner - 6, y, { size: G.words, heavy: 'news', role: 'ink', align: 'right' }); });
       const top = b.y + G.top; if (!k) head.forEach((l, i) => ui.text(l, x + wide / 2, top + ui.line(H.size) * .84 * (i + .5), { ...H, role: 'ink', align: 'center' })); for (let c = 1; c < n; c++) { const from = !k && c === 1 ? high : 0; line(ui, X(b, c) - G.gap / 2 - 1, top + from, 2, room - from); }
-      for (const q of pages[k]) if (q.rule) line(ui, X(b, q.column) + w * .2, top + q.y + 4, w * .6, 1.6); else ui.text(q.text, q.head ? X(b, q.column) + w / 2 : X(b, q.column), top + q.y + p / 2, { size, role: 'ink', heavy: q.head, align: q.head ? 'center' : 'left' });
+      for (const q of pages[k]) if (q.rule) line(ui, X(b, q.column) + w * .2, top + q.y + 4, w * .6, 1.6); else ui.text(q.text, q.head ? X(b, q.column) + w / 2 : X(b, q.column), top + q.y + p / 2, { size, role: 'ink', heavy: q.head ? 'narrow' : 'news', align: q.head ? 'center' : 'left' });
     } };
 };
 K.old = (ui, text, small) => K.newspaper(ui, text, small, 'old');
 K.telegram = (ui, [name, text], small) => {
-  const G = T.telegram, size = small || G.size, w = G.w - 2 * G.side, n = Math.floor((G.h - G.top - G.foot) / ui.line(size)), L = K.paged(K.broken(ui, text, w, size), n), pages = Math.ceil(L.length / n), [fx, fy, fw, fh] = G.frame, row = fh / 4;
+  const F = { body: 'wire', head: 'wire' }, G = T.telegram, size = small || G.size, w = G.w - 2 * G.side, n = Math.floor((G.h - G.top - G.foot) / K.lead(ui, size, F)), L = K.paged(K.broken(ui, text, w, size, F), n), pages = Math.ceil(L.length / n), [fx, fy, fw, fh] = G.frame, row = fh / 4;
   return { pages,
     draw: b => { ui.sheet('telegram', b.x, b.y, b.w, b.h); for (const q of [b.x + fx, b.x + b.w - fx - fw]) { frame(ui, q, b.y + fy, fw, fh, 9); for (let i = 1; i < 4; i++) line(ui, q + 6, b.y + fy + i * row, fw - 12, 1.2); } mark(ui, b.x + b.w / 2, b.y + G.mark[0], G.mark[1]); double(ui, b.x + 44, b.y + G.rule, b.w - 88); },
     face: (p, b) => {
-      const o = { size: G.words, role: 'ink' }; printed(ui, () => { [['Class', 'A  Good', 'B  Fair', 'C  Poor'], ['Signs', 'ST  Stop', 'ET  End', 'NR  None']].forEach((R, i) => R.forEach((t, k) => ui.text(t, (i ? b.x + b.w - fx - fw : b.x + fx) + (k ? 16 : fw / 2), b.y + fy + row * (k + .5) + 1, { ...o, heavy: !k, align: k ? 'left' : 'center' }))); name.split('\n').forEach((t, i) => ui.text(t, b.x + b.w / 2, b.y + 106 + i * 34, { size: G.title, heavy: true, role: 'ink', align: 'center', w: b.w - 2 * (fx + fw) - 16 })); ui.text('Nothing is promised for what is lost on the wire.', b.x + b.w / 2, b.y + 182, { ...o, align: 'center' }); });
-      K.written(ui, L.slice(p * n, p * n + n), b.x + G.side, b.y + G.top, w, size, 'ink'); foot(ui, p, pages, b, 'ink');
+      const o = { size: G.words, heavy: 'news', role: 'ink' }; printed(ui, () => { [['Class', 'A  Good', 'B  Fair', 'C  Poor'], ['Signs', 'ST  Stop', 'ET  End', 'NR  None']].forEach((R, i) => R.forEach((t, k) => ui.text(t, (i ? b.x + b.w - fx - fw : b.x + fx) + (k ? 16 : fw / 2), b.y + fy + row * (k + .5) + 1, { ...o, align: k ? 'left' : 'center' }))); name.split('\n').forEach((t, i) => ui.text(t, b.x + b.w / 2, b.y + 106 + i * 34, { size: G.title, heavy: 'office', role: 'ink', align: 'center', w: b.w - 2 * (fx + fw) - 16 })); ui.text('Nothing is promised for what is lost on the wire.', b.x + b.w / 2, b.y + 182, { ...o, align: 'center' }); });
+      K.written(ui, L.slice(p * n, p * n + n), b.x + G.side, b.y + G.top, w, size, 'ink', F); foot(ui, p, pages, b, 'ink');
     } };
 };
 K.plaque = (ui, [, text], small) => {
-  const G = T.plaque, size = small || G.size, w = G.w - 2 * G.side, n = Math.floor((G.h - G.top - G.foot) / ui.line(size)), L = K.paged(K.broken(ui, text, w, size), n), pages = Math.ceil(L.length / n);
-  return { pages, still: true, draw: b => ui.plaque(b.x, b.y, b.w, b.h), face: (p, b) => { const Q = L.slice(p * n, p * n + n), y = b.y + G.top + (pages > 1 ? 0 : (n - Q.length) * ui.line(size) / 2); K.written(ui, Q, b.x + G.side, y, w, size, 'text', true); foot(ui, p, pages, b, 'quiet'); } };
+  const F = { body: 'stone', head: 'stone' }, G = T.plaque, size = small || G.size, w = G.w - 2 * G.side, n = Math.floor((G.h - G.top - G.foot) / K.lead(ui, size, F)), L = K.paged(K.broken(ui, text, w, size, F), n), pages = Math.ceil(L.length / n);
+  return { pages, still: true, draw: b => ui.plaque(b.x, b.y, b.w, b.h), face: (p, b) => { const Q = L.slice(p * n, p * n + n), y = b.y + G.top + (pages > 1 ? 0 : (n - Q.length) * ui.line(size) / 2); K.written(ui, Q, b.x + G.side, y, w, size, 'text', F, true); foot(ui, p, pages, b, 'quiet'); } };
 };
 // A map, a drawing, a mural: as large as it goes, on nothing of ours. Here stands the game's own when ./arcanum pad-prototype brought it, else a chart drawn by us.
 K.plain = () => { const k = PP.canvas(1105, 688), c = k.getContext('2d'); c.fillStyle = '#c9bd93'; c.fillRect(0, 0, 1105, 688); c.strokeStyle = c.fillStyle = '#4a2c12'; c.lineWidth = 2; for (const [a, b] of [[480, 260], [360, 200], [200, 120]]) { c.beginPath(); c.ellipse(552, 344, a, b, -.12, 0, 7); c.stroke(); } for (let i = 0; i < 9; i++) { const q = i * 2.4, r = 130 + i * 38; c.beginPath(); c.arc(552 + Math.cos(q) * r, 344 + Math.sin(q) * r * .55, 12 + i % 3 * 5, 0, 7); i % 2 ? c.fill() : c.stroke(); } c.setLineDash([3, 7]); c.beginPath(); c.moveTo(430, 10); c.lineTo(700, 678); c.stroke(); return { picture: k }; };

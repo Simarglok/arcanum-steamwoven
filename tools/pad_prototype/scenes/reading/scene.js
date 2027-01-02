@@ -11,7 +11,7 @@ const T = {
   paper: { book: { x: 110, y: 42, w: 1700, h: 846 }, page: { x: 430, y: 42, w: 1060, h: 846 }, near: 60, far: 50, head: 52, top: 96, foot: 44, close: [810, 904, 300, 56] },
   loop: { length: 11000, parts: [[0, 'The beginning'], [2000, 'Line by line'], [4200, 'Page by page'], [7200, 'As the original shows it'], [9600, 'Closing it']], focus: { sheet: [[0, 2000]], ground: [[0, 2000]] } }
 };
-const K = window.PadReading, TEXTS = K.texts;
+const K = window.PadReading, TEXTS = K.texts, BOOK = { body: 'book', head: 'title' };
 /* Where the text stands now: `lines` in all, `fits` on a page; turned: it goes page by page and not line by line; pair: two pages are open. Gives back the words of the place, as 3 and 4 of 10. */
 function measured(ui, s, lines, fits, turned, pair, width) {
   const step = pair ? 2 * fits : fits, key = width + ' ' + ui.size + ' ' + turned; if (s.width !== key) { s.top = s.lines > 1 ? Math.round(s.top / s.lines * lines) : 0; s.width = key; s.turns = []; }      // other letters: the place in the text stays
@@ -26,9 +26,9 @@ function onPaper(ui, s) {
   ui.layer('page', () => {
     const z = ui.size; if (s.picture) ui.size = 1; if (s.what !== 'book') loose(ui, s); else {
       const book = turned, G = book ? P.book : P.page, size = s.picture ? T.small : T.size, edge = PP.book.rim + PP.book.slot, wide = book ? G.w / 2 - edge : G.w - edge - PP.book.gutter, high = G.h - 2 * PP.book.rim, w = wide - P.near - P.far, room = high - P.top - P.foot, p = ui.line(size), fits = Math.floor(room / p);
-      const L = turned ? K.paged(K.broken(ui, text, w, size), fits) : K.broken(ui, text, w, size), count = measured(ui, s, L.length, fits, turned, book, 'paper ' + w + ' ' + size), pages = Math.ceil(L.length / fits); s.turned = turned;
+      const L = turned ? K.paged(K.broken(ui, text, w, size, BOOK), fits) : K.broken(ui, text, w, size, BOOK), count = measured(ui, s, L.length, fits, turned, book, 'paper ' + w + ' ' + size), pages = Math.ceil(L.length / fits); s.turned = turned;
       // The head of a page: the name at the left, the place at the right; an open book has the first on its left page and the second on its right one.
-      const body = (B, x, from, title, place) => { const r = place ? ui.wide(place, 26) + 30 : 0; if (title) ui.whole(title, x, B.y + P.head, w - r, { size: M.title, heavy: true, role: 'ink' }); if (place) ui.text(place, x + w, B.y + P.head, { size: 26, align: 'right', role: 'ink' }); K.written(ui, L.slice(from, from + fits), x, B.y + P.top, w, size, 'ink'); };
+      const body = (B, x, from, title, place) => { const r = place ? ui.wide(place, 26) + 30 : 0; if (title) ui.whole(title, x, B.y + P.head, w - r, { size: M.title, heavy: true, role: 'ink' }); if (place) ui.text(place, x + w, B.y + P.head, { size: 26, align: 'right', role: 'ink' }); K.written(ui, L.slice(from, from + fits), x, B.y + P.top, w, size, 'ink', BOOK); };
       if (!turned) { const B = ui.journal(G.x, G.y, G.w, G.h, s.last ? s.top / s.last : .5); body(B, B.x + P.near, s.top, name, count); if (s.last) ui.scroll(B.x + B.w - 26, B.y + P.top, room, s.top / L.length, fits / L.length); }
       else ui.turned(G.x, G.y, G.w, G.h, { page: s.top / s.shown, count: Math.ceil(L.length / s.shown), turns: s.turns, key: [s.what, s.picture].join(' '), face: (n, side, B) => side === 'left' ? body(B, B.x + P.far, n * s.shown, name, '') : body(B, B.x + P.near, n * s.shown + fits, '', pages < 2 ? '' : placed(2 * n + 1, pages, true)) });
     }
