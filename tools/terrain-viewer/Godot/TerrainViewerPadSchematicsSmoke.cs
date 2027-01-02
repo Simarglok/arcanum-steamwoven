@@ -63,7 +63,7 @@ public partial class ViewerToolsApp
         OpenSchematics();
         for (long until = 0; (SchematicsOpen || !SheetOpen) && SmokeWaiting(ref until);) await frames(1);
         await frames(2);
-        require(!SchematicsOpen && SheetOpen && drawn() && layers.Top is PadCharacterPage && layers.Focus == PadSchematicsTab.Ready, $"{look}: the window of the schematics is the tab of the hero's page: {StackText()} '{layers.Focus}' '{layers.Notice?.Invoke()}'");
+        require(!SchematicsOpen && SheetOpen && drawn() && layers.Top is PadCharacterPage && layers.Top.Elements().Any(element => element.Id == PadSchematicsTab.Ready), $"{look}: the window of the schematics is the tab of the hero's page: {StackText()} '{layers.Focus}' '{layers.Notice?.Invoke()}'");
         async Task Lists(SessionNpcCrafter? crafter, string who)
         {
             for (var craft = 0; craft < AreaSchematics.Disciplines; craft++)

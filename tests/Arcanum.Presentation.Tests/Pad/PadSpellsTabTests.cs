@@ -165,6 +165,8 @@ public sealed class PadSpellsTabTests
         // What the mouse chose meanwhile stays.
         mage.College = 13; play.Pad.Wait(.05);
         Assert.AreEqual("college 13", play.Stack.Focus);
+        play.Part(); mage.College = 7; play.Part().Part().Part();
+        Assert.AreEqual("college 7", play.Stack.Focus, "also while another tab was open");
         CollectionAssert.AreEqual(new[] { "choose 4" }, mage.Asked);
     }
 

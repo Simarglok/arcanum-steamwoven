@@ -185,7 +185,11 @@ public sealed class PadCharacterPage(IPadCharacterPort game, PadPageFrame frame,
         }
     }
 
-    private void Turn(int step) => _part = (_parts ??= new(() => Held, Focus)).Turn(_part, step, PartNames.Length, part => part == Spells && Sheet is { } sheet ? OfSpells.First(sheet) : part == Schematics ? OfSheets.First : null);
+    private void Turn(int step)
+    {
+        _part = (_parts ??= new(() => Held, Focus)).Turn(_part, step, PartNames.Length, part => part == Spells && Sheet is { } sheet ? OfSpells.First(sheet) : part == Schematics ? OfSheets.First : null);
+        if (_part == Spells) OfSpells.Show();
+    }
 
     /// <summary>The page opens at the schematics, for what led to them when they were a window of their own.</summary>
     public void ShowSchematics() { if (_part != Schematics) Turn(Schematics - _part); }

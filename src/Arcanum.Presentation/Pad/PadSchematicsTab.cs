@@ -36,6 +36,8 @@ public sealed class PadSchematicsTab(IPadSchematicsPort game, PadMeasure measure
     // The sheet that was built last and how long ago: its two parts go into the thing.
     private (string? Sheet, double Ago) _built;
     private const double Joins = .26;
+    // The seven degrees of a craft fill the list; under it stands what the sheet in focus says, whose installed texts have up to eight lines in the panel, more than it has room for beside the drawing.
+    private const double ListBottom = PadChoiceColumn.Top + TechDegreeRules.MaxDegree * (PadList.RowHeight + PadList.Gap) - PadList.Gap, Says = 24;
 
     private static int? Number(string? id, string kind) => id is not null && id.StartsWith(kind, StringComparison.Ordinal) && int.TryParse(id.AsSpan(kind.Length), CultureInfo.InvariantCulture, out var number) ? number : null;
 
@@ -67,13 +69,19 @@ public sealed class PadSchematicsTab(IPadSchematicsPort game, PadMeasure measure
         _seen = now;
         if (!game.Builds && _at is Ready or Found) _at = First;
         _column ??= PadChoiceColumn.Column(Column, points is not null, PadPageFrame.Bottom, () => Chooses(held()) ? held() : _at);
-        _list ??= PadChoiceColumn.Rows(List, PadPageFrame.Bottom, "Nothing can be built now", held);
+        _list ??= PadChoiceColumn.Rows(List, ListBottom, "Nothing can be built now", held);
         if (game.Book is not { } book) return [.. PadChoiceColumn.Settled(_list.Elements([], "The schematics are not read"), null, now), new("panel", PadElementKind.Panel, panel)];
         var elements = new List<PadElement>(PadChoiceColumn.Settled(_column.Elements(Roomy(Choices(book, points), PadChoiceColumn.LeftWidth, PadChoiceColumn.RowHeight)), _at, now));
         var shown = _at == Ready ? book.Sheets.Where(sheet => sheet.Button == AssemblyButton.CanAssemble) : _at == Found ? book.Sheets.Where(sheet => sheet.Tab == AreaSchematicTab.Found) : book.Taught.Where(sheet => sheet.Discipline == Number(_at, Craft));
         elements.AddRange(PadChoiceColumn.Settled(_list.Elements(Roomy(shown.Select(sheet => Row(book, points, sheet)), PadChoiceColumn.ListWidth, PadList.RowHeight), _at == Found ? "No sheet is found yet" : null), null, now));
         var story = new PadStory(panel, measure, text());
-        if (Find(book, now) is { } open) OfSheet(story, book, points, open); else OfChoice(story, book, points);
+        if (Find(book, now) is { } open)
+        {
+            OfSheet(story, book, points, open);
+            var under = elements.Where(element => element is { List: List, Hidden: false }).Max(element => element.Box.Bottom) + 20;
+            if (open.Description.Length > 0) elements.Add(new("text", PadElementKind.Reading, new(PadChoiceColumn.ListLeft + 4, under, PadChoiceColumn.ListWidth - 8, PadPageFrame.Bottom - under), open.Description, Says) { Ink = PadPicture.Dim });
+        }
+        else OfChoice(story, book, points);
         elements.AddRange(story.Elements);
         return elements;
     }
@@ -149,7 +157,7 @@ public sealed class PadSchematicsTab(IPadSchematicsPort game, PadMeasure measure
         story.Notes(notes);
     }
 
-    // The drawing as ink on ruled paper, what the sheet says, and under it the two parts and what comes out.
+    // The drawing as ink on ruled paper, and under it the two parts and what comes out.
     private void OfSheet(PadStory story, AreaSchematicsBook book, PadCharacterSheet? points, AreaSchematicsView sheet)
     {
         const double between = 34, tile = 92, small = 22, least = 130, most = 1.5;
@@ -158,18 +166,14 @@ public sealed class PadSchematicsTab(IPadSchematicsPort game, PadMeasure measure
         var things = new List<(AreaSchematicSlot Slot, string Name, string Says, bool Lacks)>(parts.Select(part => (part, game.NameOf(part), !game.Builds ? "" : part.Found ? $"in the bag: {part.Held}" : part.Held > 0 ? $"only {part.Held}" : "missing", game.Builds && !part.Found)));
         if (sheet.Product is { } product) things.Add((product, game.NameOf(product), sheet.Quantity > 1 ? $"gives {sheet.Quantity}" : "comes out", false));
         var (wide, line) = (one + between - 8, small * PadPicture.LinePitch);
-        var deep = things.Select(thing => PadPicture.Lines(thing.Name, wide, small, true, 2, measure).Count).DefaultIfEmpty(1).Max();
+        var deep = things.Select(thing => PadPicture.Lines(thing.Name, wide, small, true, 3, measure).Count).DefaultIfEmpty(1).Max();
         PadSheetNote[] skills = [.. Skills(sheet).Select(skill => new PadSheetNote($"Skill in {book.Disciplines[skill.Craft]}", $"{book.Expertise[skill.Craft]}, needs {skill.Needs}", Ink: book.Expertise[skill.Craft] < skill.Needs ? PadPicture.Red : null))];
         PadSheetNote[] verdict = [.. skills, Verdict(book, points, sheet)];
         // What the words need, which grow with the text; the paper has the rest.
         var words = verdict.Sum(note => note.Detail.Length > 0 ? 44 : story.HeightOf(note.Text, strong: true)) + (deep + 1) * line + 16;
-        var says = PadPicture.Lines(sheet.Description, story.Width, 24, false, int.MaxValue, measure).Count;
-        double Paper(int lines) => story.Left - tile - 34 - larger * (words + lines * 24 * PadPicture.LinePitch + 10);
-        while (says > 1 && larger == 1 && Paper(says) < least) says--;
-        var high = Math.Floor(Math.Clamp(Paper(says), least, story.Width / most));
+        var high = Math.Floor(Math.Clamp(story.Left - tile - 34 - larger * words, least, story.Width / most));
         story.Add(new("drawing", PadElementKind.Art, new(story.X, story.Y, story.Width, high)) { Picture = PadArt.Drawing(sheet.RecordArt, story.Width, high) });
-        story.Y += high + 10;
-        story.Read(sheet.Description, PadPicture.Dim, says);
+        story.Y += high + 14;
         var joined = _built.Sheet == IdOf(sheet) ? Math.Clamp(_built.Ago / Joins, 0, 1) : 1;
         for (var i = 0; i < things.Count; i++)
         {

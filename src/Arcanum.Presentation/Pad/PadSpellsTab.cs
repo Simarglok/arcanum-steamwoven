@@ -99,12 +99,23 @@ internal sealed class PadSpellsTab(IPadCharacterPort game, IPadSpellsPort? spell
     /// <summary>The line of the sheet the focus is about: that of a college, also from one of its spells.</summary>
     public PadSheetLine? Line(PadCharacterSheet sheet, string? id) => Find(sheet, id) is var (page, _) ? sheet.Line(LineOf(page)) : Number(id, College) is not null ? sheet.Line(id!) : null;
 
+    /// <summary>The page turns to the tab, with the focus it had: another college that the pane has now takes its place.</summary>
+    public void Show()
+    {
+        if (Mine is not { } mine || _college < 0 || mine.College == _college || _at is null || Number(_at, College) is null) return;
+        _college = mine.College;
+        _at = College + _college.ToString(CultureInfo.InvariantCulture);
+        focus(_at);
+    }
+
     // Which row of the column is open. The focus that comes to one opens it, and a college becomes the one of the pane; what the mouse chose meanwhile in the pane stays.
     private string Open(PadCharacterSheet sheet)
     {
         var (now, mine) = (held(), Mine);
         var came = now != _seen;
         _seen = now;
+        // Over another person's sheet nothing is chosen in the hero's pane; what it has counts again over his.
+        if (mine is null) _college = -1;
         if (mine is not null && mine.College != _college)
         {
             _college = mine.College;
@@ -286,7 +297,6 @@ internal sealed class PadSpellsTab(IPadCharacterPort game, IPadSpellsPort? spell
             foreach (var sign in PadChoiceColumn.Signs(lies, place, 0, story.Y + 2, game.Measure)) story.Add(sign);
             story.Y += 48;
         }
-        story.Y += 6;
         story.Read(row.Description ?? string.Empty);
         if (Fresh(page, row)) story.Notes([new("Learned with a point that is not kept yet", Ink: PadPicture.Taken, Strong: true)]);
         else if (row.State == AreaSpellState.Next) story.Notes([.. line.Facts.Where(note => note.Ink != PadPicture.Taken), .. Ready(line, row.Name)]);

@@ -53,11 +53,11 @@ internal sealed class PadStory
     }
 
     /// <summary>A text to read.</summary>
-    /// <param name="most">It gets no more lines than this, and the last one ends with dots then.</param>
-    public void Read(string text, PadColour? ink = null, int most = int.MaxValue)
+    public void Read(string text, PadColour? ink = null)
     {
         if (text.Length == 0) return;
-        if (PadPicture.Lines(text, Width, Reading, false, int.MaxValue, _measure).Count > most) text = string.Join('\n', PadPicture.Lines(text, Width, Reading, false, most, _measure));
+        // Clear of the line under the last value.
+        if (_out[^1].Role == "rule") Y += 8;
         var high = HeightOf(text, Reading);
         _out.Add(new(_texts++ == 0 ? "text" : $"text {_texts}", PadElementKind.Reading, new(X, Y, Width, high), text, Reading) { Ink = ink });
         Y += high + 10;
