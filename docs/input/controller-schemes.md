@@ -299,8 +299,9 @@ The rules are in `src/Arcanum.Input` without Godot (table tests in `PadPreferenc
 and Controls is on Pad Interface. With the mouse or keyboard in hand, or with Original Windows, nothing changes (KM-01).
 
 - **Pause** (`PadPauseRules`, `PadPauseSurface`). While a radial, a target pick (spell, skill, item, follower order) or a window of the game is open, real
-  time stops; it goes on at the close with no time caught up. The answer joins the menu's own reason in `WorldPause`, the one value both frame drivers get,
-  so there is one pause path (FR-UI-008). A turn-based round is left alone. A rest and a world-map journey under way are not stopped, since they are the
+  time stops. An open talk alone is no pause, as in the original and with the mouse: companions walk up, NPCs go on, lines over heads run their time, and a fight ends
+  the talk by the same rule. The game menu, the Fate window or a question of the pad over the talk stops time, and so does a trade or another window that
+  follows it. At the close time goes on with none caught up. The answer joins the menu's own reason in `WorldPause`, the one value both frame drivers get, so there is one pause path (FR-UI-008). A turn-based round is left alone. A rest and a world-map journey under way are not stopped, since they are the
   passing of time. The death screen, a movie, the diagnostic palette and the bug report do not count. Taking the mouse while a window is open lets the
   world run on. The evidence log gets `pause-on` and `pause-off`; the Esc menu writes neither.
 - **Actions, holds and chords** (`PadActions` over `PromptBindings`). A layer's table has one row for an action: its one button or one trigger, its prompt and
