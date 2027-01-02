@@ -20,7 +20,7 @@ class PadPrototypeTests(unittest.TestCase):
     def test_the_checks_in_headless_chrome(self):
         node = shutil.which("node")
         self.assertIsNotNone(node, "Node 22 or later is needed")
-        run = subprocess.run([node, str(FOLDER / "check.mjs")], capture_output=True, text=True, timeout=300)
+        run = subprocess.run([node, str(FOLDER / "check.mjs")], capture_output=True, text=True, timeout=480)  # about 50 s on a Mac; GitHub's machine draws without a graphics card and takes five times as long
         self.assertEqual(run.returncode, 0, run.stdout[-4000:] + run.stderr[-2000:])
         self.assertIn("PAD PROTOTYPE PASS", run.stdout)
 
