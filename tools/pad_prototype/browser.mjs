@@ -120,6 +120,20 @@ export async function launch({ width = 1920, height = 1080, pad = true, flags = 
       throw new Error(`Waited ${ms} ms in vain for: ${code}`);
     },
     wait: ms => new Promise(done => setTimeout(done, ms)),
+    // Lets `ms` of the page's own time pass, or as much of it as `code` needs to come true. The first call takes the frames from the browser: from then on they come only here, 60 a second of that time, so the speed of the machine changes nothing.
+    async pass(ms, code = 'false') {
+      const met = await page.run(`(async () => {
+        if (!window.frameSteps) {
+          const steps = window.frameSteps = { at: 0, next: [] }, real = requestAnimationFrame.bind(window);
+          window.requestAnimationFrame = f => steps.next.push(f);
+          await new Promise(done => real(t => { steps.at = t; done(); }));
+        }
+        const steps = window.frameSteps, end = proto.now + ${ms}, met = () => !!(${code});
+        while (!met() && proto.now < end) { steps.at += 1000 / 60; for (const f of steps.next.splice(0)) f(steps.at); await 0; }
+        return met();
+      })()`);
+      if (!met && code !== 'false') throw new Error(`In ${ms} ms of the page's time never true: ${code}`);
+    },
     key: (type, code) => send('Input.dispatchKeyEvent', { type, code, key: code, windowsVirtualKeyCode: 0 }),
     mouse: (x, y, type = 'mouseMoved') => send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 }),
     async touch(x, y) {
