@@ -53,7 +53,7 @@ It is a part of the HUD, above the world. Only the Steamwoven rules show it (`Tu
 
 - **At most four** stand there (`order.shown`), then "+N". A name is measured in the weight it is drawn with. Where the line of 36 cannot leave a cut name 165 units, one fighter less stands in it and is counted in "+N".
 - The line has the whole room up to the plate of the fate points and stands in the middle of the screen where it can. The messages begin below the order.
-- **Who is not seen** (`ViewerPadWorld.Sees`: he neither stands open on the screen nor is in the hero's own sight) is neither in the list nor in "+N". A companion always counts as seen, as the HUD shows his frame. While he acts the order stays as it was: the last one before him whom the hero sees keeps the turn. That is never the hero, who would be told that he may act. If the hero sees nobody, he stands there alone and without a turn.
+- **Who is not seen** (`ViewerPadWorld.Sees`: he neither stands open on the screen nor is in the hero's own sight) is neither in the list nor in "+N". A companion always counts as seen, as the HUD shows his frame. While an unseen one acts the order stays as it was: the last one before him whom the hero sees keeps the turn. That is never the hero, who would be told that he may act. If the hero sees nobody, he stands there alone and without a turn.
 - **Picture:** the portrait the game shows of the hero or a companion, else one made from the creature's own first standing frame, turned to the left whatever way it faces: the head of one that stands upright, nearly all of a low one.
   It is the original's frame with HD on as well, made once in a fight for the pixels it is drawn at.
 
