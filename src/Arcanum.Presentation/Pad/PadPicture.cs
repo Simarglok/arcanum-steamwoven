@@ -9,8 +9,9 @@ public readonly record struct PadColour(byte R, byte G, byte B, byte A = 255);
 /// points down, the picture of a thing by its name in <see cref="PadMark.Text"/>, as large as its box allows, in its own proportions and tinted by the colour,
 /// a ring that lies on the ground and is open at the back, where the thing it goes around stands, a part of the ground: the rhomb that touches the middle of each side of its box, filled or as a line,
 /// a part of the original's map, a line from the corner of the box to the opposite one (its sizes may be negative), many cells of the ground around the one in the box as one shape,
+/// a part of the circle its box holds, from an angle on and so far round (<see cref="PadMark.From"/>, <see cref="PadMark.Sweep"/>),
 /// and a part of the kit (<see cref="PadMark.Part"/>) over its box, or over the whole view where the box is empty, tinted by any colour but white.</summary>
-public enum PadMarkKind { Cover, Fill, Frame, Text, Sign, Tail, Picture, Ring, Ground, GroundLine, Land, Line, Part }
+public enum PadMarkKind { Cover, Fill, Frame, Text, Sign, Tail, Picture, Ring, Ground, GroundLine, Land, Line, Part, Arc }
 
 /// <summary>One thing the canvas draws, in units of 1920 × 1080.</summary>
 /// <param name="Size">Of a text and a sign the height of the letters from the top of a tall one to the bottom of a hanging one; of a frame, a ring and a line on the ground the width of its line.</param>
@@ -37,6 +38,9 @@ public sealed record PadMark(PadMarkKind Kind, PadBox Box, PadColour Colour, dou
     public bool Fades { get; init; }
     /// <summary>How strongly it is drawn, 0 to 1 (<see cref="PadElement.Strength"/>).</summary>
     public double Strength { get; init; } = 1;
+    /// <summary>Of an arc: where it begins and how far it goes, in radians from the right, with the clock.</summary>
+    public double From { get; init; }
+    public double Sweep { get; init; }
     /// <summary>The light lower edge of letters cut into metal.</summary>
     public PadColour? Edge { get; init; }
 }
@@ -177,6 +181,7 @@ public static class PadPicture
             if (element.Colour.A > 0) marks.Add(new(PadMarkKind.Fill, box, element.Colour));
             return;
         }
+        if (element.Kind == PadElementKind.Dial) { PadRestClock.Draw(marks, element, kit); return; }
         if (element.Kind == PadElementKind.Face)
         {
             marks.Add(new(PadMarkKind.Fill, box, Dark));
@@ -258,6 +263,7 @@ public static class PadPicture
         if (!HasText(element) && !HasSign(element) && element.Picture is null) return;
         var (ink, second) = kit is not null ? PadDress.Inks(kit, element, on) : on ? (Dark, Dark) : element.Grey ? (Off, Off) : (element.Ink ?? Light, element.Ink ?? Dim);
         var edge = on && !element.Grey ? kit?.Edge : null;
+        if (element.Under.Length > 0) { marks.AddRange(PadPlateText.Draw(element, ink, second, edge, measure)); return; }
         var (left, right) = Room(element, plated, family, measure);
         if (element.SignOnPicture) SlotHead(marks, element, on, ink, family, measure, kit);
         else if (HasSign(element))

@@ -21,7 +21,7 @@ internal sealed partial class PadCanvas : CanvasLayer
     // What lies on the ground and under everything this canvas and those above it draw.
     private readonly Control _ground = new() { Name = "PadGround", MouseFilter = Control.MouseFilterEnum.Ignore };
     private PadMark[] _lies = [];
-    private readonly Control _view = new() { Name = "PadView", MouseFilter = Control.MouseFilterEnum.Ignore, TextureFilter = CanvasItem.TextureFilterEnum.Linear };
+    internal readonly Control _view = new() { Name = "PadView", MouseFilter = Control.MouseFilterEnum.Ignore, TextureFilter = CanvasItem.TextureFilterEnum.Linear };
     private readonly Dictionary<(string Text, int Size, bool Heavy), float> _widths = [];
     private Font _plain = null!, _firm = null!, _heavy = null!;
     // The top of a tall letter over the base line and the height down to the bottom of a hanging one, as parts of the em.
@@ -234,6 +234,10 @@ internal sealed partial class PadCanvas : CanvasLayer
                     if (colour.A >= 1) _view.DrawPolyline([.. corners, corners[0]], colour, 1, true);
                     break;
                 case PadMarkKind.Land: Land(_view, On(mark.Box), mark.Source, _place.Scale * mark.Box.Width / mark.Source.Width); break;
+                case PadMarkKind.Arc:
+                    var (middle, radius) = (new Vector2((float)(_place.X + mark.Box.CentreX * _place.Scale), (float)(_place.Y + mark.Box.CentreY * _place.Scale)), Length(mark.Box.Width / 2));
+                    _view.DrawArc(middle, radius, (float)mark.From, (float)(mark.From + mark.Sweep), Math.Max(12, (int)(Math.Abs(mark.Sweep) * radius / 3)), colour, Math.Max(1, Length(mark.Size)), true);
+                    break;
                 case PadMarkKind.Line:
                     var from = new Vector2((float)(_place.X + mark.Box.X * _place.Scale), (float)(_place.Y + mark.Box.Y * _place.Scale));
                     _view.DrawLine(from, from + new Vector2(Length(mark.Box.Width), Length(mark.Box.Height)), colour, Line(mark.Size), true);

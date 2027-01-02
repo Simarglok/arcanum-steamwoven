@@ -143,7 +143,7 @@ The files of `style/` give a kind and state its parts from the lowest to the upp
 "plate.marked": ["plate", { "part": "held" }]
 ```
 
-Each group of screens has a file of its own, so groups are built beside each other and never in one file: `hud`, `round`, `pages`, `talk`, `things`, `sheets`, and `rest` once the last screens come. It names the
+Each group of screens has a file of its own, so groups are built beside each other and never in one file: `hud`, `round`, `pages`, `talk`, `things`, `sheets`, `hours` for rest and fate, and `rest` once the last screens come. It names the
 **layers** it dresses and the kinds it alone uses; a kind stands in one file only. A layer no group names is drawn plainly, as today. So a screen gets its look whole and at once, by the
 line in the style that names it.
 
@@ -391,7 +391,8 @@ One PR each, all under [#6417](https://github.com/Simarglok/arcanum-steamwoven/i
 | [#7031](https://github.com/Simarglok/arcanum-steamwoven/issues/7031) | The frame of the pages, tabs with dividers, lists, logbook, reading | [#7027](https://github.com/Simarglok/arcanum-steamwoven/issues/7027) | `pages` |
 | [#7032](https://github.com/Simarglok/arcanum-steamwoven/issues/7032) | The talk | [#7027](https://github.com/Simarglok/arcanum-steamwoven/issues/7027) | `talk` |
 | [#7033](https://github.com/Simarglok/arcanum-steamwoven/issues/7033) | Inventory, trade, searching | [#7031](https://github.com/Simarglok/arcanum-steamwoven/issues/7031) | `things` |
-| [#7034](https://github.com/Simarglok/arcanum-steamwoven/issues/7034) | Character sheet, spells, schematics, rest, fate | [#7031](https://github.com/Simarglok/arcanum-steamwoven/issues/7031) | `sheets` |
+| [#7034](https://github.com/Simarglok/arcanum-steamwoven/issues/7034) | Character sheet, spells, schematics | [#7031](https://github.com/Simarglok/arcanum-steamwoven/issues/7031) | `sheets` |
+| [#7123](https://github.com/Simarglok/arcanum-steamwoven/issues/7123) | Rest and fate, with the question before the healing. The clock of the day is drawn from arcs and lines (`PadRestClock`), with the colours `dial.line` and `dial.ground` of the theme | [#7031](https://github.com/Simarglok/arcanum-steamwoven/issues/7031) | `hours` |
 | [#7035](https://github.com/Simarglok/arcanum-steamwoven/issues/7035) | Maps, questions, short menus, typing; nothing plain any more | [#7028](https://github.com/Simarglok/arcanum-steamwoven/issues/7028), [#7030](https://github.com/Simarglok/arcanum-steamwoven/issues/7030), [#7032](https://github.com/Simarglok/arcanum-steamwoven/issues/7032), [#7033](https://github.com/Simarglok/arcanum-steamwoven/issues/7033), [#7034](https://github.com/Simarglok/arcanum-steamwoven/issues/7034) | `rest` |
 
 The owner's check of both themes and of Auto, on the handheld and a television, is [#6628](https://github.com/Simarglok/arcanum-steamwoven/issues/6628).

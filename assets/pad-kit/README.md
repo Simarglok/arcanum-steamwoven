@@ -7,7 +7,7 @@ The design, the names and the rules are in [the look of the gamepad interface](.
 | --- | --- |
 | `parts.json` | The manifest, for all themes: how each part stretches, its corners, how far it reaches out, its size in units of 1920 × 1080 |
 | `style/base.json` | The parts of each kind and state that many screens share |
-| `style/<group>.json` | The same for one group of screens (`hud`, `round`, `pages`, `talk`, `things`, `sheets`, `rest`, `launcher`), and in `layers` the layers it dresses. A kind stands in one file only; a layer no group names is drawn plainly |
+| `style/<group>.json` | The same for one group of screens (`hud`, `round`, `pages`, `talk`, `things`, `sheets`, `rest`, `hours`, `launcher`), and in `layers` the layers it dresses. A kind stands in one file only; a layer no group names is drawn plainly |
 | `themes/<theme>/` | `theme.json` with the inks and colours, and a picture of 2 pixels a unit for each part |
 
 **Source and licence.** Every picture is drawn by the scripts in [`tools/pad_kit`](../../tools/pad_kit) from numbers: seeded noise, shapes and one light. No picture of the original game, of the HD pack or of anybody

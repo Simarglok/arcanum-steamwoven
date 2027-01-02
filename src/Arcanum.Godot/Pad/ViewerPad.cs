@@ -543,7 +543,7 @@ internal sealed class ViewerPad
             Turn.Lamps is { Cue: null } own && _choice.View is not null ? own with { Takes = _choice.Points, Way = _choice.Way, Act = _choice.Act } : Turn.Lamps);
         _talk.LiftWorld(Plays, shows && Layers.Layers[0] is PadTalkPage);
         (Layers.LineFrom, Layers.LineRaise) = (Hud.LineEnd(Look), Hud.Stands ? Look.Raise : 0);
-        if (shows) { EnsureCanvas().Below = Hud.Stands ? Hud.Canvas : null; Canvas!.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1); }
+        if (shows) { EnsureCanvas().Below = Hud.Stands ? Hud.Canvas : null; Canvas!.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null && !Layers.IsOpen(PadRestPassing.Id) ? 1 - _client.RestCover : 1); }
         else Canvas?.Clear();
         var choosing = Layers.Layers[0] == _choicePage;
         Turn.Marks.Show(!shows ? null : choosing ? _choice.View?.Marks : Layers.Layers.Contains(_turnPage) ? Turn.View?.Marks : null, shows && (choosing ? _choice.View?.Marks is not null : Layers.Layers.Contains(_turnPage)),

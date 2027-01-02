@@ -229,12 +229,16 @@ internal sealed class PadGrowth
         }
         _parts[key] = new(offset, most, view, held is not null && rows, now);
         _seen.Add(key);
-        foreach (var element in laid.SelectMany(element => Lines(Down(element.Now, top - from - offset))))
+        PadElement[] shown = [.. laid.SelectMany(element => Lines(Down(element.Now, top - from - offset)))];
+        bool Whole(PadBox box) => box.Y >= top - 1 && box.Bottom <= bottom + 1;
+        // The edge of a panel none of whose words is in sight would look like an empty field.
+        bool Empty(PadElement panel) { var held = shown.Where(element => !ReferenceEquals(element, panel) && PadPicture.Holds(panel.Box, element.Box)).ToArray(); return held.Length > 0 && !held.Any(element => Whole(element.Box)); }
+        foreach (var element in shown)
         {
             var box = element.Box;
-            if (box.Y >= top - 1 && box.Bottom <= bottom + 1) { _out.Add(element); continue; }
+            if (Whole(box)) { _out.Add(element); continue; }
             var seen = box with { Y = Math.Max(top, box.Y), Height = Math.Min(bottom, box.Bottom) - Math.Max(top, box.Y) };
-            if (IsPlate(element) && seen.Height > 0) _out.Add(element with { Box = seen });
+            if (IsPlate(element) && seen.Height > 0) { if (!Empty(element)) _out.Add(element with { Box = seen }); }
             else if (element.Kind == PadElementKind.Grid && seen.Height > 0) _out.Add(element with { Box = seen, WholeGrid = box });
             else
             {
@@ -319,6 +323,8 @@ internal sealed class PadGrowth
             else
             {
                 var element = Grown(node.Element!, out var height);
+                // Plates of one list stay alike, as high as the fullest one needs.
+                if (element.Under.Length > 0) height = nodes.Where(other => other.Element is { Under.Length: > 0 } plate && plate.List == element.List).Max(other => PadPlateText.Grown(other.Element!, _type).Height);
                 // A text to read takes what room is left over it, so what stands below it moves only when it must.
                 bottom = element.Kind == PadElementKind.Reading ? Math.Max(y + height, box.Bottom) : y + Math.Max(height, box.Height);
                 laid.Add((element with { Box = box with { Y = y, Height = (element.Kind == PadElementKind.Reading ? y + height : bottom) - y } }, box));
@@ -336,6 +342,7 @@ internal sealed class PadGrowth
         if (element.TextSize == 0 || element.Strip is not null || element.Kind is not (PadElementKind.Label or PadElementKind.Entry or PadElementKind.Reading or PadElementKind.Title or PadElementKind.Panel))
             return element with { TextSize = element.Strip is not null ? element.TextSize : element.TextSize * _type.Look.Text, Larger = _type.Look.Text };
         var (size, heavy, plated) = (element.TextSize * _type.Look.Text, element.Heavy || element.Kind == PadElementKind.Entry, element.Kind is PadElementKind.Entry or PadElementKind.Panel);
+        if (element.Under.Length > 0) { var (plate, high) = PadPlateText.Grown(element, _type); height = high; return plate; }
         var larger = element with { Larger = _type.Look.Text };
         var (left, right) = PadPicture.Room(larger, plated, _type.Family, _type.Measure);
         var width = right - left;

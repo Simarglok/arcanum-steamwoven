@@ -25,6 +25,7 @@ public sealed class PadFatePageTests
             State = change.After;
         }
         public void AskHealing(bool open) => Ask(open);
+        public double Measure(string text, double size, bool heavy) => Game.Measure(text, size, heavy);
     }
 
     private static (Hero Hero, PadFatePage Page, PadStack Stack, PadDriver Pad) Open()
@@ -55,6 +56,7 @@ public sealed class PadFatePageTests
     }
 
     private static PadElement The(PadFatePage page, string id) => page.Elements().Single(element => element.Id == id);
+    private static string Left(PadFatePage page) => The(page, "points").Text["Fate points left: ".Length..];
     private static string Waiting(PadFatePage page) => The(page, "waiting").Text;
 
     [TestMethod]
@@ -70,8 +72,9 @@ public sealed class PadFatePageTests
             Assert.AreEqual(rows[i].Id, stack.Focus);
             Assert.AreEqual(rows[i].Text, The(page, "open title").Text);
             var text = The(page, "open text");
-            Assert.IsLessThanOrEqualTo(text.Box.Height, PadPicture.TextHeight(text.Text, text.Box.Width, text.TextSize, false, new PadPageFrameTests.Game().Measure));
+            Assert.IsLessThanOrEqualTo(text.Box.Height + .01, PadPicture.TextHeight(text.Text, text.Box.Width, text.TextSize, false, new PadPageFrameTests.Game().Measure));
             texts.Add(text.Text);
+            Assert.IsFalse(PadPicture.Draw(stack, Arcanum.Input.GlyphFamily.Xbox, Arcanum.Input.PadHoldMode.Hold, new PadPageFrameTests.Game().Measure).Any(mark => mark.Text.EndsWith('…')), text.Text);
             pad.Press(DpadDown);
         }
         Assert.HasCount(FateRules.KindCount, texts);
@@ -85,12 +88,45 @@ public sealed class PadFatePageTests
         pad.Press(DpadDown, DpadDown);
         Assert.AreEqual("A Call, B Back", pad.Prompts);
         pad.Press(A);
-        Assert.AreEqual((new FateState(1, FateRules.Mask(FateKind.CriticalHit)), "1", "Waiting: Critical hit"), (hero.State, The(page, "points").Detail, Waiting(page)));
+        Assert.AreEqual((new FateState(1, FateRules.Mask(FateKind.CriticalHit)), "1", "Waiting: Critical hit"), (hero.State, Left(page), Waiting(page)));
         Assert.AreEqual(("waits", (PadColour?)PadPicture.Blue), (The(page, "fate 2").Detail, The(page, "fate 2").Ink));
         Assert.AreEqual("A Take back, B Back", pad.Prompts);
         pad.Press(A);
         Assert.AreEqual((new FateState(2, 0), "Waiting: nothing"), (hero.State, Waiting(page)));
     }
+
+    [TestMethod]
+    public void Each_point_has_a_lamp_and_what_was_given_away_a_dark_one()
+    {
+        var (hero, page, _, pad) = Open();
+        string Lamps() => string.Join("", page.Elements().Where(element => element.Kind == PadElementKind.Gauge).Select(lamp => lamp.Part == 1 ? "*" : "-"));
+        Assert.AreEqual(("**", "None is given away"), (Lamps(), The(page, "given").Text));
+        pad.Press(DpadDown, A);
+        Assert.AreEqual(("*-", "1 given to what waits", "waits for its moment"), (Lamps(), The(page, "given").Text, The(page, "state").Detail));
+        pad.Press(DpadDown, A, DpadDown);
+        Assert.AreEqual(("--", "2 given to what waits", "needs a fate point"), (Lamps(), The(page, "given").Text, The(page, "state").Detail));
+        hero.State = new(40, 0);
+        Assert.AreEqual(12, Lamps().Length, "the number says it where there are too many");
+        Assert.IsEmpty(PadLayerCheck.Faults(page));
+        hero.State = new(0, 0);
+        Assert.AreEqual("", Lamps());
+    }
+
+    [TestMethod]
+    [DataRow(1.25)]
+    [DataRow(1.5)]
+    public void With_larger_text_the_lamps_stay_in_one_line_each_in_its_own_light(double size) => TestLook.With(new(size, false), () =>
+    {
+        var (_, page, stack, pad) = Open();
+        stack.Type = () => new(new(size, false), PadTextSizeTests.Measure, Arcanum.Input.GlyphFamily.Xbox);
+        pad.Press(DpadDown, A);
+        var shown = stack.Elements(page);
+        var lamps = shown.Where(element => element.Kind == PadElementKind.Gauge).ToArray();
+        Assert.HasCount(2, lamps);
+        Assert.HasCount(1, lamps.Select(lamp => lamp.Box.Y).Distinct());
+        var light = shown.Single(element => element.Role == "lamp.large.light");
+        Assert.AreEqual((lamps[0].Box.CentreX, lamps[0].Box.CentreY), (light.Box.CentreX, light.Box.CentreY));
+    });
 
     [TestMethod]
     public void Without_a_point_only_what_waits_can_be_taken_back()

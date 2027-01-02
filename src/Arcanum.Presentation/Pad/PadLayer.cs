@@ -95,6 +95,8 @@ public enum PadElementKind
     Face,
     /// <summary>A box in one colour (<see cref="PadElement.Colour"/>).</summary>
     Block,
+    /// <summary>The clock of a day without its words (<see cref="PadElement.Dial"/>).</summary>
+    Dial,
 }
 
 /// <summary>What stands at the left end of an entry instead of a picture: the mark of a group of rows that is open or folded, or a box that is ticked or not.</summary>
@@ -179,6 +181,11 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
     public double Larger { get; init; } = 1;
     /// <summary>The second text stands under the first, since both do not fit in one line.</summary>
     public bool DetailBelow { get; init; }
+    /// <summary>A quiet text in smaller letters under the heavy one of a plate, which then stands at its top, as the hour a rest ends under its length (<see cref="PadPlateText"/>).</summary>
+    public string Under { get; init; } = string.Empty;
+    public double UnderSize { get; init; }
+    /// <summary>What a <see cref="PadElementKind.Dial"/> shows.</summary>
+    public PadDial Dial { get; init; }
     /// <summary>The line of names it is one of, such as the tabs, which share their width.</summary>
     public string? Strip { get; init; }
     /// <summary>What it is where elements that are drawn alike mean different things, by the names of the style of the kit (docs/ui/console-interface/look.md, parts for every element).</summary>
