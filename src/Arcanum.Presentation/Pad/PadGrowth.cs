@@ -213,6 +213,8 @@ internal sealed class PadGrowth
         var line = MoreText * _type.Look.Text + 14;
         if (held is null || !rows) bottom -= line;
         var said = new HashCode();
+        // In letters of another size a text begins anew.
+        said.Add(_type.Look);
         foreach (var (element, _) in laid) said.Add(element.Text);
         var (now, before) = (said.ToHashCode(), _parts.GetValueOrDefault(key));
         var (view, most) = (bottom - top, need - (bottom - top));
