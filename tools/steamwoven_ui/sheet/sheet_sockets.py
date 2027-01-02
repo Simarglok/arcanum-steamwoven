@@ -48,6 +48,8 @@ LEAN = ((0.90, 0.93, 0.50), (1.10, 1.07, 1.25))             # how far a place's 
 EDGE = 0.4                                                   # units: the light so near a band's edge is that of this depth
 GLOW = 0.06                                                  # the light the bright lines lose to their round course, given back
 GROOVE = 8.0                                                 # and the dark the grooves lose, levels
+EAR, DISC_EAR = 9.5, 9.6                                     # units: the lobe behind a socket is a true circle about the button's own middle (ARC-UI-7121)
+FOOT, FOOT_FADE = 8.1, 0.5                                   # units from a socket's middle: nearer than this the lobe is nowhere darker than the original's pixels there (`foot`), and how softly that ends
 DOME = 5.6                                                   # units: the radius of the dark dome in a socket
 HEART = (43.5, 7.4, 28.2, 7.95, 47.05, -0.35)                   # units: the heart's middle; its lobes' middles beside and below, their radius; the tip; how far the sides bulge
 SIGNS = {HEALTH: (123.0, 0.0, 0.0), FATIGUE: (0.0, 0.0, 130.0)}
@@ -105,9 +107,9 @@ class Shape:
     metal: int                                               # the bands before this one are sockets: their middle is the button's dome
 
 
-# Units from the part's corner. The sockets are the places the plus and minus stand on; the frames and lobes are fitted to the pixels in which the copies of the part agree.
-OVAL_SHAPE = Shape(80, 44, (Ring(12.5, 21.5, 7.2, 7.2), Ring(67.5, 21.5, 7.2, 7.2), Bow(40.4, 21.5, 31.5, 17.8, -1, 5.6), Bow(40.4, 21.3, 31.8, 17.1, 1, 5.6), Ring(12.65, 21.3, 9.75, 9.75), Ring(66.9, 21.4, 9.95, 9.95)), 2)
-DISC_SHAPE = Shape(87, 67, (Ring(14.5, 32.0, 7.2, 7.2), Ring(70.5, 32.0, 7.2, 7.2), Ring(43.2, 31.85, 27.3, 7.6), Ring(14.3, 31.8, 10.05, 10.05), Ring(70.7, 32.1, 10.1, 10.1)), 2)
+# Units from the part's corner. The sockets are the places the plus and minus stand on; the frames are fitted to the pixels in which the copies of the part agree, and the lobes share the sockets' middles, their radius where the original's outermost light falls off.
+OVAL_SHAPE = Shape(80, 44, (Ring(12.5, 21.5, 7.2, 7.2), Ring(67.5, 21.5, 7.2, 7.2), Bow(40.4, 21.5, 31.5, 17.8, -1, 5.6), Bow(40.4, 21.3, 31.8, 17.1, 1, 5.6), Ring(12.5, 21.5, EAR, EAR), Ring(67.5, 21.5, EAR, EAR)), 2)
+DISC_SHAPE = Shape(87, 67, (Ring(14.5, 32.0, 7.2, 7.2), Ring(70.5, 32.0, 7.2, 7.2), Ring(43.2, 31.85, 27.3, 7.6), Ring(14.5, 32.0, DISC_EAR, DISC_EAR), Ring(70.5, 32.0, DISC_EAR, DISC_EAR)), 2)
 
 
 def assigned(shape: Shape, x: np.ndarray, y: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -201,6 +203,18 @@ def copies(sheet: np.ndarray, ident: str) -> tuple[np.ndarray, np.ndarray]:
     return np.median(pieces, axis=0), pieces.std(axis=0).max(axis=2) < SAME
 
 
+def foot(ear: Ring, picture: np.ndarray, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """The luma the original's pixels show round a socket, evened along the circle: the least the lobe has beside the button's ring. Without it the solved light sinks there into a black line finer than a pixel, which parts the ring from
+    the lobe as if two rims lay on each other (ARC-UI-7121)."""
+    far, turn = np.hypot(x - ear.x, y - ear.y), np.arctan2(y - ear.y, x - ear.x) % (2 * np.pi)
+    steps, angles = np.arange(0, ear.radius, STEP), np.arange(360) * np.pi / 180
+    r, t = np.meshgrid(steps, angles, indexing="ij")
+    ring = ndi.map_coordinates(picture @ LUMA, [ear.y + r * np.sin(t) - 0.5, ear.x + r * np.cos(t) - 0.5], order=1, mode="nearest")
+    ring = ndi.gaussian_filter1d(ring, 10, axis=1, mode="wrap")
+    seen = ndi.map_coordinates(ring, [far / STEP, turn * 180 / np.pi], order=1, mode="grid-wrap")
+    return seen * np.clip((FOOT + FOOT_FADE - far) / FOOT_FADE, 0, 1)
+
+
 def tones(sheet: np.ndarray) -> np.ndarray:
     """The brass's colour by its luma, 0 to 255 in steps of one: the mean of the original's brass pixels about each luma. The original paints all this metal from one row of colours, dark green to near white."""
     pixels = []
@@ -258,6 +272,8 @@ def made(sheet: np.ndarray, ident: str) -> np.ndarray:
     luma = np.clip(colour @ LUMA, 0, 255)
     luma = luma - GROOVE * np.clip(1 - np.abs(luma - 55) / 35, 0, 1)
     luma = np.clip(luma * (1 + GLOW * np.clip(luma / 60 - 1, 0, 1)), 0, 255)
+    for number in range(len(shape.bands) - shape.metal, len(shape.bands)):
+        luma = np.where(which == number, np.maximum(luma, foot(shape.bands[number], picture, x, y)), luma)
     row = tones(sheet)
     metal_tone = np.dstack([np.interp(luma, np.arange(256), row[:, c]) for c in range(3)])
     free = np.minimum.accumulate(np.clip(colour, 0, 255), axis=2)

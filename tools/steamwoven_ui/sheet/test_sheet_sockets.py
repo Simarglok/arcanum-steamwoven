@@ -59,6 +59,22 @@ class SheetSocketsTests(unittest.TestCase):
         for ident, shape in ((ss.OVAL, ss.OVAL_SHAPE), (ss.HEALTH, ss.DISC_SHAPE)):
             self.assertEqual([(ring.x, ring.y) for ring in shape.bands[:shape.metal]], [target for _, target in sheet_parts.BY_ID[ident].sockets])
 
+    def test_each_lobe_is_a_circle_about_its_button(self) -> None:
+        for shape, radius in ((ss.OVAL_SHAPE, ss.EAR), (ss.DISC_SHAPE, ss.DISC_EAR)):
+            lobes = shape.bands[-shape.metal:]
+            self.assertEqual([(lobe.x, lobe.y, lobe.radius) for lobe in lobes], [(ring.x, ring.y, radius) for ring in shape.bands[:shape.metal]])
+
+    def test_no_dark_line_parts_the_buttons_ring_from_the_lobe(self) -> None:
+        for ident, shape in ((ss.OVAL, ss.OVAL_SHAPE), (ss.HEALTH, ss.DISC_SHAPE)):
+            picture, _ = ss.copies(self.sheet, ident)
+            scale = self.parts[ident].shape[1] / shape.width
+            for lobe in shape.bands[-shape.metal:]:
+                away = np.radians((np.arange(150, 250, 10) if lobe.x < shape.width / 2 else np.arange(290, 390, 10)))     # the lobe's free side
+                x, y = lobe.x + 7.7 * np.cos(away), lobe.y + 7.7 * np.sin(away)
+                least = ss.foot(lobe, picture, x, y)
+                seen = self.parts[ident][(y * scale).astype(int), (x * scale).astype(int), :3] @ ss.LUMA
+                self.assertTrue((seen > 0.8 * least).all(), (ident, lobe, seen, least))
+
     def test_the_part_has_the_originals_colours(self) -> None:
         for ident, part in self.parts.items():
             wide = sheet_parts.BY_ID[ident].width

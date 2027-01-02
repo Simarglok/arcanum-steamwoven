@@ -1156,6 +1156,7 @@ public partial class ViewerToolsApp
                 await frames(2);
             }
             await CaptureHudAsync("steamwoven-" + tag + "-" + name + (!lensRing ? "-kit-lensless" : kit ? (fixtures ? (sheetComplete ? "-kit" : "-kit-incomplete") : "-kit-standin") : "-own"), frames);
+            if (kitHere && name == "sheet" && fixtures) await CaptureSheetButtonStatesAsync(tag, frames); // ARC-UI-7121
             close();
             await frames(4);
             require(!isOpen() && AreaGameBarPanel.KitBackgroundWindow is null, $"[{tag}] the {name} window's kit background goes with it");
