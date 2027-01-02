@@ -4,32 +4,36 @@ PadPrototype.folders = {
   fight: 'marks turn draw plain scene',
   menu: 'scene',
   // #7085: the play screen with its HUD and slots
-  play: '',
+  play: 'world hud scene',
   // the bag
-  bag: '',
+  bag: 'scene',
   // trade
-  trade: '',
+  trade: 'scene',
   // searching a body or a chest, picking a pocket
-  search: '',
+  search: 'scene',
   // #7087: the character
-  character: '',
+  character: 'scene',
   // spells
-  spells: '',
+  spells: 'scene',
   // schematics
-  schematics: '',
-  // logbook and reading
-  logbook: '',
+  schematics: 'scene',
+  // logbook
+  logbook: 'scene',
+  // a long text to read
+  reading: 'scene',
   // rest and waiting
-  rest: '',
+  rest: 'scene',
   // fate
-  fate: '',
+  fate: 'scene',
   // #7086: the maps
-  map: '',
+  map: 'land scene',
   // a talk
-  talk: '',
+  talk: 'scene',
   // the menu in play, options, saves, questions, typing a name
-  system: '',
+  system: 'scene',
   // the list Nearby
-  nearby: ''
+  nearby: 'place scene'
 };
+// What the foot of the page names as new since the owner last looked.
+PadPrototype.fresh = 'maps, talk, menu in play, options, saves, typing a name, the list Nearby';
 for (const [folder, files] of Object.entries(PadPrototype.folders)) for (const file of files.split(' ')) if (file) document.write(`<script src="scenes/${folder}/${file}.js"><\/script>`);

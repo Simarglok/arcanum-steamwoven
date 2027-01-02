@@ -40,9 +40,13 @@ internal sealed class LauncherKit(Func<string, byte[]?>? read = null, Action<str
     /// <summary>When the launcher was asked for, in milliseconds since the start.</summary>
     internal ulong Begun { get; } = Time.GetTicksMsec();
     private LauncherParts? _before;
+    private string? _theme;
 
-    /// <summary>The theme the launcher is drawn in; another one shows with the next frames.</summary>
-    internal string Theme { get; set; } = PadKitFiles.Theme;
+    /// <summary>The theme the launcher is drawn in, that of the player's choice; another one shows with the next frames. A test sets one that stays.</summary>
+    internal string Theme { get => _theme ?? PadKitFiles.Theme; set => _theme = value; }
+
+    /// <summary>There is no kit to draw with.</summary>
+    internal bool Plain => _had && Parts is null;
 
     /// <summary>What can be drawn with now; null: nothing, and the launcher is plain.</summary>
     internal LauncherParts? Parts { get; private set; }

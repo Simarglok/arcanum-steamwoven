@@ -225,6 +225,7 @@ window.FIGHT_MARKS = {
   },
 
   order: {
+    shown: 4,                      // plates or rows; who else waits stands behind them as a number, as in +8
     36: { name: 'Turn line', variants: { a: 'all pictured', b: 'first only' }, usual: 'a', motion: { enter: 100, change: 120, exit: 70, easing: 'out', accent: 'the line under the name lights; names and pictures at once, the plates behind them slide' },
       slide: 6, y: 20, height: 39, firstHeight: 56, gap: 5, text: 17.2, line: 2.2, lineAt: 47, textAt: 19, firstTextAt: 24, lineFrom: 0.35, pad: 11,
       picture: { size: 46, at: 5, gap: 9 }, small: { size: 28, at: 5.5, gap: 8, number: 12 } },

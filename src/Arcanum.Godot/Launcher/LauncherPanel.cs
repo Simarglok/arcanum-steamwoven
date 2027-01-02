@@ -1,4 +1,5 @@
 using Arcanum.Data.Content;
+using Arcanum.Input;
 using Arcanum.Presentation;
 using Arcanum.Presentation.Hud;
 using Arcanum.Presentation.Launcher;
@@ -11,7 +12,7 @@ namespace Arcanum.TerrainViewer;
 
 /// <summary>ARC-UI-143, ARC-UI-2174: the HD lines of the launcher screen: HD (Off or On: the HD interface art and fonts and the relit lighting together),
 /// the HD pack source (where the interface pack is read from) and the world zoom of the Steamwoven interface, with what the next start reads and why a choice was not stored. ARC-UI-3142: HD On is the Steamwoven interface and HD Off the Original look; the generated-interface row is retired. The host keeps the settings, the screen only shows and asks.</summary>
-public readonly record struct LauncherHdLines(bool Hd, HdPackSourceMode Pack, int WorldZoom = 0, int WorldZoomCap = SteamwovenWorldZoom.MaxStep, HdEffects? Effects = null, HdScreen Screen = HdScreen.Full, string Reads = "", string Problem = "");
+public readonly record struct LauncherHdLines(bool Hd, HdPackSourceMode Pack, int WorldZoom = 0, int WorldZoomCap = SteamwovenWorldZoom.MaxStep, HdEffects? Effects = null, HdScreen Screen = HdScreen.Full, string Reads = "", string Problem = "", PadTheme Theme = PadTheme.Wood);
 
 /// <summary>
 /// The launcher before the original's main menu: the pages Play, Screen, HD, Game and Advanced as a list of lines with the details of the line in focus, and the screen of an installation. What it says and offers comes from
@@ -59,6 +60,8 @@ public partial class LauncherPanel : CanvasLayer
     public event Action<int>? HdWorldZoomRequested;
     /// <summary>The list beside the monitor asked for a part of the window. (ARC-UI-6535)</summary>
     public event Action<HdScreen>? HdScreenRequested;
+    /// <summary>The line Theme asked for a theme; it is the game's own setting. (ARC-UI-7054)</summary>
+    internal event Action<PadTheme>? ThemeRequested;
     /// <summary>A line of the page "HD effects", or its way back to the defaults. (ARC-UI-6538)</summary>
     internal event Action<HdEffects>? EffectsRequested;
     /// <summary>The window line asked for fullscreen of a kind, or for a window (null); the host switches the window and stores the choice at once, as F11 does. (ARC-UI-6650)</summary>

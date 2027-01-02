@@ -24,12 +24,19 @@ public sealed record PadHudFacts(AreaLife Life, FateState Fate, BarCounter3 Coun
     public int Takes { get; init; }
     /// <summary>The step of the lights that run while another one acts (<see cref="PadTurnLamps.Cue"/>).</summary>
     public int Cue { get; init; }
-    /// <summary>Who has the turn when it is not the hero; null at any other time.</summary>
+    /// <summary>What of <see cref="Takes"/> is the way, and what the rest is for (<see cref="PadTurnLamps.Act"/>).</summary>
+    public int Way { get; init; }
+    public string? Act { get; init; }
+    /// <summary>The points the hero began his turn with; 0: not known.</summary>
+    public int Most { get; init; }
+    /// <summary>Who has the turn when it is not the hero; empty for one the hero does not see and nobody stands for (<see cref="PadFightOrder"/>), null at any other time.</summary>
     public string? Acting { get; init; }
-    /// <summary>The order of the turns, from the one who acts where it is long; empty without a round and where the rules show none.</summary>
-    public IReadOnlyList<(string Name, bool Acts)> Order { get; init; } = [];
+    /// <summary>The order of the turns as far as the hero sees them, from the one who acts; empty without a round and where the rules show none.</summary>
+    public IReadOnlyList<PadFightTurn> Order { get; init; } = [];
     /// <summary>How many more there are in the order.</summary>
     public int OrderMore { get; init; }
+    /// <summary>The first one of the order has the turn.</summary>
+    public bool OrderActs { get; init; } = true;
     /// <summary>The names of the spells that are kept up, in the order of their places.</summary>
     public IReadOnlyList<string> Spells { get; init; } = [];
     /// <summary>What the lit buttons of the original top strip say is new.</summary>
@@ -42,12 +49,18 @@ public sealed record PadHudFacts(AreaLife Life, FateState Fate, BarCounter3 Coun
     /// <summary>The date as the original's clock writes it.</summary>
     public string Date { get; init; } = string.Empty;
 
+    internal PadOrderShown Turns => new(OrderActs, Order, OrderMore);
+    internal PadTurnLamps Lamps => new(Points ?? 0, Points is null ? 0 : Takes, Points is null ? Cue : null) { Way = Way, Act = Act, Most = Most };
+
     /// <summary>Reads the running game; null without a hero.</summary>
     /// <param name="name">The name of somebody in the round.</param>
     /// <param name="spell">The name of a spell by its number.</param>
     /// <param name="order">The order of day, month and year on this machine.</param>
+    /// <param name="sees">The player sees this one; null: everybody.</param>
+    /// <param name="picture">The name of the picture of somebody in the round.</param>
     public static PadHudFacts? Read(GameSessionOwner session, BarCounter3 counter, AreaBarLights lights, IReadOnlyList<PadHudCompanion> companions,
-        Func<SessionCombatant, string> name, Func<int, string> spell, AreaClockDateOrder order = AreaClockDateOrder.MonthDayYear)
+        Func<SessionCombatant, string> name, Func<int, string> spell, AreaClockDateOrder order = AreaClockDateOrder.MonthDayYear,
+        Func<SessionCombatant, bool>? sees = null, Func<SessionCombatant, string?>? picture = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(lights);
@@ -57,14 +70,18 @@ public sealed record PadHudFacts(AreaLife Life, FateState Fate, BarCounter3 Coun
         var round = session.QueryCombatRound();
         var runs = session.QuerySpellRuns();
         var clock = session.QueryClockSnapshot();
-        var (turns, more) = round is null || session.Rules.Interface.TurnOrderListHidden ? ([], 0) : TurnOrderRules.Window(round.Participants.Count, round.Current);
+        IReadOnlyList<SessionCombatant> all = round?.Participants ?? [];
+        var hero = all.Select((who, at) => (who, at)).Where(one => one.who.IsHero).Select(one => one.at).DefaultIfEmpty(-1).First();
+        var (places, acts) = PadFightOrder.Of(all.Count, round?.Current ?? -1, hero, at => sees?.Invoke(all[at]) != false);
+        var hidden = session.Rules.Interface.TurnOrderListHidden;
+        PadFightTurn Turn(SessionCombatant who) => new(name(who), who.IsHero, Picture: picture?.Invoke(who));
         return new(AreaLife.From(life), session.QueryHeroFate() ?? FateState.None, counter, clock.GameTimestampMs)
         {
             Prowls = session.IsConcealed(SessionCombatant.Hero),
             Fights = round is not null || session.QueryCombatMode(SessionCombatant.Hero),
             Points = round is { Actor.IsHero: true } ? round.ActionPoints : null,
-            Acting = round is { Actor.IsHero: false } ? name(round.Actor) : null,
-            Order = [.. turns.Select(row => (name(round!.Participants[row.Index]), row.Current))], OrderMore = more,
+            Acting = round is not { Actor.IsHero: false } ? null : acts ? name(all[places[0]]) : string.Empty,
+            Order = hidden ? [] : [.. places.Take(PadOrderLook.Shown).Select(at => Turn(all[at]))], OrderMore = hidden ? 0 : Math.Max(0, places.Count - PadOrderLook.Shown), OrderActs = acts,
             Spells = [.. AreaMaintainBarLayout.Looks(session.QueryMaintainBar(), session.QueryMaintainBarOpenSlots(), run => runs[run]?.Spell)
                 .Where(look => look.Kind == AreaMaintainSlotKind.Run).Select(look => spell(look.Spell))],
             News = NewsOf(lights),
@@ -181,11 +198,12 @@ public sealed class PadHudMessages
 /// <summary>
 /// The HUD of the pad as elements: small plates at the edges, the middle stays free. At the left below the values of the hero, over them the companions; at the
 /// right above the clock and what holds now; at the left above the messages. Whatever a colour tells stands there as a word or a number too.
-/// Under all of it the way to the next level lies along the lower edge. At the right below stand the slots (<see cref="PadSlots"/>). The order of the turns stands in the middle above, whose turn it is in the middle below.
+/// Under all of it the way to the next level lies along the lower edge. At the right below stand the slots (<see cref="PadSlots"/>). The order of the turns stands in the middle above or as a board at the left, the points beside health and fatigue.
 /// </summary>
 public static class PadHud
 {
-    private const double Left = 96, Right = 1824, Top = 54, Text = 22, Head = 24, Plate = 40, Clock = 48, Gap = 6, Padding = 2 * PadPicture.Padding;
+    private const double Left = 96, Right = 1824, Top = 54, Text = 22, Plate = 40, Clock = 48, Gap = 6, Padding = 2 * PadPicture.Padding;
+    internal const double Head = 24;
     private const double VitalWidth = 384, CompanionWidth = 100, CompanionStep = 106, MessageWidth = 470;
     // The plate of a value: its text keeps 3 and more from the frame above it and from the bed of the bar, and the bed 3 from the frame below. The bar says where the middle of its bed is.
     private const double Vital = 48, VitalText = 6, VitalBar = 34, VitalGap = 6;
@@ -218,13 +236,6 @@ public static class PadHud
         return facts.Companions.Count > 0 && (facts.Fights || facts.Companions.Any(companion => companion.Life.Health < companion.Life.MaxHealth || companion.Life.Poisoned || Down(companion.Life)));
     }
 
-    // As the lamps tell it: what the plan leaves, or what it lacks.
-    private static string Counted(int points, int takes)
-    {
-        var (number, word) = takes <= 0 ? (points, "") : takes <= points ? (points - takes, " left") : (takes - points, " short");
-        return $"{number} {(number == 1 ? "point" : "points")}{word}";
-    }
-
     private static bool Down(AreaLife life) => life.Health <= 0 || life.Fatigue <= 0;
 
     /// <summary>Where the place beside the values of the hero begins.</summary>
@@ -240,12 +251,14 @@ public static class PadHud
     }
 
     /// <summary>The panel of the turn with its words and the lamps of the points: to the right of health and fatigue, level with their top and bottom (owner, 2027-01-01).</summary>
-    public static PadBox TurnAt(PadLook look) => ValuesAt(look) with { X = Beside(look), Width = PadTurnLamps.Wide(look) };
+    public static PadBox TurnAt(PadLook look, PadHudRound? round = null) => ValuesAt(look) with { X = Beside(look), Width = PadPointsLook.Wide(round ?? PadHudRound.Usual, look) };
 
     /// <param name="measure">The widths of the look (<see cref="PadLook.Widths"/>).</param>
-    public static IReadOnlyList<PadElement> Elements(PadHudFacts facts, IReadOnlyList<string> messages, PadMeasure measure, PadLook? look = null)
+    /// <param name="round">The styles of the order and the points with their motion; null: the usual ones at rest.</param>
+    public static IReadOnlyList<PadElement> Elements(PadHudFacts facts, IReadOnlyList<string> messages, PadMeasure measure, PadLook? look = null, PadHudRound? round = null)
     {
         look ??= PadLook.Usual;
+        round ??= PadHudRound.Usual;
         var larger = look.Text;
         // What larger letters add to the height of a line, and the sizes that go with them.
         var add = Text * (larger - 1);
@@ -287,27 +300,16 @@ public static class PadHud
         if (facts.News.Count > 0) RightLine(["New: " + string.Join(", ", facts.News)], "news");
         for (var i = 0; i < facts.Spells.Count; i++) RightLine(["Kept up: " + facts.Spells[i]], "spell " + i);
 
-        if (facts.Points is not null || facts.Acting is not null)
+        if (facts.Points is not null || facts.Acting is not null) elements.AddRange(PadPointsLook.Elements(facts, round, TurnAt(look, round), measure, look));
+
+        var top = Top;
+        if (facts.Order.Count > 0)
         {
-            var (panel, line) = (TurnAt(look), Head * larger + 6);
-            elements.Add(new("turn", PadElementKind.Panel, panel));
-            elements.Add(new("turn words", PadElementKind.Label, new(panel.X + 15, PadTurnLamps.WordsAt(panel) - line / 2, panel.Width - 30, line), facts.Points is null ? facts.Acting + " acts" : "Your turn", Head)
-                { Role = "value", Detail = facts.Points is { } points ? Counted(points, facts.Takes) : string.Empty });
-            elements.AddRange(new PadTurnLamps(facts.Points ?? 0, facts.Takes, facts.Points is null ? facts.Cue : null).Elements(panel));
+            // The line has the whole room before the clock, and the messages always begin below it, so that they stay where they are when the names change.
+            var (order, bottom) = PadOrderLook.Elements(facts.Turns, round, (Left, rightFrom - Gap), Left, Top, measure, look);
+            elements.AddRange(order);
+            top = bottom + Gap;
         }
-
-        // A name is cut only where all of them would not fit between the messages and the clock.
-        // Larger, they have the whole line before the clock, and the messages begin below it.
-        var (from, until) = larger == 1 ? (582, Math.Min(1458, rightFrom - Gap)) : (Left, rightFrom - Gap);
-        var (middle, room) = ((from + until) / 2, until - from);
-        var more = facts.OrderMore > 0 ? Wide("+" + facts.OrderMore, Text) + Gap : 0;
-        double[] wide = [.. facts.Order.Select(row => Math.Min(Wide(row.Name, Text), Math.Floor((room - more) / facts.Order.Count) - Gap))];
-        var at = Math.Round(middle - (wide.Sum(name => name + Gap) + more - Gap) / 2);
-        for (var i = 0; i < wide.Length; at += wide[i++] + Gap)
-            elements.Add(new("order " + (i + 1), PadElementKind.Label, new(at, Top, wide[i], Clock), facts.Order[i].Name, Text) { Centred = true, Marked = facts.Order[i].Acts, Ink = facts.Order[i].Acts ? null : PadPicture.Dim });
-        if (facts.OrderMore > 0) elements.Add(Label("order more", "+" + facts.OrderMore, at, Top, Text, Clock));
-
-        var top = larger > 1 && facts.Order.Count > 0 ? Top + Clock + Gap : Top;
         for (var i = 0; i < messages.Count; i++)
         {
             var lines = PadPicture.Lines(messages[i], message - Padding, Head, false, int.MaxValue, measure).Count;

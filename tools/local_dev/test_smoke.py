@@ -443,6 +443,29 @@ class PlanTests(unittest.TestCase):
             self.assertGreater(smoke.estimate((slow,), full=True), 2 * smoke.estimate(("cast",)))
         self.assertTrue(set(smoke.SLOW_STAGES) <= set(smoke.map_stages()))
 
+    def test_the_long_steps_of_a_full_set_go_to_the_heavy_lane_and_the_rest_runs_beside_them(self) -> None:  # ARC-DEV-7091
+        # `stages-main-alone` declares a little less than HEAVY_SECONDS: when new stages bring it over, give some of them to another part (StageNeeds.part)
+        steps = {step.name: step.estimate for step in self.plan("pr", "--zones", "core", "--no-build")}
+        self.assertEqual({name for name, seconds in steps.items() if seconds > run_queue.HEAVY_SECONDS}, {"stages-main-pad", "stages-town", "stages-main-menu-slides"})
+        self.assertLessEqual(max(steps.values()), 240)
+
+    def test_a_wait_that_ran_out_is_named_once_and_the_viewer_prints_that_line(self) -> None:  # ARC-DEV-7091
+        log = self.prefs.parent / "waits.log"
+        line = "ARC-DEV-7091 wait ran out TerrainViewerXSmoke.cs:61 after 60000 ms"
+        log.write_text(f"{line}\n{line}\nsaid: {line}\n", encoding="utf-8")
+        self.assertEqual(smoke.waits_run_out(log), ["TerrainViewerXSmoke.cs:61 after 60000 ms"])
+        self.assertEqual((smoke.waits_run_out(None), smoke.waits_run_out(log.with_name("none.log"))), ([], []))
+        source = (smoke.ROOT / smoke.VIEWER / "TerrainViewerSmokeWaits.cs").read_text(encoding="utf-8")
+        self.assertIn('GD.Print($"ARC-DEV-7091 wait ran out {System.IO.Path.GetFileName(file)}:{line} after {boundMs} ms");', source)
+        log.write_text(smoke.STAGE_PASS["cast"] + f"\n{line}\n", encoding="utf-8")
+
+        def runner(*_, log_sink, **__) -> int:
+            log_sink(log)
+            return 0
+        said: list[str] = []
+        self.assertEqual(smoke.execute([smoke.Step("one", "window", ("g",), requires=("cast",))], runner, said.append), 0)
+        self.assertIn("  one: a wait ran out: TerrainViewerXSmoke.cs:61 after 60000 ms (what it waited for never came; the stage went on)", said)
+
     def test_the_launcher_stage_starts_without_inputs_on_isolated_settings(self) -> None:  # ARC-DEV-3447
         focus = self.root / "focus.dylib"
         step = smoke.plan(parse("pr", "--stages", "launcher,cast", "--no-build"), self.conf, self.prefs, ENVIRON, True,
@@ -494,12 +517,12 @@ class PlanTests(unittest.TestCase):
             if needs.menu:
                 self.assertTrue(needs.own, stage)  # each menu stage starts and ends a game of its own
 
-    def test_a_full_set_runs_every_stage_once_in_26_processes(self) -> None:  # ARC-DEV-5513, and pad-start and start-screen, which start and end a game of their own, and stick-door-inside and raised-body, whose maps no other stage opens
+    def test_a_full_set_runs_every_stage_once_in_27_processes(self) -> None:  # ARC-DEV-5513, and pad-start and start-screen, which start and end a game of their own, and stick-door-inside and raised-body, whose maps no other stage opens, and the long stages of PAD_PART (ARC-DEV-7091)
         core = smoke.smoke_zones.stages_of((smoke.smoke_zones.CORE,), smoke.map_stages())
         steps = self.plan("pr", "--zones", "core", "--no-build")
         ran = [stage for step in steps for stage in step.requires]
         self.assertEqual(sorted(ran), sorted(core))  # none lost by a merge, none twice
-        self.assertLessEqual(len(steps), 26)
+        self.assertLessEqual(len(steps), 27)
         by_name = {step.name: set(step.requires) for step in steps}
         self.assertEqual(by_name["stages-main-menu-launcher-menu"], {"launcher", "menu"})
         self.assertEqual(by_name["stages-crash-site-cave"], {"tile-ghost", "surround", "bed", "bed-blow", "pad-covered", "relight", "tech-craft", "tech-products"})
@@ -507,6 +530,7 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(by_name["stages-main-debug"], {"debug-travel", "fallen-place", "follower-far", "inv-carry", "outside-light", "take-return", "waiting-inventory"})
         self.assertLessEqual({"npc-throw", "fire-order", "talk-teleport", "follow-town", "pad-town"}, by_name["stages-town"])
         self.assertLessEqual({"critter-fall", "fidget", "dead-window", "teleport-follow"}, by_name["stages-main-alone"])
+        self.assertEqual(by_name["stages-main-pad"], {"pad", "pad-turn"})
         self.assertEqual(by_name["stages-main-menu-bar"], {"bar"})
         for step in steps:  # the debug mode only for the stages that need it
             self.assertEqual("--debug-mode" in step.command, step.name == "stages-main-debug", step.name)
@@ -525,6 +549,17 @@ class PlanTests(unittest.TestCase):
                 self.assertFalse(smoke.LATE_STAGES.intersection(run.stages), run)
         self.assertEqual(len(smoke.map_runs("stages", ("cast", "dead-window", "teleport-follow"), smoke.Pins(), None, self.said.append)), 1)
         self.assertEqual({run.name: run.stages for run in runs}["stages-main-alone"], ("dead-window", "teleport-follow", "stick-walk"))
+
+    def test_a_part_divides_a_configuration_and_takes_no_other_stage(self) -> None:  # ARC-DEV-7091
+        named = {stages: {step.name: step.requires for step in self.plan("pr", "--stages", stages, "--no-build")}
+                 for stages in ("pad,cast,report,pad-turn", "pad,report", "map,pad", "pad,pad-turn")}
+        self.assertEqual(named["pad,cast,report,pad-turn"], {"stages-main-pad": ("pad", "pad-turn"), "stages-main": ("cast", "report")})
+        self.assertEqual(named["pad,report"], {"stages-main-pad": ("pad",), "stages-main": ("report",)})  # a portable stage makes its own process rather than lengthen the part
+        self.assertEqual(named["map,pad"], {"stages-main-pad": ("pad",), "stages-main": ("map",)})
+        self.assertEqual(named["pad,pad-turn"], {"stages": ("pad", "pad-turn")})
+        wanted = smoke.smoke_zones.complete_stages(smoke.map_stages())
+        ran = [stage for run in smoke.map_runs("stages", wanted, smoke.Pins(), None, self.said.append) for stage in run.stages]
+        self.assertEqual(sorted(ran), sorted(wanted))
 
     def test_a_merged_stage_still_runs_alone_on_its_own_configuration(self) -> None:  # ARC-DEV-5513
         for stage in ("menu", "bed", "relight", "tech-craft", "sleep", "encounters", "npc-throw", "fire-order", "talk-teleport", "critter-fall", "fidget",

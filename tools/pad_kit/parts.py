@@ -22,16 +22,19 @@ from surface import *
 
 # name: (stretch, cut, out, width, height)
 PARTS = {
-    "page": ("tile", 0, 0, 960, 540), "ground": ("tile", 0, 0, 960, 576), "cell": ("fit", 0, 0, 60, 60), "fill": ("tile", 0, 0, 48, 6), "fill.off": ("tile", 0, 0, 48, 6),
+    "page": ("tile", 0, 0, 1920, 675), "ground": ("tile", 0, 0, 960, 576), "cell": ("fit", 0, 0, 60, 60), "fill": ("tile", 0, 0, 48, 6), "fill.off": ("tile", 0, 0, 48, 6),
     "panel": ("nine", 48, 12, 264, 264), "plate": ("nine", 12, 6, 132, 132), "row": ("nine", 9, 0, 162, 162), "grey": ("nine", 9, 0, 162, 162),
     "held": ("nine", 12, 3, 174, 174), "focus": ("nine", 18, 9, 198, 198), "focus.thing": ("nine", 18, 9, 198, 198),
     "focus.off": ("nine", 18, 9, 198, 198), "focus.taken": ("nine", 18, 9, 198, 198),
     "thing": ("nine", 6, 0, 60, 60), "edge": ("nine", 12, 0, 72, 72),
-    "scroll": ("nine", 3, 0, 18, 18), "thumb": ("nine", 3, 0, 18, 18), "divider": ("nine", [3, 9, 3, 9], 0, 9, 24),
+    "scroll": ("nine", 3, 0, 18, 18), "thumb": ("nine", 3, 0, 18, 18), "divider": ("upright", [0, 9, 0, 9], 0, 9, 24),
     "sign": ("three", 21, 3, 72, 48), "sign.off": ("three", 21, 3, 72, 48),
     **{"sign.pad" + arm + off: ("fixed", 0, 0, 40, 40) for arm in ("", ".up", ".right", ".down", ".left") for off in ("", ".off")},
     "prompt": ("three", 24, 6, 108, 60), "prompt.held": ("three", 24, 6, 108, 60), "trough": ("three", 6, 0, 60, 9),
     **{"lamp" + state: ("fixed", 0, 0, 18, 18) for state in ("", ".off", ".cost", ".short")}, "lamp.light": ("fixed", 0, 9, 36, 36), "lamp.short.light": ("fixed", 0, 9, 36, 36), "lamp.rod": ("three", 15, 0, 129, 18),
+    # The same for a row of the hero's own points: each piece by itself, so that the row can be brought to its panel.
+    **{"lamp.large" + state: ("fit", 0, 0, 30, 30) for state in ("", ".off", ".cost", ".short")}, "lamp.large.light": ("fit", 0, 0, 60, 60), "lamp.large.short.light": ("fit", 0, 0, 60, 60),
+    "lamp.large.rod": ("fit", 0, 0, 30, 30), "lamp.large.start": ("fit", 0, 0, 24, 30), "lamp.large.end": ("fit", 0, 0, 24, 30), "lamp.large.joint": ("fit", 0, 0, 8, 30), "lamp.large.cross": ("fit", 0, 0, 15, 30),
     "holder": ("three", 18, 6, 96, 42), "long": ("three", 12, 6, 84, 24), "long.off": ("three", 12, 6, 84, 24),
     "line": ("three", 6, 3, 66, 12), "line.off": ("three", 6, 3, 66, 12),
     "speech": ("nine", 48, 0, 144, 144), "band": ("nine", [0, 72, 0, 36], 0, 288, 252), "answer.focus": ("nine", [12, 12, 240, 12], 0, 300, 48), "answer.off": ("nine", [12, 12, 240, 12], 0, 300, 48),
@@ -73,7 +76,7 @@ def screw(x, y, cx, cy, radius, angle):
 
 @draws("wood", "page")
 def _():
-    return opaque(wood(11, 960, 540, plank=135, dark=.15))
+    return opaque(wood(11, 1920, 675, plank=135, dark=.15))
 
 
 @draws("wood", "ground")
@@ -252,7 +255,7 @@ def _():
 
 # The points of a turn: round glass in brass sockets on a brass rod, as the original has them. The light has the colours of its lamps (arts 295, 296, 315) in both themes:
 # the deep colour at the rim, the body, the light inside, and how strong the shine at the upper left is.
-BEAD, RADIUS = 18, 23
+BEAD, LARGE, RADIUS = 18, 30, 23
 GLASS_OF = {"off": ("#061008", "#123420", "#2f6b42", .50), "left": ("#008a00", "#00de00", "#2ff51e", .55), "cost": ("#4a1d06", "#a24712", "#b85a20", .24), "short": ("#8e0505", "#f01414", "#ff4030", .50)}
 # Turned brass, deep, middle and light; the share of the socket that is glass, unlit and lit, for a lit lamp fills it; half the rod, and how large what is turned on it is.
 TURNED = {"wood": (("#2a1607", "#a06f34", "#f0cb86"), .70, .90, 3.2, 1), "glass": (("#15100a", "#8a6a3a", "#dcc08a"), .80, .92, 2.2, .8)}
@@ -260,11 +263,12 @@ TURNED = {"wood": (("#2a1607", "#a06f34", "#f0cb86"), .70, .90, 3.2, 1), "glass"
 STEP, FINER = 48 / BEAD, 4
 
 
-def fine(width, height):
+def fine(width, height, lamp=BEAD):
     """Coordinates of a piece in the steps of a lamp, finer than those of the other parts; `reduce` brings its picture to them."""
-    x = (np.arange(width * FINE * FINER) + .5) / (FINE * FINER) * STEP
-    y = (np.arange(height * FINE * FINER) + .5) / (FINE * FINER) * STEP
-    return np.meshgrid(x, y - height * STEP / 2)
+    step = 48 / lamp
+    x = (np.arange(width * FINE * FINER) + .5) / (FINE * FINER) * step
+    y = (np.arange(height * FINE * FINER) + .5) / (FINE * FINER) * step
+    return np.meshgrid(x, y - height * step / 2)
 
 
 def lathe(theme, light, grain):
@@ -276,9 +280,9 @@ def with_alpha(colours, alpha):
     return reduce(np.concatenate([colours, np.clip(alpha, 0, 1)[..., None]], -1), FINER)
 
 
-def bead(theme, state):
+def bead(theme, state, lamp=BEAD):
     """A round lamp in its socket, a bar bent to a ring and lit from the upper left."""
-    x, y = fine(BEAD, BEAD)
+    x, y = fine(lamp, lamp, lamp)
     x = x - 24
     far, turn = np.hypot(x, y), np.arctan2(y, x)
     deep, body, within, shine_of = GLASS_OF[state]
@@ -300,11 +304,11 @@ def bead(theme, state):
     return with_alpha(ring * (1 - share) + face * share, (far <= RADIUS) * 1.0)
 
 
-def bead_light(text, strength):
+def bead_light(text, strength, lamp=BEAD):
     """The light around a lamp that is on: it lies under the lamps, so each keeps its own colours."""
-    x, y = grid(2 * BEAD, 2 * BEAD)
-    far = np.hypot(x - BEAD, y - BEAD) * STEP
-    return over(empty(2 * BEAD, 2 * BEAD), colour(text), .85 * strength * np.exp(-(np.maximum(far - RADIUS * .7, 0) / 9.5) ** 1.3) * np.clip((48 - far) / 8, 0, 1))
+    x, y = grid(2 * lamp, 2 * lamp)
+    far = np.hypot(x - lamp, y - lamp) * 48 / lamp
+    return over(empty(2 * lamp, 2 * lamp), colour(text), .85 * strength * np.exp(-(np.maximum(far - RADIUS * .7, 0) / 9.5) ** 1.3) * np.clip((48 - far) / 8, 0, 1))
 
 
 def bead_rod(theme):
@@ -332,12 +336,39 @@ def bead_rod(theme):
     return with_alpha(picture, alpha * 1.0)
 
 
+def bead_piece(theme, name):
+    """A piece of the rod of the large lamps: the bare rod, one of its ends, a joint between two lamps and the cross between two groups."""
+    width = PARTS["lamp.large." + name][3]
+    x, y = fine(width, LARGE, LARGE)
+    _, _, _, thin, k = TURNED[theme]
+    long = width * 48 / LARGE
+    half = {
+        "rod": [(0, thin)],
+        "start": [(0, 1.5), (3, 3.5 * k), (9, 3.5 * k), (12, 8 * k), (16, 10 * k), (long - 6, 10 * k), (long - 3, 8 * k), (long, thin)],
+        "joint": [(0, thin), (long * .2, 6.5 * k), (long * .8, 6.5 * k), (long, thin)],
+        "cross": [(0, thin), (3, 7 * k), (long / 2 - 4, 7 * k), (long / 2 - 3.4, 18 * k), (long / 2 + 3.4, 18 * k), (long / 2 + 4, 7 * k), (long - 3, 7 * k), (long, thin)],
+    }["start" if name == "end" else name]
+    if name == "end":
+        half = [(long - place, size) for place, size in reversed(half)]
+    half = np.interp(x, *zip(*half))
+    slope = np.clip(np.gradient(half[0], x[0]), -1.2, 1.2)
+    at = np.clip(y / half, -1, 1)
+    grain = .05 * np.sin(x * 4.1) if name != "rod" else 0
+    return with_alpha(lathe(theme, .46 - .34 * at + .34 * np.exp(-((at + .38) / .24) ** 2) + .16 * slope, grain), (np.abs(y) <= half) * 1.0)
+
+
 for look in TURNED:
     for name, state in {"lamp": "left", "lamp.off": "off", "lamp.cost": "cost", "lamp.short": "short"}.items():
         draws(look, name)(lambda look=look, state=state: bead(look, state))
     draws(look, "lamp.light")(lambda: bead_light("#18e010", .42))
     draws(look, "lamp.short.light")(lambda: bead_light("#ff1408", .55))
     draws(look, "lamp.rod")(lambda look=look: bead_rod(look))
+    for name, state in {"": "left", ".off": "off", ".cost": "cost", ".short": "short"}.items():
+        draws(look, "lamp.large" + name)(lambda look=look, state=state: bead(look, state, LARGE))
+    draws(look, "lamp.large.light")(lambda: bead_light("#18e010", .42, LARGE))
+    draws(look, "lamp.large.short.light")(lambda: bead_light("#ff1408", .55, LARGE))
+    for name in ("rod", "start", "end", "joint", "cross"):
+        draws(look, "lamp.large." + name)(lambda look=look, name=name: bead_piece(look, name))
 
 
 @draws("wood", "trough")
@@ -456,13 +487,13 @@ def shine(picture, shape, x, y, size, width=1.1, force=.22):
 
 @draws("glass", "page")
 def _():
-    picture = opaque(glass(301, 960, 540))
+    picture = opaque(glass(301, 1920, 675, moved=True))
     return picture
 
 
 @draws("glass", "ground")
 def _():
-    picture = opaque(np.clip(glass(311, 960, 576) * 1.12, 0, 1))
+    picture = opaque(np.clip(glass(311, 960, 576, moved=True) * 1.12, 0, 1))
     picture[..., 3] = .90
     return picture
 

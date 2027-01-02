@@ -141,6 +141,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     private bool ReportWindowOpen => BugReportOpen || OwnerQaOpen;
     AreaMainMenu? IViewerPadMenuHost.Menu => MainMenuOpen && !ReportWindowOpen ? _mainMenu : null;
     AreaSaveList? IViewerPadMenuHost.Saves => SaveListOpen && !ReportWindowOpen ? _saveList : null;
+    (Godot.Control Picture, bool Tells)? IViewerPadMenuHost.StripScreen => SaveListOpen ? _saveListPanel?.StripScreen : _mainMenuPanel?.StripScreen;
     void IViewerPadMenuHost.RunMenu(Func<AreaMenuCommand> step, bool cancels) => MainMenuCommand(step, cancels);
     void IViewerPadMenuHost.RunSaves(Func<AreaSaveCommand> step) => SaveListCommand(step);
     void IViewerPadMenuHost.LeaveSaves() => CancelSaveList();
@@ -235,6 +236,11 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     Vector2 IViewerPadHudPort.ViewSize => GetViewport().GetVisibleRect().Size;
     void IViewerPadHudPort.AddLayer(CanvasLayer layer) => AddChild(layer);
     AreaClockDateOrder IViewerPadHudPort.DateOrder => ClockDateOrder;
+    Texture2D? IViewerPadFacesPort.PortraitOf(SessionCombatant who) => (who.IsHero ? _areaSession?.QueryHero()?.Portrait : _areaCompanions?.Companions.FirstOrDefault(one => one.Entity == who.Entity) is { } companion ? ShownPortrait(companion.Speaker.Row) : null)
+        is > 0 and var portrait ? HolderPortraitTexture(portrait) : null;
+    bool IViewerPadFacesPort.Accompanies(SessionCombatant who) => who.Entity is { } npc && _areaCompanions?.Companions.Any(one => one.Entity == npc) == true;
+    BodyFigure? IViewerPadFacesPort.StandingOf(SessionCombatant who) => ViewerPadFaces.Standing(who.Entity is { } npc && _readyArea is { } area && BodyVisualOf(area, npc) is { } visual ? BodyMovesOf(area, visual).Stand : null);
+    AreaObjectKey? IViewerPadFacesPort.KeyOf(SessionCombatant who) => who.Entity is { } npc ? KnownObjects()?.Critter(npc)?.Key : null;
     string IViewerPadHudPort.CombatantName(SessionCombatant who) => ParticipantName(who);
     string IViewerPadHudPort.SpellName(int spell) { AdoptSpellData(); return AreaSpellsPage.SpellName(_spellData?.Data, spell); }
 
@@ -292,6 +298,7 @@ public partial class TerrainViewerApp : IViewerPadPort, IViewerPadChoicePort, IV
     (long X, long Y)? IViewerPadWorldPort.ActorCell() => _areaSession is null ? null : ActorCell();
     int IViewerPadWorldPort.HeroFacing => _worldActor.State.Facing;
     TerrainRect? IViewerPadWorldPort.HeroBody => _readyActor?.Destination;
+    DecodedAreaFrame? IViewerPadWorldPort.PictureOf(AreaDrawCommand body) => body.Identity != TerrainCanvas.ActorSentinel && AreaFrames().TryGetValue(body.Frame, out var frame) ? frame : null;
     bool IViewerPadWorldPort.RingsTarget(AreaObjectKey key, bool hasPlace) => _hoverRing.MarksTarget(key, hasPlace);
     PadHeroMotion IViewerPadWorldPort.HeroMotion => _stickHeld ? PadHeroMotion.Steered : HeroWalking ? PadHeroMotion.Sent : PadHeroMotion.Stands;
     ObjectPressAnswer IViewerPadWorldPort.WouldDo(AreaObjectKey key, ObjectPressKeys keys) => _objectPress.WouldDo(key, keys);

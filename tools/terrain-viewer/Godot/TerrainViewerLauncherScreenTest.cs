@@ -141,7 +141,7 @@ public partial class ViewerToolsApp
         {
             if (panel.IsOpen) panel.CloseView();
             stage.Screen = screen;
-            panel.Hd = new(hd, HdPackSourceMode.Auto, WorldZoomCap: 2, Reads: "HD pack: installed, of 2026-12-20");
+            panel.Hd = new(hd, HdPackSourceMode.Auto, WorldZoomCap: 2, Reads: "HD pack: installed, of 2026-12-20", Theme: PadKitFiles.Theme == PadThemes.Glass ? PadTheme.Glass : PadTheme.Wood);
             (panel.Monitors, panel.HdArchive, panel.Update) = (ExampleMonitors(monitors), archive, update);
             panel.Render(screen);
             stage.Asked.Clear();
@@ -631,6 +631,7 @@ public partial class ViewerToolsApp
                 show(ready(), true, 2, ExampleArchive(), null);
                 foreach (var page in new[] { LauncherPage.Screen, LauncherPage.Hd, LauncherPage.Game, LauncherPage.Advanced }) { stage.Panel.Open(page); await Shot(page.ToString().ToLowerInvariant()); }
                 stage.Panel.Open(LauncherPage.Screen); await stage.Press(JoyButton.A); await Shot("screen-values");
+                stage.Panel.Open(LauncherPage.Screen); await stage.Frames(); stage.Panel._view.Row(new(LauncherSpot.Line, Line: new(LauncherLineId.Theme)))!._button.GrabFocus(); await Shot("screen-theme");
                 stage.Panel.Open(LauncherPage.Hd); stage.Panel.Open(LauncherPage.HdEffects); await Shot("hd-effects");
                 stage.Panel.Open(LauncherPage.HdFonts); await Shot("hd-fonts");
                 foreach (var scroll in new[] { stage.Panel._view._list, stage.Panel._view._details }) scroll.ScrollVertical = 100_000;

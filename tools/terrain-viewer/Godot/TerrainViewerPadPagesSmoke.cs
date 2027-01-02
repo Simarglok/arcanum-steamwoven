@@ -97,7 +97,7 @@ public partial class ViewerToolsApp
         require(Texts().SequenceEqual(usual), $"{look}: {page} at the usual size is the same picture again");
     }
 
-    // ARC_PAD_LOOK=125 or 150, with -tv for the margin of a television: the look of the pictures a stage saves.
+    // ARC_PAD_LOOK=125 or 150, with -glass for the theme Glass, with -tv at the end for the margin of a television: the look of the pictures a stage saves.
     private static PadPreferences PadLookForCaptures(PadPreferences preferences)
     {
         var chosen = System.Environment.GetEnvironmentVariable("ARC_PAD_LOOK") ?? "";
@@ -105,6 +105,7 @@ public partial class ViewerToolsApp
         {
             TextSize = chosen.StartsWith("150", StringComparison.Ordinal) ? PadTextSize.Largest : chosen.StartsWith("125", StringComparison.Ordinal) ? PadTextSize.Larger : preferences.TextSize,
             Margin = chosen.EndsWith("-tv", StringComparison.Ordinal) ? PadMargin.Television : preferences.Margin,
+            Theme = chosen.Contains("-glass", StringComparison.Ordinal) ? PadTheme.Glass : preferences.Theme,
         };
     }
 

@@ -12,7 +12,7 @@ public sealed record PadFightMotion(double Enter, double Change, double Exit, st
 
 /// <param name="AccentFrom">The opacity an accent starts from, so that the first frame can be read.</param>
 /// <param name="RestartGap">A change sooner than this after the last one starts no new accent.</param>
-public sealed record PadFightMotions(double AccentFrom, PadFightCalm Calm, double RestartGap, IReadOnlyDictionary<string, double[]> Easing);
+public sealed record PadFightMotions(double AccentFrom, PadFightCalm Calm, double RestartGap, IReadOnlyDictionary<string, double[]> Easing, string Glow);
 public sealed record PadFightCalm(double Enter, double Exit, double From);
 
 /// <summary>A line that is laid over the ground.</summary>
@@ -74,6 +74,16 @@ public sealed class PadFightTable
         Route = Part<PadRouteLook>("way", "6");
         Stop = Part<PadFightStop>("way", "stop");
         Request = Part<PadFightRequest>("way", "request");
+        Foil = Part<PadFoilLook>("target", "25");
+        Burnt = Part<PadBurntLook>("target", "26");
+        Tintype = Part<PadTintypeLook>("target", "27");
+        Darkroom = Part<PadDarkroomLook>("target", "28");
+        Blade = Part<PadBladeLook>("target", "29");
+        Sigils = Part<PadSigilsLook>("spell", "32");
+        Transfer = Part<PadTransferLook>("spell", "33");
+        Hand = Part<PadFightHand>("shot", "from");
+        (SpellFriend, SpellFoe, SignShadow) = (Part<PadSpellSide>("spell", "friend"), Part<PadSpellSide>("spell", "foe"), At("spell", "signShadow").GetDouble());
+        LightUnderDarkroom = At("quarrels", "lightUnderDarkroom").GetDouble();
         QuietRest = At("quarrels", "rest").GetDouble();
         (HalfWidth, HalfHeight) = (At("cell", "width").GetDouble() / 2, At("cell", "height").GetDouble() / 2);
     }
@@ -88,6 +98,20 @@ public sealed class PadFightTable
     public PadRouteLook Route { get; }
     public PadFightStop Stop { get; }
     public PadFightRequest Request { get; }
+    public PadFoilLook Foil { get; }
+    public PadBurntLook Burnt { get; }
+    public PadTintypeLook Tintype { get; }
+    public PadDarkroomLook Darkroom { get; }
+    public PadBladeLook Blade { get; }
+    public PadSigilsLook Sigils { get; }
+    public PadTransferLook Transfer { get; }
+    /// <summary>Where the hand of the hero is, from the middle of his cell.</summary>
+    public PadFightHand Hand { get; }
+    public PadSpellSide SpellFriend { get; }
+    public PadSpellSide SpellFoe { get; }
+    public double SignShadow { get; }
+    /// <summary>What is left of the light of reach 21 while target 28 darkens the ground.</summary>
+    public double LightUnderDarkroom { get; }
     /// <summary>What is left of the reach in the cells where another mark lies over it.</summary>
     public double QuietRest { get; }
 
@@ -113,6 +137,9 @@ public sealed class PadFightTable
         return At("quarrels", rule).TryGetProperty(Number(reach), out var list) && list.EnumerateArray().Any(one => one.GetInt32().ToString(CultureInfo.InvariantCulture) == Number(style));
     }
 
+    /// <summary>How strong the style of a target is beside another action.</summary>
+    public double Strength(string target, PadFightAside aside) => aside == PadFightAside.None ? 1 : At("target", aside == PadFightAside.Action ? "underAction" : "underArea", target).GetDouble();
+
     /// <summary>A ready set as the table has it: the style of each element, in the order of <see cref="FightMark"/>.</summary>
     internal (string Motion, string[] Styles) SetOf(string name) => (At("sets", name, "motion").GetString()!, [.. Enum.GetNames<FightMark>().Select(mark => At("sets", name, mark.ToLowerInvariant()).GetString()!)]);
 
@@ -135,5 +162,6 @@ public sealed class PadFightTable
         return here;
     }
 
-    private T Part<T>(params ReadOnlySpan<string> names) => At(names).Deserialize<T>(Strict)!;
+    /// <summary>A part of the table by its names, from the outside in.</summary>
+    internal T Part<T>(params ReadOnlySpan<string> names) => At(names).Deserialize<T>(Strict)!;
 }

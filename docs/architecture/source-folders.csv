@@ -638,7 +638,10 @@ Godot,Launcher*.cs,Launcher
 Godot,MenuMessageWindow.cs,Menus
 Godot,MetalHudSwitch.cs,Diagnostics
 Godot,PadCanvas.cs,Pad
+Godot,PadFightBodies.cs,Pad
 Godot,PadFightDrawer.cs,Pad
+Godot,PadFightPaint.cs,Pad
+Godot,PadFightStamps.cs,Pad
 Godot,PadFont.cs,Pad
 Godot,PadKitFiles.cs,Pad
 Godot,PadKitPictures.cs,Pad
@@ -826,6 +829,7 @@ Godot,ViewerEyeCandy.cs,Animation
 Godot,ViewerEyeCandyLight.cs,Lighting
 Godot,ViewerFallenBodies.cs,Animation
 Godot,ViewerFaultTrace.cs,Diagnostics
+Godot,ViewerFightMarks.cs,Pad
 Godot,ViewerHeroItems.cs,Items
 Godot,ViewerFollowerSkills.cs,Skills
 Godot,ViewerHeroThrow.cs,Combat
@@ -840,6 +844,7 @@ Godot,ViewerPadChoice.cs,Pad
 Godot,ViewerPadChoiceAsks.cs,Pad
 Godot,ViewerPadCompanions.cs,Pad
 Godot,ViewerPadExchange.cs,Pad
+Godot,ViewerPadFaces.cs,Pad
 Godot,ViewerPadPocket.cs,Pad
 Godot,ViewerPadService.cs,Pad
 Godot,ViewerPadThings.cs,Pad

@@ -67,6 +67,8 @@ public partial class AreaSaveListPanel : CanvasLayer
     public Func<int, Texture2D?>? PortraitSource { get; set; }
     /// <summary>True while the window shows the original's look.</summary>
     public bool ArtMode => IsOpen && _art.Visible;
+    /// <summary>The list in the original's picture, and whether its message window tells something; null without that picture.</summary>
+    internal (Control Picture, bool Tells)? StripScreen => ArtMode ? (_art, _message.Log.Shown is not null || _noticeArt.LineCount > 0) : null;
     /// <summary>True while the description field has the keyboard (typed keys go to it, not to the list).</summary>
     public bool TypingDescription => IsOpen && _description.Visible && _description.HasFocus();
     internal void EmitRowActivatedForSelfTest(int row) => RowActivated?.Invoke(row);

@@ -17,6 +17,19 @@ public readonly record struct PadTurnLamps(int Points, int Takes, int? Cue = nul
     // The rod with its two ends and the lamps on it.
     private const double Rod = ActionPointRules.LampCount * Lamp + (ActionPointRules.LampCount / ActionPointRules.GroupSize - 1) * GroupGap + 2 * End;
 
+    /// <summary>What of <see cref="Takes"/> the way takes.</summary>
+    public int Way { get; init; }
+    /// <summary>What the rest is for, such as Strike.</summary>
+    public string? Act { get; init; }
+    /// <summary>The points the hero began his turn with; 0: not known.</summary>
+    public int Most { get; init; }
+
+    /// <summary>The prices of the plan, each with its word.</summary>
+    public IReadOnlyList<(string Word, int Cost)> Items => (Math.Min(Way, Takes), Takes - Math.Min(Way, Takes)) switch
+    {
+        (> 0 and var way, > 0 and var act) => [("Move", way), (Act ?? "Act", act)], (> 0 and var way, _) => [("Move", way)], (_, > 0 and var act) => [(Act ?? "Act", act)], _ => [],
+    };
+
     /// <summary>How wide the panel with the row is, as in the accepted prototype: a little narrower with larger text.</summary>
     internal static double Wide(PadLook look) => look.Text > 1 ? 432 : 450;
 
@@ -29,26 +42,51 @@ public readonly record struct PadTurnLamps(int Points, int Takes, int? Cue = nul
     /// <summary>What each lamp of the row shows, from the left.</summary>
     public IReadOnlyList<ActionPointLamp> States => Cue is { } step ? ActionPointRules.CueLampStates(step) : ActionPointRules.Lamps(Points, Takes);
 
-    /// <summary>The row, in the panel of the turn.</summary>
-    internal IEnumerable<PadElement> Elements(PadBox panel)
+    /// <summary>The same with a place for each point of the hero's own and for each the plan lacks, never more than the twenty.</summary>
+    public IReadOnlyList<ActionPointLamp> OwnStates
     {
-        var states = States;
+        get
+        {
+            var all = Math.Clamp(Cue is null ? Math.Max(Math.Max(Most, Points), Points > 0 ? Takes : 0) : Most > 0 ? Most : ActionPointRules.LampCount, 1, ActionPointRules.LampCount);
+            if (Cue is not { } step) return [.. States.Take(all)];
+            // As evenly apart over fewer.
+            var (apart, lamps) = (Math.Max(1, (int)Math.Round((double)ActionPointRules.CueSpacing * all / ActionPointRules.LampCount)), new ActionPointLamp[all]);
+            foreach (var lamp in new[] { step, step + apart, step - apart }) lamps[(lamp % all + all) % all] = ActionPointLamp.Left;
+            return lamps;
+        }
+    }
+
+    /// <summary>The row, in the panel of the turn.</summary>
+    /// <param name="lit">How strong the lamps that are lit burn.</param>
+    /// <param name="gone">How many were left before the plan changed, and how strong those of them that no longer are still burn.</param>
+    internal IEnumerable<PadElement> Elements(PadBox panel, double lit = 1, (int Left, double Strength) gone = default)
+    {
         // On whole units, so that the lamps are sharp.
         var (rod, y) = (panel.X + Math.Floor((panel.Width - Rod) / 2), Math.Round(panel.Y + panel.Height * .70) - Lamp / 2);
         PadBox At(int lamp) => new(rod + End + lamp * Lamp + lamp / ActionPointRules.GroupSize * GroupGap, y, Lamp, Lamp);
-        yield return new("points rod", PadElementKind.Panel, new(rod, y, Rod, Lamp)) { Role = "lamp.rod" };
+        return [new("points rod", PadElementKind.Panel, new(rod, y, Rod, Lamp)) { Role = "lamp.rod" }, .. Lit(States, At, "lamp", lit, gone)];
+    }
+
+    /// <summary>Lamps in a row, whatever their size.</summary>
+    /// <param name="around">How far the light of one reaches over its box, as a part of it; 0: its part does by itself.</param>
+    internal static IEnumerable<PadElement> Lit(IReadOnlyList<ActionPointLamp> states, Func<int, PadBox> at, string role, double lit, (int Left, double Strength) gone, double around = 0)
+    {
+        bool Was(int lamp) => gone.Strength > 0 && lamp < gone.Left && states[lamp] != ActionPointLamp.Left;
         // The light of each lies under all of them.
         for (var i = 0; i < states.Count; i++)
-            if (states[i] is ActionPointLamp.Left or ActionPointLamp.Shortfall)
-                yield return new("light " + (i + 1), PadElementKind.Panel, At(i)) { Role = states[i] == ActionPointLamp.Left ? "lamp.light" : "lamp.short.light" };
+            if (states[i] is ActionPointLamp.Left or ActionPointLamp.Shortfall || Was(i))
+                yield return new("light " + (i + 1), PadElementKind.Panel, at(i) is var box ? new(box.X - around * box.Width, box.Y - around * box.Height, (1 + 2 * around) * box.Width, (1 + 2 * around) * box.Height) : default) { Role = role + (states[i] == ActionPointLamp.Shortfall ? ".short.light" : ".light"), Strength = Was(i) ? gone.Strength : lit };
         for (var i = 0; i < states.Count; i++)
         {
             // Drawn plainly the form is how full the lamp is.
-            var (role, part, colour) = states[i] switch
+            var (kind, part, colour) = states[i] switch
             {
-                ActionPointLamp.Left => ("lamp", 1d, Green), ActionPointLamp.Cost => ("lamp.cost", .5, Orange), ActionPointLamp.Shortfall => ("lamp.short", .25, Red), _ => ("lamp", 0, Green),
+                ActionPointLamp.Left => (role, 1d, Green), ActionPointLamp.Cost => (role + ".cost", .5, Orange), ActionPointLamp.Shortfall => (role + ".short", .25, Red), _ => (role, 0, Green),
             };
-            yield return new("lamp " + (i + 1), PadElementKind.Gauge, At(i)) { Role = role, Part = part, Colour = colour };
+            var burns = lit < 1 && (states[i] is ActionPointLamp.Left or ActionPointLamp.Shortfall);
+            if (burns) yield return new($"lamp {i + 1} dark", PadElementKind.Gauge, at(i)) { Role = role, Colour = colour };
+            yield return new("lamp " + (i + 1), PadElementKind.Gauge, at(i)) { Role = kind, Part = part, Colour = colour, Strength = burns ? lit : 1 };
+            if (Was(i)) yield return new($"lamp {i + 1} before", PadElementKind.Gauge, at(i)) { Role = role, Part = 1, Colour = Green, Strength = gone.Strength };
         }
     }
 }

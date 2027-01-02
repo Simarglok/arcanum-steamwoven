@@ -207,7 +207,7 @@ internal sealed partial class PadCanvas : CanvasLayer
         Things.Begin();
         foreach (var mark in Marks)
         {
-            var (colour, strength) = (Of(mark.Colour), mark.Fades ? _fading : 1);
+            var (colour, strength) = (Of(mark.Colour), (mark.Fades ? _fading : 1) * (float)mark.Strength);
             colour.A *= strength;
             switch (mark.Kind)
             {

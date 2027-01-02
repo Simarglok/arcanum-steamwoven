@@ -59,21 +59,22 @@ by requirement.
 ## The new look
 
 The launcher and the gamepad interface are getting a look of their own, in two themes: **brass and dark wood**, and **thin brass on
-dark glass** for play at night. You will choose one, or **Auto**, which is dark while your device is in dark mode. The mouse
+dark glass** for play at night. You choose one, or **Auto**, which is dark while your device is in dark mode, in the launcher
+(page Screen, line Theme) or in the gamepad options of the game: it is one setting. The mouse
 interface stays that of the original.
 
-**What you have today:** the launcher and the play screen of the gamepad are drawn in the new look, in wood, since January 2027; an
+**What you have today:** the launcher and the play screen of the gamepad are drawn in the new look, in both themes, since January 2027; an
 older build still shows them plain. The rest is a **design that is still being built**, and the words beside each picture say so.
 
 ### The launcher
 
-The launcher starts the game, finds your Arcanum, and keeps the settings for the screen, the rules and new builds. The first
-picture is the launcher as it is now. The second is a **design, not in a build yet**: the [glass](https://github.com/Simarglok/arcanum-steamwoven/issues/7054), and on the first page
-the [name and a town](https://github.com/Simarglok/arcanum-steamwoven/issues/7053) whose steam weaves itself into cloth.
+The launcher starts the game, finds your Arcanum, and keeps the settings for the screen, the rules and new builds. Both
+pictures are the launcher as it is now, in the two themes. Still a design: the [name in letters of its own and a town](https://github.com/Simarglok/arcanum-steamwoven/issues/7053) whose
+steam weaves itself into cloth, on the first page.
 
 ![A frame of the launcher: its first page in brass and dark wood, with the tabs Play, Screen, HD, Game and Advanced, a large brass Play button and the facts of the start at the right.](assets/readme/launcher-wood.webp)
 
-![Design, not in a build yet: the same page in thin brass on dark glass, with the name in letters of its own and an etched town with lit windows.](assets/readme/launcher-glass.webp)
+![A frame of the launcher: the same page with the theme Dark Glass, in thin brass on dark glass, with Play in blue.](assets/readme/launcher-glass.webp)
 
 ### The gamepad interface
 
@@ -83,10 +84,10 @@ kit of separate parts, so a panel can move or grow without being drawn anew, and
 
 ![A frame of the game: the play screen for the gamepad in brass and dark wood at the railway station of Ashbury, with health, fatigue, gold, the quick slots and the button prompts over the world.](assets/readme/play-wood.webp)
 
-![A frame of the game with the theme that cannot be chosen yet: the same place and the same screen in thin brass on dark glass.](assets/readme/play-glass.webp)
+![A frame of the game with the theme Dark Glass: the same place and the same screen in thin brass on dark glass.](assets/readme/play-glass.webp)
 
-The first picture is the play screen as it is now. The second is the same program with the glass, which
-[cannot be chosen yet](https://github.com/Simarglok/arcanum-steamwoven/issues/7029). The bag, the character, the talks and the other screens are next ([#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417)).
+Both pictures are frames of the program of 1 January 2027, in the two themes. Since then the letters on the buttons are blue in the glass, and the
+corner with the time, the bars and the experience strip below them have their new look ([new frames](https://github.com/Simarglok/arcanum-steamwoven/issues/7101) follow). The bag, the character, the talks and the other screens are next ([#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417)).
 
 **[More pictures of the new look](docs/player/new-look.md)**: the other pages of the launcher, more screens for the gamepad, the
 pictures for your Steam library and how the kit of parts is made.

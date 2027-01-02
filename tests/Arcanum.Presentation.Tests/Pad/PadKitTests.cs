@@ -178,7 +178,7 @@ public sealed class PadKitTests
         var kit = Everywhere(PadThemes.Wood);
         var box = new PadBox(300, 300, 400, 300);
         var wrong = new List<string>();
-        foreach (var kind in Enum.GetValues<PadElementKind>().Except([PadElementKind.Ring, PadElementKind.Ground, PadElementKind.Line, PadElementKind.Spot, PadElementKind.Cursor, PadElementKind.Land]))
+        foreach (var kind in Enum.GetValues<PadElementKind>().Except([PadElementKind.Ring, PadElementKind.Ground, PadElementKind.Line, PadElementKind.Spot, PadElementKind.Cursor, PadElementKind.Land, PadElementKind.Face, PadElementKind.Block]))
             foreach (var grey in new[] { false, true }) foreach (var marked in new[] { false, true }) foreach (var focus in new[] { false, true })
             {
                 var element = new PadElement("one", kind, box, "A word", 24) { Grey = grey, Marked = marked, TakesFocus = focus, Cells = (4, 3), Thumb = box with { Height = 40 }, Part = .5, Colour = PadHud.Health };
@@ -252,6 +252,15 @@ public sealed class PadKitTests
         Assert.HasCount(1, without);
     }
 
+    /// <summary>A plate at a creature looks the same whether a blow is aimed or a spell, so every layer of a fight is dressed.</summary>
+    [TestMethod]
+    public void Every_layer_of_a_fight_is_dressed()
+    {
+        foreach (var theme in PadThemes.All)
+            foreach (var layer in new[] { PadLayer.World, PadPages.Turn, "target menu", PadPages.Choice })
+                Assert.IsTrue(Kit(theme).Dresses(layer), $"{theme}: {layer}");
+    }
+
     [TestMethod]
     public void No_name_of_a_part_leads_out_of_the_kit()
     {
@@ -283,9 +292,9 @@ public sealed class PadKitTests
                 Assert.AreEqual(around.Width * around.Height, pieces.Sum(piece => piece.To.Width * piece.To.Height), .01, what + ": a gap or twice the same place");
                 static bool Near(double from, double to) => Math.Abs(to - from) <= from / 2 + 1;
                 var beyond = Math.Round(part.Out * scale);
-                if (part.Stretch is not PadStretch.Fixed) Assert.IsTrue(Math.Abs(around.X - place.X + (part.Stretch == PadStretch.Fit ? 0 : beyond)) < .01 && Math.Abs(around.Right - place.Right - (part.Stretch == PadStretch.Fit ? 0 : beyond)) < .01, what + ": from end to end");
+                if (part.Stretch is not (PadStretch.Fixed or PadStretch.Upright)) Assert.IsTrue(Math.Abs(around.X - place.X + (part.Stretch == PadStretch.Fit ? 0 : beyond)) < .01 && Math.Abs(around.Right - place.Right - (part.Stretch == PadStretch.Fit ? 0 : beyond)) < .01, what + ": from end to end");
                 // Nothing is pulled long: a piece is drawn out or in by less than half of it.
-                if (part.Stretch is PadStretch.Nine or PadStretch.Three) Assert.IsTrue(pieces.All(piece => Near(piece.From.Width, piece.To.Width) && Near(piece.From.Height, piece.To.Height)), what + ": pulled");
+                if (part.Stretch is PadStretch.Nine or PadStretch.Three or PadStretch.Upright) Assert.IsTrue(pieces.All(piece => Near(piece.From.Width, piece.To.Width) && Near(piece.From.Height, piece.To.Height)), what + ": pulled");
             }
     }
 

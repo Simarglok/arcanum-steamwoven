@@ -35,6 +35,9 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
     public IReadOnlyList<PadBox> Hud => world.Hud;
     /// <summary>The points of the hero's turn that what is meant takes.</summary>
     internal int Points { get; private set; }
+    /// <summary>What of them is the way, and the word for the rest.</summary>
+    internal int Way { get; private set; }
+    internal string? Act => _open is not { } open ? null : open.For switch { PadChoiceFor.Spell => "Spell", PadChoiceFor.Throw => "Throw", PadChoiceFor.Attack => "Attack", _ => "Use" };
     public GlyphFamily Family => world.Family;
     public double Measure(string text, double size, bool heavy) => world.Measure(text, size, heavy);
     public PadLook Look => world.Look;
@@ -87,7 +90,7 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
     public void Close()
     {
         if (_open is null) return;
-        (_open, View, _toldFor, _told, _takes, Points) = (null, null, null, [], default, 0);
+        (_open, View, _toldFor, _told, _takes, Points, Way) = (null, null, null, [], default, 0, 0);
         _foes.Clear(); _choice.Clear(); _near.Clear();
     }
 
@@ -143,25 +146,36 @@ internal sealed class ViewerPadChoice(ViewerPadChoiceAsks asks, ViewerPadWorld w
         var target = Target(open, aim);
         // The plate leaves the ground it speaks of free.
         if (target is not null && aim.Mark is not null) target = target with { Body = PadBox.Around(area) };
+        var marks = target is null ? null : Marks(open, aim);
+        if (marks is not null && target is not null) target = turn.Marks.Dress(target, aim.Thing?.Key ?? TerrainCanvas.ActorSentinel, world.ChartCell(aim.Cell!.Value), world.ChartCell(_hero), marks.Target is not null, aside: true);
         View = new(open.Title, things > 0 ? ground ? "a target, or a place with the left stick" : "a target" : ground ? "a place on the ground" : "nothing fits here",
             asks.AnotherHasTheTurn ? PadTargetWords.NotYourTurn : PadTurnWords.FromHere(_takes, new(ViewerPadChoiceAsks.Word(open.For), true)), target, area)
         {
-            Ground = ground, Things = things > 0, Others = things > 1 || things == 1 && aim.Thing is null, OnGround = aim.Mark is not null, SparesParty = asks.SparesParty(open),
+            Ground = ground, Things = things > 0, Others = things > 1 || things == 1 && aim.Thing is null, OnGround = aim.Mark is not null, SparesParty = asks.SparesParty(open), Marks = marks,
         };
+    }
+
+    // In the hero's turn a spell on one creature has a style of its own; a foe it harms keeps that of the target, which steps back.
+    private PadFightPicture? Marks(ViewerPadChoiceOpen open, PadChoiceAim aim)
+    {
+        if (!turn.InRound || asks.AnotherHasTheTurn || aim.Thing is not { } thing || aim.Cell is not { } cell || asks.HelpsOne(open, thing.Key, _hero, cell) is not { } helps) return null;
+        var (name, at, from) = (turn.Marks.NameOf(thing.Key ?? TerrainCanvas.ActorSentinel), world.ChartCell(cell), world.ChartCell(_hero));
+        return new() { Spell = new(name, at, from, helps), Target = helps || thing.Key is null ? null : new(name, at, Foe: true) { Aside = PadFightAside.Action } };
     }
 
     private PadWorldTarget? Target(ViewerPadChoiceOpen open, PadChoiceAim aim)
     {
-        if (aim.Cell is not { } cell) { Points = 0; return null; }
+        if (aim.Cell is not { } cell) { (Points, Way) = (0, 0); return null; }
         if (_toldFor != (aim, open.Mask) || Math.Abs(_now - _toldAt) >= TellAgain)
         {
             _takes = TakesOf(open);
             var plan = open.For == PadChoiceFor.Throw ? _takes.Plan : turn.Told((plan, objects) => asks.Plan(open, plan, objects, aim.Thing?.Key, cell));
-            Points = plan is null ? 0 : plan.WayCost + plan.BlowCost;
+            (Points, Way) = plan is null ? (0, 0) : (plan.WayCost + plan.BlowCost, plan.WayCost);
             var points = open.For == PadChoiceFor.Throw ? _takes.Lines : plan is null ? [] : PadTurnWords.Warned(plan);
             (_told, _toldFor, _toldAt) = ([.. points, .. asks.Told(open, aim.Thing?.Key, cell, _hero)], (aim, open.Mask), _now);
         }
-        if (aim.Thing is { Key: { } key } thing && world.Shown(key, thing.Name, _now) is { } shown) return shown with { Lines = [.. _told, .. shown.Lines] };
+        if (aim.Thing is { Key: { } key } thing && world.Shown(key, thing.Name, _now) is { } shown)
+            return shown with { Lines = PadTurnWords.Joined(_told, shown.Lines, open.For is PadChoiceFor.Spell or PadChoiceFor.Item) };
         return new(aim.Thing is { } known ? known.Key ?? TerrainCanvas.ActorSentinel : default, aim.Thing?.Name ?? string.Empty, _told,
             aim.Thing is { Key: null } ? world.HeroBox(cell) : world.GroundBox(cell), world.RingOn(cell)) { Ringed = aim.Thing is { Key: null } && world.HeroRinged };
     }

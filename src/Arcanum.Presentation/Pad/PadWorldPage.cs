@@ -14,7 +14,19 @@ public sealed record PadWorldTarget(AreaObjectKey Key, string Name, IReadOnlyLis
     public bool Person { get; init; } = true;
     /// <summary>The world draws the original's rings at it, so the pad draws no ring of its own.</summary>
     public bool Ringed { get; init; }
+    /// <summary>The marks of the fight show it at its own picture, so no ring is drawn for it, neither the game's nor the pad's.</summary>
+    public bool Marked { get; init; }
+    /// <summary>Where its second shadow lies, which its plate leaves free; null: it has none.</summary>
+    public PadBox? Shadow { get; init; }
+    /// <summary>A small picture at the left of its plate; null: none.</summary>
+    public string? Portrait { get; init; }
+    /// <summary>Where the blade between it and its plate ends, the better side first; the plate stands there if it can, else the blade lies in it. Empty: no blade.</summary>
+    public IReadOnlyList<PadHilt> Hilts { get; init; } = [];
 }
+
+/// <summary>The end of the blade of target 29, where the edge of the plate begins.</summary>
+/// <param name="Right">The plate goes on to the right of it, else to the left.</param>
+public readonly record struct PadHilt(double X, double Y, bool Right);
 
 /// <summary>What the page of the world asks of the running game and orders there.</summary>
 public interface IPadWorldPort : IPadTargetMenuPort
@@ -117,7 +129,7 @@ public sealed class PadWorldPage(IPadWorldPort port, IPadWorldHost host, PadGait
     {
         if (port.Target is not { } target) { _plate.Forget(); return []; }
         var elements = new List<PadElement>();
-        if (!target.Ringed) elements.Add(new("mark", PadElementKind.Ring, target.Ground));
+        if (target is { Ringed: false, Marked: false }) elements.Add(new("mark", PadElementKind.Ring, target.Ground));
         // The menu names the target itself, and at the names his stands there already.
         if (port.MenuOpen || port.NamesStand) return elements;
         // With the six others A is one of them.

@@ -1,5 +1,5 @@
 {
- "layers": ["turn", "target menu"],
+ "layers": ["turn", "target menu", "choice"],
  "parts": {
   "lamp": ["lamp"],
   "lamp.off": ["lamp.off"],
@@ -7,6 +7,17 @@
   "lamp.short": ["lamp.short"],
   "lamp.rod": ["lamp.rod"],
   "lamp.light": ["lamp.light"],
-  "lamp.short.light": ["lamp.short.light"]
+  "lamp.short.light": ["lamp.short.light"],
+  "lamp.large": ["lamp.large"],
+  "lamp.large.off": ["lamp.large.off"],
+  "lamp.large.cost": ["lamp.large.cost"],
+  "lamp.large.short": ["lamp.large.short"],
+  "lamp.large.light": ["lamp.large.light"],
+  "lamp.large.short.light": ["lamp.large.short.light"],
+  "lamp.large.rod": ["lamp.large.rod"],
+  "lamp.large.start": ["lamp.large.start"],
+  "lamp.large.end": ["lamp.large.end"],
+  "lamp.large.joint": ["lamp.large.joint"],
+  "lamp.large.cross": ["lamp.large.cross"]
  }
 }

@@ -4,4 +4,4 @@ The launcher has the look of the gamepad interface, brass and dark wood, drawn f
 
 ## Left
 
-Progress, steps, stages and samples ([#7052](https://github.com/Simarglok/arcanum-steamwoven/issues/7052)), lettering and picture ([#7053](https://github.com/Simarglok/arcanum-steamwoven/issues/7053)), the line Theme ([#7054](https://github.com/Simarglok/arcanum-steamwoven/issues/7054)). [The owner's check](../../project/owner-rechecks/ARC-UI-6420.md) is open.
+Progress, steps, stages and samples ([#7052](https://github.com/Simarglok/arcanum-steamwoven/issues/7052)), lettering and picture ([#7053](https://github.com/Simarglok/arcanum-steamwoven/issues/7053)). [The owner's check](../../project/owner-rechecks/ARC-UI-6420.md) is open.

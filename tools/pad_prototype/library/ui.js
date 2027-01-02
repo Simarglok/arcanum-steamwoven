@@ -36,7 +36,7 @@ class Ui {
     x -= o; y -= o; w += 2 * o; h += 2 * o;
     if (P.stretch === 'fixed') { c.drawImage(pic, x, y, i.width / k, i.height / k); return; }
     if (P.stretch === 'fit') { c.drawImage(pic, x, y, w, h); return; }
-    if (P.stretch === 'tile') { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); for (let a = x; a < x + w; a += i.width / k) for (let b = y; b < y + h; b += i.height / k) c.drawImage(pic, a, b, i.width / k, i.height / k); c.restore(); return; }
+    if (P.stretch === 'tile') { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); const wide = i.width / k, high = i.height / k; for (let n = 0; n * high < h; n++) for (let a = x - (n * .375 % 1) * wide; a < x + w; a += wide) c.drawImage(pic, a, y + n * high, wide, high); c.restore(); return; }      // like bricks, each row moved along, as the game lays them (PadPartPieces)
     const cut = (Array.isArray(P.cut) ? P.cut : [P.cut, P.cut, P.cut, P.cut]).map(q => q + o), fitX = Math.min(1, w / (cut[0] + cut[2] || 1)), three = P.stretch === 'three';
     const a = [0, cut[0] * k, i.width - cut[2] * k, i.width], u = [x, x + cut[0] * fitX, x + w - cut[2] * fitX, x + w], fitY = three ? 1 : Math.min(1, h / (cut[1] + cut[3] || 1));
     const b = three ? [0, i.height] : [0, cut[1] * k, i.height - cut[3] * k, i.height], v = three ? [y, y + h] : [y, y + cut[1] * fitY, y + h - cut[3] * fitY, y + h];
@@ -89,7 +89,7 @@ class Ui {
     const { on, top } = this.place(id, x, y, w, h, { off, ...more }), focus = on && top, grey = off ? '.grey' : '', p = M.row.pad;
     if (focus) { this.dress('row' + grey, x, y, w, h); this.focusAt(x, y, w, h, 'row.focus' + grey); } else this.dress(on ? 'row.held' : marked ? 'row.marked' : 'row' + grey, x, y, w, h);
     if (held > 0) this.part('held', x, y, Math.max(30, w * clamp(held)), h);
-    const ink = role || (focus && !off ? 'onFocus' : off ? 'off' : 'text'), heavy = focus || marked, a = button ? x + 10 + this.sign(button, x + 10, y + h / 2, { off }) + 12 : x + p, r = right ? this.wide(right, size, heavy) + 24 : 0;
+    const ink = role || (focus ? 'onFocus' : off ? 'off' : 'text'), heavy = focus || marked, a = button ? x + 10 + this.sign(button, x + 10, y + h / 2, { off }) + 12 : x + p, r = right ? this.wide(right, size, heavy) + 24 : 0;
     if (draw) draw({ x, y, w, h, role: ink, heavy }); else this.text(label, center ? x + w / 2 : a, y + h / 2, { size, role: ink, heavy, strike, align: center ? 'center' : 'left', w: x + w - a - p - r });
     if (right) this.text(right, x + w - p, y + h / 2, { size, role: ink, heavy, align: 'right' }); return focus;
   }
@@ -97,19 +97,21 @@ class Ui {
   list(name, x, y, w, h, items, { empty = 'Nothing here', pitch = M.row.height + M.row.gap, ...rest } = {}) {
     if (!items.length) items = [{ id: 'nothing', label: empty, off: true }]; const rowH = pitch - M.row.gap, shown = Math.max(1, Math.floor((h + M.row.gap) / pitch)), ids = items.map(i => name + ' ' + i.id), L = this.level, K = this.run.lists, last = Math.max(0, items.length - shown);
     const now = L ? ids.indexOf(L.focus) : -1; let { top = 0, chosen = null } = K[name] || {}; if (now >= 0) chosen = ids[now]; const at = ids.indexOf(chosen); top = clamp(top, 0, last); if (at >= 0) top = clamp(top, Math.max(0, at - shown + 1), Math.min(at, last)); K[name] = { top, chosen };
-    items.forEach((q, i) => { const yy = y + (i - top) * pitch, { id, label, ...more } = q; if (i >= top && i < top + shown) this.row(ids[i], x, yy, w, label, { h: rowH, marked: now < 0 && ids[i] === chosen, list: name, ...rest, ...more }); else this.place(ids[i], x, yy, w, rowH, { off: more.off, list: name, hidden: true, press: more.press }); });
+    items.forEach((q, i) => { const yy = y + (i - top) * pitch, { id, label, ...more } = q; if (i >= top && i < top + shown) this.row(ids[i], x, yy, w, label, { h: rowH, marked: now < 0 && ids[i] === chosen, list: name, ...rest, ...more }); else this.place(ids[i], x, yy, w, rowH, { off: more.off, list: name, hidden: true, aside: more.aside, press: more.press }); });
     if (last) this.scroll(x + w + M.scroll.gap, y, shown * pitch - M.row.gap, top / items.length, shown / items.length);
     return { top, shown, chosen: at >= 0 ? items[at] : null };
   }
   scroll(x, y, h, from, part) { this.dress('scroll', x, y, M.scroll.width, h); this.dress('scroll.thumb', x, y + h * from, M.scroll.width, Math.max(12, h * part)); }
   /* Names in one line with a button at each end; a thin line between two of them, none beside the chosen one. Fingers press them; the focus does not go there. press(i): what a finger on a name does. */
-  strip(names, chosen, y, before, after, press) {
-    const S = M.tabs, widths = names.map(n => this.wide(n, S.text, true) + 2 * M.row.pad), free = (M.inner - 2 * S.sign - S.gap * (names.length + 1) - widths.reduce((a, b) => a + b, 0)) / names.length, mid = y + S.height / 2; let x = M.left;
-    const squeeze = free < 0 ? (M.inner - 2 * S.sign - S.gap * (names.length + 1)) / widths.reduce((a, b) => a + b, 0) : 1, sign = (b, at) => { this.place('button ' + b + ' ' + y, at, y, S.sign, S.height, { aside: true, button: b }); this.sign(b, at + (S.sign - this.signWidth(b)) / 2, mid); };
-    sign(before, x); x += S.sign + S.gap;
-    names.forEach((n, i) => { const w = squeeze < 1 ? widths[i] * squeeze : widths[i] + free, here = i === chosen; this.place('tab ' + y + ' ' + i, x, y, w, S.height, { aside: true, press: () => press && press(i) }); if (here) this.dress('tab', x, y, w, S.height); this.text(n, x + w / 2, mid, { size: S.text, heavy: here, role: here ? 'bright' : 'quiet', align: 'center', w: w - 8 });
-      if (i < names.length - 1 && !here && i + 1 !== chosen) this.divider(x + w + S.gap / 2 - S.divider / 2, y + S.dividerShort, S.height - 2 * S.dividerShort); x += w + S.gap; });
-    sign(after, x);
+  strip(names, chosen, y, before, after, press, left = M.left, inner = M.inner) {      // left, inner: where it begins and how wide it is, when it stands in a panel
+    const S = M.tabs, z = this.size, room = inner - 2 * S.sign, wide = n => this.wide(n, S.text, true) + 2 * M.row.pad, sum = L => L.reduce((a, n) => a + wide(n), S.gap * (L.length + 1)), mid = y + S.height / 2, sign = (b, at) => { this.place('button ' + b + ' ' + y, at, y, S.sign, S.height, { aside: true, button: b }); this.sign(b, at + (S.sign - this.signWidth(b)) / 2, mid); };
+    // Names too long for the line get smaller, down to three quarters; then only those around the chosen one are shown, and dots where more follow.
+    const least = Math.max(1, z * .75); while (this.size > least && sum(names) > room) this.size = Math.max(least, this.size - .02); let from = 0, to = names.length; const cut = sum(names) > room;
+    if (cut) { from = Math.max(0, chosen); to = from + 1; for (let more = true; more;) { more = false; if (to < names.length && sum(names.slice(from, to + 1)) <= room - 60) { to++; more = true; } if (from > 0 && sum(names.slice(from - 1, to)) <= room - 60) { from--; more = true; } } }
+    let x = left + S.sign + S.gap; const edge = cut ? 30 : 0, shown = names.slice(from, to), free = Math.max(0, room - 2 * edge - sum(shown)) / shown.length; sign(before, left); if (from > 0) this.text('\u2026', x + edge / 2, mid, { size: S.text, role: 'quiet', align: 'center' }); x += edge;
+    shown.forEach((n, k) => { const i = from + k, w = Math.min(wide(n), room - 2 * edge - 2 * S.gap) + free, here = i === chosen; this.place('tab ' + y + ' ' + i, x, y, w, S.height, { aside: true, press: () => press && press(i) }); if (here) this.dress('tab', x, y, w, S.height); this.text(n, x + w / 2, mid, { size: S.text, heavy: here, role: here ? 'bright' : 'quiet', align: 'center', w: w - 8 });
+      if (k < shown.length - 1 && !here && i + 1 !== chosen) this.divider(x + w + S.gap / 2 - S.divider / 2, y + S.dividerShort, S.height - 2 * S.dividerShort); x += w + S.gap; });
+    if (to < names.length) this.text('\u2026', x + edge / 2, mid, { size: S.text, role: 'quiet', align: 'center' }); this.size = z; sign(after, left + inner - S.sign);
   }
   // The eight pages of the interface on LB and RB. `id`: the scene that is open; the others open by themselves.
   tabs(id) { const P = PP.pages; this.strip(P.map(p => p.title), P.findIndex(p => p.scene === id), M.tabs.y, 'LB', 'RB', i => this.run.turn(i)); }
@@ -122,9 +124,9 @@ class Ui {
     if (b === 'View' || b === 'Menu') this.paint(c => { const a = x + w / 2; c.strokeStyle = this.role(off ? 'off' : 'signText'); c.lineWidth = 3; c.beginPath(); if (b === 'Menu') for (const q of [-7, 0, 7]) { c.moveTo(a - 9, middle + q); c.lineTo(a + 9, middle + q); } else { c.rect(a - 10, middle - 8, 14, 11); c.moveTo(a - 4, middle + 8); c.lineTo(a + 10, middle + 8); c.lineTo(a + 10, middle - 3); } c.stroke(); });
     else { const z = this.size; this.size = 1; this.text(b, x + w / 2, middle, { size: M.prompt.text, heavy: true, role: off ? 'off' : 'signText', align: 'center' }); this.size = z; } return w;
   }
-  /* The line of prompts at the lower right: [['A', 'Use'], ['X', 'Sort', { held: 0.4 }], ['B', 'Back', { off: true }]]. A finger on one is its button. Words too long for the line get smaller, down to the size at 100 %. */
-  prompts(list) {
-    const P = M.prompt, z = this.size, sum = () => list.map(([b, s]) => 4 + this.signWidth(b) + 8 + this.wide(s, P.text) + 16); let w = sum(); while (this.size > 1 && w.reduce((a, b) => a + b + P.gap, -P.gap) > M.inner) { this.size = Math.max(1, this.size - .02); w = sum(); }
+  /* The line of prompts at the lower right: [['A', 'Use'], ['X', 'Sort', { held: 0.4 }], ['B', 'Back', { off: true }]]. A finger on one is its button. Words too long for the line get smaller, down to the size at 100 %. room: how wide the line may be. */
+  prompts(list, room = M.inner) {
+    const P = M.prompt, z = this.size, sum = () => list.map(([b, s]) => 4 + this.signWidth(b) + 8 + this.wide(s, P.text) + 16); let w = sum(); while (this.size > 1 && w.reduce((a, b) => a + b + P.gap, -P.gap) > room) { this.size = Math.max(1, this.size - .02); w = sum(); }
     let x = M.left + M.inner - w.reduce((a, b) => a + b + P.gap, -P.gap); const from = x;
     list.forEach(([b, s, { off = false, held = 0 } = {}], i) => { this.place('prompt ' + b, x, P.y, w[i], P.height, { aside: true, button: b }); this.dress('prompt', x, P.y, w[i], P.height); if (held > 0) this.part('prompt.held', x, P.y, Math.max(48, w[i] * clamp(held)), P.height); const q = this.sign(b, x + 4, P.y + P.height / 2, { off }); this.text(s, x + 4 + q + 8, P.y + P.height / 2, { size: P.text, role: off ? 'off' : 'text' }); x += w[i] + P.gap; });
     this.size = z; return from;
@@ -140,11 +142,11 @@ class Ui {
   lamp(x, y, on = true, w = 20, h = 30) { this.paint(c => c.drawImage(this.art[this.theme + (on ? '.lamp' : '.lamp.off')], x, y, w, h)); }
   // A point of a turn, round glass of the width d. state: left, plan (what will be taken), short (what it lacks), off (spent or not there).
   bead(x, y, state = 'left', d = 24) { this.paint(c => { const A = n => this.art[this.theme + '.bead.' + n], halo = A(state + '.halo'); c.drawImage(A(state), x, y, d, d); if (halo) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= .5; c.drawImage(halo, x - d / 2, y - d / 2, 2 * d, 2 * d); c.restore(); } }); }
-  /* A thing in its cells. name stands in for its picture; picture: one of the scene's pictures. taken: in hand over cells that are taken. */
-  thing(id, x, y, w, h, name, { count = 0, off = false, marked = false, taken = false, picture = null, ...more } = {}) {
+  /* A thing in its cells. name stands in for its picture; picture: one of the scene's pictures. taken: in hand over cells that are taken; head: what stays free above the picture; faint: the picture of what only could lie there. */
+  thing(id, x, y, w, h, name, { count = 0, off = false, marked = false, taken = false, picture = null, head = 0, faint = false, ...more } = {}) {
     const { on, top } = this.place(id, x, y, w, h, { off, ...more }), focus = on && top, grey = off ? '.grey' : ''; this.dress('thing' + grey, x, y, w, h); if (taken) this.part('focus.taken', x, y, w, h); else if (focus) this.focusAt(x, y, w, h, 'thing.focus' + grey); else if (on || marked) this.dress('thing.marked', x, y, w, h);
-    const i = picture && this.art[picture]; if (i) this.paint(c => { const k = Math.min((w - 12) / i.width, (h - 12) / i.height); c.globalAlpha = off ? .45 : 1; c.drawImage(i, x + (w - i.width * k) / 2, y + (h - i.height * k) / 2, i.width * k, i.height * k); }); else if (name) { const L = this.wrap(name, w - 12, 18).slice(0, Math.max(1, Math.floor(h / 24))); L.forEach((s, n) => this.text(s, x + w / 2, y + h / 2 + (n - (L.length - 1) / 2) * 22 * this.size, { size: 18, align: 'center', w: w - 8, heavy: focus, role: off ? 'off' : focus ? 'onFocus' : 'text' })); }
-    if (count > 1) this.text(count, x + w - 6, y + h - 14, { size: 20, heavy: true, align: 'right' }); return focus;
+    const i = picture && this.art[picture]; if (i) this.paint(c => { const k = Math.min((w - 8) / i.width, (h - 8 - head) / i.height); c.globalAlpha *= faint ? .3 : off ? .38 : 1; c.drawImage(i, x + (w - i.width * k) / 2, y + head + (h - head - i.height * k) / 2, i.width * k, i.height * k); }); else if (name) { const L = this.wrap(name, w - 12, 18).slice(0, Math.max(1, Math.floor(h / 24))); L.forEach((s, n) => this.text(s, x + w / 2, y + h / 2 + (n - (L.length - 1) / 2) * 22 * this.size, { size: 18, align: 'center', w: w - 8, heavy: focus, role: off ? 'off' : focus ? 'onFocus' : 'text' })); }
+    if (count > 1) { const q = this.wide(count, 20, true) + 10, high = 20 * this.size + 6; this.paint(c => { c.globalAlpha *= .78; c.fillStyle = this.role('ground'); c.fillRect(x + w - q - 2, y + h - high - 2, q, high); }); this.text(count, x + w - 7, y + h - high / 2 - 2, { size: 20, heavy: true, align: 'right', role: off ? 'off' : 'text' }); } return focus;
   }
   grid(x, y, columns, rows, side = M.cell) { for (let a = 0; a < columns; a++) for (let b = 0; b < rows; b++) this.part('cell', x + a * side, y + b * side, side, side); this.part('edge', x, y, columns * side, rows * side); }
 
@@ -159,6 +161,16 @@ class Ui {
   }
   // 0 to 1 since the scene called run.changed(name), for its own short movements (a page turned, a thing laid down); 1 in Calm and Off.
   since(name, ms = PP.motion.tab) { const t = this.run.changes[name]; return t === undefined || this.choice.motion !== 'full' ? 1 : ease((this.now - t) / ms); }
+  // Draws what came by a change (a part turned to) as it slides in from the side: by 1 from the right, by -1 from the left. Places stand where they will be, at once.
+  slide(name, by, draw) { const q = this.since(name); if (this.dry || q >= 1) { draw(); return; } this.paint(c => { c.globalAlpha *= mix(.4, 1, q); c.translate((1 - q) * by * PP.motion.slide * 2, 0); draw(); }); }
+  // One line that gets smaller, down to the size at 100 %, before it is cut: names that must be read whole.
+  whole(s, x, y, w, more = {}) { const z = this.size; while (this.size > 1 && this.wide(s, more.size, more.heavy) > w) this.size = Math.max(1, this.size - .05); this.text(s, x, y, { ...more, w }); this.size = z; }
+  // A name in a row (what `draw` of a row gets): smaller before it is cut, and in two lines where the focus is.
+  full(s, b, w, role = b.role) {
+    const z = this.size; this.size = 1; const L = b.heavy && this.wide(s, 24, true) > w ? this.wrap(s, w, 22, true).slice(0, 2) : null; if (L) L.forEach((l, i) => this.text(l, b.x + 18, b.y + b.h / 2 + (i - (L.length - 1) / 2) * 25, { size: 22, role, heavy: true, w })); this.size = z; if (!L) this.whole(s, b.x + 18, b.y + b.h / 2, w, { role, heavy: b.heavy });
+  }
+  // Draws in the largest size of the text, from the chosen one down to `least`, in which it is no higher than `h`. draw gives back its height; so does this.
+  fitted(h, draw, least = 1) { const z = this.size, dry = this.dry, log = PP.log, places = this.places; this.dry = true; PP.log = null; this.places = []; while (draw() > h && this.size > least) this.size = Math.max(least, this.size - .05); this.dry = dry; PP.log = log; this.places = places; const used = draw(); this.size = z; return used; }
   // 0 to 1 while the button is held down.
   held(button) { const t = this.run.down[button]; return t === undefined || this.run.home[button] !== this.run.top ? 0 : clamp((this.now - t) / PP.motion.hold); }
 }

@@ -730,6 +730,7 @@ public partial class TerrainCanvas
             item.Submit(command, raster, rasterSize);
         }
         TrimAreaPool();
+        BodiesDrawn?.Invoke();
         _areaVisibleCommands = Array.AsReadOnly(logical.Where(command => command.Identity != ActorSentinel).ToArray());
         _areaVisibleCount = _areaVisibleCommands.Count;
         (_areaDrawnBodies, _areaDrawnView) = (Array.FindAll(logical, command => command.Identity is not null), world);

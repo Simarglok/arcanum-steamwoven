@@ -8,7 +8,8 @@ namespace Arcanum.Presentation.Pad;
 /// <param name="Change">0 to 1 after it changed, with the easing.</param>
 /// <param name="Opacity">Of the whole element.</param>
 /// <param name="Moves">The next frame looks different without a change of the picture.</param>
-public readonly record struct PadFightPhase(double Run, double Open, double Change, double Opacity, bool Moves)
+/// <param name="Idle">0 to 1 while something runs at rest (<see cref="PadFightIdle"/>); null: nothing does.</param>
+public readonly record struct PadFightPhase(double Run, double Open, double Change, double Opacity, bool Moves, double? Idle = null)
 {
     public static PadFightPhase Rest { get; } = new(1, 1, 1, 1, false);
 }
@@ -39,7 +40,8 @@ public sealed class PadFightTrack<T> where T : class
     }
 
     /// <summary>What is drawn now, and how far its motion is; null when nothing is.</summary>
-    public (T What, PadFightPhase Phase)? At(double time, PadFightMotion style, PadFightMotions all, FightMarksMotion motion)
+    /// <param name="idle">What runs again and again while the element is open; only the whole motion has it.</param>
+    public (T What, PadFightPhase Phase)? At(double time, PadFightMotion style, PadFightMotions all, FightMarksMotion motion, PadFightIdle? idle = null)
     {
         ArgumentNullException.ThrowIfNull(style);
         ArgumentNullException.ThrowIfNull(all);
@@ -50,7 +52,8 @@ public sealed class PadFightTrack<T> where T : class
             var run = Part(time - _entered, motion == FightMarksMotion.Calm ? all.Calm.Enter : style.Enter);
             if (motion == FightMarksMotion.Calm) return (now, PadFightPhase.Rest with { Opacity = all.Calm.From + (1 - all.Calm.From) * run, Moves = run < 1 });
             var changed = Part(time - _changed, style.Change);
-            return (now, new(run, PadFightEasing.At(all.Easing[style.Easing], run), PadFightEasing.At(all.Easing[style.Easing], changed), 1, run < 1 || changed < 1));
+            var rests = idle is not null && run >= 1 ? (time - _entered - style.Enter) % idle.Every / idle.Run : 1;
+            return (now, new(run, PadFightEasing.At(all.Easing[style.Easing], run), PadFightEasing.At(all.Easing[style.Easing], changed), 1, run < 1 || changed < 1 || rests < 1, rests < 1 ? rests : null));
         }
         if (_gone is not { } gone || motion == FightMarksMotion.Off) return null;
         var left = 1 - Part(time - _left, motion == FightMarksMotion.Calm ? all.Calm.Exit : style.Exit);
@@ -63,6 +66,8 @@ public sealed class PadFightTracks(PadFightMotions motions)
 {
     public PadFightTrack<PadFightReach> Reach { get; private set; } = new();
     public PadFightTrack<PadFightWay> Way { get; private set; } = new();
+    public PadFightTrack<PadFightTarget> Target { get; private set; } = new();
+    public PadFightTrack<PadFightSpell> Spell { get; private set; } = new();
     /// <summary>The area has no style of its own yet, but the reach steps back under it.</summary>
     public PadFightArea? Area { get; private set; }
 
@@ -70,17 +75,25 @@ public sealed class PadFightTracks(PadFightMotions motions)
     /// <returns>True when the picture is another one.</returns>
     public bool Feed(PadFightPicture? picture, double time)
     {
-        var (reach, way, area) = (picture?.Reach, picture?.Way, picture?.Area);
-        if (Equals(reach, Reach.Now) && Equals(way, Way.Now) && Equals(area, Area)) return false;
-        var opens = reach is not null && Reach.Now is null || way is not null && Way.Now is null || area is not null && Area is null;
+        var (reach, way, area, spell) = (picture?.Reach, picture?.Way, picture?.Area, picture?.Spell);
+        // Only one that is struck has a style; who is helped or used is marked as in the world.
+        var target = picture?.Target is { Foe: true } foe ? foe : null;
+        if (Equals(reach, Reach.Now) && Equals(way, Way.Now) && Equals(area, Area) && Equals(target, Target.Now) && Equals(spell, Spell.Now)) return false;
+        var opens = reach is not null && Reach.Now is null || way is not null && Way.Now is null || area is not null && Area is null || spell is not null && Spell.Now is null
+            || target is { Aside: PadFightAside.None } && Target.Now is null;
         Reach.Feed(reach, time, opens, motions.RestartGap);
         Way.Feed(way, time, opens, motions.RestartGap);
+        Target.Feed(target, time, opens, motions.RestartGap);
+        Spell.Feed(spell, time, opens, motions.RestartGap);
         Area = area;
         return true;
     }
 
+    /// <summary>The target fell or is gone: it is unmarked at once, and nothing of it fades.</summary>
+    public void DropTarget() => Target = new();
+
     /// <summary>Another scene: nothing of this one fades.</summary>
-    public void Clear() => (Reach, Way, Area) = (new(), new(), null);
+    public void Clear() => (Reach, Way, Target, Spell, Area) = (new(), new(), new(), new(), null);
 }
 
 /// <summary>The easing of a motion: a cubic curve from (0, 0) to (1, 1) by its two handles, as in CSS.</summary>

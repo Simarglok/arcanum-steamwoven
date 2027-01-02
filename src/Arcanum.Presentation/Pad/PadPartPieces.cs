@@ -9,6 +9,9 @@ public readonly record struct PadPiece(PadBox From, PadBox To);
 /// </summary>
 public static class PadPartPieces
 {
+    /// <summary>How far each row of tiles is moved along, as a part of their width.</summary>
+    private const double Shift = .375;
+
     private readonly record struct Span(double From, double Until, double Start, double End);
 
     /// <param name="place">The box of the element on the screen, on whole pixels.</param>
@@ -27,7 +30,7 @@ public static class PadPartPieces
         Span[] One(double from, int size) => [new(0, size, from, from + size)];
         var across = part.Stretch switch
         {
-            PadStretch.Fixed => One(x, wide), PadStretch.Fit => [new(0, wide, place.X, place.Right)], PadStretch.Tile => Side(left, right, wide), _ => Along(left, right, Cut(part.Cut.Left), Cut(part.Cut.Right), wide),
+            PadStretch.Fixed or PadStretch.Upright => One(x, wide), PadStretch.Fit => [new(0, wide, place.X, place.Right)], PadStretch.Tile => Side(left, right, wide), _ => Along(left, right, Cut(part.Cut.Left), Cut(part.Cut.Right), wide),
         };
         var down = part.Stretch switch
         {
@@ -36,8 +39,10 @@ public static class PadPartPieces
         // The picture of another scale has the same pieces.
         var (byX, byY) = ((double)width / wide, (double)height / high);
         var pieces = new List<PadPiece>(across.Length * down.Length);
-        foreach (var row in down) foreach (var column in across)
+        // Tiles lie like bricks, each row moved along, so that what stands in one does not stand under itself.
+        for (var line = 0; line < down.Length; line++) foreach (var column in part.Stretch == PadStretch.Tile && line > 0 ? Side(left, right, wide, (int)(wide * (line * Shift % 1))) : across)
         {
+            var row = down[line];
             var (from, to) = (new PadBox(column.From * byX, row.From * byY, (column.Until - column.From) * byX, (row.Until - row.From) * byY), new PadBox(column.Start, row.Start, column.End - column.Start, row.End - row.Start));
             if (seen is { } only)
             {
@@ -54,11 +59,11 @@ public static class PadPartPieces
     /// <summary>The pixels a side of a part has at a scale.</summary>
     public static int Size(int units, double scale) => Math.Max(1, (int)Math.Round(units * scale));
 
-    // Side by side from the left; the last one is cut.
-    private static Span[] Side(double start, double end, int size)
+    // Side by side from the left, the first one from so many pixels on; the last one is cut.
+    private static Span[] Side(double start, double end, int size, int first = 0)
     {
         var spans = new List<Span>();
-        for (var at = start; at < end; at += size) spans.Add(new(0, Math.Min(size, end - at), at, Math.Min(end, at + size)));
+        for (var (at, from) = (start, first); at < end; at += size - from, from = 0) spans.Add(new(from, Math.Min(size, from + end - at), at, Math.Min(end, at + size - from)));
         return [.. spans];
     }
 

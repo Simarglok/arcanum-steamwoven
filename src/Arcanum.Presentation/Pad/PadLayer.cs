@@ -91,6 +91,10 @@ public enum PadElementKind
     Thing,
     /// <summary>The empty cells things lie on (<see cref="PadElement.Cells"/>).</summary>
     Grid,
+    /// <summary>A picture alone, as large as its box, in a thin frame of <see cref="PadElement.Colour"/>.</summary>
+    Face,
+    /// <summary>A box in one colour (<see cref="PadElement.Colour"/>).</summary>
+    Block,
 }
 
 /// <summary>What a finger on an element does where that is neither the focus and A nor the button whose sign it shows: one of the three.</summary>
@@ -123,6 +127,11 @@ public sealed record PadElement(string Id, PadElementKind Kind, PadBox Box, stri
 
     /// <summary>It is drawn as strongly as what fades away on its canvas (<see cref="PadMark.Fades"/>).</summary>
     public bool Fades { get; init; }
+
+    /// <summary>How strongly all of it is drawn, 0 to 1, while it opens or changes.</summary>
+    public double Strength { get; init; } = 1;
+    /// <summary>It stands on a plate of its page also where that moves under it, and never gets one of its own.</summary>
+    public bool OnPlate { get; init; }
 
     /// <summary>A second text at the right edge, in the same size: a price, a number, a key word.</summary>
     public string Detail { get; init; } = string.Empty;
@@ -227,6 +236,9 @@ public interface IPadPage
 
     /// <summary>Which of its windows a page shows that stands for several, so that a double tap ends with the window it began in; null for one.</summary>
     object? Window => null;
+
+    /// <summary>Where the prompts stand, in the middle of this box, when their usual line lies over something of the window the page stands for; null: in that line.</summary>
+    PadBox? LineRoom(PadBox line) => null;
 
     /// <summary>The page makes room for larger text itself, as what stands at a place in the world does; every other one is laid out anew by the layers (<see cref="PadGrowth"/>).</summary>
     bool FitsText => false;

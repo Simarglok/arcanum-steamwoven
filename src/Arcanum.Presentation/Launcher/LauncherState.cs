@@ -32,6 +32,10 @@ public sealed record LauncherState(LauncherScreen Screen, AreaGameSettings Game)
     public ViewerBuildInfo Build { get; init; } = ViewerBuildInfo.Source;
     /// <summary>Why the separate drawing thread is not used on this system (<see cref="RenderThreadRestart.Refusal"/>); null where it is.</summary>
     public string? ThreadRefusal { get; init; }
+    /// <summary>The device tells whether it is in dark mode (<see cref="PadThemeMode.Tells"/>).</summary>
+    public bool DeviceTells { get; init; } = true;
+    /// <summary>The launcher has no kit of parts, so it is drawn plainly whatever the theme.</summary>
+    public bool Plain { get; init; }
     public IReadOnlyList<LauncherFontChoice> Fonts { get; init; } = [];
     /// <summary>The launcher's own list of folders while it is open.</summary>
     public LauncherFolderList? Folders { get; init; }

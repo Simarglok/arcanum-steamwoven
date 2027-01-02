@@ -17,12 +17,19 @@ public partial class TerrainCanvas
     /// The bodies drawn over the object in the last submission hide its whole picture inside the view; the hero is <see cref="ActorSentinel"/>. False for one that was not drawn. What is seen through hides nothing: an additive, multiplied or
     /// translucent body, a faded wall, the rows of a body that stand in water and the parts of eye candy. What a drawn roof covers is not seen either, but a roof alone hides nothing here. It rebuilds nothing.
     /// </summary>
-    internal bool AreaBodyHidden(AreaObjectKey key)
+    internal bool AreaBodyHidden(AreaObjectKey key) => AreaBodyCovered(key) == true;
+
+    /// <summary>The player sees some of the object on the screen now: the last submission drew it inside the view and <see cref="AreaBodyHidden"/> does not hold.</summary>
+    internal bool AreaBodyOpen(AreaObjectKey key) => AreaBodyCovered(key) == false;
+
+    // Null for one that was not drawn inside the view.
+    private bool? AreaBodyCovered(AreaObjectKey key)
     {
         var at = Array.FindLastIndex(_areaDrawnBodies, command => command.Identity == key && command.Place == AreaPartPlace.Body);
-        if (at < 0) return false;
+        if (at < 0) return null;
         var body = _areaDrawnBodies[at];
         var rect = Rect(body);
+        if (!rect.Intersects(_areaDrawnView)) return null;
         var over = new List<AreaDrawCommand>();
         for (var i = at + 1; i < _areaDrawnBodies.Length; i++)
             if (_areaDrawnBodies[i] is { Place: AreaPartPlace.Body, Additive: false, Multiply: false, Alpha: 255 } other && other.Identity != key && Rect(other).Intersects(rect) && AreaWallFadeOf(other) == AreaWallFade.None) over.Add(other);

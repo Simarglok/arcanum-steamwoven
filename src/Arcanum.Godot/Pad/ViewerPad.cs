@@ -89,7 +89,8 @@ internal sealed class ViewerPad
         _menu = new(client);
         _typing = new([.. _menu.Fields, new PadNoteText(client)]);
         _pages.PartOf(this);
-        (Hud.Picture, Hud.Parts) = (_pages.Picture, _parts);
+        (Hud.Marks, Hud.Sees, Hud.Faces, Hud.Parts) = (() => client.FightMarks, who => who.IsHero || hud.Accompanies(who) || hud.KeyOf(who) is { } key && _world.Sees(key), hud.FacesIn(_world), _parts);
+        Hud.Picture = name => PadFaces.Read(name) is null ? _pages.Picture(name) : Hud.Faces!.Picture(name);
         _world.PartOf(this);
         Put = new(new ViewerPadPut(scene, client, choice.Client, _bar, this), () => Layers!, () => Controllers.Settings.Preferences.Holds);
         _worldPage = new(_world, client, _gait, () => Controllers.Settings.Preferences.Gait, _slots);
@@ -429,6 +430,9 @@ internal sealed class ViewerPad
     /// <summary>The object the pad means in the world now, for the ring and the light it gets there; null without one and at a cell of the ground.</summary>
     internal AreaObjectKey? MarkedTarget => _choice.Marked ?? _world.Target?.Key;
 
+    /// <summary>The same for the ring and the light alone: one that the marks of a fight show at its own picture has neither, while anything of that picture is seen.</summary>
+    internal AreaObjectKey? RingedTarget(TerrainCanvas? canvas) => (_choice.View is { } choice ? choice.Target : Turn.View?.Target) is { Marked: true } && !TargetCovered(canvas) ? null : MarkedTarget;
+
     /// <summary>What is drawn over that object hides it, the hero too, or did a moment ago.</summary>
     internal bool TargetCovered(TerrainCanvas? canvas) => _ringCover.Over(MarkedTarget, ControllerNow, key => canvas?.AreaBodyHidden(key) == true);
     private readonly PadRingCover _ringCover = new();
@@ -523,7 +527,7 @@ internal sealed class ViewerPad
 
     internal PadCanvas EnsureCanvas()
     {
-        if (Canvas is null) _client.AddLayer(Canvas = new() { Parts = _parts, Picture = _pages.Picture, Land = _pages.TownMap.Draw });
+        if (Canvas is null) _client.AddLayer(Canvas = new() { Parts = _parts, Picture = name => Turn.Marks.Picture(name) ?? _pages.Picture(name), Land = _pages.TownMap.Draw });
         return Canvas;
     }
 
@@ -536,12 +540,14 @@ internal sealed class ViewerPad
         var near = Plays && (Layers.Top == _worldPage || Layers.Top == _turnPage);
         if (Plays) _bar.Empty.Step(Controllers.Settings.Preferences.EmptySlots, _scene.Session is { } session ? Arcanum.World.ObjectMark.Of(session) : null, _bar.Slots, Layers.Screen, Layers.Top.Layer.Id, near && _bar.NearShown && Hud.Stands, ControllerNow);
         Hud.Sync(Plays, Layers, ControllerNow, 1 - _client.RestCover, Layers.Notice?.Invoke(), near ? NearSlots() : [], _bar.Empty.Strength, Controllers.PadFamily, Look,
-            Turn.Lamps is { Cue: null } own && _choice.View is not null ? own with { Takes = _choice.Points } : Turn.Lamps);
+            Turn.Lamps is { Cue: null } own && _choice.View is not null ? own with { Takes = _choice.Points, Way = _choice.Way, Act = _choice.Act } : Turn.Lamps);
         _talk.LiftWorld(Plays, shows && Layers.Layers[0] is PadTalkPage);
         (Layers.LineFrom, Layers.LineRaise) = (Hud.LineEnd(Look), Hud.Stands ? Look.Raise : 0);
         if (shows) { EnsureCanvas().Below = Hud.Stands ? Hud.Canvas : null; Canvas!.Show(Layers, Controllers.PadFamily, Controllers.Settings.Preferences.Holds, Layers.Question is null ? 1 - _client.RestCover : 1); }
         else Canvas?.Clear();
-        Turn.ShowMarks(shows && Layers.Layers.Contains(_turnPage), ControllerNow);
+        var choosing = Layers.Layers[0] == _choicePage;
+        Turn.Marks.Show(!shows ? null : choosing ? _choice.View?.Marks : Layers.Layers.Contains(_turnPage) ? Turn.View?.Marks : null, shows && (choosing ? _choice.View?.Marks is not null : Layers.Layers.Contains(_turnPage)),
+            choosing ? _choicePage.Blade : _turnPage.Blade, ControllerNow);
         _pages.LandMap.StandBack(shows && Layers.Layers[0] is PadLandMapPage or PadTownMapPage);
         var hides = shows && Layers.Top != _worldPage || (shows || Hud.Stands) && !Controllers.CursorVisible(ControllerNow);
         if (HidesPointer != hides) { HidesPointer = hides; _client.SyncPointer(); }

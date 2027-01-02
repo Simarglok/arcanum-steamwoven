@@ -99,6 +99,8 @@ public partial class AreaMainMenuPanel : CanvasLayer
     public event Action? PressedOutsideName;
     /// <summary>The message log the bottom message window of windows 12 to 15 draws (the menu's own: its entries go with the menu).</summary>
     public AreaMessageLog MessageLog => _message.Log;
+    /// <summary>The ready heroes or the new character in the original's picture, and whether the message window under it tells something; null for any other window.</summary>
+    internal (Control Picture, bool Tells)? StripScreen => !Visible ? null : _premadeArt.Visible ? (_premadeArt, _message.Log.Shown is not null) : _newCharacterArt.Visible ? (_newCharacterArt, _message.Log.Shown is not null) : null;
     /// <summary>Where the opening shop's quantity pane stands (null: the shop draws no bottom strip).</summary>
     internal Control? QuantityPlace => ShopArtMode ? _message.PanePlace : null;
     internal bool MessageWindowShownForSelfTest => _message.IsVisibleInTree();

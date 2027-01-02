@@ -20,6 +20,9 @@ public sealed record PadTurnView(int Points, PadTargetWord Word, PadWorldTarget 
     public PadFightPicture Marks { get; init; } = new();
     /// <summary>The points A takes, also where they are more than he has.</summary>
     public int Takes { get; init; }
+    /// <summary>What of them is the way, and the word for the rest (<see cref="PadTurnLamps.Act"/>).</summary>
+    public int Way { get; init; }
+    public string? Act { get; init; }
     /// <summary>There is a foe to go on to.</summary>
     public bool Foes { get; init; }
     /// <summary>The blow can be aimed at a part of the body.</summary>
@@ -76,6 +79,9 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
         .. PadSlots.Rows(0, PadSlots.Near), PadLayer.Row(PadWorldPage.Six, "Six more", PromptTrigger.Left) with { Quiet = true }])
     { StickMovesFocus = false, ShowsHud = true };
 
+    /// <summary>Where the plate stands to the blade of target 29.</summary>
+    public PadBladeSide Blade => _plate.Blade;
+
     private bool Leaves => _letBe >= Settles && Mine is { AtHero: true, MayLeave: true };
 
     // The hero can act, and has for long enough that a press is meant for it.
@@ -88,7 +94,7 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
         if (port.View is not { } view) { _plate.Forget(); return []; }
         var elements = new List<PadElement>();
         // The reach, the way and the cell that is meant are marks of the fight; a thing that has no ring of the game gets one here.
-        if (!view.AtHero && !view.OnGround && !view.Target.Ringed) elements.Add(new("mark", PadElementKind.Ring, view.Target.Ground));
+        if (!view.AtHero && !view.OnGround && view.Target is { Ringed: false, Marked: false }) elements.Add(new("mark", PadElementKind.Ring, view.Target.Ground));
         // The menu names the target itself, and at the names his stands there already.
         if (!world.MenuOpen && !world.NamesStand && !slots.IsOpen)
             elements.AddRange(_plate.Elements(view.Target, view.Word, view.Word.Acts ? ControllerButtons.A : ControllerButtons.None, world.KeepInView, world.Free, world.Family, world.Measure, world.Look));
@@ -161,7 +167,11 @@ public sealed class PadTurnPage(IPadTurnPort port, IPadWorldPort world, IPadWorl
 /// <summary>The words of a planned order of the turn. The numbers and the ends are the plan's.</summary>
 public static class PadTurnWords
 {
-    public const string GoNearer = "Go nearer", TooFar = "too far for this turn", NotNow = "not possible now", GoFirst = "go up to it first", FewPoints = "too few points";
+    public const string GoNearer = "Go nearer", TooFar = "too far for this turn", NotNow = "not possible now", ChanceLine = "Chance", GoFirst = "go up to it first", FewPoints = "too few points";
+
+    /// <summary>The lines of an act and below them those of the hover window. Its chance is that of a blow with the weapon: it is left out where the act is no blow or tells a chance of its own.</summary>
+    public static IReadOnlyList<(string Text, string Detail)> Joined(IReadOnlyList<(string Text, string Detail)> own, IReadOnlyList<(string Text, string Detail)> shown, bool noBlow) =>
+        [.. own, .. shown.Where(line => line.Text != ChanceLine || !noBlow && own.All(mine => mine.Text != ChanceLine))];
 
     /// <summary>The parts of the body from the head down, as the D-pad goes through them.</summary>
     public static readonly IReadOnlyList<HitLocation> Parts = [HitLocation.Head, HitLocation.Arm, HitLocation.Torso, HitLocation.Leg];
@@ -203,7 +213,7 @@ public static class PadTurnWords
         if (takes > 0) lines.Add(("Takes", takes > plan.Points ? $"{Points(takes)}, you have {plan.Points}" : $"{takes} of {Points(plan.Points)}"));
         if (plan.Order != PadTurnOrder.Nearer && plan.RunFatigue > 0) lines.Add(("Running takes", $"{plan.RunFatigue} fatigue"));
         if (plan.Order == PadTurnOrder.Act && plan.ExertsAt is not null) lines.Add(("Too few points", Exertion(plan)));
-        if (PadChance.Text(plan.Chance) is { Length: > 0 } chance) lines.Add(("Chance", chance));
+        if (PadChance.Text(plan.Chance) is { Length: > 0 } chance) lines.Add((ChanceLine, chance));
         if (aim is { } part) lines.Add(("Aimed at", Of(part)));
         return lines;
     }

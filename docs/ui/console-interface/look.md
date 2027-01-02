@@ -41,7 +41,7 @@ things get a **role**, which the layer names and the style knows: `heading`, `sp
 | Page (the ground of a whole screen) | every page with `Covers` | one | `page` | 1920 × 1080 and more |
 | `Panel` | description, menu of the target, questions | usual | `panel` on `ground` | from 240 each way |
 | `Panel`, a side under 240 (`panel_from`) | bars of the HUD, slots, the panel of the turn | usual, off | `plate`; off also `grey` inside it | 276 × 100, 384 × 48 |
-| `Label` alone over the world | fate, time, gold, order of the turn | usual, off, marked | `plate`; off also `grey`, marked also `held` | 100 to 420 × 40 to 48 |
+| `Label` alone over the world | fate, time, gold | usual, off, marked | `plate`; off also `grey`, marked also `held` | 100 to 420 × 40 to 48 |
 | `Label` in a panel or on a page | texts | usual, second, off | none | by the text |
 | `Label` with role `heading` | character sheet | usual | none: heavy, accent ink | 36 high |
 | `Entry` | lists, menus, tabs | usual, focus, held (focus of a layer below), marked, off, off in focus | `row`, `focus`, `held`, `grey`, `focus.off`; alone over the world `plate` instead of `row` | 270 to 1400 × 48 to 60 |
@@ -54,6 +54,9 @@ things get a **role**, which the layer names and the style knows: `heading`, `sp
 | `Scroll` | lists, books | one | `scroll`, `thumb` | 8 × 200 to 730 |
 | `Gauge`, lying | health, fatigue, companions | `Part` 0 to 1, colour of the value | `trough`, `fill.off` (a dark shade of the colour), `fill` | 360 × 7 |
 | `Gauge` with the role `lamp` | points of the turn | left, will be spent, missing, spent | `lamp`, `lamp.cost`, `lamp.short`, `lamp.off`; under all of them the rod `lamp.rod` with the crosses between the groups, and `lamp.light`, `lamp.short.light` | 18 × 18, they touch; 9 more after each five |
+| `Gauge` with the role `lamp`, style 38b | as many as the hero has points | as above | the same parts with `lamp.large` in front, a rod of `lamp.large.start`, `.joint`, `.cross`, `.end` and `.rod` | 30 × 30 and less where there are many |
+| `Face` | the order of the turns | one | the picture in a thin frame of `brass`; no part | 33 to 69, square |
+| `Block` | the order of the turns, points 39 | one | a box in one colour; no part | any |
 | `Gauge` of the experience (role `strip.lamp`) | ten in a holder, a `Panel` with the role `strip` | lit, dark | `holder`, `long`, `long.off` | 165 × 12, holder 1728 × 30 |
 | `Gauge` under the lamps (role `strip.line`) | the same holder | `Part` 0 to 1, from the left | `line`, `line.off` | 1704 × 6 |
 | Sign of a button | prompts, tabs, slots | usual, off | `sign`, `sign.off`; the D-pad `sign.pad.up`, `.right`, `.down`, `.left` (the arm that is meant is light, the others are dark with a thin edge), `sign.pad` (all arms are light), each with `.off`; View and Menu as drawn lines | 40 to 56 × 40 |

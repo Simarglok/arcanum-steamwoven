@@ -9,8 +9,8 @@ library. The [README](../../README.md#the-new-look) shows the first page of the 
 | --- | --- | --- |
 | Play screen for the gamepad, in brass and dark wood | In the program since 1 January 2027; an older build shows it plain | [#7027](https://github.com/Simarglok/arcanum-steamwoven/issues/7027); the experience strip, the bars and the date with [#7028](https://github.com/Simarglok/arcanum-steamwoven/issues/7028) |
 | The other screens for the gamepad | Work, but look plain. **The pictures are a design** | [#6417](https://github.com/Simarglok/arcanum-steamwoven/issues/6417) |
-| The line Theme with dark glass and Auto | In the game since January 2027 (Start, Options, page Gamepad); **not in the launcher yet** | [#7029](https://github.com/Simarglok/arcanum-steamwoven/issues/7029) in the game, [#7054](https://github.com/Simarglok/arcanum-steamwoven/issues/7054) in the launcher |
-| The launcher, in brass and dark wood | In the program since January 2027; an older build shows it plain grey. The steps and lamps of an installation, the name in its own letters, the town and the glass are **a design** | [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420); [#7052](https://github.com/Simarglok/arcanum-steamwoven/issues/7052), [#7053](https://github.com/Simarglok/arcanum-steamwoven/issues/7053), [#7054](https://github.com/Simarglok/arcanum-steamwoven/issues/7054) |
+| The line Theme with dark glass and Auto | In the program since January 2027: in the launcher on the page Screen, in the game under Start, Options, page Gamepad. It is one setting | [#7029](https://github.com/Simarglok/arcanum-steamwoven/issues/7029) in the game, [#7054](https://github.com/Simarglok/arcanum-steamwoven/issues/7054) in the launcher |
+| The launcher, in both themes | In the program since January 2027; an older build shows it plain grey. The steps and lamps of an installation, the name in its own letters and the town are **a design** | [#6420](https://github.com/Simarglok/arcanum-steamwoven/issues/6420); [#7052](https://github.com/Simarglok/arcanum-steamwoven/issues/7052), [#7053](https://github.com/Simarglok/arcanum-steamwoven/issues/7053), [#7054](https://github.com/Simarglok/arcanum-steamwoven/issues/7054) |
 | Pictures for a Steam library | Ready to take from the repository. Nothing puts them into Steam for you yet | [#7043](https://github.com/Simarglok/arcanum-steamwoven/issues/7043) |
 
 A design here is not a painting: a script puts the real parts at the places the program uses. Names, dates, folders, quests and talks in the
@@ -19,11 +19,11 @@ designs are examples.
 ## The launcher
 
 In both themes the pages, lines and places are the same. The folders and dates in the pictures are examples.
-The design pictures of dark glass on this page are older than its blue accent: what is chosen is blue in the game, not golden, and headings are cream in both themes.
+The design pictures of dark glass on this page (an installation, the character, the logbook, a fight) are older than its blue accent: what is chosen is blue in the game, not golden, and headings are cream in both themes.
 
-**Settings.** At the left the lines with their values, at the right the help and the choices of the chosen line. A frame of the launcher as it is now:
+**Settings.** At the left the lines with their values, at the right the help and the choices of the chosen line. **Theme** is the last line of the page Screen: the launcher changes at once. A frame of the launcher as it is now:
 
-![A frame of the launcher: the page Screen of the launcher in brass and dark wood, with a list of settings at the left and the choices of one of them at the right.](../../assets/readme/launcher-screen-wood.webp)
+![A frame of the launcher: the page Screen of the launcher in brass and dark wood, with a list of settings at the left and the three choices of its line Theme at the right.](../../assets/readme/launcher-screen-wood.webp)
 
 **An installation** shows its steps and a row of ten lamps that fills up. Design, in glass:
 

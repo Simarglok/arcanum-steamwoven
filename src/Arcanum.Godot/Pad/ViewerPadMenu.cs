@@ -1,5 +1,6 @@
 using Arcanum.Presentation;
 using Arcanum.Presentation.Pad;
+using Godot;
 
 namespace Arcanum.TerrainViewer;
 
@@ -9,6 +10,8 @@ internal interface IViewerPadMenuHost
     /// <summary>The menu that shows now, and the list of saves.</summary>
     AreaMainMenu? Menu { get; }
     AreaSaveList? Saves { get; }
+    /// <summary>The picture of the window with the two strips that shows now, and whether its message window tells something; null for any other one.</summary>
+    (Control Picture, bool Tells)? StripScreen { get; }
     void RunMenu(Func<AreaMenuCommand> step, bool cancels = false);
     void RunSaves(Func<AreaSaveCommand> step);
     void LeaveSaves();
@@ -41,6 +44,17 @@ internal sealed class ViewerPadMenu(IViewerPadMenuHost client) : IPadMenuPort
     public void Run(Func<AreaMenuCommand> step, bool cancels = false) => client.RunMenu(step, cancels);
     public void Run(Func<AreaSaveCommand> step) => client.RunSaves(step);
     public void LeaveSaves() => client.LeaveSaves();
+
+    public PadStripScreen? Strips
+    {
+        get
+        {
+            if (client.StripScreen is not { } strips) return null;
+            var (view, at) = (strips.Picture.GetViewportRect().Size, strips.Picture.GetGlobalTransformWithCanvas());
+            var (scale, left, top) = PadPicture.Place(view.X, view.Y);
+            return new(at.Scale.X / scale, (at.Origin.X - left) / scale, (at.Origin.Y - top) / scale, strips.Tells);
+        }
+    }
 
     /// <summary>The fields the menu and the list of saves type into.</summary>
     public IPadTextField[] Fields => [SaveName, new PadHeroName(this)];

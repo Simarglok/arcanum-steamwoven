@@ -206,7 +206,9 @@ public partial class ViewerToolsApp
             _aiForSmoke = true;
             try
             {
-                for (long until = 0; _aiHost is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                // Asked for here: a frame builds it only while no test time is set.
+                for (long until = 0; AreaAiHostNow() is null && SmokeWaiting(ref until);) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                Require(AreaAiHostNow() is not null, "ring: the AI host is built");
                 List<Vector2> points = []; AreaDrawCommand? body = null;
                 foreach (var candidate in index.Bodies.Where(c => c.Identity is { } id && index.Row(id).Type == AreaHoverRingRules.NpcType && !string.IsNullOrEmpty(index.Name(id))
                     && !AreaTakenByPc(c) && !canvas.AreaHiddenOf(c))

@@ -72,6 +72,7 @@ public sealed class PadMenuPagesTests
             Follow();
         }
 
+        public PadStripScreen? Strips { get; set; }
         public void LeaveSaves() { Saves = null; Follow(); }
 
         public Game Press(params ControllerButtons[] buttons) { Pad.Press(buttons); return this; }
@@ -449,6 +450,63 @@ public sealed class PadMenuPagesTests
             Assert.AreEqual("A Choose, B Back", game.Pad.Prompts);
             game.Press(B); Assert.AreEqual(AreaMenuWindow.SinglePlayer, game.Menu.Window);
             game.Press(B); Assert.AreEqual(AreaMenuWindow.Main, game.Menu.Window);
+        }
+    }
+
+    private static double Measure(string text, double size, bool heavy) => text.Length * size * .5;
+
+    private static PadBox[] Pills(Game game) => [.. PadPicture.Pills(game.Pad.Stack.Prompts(GlyphFamily.Xbox), Measure, null, game.Pad.Stack.LineFrom, game.Pad.Stack.LineRaise, game.Pad.Stack.LineRoom).Select(pill => pill.Box)];
+
+    // The window as the client lays it out: fitted to the height with the HD interface, in whole steps and in the middle without it.
+    private static PadStripScreen Laid(int width, int height, double pixel, bool tells = false)
+    {
+        var (scale, left, top) = PadPicture.Place(width, height);
+        return new(pixel / scale, ((width - 800 * pixel) / 2 - left) / scale, ((height - 600 * pixel) / 2 - top) / scale, tells);
+    }
+
+    [TestMethod]
+    [DataRow(1280, 800, 800 / 600d, true)]
+    [DataRow(1920, 1080, 1080 / 600d, true)]
+    [DataRow(1280, 960, 960 / 600d, true)]
+    [DataRow(3440, 1440, 1440 / 600d, true)]
+    [DataRow(1920, 1200, 2d, true)]
+    [DataRow(1280, 800, 1d, false)]
+    [DataRow(1920, 1080, 1d, false)]
+    public void The_prompts_leave_the_round_buttons_of_the_windows_with_two_strips_free(int width, int height, double pixel, bool moved)
+    {
+        foreach (var tells in new[] { false, true })
+        {
+            var screen = Laid(width, height, pixel, tells);
+            var (game, menu) = NewCharacter();
+            game.Strips = screen;
+            void Free(string what)
+            {
+                var pills = Pills(game);
+                Assert.IsTrue(pills.Length > 1 && !pills.Any(pill => PadStripScreen.Buttons.Select(screen.Place).Any(button => pill.X < button.Right && button.X < pill.Right && pill.Y < button.Bottom && button.Y < pill.Bottom)), what);
+                var window = screen.Place((205, 500, 390, 92));
+                Assert.AreEqual(moved, pills.All(pill => pill.X >= window.X && pill.Right <= window.Right && pill.Y >= window.Y && pill.Bottom <= window.Bottom), what + ": in the message window");
+                if (!moved) Assert.AreEqual(PadPicture.PromptLine.Right, pills[^1].Right, .01, what);
+                // The two lines under the title stay readable.
+                else if (tells) Assert.IsTrue(pills[0].Y >= screen.Place((290, 546, 291, 14)).Bottom, what + ": under the words");
+                else
+                {
+                    Assert.AreEqual(window.CentreX, (pills[0].X + pills[^1].Right) / 2, .01, what + ": in the middle");
+                    Assert.AreEqual(window.CentreY, pills[0].CentreY, 2 * screen.Scale, what + ": in the middle of its height");
+                }
+            }
+            foreach (var _ in AreaNewCharacterArtLayout.Rows) { Free(menu.CreationRow.ToString()); game.Press(DpadDown); }
+
+            game = new() { Strips = screen };
+            menu = game.Open(AreaMenuWindow.Main);
+            Assert.AreEqual(PadPicture.PromptLine.Y, Pills(game)[0].Y, "the main menu has no such buttons");
+            game.Press(A).Press(A).Press(A);
+            Assert.AreEqual(AreaMenuWindow.PickCharacter, menu.Window);
+            Free("the ready heroes");
+
+            game = new() { Strips = screen };
+            game.Press(Menu, A);
+            Assert.AreEqual(PadPages.Saves, game.Pad.Top);
+            Free("the list of saves");
         }
     }
 
