@@ -30,6 +30,7 @@ public partial class ViewerToolsApp
         var prompts = _pad.Canvas!.Marks.Where(mark => mark.Kind == PadMarkKind.Fill || mark.Part?.Name == "prompt")
             .Select(mark => new Rect2((float)(left + mark.Box.X * scale), (float)(top + mark.Box.Y * scale), (float)(mark.Box.Width * scale), (float)(mark.Box.Height * scale))).ToArray();
         require(prompts.Length > 0, $"{what}: the prompts are drawn");
+        require(_pad.Canvas.Marks.Any(mark => mark.Part?.Name == "prompt"), $"{what}: the prompts are drawn in the chosen theme");
         foreach (var (name, button) in new[] { ("Back", Drawn(55, 483, 84, 84)), ("Accept", Drawn(660, 483, 84, 84)) })
             require(!prompts.Any(prompt => prompt.Intersects(button)), $"{what}: no prompt covers {name} at {button}: {string.Join(" ", prompts)}");
         var window = Drawn(205, 500, 390, 92);

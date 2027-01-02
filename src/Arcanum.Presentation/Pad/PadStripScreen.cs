@@ -20,8 +20,7 @@ public sealed record PadStripScreen(double Scale, double X, double Y, bool Tells
     {
         if (!Buttons.Select(Place).Any(button => button.Y < line.Bottom && button.Bottom > line.Y)) return null;
         var field = Place(Field);
-        // As high as usual where the window has room there; under what the game tells.
-        var lowest = Math.Max(field.Y, field.Bottom - line.Height);
-        return new(field.X, Tells ? lowest : Math.Clamp(line.Y, field.Y, lowest), field.Width, line.Height);
+        // In the middle of the empty window; under what the game tells.
+        return new(field.X, Tells ? field.Bottom - line.Height : field.CentreY - line.Height / 2, field.Width, line.Height);
     }
 }

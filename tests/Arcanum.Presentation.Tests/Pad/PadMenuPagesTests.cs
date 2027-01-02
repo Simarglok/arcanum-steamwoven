@@ -488,7 +488,11 @@ public sealed class PadMenuPagesTests
                 if (!moved) Assert.AreEqual(PadPicture.PromptLine.Right, pills[^1].Right, .01, what);
                 // The two lines under the title stay readable.
                 else if (tells) Assert.IsTrue(pills[0].Y >= screen.Place((290, 546, 291, 14)).Bottom, what + ": under the words");
-                else Assert.AreEqual(window.CentreX, (pills[0].X + pills[^1].Right) / 2, .01, what + ": in the middle");
+                else
+                {
+                    Assert.AreEqual(window.CentreX, (pills[0].X + pills[^1].Right) / 2, .01, what + ": in the middle");
+                    Assert.AreEqual(window.CentreY, pills[0].CentreY, 2 * screen.Scale, what + ": in the middle of its height");
+                }
             }
             foreach (var _ in AreaNewCharacterArtLayout.Rows) { Free(menu.CreationRow.ToString()); game.Press(DpadDown); }
 
