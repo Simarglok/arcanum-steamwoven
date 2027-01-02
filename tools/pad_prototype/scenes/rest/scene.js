@@ -3,26 +3,25 @@
 'use strict';
 const PP = window.PadPrototype, M = PP.measures;
 const T = {
-  sets: { chosen: { name: 'Chosen', choice: '2', passing: '4', where: '5' } },      // the owner's choice, 2027-01-02, in both themes
+  sets: { chosen: { name: 'Chosen', choice: '2', passing: '4' } },      // the owner's choice, 2027-01-02, in both themes
   choice: { 1: { name: 'Eight lines', motion: { accent: 'the frame slides to the next line' } }, 2: { name: 'A clock and plates', motion: { accent: 'the same, and the arc of the hours follows in 160 ms' } } },
   passing: { 3: { name: 'In the dark', motion: { accent: 'the hours are counted, nothing else' } }, 4: { name: 'The clock runs', motion: { accent: 'the hand goes round, an hour in 260 ms; in Calm and Off it steps' } } },
-  where: { 5: { name: 'On the ground' }, 6: { name: 'In a bed' }, 7: { name: 'In a town, only waiting' } },
   hour: 260, panel: { x: 836, y: 198, w: 988 }, dial: { x: 400, y: 550, r: 270 },
-  loop: { length: 12000, parts: [[0, 'Choosing'], [2600, 'Eight hours'], [6400, 'Four hours'], [8500, 'B stops it'], [10400, 'The way back']], focus: { choice: [[0, 2400]], passing: [[2900, 4300]], where: [[0, 2400]] } }
+  loop: { length: 12000, parts: [[0, 'Choosing'], [2600, 'Eight hours'], [6400, 'Four hours'], [8500, 'B stops it'], [10400, 'The way back']], focus: { choice: [[0, 2400]], passing: [[2900, 4300]] } }
 };
 const LENGTHS = [['1 hour', 1], ['2 hours', 2], ['4 hours', 4], ['8 hours', 8], ['24 hours', 24], ['Until morning, 7:00', 'morning'], ['Until evening, 20:00', 'evening'], ['Until healed', 'healed']], MAX = { health: 30, fatigue: 36 };
 const hours = (s, code) => code === 'morning' || code === 'evening' ? ((code === 'morning' ? 7 : 20) - Math.floor(s.time) % 24 + 23) % 24 + 1 : code === 'healed' ? null : code;
 const clock = t => { const day = 5 + Math.floor(t / 24), h = Math.floor(t) % 24, m = Math.round(t % 1 * 60); return `March ${day}, 1885 ${h % 12 || 12}:${String(m).padStart(2, '0')}${h < 12 ? 'am' : 'pm'}`; }, short = t => clock(t).split(' ').pop();
-const note = where => ({ 5: 'You rest on the ground.', 6: 'In a bed wounds and fatigue heal twice as fast as on the ground.', 7: 'Here you can only wait. That heals no wounds of yours or your companions.' })[where];
+const note = where => ({ ground: 'You rest on the ground.', bed: 'In a bed wounds and fatigue heal twice as fast as on the ground.', town: 'Here you can only wait. That heals no wounds of yours or your companions.' })[where];
 
 PP.page({
-  id: 'rest', title: 'Rest', tab: true, numbers: T, elements: [['choice', 'The choice'], ['passing', 'While it passes'], ['where', 'Where you are']], first: 'length 3',
+  id: 'rest', title: 'Rest', tab: true, numbers: T, elements: [['choice', 'The choice'], ['passing', 'While it passes']], situations: { ground: 'On the ground', bed: 'In a bed', town: 'In a town, only waiting' }, formerly: { 5: 'ground', 6: 'bed', 7: 'town' }, first: 'length 3',
   note: 'New against the game: the clock with the hour each length ends (2), and the clock that runs, with health and fatigue (4). 5 to 7 are no looks but the three places of the game.',
   steps: [[700, 'down'], [1500, 'up'], [2700, 'A'], [6400, 'left'], [7000, 'up'], [7800, 'A'], [8500, 'B'], [10600, 'B']],
-  begin: () => ({ time: 15 + 14 / 60, health: 22, fatigue: 31, where: '5', rest: null, span: [0, 8] }),
+  begin: () => ({ time: 15 + 14 / 60, health: 22, fatigue: 31, where: 'ground', rest: null, span: [0, 8] }),
   enter(run, w, s) { s.rest = null; },
   draw(ui, s) {
-    s.where = ui.style.where; const wait = s.where === '7', verb = wait ? 'wait' : 'rest', L = LENGTHS.slice(0, wait ? 7 : 8), V = ui.style.choice;
+    s.where = ui.style.situation; const wait = s.where === 'town', verb = wait ? 'wait' : 'rest', L = LENGTHS.slice(0, wait ? 7 : 8), V = ui.style.choice;
     ui.layer('page', () => {
       const run = ui.run, i = Math.min(L.length - 1, +(ui.level.focus || 'length 3').split(' ')[1] || 0), n = hours(s, L[i][1]); ui.page(); ui.tabs('rest'); ui.whole(`How long do you want to ${verb}?`, V === '1' ? 96 : 760, 150, 1060, { size: M.title, heavy: true, role: 'title' });
       if (V === '1') { ui.list('length', 96, 198, 700, 740, L.map(([label], k) => ({ id: k, label }))); ui.story({ ...T.panel, h: 250 + 300 * (ui.size - 1) }, (x, y, w) => { y = ui.facts(x, y, w, [['Now', clock(s.time)], ['At the end', n === null ? 'when your wounds are healed' : clock(s.time + n)]], { size: 28 }); return ui.lines(note(s.where), x, y + 16, w, { size: 28 }); }); }
@@ -47,12 +46,12 @@ PP.page({
   },
   // The hours go by with the time of the page, not with its frames.
   sticks(run, lean, ms, s) {
-    const R = s.rest; if (!R) return false; R.ms += ms; if (R.ms < T.hour) return true; R.ms -= T.hour; R.done++; s.time++; const k = { 5: 3, 6: 6, 7: 0 }[s.where]; s.health = Math.min(MAX.health, s.health + k); s.fatigue = Math.min(MAX.fatigue, s.fatigue + 3 * k);      // the healing of the hero of the page Character for each hour, three times as much fatigue (LifeRules.RestHeal)
+    const R = s.rest; if (!R) return false; R.ms += ms; if (R.ms < T.hour) return true; R.ms -= T.hour; R.done++; s.time++; const k = { ground: 3, bed: 6, town: 0 }[s.where]; s.health = Math.min(MAX.health, s.health + k); s.fatigue = Math.min(MAX.fatigue, s.fatigue + 3 * k);      // the healing of the hero of the page Character for each hour, three times as much fatigue (LifeRules.RestHeal)
     if (R.goal === null ? s.health >= MAX.health : R.done >= R.goal) stop(run, s, true); run.look(); return true;
   }
 });
 const n0 = (s, L, i) => hours(s, L[Math.min(i, L.length - 1)][1]) || 0;
-function stop(run, s, end) { const n = s.rest.done, word = s.where === '7' ? 'waited' : 'rested', h = `${n} hour${n === 1 ? '' : 's'}`; s.over = s.rest; s.rest = null; run.close(); run.tell(end ? `You ${word} ${h}` : n ? `You stopped after ${h}` : 'You got up again'); }
+function stop(run, s, end) { const n = s.rest.done, word = s.where === 'town' ? 'waited' : 'rested', h = `${n} hour${n === 1 ? '' : 's'}`; s.over = s.rest; s.rest = null; run.close(); run.tell(end ? `You ${word} ${h}` : n ? `You stopped after ${h}` : 'You got up again'); }
 function bars(ui, s, x, y, w) { const one = (w - 40) / 2, p = ui.line(); [['Health', s.health, MAX.health, 'health'], ['Fatigue', s.fatigue, MAX.fatigue, 'fatigue']].forEach(([n, v, m, role], i) => { const a = x + i * (one + 40); ui.text(n, a, y + p / 2, { role: 'quiet' }); ui.text(`${v}/${m}`, a + one, y + p / 2, { align: 'right', heavy: true }); ui.bar(a, y + p + 2, one, v / m, role, 10); }); return y + p + 16; }
 /* A day of 24 hours, midnight below and noon above: the night is dark, the hand shows the hour, the arc what will pass; more than a day goes round once. */
 function dial(ui, x, y, r, t, far) {

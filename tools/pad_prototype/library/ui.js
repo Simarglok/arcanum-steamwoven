@@ -11,7 +11,7 @@ const M = PP.measures = {
   prompt: { y: 978, height: 48, text: 22, gap: 12 }, row: { height: 60, gap: 8, text: 24, pad: 18 }, scroll: { gap: 12, width: 8 }, sign: 40, title: 34, pitch: 1.45, cell: 61, inside: 7      // inside: as far from the edge of a cell begins what is free of its frame
 };
 // Milliseconds. Calm: one change of brightness, nothing moves. Off: nothing at all. What a button does never waits for any of it.
-PP.motion = { focus: 90, open: 140, close: 90, tab: 120, calm: 60, slide: 18, hold: 450, nudge: 420 };
+PP.motion = { focus: 90, open: 140, close: 90, tab: 120, calm: 60, slide: 18, hold: 450, long: 1000, nudge: 420 };
 PP.veil = 0.62;       // how dark a layer makes what lies under it, as the plates of dark glass let it through
 
 const styles = () => PP.kit.style;
@@ -134,7 +134,7 @@ class Ui {
       if (k < shown.length - 1 && !here && i + 1 !== chosen) this.divider(x + w + S.gap / 2 - S.divider / 2, y + S.dividerShort, S.height - 2 * S.dividerShort); x += w + S.gap; });
     if (to < names.length) this.text('\u2026', x + edge / 2, mid, { size: S.text, role: 'quiet', align: 'center' }); this.size = z; sign(after, left + inner - S.sign);
   }
-  // The eight pages of the interface on LB and RB. `id`: the scene that is open; the others open by themselves.
+  // The six pages of the interface on LB and RB. `id`: the scene that is open; the others open by themselves.
   tabs(id) { const P = PP.pages; this.strip(P.map(p => p.title), P.findIndex(p => p.scene === id), M.tabs.y, 'LB', 'RB', i => this.run.turn(i)); }
   // The parts of a page on LT and RT. The scene hears `LT` and `RT`; a finger on a name is press(i).
   parts(names, chosen, press) { this.strip(names, chosen, M.parts.y, 'LT', 'RT', press); }
@@ -202,7 +202,7 @@ class Ui {
   // For a moment after run.changed('nudge'): a button that wants to be held was only pressed. Calm and Off light up evenly.
   nudged() { const t = this.run.changes.nudge, q = t === undefined ? 1 : (this.now - t) / PP.motion.nudge; return q >= 1 ? 0 : this.choice.motion === 'full' ? 1 - q * q : .8; }
   // 0 to 1 while the button is held down.
-  held(button) { const t = this.run.down[button]; return t === undefined || this.run.home[button] !== this.run.top ? 0 : clamp((this.now - t) / PP.motion.hold); }
+  held(button) { const t = this.run.down[button]; return t === undefined || this.run.home[button] !== this.run.top ? 0 : clamp((this.now - t) / this.run.long(button)); }
 }
 Ui.tints = new Map();
 PP.Ui = Ui;

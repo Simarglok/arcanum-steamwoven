@@ -15,9 +15,27 @@
     "from": "ARC-GPAD-7087/prototype/signs",
     "names": ["travel", "insight", "air", "earth", "fire", "water", "force", "mind", "counter", "shape", "nature", "grave", "healing", "illusion", "calling", "time", "herbs", "chemistry", "electricity", "explosives", "guns", "machines", "smithing", "cures"]
   },
+  "skills": {
+    "from": "ARC-GPAD-7117/prototype/skills",
+    "names": ["prowling", "pick-pocket", "heal", "repair", "pick-locks", "spot-trap", "disarm-traps"]
+  },
+  "aptitude": {
+    "from": "ARC-GPAD-7117/prototype/aptitude",
+    "names": ["magick", "technology"]
+  },
   "drawings": {
-    "from": "ARC-GPAD-7087/prototype/drawings",
-    "names": ["lamp", "paste", "pistol", "smoke", "axe", "vial", "revolver", "knife", "oil", "box", "hushed", "cell"]
+    "from": "ARC-GPAD-7117/prototype/drawings",
+    "names": [
+      "heal_lite_scheme", "wonder_drug_scheme", "s_reanimator", "heal_accelerator_scheme", "energizer_scheme", "s_invigorator", "fatigue_limiter_scheme",
+      "animal_lure_scheme", "animal_scent_scheme", "acid_scheme", "molitov_schematic", "s_knock_out_gas", "stun_grenade_scheme", "poison_scheme",
+      "charges_scheme", "electric_light_scheme", "s_charged_ring", "fire_obstruction_scheme", "healing_jacket_scheme", "shocking_staff_scheme", "telsa_rod_scheme",
+      "s_dynamite", "s_plastique", "explosive_grenade_scheme", "flash_grenadescheme", "s_detonator", "s_time_bomb", "s_mustard_gas_grenade",
+      "fine_pistol_scheme", "bullets_scheme", "hushed_pistol_scheme", "s_long_range_pistol", "folding_rifle_scheme", "looking_glass_rifle_scheme", "elephant_gun_scheme",
+      "s_blade_launcher", "s_bear_trap", "s_wheel_clan_spectacles", "s_spike_trap", "s_auto_skeleton_key", "clockwotk_decoy_scheme", "automaton_schem",
+      "pure_ore_scheme", "ultralite_chain_mail_scheme", "s_envenomed_axe", "dwarven_gauntlet_scheme", "eliteplate_schematic", "sword_of_balance_scheme", "machinedplate_schematic",
+      "cure_poison_scheme", "s_elixir_of_hypnotic_suggestion", "strength_booster_scheme", "perception_booster_scheme", "s_dex_booster", "intelligence_booster_scheme", "cure_all_scheme",
+      "fuel_scheme", "fatigue_restore_scheme", "revolver_schem", "smoke_grenade_scheme", "hallicinite_scheme", "ultralite_axe_scheme"
+    ]
   },
   "faces": {
     "from": "ARC-GPAD-7030/prototype/art",

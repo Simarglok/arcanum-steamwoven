@@ -10,13 +10,13 @@ PP.titleOf = title;
 PP.cellBox = (x, i, top = M.top) => ({ x: x + i.x * C + 1, y: top + i.y * C + 1, w: things[i.thing].w * C - 2, h: things[i.thing].h * C - 2 });
 U.cells = function (name, bag, x, { more = () => ({}), hidden = null } = {}) {
   this.grid(x, M.top, PP.Bag.columns, PP.Bag.rows);
-  for (const i of bag.items) { if (i.id === hidden) continue; const b = PP.cellBox(x, i); this.thing(name + ' ' + i.id, b.x, b.y, b.w, b.h, things[i.thing].name, { picture: art(i.thing), count: i.count, field: 0, ...more(i) }); }
+  for (const i of bag.items) { if (i.id === hidden) continue; const b = PP.cellBox(x, i); this.thing(name + ' ' + i.id, b.x, b.y, b.w, b.h, things[i.thing].name, { picture: art(i.thing), count: i.count, field: 0, ...more(i) }); const key = more(i).key; if (key >= 0) { const k = Math.min(.62, (b.w - 16) / this.keysWide(key)); this.over(2, () => this.keys(key, b.x + 8, b.y + 8 + M.sign * k / 2, k)); } }
 };
 // off: it cannot be had or used now: half as strong, with little colour.
 U.picture = function (thing, x, y, w, h, alpha = 1, off = false) { let i = this.art && this.art[art(thing)]; if (!i) return; if (off && !this.dry) { i = PP.pale(i); alpha = .5; } const k = Math.min(w / i.width, h / i.height); this.paint(c => { c.globalAlpha *= alpha; c.drawImage(i, x + (w - i.width * k) / 2, y + (h - i.height * k) / 2, i.width * k, i.height * k); }); };
 // A row of a list with the picture of a thing before its name. right: words at the end, in the colour `tell`, when they are no plain number.
-U.thingRow = function (i, right = '', { tell = null, off = false, ...more } = {}) {
-  const t = things[i.thing], size = M.row.text; return { id: i.id, label: '', off, ...more, draw: ({ x, y, w, h, role, heavy }) => { const own = role === 'text', r = right ? this.wide(right, size, heavy) + 20 : 0; this.picture(i.thing, x + 8, y + 7, 64, h - 14, 1, off); this.text(title(i), x + 84, y + h / 2, { size, heavy, role: own && t.broken ? 'danger' : own && t.magick ? 'magick' : role, w: w - 84 - 14 - r }); if (right) this.text(right, x + w - 14, y + h / 2, { size, heavy, align: 'right', role: own && tell ? tell : role === 'off' ? 'quiet' : role }); } };
+U.thingRow = function (i, right = '', { tell = null, off = false, key = -1, ...more } = {}) {
+  const t = things[i.thing], size = M.row.text; return { id: i.id, label: '', off, ...more, draw: ({ x, y, w, h, role, heavy }) => { const own = role === 'text', e = right ? this.wide(right, size, heavy) + 20 : 0, r = e + (key < 0 ? 0 : this.keysWide(key, .8) + 6); if (r > e) this.keys(key, x + w - 14 - r + 6, y + h / 2, .8); this.picture(i.thing, x + 8, y + 7, 64, h - 14, 1, off); this.text(title(i), x + 84, y + h / 2, { size, heavy, role: own && t.broken ? 'danger' : own && t.magick ? 'magick' : role, w: w - 84 - 14 - r }); if (right) this.text(right, x + w - 14, y + h / 2, { size, heavy, align: 'right', role: own && tell ? tell : role === 'off' ? 'quiet' : role }); } };
 };
 
 // ---- the panel of a thing

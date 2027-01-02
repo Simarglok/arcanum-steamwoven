@@ -56,8 +56,8 @@ main { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; }
 body.whole { grid-template-columns: minmax(0, 1fr); } body.whole #list, body.whole #bar { display: none; }
 #back { display: none; position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); opacity: .9; }
 body.whole.idle #back { opacity: 0; } body.whole #back { display: block; }
-#round { position: fixed; right: 10px; bottom: 5px; color: var(--dim); font-size: 13px; pointer-events: none; } body.whole.idle #round { opacity: 0; }
-#help { padding-right: 330px; }
+#foot { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(36%); gap: 24px; align-items: end; }      /* the help and what is new stand beside each other, each in lines of its own */
+#round { color: var(--dim); font-size: 13px; text-align: right; }
 #bad { position: fixed; inset: 0; display: grid; place-items: center; background: var(--page); font-size: 20px; } #bad[hidden] { display: none; }
 @media (max-width: 1100px) { body { grid-template-columns: 318px minmax(0, 1fr); } }
 </style>
@@ -69,6 +69,7 @@ body.whole.idle #back { opacity: 0; } body.whole #back { display: block; }
   <p id="note" hidden></p>
   <div class="pair"><span>Scene</span><div class="run" id="scenes"></div><span>Set</span><div class="run" id="sets"></div><span>Theme</span><div class="run" id="themes"></div><span>Motion</span><div class="run" id="motions"></div></div>
   <div class="pair" id="sizes" hidden><span>Text</span><div class="run" id="texts"></div><span>Screen</span><div class="run" id="screens"></div></div>
+  <div class="pair" id="situation" hidden><span>Situation</span><div class="run" id="situations"></div></div>
   <div id="rows" style="display:grid;gap:8px"></div>
   <div id="answer"><p>Your choice as one line. Copy it and send it as the answer.</p><input id="line" spellcheck="false" aria-label="The choice as one line"><button class="go" id="copy">Copy</button></div>
 </section>
@@ -84,11 +85,10 @@ body.whole.idle #back { opacity: 0; } body.whole #back { display: block; }
       <span id="what"></span><span id="rate"></span>
     </div>
     <canvas id="time" class="only-loop" aria-label="Time of the example"></canvas>
-    <p id="help"></p>
+    <div id="foot"><p id="help"></p><small id="round"></small></div>
   </div>
 </main>
 <button class="go" id="back">Back to the list (F)</button>
-<small id="round"></small>
 <div id="bad" hidden></div>
 <script src="library/registry.js"></script>
 <script src="library/kit.data.js"></script>
