@@ -20,7 +20,7 @@ const T = { places: 5, width: 280, side: 48, over: 8, stands: 3000, fades: 500, 
 const rate = s => s.spells.list.reduce((a, r) => { const [cost, each] = PP.spell(r.n).keep; return a + cost * 60 / each; }, 0), left = s => rate(s) ? s.fatigue * 60 / rate(s) : Infinity, low = s => left(s) < T.low;
 const time = q => q >= 90 ? `${Math.round(q / 60)} min` : `${Math.max(1, q < 10 ? Math.round(q) : Math.round(q / 5) * 5)} s`;
 // [the name, intelligence, fatigue, the spells]: what the game brings about. Without a spell that can be kept up there is no row.
-const SITUATIONS = { two: ['Two spells active', 12, 31, [16, 20]], full: ['All places used', 20, 31, [16, 20, 31, 45, 15]], low: ['Fatigue nearly gone', 12, 5, [16, 20]], none: ['No spell active', 12, 31, []], plain: ['A hero without magick', 12, 31, null] };
+const TIRED = PP.hero.fatigue.now, SITUATIONS = { two: ['Two spells active', 12, TIRED, [16, 20]], full: ['All places used', 20, TIRED, [16, 20, 31, 45, 15]], low: ['Fatigue nearly gone', 12, 5, [16, 20]], none: ['No spell active', 12, TIRED, []], plain: ['A hero without magick', 12, TIRED, null] };
 const A = PP.active = {
   numbers: T, rate, left, low, time,
   situations: Object.fromEntries(Object.entries(SITUATIONS).map(([k, [name]]) => [k, name])),

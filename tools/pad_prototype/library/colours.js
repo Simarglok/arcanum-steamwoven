@@ -20,6 +20,8 @@ PadPrototype.bars = {
   health: { rows: ['#dc4d4d', '#ee4e4e', '#fe4040', '#fe1a1a', '#e10404', '#b70505', '#980909'], trough: ['#440000', '#630000', '#1e0000'] },
   fatigue: { rows: ['#6a68f0', '#6462fa', '#4340fe', '#211dfe', '#0805e1', '#0805b6', '#0b0998'], trough: ['#06053c', '#0a0858', '#02021c'] }
 };
+// The hero's health and fatigue, for every scene that shows them: those the character has by the game's rules (HeroSheet.pool); a check holds them equal.
+PadPrototype.hero = { health: { now: 46, most: 62 }, fatigue: { now: 61, most: 70 } };
 PadPrototype.points = { left: '#00f600', planned: '#e0661a', missing: '#fa0000' };       // of a turn: green of art 295, orange of 296 (its middle is #ac4b13, here lit), red of 315
 // Words on the plate of the focus: dark on the brass of wood, light on the amber glass of the kit.
 PadPrototype.themes.wood.onFocus = PadPrototype.themes.wood.ink; PadPrototype.themes.glass.onFocus = PadPrototype.themes.glass.lit;

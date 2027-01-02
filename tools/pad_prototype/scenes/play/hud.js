@@ -9,7 +9,7 @@ function label(ui, s, x, y, h, { size = 22, right = false, heavy = false, role =
 
 function values(ui, s) {
   const z = ui.size, add = 22 * (z - 1), W = 280 * z, H = 40 + add; let y = 1026 - H; const vital = (word, now, most, role) => { ui.plate(LEFT, y, W, H); ui.text(word, LEFT + 12, y + 15 + add / 2, { size: 22 }); ui.text(`${now} of ${most}`, LEFT + W - 12, y + 15 + add / 2, { size: 22, align: 'right' }); ui.bar(LEFT + 12, y + 29 + add, W - 24, now / most, role, 7); y -= H + 8; };
-  vital('Fatigue', s.fatigue, 36, 'fatigue'); vital('Health', s.health, 30, 'health'); let right = LEFT + W;
+  vital('Fatigue', s.fatigue, PP.hero.fatigue.most, 'fatigue'); vital('Health', s.health, PP.hero.health.most, 'health'); let right = LEFT + W;
   if (s.spells.list.length) { const q = ui.wide(PP.active.cost(s), 22, true) + 28; ui.plate(right + 6, 1026 - H, q, H); ui.activeCost(s, right + 6 + q / 2, 1026 - H / 2, { align: 'center' }); right += 6 + q; }      // what the active spells cost, beside the number they take it from
   y += H; ui.actives(s, LEFT, y); y -= ui.activeHigh(s); const plate = Math.max(40, 22 * z + 14); y += 8 - 6 - plate; label(ui, 'Gold 360', LEFT, y, plate);
   const w = 104 * z, h = 88 + 2 * add, t = y - 6 - h, mid = LEFT + w / 2; ui.plate(LEFT, t, w, h); ui.text('Virgil', mid, t + 17 + add / 2, { size: 22, align: 'center', w: w - 10 }); ui.text('18/34', mid, t + 45 + add * 1.5, { size: 22, align: 'center' }); ui.bar(LEFT + 8, t + 62 + 2 * add, w - 16, 18 / 34, 'health', 9); ui.bar(LEFT + 8, t + 75 + 2 * add, w - 16, .8, 'fatigue', 6); return { top: t, right };      // where the companions begin, and how far what stands beside the prompts reaches
