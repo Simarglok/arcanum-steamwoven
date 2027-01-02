@@ -15,15 +15,18 @@ public sealed class PadTurnPromptsTests
 
     // Alegreya at the weight of the prompts, in thousandths of the em. Pairs that stand closer are not counted: a line is a little shorter in the game.
     private static readonly Dictionary<char, int> Advances = Letters("a474 b510 c427 d537 e454 f335 g505 h538 i287 j260 k506 l253 m835 n554 o506 p532 q516 r396 s405 t331 u543 v455 w720 x484 y454 z459 "
-        + "A603 B611 C621 D699 E593 F521 G661 H751 I363 L517 N723 P562 R625 S534 T556 U670 W946 1349 2510 ,282 :238");
+        + "A603 B611 C621 D699 E593 F521 G661 H751 I363 J329 K641 L517 M844 N723 O684 P562 Q689 R625 S534 T556 U670 V616 W946 X667 Y564 Z573 1349 2479 3423 4461 5429 6464 7423 8483 9459 0519 ,282 :238");
 
     private static Dictionary<char, int> Letters(string table) => new(table.Split(' ').Select(one => KeyValuePair.Create(one[0], int.Parse(one.AsSpan(1), System.Globalization.CultureInfo.InvariantCulture)))) { [' '] = 187 };
 
     // As PadCanvas measures: the size is made larger by the height of the letters and then a whole number of pixels.
-    private static PadMeasure Font(double scale) => (text, size, heavy) => text.Sum(letter => Advances.GetValueOrDefault(letter, 600)) / 1000d * (heavy ? 1.1 : 1) * Math.Ceiling(size * scale / .979 - .01) / scale;
+    private static PadMeasure Font(double scale) => (text, size, heavy) => text.Sum(letter => Advances.GetValueOrDefault(letter, 1000)) / 1000d * (heavy ? 1.1 : 1) * Math.Ceiling(size * scale / .979 - .01) / scale;
+
+    // The look's own scale, that of 1280x800 and of 3840x2160, and some windows between them where the text has just become a whole pixel larger: there it is the widest beside the panel, most of all in the smallest window.
+    private static readonly double[] Scales = [1, 2 / 3d, 2, .. new[] { 15, 16, 18, 21, 26 }.Select(pixels => (pixels + .02) * .979 / Smallest)];
 
     private static IEnumerable<(PadLook Look, double Scale, GlyphFamily Family, PadHoldMode Holds)> Cases() =>
-        from size in new[] { 1, 1.25, 1.5 } from television in new[] { false, true } from scale in new[] { 1, 2 / 3d, 2 } from family in Families from holds in new[] { PadHoldMode.Hold, PadHoldMode.Toggle }
+        from size in new[] { 1, 1.25, 1.5 } from television in new[] { false, true } from scale in Scales from family in Families from holds in new[] { PadHoldMode.Hold, PadHoldMode.Toggle }
         select (new PadLook(size, television), scale, family, holds);
 
     // The prompts of the layer on top meet nothing of the HUD, stay as far from it as in the prototype and inside of their line, and their text is no smaller than the smallest.
@@ -37,7 +40,7 @@ public sealed class PadTurnPromptsTests
             var prompts = stack.Prompts(family, holds);
             var pills = PadPicture.Pills(prompts, Font(scale), look, stack.LineFrom, stack.LineRaise, stack.LineRoom);
             var (end, said) = (hud.Where(element => element.Id is "health" or "fatigue" or "turn").Max(element => element.Box.Right), $"{what}, {look}, {scale:0.##}, {family}, {holds}: {string.Join(" | ", pills.Select(pill => pill.Words))}");
-            Assert.IsGreaterThanOrEqualTo(end + Apart, pills[0].Box.X, said);
+            Assert.IsGreaterThanOrEqualTo(end + Apart - .01, pills[0].Box.X, said);
             Assert.IsLessThanOrEqualTo(PadPicture.PromptLine.Right + .01, pills[^1].Box.Right, said);
             var texts = PadPicture.Draw(stack, family, holds, Font(scale)).Where(mark => mark.Kind == PadMarkKind.Text && pills.Any(pill => pill.Words == mark.Text)).ToArray();
             Assert.IsTrue(texts.Length >= pills.Count && texts.All(mark => mark.Size >= Smallest), said);
