@@ -23,7 +23,7 @@ from surface import *
 # name: (stretch, cut, out, width, height)
 PARTS = {
     "page": ("tile", 0, 0, 1920, 675), "ground": ("tile", 0, 0, 960, 576), "cell": ("fit", 0, 0, 60, 60), "fill": ("tile", 0, 0, 48, 6), "fill.off": ("tile", 0, 0, 48, 6),
-    "panel": ("nine", 48, 12, 264, 264), "plate": ("nine", 12, 6, 132, 132), "row": ("nine", 9, 0, 162, 162), "grey": ("nine", 9, 0, 162, 162),
+    "panel": ("nine", 48, 12, 264, 264), "plate": ("nine", 12, 6, 132, 132), "row": ("nine", 9, 0, 162, 162), "grey": ("nine", 9, 0, 162, 162), "hollow": ("nine", 12, 0, 120, 120),
     "held": ("nine", 12, 3, 174, 174), "focus": ("nine", 18, 9, 198, 198), "focus.thing": ("nine", 18, 9, 198, 198),
     "focus.off": ("nine", 18, 9, 198, 198), "focus.taken": ("nine", 18, 9, 198, 198),
     "thing": ("nine", 6, 0, 60, 60), "edge": ("nine", 12, 0, 72, 72),
@@ -143,21 +143,33 @@ def _():
 @draws("wood", "grey")
 def _():
     x, y, size, _, _ = nine(9, 144, 0)
-    edge = np.abs(box(x, y, 1, 1, size - 1, size - 1, 2) + .4)
-    along = np.where(np.minimum(x, size - x) < np.minimum(y, size - y), y, x)
-    return over(over(empty(size, size), colour("#0a0402"), inside(box(x, y, 1, 1, size - 1, size - 1, 2)) * .22), colour("#a07c4c"), inside(edge - .7) * inside(np.abs((along - 9) % 18 - 9) - 5) * .8)
+    """A row that cannot be used now: the row with half the strength of its frame, and its ground a step darker."""
+    edge = box(x, y, .9, .9, size - .9, size - .9, 2)
+    picture = over(empty(size, size), colour("#0a0402"), inside(edge) * .52)
+    picture = over(picture, colour("#a88a62"), np.exp(-((edge + .2) / .5) ** 2) * np.where(x + y > size, .40, .24))
+    return over(picture, colour("#050201"), np.exp(-((edge + 1.5) / .6) ** 2) * np.where(x + y > size, .20, .45))
+
+
+def sunk(ground, shade, edge, light, x, y, size, radius):
+    """A hollow: an almost black ground, dark at the top and the left where the edge throws its shade, light on the edge below and at the right."""
+    shape = box(x, y, 0, 0, size, size, radius)
+    picture = over(empty(size, size), ground, inside(shape))
+    deep = np.clip(1 - x / 11, 0, 1) ** 1.6 * .8 + np.clip(1 - y / 13, 0, 1) ** 1.6 * .9
+    picture = over(picture, colour(shade), np.clip(deep, 0, .92) * inside(shape))
+    rim = inside(shape) * (1 - inside(shape + 1.5))
+    return over(picture, colour(edge), rim * np.where(x + y > size, light, light * .62))
+
+
+@draws("wood", "hollow")
+def _():
+    x, y, size, _, _ = nine(12, 96, 0)
+    return sunk(colour("#080808"), "#000000", "#b08a55", .78, x, y, size, 2)
 
 
 @draws("wood", "held")
 def _():
     x, y, size, _, _ = nine(12, 144, 3)
     return slab(size, 3, x, y, 3, 3, colour("#5c3a14"), .62, 144, 41, tone=.08, cast=.4)
-
-
-def broken(x, y, size, line=5):
-    """Dashes along the sides of a part, whole in every repeat of 18."""
-    along = np.where(np.minimum(x, size - x) < np.minimum(y, size - y), y, x)
-    return inside(np.abs((along - 9) % 18 - 9) - line)
 
 
 def enamel(metal_picture, deep, red, bright):
@@ -167,10 +179,10 @@ def enamel(metal_picture, deep, red, bright):
 
 
 def taken(outer, ring, ground, red):
-    """The thing in hand over cells that are taken: a broken red frame round a dark ground."""
+    """The thing in hand over cells that are taken: a red frame round a dark ground."""
     x, y, size, _, _ = nine(18, 144, 9)
     outer, ring = outer(x, y, size), ring(x, y, size)
-    frame = metal(empty(size + 18, size + 18), 1.7 * np.sqrt(np.clip(1 - ((-outer - 2) / 2) ** 2, 0, 1)), ring * broken(x, y, size), seed=61, tone=.10, cloud=0)
+    frame = metal(empty(size + 18, size + 18), 1.7 * np.sqrt(np.clip(1 - ((-outer - 2) / 2) ** 2, 0, 1)), ring, seed=61, tone=.10, cloud=0)
     frame = enamel(frame, *red)
     picture = over(empty(size + 18, size + 18), colour("#050201"), inside(outer) * .96)
     picture = over(picture, colour(ground), inside(box(x, y, 0, 0, size, size, 2)) * .96)
@@ -179,21 +191,24 @@ def taken(outer, ring, ground, red):
 
 draws("wood", "focus")(lambda: brass_plate())
 draws("wood", "focus.thing")(lambda: brass_plate())
-draws("wood", "focus.off")(lambda: brass_plate(.06, off=True))
+draws("wood", "focus.off")(lambda: brass_plate(-.04, off=True))
 draws("wood", "focus.taken")(lambda: taken(lambda x, y, size: box(x, y, -8, -8, size + 8, size + 8, 5),
                                           lambda x, y, size: inside(box(x, y, -8, -8, size + 8, size + 8, 5)) * (1 - inside(box(x, y, -4, -4, size + 4, size + 4, 3))),
                                           "#2b120b", ("#3a0c05", "#c9472e", "#ffb7a0")))
 
 
 def brass_plate(tone=.20, off=False):
-    """A plate of bright brass in a frame of its own, with a dark gap between them: two signs of the focus."""
+    """A plate of bright brass in a frame of its own, with a dark gap between them: two signs of the focus. off: the same frame, the plate old and without shine."""
     x, y, size, _, _ = nine(18, 144, 9)
     outer = box(x, y, -8, -8, size + 8, size + 8, 5)
     picture = over(empty(size + 18, size + 18), colour("#050201"), inside(outer) * .96)
     ring = inside(outer) * (1 - inside(box(x, y, -4, -4, size + 4, size + 4, 3)))
-    picture = metal(picture, 1.7 * np.sqrt(np.clip(1 - ((-outer - 2) / 2) ** 2, 0, 1)), ring * (broken(x, y, size) if off else 1), seed=61, tone=.16)
+    picture = metal(picture, 1.7 * np.sqrt(np.clip(1 - ((-outer - 2) / 2) ** 2, 0, 1)), ring, seed=61, tone=.16)
     plate = box(x, y, 0, 0, size, size, 3)
     face = bevel(plate, 2.2, 1.5) + groove(plate + 5.2, .5, .5)
+    if off:
+        old = dull(metal(empty(size + 18, size + 18), face * .5, inside(plate), seed=67, tone=tone, cloud=.35))
+        return over(picture, np.clip(old[..., :3] * (1.14, .99, .84), 0, 1), old[..., 3])
     return metal(picture, face, inside(plate), seed=67, tone=tone, cloud=.35)
 
 
@@ -553,9 +568,16 @@ def _():
 @draws("glass", "grey")
 def _():
     x, y, size, _, _ = nine(9, 144, 0)
-    edge = np.abs(box(x, y, 1, 1, size - 1, size - 1, 1) + .4)
-    along = np.where(np.minimum(x, size - x) < np.minimum(y, size - y), y, x)
-    return over(empty(size, size), colour("#8d7650"), inside(edge - .55) * inside(np.abs((along - 9) % 12 - 6) - 3.4) * .85)
+    """A row that cannot be used now: its line at half the strength, its ground a step darker than the page."""
+    edge = box(x, y, .6, .6, size - .6, size - .6, 1)
+    picture = over(empty(size, size), colour("#000000"), inside(edge) * .24)
+    return over(picture, colour("#8d7c5c"), inside(np.abs(y - size + 1) - .55) * .45)
+
+
+@draws("glass", "hollow")
+def _():
+    x, y, size, _, _ = nine(12, 96, 0)
+    return sunk(colour("#080808"), "#000000", "#a5834e", .72, x, y, size, 1)
 
 
 # The accent of the dark glass is a cool gas light, for the focus, what is chosen and the signs of the buttons. Its frames are brass, and its lamps have the colours of the game.
@@ -579,7 +601,7 @@ def _():
     return wire(over(empty(size + 6, size + 6), gaslight(x.shape, .30), inside(edge) * .62), edge, 2.1, 327, tone=.0)
 
 
-draws("glass", "focus.off")(lambda: lit_pane(lambda shape, fold: gaslight(shape, .42 - .12 * np.exp(-fold / 2.4)), off=True))
+draws("glass", "focus.off")(lambda: lit_pane(lambda shape, fold: unlit(gaslight(shape, .50 - .10 * np.exp(-fold / 2.4)))))
 draws("glass", "focus.taken")(lambda: taken(lambda x, y, size: chamfer(x, y, -8, -8, size + 8, size + 8, 6),
                                            lambda x, y, size: inside(chamfer(x, y, -8, -8, size + 8, size + 8, 6)) * (1 - inside(chamfer(x, y, -4.4, -4.4, size + 4.4, size + 4.4, 4))),
                                            "#1b0c0a", ("#260704", "#a23a27", "#d9806c")))
@@ -588,17 +610,23 @@ draws("glass", "focus")(lambda: lit_pane(lambda shape, fold: gaslight(shape, .56
 draws("glass", "focus.thing")(lambda: lit_pane(lambda shape, fold: gaslight(shape, .10 + .46 * np.exp(-(fold / 2.6) ** 2))))
 
 
+def unlit(glass_picture):
+    """The ribbed glass with its lamp out: grey, with a little of the blue."""
+    grey = glass_picture[..., :3].mean(-1, keepdims=True)
+    return np.concatenate([glass_picture[..., :3] * .30 + grey * .70, glass_picture[..., 3:]], -1)
+
+
 def cool(metal_picture):
     """Metal in the light of the accent: the frame of the focus and the arm of the D-pad that is meant."""
     return enamel(metal_picture, "#0a1a26", "#5b9cc6", "#d9eefa")
 
 
-def lit_pane(ground, off=False):
+def lit_pane(ground):
     """A pane with a low lamp behind it, in a bright frame of its own: dark enough for the night, so its text is light."""
     x, y, size, _, _ = nine(18, 144, 9)
     outer = chamfer(x, y, -8, -8, size + 8, size + 8, 6)
     picture = over(empty(size + 18, size + 18), colour("#030506"), inside(outer) * .96)
-    frame = cool(wire(empty(size + 18, size + 18), outer, 3.6, 329, tone=.06, cloud=0, force=broken(x, y, size) if off else 1))
+    frame = cool(wire(empty(size + 18, size + 18), outer, 3.6, 329, tone=.06, cloud=0))
     picture = over(picture, frame[..., :3], frame[..., 3])
     edge = box(x, y, 0, 0, size, size, 1)
     fold = np.minimum(np.minimum(x, size - x), np.minimum(y, size - y))
@@ -803,21 +831,20 @@ draws("wood", "speech")(lambda: soft(144, 144, 48, .86, lambda shape: colour("#1
 draws("wood", "band")(lambda: band(.87, dark_wood))
 
 
-def rod(tone, whole=True):
-    """A rod of brass; that of an answer that cannot be given is in pieces."""
+def rod(tone, off=False):
+    """A rod of brass; that of an answer that cannot be given is old and dull."""
     def mark(picture, x, y):
         shape = box(x, y, 0, 2, 5, 46, 1.5)
-        return metal(picture, bevel(shape, 2, 1.5), inside(shape) * (1 if whole else pieces_of(y)), seed=503, tone=tone, period=48)
+        if off:
+            old = dull(metal(empty(300, 48), bevel(shape, 2, 1.5), inside(shape), seed=503, tone=tone, period=48))
+            return over(picture, old[..., :3], old[..., 3])
+        return metal(picture, bevel(shape, 2, 1.5), inside(shape), seed=503, tone=tone, period=48)
     return mark
 
 
-def pieces_of(y):
-    return inside(np.abs(y % 12 - 6) - 3.6)
-
-
 draws("wood", "answer.focus")(lambda: told(("#c98f3c", .17), rod(.10)))
-draws("wood", "answer.focus.off")(lambda: told(("#c98f3c", .11), rod(.10, False)))
-draws("wood", "answer.off")(lambda: told(("#c98f3c", 0), rod(-.14, False)))
+draws("wood", "answer.focus.off")(lambda: told(("#c98f3c", .08), rod(.10)))
+draws("wood", "answer.off")(lambda: told(("#c98f3c", 0), rod(-.10, True)))
 draws("glass", "speech")(lambda: soft(144, 144, 48, .90, lambda shape: colour("#070b0d")))
 draws("glass", "band")(lambda: band(.92, lambda shape: sheet_of_glass(shape) * .8))
 
@@ -826,18 +853,17 @@ def sheet_of_glass(shape):
     return glass(505, 288, 252)
 
 
-def lit_mark(whole=True, low=1.0):
+def lit_mark(low=1.0):
     def mark(picture, x, y):
         edge = box(x, y, 1, 3, 5, 45, 1)
-        on = low * (1 if whole else pieces_of(y))
-        picture = over(picture, colour(HALO), np.exp(-(np.maximum(edge, 0) / 2.4) ** 2) * .3 * (x > .2) * on)
-        return over(picture, ramp(np.clip(.78 + .1 * np.cos(y * 2 * np.pi / 3), 0, 1), FLAME), inside(edge) * on)
+        picture = over(picture, colour(HALO), np.exp(-(np.maximum(edge, 0) / 2.4) ** 2) * .3 * (x > .2) * low)
+        return over(picture, ramp(np.clip(.78 + .1 * np.cos(y * 2 * np.pi / 3), 0, 1), FLAME), inside(edge) * low)
     return mark
 
 
 draws("glass", "answer.focus")(lambda: told((HALO, .13), lit_mark()))
-draws("glass", "answer.focus.off")(lambda: told((HALO, .08), lit_mark(False)))
-draws("glass", "answer.off")(lambda: told((HALO, 0), lit_mark(False, .5)))
+draws("glass", "answer.focus.off")(lambda: told((HALO, .06), lit_mark()))
+draws("glass", "answer.off")(lambda: told((HALO, 0), lit_mark(.45)))
 
 
 # ---- The mark before a choice: a bezel, empty or with a light in it --------------------------------------------------------------

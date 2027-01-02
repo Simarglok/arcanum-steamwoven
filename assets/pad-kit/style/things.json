@@ -3,7 +3,7 @@
  "parts": {
   "thing": ["thing"],
   "thing.focus": ["focus.thing"],
-  "thing.grey": ["thing", {"part": "grey", "inset": 3}],
+  "thing.grey": ["hollow"],
   "thing.marked": ["held"],
   "cell": ["cell"],
   "cells": ["edge"],

@@ -33,6 +33,9 @@ PP.lay = (c, i, a, b, u, v) => {
 // Keeps what is drawn next inside of a box, or outside of it, parted on whole pixels.
 const within = (c, x, y, w, h, outside) => { const P = whole(c), m = P && P.m, a = P ? P.x(x) : x, b = P ? P.y(y) : y; if (P) c.setTransform(1, 0, 0, 1, 0, 0); c.beginPath(); c.rect(a, b, (P ? P.x(x + w) : x + w) - a, (P ? P.y(y + h) : y + h) - b); if (outside) c.rect(-1e5, -1e5, 2e5, 2e5); if (P) c.setTransform(m); c.clip(outside ? 'evenodd' : 'nonzero'); };
 
+// The same picture with little of its colour: what cannot be had now. Made once for each.
+const paled = new WeakMap(); PP.pale = i => { let k = paled.get(i); if (!k) { k = PP.canvas(i.width, i.height); const c = k.getContext('2d'); c.drawImage(i, 0, 0); c.globalCompositeOperation = 'saturation'; c.globalAlpha = .75; c.fillStyle = '#808080'; c.fillRect(0, 0, k.width, k.height); c.globalAlpha = 1; c.globalCompositeOperation = 'destination-in'; c.drawImage(i, 0, 0); paled.set(i, k); } return k; };
+
 class Ui {
   // `c` null: nothing is drawn, only the places are gathered (for the focus, and for the example at any moment)
   constructor(c, art, choice, run, now) { this.dry = !c; this.c = c || probe; this.art = art; this.choice = choice; this.theme = choice.theme; this.run = run; this.now = now; this.places = []; this.alpha = 1; this.above = []; this.level = null; this.size = choice.text || 1; }
@@ -107,9 +110,9 @@ class Ui {
     const { on, top } = this.place(id, x, y, w, h, { off, ...more }), focus = on && top, grey = off ? '.grey' : '', p = M.row.pad;
     if (focus) { this.dress('row' + grey, x, y, w, h); this.focusAt(x, y, w, h, 'row.focus' + grey); } else if (on || marked) this.framed({ x, y, w, h }, 0, () => this.dress(on ? 'row.held' : 'row.marked', x, y, w, h)); else this.dress('row' + grey, x, y, w, h);
     if (held > 0) this.part('held', x, y, Math.max(30, w * clamp(held)), h);
-    const ink = role || (focus ? 'onFocus' : off ? 'off' : 'text'), heavy = focus || marked, a = button ? x + 10 + this.sign(button, x + 10, y + h / 2, { off }) + 12 : x + p, r = right ? this.wide(right, size, heavy) + 24 : 0;
+    const ink = role || (focus ? off ? 'onDull' : 'onFocus' : off ? 'off' : 'text'), heavy = focus || marked, a = button ? x + 10 + this.sign(button, x + 10, y + h / 2, { off }) + 12 : x + p, r = right ? this.wide(right, size, heavy) + 24 : 0;
     if (draw) draw({ x, y, w, h, role: ink, heavy }); else this.text(label, center ? x + w / 2 : a, y + h / 2, { size, role: ink, heavy, strike, align: center ? 'center' : 'left', w: x + w - a - p - r });
-    if (right) this.text(right, x + w - p, y + h / 2, { size, role: ink, heavy, align: 'right' }); return focus;
+    if (right) this.text(right, x + w - p, y + h / 2, { size, role: ink === 'off' ? 'quiet' : ink, heavy, align: 'right' }); return focus;
   }
   /* Rows under each other in a box, as many as fit whole; the focus takes the list along. items: [{ id, label, ... }], the rest as for a row, and where it is not as the others: h its height, dx how far it is moved in. An empty list says `empty` in one row that takes the focus. */
   list(name, x, y, w, h, items, { empty = 'Nothing here', pitch = M.row.height + M.row.gap, ...rest } = {}) {
@@ -156,14 +159,16 @@ class Ui {
     const rows = PP.bars[role], q = w * clamp(part); if (!rows) { this.part('trough', x, y, w, h); if (q > 0) this.part('fill', x, y, q, h, this.role(role)); return; }
     this.paint(c => { const lay = (L, n) => L.forEach((col, i) => { c.fillStyle = col; c.fillRect(x, y + h * i / L.length, n, h / L.length + .3); }); c.fillStyle = this.role('frame'); c.globalAlpha = .7; c.fillRect(x - 1, y - 1, w + 2, h + 2); c.globalAlpha = 1; lay(rows.trough, w); if (q > 0) lay(rows.rows, q); });
   }
+  // A small lock: a place that is closed. h: its height, x and y its middle.
+  lock(x, y, h = 30, role = 'quiet') { this.paint(c => { const w = h * .74, top = y - h / 2, body = top + h * .44; c.strokeStyle = c.fillStyle = this.role(role); c.lineWidth = h * .11; c.beginPath(); c.moveTo(x - w * .29, body); c.lineTo(x - w * .29, top + w * .29 + h * .06); c.arc(x, top + w * .29 + h * .06, w * .29, Math.PI, 0); c.lineTo(x + w * .29, body); c.stroke(); c.beginPath(); c.roundRect(x - w / 2, body, w, h * .56, h * .07); c.arc(x, body + h * .22, h * .075, 0, 7, true); c.rect(x - h * .035, body + h * .24, h * .07, h * .17); c.fill('evenodd'); }); }
   // A lamp that is on or off: a choice, a switch.
   lamp(x, y, on = true, w = 20, h = 30) { this.paint(c => c.drawImage(this.art[this.theme + (on ? '.lamp' : '.lamp.off')], x, y, w, h)); }
   // A point of a turn, round glass of the width d. state: left, plan (what will be taken), short (what it lacks), off (spent or not there).
   bead(x, y, state = 'left', d = 24) { this.paint(c => { const A = n => this.art[this.theme + '.bead.' + n], halo = A(state + '.halo'); c.drawImage(A(state), x, y, d, d); if (halo) { c.save(); c.globalCompositeOperation = 'lighter'; c.globalAlpha *= .5; c.drawImage(halo, x - d / 2, y - d / 2, 2 * d, 2 * d); c.restore(); } }); }
   /* A thing in its cells. name stands in for its picture; picture: one of the scene's pictures. taken: in hand over cells that are taken; head: what stays free above the picture; faint: the picture of what only could lie there; natural: the units of one pixel of the picture at its own size, which it does not exceed. */
   thing(id, x, y, w, h, name, { count = 0, off = false, marked = false, taken = false, picture = null, head = 0, faint = false, natural = Infinity, ...more } = {}) {
-    const { on, top } = this.place(id, x, y, w, h, { off, ...more }), focus = on && top, grey = off ? '.grey' : ''; this.dress('thing' + grey, x, y, w, h); this.well(x, y, w, h); if (taken) this.framed({ x, y, w, h }, 1, () => this.part('focus.taken', x, y, w, h)); else if (focus) this.focusAt(x, y, w, h, 'thing.focus' + grey); else if (on || marked) this.framed({ x, y, w, h }, 0, () => this.dress('thing.marked', x, y, w, h));
-    const i = picture && this.art[picture]; if (i) this.paint(c => { const k = Math.min(natural, (w - 8) / i.width, (h - 8 - head) / i.height); c.globalAlpha *= faint ? focus ? .9 : .6 : off ? .38 : 1; c.drawImage(i, x + (w - i.width * k) / 2, y + head + (h - head - i.height * k) / 2, i.width * k, i.height * k); }); else if (name) { const L = this.wrap(name, w - 12, 18).slice(0, Math.max(1, Math.floor(h / 24))); L.forEach((s, n) => this.text(s, x + w / 2, y + h / 2 + (n - (L.length - 1) / 2) * 22 * this.size, { size: 18, align: 'center', w: w - 8, heavy: focus, role: off ? 'off' : focus ? 'onFocus' : 'text' })); }
+    const { on, top } = this.place(id, x, y, w, h, { off, ...more }), focus = on && top, grey = off || faint ? '.grey' : ''; this.dress('thing' + grey, x, y, w, h); if (!grey) this.well(x, y, w, h); if (taken) this.framed({ x, y, w, h }, 1, () => this.part('focus.taken', x, y, w, h)); else if (focus) this.focusAt(x, y, w, h, off ? 'row.focus.grey' : 'thing.focus'); else if (on || marked) this.framed({ x, y, w, h }, 0, () => this.dress('thing.marked', x, y, w, h));
+    const i = picture && this.art[picture]; if (i) this.paint(c => { const k = Math.min(natural, (w - 8) / i.width, (h - 8 - head) / i.height); c.globalAlpha *= faint ? focus ? .9 : .6 : off ? .5 : 1; c.drawImage(off ? PP.pale(i) : i, x + (w - i.width * k) / 2, y + head + (h - head - i.height * k) / 2, i.width * k, i.height * k); }); else if (name) { const L = this.wrap(name, w - 12, 18).slice(0, Math.max(1, Math.floor(h / 24))); L.forEach((s, n) => this.text(s, x + w / 2, y + h / 2 + (n - (L.length - 1) / 2) * 22 * this.size, { size: 18, align: 'center', w: w - 8, heavy: focus, role: off ? 'off' : focus ? 'onFocus' : 'text' })); }
     if (count > 1) this.count(count, x, y, w, h, { off }); return focus;
   }
   // How many there are, at the lower right of a cell or a slot: inside the inner edge of the frame, also of that of the focus. It gets smaller where the cell is too narrow for it.

@@ -5,7 +5,7 @@
   "fill.off": ["fill.off"],
   "trough": ["trough"],
   "panel.slot": ["plate"],
-  "panel.slot.grey": ["plate", {"part": "grey", "inset": 4.5}],
+  "panel.slot.grey": ["hollow"],
   "slot.picture": ["thing"],
   "strip": ["holder"],
   "strip.lamp": ["long"],

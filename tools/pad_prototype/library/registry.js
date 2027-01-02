@@ -11,7 +11,7 @@ const proposed = ['lamp', 'bead.off', 'bead.left', 'bead.left.halo', 'bead.plan'
 // What a colour is for. The names on the right are those of `themes` in colours.js; a scene asks for the role and never writes a colour of its own for these.
 const roles = {
   text: 'cream', quiet: 'dim', off: 'dull', title: 'cream', frame: 'brass', ground: 'shade',                                // words, numbers, headings and lists are cream and grey; frames are brass
-  accent: 'gold', bright: 'lit', onFocus: 'onFocus',                                                                            // only the focus, the chosen thing, the signs of buttons, the one who acts, the plan on the ground
+  accent: 'gold', bright: 'lit', onFocus: 'onFocus', onDull: 'onDull',                                                         // only the focus, the chosen thing, the signs of buttons, the one who acts, the plan on the ground
   silver: 'silver',                                                                                                             // the two letters of an attribute
   well: 'well',                                                                                                                 // the ground under things that lie in cells
   danger: 'red', good: 'good', magick: 'magick', health: 'health', fatigue: 'fatigue', poison: 'poison', lamp: 'lamp', line: 'lampLine', left: 'left', taken: 'taken', missing: 'missing'      // what has a colour of its own in the game keeps it, in both themes
